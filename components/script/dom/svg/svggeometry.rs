@@ -1095,11 +1095,8 @@ fn stroke_element_transform(cx: &mut JSContext, element: &SVGElement) -> Affine 
 /// descendants have no style data, so also check their presentation and style attributes.
 fn is_display_none(element: &SVGElement) -> bool {
     let element = element.upcast::<Element>();
-    if element
-        .style()
-        .is_some_and(|style| style.get_box().display == Display::None)
-    {
-        return true;
+    if let Some(style) = element.style() {
+        return style.get_box().display == Display::None;
     }
     if element
         .get_attribute_string_value_with_namespace(&ns!(), &local_name!("display"))

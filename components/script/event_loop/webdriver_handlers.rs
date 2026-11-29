@@ -97,6 +97,7 @@ use crate::dom::html::htmloptionelement::HTMLOptionElement;
 use crate::dom::html::htmlselectelement::HTMLSelectElement;
 use crate::dom::html::htmltextareaelement::HTMLTextAreaElement;
 use crate::dom::iterators::ShadowIncluding;
+use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::{Node, NodeTraits};
 use crate::dom::nodelist::NodeList;
 use crate::dom::promisenativehandler::Callback;
@@ -1346,18 +1347,19 @@ pub(crate) fn handle_will_send_keys(
 
         // Step 7.7. If element is not the active element
         // run the focusing steps for the element.
-        let Some(html_element) = element.downcast::<HTMLElement>() else {
-            let _ = reply.send(Err(ErrorStatus::UnknownError));
-            return;
-        };
-
         if !element.is_active_element() {
-            html_element.Focus(
-                cx,
-                &FocusOptions {
-                    preventScroll: true,
-                },
-            );
+            if let Some(html_element) = element.downcast::<HTMLElement>() {
+                html_element.Focus(
+                    cx,
+                    &FocusOptions {
+                        preventScroll: true,
+                    },
+                );
+            } else {
+                element
+                    .upcast::<Node>()
+                    .run_the_focusing_steps(cx, None, FocusTrigger::Script);
+            }
         } else {
             element_has_focus = element.focus_state();
         }

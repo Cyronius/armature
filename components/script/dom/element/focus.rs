@@ -6,15 +6,16 @@ use js::context::NoGC;
 use script_bindings::codegen::GenericBindings::ElementBinding::ElementMethods;
 use script_bindings::codegen::GenericBindings::ShadowRootBinding::ShadowRootMethods;
 use script_bindings::codegen::InheritTypes::{ElementTypeId, HTMLElementTypeId, NodeTypeId};
+use script_bindings::dom::UnrootedDom;
 use script_bindings::inheritance::Castable;
 use style::computed_values::visibility::T as Visibility;
 use style::values::computed::Overflow;
 use xml5ever::local_name;
 
-use script_bindings::dom::UnrootedDom;
 use crate::dom::Node;
 use crate::dom::document::focus::FocusableAreaKind;
 use crate::dom::svg::svgelement::SVGElement;
+use crate::dom::svg::svggeometry;
 use crate::dom::types::{Element, HTMLElement};
 
 impl Element {
@@ -53,7 +54,7 @@ impl Element {
         }
         if self
             .downcast::<SVGElement>()
-            .is_some_and(|svg| !svg.passes_conditional_processing())
+            .is_some_and(svggeometry::is_never_rendered)
         {
             return Default::default();
         }
