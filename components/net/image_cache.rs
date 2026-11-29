@@ -1994,17 +1994,21 @@ impl ImageCache for ImageCacheImpl {
                 break 'result None;
             }
 
-            // Large rasters are drawn at a lower resolution and scaled up.
-            let downscale = (MAX_SVG_PIXMAP_DIMENSION as f32 / width.max(height) as f32).min(1.0);
-            let pixmap_width = ((width as f32 * downscale) as u32).max(1);
-            let pixmap_height = ((height as f32 * downscale) as u32).max(1);
-            let transform = tiny_skia::Transform::from_scale(
-                pixmap_width as f32 / viewport.width,
-                pixmap_height as f32 / viewport.height,
-            );
-
             let store_for_task = self.store.clone();
             self.thread_pool.spawn(move || {
+                let max_pixels = servo_svg::max_raster_pixels(&tree);
+                let requested_pixels = f64::from(width) * f64::from(height);
+                let downscale = (f64::from(max_pixels) / requested_pixels)
+                    .sqrt()
+                    .min(f64::from(MAX_SVG_PIXMAP_DIMENSION) / f64::from(width.max(height)))
+                    .min(1.0);
+                let pixmap_width = ((f64::from(width) * downscale) as u32).clamp(1, max_pixels);
+                let pixmap_height = ((f64::from(height) * downscale) as u32)
+                    .clamp(1, max_pixels / pixmap_width);
+                let transform = tiny_skia::Transform::from_scale(
+                    pixmap_width as f32 / viewport.width,
+                    pixmap_height as f32 / viewport.height,
+                );
                 let Some(mut pixmap) = tiny_skia::Pixmap::new(pixmap_width, pixmap_height) else {
                     return;
                 };

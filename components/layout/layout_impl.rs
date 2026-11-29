@@ -125,10 +125,7 @@ static SERVO_CSS: &[u8] = include_bytes!("./stylesheets/servo.css");
 ///
 /// <https://svgwg.org/svg2-draft/styling.html#UAStyleSheet>
 /// <https://drafts.csswg.org/css-transforms-1/#transform-origin-property>
-static SERVO_SVG_CSS: &[u8] = b"@namespace url(http://www.w3.org/2000/svg);
-svg:not(:root), symbol, image, marker, pattern, foreignObject { overflow: hidden; }
-*:not(svg), *:not(foreignObject) > svg { transform-origin: 0 0; }
-";
+static SERVO_SVG_CSS: &[u8] = include_bytes!("./stylesheets/svg-native.css");
 
 /// A CSS file to style the presentational hints.
 static PRESENTATIONAL_HINTS_CSS: &[u8] = include_bytes!("./stylesheets/presentational-hints.css");
@@ -1444,6 +1441,11 @@ impl LayoutThread {
             allow_parallel_layout: rayon_pool.is_some(),
             image_resolver: image_resolver.clone(),
             svg_subtree_cache: self.svg_subtree_cache.clone(),
+            outer_svg_nodes: if pref!(layout_servo_svg_enabled) {
+                crate::svg::outer_svg_nodes(root_element.as_node())
+            } else {
+                Default::default()
+            },
             painter_id: self.webview_id.into(),
             parallelism_job_count_minimum: pref!(layout_parallelism_job_count_minimum) as usize,
             parallelism_job_size_minimum: pref!(layout_parallelism_job_size_minimum) as usize,
@@ -2048,7 +2050,7 @@ fn get_ua_stylesheets(shared_lock: &SharedRwLock) -> Rc<UserAgentStylesheets> {
                 if pref!(layout_servo_svg_enabled) {
                     user_agent_stylesheets.push(parse_ua_stylesheet(
                         shared_lock,
-                        "servo-svg.css",
+                        "svg-native.css",
                         SERVO_SVG_CSS,
                     ));
                 }

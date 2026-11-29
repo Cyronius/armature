@@ -10,13 +10,14 @@
 use std::f64::consts::FRAC_PI_2;
 
 use kurbo::{Arc, BezPath, PathEl, Point as KurboPoint, Shape as _, SvgArc, Vec2};
+use malloc_size_of_derive::MallocSizeOf;
 
 use crate::model::element::{Circle, Ellipse as SvgEllipse, Line, Path, Rectangle, Shape};
 use crate::model::geometry::{PathCommand, PathData, Point};
 use crate::model::units::Length;
 
 /// The size of the SVG viewport that percentages refer to.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub struct ViewportSize {
     pub width: f32,
     pub height: f32,

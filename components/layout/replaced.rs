@@ -188,6 +188,7 @@ pub(crate) enum ReplacedContentKind {
         #[conditional_malloc_size_of]
         tree: Arc<SvgTree>,
         svg_id: Uuid,
+        estimated_viewport: ViewportSize,
     },
     Audio,
 }
@@ -321,15 +322,22 @@ impl ReplacedContents {
         };
 
         if pref!(layout_servo_svg_enabled) {
-            let viewport_width = width.map(|w| w.px()).unwrap_or(300.0);
-            let viewport_height = height.map(|h| h.px()).unwrap_or(150.0);
-            if let Some(tree) =
-                crate::svg::build_svg_tree(node, context, viewport_width, viewport_height)
-            {
+            let zoom = &parent_style.effective_zoom;
+            let estimated_viewport = ViewportSize::new(
+                width.map_or(300.0, |width| zoom.unzoom(width.px())),
+                height.map_or(150.0, |height| zoom.unzoom(height.px())),
+            );
+            if let Some(tree) = crate::svg::build_svg_tree(
+                node,
+                context,
+                estimated_viewport.width,
+                estimated_viewport.height,
+            ) {
                 return (
                     ReplacedContentKind::Svg {
                         tree,
                         svg_id: svg_data.svg_id,
+                        estimated_viewport,
                     },
                     natural_size,
                 );
@@ -707,7 +715,11 @@ impl ReplacedContents {
                     selected: self.selected.clone(),
                 }))]
             },
-            ReplacedContentKind::Svg { tree, svg_id } => {
+            ReplacedContentKind::Svg {
+                tree,
+                svg_id,
+                estimated_viewport,
+            } => {
                 // Draw the tree at the size of the content box, in device pixels.
                 let scale = layout_context.style_context.device_pixel_ratio();
                 let content_size = base.rect().size;
@@ -719,8 +731,25 @@ impl ReplacedContents {
                     style.effective_zoom.unzoom(content_size.width.to_f32_px()),
                     style.effective_zoom.unzoom(content_size.height.to_f32_px()),
                 );
+                let tag = self.base_fragment_info.tag.unwrap();
+                // Without a viewBox, percentage transforms use the laid-out viewport.
+                let tree = if tree.viewport.view_box.is_none() && viewport != *estimated_viewport {
+                    layout_context
+                        .outer_svg_nodes
+                        .get(&tag.node)
+                        .and_then(|node| {
+                            crate::svg::build_svg_tree(
+                                *node,
+                                layout_context,
+                                viewport.width,
+                                viewport.height,
+                            )
+                        })
+                        .unwrap_or_else(|| tree.clone())
+                } else {
+                    tree.clone()
+                };
                 let image_key = if raster_size.width > 0 && raster_size.height > 0 {
-                    let tag = self.base_fragment_info.tag.unwrap();
                     layout_context
                         .image_resolver
                         .rasterize_svg_tree(*svg_id, tree.clone(), raster_size, viewport, tag.node)
@@ -732,7 +761,7 @@ impl ReplacedContents {
                     base,
                     style: style.clone().into(),
                     clip,
-                    tree: tree.clone(),
+                    tree,
                     image_key,
                 }))]
             },

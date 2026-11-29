@@ -11,9 +11,13 @@ Step 1 is implemented behind `--pref=layout_servo_svg_enabled`, which defaults t
 - **Step 1** builds shapes and paths from computed style and renders solid fills and strokes, nested viewports,
   transforms, visibility, and opacity. Basic stroke dashes and `pathLength` calibration use the painted geometry.
   Percentages and linear `calc()` lengths resolve against the viewport used for painting. The image-cache worker
-  rasterizes the tree with tiny-skia at the CSS content box's device-pixel size. Layout keeps the raster reusable
-  when a restyle leaves the drawing unchanged. Unsupported content such as paint servers, masks, markers, text,
-  and `<use>` uses resvg for the entire SVG.
+  rasterizes the tree with tiny-skia at the CSS content box's device-pixel size. Large rasters are reduced to fit
+  a 64 MiB budget that includes opacity layers and clip masks. Layout resolves percentage transforms against the
+  laid-out viewport and keeps the raster reusable when a restyle leaves the drawing unchanged. SVGs that use
+  unsupported paint servers, masks, markers, text, or `<use>` use resvg.
+
+  The Windows prototype passed all 39 `svg/shapes` tests with the preference on and off, including 29 reftests
+  and 38 scripted assertions. Seven additional stroke and viewport-resize reftests passed with native SVG enabled.
 
 This note plans the replacement of Armature's inline-SVG pipeline with SVG that Servo lays out and paints itself.
 It is based on reading how Armature works today, upstream Servo's work in progress, Gecko and Ladybird. The

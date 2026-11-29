@@ -58,9 +58,8 @@ tests (upstream Servo was not rerun). Enabling service workers lets the `.any.se
 73.4%, Fetch 79.1%, Referrer Policy 92.8% and Workers 96.4%.
 
 On 29 November 2026, SVG-only release runs covered 1,422 tests. On the 1,401 test IDs shared with the Firefox 161.0
-reference, Armature scored **88.92%** with the default renderer and **89.20–89.70%** across two runs with native SVG
-enabled. Firefox scored **89.73%** on those IDs. The native SVG renderer is available through
-`--pref=layout_servo_svg_enabled`.
+reference, Armature scored **88.48%** with the default renderer and **89.27%** with native SVG enabled. Firefox
+scored **89.73%** on those IDs. The native SVG renderer is available through `--pref=layout_servo_svg_enabled`.
 See the [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history).
 
 The Firefox column combines the [24 November 2026 public Firefox 160.0.1 run on Ubuntu 22.04][firefox-wpt]
@@ -139,6 +138,16 @@ Bundled chrome scripts can call `window.armature.tabs()` to get tab IDs, then us
 `evaluateScript` on a target with a tab ID and `frame: "top"`. A query returns a document ID that edits and script
 evaluations must include. Navigation to a new document invalidates the previous ID while that document is inactive.
 WebDriver and remote DevTools are unavailable in this mode.
+
+### Experimental native SVG
+
+Enable `--pref=layout_servo_svg_enabled=true` to try the native inline SVG renderer. It paints basic
+shapes and paths with solid fills, strokes and dashes, and supports transforms, nested viewports and
+group opacity.
+
+The initial Windows build passed all 39 `svg/shapes` tests with the preference on and off, including
+29 reftests and 38 scripted assertions. Seven additional stroke and viewport-resize reftests passed
+with native SVG enabled. See the [native SVG notes](docs/armature/svg-native.md).
 
 ### WebNN: neural networks in the browser
 

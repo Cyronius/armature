@@ -24,7 +24,7 @@ use web_atoms::local_name;
 
 use crate::context::LayoutContext;
 use crate::svg::cache::SvgNodeKey;
-use crate::svg::primitives::attrs::{get_attr, parse_length};
+use crate::svg::primitives::attrs::{from_length_percentage, get_attr, parse_length};
 use crate::svg::primitives::geometry::build_shape;
 use crate::svg::primitives::style::{node_style, requires_legacy_paint, transform};
 
@@ -151,6 +151,14 @@ impl<'dom, 'a> SvgTreeBuilder<'dom, 'a> {
         if style.get_box().display.is_none() {
             return Ok(None);
         }
+        // The serialization path applies SMIL motion to its rendering copy.
+        if node.dom_children().any(|child| {
+            child.as_element().is_some_and(|element| {
+                element.is_svg_element() && element.local_name() == &local_name!("animateMotion")
+            })
+        }) {
+            return Err(UnsupportedSvg);
+        }
         // Stylo resolves viewport units against the document's viewport. The legacy renderer
         // can resolve them against the initial SVG viewport instead.
         if style
@@ -165,8 +173,11 @@ impl<'dom, 'a> SvgTreeBuilder<'dom, 'a> {
             *local_name,
             local_name!("svg") | local_name!("g") | local_name!("a") | local_name!("switch")
         );
-        let nested_viewport =
-            (*local_name == local_name!("svg")).then(|| nested_viewport(&element, &style));
+        let nested_viewport = if *local_name == local_name!("svg") {
+            Some(nested_viewport(&element, &style).ok_or(UnsupportedSvg)?)
+        } else {
+            None
+        };
         let children = if is_container {
             let child_viewport = nested_viewport.as_ref().map_or(viewport, |nested| {
                 let size = |length: Length, basis: f32| length.resolve(basis);
@@ -248,14 +259,14 @@ fn object_bounding_box(shape: &Shape, viewport: (f32, f32)) -> Rect<f32> {
 /// The viewport that a nested `<svg>` establishes.
 ///
 /// <https://svgwg.org/svg2-draft/struct.html#SVGElement>
-fn nested_viewport(element: &ServoLayoutElement, style: &ComputedValues) -> SvgViewport {
+fn nested_viewport(element: &ServoLayoutElement, style: &ComputedValues) -> Option<SvgViewport> {
     // The attributes size the nested viewport; the CSS box properties apply to the outer SVG.
     let size = |attribute| {
         parse_length(element, attribute, Some(style)).unwrap_or(Length::with_percentage(0.0, 100.0))
     };
-    SvgViewport {
-        x: parse_length(element, &local_name!("x"), Some(style)).unwrap_or_default(),
-        y: parse_length(element, &local_name!("y"), Some(style)).unwrap_or_default(),
+    Some(SvgViewport {
+        x: from_length_percentage(&style.get_svg().x, style)?,
+        y: from_length_percentage(&style.get_svg().y, style)?,
         viewport: ViewportInfo {
             width: size(&local_name!("width")),
             height: size(&local_name!("height")),
@@ -264,7 +275,7 @@ fn nested_viewport(element: &ServoLayoutElement, style: &ComputedValues) -> SvgV
                 style.get_box().overflow_y == Overflow::Visible,
             aspect_ratio: parse_aspect_ratio(element),
         },
-    }
+    })
 }
 
 /// <https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute>

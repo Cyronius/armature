@@ -7,5 +7,5 @@ mod render;
 
 pub use model::{document, element, geometry, style, transform, units};
 pub use render::path::{ViewportSize, shape_path};
-pub use render::raster::render_svg_tree;
+pub use render::raster::{max_raster_pixels, render_svg_tree};
 pub use tiny_skia;

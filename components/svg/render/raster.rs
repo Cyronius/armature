@@ -26,6 +26,39 @@ use crate::model::style::{
 };
 use crate::model::transform::TransformOp;
 
+// The raster and the largest live stack of opacity layers and clip masks share this budget.
+const MAX_RASTER_BYTES: usize = 64 * 1024 * 1024;
+
+pub fn max_raster_pixels(tree: &SvgTree) -> u32 {
+    let extra_bytes = tree
+        .root
+        .children
+        .iter()
+        .map(|node| compositing_bytes_per_pixel(node))
+        .max()
+        .unwrap_or(0);
+    (MAX_RASTER_BYTES / 4usize.saturating_add(extra_bytes)).max(1) as u32
+}
+
+fn compositing_bytes_per_pixel(node: &SvgNode) -> usize {
+    let opacity = node.style.opacity.get();
+    if node.style.display == Display::None || opacity <= 0.0 {
+        return 0;
+    }
+    let clipped = node
+        .viewport
+        .as_ref()
+        .is_some_and(|viewport| !viewport.viewport.overflow_visible);
+    let own = 4 * usize::from(opacity < 1.0) + usize::from(clipped);
+    own.saturating_add(
+        node.children
+            .iter()
+            .map(|child| compositing_bytes_per_pixel(child))
+            .max()
+            .unwrap_or(0),
+    )
+}
+
 /// Paint `tree` into `pixmap`. `viewport` is the size of the outer `<svg>` content box in CSS
 /// pixels, and `transform` maps CSS pixels of that box to pixels of `pixmap`.
 pub fn render_svg_tree(
@@ -409,16 +442,10 @@ fn solid_color(server: &PaintServer) -> Option<svgtypes::Color> {
 }
 
 fn shape_path_length_scale(shape: &crate::model::element::Shape, bez_path: &kurbo::BezPath) -> f32 {
-    let declared = match shape {
-        crate::model::element::Shape::Rect(shape) => shape.path_length,
-        crate::model::element::Shape::Circle(shape) => shape.path_length,
-        crate::model::element::Shape::Ellipse(shape) => shape.path_length,
-        crate::model::element::Shape::Line(shape) => shape.path_length,
-        crate::model::element::Shape::Polyline(shape) => shape.path_length,
-        crate::model::element::Shape::Polygon(shape) => shape.path_length,
-        crate::model::element::Shape::Path(shape) => shape.path_length,
-    };
-    let Some(declared) = declared.filter(|value| value.is_finite() && *value >= 0.0) else {
+    let Some(declared) = shape
+        .path_length()
+        .filter(|value| value.is_finite() && *value >= 0.0)
+    else {
         return 1.0;
     };
     if declared == 0.0 {
