@@ -78,3 +78,8 @@
 
 - Files: `src/parser/svgtree/parse.rs`
 - Why: A clipping path whose content is clipped by another clipping path can reach itself through any number of links, not just one. Follow the links transitively and replace the link that closes a cycle with `none`, so conversion doesn't overflow the stack.
+
+### AU-016: Suppress content in zero-sized SVG view boxes
+
+- Files: `src/parser/converter.rs`, `src/parser/marker.rs`, `src/parser/paint_server.rs`, `src/parser/use_node.rs`
+- Why: A valid viewBox with a zero dimension suppresses the contents of a nested viewport, marker, pattern or symbol. A negative dimension invalidates the attribute.

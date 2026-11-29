@@ -166,6 +166,14 @@ fn convert_pattern(
 
     let view_box = {
         let n1 = resolve_attr(node, AId::ViewBox);
+        // Armature (AU-016): A valid empty pattern paints transparent even when a
+        // fallback color is specified for an unavailable paint server.
+        if n1.viewbox_disables_rendering() {
+            return Some(ServerOrColor::Color {
+                color: Color::black(),
+                opacity: Opacity::ZERO,
+            });
+        }
         let n2 = resolve_attr(node, AId::PreserveAspectRatio);
         n1.parse_viewbox().map(|vb| ViewBox {
             rect: vb,

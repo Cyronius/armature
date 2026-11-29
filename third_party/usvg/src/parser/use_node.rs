@@ -53,6 +53,10 @@ pub(crate) fn convert(
     let linked_to_symbol = child.tag_name() == Some(EId::Symbol);
 
     if linked_to_symbol {
+        // Armature (AU-016): A zero-sized viewBox suppresses the symbol instance.
+        if child.viewbox_disables_rendering() {
+            return;
+        }
         // If a `use` element has a width/height attribute and references a symbol
         // then relative units (like percentages) should be resolved relative
         // to the width/height of the `use` element, and not the original SVG.
@@ -166,6 +170,10 @@ pub(crate) fn convert_svg(
     cache: &mut converter::Cache,
     parent: &mut Group,
 ) {
+    // Armature (AU-016): A zero-sized viewBox suppresses the nested viewport.
+    if node.viewbox_disables_rendering() {
+        return;
+    }
     // We require original transformation to setup 'clipPath'.
     let mut orig_ts = node.resolve_transform(AId::Transform, state);
     let mut new_ts = Transform::default();

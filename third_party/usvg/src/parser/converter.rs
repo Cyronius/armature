@@ -289,6 +289,24 @@ impl<'a, 'input: 'a> SvgNode<'a, 'input> {
         NonZeroRect::from_xywh(vb.x as f32, vb.y as f32, vb.w as f32, vb.h as f32)
     }
 
+    // Armature (AU-016): svgtypes rejects both zero and negative viewBox sizes.
+    // SVG treats a valid viewBox with a zero dimension as an empty viewport.
+    pub fn viewbox_disables_rendering(&self) -> bool {
+        let Some(value) = self.attribute::<&str>(AId::ViewBox) else {
+            return false;
+        };
+        let value = value.trim_ascii();
+        let mut numbers = svgtypes::NumberListParser::from(value);
+        let is_empty = matches!(
+            (numbers.next(), numbers.next(), numbers.next(), numbers.next()),
+            (Some(Ok(x)), Some(Ok(y)), Some(Ok(width)), Some(Ok(height)))
+                if [x, y, width, height].into_iter().all(f64::is_finite)
+                    && width >= 0.0 && height >= 0.0
+                    && (width == 0.0 || height == 0.0)
+        );
+        is_empty && numbers.next().is_none() && !value.ends_with(',')
+    }
+
     pub fn resolve_length(&self, aid: AId, state: &State, def: f32) -> f32 {
         debug_assert!(
             !matches!(aid, AId::BaselineShift | AId::FontSize),
