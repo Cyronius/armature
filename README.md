@@ -57,6 +57,12 @@ tests (upstream Servo was not rerun). Enabling service workers lets the `.any.se
 450 tests run instead of erroring. Several rows in the table are out of date: in that run SVG scored 88.3%, IndexedDB
 73.4%, Fetch 79.1%, Referrer Policy 92.8% and Workers 96.4%.
 
+On 29 November 2026, SVG-only release runs covered 1,422 tests. On the 1,401 test IDs shared with the Firefox 161.0
+reference, Armature scored **88.92%** with the default renderer and **89.20–89.70%** across two runs with native SVG
+enabled. Firefox scored **89.73%** on those IDs. The native SVG renderer is available through
+`--pref=layout_servo_svg_enabled`.
+See the [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history).
+
 The Firefox column combines the [24 November 2026 public Firefox 160.0.1 run on Ubuntu 22.04][firefox-wpt]
 with a targeted headless Firefox 160.0.1 run on Windows for IDs missing or skipped in the public report.
 Scores average the subtest pass fraction for each matched test ID. Tests without subtests count as a full

@@ -49,6 +49,15 @@ run and Armature's checkout.
   results. The original 61,548-test Servo run had 35 fewer CSS tests and 19 fewer Servo-specific tests,
   and its exact list of test IDs is unavailable in the repository.
 
+## SVG rerun history
+
+On 29 November 2026, `./mach test-wpt --release --processes 8 svg` and the same command with
+`--pref layout_servo_svg_enabled` each ran 1,422 tests. The comparison uses the 1,401 IDs present in the
+[Firefox 161.0 stable Ubuntu 22.04 report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz).
+On those IDs the default renderer scored 88.917%, the native renderer scored 89.702% and 89.202% over two runs,
+and Firefox scored 89.728%. All differences between the two native runs came from text reftests. The native SVG
+renderer is opt-in while the [remaining stages](svg-native.md#plan) are in progress.
+
 ## CSS rerun history
 
 A CSS-only rerun on 12 November 2026 at `cd542dc6879` selected 29,199 tests and scored **71.3%** (20,829.7

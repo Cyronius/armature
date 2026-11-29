@@ -4,6 +4,15 @@ Detail behind the SVG row of the [README](../../README.md) conformance table: wh
 
 ## What has been done
 
+- **Native shape rendering** is available with `--pref=layout_servo_svg_enabled`. Layout builds the SVG tree from
+  computed style and sends it to the image cache for rasterization. Basic shapes, paths, solid fills and strokes,
+  nested viewports, and group opacity use this path. SVGs with unsupported content use resvg. The
+  [native SVG design](svg-native.md) describes the remaining stages.
+- Outer SVG presentation transforms are applied once when layout paints the SVG document or inline SVG. A zero
+  dimension in a valid `viewBox` also suppresses nested viewport, symbol, marker, and pattern content.
+- WebDriver can send keys to focusable SVG elements. SVG descendants of definitions and other non-rendering SVG
+  containers are skipped in sequential focus navigation.
+
 - **SVG image sizing**: SVG images get their natural width, height and ratio from the outermost `svg` element as SVG 2
   specifies, and `img.naturalWidth`/`naturalHeight` follow the default sizing rules. `naturalWidth-naturalHeight-width-height`
   went from 182 failing subtests to 0, and about 340 more pass in the image, background, sizing and SVG tests.
