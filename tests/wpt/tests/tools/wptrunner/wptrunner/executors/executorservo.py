@@ -146,6 +146,11 @@ class ServoCrashtestExecutor(WebDriverCrashtestExecutor):
                                             capabilities=capabilities,
                                             debug_info=debug_info)
 
+    def do_crashtest(self, protocol, url, timeout):
+        # Each test starts allocating source IDs anew in the reused WebDriver window.
+        protocol.action_sequence.release()
+        return super().do_crashtest(protocol, url, timeout)
+
     def on_environment_change(self, new_environment):
         self.protocol.webdriver.extension.change_prefs(
             self.last_environment.get("prefs", {}),
