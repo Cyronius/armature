@@ -8,7 +8,7 @@ use crate::model::geometry::{PathData, Point};
 use crate::model::units::Length;
 
 // Geometric shape.
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub enum Shape {
     Rect(Rectangle),
     Circle(Circle),
@@ -20,7 +20,7 @@ pub enum Shape {
 }
 
 // <rect> element
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct Rectangle {
     pub x: Length,
     pub y: Length,
@@ -32,7 +32,7 @@ pub struct Rectangle {
 }
 
 // <circle> element
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct Circle {
     pub cx: Length,
     pub cy: Length,
@@ -41,7 +41,7 @@ pub struct Circle {
 }
 
 // <ellipse> element
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct Ellipse {
     pub cx: Length,
     pub cy: Length,
@@ -51,7 +51,7 @@ pub struct Ellipse {
 }
 
 // <Line> element
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct Line {
     pub x1: Length,
     pub y1: Length,
@@ -61,21 +61,21 @@ pub struct Line {
 }
 
 // <polyline> element
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct Polyline {
     pub points: Vec<Point>,
     pub path_length: Option<f32>,
 }
 
 // <polygon> element
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct Polygon {
     pub points: Vec<Point>,
     pub path_length: Option<f32>,
 }
 
 // <path> element
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct Path {
     pub path: PathData,
     pub path_length: Option<f32>,

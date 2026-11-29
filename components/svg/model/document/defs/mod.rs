@@ -39,6 +39,16 @@ impl<T> Clone for DefRef<T> {
     }
 }
 
+impl<T> PartialEq for DefRef<T> {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (DefRef::Ref(a), DefRef::Ref(b)) => a == b,
+            (DefRef::Resolved(a), DefRef::Resolved(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+
 impl<T> DefRef<T> {
     pub fn resolved(&self) -> Option<&T> {
         match self {

@@ -16,7 +16,7 @@ pub use self::viewport::{
 };
 use crate::model::element::SvgNode;
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct SvgTree {
     pub root: SvgNode,
     pub viewport: ViewportInfo,

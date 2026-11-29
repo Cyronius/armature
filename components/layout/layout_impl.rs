@@ -120,6 +120,16 @@ static HTML_MODE_CSS: &[u8] = include_bytes!("./stylesheets/html-mode.css");
 /// A CSS file to style the Servo browser.
 static SERVO_CSS: &[u8] = include_bytes!("./stylesheets/servo.css");
 
+/// Armature: the rules of the SVG user agent style sheet that the native SVG pipeline relies on,
+/// used while `layout_servo_svg_enabled` is on.
+///
+/// <https://svgwg.org/svg2-draft/styling.html#UAStyleSheet>
+/// <https://drafts.csswg.org/css-transforms-1/#transform-origin-property>
+static SERVO_SVG_CSS: &[u8] = b"@namespace url(http://www.w3.org/2000/svg);
+svg:not(:root), symbol, image, marker, pattern, foreignObject { overflow: hidden; }
+*:not(svg), *:not(foreignObject) > svg { transform-origin: 0 0; }
+";
+
 /// A CSS file to style the presentational hints.
 static PRESENTATIONAL_HINTS_CSS: &[u8] = include_bytes!("./stylesheets/presentational-hints.css");
 
@@ -2033,6 +2043,13 @@ fn get_ua_stylesheets(shared_lock: &SharedRwLock) -> Rc<UserAgentStylesheets> {
                         shared_lock,
                         "contain-intrinsic-size.css",
                         CONTAIN_INTRINSIC_SIZE_CSS,
+                    ));
+                }
+                if pref!(layout_servo_svg_enabled) {
+                    user_agent_stylesheets.push(parse_ua_stylesheet(
+                        shared_lock,
+                        "servo-svg.css",
+                        SERVO_SVG_CSS,
                     ));
                 }
 

@@ -253,6 +253,19 @@ pub trait ImageCache: Sync + Send {
         svg_id: Option<Uuid>,
     ) -> Option<RasterImage>;
 
+    /// Armature: returns the raster of a natively built inline SVG tree at `size` device pixels,
+    /// or starts rasterizing it off the calling thread and returns `None`. The returned id is the
+    /// one to wait on with `add_rasterization_complete_listener`. `svg_id` identifies the outer
+    /// `<svg>` element. Changing the tree or its viewport in user units discards its old rasters.
+    /// See `docs/armature/svg-native.md`.
+    fn rasterize_svg_tree(
+        &self,
+        svg_id: Uuid,
+        tree: Arc<servo_svg::document::SvgTree>,
+        size: DeviceIntSize,
+        viewport: servo_svg::ViewportSize,
+    ) -> (VectorImageId, Option<RasterImage>);
+
     /// Returns the WebRender key of a copy of `image` whose color channels hold its
     /// alpha, for use as a WebRender image mask, uploading it the first time.
     fn alpha_mask_image_key(&self, image: &RasterImage) -> Option<ImageKey>;

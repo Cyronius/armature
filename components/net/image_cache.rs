@@ -6,9 +6,9 @@ use std::cell::OnceCell;
 use std::cmp::min;
 use std::collections::hash_map::Entry::{Occupied, Vacant};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::mem;
 use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
-use std::mem;
 
 use imsz::imsz_from_reader;
 use log::{debug, error, warn};
@@ -32,18 +32,20 @@ use resvg::tiny_skia;
 use resvg::usvg::{self, fontdb};
 use rustc_hash::{FxHashMap, FxHashSet};
 use servo_base::cross_process_instant::CrossProcessInstant;
+use servo_base::generic_channel::GenericSharedMemory;
 use servo_base::id::{PipelineId, WebViewId};
+pub use servo_base::panic::SUPPRESS_ABORT_IN_PANIC_HOOK;
 use servo_base::threadpool::ThreadPool;
+use servo_svg::ViewportSize;
+use servo_svg::document::SvgTree;
 use servo_url::{ImmutableOrigin, ServoUrl};
 use uuid::Uuid;
-use servo_base::generic_channel::GenericSharedMemory;
-use webrender_api::ImageKey as WebRenderImageKey;
-use webrender_api::{ImageDescriptor, ImageDescriptorFlags, ImageFormat};
 use webrender_api::units::DeviceIntSize;
+use webrender_api::{
+    ImageDescriptor, ImageDescriptorFlags, ImageFormat, ImageKey as WebRenderImageKey,
+};
 
 use crate::image_cache::KeyCacheState::PipelineClosed;
-
-pub use servo_base::panic::SUPPRESS_ABORT_IN_PANIC_HOOK;
 
 /// Returns `true` if embedder's custom panic hook handler should *not* treat the panic
 /// as a fatal error that requires termination of the engine.
@@ -1440,6 +1442,7 @@ impl ImageCacheFactory for ImageCacheFactoryImpl {
                 svg_rasterization_task_store: SvgRasterizationTaskStore::default(),
             })),
             svg_id_image_id_map: Arc::new(Mutex::new(FxHashMap::default())),
+            native_svg_trees: Default::default(),
             broken_image_icon_data: self.broken_image_icon_data.clone(),
             thread_pool: self.thread_pool.clone(),
             usvg_options: Arc::new(opt),
@@ -1453,6 +1456,9 @@ pub struct ImageCacheImpl {
     store: Arc<Mutex<ImageCacheStore>>,
     /// Maps an SVGElement uuid to a pending image id in the store
     svg_id_image_id_map: Arc<Mutex<FxHashMap<Uuid, PendingImageId>>>,
+    /// Armature: for each outer `<svg>` element drawn by the native SVG pipeline, the tree
+    /// last rasterized and the pending image id of its rasters.
+    native_svg_trees: Mutex<FxHashMap<Uuid, (Arc<SvgTree>, ViewportSize, PendingImageId)>>,
     /// The data to use for the broken image icon used when images cannot load.
     broken_image_icon_data: Arc<Vec<u8>>,
     /// Thread pool for image decoding. This is shared with other [`ImageCache`]s in the
@@ -1642,23 +1648,15 @@ impl ImageCache for ImageCacheImpl {
         {
             let mut store = self.store.lock();
             let key = (image_id, requested_size);
-            if !store.vector_images.contains_key(&image_id) {
-                warn!("Unknown image requested for rasterization for key {key:?}");
-                return;
-            };
-
-            let Some(task) = store.rasterized_vector_images.get_mut(&key) else {
-                warn!("Image rasterization task not found in the cache for key {key:?}");
-                return;
-            };
-
-            // If `result` is `None`, the task is still pending.
-            if task.result.is_none() {
+            if let Some(task) = store.rasterized_vector_images.get_mut(&key) &&
+                task.result.is_none()
+            {
                 task.listeners.push((pipeline_id, callback));
                 return;
             }
         }
 
+        // A new SVG tree or a DOM mutation can evict the task before script registers its listener.
         callback(ImageCacheResponseMessage::VectorImageRasterizationComplete(
             RasterizationCompleteResponse {
                 pipeline_id,
@@ -1928,6 +1926,142 @@ impl ImageCache for ImageCacheImpl {
         None
     }
 
+    fn rasterize_svg_tree(
+        &self,
+        svg_id: Uuid,
+        tree: Arc<SvgTree>,
+        requested_size: DeviceIntSize,
+        viewport: ViewportSize,
+    ) -> (PendingImageId, Option<RasterImage>) {
+        let mut store = self.store.lock();
+
+        // A changed tree or viewport gets a new id, and the old rasters are dropped.
+        let (image_id, replaced_id) = {
+            let mut trees = self.native_svg_trees.lock();
+            match trees.get(&svg_id) {
+                Some((current, current_viewport, image_id))
+                    if Arc::ptr_eq(current, &tree) && *current_viewport == viewport =>
+                {
+                    (*image_id, None)
+                },
+                _ => {
+                    let image_id = store.pending_loads.keygen.next();
+                    let replaced = trees
+                        .insert(svg_id, (tree.clone(), viewport, image_id))
+                        .map(|(_, _, image_id)| image_id);
+                    (image_id, replaced)
+                },
+            }
+        };
+        let mut evicted_listeners = Vec::new();
+        if let Some(replaced_id) = replaced_id {
+            let sizes = store
+                .rasterized_vector_images
+                .keys()
+                .filter(|(id, _)| *id == replaced_id)
+                .map(|(_, size)| *size)
+                .collect::<Vec<_>>();
+            for size in sizes {
+                evicted_listeners.extend(
+                    store
+                        .remove_rasterized_vector_image(&replaced_id, &size)
+                        .into_iter()
+                        .map(|(pipeline_id, callback)| (pipeline_id, callback, size)),
+                );
+            }
+            store
+                .svg_rasterization_task_store
+                .remove_all_for_id(replaced_id);
+        }
+
+        let result = 'result: {
+            let entry = store
+                .rasterized_vector_images
+                .entry((image_id, requested_size))
+                .or_default();
+            if let Some(result) = entry.result.as_ref() {
+                break 'result Some(result.clone());
+            }
+            let clamp = |length: i32| u32::try_from(length).unwrap_or(0);
+            let (width, height) = (clamp(requested_size.width), clamp(requested_size.height));
+            if width == 0 || height == 0 {
+                break 'result None;
+            }
+            if store
+                .svg_rasterization_task_store
+                .is_or_set_being_rasterized(image_id, requested_size)
+            {
+                break 'result None;
+            }
+
+            // Large rasters are drawn at a lower resolution and scaled up.
+            let downscale = (MAX_SVG_PIXMAP_DIMENSION as f32 / width.max(height) as f32).min(1.0);
+            let pixmap_width = ((width as f32 * downscale) as u32).max(1);
+            let pixmap_height = ((height as f32 * downscale) as u32).max(1);
+            let transform = tiny_skia::Transform::from_scale(
+                pixmap_width as f32 / viewport.width,
+                pixmap_height as f32 / viewport.height,
+            );
+
+            let store_for_task = self.store.clone();
+            self.thread_pool.spawn(move || {
+                let Some(mut pixmap) = tiny_skia::Pixmap::new(pixmap_width, pixmap_height) else {
+                    return;
+                };
+                // As with resvg above, don't let a panic while painting crash the engine.
+                SUPPRESS_ABORT_IN_PANIC_HOOK.set(true);
+                let painted = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                    servo_svg::render_svg_tree(&tree, viewport, transform, &mut pixmap.as_mut());
+                }));
+                SUPPRESS_ABORT_IN_PANIC_HOOK.set(false);
+
+                if painted.is_err() {
+                    warn!("Painting native SVG tree {image_id:?} at {requested_size:?} panicked");
+                    pixmap.fill(tiny_skia::Color::TRANSPARENT);
+                }
+                let bytes = pixmap.take();
+                let raster = RasterImage {
+                    metadata: ImageMetadata {
+                        width: pixmap_width,
+                        height: pixmap_height,
+                    },
+                    format: PixelFormat::RGBA8,
+                    frames: vec![ImageFrame {
+                        delay: None,
+                        byte_range: 0..bytes.len(),
+                        width: pixmap_width,
+                        height: pixmap_height,
+                    }],
+                    bytes: Arc::new(bytes),
+                    id: None,
+                    cors_status: CorsStatus::Safe,
+                    load_time: None,
+                    is_opaque: false,
+                    loop_count: None,
+                };
+                store_for_task
+                    .lock()
+                    .load_image_with_keycache(PendingKey::Svg((image_id, raster, requested_size)));
+            });
+            None
+        };
+        drop(store);
+
+        // Rasters of the old tree will never finish. Wake script's bookkeeping for them.
+        for (pipeline_id, callback, size) in evicted_listeners {
+            if let Some(replaced_id) = replaced_id {
+                callback(ImageCacheResponseMessage::VectorImageRasterizationComplete(
+                    RasterizationCompleteResponse {
+                        pipeline_id,
+                        image_id: replaced_id,
+                        requested_size: size,
+                    },
+                ));
+            }
+        }
+        (image_id, result)
+    }
+
     /// Add a new listener for the given pending image id. If the image is already present,
     /// the responder will still receive the expected response.
     fn add_listener(&self, listener: ImageLoadListener) {
@@ -1948,18 +2082,25 @@ impl ImageCache for ImageCacheImpl {
     fn evict_rasterized_image(&self, svg_id: &Uuid) {
         let (pending_listeners, rasterization_listeners) = {
             let mut store = self.store.lock();
-            let Some(mapped_image_id) = self.svg_id_image_id_map.lock().remove(svg_id) else {
+            let mapped_image_id = self.svg_id_image_id_map.lock().remove(svg_id);
+            let native_image_id = self
+                .native_svg_trees
+                .lock()
+                .remove(svg_id)
+                .map(|(_, _, image_id)| image_id);
+            if mapped_image_id.is_none() && native_image_id.is_none() {
                 return;
-            };
-            let pending_listeners = store
-                .pending_loads
-                .remove(&mapped_image_id)
+            }
+            let pending_listeners = mapped_image_id
+                .and_then(|id| store.pending_loads.remove(&id))
                 .map_or_else(Vec::new, |load| load.listeners);
-            store.vector_images.remove(&mapped_image_id);
+            if let Some(id) = mapped_image_id {
+                store.vector_images.remove(&id);
+            }
             let images_to_remove = store
                 .rasterized_vector_images
                 .keys()
-                .filter(|(id, _size)| *id == mapped_image_id)
+                .filter(|(id, _size)| Some(*id) == mapped_image_id || Some(*id) == native_image_id)
                 .cloned()
                 .collect::<Vec<_>>();
             let mut rasterization_listeners = Vec::new();
@@ -2115,6 +2256,7 @@ impl ImageCache for ImageCacheImpl {
     fn clear(&self) {
         self.store.lock().clear();
         *self.svg_id_image_id_map.lock() = Default::default();
+        self.native_svg_trees.lock().clear();
     }
 
     fn get_broken_image_icon(&self) -> Option<Arc<RasterImage>> {

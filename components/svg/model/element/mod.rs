@@ -19,7 +19,7 @@ use crate::model::transform::TransformOp;
 use crate::model::units::Id;
 
 /// A single node in SvgTree.
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct SvgNode {
     pub id: Option<Id>,
     pub tag: SvgTag,
@@ -31,7 +31,7 @@ pub struct SvgNode {
     pub children: Vec<Arc<SvgNode>>,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub enum SvgTag {
     Shape(Shape),
     Text(TextSpan),
@@ -39,7 +39,7 @@ pub enum SvgTag {
     Container(Container),
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub enum Container {
     Group,
     Svg,

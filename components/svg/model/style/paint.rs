@@ -9,20 +9,20 @@ use crate::model::document::{DefRef, MarkerDef};
 use crate::model::units::{Length, Opacity};
 
 // Fill properties.
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct FillParams {
     pub paint_server: Option<PaintServer>,
     pub opacity: Opacity,
     pub fill_rule: FillRule,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum FillRule {
     NonZero,
     EvenOdd,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct StrokeParams {
     pub paint_server: Option<PaintServer>,
     pub opacity: Opacity,
@@ -30,18 +30,18 @@ pub struct StrokeParams {
     pub line_cap: LineCap,
     pub line_join: LineJoin,
     pub miter_limit: f32,
-    pub dash_array: Option<Vec<f32>>,
-    pub dash_offset: f32,
+    pub dash_array: Option<Vec<Length>>,
+    pub dash_offset: Length,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum LineCap {
     Butt,
     Round,
     Square,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum LineJoin {
     Miter,
     MiterClip,
@@ -50,7 +50,7 @@ pub enum LineJoin {
     Arcs,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct MarkerRefs {
     pub start: Option<DefRef<MarkerDef>>,
     pub mid: Option<DefRef<MarkerDef>>,

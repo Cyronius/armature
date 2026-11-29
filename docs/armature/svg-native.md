@@ -1,14 +1,19 @@
 # Armature: native SVG design
 
-Status: step 0 of the plan is done (25 November 2026); nothing renders through the new path yet.
+Step 1 is implemented behind `--pref=layout_servo_svg_enabled`, which defaults to off.
 
-- **Step 0** ports #46688. With `--pref=layout_servo_svg_enabled`, layout builds a `servo_svg` tree for each outer
-  `<svg>` (only `<rect>` so far), caches subtrees by DOM version and computed style, and emits `Fragment::Svg`,
-  which paints nothing. SVG attribute changes bump the DOM version only while the pref is on. Two Armature-specific
+- **Step 0** ported #46688 on 25 November 2026. Layout built a `servo_svg` tree from rectangles and emitted an
+  empty `Fragment::Svg`. SVG attribute changes bump the DOM version only while the pref is on. Two Armature-specific
   changes: upstream's UA rule `svg > * { display: inline }` is dropped, because Armature's UA sheets never hide SVG
   children, and text-overflow treats the new fragment as an atomic inline like an image. With the pref off,
   `svg/shapes`, `svg/painting` and `svg/types` give the same results as before; with it on, `svg/struct` is added and
   the 391 tests run without a crash.
+- **Step 1** builds shapes and paths from computed style and renders solid fills and strokes, nested viewports,
+  transforms, visibility, and opacity. Basic stroke dashes and `pathLength` calibration use the painted geometry.
+  Percentages and linear `calc()` lengths resolve against the viewport used for painting. The image-cache worker
+  rasterizes the tree with tiny-skia at the CSS content box's device-pixel size. Layout keeps the raster reusable
+  when a restyle leaves the drawing unchanged. Unsupported content such as paint servers, masks, markers, text,
+  and `<use>` uses resvg for the entire SVG.
 
 This note plans the replacement of Armature's inline-SVG pipeline with SVG that Servo lays out and paints itself.
 It is based on reading how Armature works today, upstream Servo's work in progress, Gecko and Ladybird. The
@@ -17,8 +22,7 @@ It is based on reading how Armature works today, upstream Servo's work in progre
 
 ## Why
 
-Conformance is not the problem; the architecture is. Today an outer `<svg>` in HTML is a replaced box whose content
-is an image:
+On the default path an outer `<svg>` in HTML is a replaced box whose content is an image.
 
 1. Layout finds the `<svg>` during box construction and queues it.
 2. After the reflow, script deep-clones the subtree, writes in a handful of resolved values, serializes it to XML and

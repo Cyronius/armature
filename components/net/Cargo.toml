@@ -77,6 +77,7 @@ servo-base = { workspace = true }
 servo-config = { workspace = true }
 servo-default-resources = { workspace = true, optional = true }
 servo-tracing = { workspace = true }
+servo-svg = { workspace = true }
 servo-url = { workspace = true }
 servo_arc = { workspace = true }
 sea-query = { workspace = true }

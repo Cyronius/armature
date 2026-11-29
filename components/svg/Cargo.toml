@@ -14,10 +14,12 @@ name = "servo_svg"
 path = "lib.rs"
 
 [dependencies]
+kurbo = { workspace = true }
 log = { workspace = true }
 malloc_size_of = { workspace = true }
 malloc_size_of_derive = { workspace = true }
 svgtypes = { workspace = true }
+tiny-skia = { workspace = true }
 
 [lints]
 workspace = true

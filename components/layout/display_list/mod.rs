@@ -1260,20 +1260,44 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
         }
     }
 
-    fn visit_svg(&mut self, fragment: &Arc<SvgFragment>) {
+    fn visit_svg(
+        &mut self,
+        state: &TraversalState,
+        containing_block: PhysicalRect<Au>,
+        fragment: &Arc<SvgFragment>,
+    ) {
         fragment.base.visit_fragment(self);
 
         let style = fragment.style.borrow();
-        if style.get_inherited_box().visibility != Visibility::Visible {
-            return;
-        }
-
-        let Some(svg_tree) = fragment.tree.as_ref() else {
+        // The SVG tree has already resolved visibility for each descendant.
+        let Some(image_key) = fragment.image_key else {
             return;
         };
 
-        // TODO: pass more parameters.
-        servo_svg::render_svg_tree(svg_tree);
+        let rect = fragment
+            .base
+            .rect()
+            .translate(containing_block.origin.to_vector())
+            .to_webrender();
+        let clip = fragment
+            .clip
+            .translate(containing_block.origin.to_vector())
+            .to_webrender();
+        let common = self.common_properties(state, clip, &style);
+        self.wr().push_image(
+            &common,
+            rect,
+            wr::ImageRendering::Auto,
+            wr::AlphaType::PremultipliedAlpha,
+            image_key,
+            wr::ColorF::WHITE,
+        );
+        if self
+            .paint_timing_handler
+            .check_if_paintable(rect, state.accumulated_opacity)
+        {
+            self.mark_is_contentful();
+        }
     }
 
     fn visit_text(

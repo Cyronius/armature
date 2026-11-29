@@ -4,7 +4,7 @@
 
 use malloc_size_of_derive::MallocSizeOf;
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub struct Point {
     pub x: f32,
     pub y: f32,
@@ -16,16 +16,25 @@ impl Point {
     }
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum PathCommand {
     MoveTo(Point),
     LineTo(Point),
     QuadTo(Point, Point),
     CurveTo(Point, Point, Point),
+    /// An elliptical arc to the end point, as in SVG path data. Armature: kept as an arc so the
+    /// renderer can flatten it at the device scale.
+    ArcTo {
+        radii: Point,
+        x_axis_rotation: f32,
+        large_arc: bool,
+        sweep: bool,
+        to: Point,
+    },
     Close,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct PathData {
     pub commands: Vec<PathCommand>,
 }

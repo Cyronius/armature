@@ -11,7 +11,7 @@ pub use self::paint::{FillParams, MarkerRefs, StrokeParams};
 use crate::model::document::{ClipPathDef, DefRef, FilterDef, MaskDef};
 use crate::model::units::Opacity;
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct NodeStyle {
     pub visibility: Visibility,
     pub display: Display,
@@ -42,20 +42,20 @@ impl Default for NodeStyle {
     }
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum Visibility {
     Visible,
     Hidden,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum Display {
     Inline,
     Block,
     None,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct RenderHints {
     pub vector_effect: Option<VectorEffect>,
     pub color_rendering: Option<ColorRendering>,
@@ -66,27 +66,27 @@ pub struct RenderHints {
     pub image_rendering: Option<ImageRendering>,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum VectorEffect {
     None,
     NonScalingStroke,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum ColorRendering {
     Auto,
     OptimizeSpeed,
     OptimizeQuality,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum ColorInterpolation {
     Auto,
     Srgb,
     LinearRGB,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum ShapeRendering {
     Auto,
     OptimizeSpeed,
@@ -94,7 +94,7 @@ pub enum ShapeRendering {
     GeometricPrecision,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub struct PaintOrder {
     pub order: [PaintOperation; 3],
 }
@@ -111,14 +111,14 @@ impl Default for PaintOrder {
     }
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum PaintOperation {
     Fill,
     Stroke,
     Markers,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum TextRendering {
     Auto,
     OptimizeSpeed,
@@ -126,7 +126,7 @@ pub enum TextRendering {
     GeometricPrecision,
 }
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum ImageRendering {
     Auto,
     OptimizeSpeed,

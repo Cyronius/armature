@@ -5,7 +5,7 @@
 // A single text span within an SVG '<text>' or '<tspan>' element.
 use malloc_size_of_derive::MallocSizeOf;
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct TextSpan {
     // TODO
 }

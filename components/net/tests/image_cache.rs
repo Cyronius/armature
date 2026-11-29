@@ -648,7 +648,8 @@ fn test_rasterization_listener() {
         }
     });
 
-    cache.rasterize_vector_image(vec_img.id, size, 1., None);
+    let svg_id = Uuid::new_v4();
+    cache.rasterize_vector_image(vec_img.id, size, 1., Some(svg_id));
 
     cache.add_rasterization_complete_listener(TEST_PIPELINE_ID, vec_img.id, size, callback);
 
@@ -659,6 +660,21 @@ fn test_rasterization_listener() {
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
+
+    // An SVG can be replaced after layout requests a raster but before script registers.
+    cache.evict_rasterized_image(&svg_id);
+    let (sender, receiver) = unbounded();
+    cache.add_rasterization_complete_listener(
+        TEST_PIPELINE_ID,
+        vec_img.id,
+        size,
+        Box::new(move |response| sender.send(response).unwrap()),
+    );
+    assert!(matches!(
+        receiver.try_recv(),
+        Ok(ImageCacheResponseMessage::VectorImageRasterizationComplete(response))
+            if response.image_id == vec_img.id && response.requested_size == size
+    ));
 }
 
 #[test]

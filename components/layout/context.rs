@@ -21,6 +21,8 @@ use pixels::RasterImage;
 use script::layout_dom::ServoLayoutNode;
 use servo_arc::Arc as ServoArc;
 use servo_base::id::PainterId;
+use servo_svg::ViewportSize;
+use servo_svg::document::SvgTree;
 use servo_url::{ImmutableOrigin, ServoUrl};
 use style::context::SharedStyleContext;
 use style::dom::OpaqueNode;
@@ -285,6 +287,31 @@ impl ImageResolver {
             self.device_pixel_ratio,
             svg_id,
         );
+        if result.is_none() {
+            self.pending_rasterization_images
+                .lock()
+                .push(PendingRasterizationImage {
+                    id: image_id,
+                    node: node.into(),
+                    size,
+                });
+        }
+        result
+    }
+
+    /// Armature: rasterize a native SVG tree, or queue a reflow of `node` for when its raster
+    /// is ready.
+    pub(crate) fn rasterize_svg_tree(
+        &self,
+        svg_id: Uuid,
+        tree: Arc<SvgTree>,
+        size: DeviceIntSize,
+        viewport: ViewportSize,
+        node: OpaqueNode,
+    ) -> Option<RasterImage> {
+        let (image_id, result) = self
+            .image_cache
+            .rasterize_svg_tree(svg_id, tree, size, viewport);
         if result.is_none() {
             self.pending_rasterization_images
                 .lock()

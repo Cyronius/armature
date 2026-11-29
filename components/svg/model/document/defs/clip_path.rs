@@ -4,7 +4,7 @@
 
 use malloc_size_of_derive::MallocSizeOf;
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub struct ClipPathDef {
     // TODO
 }

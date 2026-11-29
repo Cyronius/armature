@@ -18,6 +18,7 @@ use servo_arc::Arc as ServoArc;
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::id::{BrowsingContextId, PipelineId};
 use servo_config::pref;
+use servo_svg::ViewportSize;
 use servo_svg::document::SvgTree;
 use servo_url::ServoUrl;
 use style::Zero;
@@ -37,6 +38,7 @@ use style::values::computed::image::Image as ComputedImage;
 use style::values::computed::{Content, Context, ToComputedValue};
 use style::values::generics::counters::{GenericContentItem, GenericContentItems};
 use url::Url;
+use uuid::Uuid;
 use web_atoms::local_name;
 use webrender_api::ImageKey;
 
@@ -181,7 +183,12 @@ pub(crate) enum ReplacedContentKind {
         vector_image: Option<VectorImage>,
         has_viewbox: bool,
     },
-    Svg(#[conditional_malloc_size_of] Option<Arc<SvgTree>>),
+    /// An inline `<svg>` drawn by the native SVG pipeline.
+    Svg {
+        #[conditional_malloc_size_of]
+        tree: Arc<SvgTree>,
+        svg_id: Uuid,
+    },
     Audio,
 }
 
@@ -316,9 +323,17 @@ impl ReplacedContents {
         if pref!(layout_servo_svg_enabled) {
             let viewport_width = width.map(|w| w.px()).unwrap_or(300.0);
             let viewport_height = height.map(|h| h.px()).unwrap_or(150.0);
-            let render_tree =
-                crate::svg::build_svg_tree(node, context, viewport_width, viewport_height);
-            return (ReplacedContentKind::Svg(render_tree), natural_size);
+            if let Some(tree) =
+                crate::svg::build_svg_tree(node, context, viewport_width, viewport_height)
+            {
+                return (
+                    ReplacedContentKind::Svg {
+                        tree,
+                        svg_id: svg_data.svg_id,
+                    },
+                    natural_size,
+                );
+            }
         }
 
         let svg_source = match svg_data.source {
@@ -692,15 +707,35 @@ impl ReplacedContents {
                     selected: self.selected.clone(),
                 }))]
             },
-            ReplacedContentKind::Svg(Some(tree)) => {
+            ReplacedContentKind::Svg { tree, svg_id } => {
+                // Draw the tree at the size of the content box, in device pixels.
+                let scale = layout_context.style_context.device_pixel_ratio();
+                let content_size = base.rect().size;
+                let raster_size = Size2D::new(
+                    content_size.width.scale_by(scale.0).to_px(),
+                    content_size.height.scale_by(scale.0).to_px(),
+                );
+                let viewport = ViewportSize::new(
+                    style.effective_zoom.unzoom(content_size.width.to_f32_px()),
+                    style.effective_zoom.unzoom(content_size.height.to_f32_px()),
+                );
+                let image_key = if raster_size.width > 0 && raster_size.height > 0 {
+                    let tag = self.base_fragment_info.tag.unwrap();
+                    layout_context
+                        .image_resolver
+                        .rasterize_svg_tree(*svg_id, tree.clone(), raster_size, viewport, tag.node)
+                        .and_then(|image| image.id)
+                } else {
+                    None
+                };
                 vec![Fragment::Svg(Arc::new(SvgFragment {
                     base,
                     style: style.clone().into(),
                     clip,
-                    tree: Some(tree.clone()),
+                    tree: tree.clone(),
+                    image_key,
                 }))]
             },
-            ReplacedContentKind::Svg(None) => vec![],
             ReplacedContentKind::SVGElement {
                 vector_image,
                 has_viewbox,

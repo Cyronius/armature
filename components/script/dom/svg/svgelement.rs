@@ -1107,6 +1107,13 @@ impl<'dom> LayoutDom<'dom, SVGElement> {
                     {
                         push(property);
                     }
+                } else if pref!(layout_servo_svg_enabled) {
+                    // SVG presentation attributes paint valid commands up to the first error.
+                    // Give that path presentation-hint priority so CSS `d: none` can override it.
+                    let bearing = super::svgpathbearing::expand_bearing(value);
+                    let data = bearing.as_deref().unwrap_or(value);
+                    let (path, _) = specified::SVGPathData::parse_bytes(data.as_bytes());
+                    push(PropertyDeclaration::D(specified::DProperty::Path(path)));
                 } else {
                     // XML path data can contain quotes, backslashes and SVG whitespace.
                     // Escape it as a CSS string before parsing the presentation hint.

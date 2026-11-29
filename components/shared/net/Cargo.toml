@@ -49,6 +49,7 @@ serde_bytes = { workspace = true }
 serde_with = { workspace = true }
 servo-base = { workspace = true }
 servo-config = { workspace = true }
+servo-svg = { workspace = true }
 servo-url = { workspace = true }
 servo_arc = { workspace = true }
 sys-locale = { workspace = true }

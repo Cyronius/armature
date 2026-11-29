@@ -4,7 +4,7 @@
 
 use malloc_size_of_derive::MallocSizeOf;
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
 pub enum TransformOp {
     Translate(f32, f32),
     Scale(f32, f32),

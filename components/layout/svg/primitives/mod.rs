@@ -4,3 +4,4 @@
 
 pub(crate) mod attrs;
 pub(crate) mod geometry;
+pub(crate) mod style;

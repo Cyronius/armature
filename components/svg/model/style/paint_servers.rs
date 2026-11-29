@@ -10,7 +10,7 @@ use svgtypes::Color as SvgColor;
 use crate::model::document::{GradientDef, PatternDef};
 use crate::model::units::Id;
 
-#[derive(Debug, MallocSizeOf)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub enum PaintServer {
     Solid(#[ignore_malloc_size_of = "External Type"] SvgColor),
     Gradient(#[conditional_malloc_size_of] Arc<GradientDef>),

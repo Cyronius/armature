@@ -16,6 +16,7 @@ use js::context::{JSContext, NoGC};
 use js::rust::HandleObject;
 use layout_api::SVGElementData;
 use selectors::matching::ElementSelectorFlags;
+use servo_config::pref;
 use servo_url::ServoUrl;
 use style::attr::AttrValue;
 use style::parser::ParserContext;
@@ -200,6 +201,10 @@ impl SVGSVGElement {
                 &LocalName::from("data-armature-inline-svg"),
                 "true".to_owned(),
             );
+            // Layout applies the root's presentation transform to the outer CSS box.
+            svg_clone
+                .upcast::<Element>()
+                .remove_attribute(cx, &ns!(), &local_name!("transform"));
         }
 
         self.apply_sampled_effects_to_copy(cx, self.upcast(), &cloned_node);
@@ -776,6 +781,14 @@ impl VirtualMethods for SVGSVGElement {
             s.unbind_from_tree(cx, context);
         }
 
+        if context.tree_connected &&
+            pref!(layout_servo_svg_enabled) &&
+            self.cached_serialized_data_url.borrow().is_none()
+        {
+            self.owner_window()
+                .image_cache()
+                .evict_rasterized_image(&self.uuid);
+        }
         self.invalidate_cached_serialized_subtree_and_rasterization_result(cx.no_gc());
     }
 

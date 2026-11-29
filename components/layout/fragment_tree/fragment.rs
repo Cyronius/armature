@@ -138,7 +138,9 @@ pub(crate) struct SvgFragment {
     pub style: SharedStyle,
     pub clip: PhysicalRect<Au>,
     #[conditional_malloc_size_of]
-    pub tree: Option<Arc<SvgTree>>,
+    pub tree: Arc<SvgTree>,
+    /// The WebRender image holding the rasterized tree, once it is ready.
+    pub image_key: Option<ImageKey>,
     // TODO: selected_style and selected
 }
 
