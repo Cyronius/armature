@@ -17,7 +17,8 @@ designs.
   contributors. The project began at Mozilla Research and is now hosted by Linux Foundation Europe. Armature is
   Servo plus a set of changes, and both are licensed under the [Mozilla Public License 2.0](LICENSE). Stylo,
   html5ever, xml5ever and markup5ever, vendored under `third_party/`, come from the Servo project too. The vendored
-  resvg and usvg keep their own licenses.
+  SVG parser and filter code ported from usvg and resvg keep their original licenses.
+  [SVG parser attribution](third_party/usvg.md) · [Filter attribution](third_party/resvg.md).
 - **[Firefox](https://www.mozilla.org/firefox/)** (Gecko, [source](https://github.com/mozilla-firefox/firefox)): when
   the specs leave room for interpretation, or a feature is missing, Armature often ports Gecko's behaviour, for example
   for modal dialogs, form controls, charset detection, media and canvas text. Gecko is also MPL 2.0. The
@@ -165,9 +166,10 @@ evaluations must include. Navigation to a new document invalidates the previous 
 
 ### Experimental native SVG
 
-Enable `--pref=layout_servo_svg_enabled=true` to try the native inline SVG renderer. It paints basic
-shapes and paths with solid fills, strokes and dashes, and supports transforms, nested viewports and
-group opacity.
+Armature's native rasterizer paints SVG images, including SVG drawn into canvas, and serialized inline SVG.
+Enable `--pref=layout_servo_svg_enabled=true` to build supported inline SVG scenes directly from layout.
+The layout path supports shapes, paths, solid fills, strokes, dashes, linear and radial gradients,
+transforms, nested viewports and group opacity.
 
 The initial Windows build passed all 39 `svg/shapes` tests with the preference on and off, including
 29 reftests and 38 scripted assertions. Seven additional stroke and viewport-resize reftests passed

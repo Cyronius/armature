@@ -1,6 +1,7 @@
 # Armature: native SVG design
 
-Step 1 is implemented behind `--pref=layout_servo_svg_enabled`, which defaults to off.
+The native renderer paints SVG images, SVG drawn into canvas, and inline SVG in both preference modes.
+The optional `--pref=layout_servo_svg_enabled` makes layout build supported inline scenes directly.
 
 - **Step 0** ported #46688 on 25 November 2026. Layout built a `servo_svg` tree from rectangles and emitted an
   empty `Fragment::Svg`. SVG attribute changes bump the DOM version only while the pref is on. Two Armature-specific
@@ -14,15 +15,46 @@ Step 1 is implemented behind `--pref=layout_servo_svg_enabled`, which defaults t
   rasterizes the tree with tiny-skia at the CSS content box's device-pixel size. Large rasters are reduced to fit
   a 64 MiB budget that includes opacity layers and clip masks. Layout resolves percentage transforms against the
   laid-out viewport and keeps the raster reusable when a restyle leaves the drawing unchanged. SVGs that use
-  unsupported paint servers, masks, markers, text, or `<use>` use resvg.
+  unsupported paint servers, masks, markers, text, or `<use>` use a scene built by the SVG image parser.
 
   The Windows prototype passed all 39 `svg/shapes` tests with the preference on and off, including 29 reftests
   and 38 scripted assertions. Seven additional stroke and viewport-resize reftests passed with native SVG enabled.
 
-This note plans the replacement of Armature's inline-SVG pipeline with SVG that Servo lays out and paints itself.
-It is based on reading how Armature works today, upstream Servo's work in progress, Gecko and Ladybird. The
-[SVG notes](svg.md) record what the current pipeline achieves (88.3% of the SVG tests on 25 November 2026, against
-88.6% for Firefox).
+- **Step 2 is underway.** Shapes can use native sRGB linear and radial gradients defined in the same outer SVG.
+  The renderer supports object-bounding-box and user-space coordinates, gradient templates, stop styles,
+  spread methods, and gradient transforms. Changes to a gradient definition invalidate its cached raster.
+
+The image parser in `components/svg/parse` builds paths, gradients, pattern tiles, nested clip paths, alpha
+and luminance masks, blend modes, outlined text, embedded images, and filter graphs into the same
+`SvgTree` used by inline layout. Asynchronous image rasterization and synchronous canvas drawing use that tree.
+The parser retains the usvg resolver's SVG and CSS behavior. [Parser attribution](../../third_party/usvg.md).
+The rasterizer applies filter primitives to bounded offscreen surfaces and renders `feImage` references through
+its own scene traversal. The CPU filter primitives retain their resvg source notices and licenses.
+[Resvg attribution](../../third_party/resvg.md).
+
+The parser and renderer share the filter program types. Paint resolution supplies the native scene for
+each `feImage` primitive as it emits the filter program.
+
+The image parser builds `SvgTree` during its paint-resolution pass. The cache keeps that scene and the
+image's intrinsic size. Parsed geometry shares its path buffers with the rasterizer, which uses them directly.
+Viewport-dependent images retain their source so the parser can resolve lengths for a different viewport.
+The resolver still uses temporary groups while computing bounds and resolving paint servers.
+
+Release verification after removing resvg covered 1,823 WPTs in each preference mode. The run included
+`svg`, `css/filter-effects`, and four image and canvas tests that passed in both modes. The two text reftests
+that changed from pass to fail have recorded failure expectations and fluctuated in earlier runs. Four
+additional canvas pixel checks passed for filter offsets, `feImage`, successive filter regions, and nested
+clipping. The SVG subset uses the same test IDs as the
+[29 November baseline](measurement-notes.md#svg-rerun-history).
+
+The unified parser release completed the same 1,823 WPTs in each preference mode. The four
+selected image and canvas WPTs and four standalone canvas pixel checks passed. The changed
+failure statuses had already appeared in earlier runs of the SVG text, font-unit, or focus
+tests. The parser unit tests for `calc()` and cyclic pattern fallback also passed.
+
+The design below describes the original pipeline and the remaining work to let layout build every inline SVG
+scene directly. It draws on upstream Servo's work in progress, Gecko and Ladybird. The [SVG notes](svg.md)
+track conformance.
 
 ## Why
 

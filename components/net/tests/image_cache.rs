@@ -11,7 +11,7 @@ use net::image_cache::ImageCacheFactoryImpl;
 use net_traits::image_cache::{
     FontResolver, ImageCache, ImageCacheFactory, ImageCacheResponseMessage, ImageCacheResult,
     ImageLoadListener, ImageOrMetadataAvailable, ImageResponse, PendingImageId,
-    PendingImageResponse,
+    PendingImageResponse, SvgFontRequest,
 };
 use net_traits::request::RequestId;
 use net_traits::{
@@ -19,8 +19,6 @@ use net_traits::{
     ResourceTimingType,
 };
 use paint_api::{CrossProcessPaintApi, PaintMessage};
-// For dummy Font Resolver
-use resvg::usvg::{Font, fontdb};
 use servo_base::id::{PipelineId, TEST_PIPELINE_ID, TEST_WEBVIEW_ID};
 use servo_url::ServoUrl;
 use uuid::Uuid;
@@ -32,7 +30,7 @@ use crate::mock_origin;
 struct DummyFontResolver;
 
 impl FontResolver for DummyFontResolver {
-    fn resolve(&self, _: &Font, _: &mut Arc<fontdb::Database>) -> Option<fontdb::ID> {
+    fn resolve(&self, _: &SvgFontRequest, _: &mut Arc<fontdb::Database>) -> Option<fontdb::ID> {
         None
     }
 

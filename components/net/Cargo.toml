@@ -36,6 +36,7 @@ data-url = { workspace = true }
 devtools_traits = { workspace = true, optional = true }
 embedder_traits = { workspace = true }
 fst = { workspace = true }
+fontdb = { workspace = true }
 fonts = { workspace = true }
 futures = { workspace = true }
 futures-core = { workspace = true }
@@ -66,7 +67,6 @@ postcard = { workspace = true }
 quick_cache = { workspace = true }
 rand = { workspace = true }
 regex = { workspace = true }
-resvg = { workspace = true }
 rustc-hash = { workspace = true }
 rustls = { workspace = true, features = ["aws-lc-rs"] }
 rustls-pki-types = { workspace = true }

@@ -21,25 +21,31 @@ use style::values::computed::Length as CssLength;
 use style::values::computed::basic_shape::{ClipPath, FillRule as ComputedFillRule};
 use style::values::computed::svg::{SVGPaint, SVGPaintKind};
 use style::values::computed::transform::TransformBox;
+use style::values::computed::url::ComputedUrl;
 use style::values::generics::svg::{SVGLength, SVGOpacity, SVGPaintFallback, SVGStrokeDashArray};
 use style::values::specified::svg::{
     PaintOrder as ComputedPaintOrder, ShapeRendering as ComputedShapeRendering, StrokeLinecap,
     StrokeLinejoin,
 };
-use style_traits::ToCss;
 
 use crate::style_ext::ComputedValuesExt;
 use crate::svg::primitives::attrs::from_length_percentage;
 
-/// Unsupported paint effects need the legacy renderer for the entire SVG viewport.
-pub(crate) fn requires_legacy_paint(style: &ComputedValues) -> bool {
+/// Effects that require building the viewport's scene through the SVG image parser.
+pub(crate) fn requires_image_paint(
+    style: &ComputedValues,
+    supports_url: impl Fn(&ComputedUrl) -> bool,
+) -> bool {
     let inherited = style.get_inherited_svg();
     let svg = style.get_svg();
     let effects = style.get_effects();
-    let is_solid =
-        |paint: &SVGPaint| matches!(paint.kind, SVGPaintKind::Color(_) | SVGPaintKind::None);
-    !is_solid(&inherited.fill) ||
-        !is_solid(&inherited.stroke) ||
+    let supported = |paint: &SVGPaint| match &paint.kind {
+        SVGPaintKind::Color(_) | SVGPaintKind::None => true,
+        SVGPaintKind::PaintServer(url) => supports_url(url),
+        SVGPaintKind::ContextFill | SVGPaintKind::ContextStroke => false,
+    };
+    !supported(&inherited.fill) ||
+        !supported(&inherited.stroke) ||
         !inherited.marker_start.is_none() ||
         !inherited.marker_mid.is_none() ||
         !inherited.marker_end.is_none() ||
@@ -155,6 +161,8 @@ pub(crate) fn node_style(style: &ComputedValues) -> Option<NodeStyle> {
         mask: None,
         filter: None,
         opacity: Opacity::new(style.get_effects().opacity),
+        isolation: style.get_box().isolation == style::computed_values::isolation::T::Isolate,
+        blend_mode: servo_svg::tiny_skia::BlendMode::SourceOver,
         markers: None,
     })
 }
@@ -164,7 +172,7 @@ fn paint_server(style: &ComputedValues, paint: &SVGPaint) -> Option<PaintServer>
         SVGPaintKind::None => return None,
         SVGPaintKind::Color(color) => PaintServer::Solid(svg_color(style.resolve_color(color))),
         SVGPaintKind::PaintServer(url) => PaintServer::Ref {
-            id: Id::new(url_fragment(url)),
+            id: Id::new(url.url().and_then(|url| url.fragment()).unwrap_or_default()),
             fallback: match &paint.fallback {
                 SVGPaintFallback::Color(color) => Some(svg_color(style.resolve_color(color))),
                 SVGPaintFallback::None | SVGPaintFallback::Unset => None,
@@ -175,16 +183,7 @@ fn paint_server(style: &ComputedValues, paint: &SVGPaint) -> Option<PaintServer>
     })
 }
 
-/// The fragment of a paint server URL, which names the referenced element.
-fn url_fragment(url: &impl ToCss) -> String {
-    let css = url.to_css_string();
-    let Some((_, fragment)) = css.split_once('#') else {
-        return String::new();
-    };
-    fragment.trim_end_matches([')', '"', '\'']).to_owned()
-}
-
-fn svg_color(color: AbsoluteColor) -> svgtypes::Color {
+pub(crate) fn svg_color(color: AbsoluteColor) -> svgtypes::Color {
     let color = color.to_color_space(ColorSpace::Srgb);
     let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
     svgtypes::Color::new_rgba(

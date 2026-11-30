@@ -2,9 +2,11 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use cssparser::{Parser, Token};
 use euclid::default::{Point2D, Rect, Size2D};
 use kurbo::Shape as _;
 use layout_api::{LayoutElement, LayoutNode};
@@ -12,7 +14,7 @@ use log::debug;
 use script::layout_dom::{ServoLayoutElement, ServoLayoutNode};
 use servo_arc::Arc as ServoArc;
 use servo_svg::document::{
-    AspectAlign, AspectRatio, MeetOrSlice, SvgTree, SvgViewport, ViewBox, ViewportInfo,
+    AspectAlign, AspectRatio, GradientDef, MeetOrSlice, SvgTree, SvgViewport, ViewBox, ViewportInfo,
 };
 use servo_svg::element::{Container, Shape, SvgNode, SvgTag};
 use servo_svg::units::{Id, Length};
@@ -20,13 +22,15 @@ use servo_svg::{ViewportSize, shape_path};
 use style::computed_value_flags::ComputedValueFlags;
 use style::properties::ComputedValues;
 use style::values::specified::box_::Overflow;
+use url::Position;
 use web_atoms::local_name;
 
 use crate::context::LayoutContext;
 use crate::svg::cache::SvgNodeKey;
 use crate::svg::primitives::attrs::{from_length_percentage, get_attr, parse_length};
 use crate::svg::primitives::geometry::build_shape;
-use crate::svg::primitives::style::{node_style, requires_legacy_paint, transform};
+use crate::svg::primitives::gradient::build_gradients;
+use crate::svg::primitives::style::{node_style, requires_image_paint, transform};
 
 struct UnsupportedSvg;
 
@@ -35,6 +39,7 @@ pub(crate) struct SvgTreeBuilder<'dom, 'a> {
     context: &'a LayoutContext<'a>,
     root_width: f32,
     root_height: f32,
+    gradients: OnceCell<HashMap<String, Arc<GradientDef>>>,
 }
 
 impl<'dom, 'a> SvgTreeBuilder<'dom, 'a> {
@@ -51,11 +56,15 @@ impl<'dom, 'a> SvgTreeBuilder<'dom, 'a> {
             context,
             root_width,
             root_height,
+            gradients: OnceCell::new(),
         }
     }
 
     pub(crate) fn build(self) -> Option<Arc<SvgTree>> {
         let element = self.root_node.as_element()?;
+        if has_svg_filter(&element) {
+            return None;
+        }
         let style = self.computed_style(self.root_node)?;
         let view_box = parse_view_box(&element);
         let aspect_ratio = parse_aspect_ratio(&element);
@@ -82,7 +91,7 @@ impl<'dom, 'a> SvgTreeBuilder<'dom, 'a> {
                 overflow_visible: false,
                 aspect_ratio,
             },
-            gradients: HashMap::new(),  // TODO
+            gradients: self.gradients.into_inner().unwrap_or_default(),
             clip_paths: HashMap::new(), // TODO
             patterns: HashMap::new(),   // TODO
             masks: HashMap::new(),      // TODO
@@ -137,7 +146,9 @@ impl<'dom, 'a> SvgTreeBuilder<'dom, 'a> {
             *local_name,
             local_name!("defs") |
                 local_name!("desc") |
+                local_name!("linearGradient") |
                 local_name!("metadata") |
+                local_name!("radialGradient") |
                 local_name!("script") |
                 local_name!("style") |
                 local_name!("title")
@@ -159,12 +170,23 @@ impl<'dom, 'a> SvgTreeBuilder<'dom, 'a> {
         }) {
             return Err(UnsupportedSvg);
         }
-        // Stylo resolves viewport units against the document's viewport. The legacy renderer
+        // Stylo resolves viewport units against the document's viewport. The SVG image parser
         // can resolve them against the initial SVG viewport instead.
         if style
             .flags
             .contains(ComputedValueFlags::USES_VIEWPORT_UNITS) ||
-            requires_legacy_paint(&style)
+            has_svg_filter(&element) ||
+            requires_image_paint(&style, |url| {
+                let document_url = self.context.document_url.as_url();
+                url.url().is_some_and(|url| {
+                    url[..Position::AfterQuery] == document_url[..Position::AfterQuery] &&
+                        url.fragment().is_some_and(|fragment| {
+                            self.gradients
+                                .get_or_init(|| build_gradients(self.root_node, self.context))
+                                .contains_key(fragment)
+                        })
+                })
+            })
         {
             return Err(UnsupportedSvg);
         }
@@ -245,6 +267,42 @@ impl<'dom, 'a> SvgTreeBuilder<'dom, 'a> {
         element.style_data()?;
         Some(node.style(&self.context.style_context))
     }
+}
+
+/// Stylo's Servo filter type accepts CSS filter functions but omits URL filters.
+/// The image parser handles authored URL filters when building its scene.
+fn has_svg_filter(element: &ServoLayoutElement) -> bool {
+    if get_attr(element, &local_name!("filter")).is_some_and(|value| {
+        let value = value.trim();
+        !value.is_empty() && !value.eq_ignore_ascii_case("none")
+    }) {
+        return true;
+    }
+    let Some(style) = get_attr(element, &local_name!("style")) else {
+        return false;
+    };
+    let mut parser = Parser::new(style);
+    let mut declaration_start = true;
+    let mut filter_declaration = false;
+    while let Ok(token) = parser.next() {
+        match token {
+            Token::Semicolon => {
+                declaration_start = true;
+                filter_declaration = false;
+                continue;
+            },
+            Token::Ident(name) if declaration_start && name.eq_ignore_ascii_case("filter") => {
+                filter_declaration = parser.try_parse(Parser::expect_colon).is_ok();
+            },
+            Token::UnquotedUrl(_) if filter_declaration => return true,
+            Token::Function(name) if filter_declaration && name.eq_ignore_ascii_case("url") => {
+                return true;
+            },
+            _ => {},
+        }
+        declaration_start = false;
+    }
+    false
 }
 
 /// The object bounding box of a shape, for `transform-box: fill-box`.

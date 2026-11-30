@@ -2,6 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+mod svg_image;
+
+use std::borrow::Cow;
 use std::cell::OnceCell;
 use std::cmp::min;
 use std::collections::hash_map::Entry::{Occupied, Vacant};
@@ -28,16 +31,14 @@ use parking_lot::Mutex;
 use pixels::{CorsStatus, ImageFrame, ImageMetadata, PixelFormat, RasterImage, load_from_memory};
 use profile_traits::mem::{Report, ReportKind};
 use profile_traits::path;
-use resvg::tiny_skia;
-use resvg::usvg::{self, fontdb};
 use rustc_hash::{FxHashMap, FxHashSet};
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::generic_channel::GenericSharedMemory;
 use servo_base::id::{PipelineId, WebViewId};
 pub use servo_base::panic::SUPPRESS_ABORT_IN_PANIC_HOOK;
 use servo_base::threadpool::ThreadPool;
-use servo_svg::ViewportSize;
 use servo_svg::document::SvgTree;
+use servo_svg::{ViewportSize, parse as svg_parser, tiny_skia};
 use servo_url::{ImmutableOrigin, ServoUrl};
 use uuid::Uuid;
 use webrender_api::units::DeviceIntSize;
@@ -45,12 +46,13 @@ use webrender_api::{
     ImageDescriptor, ImageDescriptorFlags, ImageFormat, ImageKey as WebRenderImageKey,
 };
 
+use self::svg_image::SvgImage;
 use crate::image_cache::KeyCacheState::PipelineClosed;
 
 /// Returns `true` if embedder's custom panic hook handler should *not* treat the panic
 /// as a fatal error that requires termination of the engine.
 ///
-/// This is needed to catch and silence panics in `resvg` crate. `servoshell
+/// This is needed to catch and silence panics during SVG processing. `servoshell`
 /// registers a custom panic hook that aborts the process in `hard_fail` mode
 /// even when using `catch_unwind`.
 pub fn should_panic_hook_suppress_termination() -> bool {
@@ -62,7 +64,7 @@ pub fn should_panic_hook_suppress_termination() -> bool {
 // something of higher resolution.
 const FALLBACK_RIPPY: &[u8] = include_bytes!("resources/rippy.png");
 
-/// The current SVG stack relies on `resvg` to provide the natural dimensions of
+/// The current SVG stack relies on `usvg` to provide the natural dimensions of
 /// the SVG, which it automatically infers from the width/height/viewBox properties
 /// of the SVG. Since these can be arbitrarily large, this can cause us to allocate
 /// a pixmap with very large dimensions leading to the process being killed due to
@@ -148,7 +150,7 @@ impl OutermostSvgSize {
 }
 
 /// An SVG image without a `viewBox`, whose outermost `<svg>` element lacks an absolute width
-/// or height. usvg resolves such sizes against a fixed size of 100 by 100 and then shrinks the
+/// or height. The parser resolves such sizes against a fixed size of 100 by 100 and then shrinks the
 /// image to its content, but they should be resolved against the viewport that the image is
 /// drawn in, with its content at its own scale. So the image is parsed again for each size it
 /// is rasterized at, with those sizes replaced by the size of the viewport.
@@ -166,8 +168,8 @@ impl ViewportDependentSvg {
         &self,
         viewport_width: f32,
         viewport_height: f32,
-        usvg_options: &usvg::Options,
-    ) -> Option<usvg::Tree> {
+        svg_parser_options: &svg_parser::Options,
+    ) -> Option<SvgImage> {
         let document = parse_xml(&self.text).ok()?;
         let text = with_outermost_svg_sizes(
             &self.text,
@@ -181,19 +183,22 @@ impl ViewportDependentSvg {
                 .or_else(|| self.height.resolve_against_viewport(viewport_height))
                 .map(Some),
         );
-        usvg::Tree::from_str(&text, usvg_options).ok()
+        let resolved_document = match &text {
+            Cow::Borrowed(_) => document,
+            Cow::Owned(text) => parse_xml(text).ok()?,
+        };
+        SvgImage::parse(&resolved_document, svg_parser_options).ok()
     }
 }
 
 const INVALID_SVG_DOCUMENT: &str = "Not a valid SVG document";
 
-fn parse_xml(text: &str) -> Result<usvg::roxmltree::Document<'_>, &'static str> {
-    // These are the options that `usvg::Tree::from_str` uses.
-    let options = usvg::roxmltree::ParsingOptions {
+fn parse_xml(text: &str) -> Result<svg_parser::roxmltree::Document<'_>, &'static str> {
+    let options = svg_parser::roxmltree::ParsingOptions {
         allow_dtd: true,
         ..Default::default()
     };
-    usvg::roxmltree::Document::parse_with_options(text, options).map_err(|error| {
+    svg_parser::roxmltree::Document::parse_with_options(text, options).map_err(|error| {
         warn!("Error when parsing SVG data: {error}");
         INVALID_SVG_DOCUMENT
     })
@@ -202,12 +207,15 @@ fn parse_xml(text: &str) -> Result<usvg::roxmltree::Document<'_>, &'static str> 
 /// Returns `text`, the source of `document`, with the `width` and `height` attributes of its
 /// root element changed: `None` keeps an attribute, `Some(None)` removes it and
 /// `Some(Some(length))` sets it to that length.
-fn with_outermost_svg_sizes(
-    text: &str,
-    document: &usvg::roxmltree::Document,
+fn with_outermost_svg_sizes<'a>(
+    text: &'a str,
+    document: &svg_parser::roxmltree::Document,
     width: Option<Option<f32>>,
     height: Option<Option<f32>>,
-) -> String {
+) -> Cow<'a, str> {
+    if width.is_none() && height.is_none() {
+        return Cow::Borrowed(text);
+    }
     let root = document.root_element();
     let element_start = root.range().start;
     // New attributes go right after the element name.
@@ -233,7 +241,7 @@ fn with_outermost_svg_sizes(
     for (range, replacement) in edits {
         text.replace_range(range, &replacement);
     }
-    text
+    Cow::Owned(text)
 }
 
 /// <https://svgwg.org/svg2-draft/coords.html#SizingSVGInCSS>
@@ -263,15 +271,15 @@ fn natural_dimensions_of_outermost_svg_element(
 }
 
 struct ParsedSvgDocument {
-    tree: usvg::Tree,
+    tree: SvgImage,
     natural_dimensions: VectorImageNaturalDimensions,
     viewport_dependent: Option<ViewportDependentSvg>,
     background: Option<svgtypes::Color>,
 }
 
 /// The CSS background color of the outermost `<svg>` element, from its `style` attribute.
-/// resvg doesn't paint it, but the root element's background is part of the image.
-fn root_background_color(root: &usvg::roxmltree::Node) -> Option<svgtypes::Color> {
+/// The SVG rasterizer doesn't paint it, but the root element's background is part of the image.
+fn root_background_color(root: &svg_parser::roxmltree::Node) -> Option<svgtypes::Color> {
     let style = root.attribute("style")?;
     let mut background = None;
     for declaration in style.split(';') {
@@ -299,7 +307,10 @@ struct SvgViewFragment {
 }
 
 impl SvgViewFragment {
-    fn from_url_fragment(fragment: &str, document: &usvg::roxmltree::Document) -> Option<Self> {
+    fn from_url_fragment(
+        fragment: &str,
+        document: &svg_parser::roxmltree::Document,
+    ) -> Option<Self> {
         let decoded = percent_encoding::percent_decode_str(fragment)
             .decode_utf8()
             .ok()?;
@@ -416,7 +427,7 @@ impl SvgViewFragment {
 
 fn with_outermost_svg_view(
     text: &str,
-    document: &usvg::roxmltree::Document,
+    document: &svg_parser::roxmltree::Document,
     view: &SvgViewFragment,
 ) -> String {
     let root = document.root_element();
@@ -532,13 +543,13 @@ impl SpatialFragment {
 fn parse_svg_document_in_memory(
     bytes: &[u8],
     url_fragment: Option<&str>,
-    usvg_options: Arc<usvg::Options>,
+    svg_parser_options: &svg_parser::Options,
 ) -> Result<ParsedSvgDocument, &'static str> {
-    // usvg throws away whether the root `width`, `height` and `viewBox` attributes were
+    // The resolved render scene omits whether the root `width`, `height` and `viewBox` attributes were
     // given, so parse the XML first and read them from the document.
     let decompressed;
     let bytes = if bytes.starts_with(&[0x1f, 0x8b]) {
-        decompressed = usvg::decompress_svgz(bytes).map_err(|_| INVALID_SVG_DOCUMENT)?;
+        decompressed = svg_parser::decompress_svgz(bytes).map_err(|_| INVALID_SVG_DOCUMENT)?;
         &decompressed
     } else {
         bytes
@@ -573,21 +584,16 @@ fn parse_svg_document_in_memory(
     };
     if view_box_disables_rendering || [width, height].contains(&OutermostSvgSize::Absolute(0.)) {
         // A width or height of zero, of the element or of its `viewBox`, disables rendering.
-        // usvg rejects some of these documents, so render an empty document instead.
-        let tree = usvg::Tree::from_str(
-            "<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>",
-            &usvg_options,
-        )
-        .map_err(to_parse_error)?;
+        // The parser rejects some of these documents, so render an empty document instead.
         return Ok(ParsedSvgDocument {
-            tree,
+            tree: SvgImage::empty(),
             natural_dimensions,
             viewport_dependent: None,
             background: None,
         });
     }
 
-    // usvg rejects negative sizes, which behave as `auto`, so remove them.
+    // The parser rejects negative sizes, which behave as `auto`, so remove them.
     let remove_if_negative =
         |size: OutermostSvgSize| (size == OutermostSvgSize::Negative).then_some(None);
     let text = with_outermost_svg_sizes(
@@ -597,12 +603,23 @@ fn parse_svg_document_in_memory(
         remove_if_negative(height),
     );
     let text = if let Some(view) = view.as_ref() {
-        let document = parse_xml(&text)?;
-        with_outermost_svg_view(&text, &document, view)
+        let revised;
+        let view_document = match &text {
+            Cow::Borrowed(_) => &document,
+            Cow::Owned(text) => {
+                revised = parse_xml(text)?;
+                &revised
+            },
+        };
+        Cow::Owned(with_outermost_svg_view(&text, view_document, view))
     } else {
         text
     };
-    let tree = usvg::Tree::from_str(&text, &usvg_options).map_err(to_parse_error)?;
+    let tree = match &text {
+        Cow::Borrowed(_) => SvgImage::parse(&document, svg_parser_options),
+        Cow::Owned(text) => SvgImage::parse(&parse_xml(text)?, svg_parser_options),
+    }
+    .map_err(to_parse_error)?;
     let has_absolute_size = |size| matches!(size, OutermostSvgSize::Absolute(_));
     // A non-scaling stroke is outlined in the outer SVG viewport. If the root
     // uses a viewBox but has an automatic size, rasterizing at a natural size
@@ -614,7 +631,7 @@ fn parse_svg_document_in_memory(
         (view_box.is_none() || inline_non_scaling_stroke) &&
             !(has_absolute_size(width) && has_absolute_size(height)))
     .then(|| ViewportDependentSvg {
-        text: Arc::new(text),
+        text: Arc::new(text.into_owned()),
         width,
         height,
         force_viewport_size: view.is_some(),
@@ -633,7 +650,7 @@ fn decode_bytes_sync(
     cors: CorsStatus,
     content_type: Option<Mime>,
     url_fragment: Option<&str>,
-    usvg_options: Arc<usvg::Options>,
+    svg_parser_options: &svg_parser::Options,
 ) -> DecoderMsg {
     let is_svg_document = content_type.is_some_and(|content_type| {
         (
@@ -644,7 +661,7 @@ fn decode_bytes_sync(
     });
 
     let image = if is_svg_document {
-        parse_svg_document_in_memory(bytes, url_fragment, usvg_options)
+        parse_svg_document_in_memory(bytes, url_fragment, svg_parser_options)
             .ok()
             .map(|document| {
                 let size = document.tree.size();
@@ -799,7 +816,7 @@ impl CompletedLoad {
 #[derive(Clone, MallocSizeOf)]
 struct VectorImageData {
     #[conditional_malloc_size_of]
-    svg_tree: Arc<usvg::Tree>,
+    svg_tree: Arc<SvgImage>,
     #[ignore_malloc_size_of = "plain data"]
     background: Option<svgtypes::Color>,
     natural_dimensions: VectorImageNaturalDimensions,
@@ -1402,28 +1419,21 @@ impl ImageCacheFactory for ImageCacheFactoryImpl {
         paint_api: &CrossProcessPaintApi,
         font_resolver: Arc<dyn FontResolver>,
     ) -> Arc<dyn ImageCache> {
-        let image_string_href_resolver = Box::new(move |_: &str, _: &usvg::Options| {
-            // Do not try to load `href` in <image> as local file path.
-            None
-        });
         let font_resolver2 = font_resolver.clone();
         let font_resolver3 = font_resolver.clone();
-        let usvg_font_resolver = usvg::FontResolver {
+        let svg_font_resolver = svg_parser::FontResolver {
             select_font: Box::new(move |font, database| font_resolver2.resolve(font, database)),
             select_fallback: Box::new(move |char, ids, database| {
                 font_resolver3.resolve_fallback(char, ids, database)
             }),
         };
 
-        let opt = usvg::Options {
+        let opt = svg_parser::Options {
             languages: vec![net_traits::get_current_locale().0.clone()],
-            image_href_resolver: usvg::ImageHrefResolver {
-                resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
-                resolve_string: image_string_href_resolver,
-            },
-            font_resolver: usvg_font_resolver,
+            image_href_resolver: svg_parser::ImageHrefResolver::data_only(),
+            font_resolver: svg_font_resolver,
             fontdb: Arc::new(fontdb::Database::new()),
-            ..usvg::Options::default()
+            ..svg_parser::Options::default()
         };
 
         Arc::new(ImageCacheImpl {
@@ -1445,9 +1455,22 @@ impl ImageCacheFactory for ImageCacheFactoryImpl {
             native_svg_trees: Default::default(),
             broken_image_icon_data: self.broken_image_icon_data.clone(),
             thread_pool: self.thread_pool.clone(),
-            usvg_options: Arc::new(opt),
-            usvg_font_resolver: font_resolver.clone(),
+            svg_parser_options: Arc::new(SvgParserOptions(opt)),
+            svg_font_resolver: font_resolver.clone(),
         })
+    }
+}
+
+struct SvgParserOptions(svg_parser::Options<'static>);
+
+impl MallocSizeOfTrait for SvgParserOptions {
+    fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
+        let options = &self.0;
+        options.font_family.size_of(ops) +
+            options.languages.size_of(ops) +
+            options.style_sheet.size_of(ops) +
+            options.fontdb.conditional_size_of(ops) +
+            options.resources_dir.size_of(ops)
     }
 }
 
@@ -1464,21 +1487,21 @@ pub struct ImageCacheImpl {
     /// Thread pool for image decoding. This is shared with other [`ImageCache`]s in the
     /// same process.
     thread_pool: Arc<ThreadPool>,
-    /// The options for usvg. Contains a fontdb::Database and fontresolver.
-    usvg_options: Arc<usvg::Options<'static>>,
+    /// SVG parsing options and the font database.
+    svg_parser_options: Arc<SvgParserOptions>,
     /// A font resolve used for resolving fonts when rasterizing SVGs.
     ///
-    /// This is only used inside `usvg::Options` but is here so we can measure it.
-    usvg_font_resolver: Arc<dyn FontResolver>,
+    /// This is only used inside `svg_parser::Options` but is here so we can measure it.
+    svg_font_resolver: Arc<dyn FontResolver>,
 }
 
 impl ImageCache for ImageCacheImpl {
     fn memory_reports(&self, prefix: &str, ops: &mut MallocSizeOfOps) -> Vec<Report> {
         let store_size = self.store.lock().size_of(ops);
-        let fontdb_size = self.usvg_options.conditional_size_of(ops);
+        let fontdb_size = self.svg_parser_options.conditional_size_of(ops);
         let broken_image_size = self.broken_image_icon_data.conditional_size_of(ops);
         let svg_id_map = self.svg_id_image_id_map.conditional_size_of(ops);
-        let svg_font_resolver = self.usvg_font_resolver.size_of(ops);
+        let svg_font_resolver = self.svg_font_resolver.size_of(ops);
         vec![
             Report {
                 path: path![prefix, "image-cache", "cache"],
@@ -1501,7 +1524,7 @@ impl ImageCache for ImageCacheImpl {
                 size: svg_font_resolver,
             },
             Report {
-                path: path![prefix, "image-cache", "usvg_options"],
+                path: path![prefix, "image-cache", "svg_parser_options"],
                 kind: ReportKind::ExplicitSystemHeapSize,
                 size: fontdb_size,
             },
@@ -1549,9 +1572,12 @@ impl ImageCache for ImageCacheImpl {
         let mask_key = self.get_image_key()?;
         let (descriptor, data) = image.alpha_mask_descriptor_and_data();
         let mut store = self.store.lock();
-        store
-            .paint_api
-            .add_image(mask_key, descriptor, SerializableImageData::Raw(data), false);
+        store.paint_api.add_image(
+            mask_key,
+            descriptor,
+            SerializableImageData::Raw(data),
+            false,
+        );
         store.alpha_mask_keys.insert(source_key, mask_key);
         Some(mask_key)
     }
@@ -1690,18 +1716,22 @@ impl ImageCache for ImageCacheImpl {
         let height = u32::try_from(requested_size.height)
             .unwrap_or(0)
             .min(MAX_SVG_PIXMAP_DIMENSION);
-        let size = tiny_skia::IntSize::from_wh(width, height).unwrap_or(natural_size);
+        let size = tiny_skia::IntSize::from_wh(width, height).unwrap_or_else(|| {
+            let natural_width = natural_size.width().min(MAX_SVG_PIXMAP_DIMENSION);
+            let natural_height = natural_size.height().min(MAX_SVG_PIXMAP_DIMENSION);
+            tiny_skia::IntSize::from_wh(natural_width, natural_height).unwrap()
+        });
         let mut pixmap = tiny_skia::Pixmap::new(size.width(), size.height())?;
 
-        // Canvas draws an already loaded image synchronously. Isolate malformed SVGs that
-        // make resvg panic, just as the asynchronous layout rasterization path does.
+        // Canvas draws an already loaded image synchronously. Isolate rasterization
+        // panics, just as the asynchronous layout rasterization path does.
         let previous = SUPPRESS_ABORT_IN_PANIC_HOOK.replace(true);
         let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
             let viewport_tree = vector_image.viewport_dependent.as_ref().and_then(|svg| {
                 svg.tree_for_viewport(
                     requested_size.width as f32,
                     requested_size.height as f32,
-                    &self.usvg_options,
+                    &self.svg_parser_options.0,
                 )
             });
             let svg_tree = viewport_tree.as_ref().unwrap_or(&vector_image.svg_tree);
@@ -1710,11 +1740,11 @@ impl ImageCache for ImageCacheImpl {
                 size.width() as f32 / natural_size.width() as f32,
                 size.height() as f32 / natural_size.height() as f32,
             );
-            resvg::render(svg_tree, transform, &mut pixmap.as_mut());
+            svg_tree.render(transform, &mut pixmap.as_mut());
         }));
         SUPPRESS_ABORT_IN_PANIC_HOOK.set(previous);
         if result.is_err() {
-            warn!("resvg panicked while drawing SVG image {image_id:?} into canvas");
+            warn!("SVG rasterization panicked while drawing image {image_id:?} into canvas");
             return None;
         }
 
@@ -1814,7 +1844,7 @@ impl ImageCache for ImageCacheImpl {
         }
 
         let store = self.store.clone();
-        let usvg_options = self.usvg_options.clone();
+        let svg_parser_options = self.svg_parser_options.clone();
         self.thread_pool.spawn(move || {
             let mut pixmap = tiny_skia::Pixmap::new(
                 tinyskia_requested_size.width(),
@@ -1822,9 +1852,8 @@ impl ImageCache for ImageCacheImpl {
             )
             .unwrap();
 
-            // Some SVG documents, primarily ones created by fuzzers, can cause resvg to fail
-            // assertions and panic. We catch any panics in `resvg::render` here so that we don't
-            // crash the whole engine for such cases. In case of a panic, the completion listeners
+            // Some SVG documents can cause rasterization to fail assertions and panic.
+            // Catch panics here to avoid crashing the engine. In case of a panic, the completion listeners
             // added for this request will never get called.
             //
             // We also need to set `SUPPRESS_ABORT_IN_PANIC_HOOK` for the duration of the call
@@ -1832,7 +1861,7 @@ impl ImageCache for ImageCacheImpl {
             // the process when run in hard_fail mode.
             //
             // `AssertUnwindSafe` should be safe here since we will remove the `vector_image`
-            // from `store.vector_images` and won't use it again. This assumes `resvg::render`
+            // from `store.vector_images` and won't use it again. This assumes rasterization
             // doesn't use internal global state that could become invalid after the panic.
             if let Some(color) = vector_image.background {
                 pixmap.fill(tiny_skia::Color::from_rgba8(
@@ -1843,18 +1872,25 @@ impl ImageCache for ImageCacheImpl {
                 ));
             }
             SUPPRESS_ABORT_IN_PANIC_HOOK.set(true);
-            let resvg_result = std::panic::catch_unwind(AssertUnwindSafe(|| {
+            let rasterization_result = std::panic::catch_unwind(AssertUnwindSafe(|| {
                 let viewport_tree = vector_image.viewport_dependent.as_ref().and_then(|svg| {
                     svg.tree_for_viewport(
                         requested_size.width as f32 / device_pixel_ratio,
                         requested_size.height as f32 / device_pixel_ratio,
-                        &usvg_options,
+                        &svg_parser_options.0,
                     )
                 });
                 let svg_tree = viewport_tree.as_ref().unwrap_or(&vector_image.svg_tree);
                 let natural_size = svg_tree.size().to_int_size();
                 let (x, y, width, height) = vector_image.spatial_fragment.map_or_else(
-                    || (0., 0., natural_size.width() as f32, natural_size.height() as f32),
+                    || {
+                        (
+                            0.,
+                            0.,
+                            natural_size.width() as f32,
+                            natural_size.height() as f32,
+                        )
+                    },
                     |clip| (clip.x, clip.y, clip.width, clip.height),
                 );
                 let scale_x = tinyskia_requested_size.width() as f32 / width;
@@ -1867,7 +1903,7 @@ impl ImageCache for ImageCacheImpl {
                     -x * scale_x,
                     -y * scale_y,
                 );
-                resvg::render(svg_tree, transform, &mut pixmap.as_mut());
+                svg_tree.render(transform, &mut pixmap.as_mut());
 
                 let bytes = pixmap.take();
                 let frame = ImageFrame {
@@ -1894,7 +1930,7 @@ impl ImageCache for ImageCacheImpl {
             }));
             SUPPRESS_ABORT_IN_PANIC_HOOK.set(false);
 
-            match resvg_result {
+            match rasterization_result {
                 Ok(rasterized_image) => {
                     let mut store = store.lock();
                     store.load_image_with_keycache(PendingKey::Svg((
@@ -1904,7 +1940,7 @@ impl ImageCache for ImageCacheImpl {
                     )));
                 },
                 Err(_) => {
-                    warn!("resvg panicked while rasterizing SVG image {image_id:?} at {requested_size:?}");
+                    warn!("Rasterizing SVG image {image_id:?} at {requested_size:?} panicked");
                     let mut store = store.lock();
                     // Clean up data for this rasterization request.
                     store
@@ -1917,7 +1953,7 @@ impl ImageCache for ImageCacheImpl {
                     // Remove the `image_id` from `vector_images` so the check at the top of this
                     // method will fail for subsequent calls and won't trigger rasterization
                     // again. Note, however, this means subsequent rasterization requests for
-                    // a different `requested_size` will also fail, but the panics in resvg so far
+                    // a different `requested_size` will also fail, but the panics so far
                     // seem indepenent of the size, so this should be good enough.
                     store.vector_images.remove(&image_id);
                 },
@@ -2003,8 +2039,8 @@ impl ImageCache for ImageCacheImpl {
                     .min(f64::from(MAX_SVG_PIXMAP_DIMENSION) / f64::from(width.max(height)))
                     .min(1.0);
                 let pixmap_width = ((f64::from(width) * downscale) as u32).clamp(1, max_pixels);
-                let pixmap_height = ((f64::from(height) * downscale) as u32)
-                    .clamp(1, max_pixels / pixmap_width);
+                let pixmap_height =
+                    ((f64::from(height) * downscale) as u32).clamp(1, max_pixels / pixmap_width);
                 let transform = tiny_skia::Transform::from_scale(
                     pixmap_width as f32 / viewport.width,
                     pixmap_height as f32 / viewport.height,
@@ -2012,7 +2048,7 @@ impl ImageCache for ImageCacheImpl {
                 let Some(mut pixmap) = tiny_skia::Pixmap::new(pixmap_width, pixmap_height) else {
                     return;
                 };
-                // As with resvg above, don't let a panic while painting crash the engine.
+                // Keep a panic while painting from terminating the engine.
                 SUPPRESS_ABORT_IN_PANIC_HOOK.set(true);
                 let painted = std::panic::catch_unwind(AssertUnwindSafe(|| {
                     servo_svg::render_svg_tree(&tree, viewport, transform, &mut pixmap.as_mut());
@@ -2213,7 +2249,7 @@ impl ImageCache for ImageCacheImpl {
                         };
 
                         let local_store = self.store.clone();
-                        let usvg_options = self.usvg_options.clone();
+                        let svg_parser_options = self.svg_parser_options.clone();
                         self.thread_pool.spawn(move || {
                             let msg = decode_bytes_sync(
                                 key,
@@ -2221,7 +2257,7 @@ impl ImageCache for ImageCacheImpl {
                                 cors_status,
                                 content_type,
                                 url_fragment.as_deref(),
-                                usvg_options,
+                                &svg_parser_options.0,
                             );
                             local_store.lock().handle_decoder(msg);
                         });

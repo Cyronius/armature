@@ -6,9 +6,7 @@
 //! DOM that measure them: `getBBox()`, `getTotalLength()`, `getPointAtLength()`,
 //! `isPointInFill()` and `isPointInStroke()`.
 //!
-//! Servo renders SVG by handing the serialized document fragment to resvg, so layout knows
-//! nothing about the geometry of SVG elements; this module recomputes it from the
-//! attributes.
+//! The DOM computes these measurements from the geometry attributes and computed style.
 
 use std::collections::HashSet;
 use std::fmt::Write;

@@ -22,6 +22,9 @@ pub struct NodeStyle {
     pub mask: Option<DefRef<MaskDef>>,
     pub filter: Option<DefRef<FilterDef>>,
     pub opacity: Opacity,
+    pub isolation: bool,
+    #[ignore_malloc_size_of = "Plain enum"]
+    pub blend_mode: tiny_skia::BlendMode,
     pub markers: Option<MarkerRefs>,
 }
 
@@ -37,6 +40,8 @@ impl Default for NodeStyle {
             mask: None,
             filter: None,
             opacity: Opacity::ONE,
+            isolation: false,
+            blend_mode: tiny_skia::BlendMode::SourceOver,
             markers: None,
         }
     }

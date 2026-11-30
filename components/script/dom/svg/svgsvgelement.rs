@@ -461,7 +461,7 @@ impl SVGSVGElement {
                         direction,
                         SVGLengthValue::number(0.0),
                     );
-                    // resvg reads geometry from SVG attributes. Keep the live
+                    // The SVG image parser reads geometry from SVG attributes. Keep the live
                     // attribute unchanged and write its sampled value to the copy.
                     clone.set_svg_attribute(
                         cx,

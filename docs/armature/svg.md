@@ -4,10 +4,10 @@ Detail behind the SVG row of the [README](../../README.md) conformance table: wh
 
 ## What has been done
 
-- **Native shape rendering** is available with `--pref=layout_servo_svg_enabled`. Layout builds the SVG tree from
-  computed style and sends it to the image cache for rasterization. Basic shapes, paths, solid fills and strokes,
-  nested viewports, and group opacity use this path. SVGs with unsupported content use resvg. The
-  [native SVG design](svg-native.md) describes the remaining stages.
+- **Native rasterization** covers SVG images, canvas drawing, and inline SVG. With
+  `--pref=layout_servo_svg_enabled`, layout builds basic shapes, paths, solid fills and strokes, gradients,
+  nested viewports, and group opacity directly from computed style. Other scenes use the SVG image parser
+  before rasterization. The [native SVG design](svg-native.md) describes the remaining layout work.
 - Outer SVG presentation transforms are applied once when layout paints the SVG document or inline SVG. A zero
   dimension in a valid `viewBox` also suppresses nested viewport, symbol, marker, and pattern content.
 - WebDriver can send keys to focusable SVG elements. SVG descendants of definitions and other non-rendering SVG
@@ -38,8 +38,8 @@ Detail behind the SVG row of the [README](../../README.md) conformance table: wh
   `mask`, `marker`, `foreignObject`, `textPath`, `style`, `view`, `switch`, `title`, `desc`, `metadata`, `mpath`);
   and `getBBox()`, `getCTM()`, `getScreenCTM()`, `getTotalLength()`, `getPointAtLength()`, `isPointInFill()`,
   `isPointInStroke()` and the character methods of text elements (`getNumberOfChars()`, `getExtentOfChar()` and
-  so on). Servo draws SVG with resvg, so layout knows nothing about SVG geometry; these compute it from the attributes
-  (with kurbo) and, for text, from the fonts. Lengths convert between all the units of CSS, resolving font-relative
+  so on). The DOM computes geometry from the attributes and computed style with kurbo and uses font metrics
+  for text measurements. Lengths convert between all the units of CSS, resolving font-relative
   ones with the metrics of the element's font. `<style>` elements in SVG now apply their style sheets, SVG
   presentation attributes map to CSS properties, and hit testing (`elementFromPoint()` and the targets of
   mouse events) finds the shape under the point inside an `svg` element, which layout treats as one box. `SVGLength`

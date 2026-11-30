@@ -37,7 +37,7 @@ ignore = [
     # See the comment above `bincode` entry in Cargo.toml.
     "RUSTSEC-2025-0141",
     # The crate `ttf-parser` is unmaintained.
-    # This is a dependency of `usvg`, `rustybuzz`, `fontdb`.
+    # This is a dependency of the SVG parser, `rustybuzz`, and `fontdb`.
     # We will need to wait for upstream actions.
     "RUSTSEC-2026-0192",
     # The crate `zvariant` is unmaintained. Wait for `atspi-common` to start
@@ -179,7 +179,7 @@ skip = [
     "vello_cpu",
     "fearless_simd",
 
-    # Duplicated by resvg/image
+    # Duplicated by the SVG and image pipelines
     "roxmltree",
     "tiny-skia",
     "tiny-skia-path",

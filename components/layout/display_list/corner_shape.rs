@@ -11,7 +11,7 @@
 
 use std::hash::{Hash, Hasher};
 
-use resvg::tiny_skia::{self, FillRule, Mask, Paint, PathBuilder, Pixmap, Rect, Transform};
+use servo_svg::tiny_skia::{self, FillRule, Mask, Paint, PathBuilder, Pixmap, Rect, Transform};
 use style::color::{AbsoluteColor, ColorSpace};
 
 #[derive(Clone, Copy, Debug)]

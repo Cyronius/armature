@@ -2867,21 +2867,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "fontconfig-parser"
-version = "0.5.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bbc773e24e02d4ddd8395fd30dc147524273a83e54e0f312d986ea30de5f5646"
-dependencies = [
- "roxmltree 0.20.0",
-]
-
-[[package]]
 name = "fontdb"
 version = "0.24.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2660c5e9157bf76d2db1294e4a9feba604ef610819a3b591088d0d8392a3290f"
 dependencies = [
- "fontconfig-parser",
  "log",
  "memmap2",
  "slotmap",
@@ -7009,12 +6999,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pico-args"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5be167a7af36ee22fe3115051bc51f6e6c7054c9348e28deb4f49bd6f705a315"
-
-[[package]]
 name = "pin-project"
 version = "1.1.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7843,22 +7827,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
-name = "resvg"
-version = "0.48.1"
-dependencies = [
- "bytemuck",
- "gif",
- "image-webp",
- "log",
- "pico-args",
- "rgb",
- "svgtypes",
- "tiny-skia 0.12.0",
- "usvg",
- "zune-jpeg",
-]
-
-[[package]]
 name = "rfc6979"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7917,12 +7885,6 @@ dependencies = [
  "untrusted",
  "windows-sys 0.52.0",
 ]
-
-[[package]]
-name = "roxmltree"
-version = "0.20.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
 
 [[package]]
 name = "roxmltree"
@@ -9127,6 +9089,7 @@ dependencies = [
  "arrayvec",
  "atomic_refcell",
  "bitflags 2.13.2",
+ "cssparser",
  "data-url",
  "encoding_rs",
  "euclid",
@@ -9145,7 +9108,6 @@ dependencies = [
  "phf 0.14.0",
  "quickcheck",
  "rayon",
- "resvg",
  "rustc-hash 2.1.3",
  "selectors",
  "serde",
@@ -9232,6 +9194,7 @@ dependencies = [
  "data-url",
  "encoding_rs",
  "euclid",
+ "fontdb",
  "headers",
  "http",
  "icu_locale_core",
@@ -9243,7 +9206,6 @@ dependencies = [
  "mime",
  "once_cell",
  "parking_lot",
- "resvg",
  "serde_core",
  "servo-allocator",
  "servo-hyper-serde",
@@ -9256,6 +9218,7 @@ dependencies = [
  "taffy",
  "tendril",
  "time",
+ "tiny-skia 0.12.0",
  "tokio",
  "unicode-bidi",
  "unicode-script",
@@ -9526,6 +9489,7 @@ dependencies = [
  "crossbeam-channel",
  "data-url",
  "flate2",
+ "fontdb",
  "fst",
  "futures",
  "futures-core",
@@ -9550,7 +9514,6 @@ dependencies = [
  "quick_cache",
  "rand 0.10.3",
  "regex",
- "resvg",
  "rusqlite",
  "rustc-hash 2.1.3",
  "rustls",
@@ -9602,6 +9565,7 @@ dependencies = [
  "cookie 0.18.2",
  "crossbeam-channel",
  "data-url",
+ "fontdb",
  "headers",
  "http",
  "hyper-util",
@@ -9613,7 +9577,6 @@ dependencies = [
  "parking_lot",
  "percent-encoding",
  "rand 0.10.3",
- "resvg",
  "rustc-hash 2.1.3",
  "rustls",
  "rustls-pki-types",
@@ -9784,6 +9747,7 @@ dependencies = [
  "encoding_rs",
  "euclid",
  "flate2",
+ "fontdb",
  "glow",
  "half",
  "hashlink",
@@ -9815,7 +9779,6 @@ dependencies = [
  "postcard",
  "rand 0.10.3",
  "regex",
- "resvg",
  "rustc-hash 2.1.3",
  "rustnn",
  "selectors",
@@ -10097,12 +10060,31 @@ dependencies = [
 name = "servo-svg"
 version = "0.7.0"
 dependencies = [
+ "bytemuck",
+ "cssparser",
+ "data-url",
+ "flate2",
+ "fontdb",
+ "harfrust",
+ "imagesize",
  "kurbo",
  "log",
  "malloc_size_of_derive",
+ "rgb",
+ "roxmltree",
  "servo-malloc-size-of",
+ "servo-pixels",
+ "simplecss",
+ "siphasher",
+ "skrifa 0.44.0",
+ "strict-num",
  "svgtypes",
  "tiny-skia 0.12.0",
+ "tiny-skia-path 0.12.0",
+ "unicode-bidi",
+ "unicode-script",
+ "unicode-vo",
+ "xmlwriter",
 ]
 
 [[package]]
@@ -11878,33 +11860,6 @@ dependencies = [
  "serde",
  "unic-ucd-ident",
  "url",
-]
-
-[[package]]
-name = "usvg"
-version = "0.48.1"
-dependencies = [
- "base64 0.23.1",
- "cssparser",
- "data-url",
- "flate2",
- "fontdb",
- "harfrust",
- "imagesize",
- "kurbo",
- "log",
- "pico-args",
- "roxmltree 0.21.1",
- "simplecss",
- "siphasher",
- "skrifa 0.44.0",
- "strict-num",
- "svgtypes",
- "tiny-skia-path 0.12.0",
- "unicode-bidi",
- "unicode-script",
- "unicode-vo",
- "xmlwriter",
 ]
 
 [[package]]

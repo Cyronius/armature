@@ -10,10 +10,13 @@ use malloc_size_of_derive::MallocSizeOf;
 use paint_api::CrossProcessPaintApi;
 use pixels::{CorsStatus, ImageMetadata, RasterImage};
 use profile_traits::mem::Report;
-use resvg::usvg::{Font, fontdb};
 use serde::{Deserialize, Serialize};
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::id::{PipelineId, WebViewId};
+pub use servo_svg::parse::{
+    Font as SvgFontRequest, FontFamily as SvgFontFamily, FontStretch as SvgFontStretch,
+    FontStyle as SvgFontStyle,
+};
 use servo_url::{ImmutableOrigin, ServoUrl};
 use uuid::Uuid;
 use webrender_api::ImageKey;
@@ -31,7 +34,11 @@ pub trait FontResolver: Sync + Send + MallocSizeOf {
     /// Attempt to resolve a font reference using the provided database of fonts.
     /// Adding new fonts to the database is allowed. Return an index into the database
     /// if the font resolves to an entry, otherwise return None.
-    fn resolve(&self, font: &Font, database: &mut Arc<fontdb::Database>) -> Option<fontdb::ID>;
+    fn resolve(
+        &self,
+        font: &SvgFontRequest,
+        database: &mut Arc<fontdb::Database>,
+    ) -> Option<fontdb::ID>;
     /// Backup resolve. Find a font that can represent `char` and is not in `excluded`.
     fn resolve_fallback(
         &self,

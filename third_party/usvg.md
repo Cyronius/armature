@@ -1,6 +1,11 @@
-# Vendored usvg
+# SVG parser attribution
 
-`third_party/usvg/` is a copy of the `usvg` 0.48.1 crate from crates.io, used by `resvg` to parse SVG images. The copy retains its Apache-2.0 and MIT license files. The root `Cargo.toml` patches the crate to this local copy.
+Armature's parser in `components/svg/parse/` is based on usvg 0.48.1. It resolves SVG image
+markup into Armature's `SvgTree`. The port keeps the original copyright notices and the
+[Apache-2.0 and MIT license files](../components/svg/parse).
+
+The changes below were made while the resolver was vendored in `third_party/usvg/`. Paths
+in those entries are relative to that former crate.
 
 ## Armature changes
 
@@ -83,3 +88,11 @@
 
 - Files: `src/parser/converter.rs`, `src/parser/marker.rs`, `src/parser/paint_server.rs`, `src/parser/use_node.rs`
 - Why: A valid viewBox with a zero dimension suppresses the contents of a nested viewport, marker, pattern or symbol. A negative dimension invalidates the attribute.
+
+### AU-017: Provide renderer-oriented parser output
+
+- Files: `src/parser/converter.rs`, `src/parser/mod.rs`, `src/parser/paint_server.rs`,
+  `src/tree/mod.rs`
+- Why: Build Armature's native scene during paint resolution and skip construction and resource
+  indexing of the public usvg tree. Share resolved path buffers and discard filter image subtrees
+  after their content is in the native scene.

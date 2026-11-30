@@ -65,13 +65,12 @@ Everything goes through `./mach` (Python, run via `uv`).
 - Style comes from Stylo (CSS parsing, cascade, animation values), vendored in `third_party/stylo`.
   - Stylo prefs are forwarded from `components/config/prefs.rs`.
   - Many properties are built only for Gecko upstream. Enabling them for Servo is a Stylo change.
-- Inline SVG is not laid out by Servo:
-  - The `<svg>` subtree is serialized and rasterized with resvg as a single replaced box.
-  - Elements inside `<svg>` are styled by Stylo, but box construction stops at the replaced `<svg>`, so they have no
-    boxes or fragments. Only a few computed properties are copied into the serialized copy.
-  - SVG DOM geometry (`getBBox`, `getCTM`, hit testing inside the svg) is therefore computed in script, in
-    `dom/svg/svggeometry.rs` and `svgtext.rs`.
-  - A native replacement is planned in `docs/armature/svg-native.md`.
+- SVG parsing and rasterization live in `components/svg`. The parser builds `SvgTree` for SVG images
+  and canvas drawing. The image cache uses those scenes in `components/net/image_cache/svg_image.rs`.
+  - With `layout_servo_svg_enabled`, layout builds supported inline SVG scenes directly from styled elements.
+    Other inline SVG scenes are serialized and parsed as images before the same native rasterizer paints them.
+  - SVG DOM geometry (`getBBox`, `getCTM`, hit testing inside the SVG) is computed in script, in
+    `dom/svg/svggeometry.rs` and `svgtext.rs`. See `docs/armature/svg-native.md` for the layout plan.
 - Web Animations timing is owned by script: `dom/animations/` and `document/animation_manager.rs`. Script feeds
   animation values to Stylo, which applies them for both script and CSS animations.
 

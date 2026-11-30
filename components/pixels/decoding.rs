@@ -193,7 +193,11 @@ pub(crate) struct DefaultImageDecoder<'a> {
 /// Main Image decoder trait.
 pub(crate) trait ServoImageDecoder<'a>: Sized + std::fmt::Debug {
     /// Create a decoder for a `format` from a `buffer`.
-    fn make_decoder(format: ImageFormat, buffer: &'a [u8]) -> ImageResult<Self>;
+    fn make_decoder(
+        format: ImageFormat,
+        buffer: &'a [u8],
+        default_png_frame: bool,
+    ) -> ImageResult<Self>;
     fn is_animated(&self) -> bool;
     /// Return the created decoder in `impl ImageDecoder`
     fn decoder(self) -> impl ImageDecoder;
@@ -202,13 +206,17 @@ pub(crate) trait ServoImageDecoder<'a>: Sized + std::fmt::Debug {
 }
 
 impl<'a> ServoImageDecoder<'a> for DefaultImageDecoder<'a> {
-    fn make_decoder(format: ImageFormat, buffer: &'a [u8]) -> ImageResult<Self> {
+    fn make_decoder(
+        format: ImageFormat,
+        buffer: &'a [u8],
+        default_png_frame: bool,
+    ) -> ImageResult<Self> {
         let reader = Cursor::new(buffer);
         let decoder = match format {
             ImageFormat::Png => {
                 let limits = Limits::default();
                 let png_decoder = png::PngDecoder::with_limits(reader, limits)?;
-                if png_decoder.is_apng().unwrap_or_default() {
+                if !default_png_frame && png_decoder.is_apng().unwrap_or_default() {
                     let decoder = png_decoder.apng()?;
                     GenericImageDecoder::Apng(Box::new(decoder))
                 } else {
@@ -256,15 +264,16 @@ impl<'a> ServoImageDecoder<'a> for DefaultImageDecoder<'a> {
 pub(crate) fn decode_static_image(
     cors_status: CorsStatus,
     mut image_decoder: impl ImageDecoder,
+    orient: bool,
 ) -> Option<RasterImage> {
-    let orientation = image_decoder.orientation();
+    let orientation = orient.then(|| image_decoder.orientation().ok()).flatten();
 
     let Ok(mut dynamic_image) = DynamicImage::from_decoder(image_decoder) else {
         debug!("Image decoding error");
         return None;
     };
 
-    if let Ok(orientation) = orientation {
+    if let Some(orientation) = orientation {
         dynamic_image.apply_orientation(orientation);
     }
 
@@ -300,6 +309,7 @@ pub(crate) fn decode_static_image(
 pub(crate) fn decode_animated_image<'a, T>(
     cors_status: CorsStatus,
     animated_image_decoder: T,
+    max_frames: usize,
 ) -> Option<RasterImage>
 where
     T: AnimationDecoder<'a>,
@@ -319,6 +329,7 @@ where
     };
     let frames: Vec<ImageFrame> = animated_image_decoder
         .into_frames()
+        .take(max_frames)
         .map_while(|decoded_frame| {
             let mut animated_frame = match decoded_frame {
                 Ok(decoded_frame) => decoded_frame,

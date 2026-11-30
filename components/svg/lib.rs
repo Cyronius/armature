@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 pub mod model;
+#[forbid(unsafe_code)]
+pub mod parse;
 mod render;
 
 pub use model::{document, element, geometry, style, transform, units};

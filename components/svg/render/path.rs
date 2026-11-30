@@ -59,6 +59,24 @@ pub fn shape_path(shape: &Shape, viewport: ViewportSize, tolerance: f64) -> BezP
         Shape::Polyline(polyline) => points_path(&polyline.points, false),
         Shape::Polygon(polygon) => points_path(&polygon.points, true),
         Shape::Path(Path { path, .. }) => path_data(path, tolerance),
+        Shape::ResolvedPath(path) => {
+            let point = |p: tiny_skia::Point| KurboPoint::new(f64::from(p.x), f64::from(p.y));
+            let mut output = BezPath::new();
+            for segment in path.segments() {
+                match segment {
+                    tiny_skia::PathSegment::MoveTo(to) => output.move_to(point(to)),
+                    tiny_skia::PathSegment::LineTo(to) => output.line_to(point(to)),
+                    tiny_skia::PathSegment::QuadTo(control, to) => {
+                        output.quad_to(point(control), point(to));
+                    },
+                    tiny_skia::PathSegment::CubicTo(first, second, to) => {
+                        output.curve_to(point(first), point(second), point(to));
+                    },
+                    tiny_skia::PathSegment::Close => output.close_path(),
+                }
+            }
+            output
+        },
     }
 }
 

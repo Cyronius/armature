@@ -1425,6 +1425,7 @@ impl LayoutThread {
         }
 
         let layout_context = LayoutContext {
+            document_url: &self.url,
             style_context: self.build_shared_style_context(
                 guards,
                 &snapshot_map,

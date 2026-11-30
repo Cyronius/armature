@@ -563,6 +563,20 @@ pub struct ImageMetadata {
 // reference count them.
 
 pub fn load_from_memory(buffer: &[u8], cors_status: CorsStatus) -> Option<RasterImage> {
+    load_image_from_memory(buffer, cors_status, false)
+}
+
+/// Decode a static image from SVG image data. The SVG parser lays out the raw bitmap dimensions,
+/// so use the default frame and leave its orientation unchanged.
+pub fn load_svg_embedded_image(buffer: &[u8]) -> Option<RasterImage> {
+    load_image_from_memory(buffer, CorsStatus::Safe, true)
+}
+
+fn load_image_from_memory(
+    buffer: &[u8],
+    cors_status: CorsStatus,
+    svg_image_mode: bool,
+) -> Option<RasterImage> {
     if buffer.is_empty() {
         return None;
     }
@@ -574,15 +588,20 @@ pub fn load_from_memory(buffer: &[u8], cors_status: CorsStatus) -> Option<Raster
             None
         },
         Ok(format) => {
-            let Ok(image_decoder) = decoding::DefaultImageDecoder::make_decoder(format, buffer)
+            let Ok(image_decoder) =
+                decoding::DefaultImageDecoder::make_decoder(format, buffer, svg_image_mode)
             else {
                 return None;
             };
 
             if image_decoder.is_animated() {
-                decoding::decode_animated_image(cors_status, image_decoder.animated_decoder())
+                decoding::decode_animated_image(
+                    cors_status,
+                    image_decoder.animated_decoder(),
+                    if svg_image_mode { 1 } else { usize::MAX },
+                )
             } else {
-                decoding::decode_static_image(cors_status, image_decoder.decoder())
+                decoding::decode_static_image(cors_status, image_decoder.decoder(), !svg_image_mode)
             }
         },
     }

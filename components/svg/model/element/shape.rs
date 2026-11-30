@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::sync::Arc;
+
 use malloc_size_of_derive::MallocSizeOf;
 
 use crate::model::geometry::{PathData, Point};
@@ -17,6 +19,8 @@ pub enum Shape {
     Polyline(Polyline),
     Polygon(Polygon),
     Path(Path),
+    /// Geometry whose lengths and path commands have already been resolved by the parser.
+    ResolvedPath(#[conditional_malloc_size_of] Arc<tiny_skia::Path>),
 }
 
 impl Shape {
@@ -29,6 +33,8 @@ impl Shape {
             Self::Polyline(shape) => shape.path_length,
             Self::Polygon(shape) => shape.path_length,
             Self::Path(shape) => shape.path_length,
+            // Parsed stroke dashes are already calibrated.
+            Self::ResolvedPath(_) => None,
         }
     }
 }

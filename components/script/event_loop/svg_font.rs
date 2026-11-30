@@ -9,8 +9,10 @@ use fonts::{
     FallbackFontSelectionOptions, FontContext, FontDescriptor, FontFamilyDescriptor,
     FontSearchScope, fallback_font_families,
 };
-use net_traits::image_cache::FontResolver;
-use resvg::usvg::{Font, FontFamily, FontStretch, FontStyle, fontdb};
+use net_traits::image_cache::{
+    FontResolver, SvgFontFamily as FontFamily, SvgFontRequest as Font,
+    SvgFontStretch as FontStretch, SvgFontStyle as FontStyle,
+};
 use rustc_hash::FxHashMap;
 use style::computed_values::font_optical_sizing::T as FontOpticalSizing;
 use style::properties::longhands::font_variant_caps::computed_value::T as FontVariantCaps;

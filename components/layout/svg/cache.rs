@@ -102,6 +102,7 @@ impl SvgSubtreeCache {
     pub(crate) fn share_tree(&mut self, node: OpaqueNode, tree: SvgTree) -> Arc<SvgTree> {
         if let Some(previous) = self.trees.get(&node) &&
             previous.viewport == tree.viewport &&
+            previous.gradients == tree.gradients &&
             same_node(&previous.root, &tree.root)
         {
             return previous.clone();

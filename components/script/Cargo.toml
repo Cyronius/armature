@@ -83,6 +83,7 @@ embedder_traits = { workspace = true }
 encoding_rs = { workspace = true }
 euclid = { workspace = true }
 flate2 = { workspace = true }
+fontdb = { workspace = true }
 fonts = { workspace = true }
 fonts_traits = { workspace = true }
 glow = { workspace = true }
@@ -125,7 +126,6 @@ postcard = { workspace = true }
 profile_traits = { workspace = true }
 rand = { workspace = true }
 regex = { workspace = true }
-resvg = { workspace = true }
 rustc-hash = { workspace = true }
 rustnn = { workspace = true, optional = true }
 script_bindings = { workspace = true }

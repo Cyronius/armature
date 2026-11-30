@@ -14,12 +14,31 @@ name = "servo_svg"
 path = "lib.rs"
 
 [dependencies]
+bytemuck = { workspace = true }
+cssparser = { workspace = true }
+data-url = { workspace = true }
+flate2 = { workspace = true }
+fontdb = { workspace = true }
+harfrust = "0.12"
+imagesize = "0.15"
 kurbo = { workspace = true }
 log = { workspace = true }
 malloc_size_of = { workspace = true }
 malloc_size_of_derive = { workspace = true }
+pixels = { workspace = true }
+rgb = { workspace = true }
+roxmltree = "0.21"
+simplecss = "0.2"
+siphasher = "1"
+skrifa = { version = "0.44", default-features = false, features = ["std"] }
+strict-num = { workspace = true }
 svgtypes = { workspace = true }
 tiny-skia = { workspace = true }
+tiny-skia-path = "0.12"
+unicode-bidi = { workspace = true }
+unicode-script = { workspace = true }
+unicode-vo = { workspace = true }
+xmlwriter = "0.1"
 
 [lints]
 workspace = true

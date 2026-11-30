@@ -18,7 +18,6 @@ exclude = [
     "third_party/html5ever",
     "third_party/markup5ever",
     "third_party/stylo",
-    "third_party/usvg",
     "third_party/xml5ever",
 ]
 
@@ -102,6 +101,7 @@ fft-convolver = "0.4"
 flate2 = "1.1"
 font-types = "0.12"
 fontconfig_sys = { package = "yeslogic-fontconfig-sys", version = "6" }
+fontdb = { version = "0.24", default-features = false, features = ["memmap"] }
 fontsan = { version = "0.7", default-features = false, features = ["libz-sys", "wuff"] }
 freetype-sys = "0.23"
 fst = "0.4"
@@ -225,8 +225,8 @@ rayon = "1"
 read-fonts = "0.43.3"
 realfft = "3.5.0"
 regex = "1.12"
-resvg = "0.48.1"
 rfd = "0.17.2"
+rgb = "0.8"
 rsa = "=0.10.0-rc.19"
 rusqlite = { version = "0.38", features = ["bundled"] }
 rustc-demangle = "0.1"
@@ -253,6 +253,7 @@ skrifa = "0.46.2"
 smallvec = { version = "1.15", features = ["serde", "union"] }
 speexdsp-resampler = "0.1.0"
 sponge-cursor = "0.1"
+strict-num = "0.1"
 string_cache = "0.11"
 strum = { version = "0.28", features = ["derive"] }
 stylo = { path = "third_party/stylo/style" }
@@ -475,10 +476,6 @@ lto = "thin"
 codegen-units = 1
 
 [patch.crates-io]
-# The SVG rasterizer's parser includes Armature's path-length stroke calibration.
-usvg = { path = "third_party/usvg" }
-# The SVG renderer, with Armature's pattern sampling (see third_party/resvg.md).
-resvg = { path = "third_party/resvg" }
 # The vendored markup5ever (see third_party/markup5ever.md). The vendored html5ever and xml5ever depend on
 # markup5ever by version, so this makes them build against the copy too.
 markup5ever = { path = "third_party/markup5ever" }

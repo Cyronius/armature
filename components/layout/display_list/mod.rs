@@ -505,7 +505,7 @@ impl DisplayListBuilder<'_> {
         points: &[LayoutPoint],
         even_odd: bool,
     ) -> Option<(wr::ImageKey, LayoutRect)> {
-        use resvg::tiny_skia;
+        use servo_svg::tiny_skia;
         use std::hash::{Hash, Hasher};
 
         // Pad the mask so that its filtered edges don't blend the polygon's edges with

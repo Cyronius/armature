@@ -227,8 +227,8 @@ Detail behind the CSS row of the [README](../../README.md) conformance table: wh
 - **Text**: control characters render as U+FFFD; lines that break after a soft hyphen show the `hyphenate-character`;
   `text-overflow` elides overflowing horizontal left-to-right lines of clipping containers with an ellipsis or string;
   `text-decoration-inset` shortens decorations at the decorating box's edges.
-- **Other**: `:focus-within` matches; SVG images paint their root element's background; resvg (vendored in
-  `third_party/resvg`) samples axis-aligned pattern tiles without filtering; spread box shadows adjust their corner
+- **Other**: `:focus-within` matches; SVG images paint their root element's background; the SVG rasterizer
+  samples axis-aligned pattern tiles without filtering; spread box shadows adjust their corner
   radii; `aspect-ratio` transfers a definite block size to an auto inline size; absolutely positioned items in
   vertical grids are placed in their grid areas.
 

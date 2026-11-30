@@ -5,8 +5,7 @@
 //! The positions of the characters of SVG text, for the methods of
 //! `SVGTextContentElement` and for `getBBox()`.
 //!
-//! Servo renders SVG through resvg, so layout does not lay out SVG text. This lays out
-//! each `text` element with a simple model: characters are collapsed as with
+//! The DOM computes these measurements with a simple model. Characters are collapsed as with
 //! `white-space: normal` (or preserved with `xml:space="preserve"`), positioned by the
 //! `x`, `y`, `dx`, `dy` and `rotate` attributes, advanced by the horizontal advance of
 //! their glyph, and text chunks are aligned by `text-anchor`. There is no shaping, kerning,

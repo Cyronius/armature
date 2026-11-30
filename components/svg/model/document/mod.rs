@@ -10,7 +10,10 @@ use std::sync::Arc;
 
 use malloc_size_of_derive::MallocSizeOf;
 
-pub use self::defs::{ClipPathDef, DefRef, FilterDef, GradientDef, MarkerDef, MaskDef, PatternDef};
+pub use self::defs::{
+    ClipChild, ClipPathDef, ClipShape, DefRef, FilterDef, FilterImage, FilterPass, GradientDef,
+    GradientKind, GradientSpread, GradientStop, MarkerDef, MaskDef, MaskKind, PatternDef, filter,
+};
 pub use self::viewport::{
     AspectAlign, AspectRatio, MeetOrSlice, SvgViewport, ViewBox, ViewportInfo,
 };

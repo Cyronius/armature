@@ -39,6 +39,8 @@ use crate::svg::SvgSubtreeCache;
 pub(crate) type CachedImageOrError = Result<CachedImage, ResolveImageError>;
 
 pub(crate) struct LayoutContext<'a> {
+    pub document_url: &'a ServoUrl,
+
     /// Bits shared by the layout and style system.
     pub style_context: SharedStyleContext<'a>,
 
