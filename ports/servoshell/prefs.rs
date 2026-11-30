@@ -137,6 +137,12 @@ pub(crate) static EXPERIMENTAL_PREFS: &[&str] = &[
     // layout_css_random_enabled, layout_css_starting_style_at_rules_enabled.
 ];
 
+/// Web platform features enabled by default when browsing with the Armature shell.
+static WEB_CHROME_PREFS: &[&str] = &[
+    "dom_adoptedstylesheet_enabled",
+    "dom_intersection_observer_enabled",
+];
+
 #[cfg_attr(any(target_os = "android", target_env = "ohos"), expect(dead_code))]
 #[derive(Clone)]
 pub(crate) struct ServoShellPreferences {
@@ -462,6 +468,16 @@ fn webdriver_port() -> impl Parser<Option<u16>> {
     )
 }
 
+fn web_chrome() -> impl Parser<Option<bool>> {
+    let enable = long("web-chrome")
+        .help("Use the Armature browser shell (the desktop default).")
+        .req_flag(true);
+    let disable = long("no-web-chrome")
+        .help("Use the previous desktop interface.")
+        .req_flag(false);
+    construct!([enable, disable]).optional()
+}
+
 fn map_debug_options(arg: String) -> Vec<String> {
     arg.split(',').map(|s| s.to_owned()).collect()
 }
@@ -534,9 +550,8 @@ struct CmdArgs {
     #[bpaf(short('z'), long)]
     headless: bool,
 
-    /// Use the experimental HTML browser chrome in a desktop window.
-    #[bpaf(long)]
-    web_chrome: bool,
+    #[bpaf(external)]
+    web_chrome: Option<bool>,
 
     ///
     /// Path to a hosts file (like `/etc/hosts`).
@@ -812,16 +827,28 @@ fn parse_arguments_helper(args_without_binary: Args) -> ArgumentParsingResult {
         log::error!("Memory reporting only works with tracing and tracing-hitrace enabled.");
     }
 
-    if cmd_args.web_chrome &&
-        (cmd_args.headless ||
-            cmd_args.webdriver_port.is_some() ||
-            preferences.devtools_server_enabled ||
-            cfg!(any(target_os = "android", target_env = "ohos")))
-    {
+    let web_chrome_available = !cmd_args.headless &&
+        cmd_args.webdriver_port.is_none() &&
+        !preferences.devtools_server_enabled &&
+        !cfg!(any(target_os = "android", target_env = "ohos"));
+    if cmd_args.web_chrome == Some(true) && !web_chrome_available {
         eprintln!(
             "--web-chrome requires desktop windowing and exclusive control of the chrome WebView"
         );
         return ArgumentParsingResult::ErrorParsing;
+    }
+    let web_chrome = cmd_args.web_chrome.unwrap_or(web_chrome_available);
+    if web_chrome {
+        // Sites such as GitHub rely on these features. Preserve explicit --pref overrides.
+        for &pref in WEB_CHROME_PREFS {
+            if !cmd_args
+                .pref
+                .iter()
+                .any(|argument| argument.split('=').next() == Some(pref))
+            {
+                preferences.set_value(pref, PrefValue::Bool(true));
+            }
+        }
     }
 
     let servoshell_preferences = ServoShellPreferences {
@@ -830,7 +857,7 @@ fn parse_arguments_helper(args_without_binary: Args) -> ArgumentParsingResult {
         device_pixel_ratio_override: cmd_args.device_pixel_ratio,
         clean_shutdown: cmd_args.clean_shutdown,
         headless: cmd_args.headless,
-        web_chrome: cmd_args.web_chrome,
+        web_chrome,
         tracing_filter: cmd_args.tracing_filter,
         initial_window_size: cmd_args.window_size.unwrap_or(default_window_size),
         screen_size_override: cmd_args.screen_size_override,

@@ -67,6 +67,8 @@ pub struct Gui {
     context: EguiGlow,
     toolbar_height: Length<f32, DeviceIndependentPixel>,
     sidebar_width: Length<f32, DeviceIndependentPixel>,
+    /// The rectangle the web chrome is drawn in, or `Rect::NOTHING` while it shows nothing.
+    chrome_rect: egui::Rect,
 
     location: String,
 
@@ -256,6 +258,7 @@ impl Gui {
             context,
             toolbar_height: Default::default(),
             sidebar_width: Default::default(),
+            chrome_rect: egui::Rect::NOTHING,
             location: initial_url.to_string(),
             location_dirty: false,
             load_status: LoadStatus::Complete,
@@ -297,6 +300,20 @@ impl Gui {
 
     pub(crate) fn toolbar_height(&self) -> Length<f32, DeviceIndependentPixel> {
         self.toolbar_height
+    }
+
+    /// Whether the given position is over the surface the web chrome is currently drawing.
+    pub(crate) fn chrome_contains(&self, position: Point2D<f32, DeviceIndependentPixel>) -> bool {
+        self.chrome_rect.is_positive() && self.chrome_rect.contains(pos2(position.x, position.y))
+    }
+
+    /// The top-left corner of the surface the web chrome is currently drawing.
+    pub(crate) fn chrome_origin(&self) -> euclid::Vector2D<f32, DeviceIndependentPixel> {
+        if self.chrome_rect.is_positive() {
+            euclid::Vector2D::new(self.chrome_rect.min.x, self.chrome_rect.min.y)
+        } else {
+            euclid::Vector2D::zero()
+        }
     }
 
     /// Return true iff the given position is over the egui toolbar.
@@ -413,6 +430,7 @@ impl Gui {
             context,
             toolbar_height,
             sidebar_width,
+            chrome_rect: chrome_surface_rect,
             location,
             location_dirty,
             favicon_textures,
@@ -423,6 +441,7 @@ impl Gui {
         context.run(winit_window, |ctx| {
             load_pending_favicons(ctx, window, favicon_textures);
             *sidebar_width = Length::default();
+            *chrome_surface_rect = egui::Rect::NOTHING;
 
             // TODO: While in fullscreen add some way to mitigate the increased phishing risk
             // when not displaying the URL bar: https://github.com/servo/servo/issues/32443
@@ -430,50 +449,55 @@ impl Gui {
             if let Some(chrome) = headed_window.chrome().as_ref() &&
                 !headed_window.is_chrome_hidden()
             {
-                let left = chrome.tabs_left.get();
+                // The interface draws nothing at rest. When it has something to show it asks for
+                // a rectangle, which is drawn over the page unless it reserves its space.
                 let available = ctx.available_rect_before_wrap();
-                let toolbar = if left { 44.0 } else { super::chrome::HEIGHT };
-                let requested = toolbar + chrome.panel_height.get();
-                let height = requested.min((available.height() - 1.0).max(0.0));
-                let top_rect = Panel::top("web-chrome")
-                    .exact_size(height)
-                    .frame(egui::Frame::NONE)
-                    .show_inside(ctx, |_| {})
-                    .response
-                    .rect;
-                *toolbar_height = Length::new(top_rect.max.y);
-                let chrome_rect = if left {
-                    let width = super::chrome::SIDEBAR_WIDTH.min((available.width() - 1.0).max(0.0));
-                    let shelf = Panel::left("web-tab-shelf")
+                chrome.window_size.set((available.width(), available.height()));
+                let surface = chrome.surface.get();
+                let (x, y, width, height) = surface.rect_in(available.width(), available.height());
+                let chrome_rect = egui::Rect::from_min_size(
+                    pos2(available.min.x + x, available.min.y + y),
+                    egui::vec2(width, height),
+                );
+                *toolbar_height = Length::default();
+                if surface.reserve && chrome_rect.is_positive() {
+                    let shelf = Panel::left("web-chrome-shelf")
                         .exact_size(width)
                         .frame(egui::Frame::NONE)
                         .show_inside(ctx, |_| {})
-                        .response.rect;
+                        .response
+                        .rect;
                     *sidebar_width = Length::new(shelf.max.x);
-                    available
-                } else {
-                    top_rect
-                };
-                let scale = ctx.pixels_per_point();
-                let size = PhysicalSize::new(
-                    (chrome_rect.width() * scale).round().max(1.0) as u32,
-                    (chrome_rect.height() * scale).round().max(1.0) as u32,
-                );
-                chrome.view.set_hidpi_scale_factor(window.platform_window().hidpi_scale_factor());
-                if chrome.view.size().to_u32() != Size2D::new(size.width, size.height) {
-                    chrome.view.resize(size);
                 }
-                chrome.context.make_current().expect("Could not make chrome context current");
-                chrome.view.paint();
-                chrome.context.present();
+                let scale = ctx.pixels_per_point();
                 if chrome_rect.is_positive() {
-                    paint_webview(ctx, chrome_rect, &chrome.context);
+                    let size = PhysicalSize::new(
+                        (chrome_rect.width() * scale).round().max(1.0) as u32,
+                        (chrome_rect.height() * scale).round().max(1.0) as u32,
+                    );
+                    chrome.view.set_hidpi_scale_factor(window.platform_window().hidpi_scale_factor());
+                    if chrome.view.size().to_u32() != Size2D::new(size.width, size.height) {
+                        chrome.view.resize(size);
+                    }
+                    chrome.context.make_current().expect("Could not make chrome context current");
+                    chrome.view.paint();
+                    chrome.context.present();
+                    *chrome_surface_rect = chrome_rect;
+                } else {
+                    *chrome_surface_rect = egui::Rect::NOTHING;
                 }
                 if let Some(tree_id) = chrome.view.accesskit_tree_id() {
                     ctx.accesskit_node_builder(Id::new(chrome.view.id()), |node| {
                         node.set_tree_id(tree_id);
                         let scale = f64::from(1.0 / scale);
-                        node.set_transform(Affine::new([scale, 0.0, 0.0, scale, 0.0, 0.0]));
+                        node.set_transform(Affine::new([
+                            scale,
+                            0.0,
+                            0.0,
+                            scale,
+                            f64::from(chrome_rect.min.x),
+                            f64::from(chrome_rect.min.y),
+                        ]));
                     });
                 }
             } else if headed_window.chrome().is_none() && !headed_window.is_fullscreen_from_document() {
@@ -718,6 +742,13 @@ impl Gui {
             window.repaint_webviews();
 
             paint_webview(ctx, available_rect, rendering_context);
+
+            // The web chrome is painted after the page so that its surface lies over it.
+            if chrome_surface_rect.is_positive() &&
+                let Some(chrome) = headed_window.chrome().as_ref()
+            {
+                paint_webview(ctx, *chrome_surface_rect, &chrome.context);
+            }
         });
 
         // If any egui widget requested a repaint, also request a repaint for our

@@ -76,6 +76,8 @@ impl SavedTab {
 pub(crate) struct SavedWindow {
     pub(crate) tabs: Vec<Rc<SavedTab>>,
     pub(crate) selected: usize,
+    /// How the window's interface arranged its tabs into lines, kept as the interface gave it.
+    pub(crate) lines: Value,
 }
 
 impl SavedWindow {
@@ -93,6 +95,7 @@ impl SavedWindow {
         (!tabs.is_empty()).then_some(Self {
             tabs,
             selected: active,
+            lines: Value::Null,
         })
     }
 
@@ -106,18 +109,26 @@ impl SavedWindow {
         items
             .iter()
             .filter_map(|window| {
-                Self::read(
+                let mut saved = Self::read(
                     window["tabs"].as_array()?,
                     window["selected"].as_u64().unwrap_or(0) as usize,
-                )
+                )?;
+                saved.lines = window["lines"].clone();
+                Some(saved)
             })
             .collect()
     }
 
     pub(crate) fn open(self, state: &Rc<RunningAppState>, platform: Rc<dyn PlatformWindow>) {
+        let lines = self.lines;
         let mut tabs = self.tabs.into_iter();
         let Some(first) = tabs.next() else { return };
         let window = state.open_window(platform, TopLevelWebViewCreationRequest::Restored(first));
+        if let Some(headed) = window.platform_window().as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref()
+        {
+            chrome.lines.replace(lines);
+        }
         for tab in tabs {
             window.create_toplevel_webview(
                 state.clone(),

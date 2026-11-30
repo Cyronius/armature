@@ -120,24 +120,48 @@ rejects stale reads after the clipboard changes. Browser writes send `clipboardc
 focused documents. System-wide change notifications and rich native formats on other platforms are
 still pending.
 
-### Experimental web chrome
+### Armature desktop shell
 
-Run `./target/release/servoshell --web-chrome` after a release build to open the HTML desktop shell.
-A fresh desktop session and new tabs open the bundled Armature start page.
+Run `./target/release/servoshell` after a release build to open the Armature desktop shell. Use `--no-web-chrome`
+to open the previous desktop interface. Headless, WebDriver and remote DevTools launches use their existing modes.
+The Armature shell enables `dom_adoptedstylesheet_enabled` and `dom_intersection_observer_enabled` for sites such
+as GitHub. Use `--pref name=false` to turn either off.
+A fresh desktop session, a new tab and a new window open the board: a page of tiles under the Command Bar's
+field. The tiles are Tabs, Bookmarks, History, Previous windows, Recently closed and Downloads. "Arrange tiles",
+at the top right, lets you drag a tile by its grip to move it, drag its corner to resize it, and add or remove
+tiles from a tray; the arrangement is remembered. The grip and the corner also take the arrow keys, Tab moves
+through the tiles and their rows, and Escape ends arranging. A tile is as tall as what it holds until you size it.
+The board is CSS masonry (`display: grid-lanes`) when experimental features are on and a dense grid otherwise.
 With a persistent profile, launching without a URL reopens the previous windows, tabs, and selected tab in each
 window. Back and Forward reload saved URLs on demand (up to 50 entries in each direction per tab). Session
 restore saves HTTP(S) addresses, blank pages, and new tabs. It does not save form contents or resubmit POST bodies.
-Passing a URL opens that page directly. Previous windows can then be opened from the Armature menu.
-Ctrl/Cmd+L selects the address, Enter opens the URL or searches, and Escape cancels the edit and returns to the page.
-The address toolbar includes a bookmark star and shows Downloads after the first transfer. The Armature @ menu
-opens History, Bookmarks, Downloads, Settings, find-in-page, the tab switcher, and tab recovery. Settings can place tabs on top or on the left. F11 toggles
-browser fullscreen. The Downloads panel accepts public HTTP(S) file URLs and tracks pages saved as HTML. The site settings button inside the address field shows
-the current web origin and URL scheme.
+Passing a URL opens that page directly. Previous windows can then be restored from the Command Bar.
+
+The shell shows nothing at rest: the page has the whole window. Two surfaces are drawn over the page when called.
+
+- **The Command Bar** is the address field, the tab switcher and the menu in one. Ctrl/Cmd+L opens it with the
+  address selected, Ctrl/Cmd+T for a new tab, Ctrl/Cmd+F to find in the page, and Ctrl/Cmd+Shift+A to switch tabs.
+  With nothing typed it lists the open tabs and leads to History, Bookmarks, Downloads and Settings. Typing searches
+  tabs, bookmarks, history and commands, and Enter opens an address or a search (Ctrl/Cmd+Enter in a new tab).
+- **The drawer** is the same bar against the left edge, as tall as the window. Tapping Alt on its own opens and
+  closes it, and so does resting the pointer in the top-left corner and clicking the Armature mark that appears
+  there. Drag its right edge to resize it (220 px to two thirds of the window); the width is remembered. Its
+  drawer button keeps it open, with the page laid out beside it. New tab, History, Bookmarks, Downloads, Settings
+  and "All commands" stay at its foot, and the star on the site's row bookmarks the page.
+
+Tabs are grouped into lines. A tab opened from a page becomes a branch of the tab that opened it, a tab opened with
+Ctrl/Cmd+T joins the line of the tab you were on, and "New line" starts a group. Lines can be folded, renamed and
+closed whole. Dragging a tab onto a line's name moves it there with the tabs opened from it, and dragging it onto
+"New line" gives it a line of its own. The arrangement is saved with the session. A site with an open tab shows
+its own icon; other rows show a letter.
+
+Escape, or a click on the page, puts either surface away. The site's name appears in the top-left corner for three
+seconds when the site changes and while a page loads. F11 toggles browser fullscreen, where both surfaces stay
+available. Downloads accepts public HTTP(S) file URLs and tracks pages saved as HTML.
 
 Bundled chrome scripts can call `window.armature.tabs()` to get tab IDs, then use `queryDOM`, `mutateDOM`, and
 `evaluateScript` on a target with a tab ID and `frame: "top"`. A query returns a document ID that edits and script
 evaluations must include. Navigation to a new document invalidates the previous ID while that document is inactive.
-WebDriver and remote DevTools are unavailable in this mode.
 
 ### Experimental native SVG
 

@@ -874,6 +874,12 @@ impl WebViewDelegate for RunningAppState {
             .delegate(parent_webview.delegate())
             .build();
 
+        // The web chrome draws a tab opened by a page as a branch of the tab that opened it.
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        self.browser_data
+            .borrow_mut()
+            .openers
+            .insert(webview.id(), parent_webview.id());
         window.add_webview(webview.clone());
         window.activate_webview(webview.id());
     }
@@ -982,6 +988,14 @@ impl WebViewDelegate for RunningAppState {
     }
 
     fn notify_favicon_changed(&self, webview: WebView) {
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        if let Some(headed) = self
+            .platform_window_for_webview(&webview)
+            .as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref()
+        {
+            chrome.forget_icon(webview.id());
+        }
         self.window_for_webview(&webview)
             .notify_favicon_changed(webview);
     }

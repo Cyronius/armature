@@ -326,3 +326,176 @@ fn search_terms_stay_in_one_query_parameter() {
     );
     assert_eq!(result.as_url().fragment(), None);
 }
+
+#[cfg(not(any(target_os = "android", target_env = "ohos")))]
+mod web_chrome {
+    use serde_json::json;
+
+    use crate::desktop::chrome::{AltTap, Surface, base64};
+    use crate::prefs::{ArgumentParsingResult, parse_command_line_arguments};
+
+    fn chrome_and_web_features(arguments: &[&str]) -> (bool, bool, bool) {
+        let ArgumentParsingResult::ChromeProcess(_, preferences, shell_preferences) =
+            parse_command_line_arguments(arguments)
+        else {
+            panic!("the arguments should parse");
+        };
+        (
+            shell_preferences.web_chrome,
+            preferences.dom_adoptedstylesheet_enabled,
+            preferences.dom_intersection_observer_enabled,
+        )
+    }
+
+    #[test]
+    fn desktop_launches_default_to_web_chrome() {
+        for arguments in [&[][..], &["https://example.org"], &["--web-chrome"]] {
+            assert_eq!(chrome_and_web_features(arguments), (true, true, true));
+        }
+    }
+
+    #[test]
+    fn non_browsing_modes_and_explicit_opt_out_skip_web_chrome() {
+        for arguments in [
+            &["--headless"][..],
+            &["--webdriver=7000"],
+            &["--pref", "devtools_server_enabled=true"],
+            &["--no-web-chrome"],
+        ] {
+            assert_eq!(chrome_and_web_features(arguments), (false, false, false));
+        }
+        #[cfg(feature = "devtools")]
+        assert_eq!(
+            chrome_and_web_features(&["--devtools=127.0.0.1:7000"]),
+            (false, false, false)
+        );
+    }
+
+    #[test]
+    fn explicit_web_chrome_rejects_incompatible_modes() {
+        for arguments in [
+            ["--web-chrome", "--headless"],
+            ["--web-chrome", "--no-web-chrome"],
+        ] {
+            assert!(matches!(
+                parse_command_line_arguments(arguments.as_slice()),
+                ArgumentParsingResult::ErrorParsing
+            ));
+        }
+    }
+
+    #[test]
+    fn a_pref_argument_still_wins_over_the_web_chrome_defaults() {
+        assert_eq!(
+            chrome_and_web_features(&["--pref", "dom_adoptedstylesheet_enabled=false"]),
+            (true, false, true)
+        );
+    }
+
+    #[test]
+    fn base64_pads_as_the_standard_says() {
+        // The test vectors from RFC 4648.
+        for (plain, encoded) in [
+            ("", ""),
+            ("f", "Zg=="),
+            ("fo", "Zm8="),
+            ("foo", "Zm9v"),
+            ("foob", "Zm9vYg=="),
+            ("fooba", "Zm9vYmE="),
+            ("foobar", "Zm9vYmFy"),
+        ] {
+            assert_eq!(base64(plain.as_bytes()), encoded);
+        }
+    }
+
+    #[test]
+    fn a_lone_alt_is_a_tap() {
+        let tap = AltTap::default();
+        assert!(!tap.key(true, true, false, false));
+        assert!(tap.key(true, false, false, false));
+        // The tap is spent once it has been reported.
+        assert!(!tap.key(true, false, false, false));
+    }
+
+    #[test]
+    fn alt_used_as_a_modifier_is_not_a_tap() {
+        let tap = AltTap::default();
+        // Alt+Left: another key goes down while Alt is held.
+        tap.key(true, true, false, false);
+        tap.key(false, true, false, false);
+        tap.key(false, false, false, false);
+        assert!(!tap.key(true, false, false, false));
+
+        // Ctrl+Alt: another modifier is already down.
+        tap.key(true, true, false, true);
+        assert!(!tap.key(true, false, false, false));
+
+        // Alt held long enough to repeat.
+        tap.key(true, true, false, false);
+        tap.key(true, true, true, false);
+        assert!(!tap.key(true, false, false, false));
+
+        // A click or losing the window while Alt is down.
+        tap.key(true, true, false, false);
+        tap.cancel();
+        assert!(!tap.key(true, false, false, false));
+    }
+
+    #[test]
+    fn surface_requests_are_read_defensively() {
+        let bar = Surface::from_request(&json!({"anchor": "center", "width": 640, "height": 473}));
+        assert_eq!(
+            bar,
+            Surface {
+                centered: true,
+                width: 640.0,
+                height: Some(473.0),
+                reserve: false
+            }
+        );
+
+        let drawer =
+            Surface::from_request(&json!({"width": 280, "height": "full", "reserve": true}));
+        assert_eq!(
+            drawer,
+            Surface {
+                centered: false,
+                width: 280.0,
+                height: None,
+                reserve: true
+            }
+        );
+
+        // Nothing to show, and nonsense from the page, both leave the page the whole window.
+        assert_eq!(Surface::from_request(&json!({})), Surface::default());
+        let hostile = Surface::from_request(&json!({"width": -5, "height": 1e12}));
+        assert_eq!(hostile.width, 0.0);
+        assert_eq!(hostile.height, Some(8192.0));
+    }
+
+    #[test]
+    fn a_surface_never_leaves_the_window() {
+        let bar = Surface {
+            centered: true,
+            width: 640.0,
+            height: Some(473.0),
+            reserve: false,
+        };
+        assert_eq!(bar.rect_in(1280.0, 800.0), (320.0, 0.0, 640.0, 473.0));
+        // A window narrower and shorter than the bar clips it to the window.
+        assert_eq!(bar.rect_in(500.0, 300.0), (0.0, 0.0, 500.0, 300.0));
+
+        let drawer = Surface {
+            centered: false,
+            width: 280.0,
+            height: None,
+            reserve: true,
+        };
+        assert_eq!(drawer.rect_in(1280.0, 800.0), (0.0, 0.0, 280.0, 800.0));
+
+        assert_eq!(
+            Surface::default().rect_in(1280.0, 800.0),
+            (0.0, 0.0, 0.0, 0.0)
+        );
+    }
+}

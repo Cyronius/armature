@@ -68,6 +68,10 @@ pub struct HeadedWindow {
     gui: RefCell<Gui>,
     chrome: RefCell<Option<Chrome>>,
     chrome_focused: Cell<bool>,
+    /// Recognises the lone Alt that calls up the web chrome.
+    alt_tap: super::chrome::AltTap,
+    /// Whether the pointer is resting in the corner that calls up the web chrome.
+    pointer_in_corner: Cell<bool>,
     hovered_webview: Cell<Option<WebViewId>>,
     screen_size: Size2D<u32, DeviceIndependentPixel>,
     webview_relative_mouse_point: Cell<Point2D<f32, DevicePixel>>,
@@ -121,12 +125,7 @@ impl HeadedWindow {
         let no_native_titlebar =
             servoshell_preferences.no_native_titlebar && !servoshell_preferences.web_chrome;
         let inner_size = servoshell_preferences.initial_window_size;
-        let min_height = MIN_WINDOW_INNER_SIZE.height +
-            if servoshell_preferences.web_chrome {
-                super::chrome::HEIGHT as i32
-            } else {
-                0
-            };
+        let min_height = MIN_WINDOW_INNER_SIZE.height;
         let window_attr = winit::window::Window::default_attributes()
             .with_title(INITIAL_WINDOW_TITLE.to_string())
             .with_decorations(!no_native_titlebar)
@@ -209,6 +208,8 @@ impl HeadedWindow {
             gui,
             chrome: RefCell::new(None),
             chrome_focused: Cell::new(false),
+            alt_tap: Default::default(),
+            pointer_in_corner: Cell::new(false),
             hovered_webview: Cell::new(None),
             winit_window,
             webview_relative_mouse_point: Cell::new(Point2D::zero()),
@@ -237,8 +238,10 @@ impl HeadedWindow {
         self.window_rendering_context
             .make_current()
             .expect("Could not make window RenderingContext current");
-        let height = (super::chrome::HEIGHT * self.hidpi_scale_factor().get()).ceil() as u32;
-        let size = PhysicalSize::new(self.inner_size.get().width.max(1), height.max(1));
+        // The interface starts with nothing to show. Its view is resized to fit each surface it
+        // asks for, so the first size only has to be something it can lay out in.
+        let scale = self.hidpi_scale_factor().get();
+        let size = PhysicalSize::new((640.0 * scale).ceil() as u32, (480.0 * scale).ceil() as u32);
         let context = Rc::new(self.window_rendering_context.offscreen_context(size));
         let chrome = Chrome::new(state, window, context, self.event_loop_proxy.clone());
         chrome.view.set_focused(false);
@@ -320,7 +323,7 @@ impl HeadedWindow {
             .as_ref()
             .is_some_and(|chrome| chrome.view.id() == view)
         {
-            euclid::Vector2D::zero()
+            self.gui.borrow().chrome_origin()
         } else {
             let gui = self.gui.borrow();
             euclid::Vector2D::new(gui.sidebar_width().get(), gui.toolbar_height().get())
@@ -328,10 +331,91 @@ impl HeadedWindow {
     }
 
     fn chrome_contains(&self, point: Point2D<f32, DeviceIndependentPixel>) -> bool {
-        let gui = self.gui.borrow();
-        point.x >= 0.0 &&
-            point.y >= 0.0 &&
-            (point.y < gui.toolbar_height().get() || point.x < gui.sidebar_width().get())
+        self.gui.borrow().chrome_contains(point)
+    }
+
+    fn chrome_event(&self, name: &str) {
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.event(name);
+        }
+    }
+
+    /// The web chrome draws nothing at rest. A lone tap of Alt, or the pointer resting in the
+    /// top-left corner of the window, asks it to show itself.
+    fn track_chrome_summons(&self, window: &ServoShellWindow, event: &WindowEvent) {
+        if self.chrome.borrow().is_none() || self.is_chrome_hidden() {
+            return;
+        }
+        match event {
+            WindowEvent::KeyboardInput { event: key, .. } => {
+                let modifiers = self.modifiers_state.get();
+                let other_modifiers =
+                    modifiers.control_key() || modifiers.shift_key() || modifiers.super_key();
+                let is_alt = matches!(key.logical_key, LogicalKey::Named(WinitNamedKey::Alt));
+                let pressed = key.state == ElementState::Pressed;
+                if self
+                    .alt_tap
+                    .key(is_alt, pressed, key.repeat, other_modifiers)
+                {
+                    self.focus_chrome(window, true);
+                    self.chrome_event("summon");
+                }
+            },
+            WindowEvent::MouseInput { .. } |
+            WindowEvent::MouseWheel { .. } |
+            WindowEvent::Focused(false) => self.alt_tap.cancel(),
+            WindowEvent::CursorMoved { .. } => {
+                let Some(point) = self.last_mouse_position.get() else {
+                    return;
+                };
+                let within = |distance: f32| {
+                    point.x >= 0.0 && point.y >= 0.0 && point.x < distance && point.y < distance
+                };
+                if within(super::chrome::CORNER) {
+                    if !self.pointer_in_corner.replace(true) {
+                        self.chrome_event("corner");
+                    }
+                } else if !within(super::chrome::CORNER_LEAVE) &&
+                    self.pointer_in_corner.replace(false)
+                {
+                    self.chrome_event("cornerLeave");
+                }
+            },
+            WindowEvent::CursorLeft { .. } => {
+                if self.pointer_in_corner.replace(false) {
+                    self.chrome_event("cornerLeave");
+                }
+            },
+            _ => {},
+        }
+    }
+
+    /// While the web chrome drags something, such as the edge of its drawer, the pointer leaves
+    /// its view. It is told where the pointer is until the button comes up, and the page is not.
+    /// Returns true when the event has been dealt with.
+    fn forward_captured_pointer(&self, event: &WindowEvent) -> bool {
+        let chrome = self.chrome.borrow();
+        let Some(chrome) = chrome.as_ref().filter(|chrome| chrome.capture.get()) else {
+            return false;
+        };
+        let point = self.last_mouse_position.get().unwrap_or_default();
+        match event {
+            WindowEvent::CursorMoved { .. } => {
+                chrome.pointer("pointer", point.x, point.y);
+                true
+            },
+            WindowEvent::MouseInput {
+                state: ElementState::Released,
+                ..
+            } |
+            WindowEvent::CursorLeft { .. } |
+            WindowEvent::Focused(false) => {
+                chrome.capture.set(false);
+                chrome.pointer("pointerUp", point.x, point.y);
+                false
+            },
+            _ => false,
+        }
     }
 
     pub(crate) fn winit_window(&self) -> &winit::window::Window {
@@ -735,6 +819,10 @@ impl HeadedWindow {
                 winit_position_to_euclid_point(position).to_f32() / self.hidpi_scale_factor(),
             ));
         }
+        self.track_chrome_summons(&window, &event);
+        if self.forward_captured_pointer(&event) {
+            return;
+        }
         let chrome_under_pointer = self.visible_chrome_view().filter(|_| {
             self.last_mouse_position
                 .get()
@@ -867,6 +955,10 @@ impl HeadedWindow {
                 },
                 WindowEvent::MouseInput { state, button, .. } => {
                     if state == ElementState::Pressed && self.chrome.borrow().is_some() {
+                        if chrome_under_pointer.is_none() {
+                            // A press on the page puts away whatever the web chrome had open.
+                            self.chrome_event("dismiss");
+                        }
                         self.focus_chrome(&window, chrome_under_pointer.is_some());
                     }
                     if self.chrome.borrow().is_some() &&
@@ -1056,8 +1148,10 @@ impl HeadedWindow {
         }
     }
 
+    /// The web chrome draws nothing at rest, so browser fullscreen leaves it available. Only a
+    /// page that asked for fullscreen itself switches it off.
     pub(crate) fn is_chrome_hidden(&self) -> bool {
-        self.browser_fullscreen.get() || self.is_fullscreen_from_document()
+        self.is_fullscreen_from_document()
     }
 
     pub(crate) fn toggle_browser_fullscreen(&self) {

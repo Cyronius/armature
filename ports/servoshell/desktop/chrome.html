@@ -5,71 +5,194 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+      content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Armature</title>
 <style>
-  :root { color-scheme: dark; font: 14px system-ui, sans-serif; background: #161a23; color: #f3f4f9; }
+  /* The interface shows nothing at rest. When it has something to show it lays out exactly one
+     surface at its top-left corner and asks the shell for a rectangle of that size, which the
+     shell draws over the page. The rectangle is opaque, so surfaces have square corners and
+     no shadow. */
+  :root {
+    color-scheme: dark;
+    --ground: #161a23; --raised: #232937; --active: #3b4661; --hover: #2b3345; --line: #414a60;
+    --field: #10141b; --text: #f3f4f9; --dim: #aab3c7; --faint: #8a94a9; --accent: #93b8ff;
+    --bar-width: 640px; --home-bar-width: 640px; --bar-height: 520px; --drawer-width: 280px;
+    font: 13px/1.25 system-ui, sans-serif; color: var(--text); background: var(--ground);
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 8px; }
-  .row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-  #navigation { margin-bottom: 0; }
-  .tabs-left #tab-row { position: absolute; top: 0; bottom: 0; left: 0; width: 190px; padding: 8px; flex-direction: column; align-items: stretch; border-right: 1px solid #383f50; margin: 0; }
-  .tabs-left #tabs { flex-direction: column; }
-  .tabs-left .tab { flex: none; }
-  .tabs-left #navigation, .tabs-left #panel { margin-left: 190px; }
-  #tabs { display: flex; gap: 4px; min-width: 0; overflow: auto; flex: 1; }
-  .tab { display: flex; flex: 0 1 190px; min-width: 60px; background: #232937; border-radius: 7px; }
-  .tab.active { background: #3b4661; }
-  .tab button:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-  button, input { font: inherit; color: inherit; border: 1px solid transparent; border-radius: 6px; height: 28px; }
-  button { padding: 0 8px; background: #232937; cursor: pointer; }
-  .tab button { background: transparent; }
-  button:hover { background: #495775; }
-  button:disabled { opacity: .4; cursor: default; }
-  input { background: #10141b; border-color: #384258; padding: 0 8px; min-width: 0; }
-  input:focus, button:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; }
-  #address-bar { flex: 1; min-width: 0; display: flex; align-items: center; height: 28px; padding: 0 2px; border: 1px solid #384258; border-radius: 6px; background: #10141b; }
-  #address-bar:focus-within { outline: 2px solid #93b8ff; outline-offset: -2px; }
-  #address { flex: 1; height: 100%; padding: 0 6px; border: 0; background: transparent; outline: none; }
-  #site { width: 26px; height: 24px; padding: 2px; border-radius: 4px; background: transparent; }
-  #site:hover, #site[aria-expanded="true"] { background: #3b4661; }
-  .tool { flex: none; width: 32px; padding: 4px; display: grid; place-items: center; }
-  .tool svg { width: 19px; height: 19px; }
-  #menu svg { width: 22px; height: 22px; }
-  .tool[aria-expanded="true"], .actions button[aria-pressed="true"] { background: #3b4661; }
-  #panel { margin-top: 8px; background: #232937; border-radius: 7px; padding: 8px; max-height: 160px; overflow: auto; }
-  #panel h2 { font-size: 14px; margin: 0 0 5px; }
-  #panel p { margin: 4px 0 8px; }
-  .entry { display: block; width: 100%; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-  .tool[hidden] { display: none; }
-  #bookmark[aria-pressed="true"] svg { fill: currentColor; }
-  #downloads[data-active="true"] { color: #a8c9ff; }
-  #downloads[data-active="true"] .arrow { animation: transfer 1.1s ease-in-out infinite; }
-  @keyframes transfer { 0%, 55%, 100% { transform: translateY(0); } 25% { transform: translateY(3px); } }
-  @media (prefers-reduced-motion: reduce) { #downloads .arrow { animation: none !important; } }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ground); -webkit-user-select: none; user-select: none; }
+  input { -webkit-user-select: text; user-select: text; }
+  /* Wide enough that a surface takes its own width whatever size the view is at the moment. */
+  #surfaces { width: 4096px; }
+  [hidden] { display: none !important; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; padding: 0; background: none; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  ::selection { background: #3d568a; color: var(--text); }
+  svg { width: 16px; height: 16px; flex: none; display: block; }
+
+  #tag { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px 0 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
+  #tag svg { width: 12px; height: 12px; color: var(--dim); }
+  #tag[data-plain="true"] svg { color: #f0b95a; }
+  #corner { display: grid; place-items: center; width: 40px; height: 40px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  #corner svg { width: 20px; height: 20px; }
+  #corner:hover { background: var(--hover); }
+  .spin { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid #3d568a; border-top-color: var(--accent); animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+  #bar { position: relative; display: flex; flex-direction: column; width: var(--bar-width); max-height: var(--bar-height); border: 1px solid var(--line); border-top: 0; }
+  /* Docked, the same bar is the drawer: against the left edge, as tall as the window, as wide as the
+     user left it. */
+  #bar.docked { width: var(--drawer-width); height: 100vh; max-height: none; border: 0; border-right: 1px solid var(--line); }
+  #bar.docked #entry { flex-wrap: wrap; height: auto; padding: 6px 8px 8px; row-gap: 6px; }
+  #bar.docked #break { display: block; flex-basis: 100%; height: 0; order: 7; }
+  #bar.docked #crumb { order: 8; margin: 0 6px 0 0; }
+  #bar.docked .field { order: 9; flex: 1 1 0; min-width: 100px; margin: 0; }
+  #bar.docked #input { padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); font-size: 13px; }
+  #bar.docked #ghost { left: 9px; font-size: 13px; }
+  #bar.docked #input:focus { border-color: var(--accent); }
+  #bar.docked kbd { display: none; }
+  #bar.docked #foot { padding: 0 14px; }
+  /* What the drawer always offers stays put under the lines, however many tabs there are. */
+  #fixed { flex: none; padding: 4px 6px 6px; border-top: 1px solid var(--line); }
+  #fixed:empty { display: none; }
+  #bar.docked .sub, #bar.docked .station .key { display: none; }
+  #break { display: none; }
+  #pin { margin-left: auto; }
+  #edge { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; cursor: col-resize; }
+  #edge:hover, #edge.dragging { background: var(--accent); }
+  #entry { display: flex; align-items: center; gap: 2px; height: 44px; flex: none; padding: 0 8px; border-bottom: 1px solid var(--line); }
+  .tool { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 6px; color: var(--dim); }
+  .tool:hover { background: var(--hover); color: var(--text); }
+  .tool:disabled { color: #5a6379; background: none; cursor: default; }
+  .tool[aria-pressed="true"] { background: var(--active); color: var(--text); }
+  #mark svg { width: 18px; height: 18px; }
+  #crumb { display: flex; align-items: center; gap: 6px; height: 26px; margin-left: 6px; padding: 0 6px 0 9px; flex: none; border-radius: 6px; background: var(--active); }
+  #crumb svg { width: 12px; height: 12px; color: var(--dim); }
+  .field { position: relative; flex: 1; min-width: 0; height: 30px; margin-left: 6px; }
+  #input { width: 100%; height: 100%; padding: 0 4px; border: 0; background: transparent; font-size: 15px; outline: none; caret-color: var(--accent); }
+  /* The field's prompt is drawn here and not as a native placeholder, which the engine paints
+     as if it were selected. */
+  #ghost { position: absolute; top: 0; right: 4px; bottom: 0; left: 4px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; font-size: 15px; color: var(--faint); pointer-events: none; }
+  kbd { flex: none; padding: 1px 5px; border: 1px solid #4a546b; border-radius: 4px; font: inherit; font-size: 11px; color: var(--dim); }
+  #results { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .label { padding: 10px 10px 5px; font-size: 12px; color: var(--faint); }
+  .empty { padding: 10px; color: var(--dim); }
+  .row { --row: var(--ground); display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; padding: 0 10px; border-radius: 6px; background: var(--row); text-align: left; }
+  .row:hover { --row: var(--hover); }
+  .row[aria-selected="true"] { --row: var(--active); }
+  .row > svg { color: var(--dim); }
+  .row > .spin { margin: 2px; }
+  .row.head { margin-top: 6px; }
+  .row.head .title { font-weight: 600; }
+  .rail { margin: 0 -4px 0 -6px; }
+  .count { flex: none; color: var(--faint); font-variant-numeric: tabular-nums; }
+  /* The engine does not draw text-overflow: ellipsis yet, so a long title fades out instead. */
+  .title { position: relative; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .title::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 28px; background: linear-gradient(to right, transparent, var(--row)); }
+  .sub, .key { flex: none; max-width: 220px; overflow: hidden; white-space: nowrap; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .row:hover .sub, .row:hover .key, .row:hover .count, .row:hover .close,
+  .row[aria-selected="true"] .sub, .row[aria-selected="true"] .key, .row[aria-selected="true"] .count, .row[aria-selected="true"] .close { color: #c6cddd; }
+  .star[aria-pressed="true"] svg { fill: currentColor; color: var(--accent); }
+  .icon { display: grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1; color: #10141b; }
+  img.icon { border-radius: 3px; }
+  .row.dragging { opacity: .5; }
+  .row.drop { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .close { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 5px; color: var(--faint); }
+  .close:hover { background: var(--ground); color: var(--text); }
+  .close svg { width: 12px; height: 12px; }
+  #results:empty, #foot:empty { display: none; }
+  .hint { margin-left: 6px; color: var(--faint); }
+
+  /* On a new tab the interface is the page. The view covers the window and holds a board of
+     tiles, with the bar's field at the top, so inside it surfaces may have round corners. */
+  body.home #surfaces { position: relative; width: 100vw; height: 100vh; }
+  body.home #bar { position: absolute; z-index: 3; top: 16px; left: 50%; width: var(--home-bar-width); margin-left: calc(var(--home-bar-width) / -2); overflow: hidden; border-top: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+  body.home #bar.open { box-shadow: 0 14px 36px rgba(5, 7, 12, .5); }
+  body.home #bar:not(.open) #entry { border-bottom: 0; }
+  body.home #bar:not(.open) kbd { display: none; }
+  body.home #bar:not(.docked):focus-within { border-color: var(--accent); }
+  body.home #bar.docked { top: 0; left: 0; width: var(--drawer-width); margin-left: 0; border: 0; border-right: 1px solid var(--line); border-radius: 0; box-shadow: 14px 0 36px rgba(5, 7, 12, .4); }
+  #board { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow-y: auto; padding: 84px 24px; display: grid; grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr)); grid-auto-rows: 32px; grid-auto-flow: dense; gap: 12px; align-content: start; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  body.pinned #board, body.pinned #tray { left: var(--drawer-width); }
+  .tile { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-radius: 10px; background: var(--raised); grid-column: span var(--w); grid-row: span var(--h); }
+  /* Where the engine lays out masonry, the board is masonry; elsewhere a dense grid stands in. */
+  @supports (display: grid-lanes) {
+    #board { display: grid-lanes; }
+    .tile { grid-row: auto; height: calc(var(--h) * 44px - 12px); }
+  }
+  .tile-head { display: flex; align-items: center; gap: 6px; height: 34px; flex: none; padding: 0 12px; font-size: 12px; color: var(--faint); }
+  .tile-head b { font-weight: 600; color: var(--dim); }
+  .tile-head .note { margin-left: auto; }
+  .tile-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .tile .row { --row: var(--raised); }
+  .tile .row:hover { --row: var(--active); }
+  .tile .empty { padding: 2px 6px 10px; font-size: 12px; line-height: 1.45; color: var(--faint); }
+  .tile .sub, .tile .station .key { display: none; }
+  .grip, .size, .remove { display: none; }
+  .arranging .grip { display: grid; place-items: center; width: 20px; height: 22px; margin-left: -6px; cursor: grab; }
+  .arranging .remove { display: grid; place-items: center; width: 22px; height: 22px; margin: 0 -6px 0 auto; border-radius: 5px; color: var(--faint); }
+  .arranging .note + .remove { margin-left: 4px; }
+  .arranging .remove:hover { background: var(--ground); color: var(--text); }
+  .arranging .remove svg { width: 12px; height: 12px; }
+  .arranging .size { display: block; position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; cursor: nwse-resize; }
+  .arranging .size::after { content: ""; position: absolute; right: 6px; bottom: 6px; width: 8px; height: 8px; border-right: 1.5px solid var(--dim); border-bottom: 1.5px solid var(--dim); }
+  .arranging .tile { outline: 1px dashed #4a546b; outline-offset: -1px; }
+  .arranging .tile-body { pointer-events: none; }
+  .arranging .tile.lifted { z-index: 1; outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: 0 16px 36px rgba(5, 7, 12, .55); }
+  #home-mark { position: absolute; z-index: 2; top: 20px; left: 20px; width: 36px; height: 36px; }
+  #home-mark svg { width: 20px; height: 20px; }
+  #arrange { position: absolute; z-index: 2; top: 20px; right: 20px; display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 10px; border-radius: 6px; color: var(--dim); }
+  #arrange span { display: none; }
+  body.wide #arrange span { display: inline; }
+  #arrange:hover, #arrange[aria-pressed="true"] { background: var(--active); color: var(--text); }
+  #tray { position: absolute; z-index: 4; right: 0; bottom: 0; left: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 24px; border-top: 1px solid var(--line); background: var(--field); }
+  #tray .label { padding: 0 4px; }
+  .choice { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px dashed #4a546b; border-radius: 6px; font-size: 12px; color: var(--faint); }
+  .choice[aria-pressed="true"] { border: 1px solid transparent; background: var(--raised); color: var(--text); }
+  /* A tile that can be added looks like a control; one that is not built yet does not. */
+  .choice[aria-pressed="false"]:not(:disabled) { border: 1px solid var(--line); color: var(--dim); }
+  .choice svg { width: 12px; height: 12px; }
+  .choice[aria-pressed="true"] svg { color: var(--accent); }
+  .choice:disabled { cursor: default; }
+  #foot { display: flex; align-items: center; gap: 16px; height: 30px; flex: none; padding: 0 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; }
 </style>
-<div class="row" id="tab-row">
-  <div id="tabs" aria-label="Tabs"></div>
-  <button id="newTab" aria-label="New tab">+</button>
+<div id="surfaces">
+  <button type="button" id="tag" hidden></button>
+  <button type="button" id="corner" hidden aria-label="Open Armature" title="Armature (Alt)"></button>
+  <section id="bar" hidden aria-label="Command bar">
+    <form id="entry">
+      <button type="button" class="tool" id="mark" hidden aria-label="Close the drawer" title="Close (Alt)"></button>
+      <button type="button" class="tool" id="back" aria-label="Back" title="Back (Alt+Left)"></button>
+      <button type="button" class="tool" id="forward" aria-label="Forward" title="Forward (Alt+Right)"></button>
+      <button type="button" class="tool" id="reload" aria-label="Reload" title="Reload (Ctrl+R)"></button>
+      <button type="button" class="tool" id="pin" hidden aria-pressed="false" aria-label="Keep the drawer open" title="Keep the drawer open"></button>
+      <i id="break"></i>
+      <button type="button" id="crumb" hidden></button>
+      <span class="field">
+        <input id="input" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list"
+               aria-label="Search, type an address, or pick a tab" autocomplete="off" spellcheck="false">
+        <label id="ghost" for="input"></label>
+      </span>
+      <kbd>Esc</kbd>
+    </form>
+    <div id="results" role="listbox" aria-label="Results"></div>
+    <div id="fixed" role="listbox" aria-label="Always available"></div>
+    <div id="foot"></div>
+    <div id="edge" hidden title="Drag to resize"></div>
+  </section>
+  <main id="board" hidden aria-label="New tab"></main>
+  <button type="button" class="tool" id="home-mark" hidden aria-label="Open the drawer" title="Armature (Alt)"></button>
+  <button type="button" id="arrange" hidden aria-pressed="false"></button>
+  <div id="tray" hidden aria-label="Tiles"></div>
 </div>
-<form class="row" id="navigation">
-  <button type="button" class="tool" id="back" aria-label="Back" title="Back"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m19 8-8 8 8 8"/></svg></button>
-  <button type="button" class="tool" id="forward" aria-label="Forward" title="Forward"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m13 8 8 8-8 8"/></svg></button>
-  <button type="button" class="tool" id="reload" aria-label="Reload" title="Reload"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M24 12a9 9 0 1 0 1 8m0-14v7h-7"/></svg></button>
-  <div id="address-bar">
-    <button type="button" class="tool" id="site" aria-label="Site settings" title="Site settings"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v22m8-22v22m8-22v22M5 12h6m2 9h6m2-10h6"/></svg></button>
-    <input id="address" aria-label="Search or enter an address" autocomplete="off" placeholder="Search or enter an address" spellcheck="false">
-  </div>
-  <button type="button" class="tool" id="bookmark" aria-label="Bookmark this page" title="Bookmark this page" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m16 4 3.7 7.6 8.3 1.2-6 5.9 1.4 8.3-7.4-4-7.4 4 1.4-8.3-6-5.9 8.3-1.2z"/></svg></button>
-  <button type="button" class="tool" id="downloads" hidden aria-label="Downloads" title="Downloads"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path class="arrow" d="M16 5v15m-6-6 6 6 6-6"/><path d="M6 22v5h20v-5"/></svg></button>
-  <button type="button" class="tool" id="menu" aria-label="Armature menu" title="Armature menu"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="3.2" stroke-linecap="butt" d="M26 26H15a11 11 0 1 1 13-11v2a3.25 3.25 0 0 1-6.5 0v-3c0-4-5-5-9-3"/><path stroke-width="2.35" d="M21.5 16h-5c-5.5 0-5.5 5.5-1 5.5h1c2 0 4-1 5-2.5"/></svg></button>
-</form>
-<section id="panel" aria-label="Browser controls" hidden></section>
 <script>
   "use strict";
   const byId = id => document.getElementById(id);
   const send = (op, params = {}) => console.log("armature-chrome:" + JSON.stringify({op, ...params}));
+
+  // Scripting access for bundled chrome code, unchanged from the earlier interface.
   const pending = new Map();
   let nextId = 0;
   function request(op, params) {
@@ -91,264 +214,1032 @@
     if (error) entry.reject(new Error(error));
     else entry.resolve(result);
   };
-  let tabSnapshot = Object.freeze([]);
+  let tabs = Object.freeze([]);
   window.armature = Object.freeze({
-    tabs: () => tabSnapshot,
+    tabs: () => tabs,
     queryDOM: (target, selector, fields = ["text", "html", "value", "attributes"]) =>
       request("queryDOM", {target, selector, fields}),
     mutateDOM: (target, operations) => request("mutateDOM", {target, operations}),
     evaluateScript: (target, script, args = []) => request("evaluateScript", {target, script, args}),
   });
 
-  const address = byId("address");
-  let editingAddress = false;
-  address.onblur = () => {
-    editingAddress = false;
-    address.value = addressText(displayedURL);
+  // Icons are drawn inline because the page may load nothing from outside itself.
+  const PATHS = {
+    back: '<path d="M9.75 3.5 5.25 8l4.5 4.5"/>',
+    forward: '<path d="M6.25 3.5 10.75 8l-4.5 4.5"/>',
+    reload: '<path d="M14 8a6 6 0 1 1-6-6c1.68 0 3.29.67 4.49 1.83L14 5.33"/><path d="M14 2v3.33h-3.33"/>',
+    undo: '<path d="M2 8a6 6 0 1 0 6-6 6.5 6.5 0 0 0-4.49 1.83L2 5.33"/><path d="M2 2v3.33h3.33"/>',
+    close: '<path d="m4.5 4.5 7 7m0-7-7 7"/>',
+    plus: '<path d="M8 3.5v9M3.5 8h9"/>',
+    star: '<path d="m8 2.3 1.75 3.6 3.95.55-2.85 2.8.68 3.95L8 11.35 4.47 13.2l.68-3.95L2.3 6.45l3.95-.55z"/>',
+    download: '<path d="M8 2.5V10m-3-3 3 3 3-3M3 13h10"/>',
+    search: '<circle cx="7" cy="7" r="4.25"/><path d="m10.2 10.2 3.3 3.3"/>',
+    lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/>',
+    unlocked: '<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 4.6-1.3"/>',
+    clock: '<circle cx="8" cy="8" r="5.5"/><path d="M8 4.8V8l2.2 1.4"/>',
+    bookmark: '<path d="M4.5 2.5h7v11L8 11l-3.5 2.5z"/>',
+    settings: '<path d="M2.5 5H8m3 0h2.5M2.5 11h2m3 0h6"/><circle cx="9.5" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/>',
+    fullscreen: '<path d="M3 6V3h3m4 0h3v3m0 4v3h-3m-4 0H3v-3"/>',
+    right: '<path d="m6.5 4.5 3.5 3.5-3.5 3.5"/>',
+    down: '<path d="m4.5 6.25 3.5 3.5 3.5-3.5"/>',
+    check: '<path d="m3.5 8.5 3 3 6-7"/>',
+    grip: '<path d="M6 4.5h.01M10 4.5h.01M6 8h.01M10 8h.01M6 11.5h.01M10 11.5h.01"/>',
+    drawer: '<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M6.2 3v10"/>',
+    pencil: '<path d="m3 13 .7-2.9 7.2-7.2 2.2 2.2-7.2 7.2z"/>',
+    globe: '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c2.2 2 2.2 9 0 11m0-11c-2.2 2-2.2 9 0 11"/>',
+    page: '<path d="M4.5 2.5h4.5l2.5 2.5v8.5h-7z"/><path d="M9 2.5V5h2.5"/>',
   };
-  address.oninput = () => { editingAddress = true; };
-  const addressText = url => url === "servo:newtab" ? "" : url ?? "";
-  let displayedTab;
-  let displayedURL;
-  window.updateChrome = tabs => {
-    tabSnapshot = Object.freeze(tabs.map(tab => Object.freeze(tab)));
-    const active = tabs.find(tab => tab.active);
-    const tabList = byId("tabs");
-    tabList.replaceChildren();
-    for (const tab of tabs) {
-      const label = tab.title || tab.url || "New tab";
-      const group = document.createElement("div");
-      group.className = tab.active ? "tab active" : "tab";
-      const open = document.createElement("button");
-      open.textContent = (tab.loading ? "◌ " : "") + label;
-      open.title = label;
-      open.setAttribute("aria-pressed", String(tab.active));
-      open.onclick = () => send("selectTab", {tab: tab.id});
-      const close = document.createElement("button");
-      close.textContent = "×";
-      close.setAttribute("aria-label", "Close " + label);
-      close.onclick = () => send("closeTab", {tab: tab.id});
-      group.append(open, close);
-      tabList.append(group);
-    }
-    byId("back").disabled = !active?.back;
-    byId("forward").disabled = !active?.forward;
-    byId("reload").disabled = !active;
-    if (active?.id !== displayedTab || active?.url !== displayedURL) {
-      if (active?.id !== displayedTab) editingAddress = false;
-      displayedTab = active?.id;
-      displayedURL = active?.url;
-      if (!editingAddress) address.value = addressText(displayedURL);
-    }
-  };
-  for (const op of ["newTab", "back", "forward", "reload"]) byId(op).onclick = () => send(op);
-  byId("navigation").onsubmit = event => {
-    event.preventDefault();
-    const input = address.value.trim();
-    if (!input) return;
-    editingAddress = false;
-    address.blur();
-    send("navigate", {url: input});
-  };
-  byId("bookmark").onclick = () => send("bookmark");
-  const tools = ["site", "downloads", "menu"];
-  const panel = byId("panel");
-  let openPanel = "";
-  let browser = {};
-  let downloadAddress = "";
-  const make = (tag, text) => {
+  const svg = name => '<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + PATHS[name] + "</svg>";
+  const MARK = '<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="3.2" stroke-linecap="butt" d="M26 26H15a11 11 0 1 1 13-11v2a3.25 3.25 0 0 1-6.5 0v-3c0-4-5-5-9-3"/><path stroke-width="2.35" d="M21.5 16h-5c-5.5 0-5.5 5.5-1 5.5h1c2 0 4-1 5-2.5"/></svg>';
+  const make = (tag, className, text) => {
     const element = document.createElement(tag);
-    element.textContent = text;
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
     return element;
   };
-  function action(label, run, parent = panel) {
-    const button = make("button", label);
-    button.type = "button";
-    button.onclick = run;
-    parent.append(button);
-    return button;
-  }
-  function entries(items, empty) {
-    if (!items?.length) panel.append(make("p", empty));
-    for (const entry of items ?? []) {
-      const button = action(entry.title || entry.url, () => {
-        showPanel("");
-        send("navigate", {url: entry.url});
-      });
-      button.className = "entry";
-      button.title = entry.url;
+  const hostOf = url => {
+    try {
+      const parsed = new URL(url);
+      return /^https?:$/.test(parsed.protocol) ? parsed.hostname : "";
+    } catch {
+      return "";
     }
-  }
-  function reportPanel() {
-    send("panel", {height: openPanel ? Math.ceil(panel.getBoundingClientRect().height) + 10 : 0});
-  }
-  function renderPanel() {
-    panel.replaceChildren();
-    if (!openPanel) { reportPanel(); return; }
-    const tab = tabSnapshot.find(tab => tab.active);
-    const label = {site:"Site settings",history:"History",bookmarks:"Bookmarks",downloads:"Downloads",menu:"Armature",settings:"Settings",find:"Find in page",switcher:"Open tabs"};
-    panel.append(make("h2", label[openPanel]));
-    const actions = make("div", "");
-    actions.className = "actions";
-    switch (openPanel) {
-      case "site":
-        panel.append(make("p", browser.origin || "Browser page"));
-        panel.append(make("p", browser.scheme === "http" ? "This page uses an unencrypted HTTP connection." :
-          browser.scheme === "https" ? "This page uses an HTTPS address." : "No web connection for this page."));
-        break;
-      case "history":
-        entries(browser.history, "No pages in history.");
-        break;
-      case "bookmarks":
-        if (tab && browser.origin) action(browser.bookmarked ? "Remove bookmark" : "Bookmark this page", () => send("bookmark"));
-        entries(browser.bookmarks, "No bookmarks yet.");
-        break;
-      case "downloads":
-        if (!browser.downloads?.length) panel.append(make("p", "No downloads."));
-        for (const transfer of browser.downloads ?? []) {
-          panel.append(make("p", transfer.name + " · " + transfer.status));
-          if (transfer.url && !transfer.active && transfer.status.startsWith("Failed:")) {
-            action("Retry " + transfer.name, () => send("download", {url:transfer.url}));
-          }
-        }
-        panel.append(actions);
-        const urlField = make("input", "");
-        urlField.type = "url";
-        urlField.value = downloadAddress;
-        urlField.oninput = () => { downloadAddress = urlField.value; };
-        urlField.placeholder = "https://example.com/file";
-        urlField.setAttribute("aria-label", "Download URL");
-        actions.append(urlField);
-        action("Download file", () => {
-          if (!/^https?:\/\//i.test(urlField.value)) {
-            urlField.setCustomValidity("Enter an HTTP or HTTPS address.");
-            urlField.reportValidity();
-            urlField.setCustomValidity("");
-          } else if (urlField.reportValidity()) {
-            send("download", {url:urlField.value});
-            downloadAddress = "";
-            urlField.value = "";
-          }
-        }, actions);
-        if (tab) action("Save page as HTML", () => send("savePage"), actions);
-        break;
-      case "menu":
-        panel.append(actions);
-        for (const [name, text] of [["history", "History"], ["bookmarks", "Bookmarks"], ["downloads", "Downloads"], ["settings", "Settings"]]) {
-          action(text, () => showPanel(name), actions);
-        }
-        action("Find in page", () => showPanel("find"), actions);
-        action("Switch tab", () => showPanel("switcher"), actions);
-        if (browser.canRestore) action("Restore previous tabs", () => { showPanel(""); send("restoreTabs"); }, actions);
-        if (browser.canReopen) action("Reopen closed tab", () => { showPanel(""); send("reopenTab"); }, actions);
-        action("Fullscreen (F11)", () => { showPanel(""); send("fullscreen"); }, actions);
-        break;
-      case "settings":
-        panel.append(make("p", "Tab placement"));
-        panel.append(actions);
-        for (const [left, text] of [[false,"Tabs on top"],[true,"Tabs on left"]]) {
-          const option = action(text, () => send("tabPlacement", {left}), actions);
-          option.setAttribute("aria-pressed", String(left === Boolean(browser.tabsLeft)));
-        }
-        action("Browser preferences", () => { showPanel(""); send("navigate", {url:"servo:preferences"}); });
-        break;
-      case "find": {
-        panel.append(actions);
-        const field = make("input", "");
-        field.setAttribute("aria-label", "Find text");
-        field.placeholder = "Find in page";
-        actions.append(field);
-        const find = backward => send("find", {text:field.value, backward});
-        action("Previous", () => find(true), actions);
-        action("Next", () => find(false), actions);
-        field.onkeydown = event => { if (event.key === "Enter") find(event.shiftKey); };
-        field.focus();
-        break;
-      }
-      case "switcher": {
-        const search = make("input", "");
-        search.type = "search";
-        search.setAttribute("aria-label", "Search tabs");
-        search.placeholder = "Search tabs";
-        const list = make("div", "");
-        panel.append(search, list);
-        const open = view => {
-          showPanel("");
-          send("selectTab", {tab:view.id});
-        };
-        function updateMatches() {
-          const query = search.value.toLowerCase();
-          const matches = tabSnapshot.filter(tab =>
-            `${tab.title || ""} ${tab.url || ""}`.toLowerCase().includes(query));
-          list.replaceChildren();
-          for (const view of matches) {
-            action(view.title || view.url || "New tab", () => open(view), list).className = "entry";
-          }
-          if (matches.length === 0) list.append(make("p", "No matching tabs."));
-          reportPanel();
-          return matches[0];
-        }
-        search.oninput = updateMatches;
-        search.onkeydown = event => {
-          if (event.key === "Enter") {
-            const match = updateMatches();
-            if (match) open(match);
-          }
-        };
-        updateMatches();
-        search.focus();
-        break;
-      }
+  };
+  // A site shows its own icon when one of its pages is open, since the shell passes icons with
+  // the tabs. Otherwise it is a letter on a colour derived from its name.
+  // Amber is kept for what needs attention, so no site and no line is given it.
+  const TINTS = ["#8fb4ff", "#7fd3a4", "#f29a8f", "#c7a8f5", "#7fd0dc", "#f0a6ca", "#b9c2d6"];
+  const iconOf = new Map();   // host -> data: URL
+  function siteIcon(url) {
+    const known = iconOf.get(hostOf(url));
+    if (known) {
+      const picture = make("img", "icon");
+      picture.src = known;
+      picture.alt = "";
+      return picture;
     }
-    reportPanel();
+    // The name a person would say: "wikipedia" for en.wikipedia.org.
+    const labels = hostOf(url).split(".");
+    const host = labels.length > 1 ? labels[labels.length - 2] : labels[0];
+    if (!host) {
+      const plain = make("span");
+      plain.innerHTML = svg("page");
+      return plain.firstChild;
+    }
+    let sum = 0;
+    for (const letter of host) sum = (sum * 31 + letter.charCodeAt(0)) % 9973;
+    const icon = make("span", "icon", host[0].toUpperCase());
+    icon.style.background = TINTS[sum % TINTS.length];
+    icon.setAttribute("aria-hidden", "true");
+    return icon;
   }
-  function showPanel(name) {
-    openPanel = name;
-    panel.hidden = !name;
-    for (const id of tools) byId(id).setAttribute("aria-expanded",
-      String(id === name || (id === "menu" && ["history", "bookmarks", "downloads", "settings", "find", "switcher"].includes(name))));
-    renderPanel();
 
+  // ---- state from the shell
+  let browser = {};
+  const active = () => tabs.find(tab => tab.active);
+  const addressOf = tab => !tab?.url || tab.url === "servo:newtab" ? "" : tab.url;
+
+  // ---- surfaces
+  let surface = "";       // "", "tag", "corner" or "bar"
+  let docked = false;     // the bar is against the left edge as the drawer
+  let pinned = false;     // the drawer stays open and the page is laid out beside it
+  let drawerWidth = 280, windowWidth = 0, windowHeight = 0, dragging = false;
+  let home = false;       // the active tab is a new tab, so this view is the page
+  let reported = "";
+  function report() {
+    const element = surface && byId(surface);
+    const rect = element ? element.getBoundingClientRect() : {width: 0, height: 0};
+    const wanted = home ? {anchor: "left", width: 8192, height: "full", reserve: false} :
+      surface === "bar" && docked ?
+      {anchor: "left", width: drawerWidth, height: "full", reserve: pinned} :
+      {anchor: surface === "bar" ? "center" : "left", width: Math.ceil(rect.width), height: Math.ceil(rect.height)};
+    const encoded = JSON.stringify(wanted);
+    if (encoded !== reported) {
+      reported = encoded;
+      send("surface", wanted);
+    }
   }
-  for (const id of tools) {
-    byId(id).setAttribute("aria-controls", "panel");
-    byId(id).setAttribute("aria-expanded", "false");
-    byId(id).onclick = () => showPanel(openPanel === id ? "" : id);
+  function show(name, quiet) {
+    surface = name;
+    byId("tag").hidden = home || name !== "tag";
+    byId("corner").hidden = home || name !== "corner";
+    // On a new tab the bar is always there, as the field at the top of the board.
+    byId("bar").hidden = !home && name !== "bar";
+    byId("bar").classList.toggle("open", name === "bar");
+    if (!quiet) report();
   }
+
+  // ---- the site tag: where you are, shown when it changes and while a page loads
+  let tagTimer = 0, tagHost = null, tagTab = null, tagLoading = false;
+  let hints = 2;          // the first tags of a session also say how to call the interface
+  function drawTag() {
+    const tab = active();
+    const tag = byId("tag");
+    const plain = Boolean(tab?.url?.startsWith("http:"));
+    tag.dataset.plain = String(plain);
+    tag.innerHTML = tab?.loading ? '<span class="spin"></span>' : svg(plain ? "unlocked" : "lock");
+    tag.append(hostOf(tab?.url) + (plain ? " (not encrypted)" : ""));
+    if (hints > 0) tag.append(make("span", "hint", "Alt opens Armature"));
+    tag.setAttribute("aria-label", "Site: " + hostOf(tab?.url) + ". Open the command bar");
+  }
+  const hideTagLater = () => {
+    clearTimeout(tagTimer);
+    tagTimer = setTimeout(() => { if (surface === "tag") show(""); }, 3000);
+  };
+  function updateTag() {
+    const tab = active();
+    const host = hostOf(tab?.url);
+    const moved = host !== tagHost || tab?.id !== tagTab;
+    const wasLoading = tagLoading;
+    tagHost = host; tagTab = tab?.id; tagLoading = Boolean(tab?.loading);
+    if (home || surface === "bar" || surface === "corner") return;
+    if (!host) {
+      clearTimeout(tagTimer);
+      if (surface === "tag") show("");
+      return;
+    }
+    if (!moved && !tagLoading && !(wasLoading && surface === "tag")) return;
+    if (moved && surface !== "tag") hints--;
+    drawTag();
+    if (surface === "tag") report(); else show("tag");
+    if (tagLoading) clearTimeout(tagTimer); else hideTagLater();
+  }
+  byId("tag").onclick = () => openBar("root");
+
+  // ---- lines: tabs are grouped into named lines, and each tab remembers the tab that opened it
+  const COLOURS = ["#6ea8ff", "#6fcf97", "#f29a8f", "#c7a8f5", "#7fd0dc", "#f0a6ca"];
+  let groups = [];                // {id, name, colour, folded}
+  const placed = new Map();       // tab id -> {group, parent}
+  let nextGroup = 1, pendingGroup = 0, lastActive = null, browserSeen = false, savedLines = "";
+  let adopting = "waiting";       // "waiting" for the first state, then "trying", then "done"
+  let adoptBy = 0;
+  function newGroup() {
+    const used = new Set(groups.map(group => group.colour));
+    const colour = COLOURS.find(candidate => !used.has(candidate)) || COLOURS[groups.length % COLOURS.length];
+    groups.push({id: nextGroup++, name: "", colour, folded: false});
+    return groups[groups.length - 1].id;
+  }
+  // A saved arrangement lists tabs in the order the session restores them.
+  function adopt(saved) {
+    if (!Array.isArray(saved?.groups) || !Array.isArray(saved?.tabs) || saved.tabs.length !== tabs.length) return;
+    groups = [];
+    placed.clear();
+    const ids = saved.groups.map(entry => {
+      const id = newGroup();
+      const group = groups[groups.length - 1];
+      group.name = String(entry?.name || "").slice(0, 60);
+      group.folded = Boolean(entry?.folded);
+      if (COLOURS.includes(entry?.colour)) group.colour = entry.colour;
+      return id;
+    });
+    saved.tabs.forEach((entry, index) => {
+      const parent = Number.isInteger(entry?.p) && entry.p >= 0 && entry.p < index ? tabs[entry.p].id : null;
+      placed.set(tabs[index].id, {group: ids[entry?.g] ?? ids[0] ?? newGroup(), parent});
+    });
+  }
+  // A restored session brings its tabs back one at a time, so the saved arrangement is taken up
+  // once as many tabs are back as it describes, and dropped if that does not happen soon.
+  function tryAdopt() {
+    if (adopting === "done" || adopting === "waiting" || !tabs.length) return;
+    const saved = browser.lines;
+    const known = Array.isArray(saved?.tabs) ? saved.tabs.length : 0;
+    if (known === tabs.length) adopt(saved);
+    else if (known > tabs.length && Date.now() < adoptBy) return;
+    adopting = "done";
+    browserSeen = true;
+    syncLines();
+  }
+  function saveLines() {
+    if (!browserSeen) return;
+    const position = new Map(tabs.map((tab, index) => [tab.id, index]));
+    const order = new Map(groups.map((group, index) => [group.id, index]));
+    const data = {
+      groups: groups.map(({name, colour, folded}) => ({name, colour, folded})),
+      tabs: tabs.map(tab => {
+        const entry = placed.get(tab.id);
+        return {g: order.get(entry?.group) ?? 0, p: position.get(entry?.parent) ?? -1};
+      }),
+    };
+    const encoded = JSON.stringify(data);
+    if (encoded !== savedLines) {
+      savedLines = encoded;
+      send("lines", {data});
+    }
+  }
+  function syncLines() {
+    const live = new Set(tabs.map(tab => tab.id));
+    for (const [id, entry] of placed) {
+      if (live.has(id)) continue;
+      // A closed tab hands its branch to the tab it came from.
+      for (const other of placed.values()) if (other.parent === id) other.parent = entry.parent;
+      placed.delete(id);
+    }
+    let previous = null;
+    for (const tab of tabs) {
+      if (!placed.has(tab.id)) {
+        const opener = placed.get(tab.opener);
+        let group, parent = null;
+        if (pendingGroup) { group = pendingGroup; pendingGroup = 0; }
+        else if (opener) { group = opener.group; parent = tab.opener; }
+        else group = placed.get(lastActive)?.group ?? placed.get(previous)?.group ?? newGroup();
+        placed.set(tab.id, {group, parent});
+      }
+      previous = tab.id;
+    }
+    groups = groups.filter(group => group.id === pendingGroup || [...placed.values()].some(entry => entry.group === group.id));
+    lastActive = active()?.id ?? lastActive;
+    saveLines();
+  }
+  // The tabs of a line in drawing order: each tab, then the tabs opened from it.
+  function members(group) {
+    const mine = tabs.filter(tab => placed.get(tab.id)?.group === group.id);
+    const inside = new Set(mine.map(tab => tab.id));
+    const ordered = [];
+    const walk = (parent, depth) => {
+      for (const tab of mine) {
+        const from = placed.get(tab.id).parent;
+        if ((inside.has(from) ? from : null) !== parent) continue;
+        ordered.push({tab, depth});
+        if (depth < 8) walk(tab.id, depth + 1);
+      }
+    };
+    walk(null, 0);
+    return ordered;
+  }
+  const siteName = url => {
+    const labels = hostOf(url).split(".");
+    return labels.length > 1 ? labels[labels.length - 2] : labels[0];
+  };
+  const groupName = (group, list = members(group)) => group.name || siteName(list[0]?.tab.url) || "New line";
+  const currentGroup = () => groups.find(group => group.id === placed.get(active()?.id)?.group);
+  function newLine() {
+    pendingGroup = newGroup();
+    send("newTab");
+  }
+  // Move a tab to another line, or to a new one when no line is given. The tabs opened from it
+  // follow.
+  function moveTab(tabId, groupId) {
+    const entry = placed.get(tabId);
+    if (entry && entry.group !== groupId) {
+      entry.group = groupId || newGroup();
+      entry.parent = null;
+      const follow = parent => {
+        for (const [id, other] of placed) if (other.parent === parent) { other.group = entry.group; follow(id); }
+      };
+      follow(tabId);
+      syncLines();
+    }
+    render();
+    renderBoard();
+  }
+  const moveToNewLine = () => { if (active()) moveTab(active().id, 0); };
+  // Dragging a tab's row onto a line's name, or onto New line, moves it there.
+  let lineDrag = null, suppressClick = false;
+  function dragLine(event) {
+    if (!lineDrag.active && Math.hypot(event.clientX - lineDrag.x, event.clientY - lineDrag.y) < 6) return;
+    lineDrag.active = true;
+    lineDrag.element.classList.add("dragging");
+    const target = [...document.querySelectorAll(".row.head, .row.newline")].find(row => {
+      const rect = row.getBoundingClientRect();
+      return rect.width && event.clientX >= rect.left && event.clientX <= rect.right &&
+        event.clientY >= rect.top && event.clientY <= rect.bottom;
+    }) || null;
+    if (target === lineDrag.target) return;
+    lineDrag.target?.classList.remove("drop");
+    target?.classList.add("drop");
+    lineDrag.target = target;
+  }
+  // The pointer left this view mid-drag (onto the page, or out of the window), so the release
+  // will never arrive here. Leaving is a mouseout with nowhere it went to.
+  document.addEventListener("mouseout", event => {
+    if (!lineDrag || event.relatedTarget) return;
+    const moved = lineDrag.active;
+    lineDrag.element.classList.remove("dragging");
+    lineDrag.target?.classList.remove("drop");
+    lineDrag = null;
+    // What changed while the rows were held still is drawn now.
+    if (moved) { render(); renderBoard(); }
+  });
+  function dropLine() {
+    const {active: moved, target, tab, element} = lineDrag;
+    element.classList.remove("dragging");
+    target?.classList.remove("drop");
+    lineDrag = null;
+    if (!moved) return;
+    // The release also ends a click on the row, which must not switch tabs.
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 0);
+    if (target) moveTab(tab, Number(target.dataset.group) || 0);
+  }
+  function closeLine(group) {
+    for (const {tab} of members(group)) send("closeTab", {tab: tab.id});
+  }
+  // The route map is drawn a row at a time: each row holds its own station and the pieces of
+  // line that pass through it, so the map scrolls and folds with the list.
+  const column = depth => 14 + 16 * depth;
+  const railSvg = (width, colour, shapes) =>
+    `<svg class="rail" aria-hidden="true" width="${width}" height="30" viewBox="0 0 ${width} 30" style="width:${width}px;height:30px" fill="none" stroke="${colour}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${shapes}</svg>`;
+  function stationRail(list, at, colour, current) {
+    const depth = list[at].depth;
+    // Whether the line in a column carries on below this row: a later tab opened from the tab
+    // in that column, or, for the trunk, a later tab on the trunk.
+    const carriesOn = level => {
+      for (let next = at + 1; next < list.length; next++) {
+        if (list[next].depth === level + 1) return true;
+        if (list[next].depth <= level) return level === 0 && list[next].depth === 0;
+      }
+      return false;
+    };
+    let shapes = "";
+    for (let level = 0; level < depth; level++) if (carriesOn(level)) shapes += `<path d="M${column(level)} 0V30"/>`;
+    shapes += depth ? `<path d="M${column(depth - 1)} 0L${column(depth)} 15"/>` : `<path d="M${column(0)} 0V15"/>`;
+    if (carriesOn(depth)) shapes += `<path d="M${column(depth)} 15V30"/>`;
+    shapes += current ? `<circle cx="${column(depth)}" cy="15" r="5" fill="#fff" stroke-width="3"/>` :
+      `<circle cx="${column(depth)}" cy="15" r="4" fill="#161a23"/>`;
+    return railSvg(column(depth) + 12, colour, shapes);
+  }
+  const plateRail = (colour, joined) =>
+    railSvg(26, colour, `<rect x="8" y="9" width="12" height="12" rx="3" fill="${colour}" stroke="none"/>` + (joined ? '<path d="M14 23V30"/>' : ""));
+
+  // ---- the corner: the pointer resting in the top-left brings up the mark
+  let cornerTimer = 0;
+  byId("corner").innerHTML = MARK;
+  byId("corner").onclick = () => openBar("root", {dock: true});
+
+  // ---- the command bar
+  const input = byId("input"), results = byId("results");
+  let view = "root";      // "root", "history", "bookmarks", "downloads", "settings", "find" or "rename"
+  let pristine = false;   // the input still holds the address it was opened with
+  let rows = [], selected = 0;
+  const VIEWS = {
+    history: ["History", "clock"], bookmarks: ["Bookmarks", "bookmark"], downloads: ["Downloads", "download"],
+    settings: ["Settings", "settings"], find: ["Find in page", "search"], rename: ["Rename line", "pencil"],
+    commands: ["All commands", "search"],
+  };
+  const PLACEHOLDER = {
+    root: "Search, type an address, or pick a tab", history: "Search history", bookmarks: "Search bookmarks",
+    downloads: "Paste a file address to download it", settings: "Search settings", find: "Find in this page",
+    rename: "Name this line", commands: "Search commands",
+  };
+  for (const id of ["back", "forward", "reload"]) {
+    byId(id).innerHTML = svg(id);
+    byId(id).onclick = () => send(id);
+  }
+
+  // `address` opens the bar on the page's address, selected. `dock` opens it as the drawer; left
+  // out, the bar stays where it is, and a pinned drawer always stays docked.
+  function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true} = {}) {
+    view = name;
+    pristine = Boolean(address);
+    selected = 0;
+    input.value = address || value;
+    docked = dock || pinned;
+    applyDock();
+    // The bar reports its size once it has drawn its rows, so the shell never sees it half built.
+    show("bar", true);
+    render();
+    // With nothing typed, Enter should do no more than return to the tab you are on.
+    const current = input.value ? -1 : rows.findIndex(row => row.current);
+    if (current > 0) select(current);
+    if (!focus) return;
+    input.focus();
+    if (address) input.select();
+  }
+  function applyDock() {
+    byId("bar").classList.toggle("docked", docked);
+    for (const id of ["mark", "pin", "edge"]) byId(id).hidden = !docked;
+    byId("pin").setAttribute("aria-pressed", String(pinned));
+    byId("mark").setAttribute("aria-label", pinned ? "Unpin the drawer" : "Close the drawer");
+    document.body.classList.toggle("pinned", pinned);
+  }
+  function closeBar(returnFocus = true) {
+    if (surface !== "bar") return;
+    input.blur();
+    if (pinned || home) {
+      // A pinned drawer stays, and so does the field on a new tab. They only give up the
+      // keyboard and go back to how they rest.
+      view = "root";
+      input.value = "";
+      selected = 0;
+      if (!pinned) {
+        docked = false;
+        applyDock();
+        show("", true);
+      }
+      render();
+    } else {
+      docked = false;
+      show("");
+    }
+    // On a new tab this view is the page, so the keyboard stays with it.
+    if (returnFocus && !home) send("focusPage");
+    updateTag();
+  }
+  function setPinned(next) {
+    pinned = next;
+    send("drawer", {width: drawerWidth, pinned});
+    if (pinned) openBar("root", {dock: true});
+    else { applyDock(); report(); }
+    renderBoard();
+  }
+  function setDrawerWidth(width) {
+    const widest = Math.max(220, Math.floor((windowWidth || 1280) * 0.66));
+    drawerWidth = Math.round(Math.min(widest, Math.max(220, width)));
+    document.documentElement.style.setProperty("--drawer-width", drawerWidth + "px");
+    report();
+  }
+  byId("mark").innerHTML = MARK;
+  byId("mark").onclick = () => pinned ? setPinned(false) : closeBar();
+  byId("pin").innerHTML = svg("drawer");
+  byId("pin").onclick = () => setPinned(!pinned);
+  byId("edge").onmousedown = event => {
+    event.preventDefault();
+    dragging = true;
+    byId("edge").classList.add("dragging");
+    // The pointer will leave this view as it drags, so the shell reports it from here on.
+    send("capture");
+  };
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false;
+    byId("edge").classList.remove("dragging");
+    send("drawer", {width: drawerWidth, pinned});
+  }
+  // A release inside this view can arrive before the shell has taken the capture.
+  document.addEventListener("mouseup", () => {
+    if (lineDrag) dropLine();
+    if (tileDrag) {
+      tileDrag.section.classList.remove("lifted");
+      tileDrag = null;
+      saveBoard();
+      renderBoard();
+    }
+    if (!dragging) return;
+    endDrag();
+    send("release");
+  });
+  const go = (text, newTab) => { closeBar(false); send(newTab ? "openTab" : "navigate", {url: text}); };
+
+  const COMMANDS = [
+    {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => send("newTab")},
+    {label: "Close this tab", key: "Ctrl+W", icon: "close", when: () => active(), run: () => { const tab = active(); closeBar(); send("closeTab", {tab: tab.id}); }},
+    {label: "Reload", key: "Ctrl+R", icon: "reload", when: () => active(), run: () => { closeBar(); send("reload"); }},
+    {label: "Back", key: "Alt+Left", icon: "back", when: () => active()?.back, run: () => { closeBar(); send("back"); }},
+    {label: "Forward", key: "Alt+Right", icon: "forward", when: () => active()?.forward, run: () => { closeBar(); send("forward"); }},
+    {label: "Find in page", key: "Ctrl+F", icon: "search", when: () => active(), run: () => openBar("find")},
+    {label: () => browser.bookmarked ? "Remove bookmark" : "Bookmark this page", icon: "star", when: () => browser.origin, run: () => send("bookmark")},
+    {label: "History", icon: "clock", more: true, run: () => openBar("history")},
+    {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
+    {label: "Downloads", icon: "download", more: true, run: () => openBar("downloads")},
+    {label: "Settings", icon: "settings", more: true, run: () => openBar("settings")},
+    {label: "Fullscreen", key: "F11", icon: "fullscreen", run: () => { closeBar(); send("fullscreen"); }},
+    {label: "Reopen closed tab", key: "Ctrl+Shift+T", icon: "undo", when: () => browser.canReopen, run: () => { closeBar(); send("reopenTab"); }},
+    {label: "Restore previous windows", icon: "undo", when: () => browser.canRestore, run: () => { closeBar(); send("restoreTabs"); }},
+    {label: "Save this page as HTML", icon: "download", when: () => active(), run: () => { send("savePage"); openBar("downloads"); }},
+    {label: "Browser preferences", icon: "settings", run: () => go("servo:preferences")},
+    {label: "New line", icon: "plus", run: newLine},
+    {label: "Rename this line", icon: "pencil", when: currentGroup, run: () => openBar("rename", {value: currentGroup().name})},
+    {label: "Move this tab to a new line", icon: "right", when: () => currentGroup() && members(currentGroup()).length > 1, run: () => { moveToNewLine(); openBar("root"); }},
+    {label: "Close this line", icon: "close", when: currentGroup, run: () => { const group = currentGroup(); closeBar(); closeLine(group); }},
+    {label: () => pinned ? "Unpin the drawer" : "Keep the drawer open", icon: "drawer", run: () => setPinned(!pinned)},
+    {label: () => arranging ? "Finish arranging tiles" : "Arrange tiles", icon: "grip", when: () => home, run: () => { closeBar(); toggleArranging(); }},
+  ];
+  const labelOf = command => typeof command.label === "function" ? command.label() : command.label;
+  const available = command => !command.when || command.when();
+  const matches = (query, ...fields) => fields.some(field => (field || "").toLowerCase().includes(query));
+  const commandRow = command => ({icon: command.icon, title: labelOf(command), key: command.key, more: command.more, run: command.run});
+  const tabRow = tab => ({
+    site: tab.url || "", loading: tab.loading, title: tab.title || addressOf(tab) || "New tab", sub: hostOf(tab.url),
+    key: tab.active ? "You are here" : "Switch to tab", close: tab.id, current: tab.active, kind: "station",
+    run: () => { closeBar(false); send("selectTab", {tab: tab.id}); },
+  });
+  const pageRow = (entry, key) => ({
+    site: entry.url || "", title: entry.title || entry.url, sub: hostOf(entry.url), key,
+    run: newTab => go(entry.url, newTab),
+  });
+
+  // Every line with its tabs, as rows: the list the drawer and the Tabs tile both show.
+  function lineRows() {
+    const list = [];
+    for (const group of groups) {
+      const line = members(group);
+      list.push({kind: "head", group: group.id, rail: plateRail(group.colour, !group.folded && line.length), title: groupName(group, line), count: line.length,
+        more: group.folded ? "right" : "down", closeLine: group, current: group.folded && line.some(({tab}) => tab.active),
+        run: () => { group.folded = !group.folded; saveLines(); render(); renderBoard(); }});
+      if (group.folded) continue;
+      line.forEach(({tab}, at) => list.push({...tabRow(tab), rail: stationRail(line, at, group.colour, tab.active)}));
+    }
+    return list;
+  }
+  const downloadRows = () => (browser.downloads || []).map(transfer => {
+    const status = String(transfer.status || "");
+    const failed = transfer.url && !transfer.active && status.startsWith("Failed:");
+    // Where a file went is too long for a row, so the row says it is saved and its tip says where.
+    const saved = status.startsWith("Saved to ");
+    return {icon: "download", title: transfer.name, key: failed ? "Retry" : saved ? "Saved" : status, hint: status,
+      loading: transfer.active, run: failed ? () => send("download", {url: transfer.url}) : () => {}};
+  });
+
+  function build() {
+    const text = pristine ? "" : input.value.trim();
+    const query = text.toLowerCase();
+    const list = [];
+    const section = (label, items) => { if (items.length) list.push({label}, ...items); };
+    // On a new tab the board already shows everything, so the resting field lists nothing.
+    if (home && !docked && view === "root" && !query) return list;
+    if (view === "rename") {
+      const group = currentGroup();
+      if (group) list.push({icon: "pencil", title: text ? "Name this line " + text : "Type a name for this line", key: "Enter",
+        run: () => { group.name = text.slice(0, 60); saveLines(); openBar("root"); }});
+    } else if (view === "find") {
+      list.push({icon: "search", title: "Next match", key: "Enter", run: () => send("find", {text: input.value, backward: false})},
+        {icon: "search", title: "Previous match", key: "Shift+Enter", run: () => send("find", {text: input.value, backward: true})});
+    } else if (view === "history") {
+      const found = (browser.history || []).filter(entry => matches(query, entry.title, entry.url)).slice(0, 60);
+      if (found.length) section("History", found.map(entry => pageRow(entry)));
+      else list.push({empty: query ? "Nothing in history matches." : "No pages in history yet."});
+    } else if (view === "bookmarks") {
+      const found = (browser.bookmarks || []).filter(entry => matches(query, entry.title, entry.url));
+      if (browser.origin && !query) list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
+      if (found.length) section("Bookmarks", found.map(entry => pageRow(entry)));
+      else list.push({empty: query ? "No bookmark matches." : "No bookmarks yet."});
+    } else if (view === "downloads") {
+      if (/^https?:\/\/\S+$/i.test(text)) list.push({icon: "download", title: "Download " + text, key: "Enter", run: () => { send("download", {url: text}); input.value = ""; render(); }});
+      if (active()) list.push({icon: "download", title: "Save this page as HTML", run: () => send("savePage")});
+      const transfers = downloadRows();
+      section("Downloads", transfers);
+      if (!transfers.length) list.push({empty: "No downloads yet."});
+    } else if (view === "commands") {
+      const found = COMMANDS.filter(available).filter(command => matches(query, labelOf(command)));
+      if (found.length) section("Commands", found.map(commandRow));
+      else list.push({empty: "No command matches."});
+    } else if (view === "settings") {
+      const found = COMMANDS.filter(command => ["Browser preferences", "Fullscreen", "Restore previous windows"].includes(command.label))
+        .filter(available).filter(command => matches(query, labelOf(command)));
+      if (found.length) section("Settings", found.map(commandRow));
+      else list.push({empty: "No setting matches."});
+    } else if (!query) {
+      const tab = active();
+      if (browser.origin) {
+        list.push({icon: browser.scheme === "http" ? "unlocked" : "lock", title: hostOf(tab?.url) || browser.origin,
+          sub: browser.scheme === "http" ? "This connection is not encrypted" : "Encrypted connection",
+          star: Boolean(browser.bookmarked), run: () => openBar("root", {address: addressOf(tab)})});
+      }
+      list.push(...lineRows());
+      list.push({icon: "plus", title: "New line", kind: "newline", run: newLine});
+      // In the drawer these stay in place under the lines, unless the window is too short to
+      // leave the lines room: then they scroll with the rest.
+      const always = [commandRow(COMMANDS[0]), {label: "Armature"}, ...COMMANDS.filter(command => command.more).map(commandRow),
+        {icon: "search", title: "All commands", more: true, run: () => openBar("commands")}];
+      const pinnedFoot = docked && (windowHeight || 800) >= 620;
+      list.push(...always.map(row => pinnedFoot ? {...row, fixed: true} : row));
+    } else {
+      list.push({icon: /^[^\s]+\.[^\s]+$|^[a-z][a-z0-9+.-]*:/i.test(text) ? "globe" : "search", title: text, sub: "Open or search", key: "Enter", run: newTab => go(text, newTab)});
+      section("Open tabs", tabs.filter(tab => matches(query, tab.title, tab.url)).map(tabRow));
+      const seen = new Set();
+      const pages = [...(browser.bookmarks || []).map(entry => [entry, "Bookmark"]), ...(browser.history || []).map(entry => [entry, "History"])]
+        .filter(([entry]) => matches(query, entry.title, entry.url) && !seen.has(entry.url) && seen.add(entry.url)).slice(0, 6);
+      section("Bookmarks and history", pages.map(([entry, key]) => pageRow(entry, key)));
+      section("Commands", COMMANDS.filter(available).filter(command => matches(query, labelOf(command))).slice(0, 6).map(commandRow));
+    }
+    return list;
+  }
+
+  // One row, for the bar's list (which has a position to select by) or for a tile (which has not).
+  function rowElement(row, position) {
+    const element = make("div", "row" + (row.kind ? " " + row.kind : ""));
+    if (position === undefined) {
+      // A row in a tile is reached with Tab and worked with Enter or Space.
+      element.setAttribute("role", "button");
+      element.tabIndex = 0;
+      element.onclick = event => { if (!suppressClick) row.run(event.ctrlKey || event.metaKey); };
+      element.onkeydown = event => {
+        if (event.target !== element || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
+        row.run(event.ctrlKey || event.metaKey);
+      };
+    } else {
+      element.id = "row-" + position;
+      element.setAttribute("role", "option");
+      element.setAttribute("aria-selected", String(position === selected));
+      element.onmousemove = () => select(position);
+      element.onclick = event => { if (!suppressClick) activate(position, event.ctrlKey || event.metaKey); };
+    }
+    if (row.hint) element.title = row.hint;
+    if (row.group) element.dataset.group = row.group;
+    if (row.kind === "station") {
+      element.onmousedown = event => {
+        if (event.button || event.target?.closest?.(".close")) return;
+        lineDrag = {tab: row.close, element, x: event.clientX, y: event.clientY, active: false, target: null};
+      };
+    }
+    if (row.rail) element.insertAdjacentHTML("beforeend", row.rail);
+    if (row.loading) element.append(make("span", "spin"));
+    else if (row.site !== undefined) element.append(siteIcon(row.site));
+    else if (row.icon) element.insertAdjacentHTML("beforeend", svg(row.icon));
+    element.append(make("span", "title", row.title));
+    if (row.sub) element.append(make("span", "sub", row.sub));
+    if (row.count) element.append(make("span", "count", String(row.count)));
+    if (row.more) element.insertAdjacentHTML("beforeend", svg(row.more === true ? "right" : row.more));
+    else if (row.key) element.append(make("span", "key", row.key));
+    if (row.star !== undefined) {
+      const star = make("button", "close star");
+      const label = row.star ? "Remove bookmark" : "Bookmark this page";
+      star.type = "button";
+      star.innerHTML = svg("star");
+      star.title = label;
+      star.setAttribute("aria-label", label);
+      star.setAttribute("aria-pressed", String(row.star));
+      star.onclick = event => { event.stopPropagation(); send("bookmark"); };
+      element.append(star);
+    }
+    if (row.close || row.closeLine) {
+      const close = make("button", "close");
+      close.type = "button";
+      close.innerHTML = svg("close");
+      close.setAttribute("aria-label", "Close " + row.title);
+      close.onclick = event => {
+        event.stopPropagation();
+        if (row.closeLine) closeLine(row.closeLine); else send("closeTab", {tab: row.close});
+      };
+      element.append(close);
+    }
+    return element;
+  }
+  function render() {
+    // Rows being dragged over must not be replaced under the pointer.
+    if ((surface !== "bar" && !home) || lineDrag?.active) return;
+    const tab = active();
+    byId("back").disabled = !tab?.back;
+    byId("forward").disabled = !tab?.forward;
+    byId("reload").disabled = !tab;
+    const crumb = byId("crumb");
+    crumb.hidden = view === "root";
+    if (view !== "root") {
+      crumb.innerHTML = svg("close");
+      crumb.prepend(VIEWS[view][0]);
+      crumb.setAttribute("aria-label", "Leave " + VIEWS[view][0]);
+    }
+    byId("ghost").textContent = PLACEHOLDER[view];
+    byId("ghost").hidden = Boolean(input.value);
+    input.setAttribute("aria-label", PLACEHOLDER[view]);
+    const list = build();
+    rows = list.filter(row => row.run);
+    selected = Math.min(selected, Math.max(rows.length - 1, 0));
+    const fixed = byId("fixed");
+    results.replaceChildren();
+    fixed.replaceChildren();
+    let index = 0;
+    for (const row of list) {
+      const into = row.fixed ? fixed : results;
+      if (row.label) { into.append(make("div", "label", row.label)); continue; }
+      if (row.empty) { into.append(make("div", "empty", row.empty)); continue; }
+      into.append(rowElement(row, index++));
+    }
+    input.setAttribute("aria-activedescendant", rows.length ? "row-" + selected : "");
+    const leave = view === "root" ? "Esc to close" : "Backspace to go back";
+    const keys = view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
+      docked ? [leave, "Type for commands"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
+    byId("foot").replaceChildren(...(list.length ? keys : []).map(hint => make("span", "", hint)));
+    report();
+  }
+  function select(position) {
+    if (position === selected || position < 0 || position >= rows.length) return;
+    byId("row-" + selected)?.setAttribute("aria-selected", "false");
+    selected = position;
+    const row = byId("row-" + selected);
+    row?.setAttribute("aria-selected", "true");
+    row?.scrollIntoView({block: "nearest"});
+    input.setAttribute("aria-activedescendant", "row-" + selected);
+  }
+  function activate(position, newTab) {
+    const row = rows[position];
+    if (row) row.run(newTab);
+  }
+
+  // ---- the board: what a new tab or a new window shows. The user chooses which tiles are on
+  // it, their order and their size; masonry (or a dense grid) does the placing.
+  const WIDGETS = {
+    tabs: {title: "Tabs", w: 2, h: 7},
+    bookmarks: {title: "Bookmarks", w: 1, h: 4},
+    history: {title: "History", w: 1, h: 6},
+    windows: {title: "Previous windows", w: 1, h: 2},
+    closed: {title: "Recently closed", w: 1, h: 3},
+    downloads: {title: "Downloads", w: 1, h: 3},
+  };
+  const LATER = ["AI box", "Weather", "News"];
+  const EMPTY = {
+    bookmarks: "No bookmarks yet. Bookmark a page from the Command Bar.", history: "Pages you visit are listed here.",
+    windows: "Windows from your last session are offered here.", closed: "Tabs you close are listed here.",
+    downloads: "No downloads yet.",
+  };
+  const clamp = (value, least, most) => Math.min(most, Math.max(least, Math.round(Number(value)) || least));
+  let board = Object.entries(WIDGETS).map(([id, {w, h}]) => ({id, w, h}));
+  let boardSaved = JSON.stringify(board), arranging = false, tileDrag = null, columns = 4;
+  function adoptBoard(saved) {
+    if (!Array.isArray(saved) || JSON.stringify(saved) === boardSaved) return;
+    const seen = new Set();
+    board = saved.filter(tile => WIDGETS[tile?.id] && !seen.has(tile.id) && seen.add(tile.id))
+      .map(tile => ({id: tile.id, w: clamp(tile.w, 1, 4), h: clamp(tile.h, 2, 14), ...(tile.auto === false && {auto: false})}));
+    boardSaved = JSON.stringify(board);
+  }
+  function saveBoard() {
+    const encoded = JSON.stringify(board);
+    if (encoded === boardSaved) return;
+    boardSaved = encoded;
+    send("board", {data: board});
+  }
+  function tileRows(id) {
+    if (id === "tabs") return lineRows();
+    if (id === "bookmarks") return (browser.bookmarks || []).map(entry => pageRow(entry));
+    if (id === "history") return (browser.history || []).slice(0, 40).map(entry => pageRow(entry));
+    if (id === "closed") return (browser.closed || []).map(url => pageRow({url, title: url.replace(/^https?:\/\/(www\.)?/, "")}));
+    if (id === "downloads") return downloadRows();
+    if (id === "windows" && browser.canRestore) {
+      const {windows = 0, tabs: count = 0} = browser.previous || {};
+      const label = `Restore ${windows} ${windows === 1 ? "window" : "windows"}, ${count} ${count === 1 ? "tab" : "tabs"}`;
+      return [{icon: "undo", title: label, run: () => send("restoreTabs")}];
+    }
+    return [];
+  }
+  function renderBoard() {
+    if (!home || tileDrag || lineDrag?.active) return;
+    // The tiles are drawn afresh, and the keyboard keeps its place among them.
+    const controls = tile => [...tile.querySelectorAll("button, [tabindex]")];
+    const from = document.activeElement?.closest?.("#board .tile");
+    const place = from ? controls(from).indexOf(document.activeElement) : -1;
+    drawBoard();
+    const to = from && byId("board").querySelector(`[data-id="${from.dataset.id}"]`);
+    if (to) controls(to)[place]?.focus();
+  }
+  function drawBoard() {
+    const element = byId("board");
+    element.classList.toggle("arranging", arranging);
+    element.replaceChildren();
+    for (const tile of board) {
+      const widget = WIDGETS[tile.id];
+      const section = make("section", "tile");
+      section.dataset.id = tile.id;
+      section.setAttribute("aria-label", widget.title);
+      // Until its size is set by hand, a tile is as tall as what it holds, up to its usual height.
+      const list = tileRows(tile.id);
+      const needed = list.length ? Math.ceil((52 + 30 * list.length) / 44) : 2;
+      const height = tile.auto === false ? tile.h : clamp(needed, 2, tile.h);
+      section.style.setProperty("--w", Math.min(tile.w, columns));
+      section.style.setProperty("--h", height);
+      const head = make("div", "tile-head");
+      const grip = make("button", "grip");
+      grip.type = "button";
+      grip.innerHTML = svg("grip");
+      grip.title = "Drag to move, or use the arrow keys";
+      grip.setAttribute("aria-label", "Move " + widget.title);
+      grip.onmousedown = event => startTileDrag(event, tile, section, "move");
+      grip.onkeydown = event => {
+        const step = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1}[event.key];
+        const from = board.indexOf(tile);
+        if (!step || from + step < 0 || from + step >= board.length) return;
+        event.preventDefault();
+        board.splice(from, 1);
+        board.splice(from + step, 0, tile);
+        saveBoard();
+        renderBoard();
+      };
+      head.append(grip, make("b", "", widget.title));
+      if (tile.id === "tabs" && tabs.length > 1) {
+        head.append(make("span", "note", tabs.length + " in " + groups.length + (groups.length === 1 ? " line" : " lines")));
+      }
+      const remove = make("button", "remove");
+      remove.type = "button";
+      remove.innerHTML = svg("close");
+      remove.setAttribute("aria-label", "Remove " + widget.title);
+      remove.onclick = () => { board = board.filter(other => other !== tile); saveBoard(); renderBoard(); };
+      head.append(remove);
+      const body = make("div", "tile-body");
+      if (!list.length) body.append(make("div", "empty", EMPTY[tile.id] || ""));
+      for (const row of list) body.append(rowElement(row));
+      const size = make("button", "size");
+      size.type = "button";
+      size.title = "Drag to resize, or use the arrow keys";
+      size.setAttribute("aria-label", "Resize " + widget.title);
+      size.onmousedown = event => startTileDrag(event, tile, section, "size");
+      size.onkeydown = event => {
+        const change = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
+        if (!change) return;
+        event.preventDefault();
+        tile.w = clamp(tile.w + change[0], 1, columns);
+        tile.h = clamp(height + change[1], 2, 14);
+        tile.auto = false;
+        saveBoard();
+        renderBoard();
+      };
+      section.append(head, body, size);
+      element.append(section);
+    }
+    const arrange = byId("arrange");
+    const doing = arranging ? "Done" : "Arrange tiles";
+    arrange.innerHTML = svg(arranging ? "check" : "grip");
+    arrange.append(make("span", "", doing));
+    arrange.title = doing;
+    arrange.setAttribute("aria-label", doing);
+    arrange.setAttribute("aria-pressed", String(arranging));
+    // The tray lists every tile there is, and names the ones that are still to come.
+    const tray = byId("tray");
+    tray.hidden = !arranging;
+    tray.replaceChildren();
+    if (!arranging) return;
+    tray.append(make("span", "label", "Tiles"));
+    for (const [id, widget] of Object.entries(WIDGETS)) {
+      const on = board.some(tile => tile.id === id);
+      const choice = make("button", "choice");
+      choice.type = "button";
+      choice.setAttribute("aria-pressed", String(on));
+      choice.innerHTML = svg(on ? "check" : "plus");
+      choice.append(widget.title);
+      choice.onclick = () => {
+        board = on ? board.filter(tile => tile.id !== id) : [...board, {id, w: widget.w, h: widget.h}];
+        saveBoard();
+        renderBoard();
+      };
+      tray.append(choice);
+    }
+    tray.append(make("span", "label", "Later"));
+    for (const name of LATER) {
+      const choice = make("button", "choice", name);
+      choice.type = "button";
+      choice.disabled = true;
+      choice.title = "Not built yet";
+      tray.append(choice);
+    }
+  }
+  // Whoever starts arranging from the keyboard is put on the first tile's grip, and back on
+  // the button when done.
+  let byKeyboard = false;
+  document.addEventListener("keydown", () => { byKeyboard = true; }, true);
+  document.addEventListener("mousedown", () => { byKeyboard = false; }, true);
+  const toggleArranging = () => {
+    arranging = !arranging;
+    renderBoard();
+    if (byKeyboard) (arranging ? byId("board").querySelector(".grip") : byId("arrange"))?.focus();
+  };
+  byId("arrange").onclick = toggleArranging;
+  function startTileDrag(event, tile, section, mode) {
+    if (!arranging) return;
+    event.preventDefault();
+    tileDrag = {tile, section, mode, over: null};
+    section.classList.add("lifted");
+  }
+  document.addEventListener("mousemove", event => {
+    if (lineDrag) dragLine(event);
+    if (!tileDrag) return;
+    const {tile, section, mode} = tileDrag;
+    const element = byId("board");
+    if (mode === "size") {
+      const rect = section.getBoundingClientRect();
+      const track = (element.clientWidth - 48 - 12 * (columns - 1)) / columns;
+      tile.w = clamp((event.clientX - rect.left + 12) / (track + 12), 1, columns);
+      tile.h = clamp((event.clientY - rect.top + 12) / 44, 2, 14);
+      tile.auto = false;
+      section.style.setProperty("--w", tile.w);
+      section.style.setProperty("--h", tile.h);
+      return;
+    }
+    // Moving: the tile takes the place of whichever tile the pointer is over.
+    const over = [...element.children].find(other => {
+      const rect = other.getBoundingClientRect();
+      return other !== section && event.clientX >= rect.left && event.clientX <= rect.right &&
+        event.clientY >= rect.top && event.clientY <= rect.bottom;
+    });
+    if (!over || over === tileDrag.over) return;
+    tileDrag.over = over;
+    const order = [...element.children];
+    element.insertBefore(section, order.indexOf(over) > order.indexOf(section) ? over.nextSibling : over);
+    board = [...element.children].map(child => board.find(other => other.id === child.dataset.id));
+  });
+  byId("home-mark").innerHTML = MARK;
+  byId("home-mark").onclick = () => openBar("root", {dock: true});
+  let homeTab = null;     // the new tab whose board has the keyboard
+  function setHome(next) {
+    if (next === home) return;
+    home = next;
+    document.body.classList.toggle("home", home);
+    for (const id of ["board", "home-mark", "arrange"]) byId(id).hidden = !home;
+    // Leaving the board with nothing called up, the keyboard goes back to the page.
+    if (!home && surface !== "bar") send("focusPage");
+    if (!home) { arranging = false; byId("tray").hidden = true; }
+    clearTimeout(tagTimer);
+    clearTimeout(cornerTimer);
+    show(surface === "bar" ? "bar" : "", true);
+    renderBoard();
+    if (surface === "bar" || home) render(); else report();
+  }
+
+  // Nothing here but the field holds text worth selecting, so a drag never starts a selection.
+  document.addEventListener("mousedown", event => { if (event.target !== input) event.preventDefault(); });
+
+  input.oninput = () => { pristine = false; selected = 0; render(); };
+  byId("crumb").onclick = () => openBar("root");
+  byId("entry").onsubmit = event => event.preventDefault();
+  // On the board, Tab leaves the field for the tiles, and the field goes back to rest.
+  byId("bar").addEventListener("focusout", () => setTimeout(() => {
+    if (home && surface === "bar" && !docked && byId("board").contains(document.activeElement)) closeBar(false);
+  }, 0));
   document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && document.activeElement === address) {
+    // Keys pressed on the board's own controls belong to them, but Escape still ends arranging.
+    const onBoard = byId("board").contains(document.activeElement) || byId("tray").contains(document.activeElement);
+    if (event.key === "Escape" && arranging && (surface !== "bar" || onBoard)) {
       event.preventDefault();
-      editingAddress = false;
-      address.value = addressText(displayedURL);
-      address.blur();
-      send("focusPage");
-    } else if (event.key === "Escape" && openPanel) {
+      toggleArranging();
+      return;
+    }
+    if (surface !== "bar" || onBoard) return;
+    const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
+    if (step) {
       event.preventDefault();
-      showPanel("");
+      if (rows.length) select((selected + step + rows.length) % rows.length);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (view === "find") send("find", {text: input.value, backward: event.shiftKey});
+      else activate(selected, event.ctrlKey || event.metaKey);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      closeBar();
+    } else if (event.key === "Backspace" && !input.value && view !== "root") {
+      event.preventDefault();
+      openBar("root");
     }
   });
+
+  // ---- messages from the shell
+  window.updateChrome = next => {
+    tabs = Object.freeze(next.map(tab => Object.freeze(tab)));
+    iconOf.clear();
+    for (const tab of tabs) if (tab.icon && hostOf(tab.url)) iconOf.set(hostOf(tab.url), tab.icon);
+    syncLines();
+    tryAdopt();
+    setHome(active()?.url === "servo:newtab");
+    // On a new tab this view is the page, so the keyboard belongs here.
+    const shown = home ? active().id : null;
+    if (shown && shown !== homeTab) send("focusChrome");
+    homeTab = shown;
+    if (surface === "bar" || home) render(); else updateTag();
+    renderBoard();
+  };
   window.updateBrowser = state => {
     browser = state;
-    document.body.classList.toggle("tabs-left", Boolean(state.tabsLeft));
-    const downloading = (state.downloads ?? []).some(transfer => transfer.active);
-    const bookmark = byId("bookmark");
-    bookmark.disabled = !state.origin;
-    bookmark.setAttribute("aria-pressed", String(Boolean(state.bookmarked)));
-    bookmark.title = state.bookmarked ? "Remove bookmark" : "Bookmark this page";
-    byId("downloads").hidden = !state.downloads?.length;
-    byId("downloads").dataset.active = String(downloading);
-    const label = downloading ? "Downloads, transfer active" : "Downloads";
-    byId("downloads").setAttribute("aria-label", label);
-    byId("downloads").title = label;
-    if (openPanel && !["find", "switcher"].includes(openPanel)) renderPanel();
+    const [width, height] = state.window || [];
+    windowWidth = width || windowWidth;
+    windowHeight = height || windowHeight;
+    if (width) document.documentElement.style.setProperty("--bar-width", Math.min(640, width) + "px");
+    if (height) document.documentElement.style.setProperty("--bar-height", Math.max(160, Math.min(520, height - 80)) + "px");
+    if (!tileDrag) adoptBoard(state.board);
+    if (adopting === "waiting") {
+      // The first state carries the arrangement saved with the session.
+      adopting = "trying";
+      adoptBy = Date.now() + 3000;
+      setTimeout(tryAdopt, 3100);
+    }
+    tryAdopt();
+    if (!dragging && state.drawer) {
+      if (state.drawer.width !== drawerWidth) setDrawerWidth(state.drawer.width);
+      if (Boolean(state.drawer.pinned) !== pinned) {
+        pinned = Boolean(state.drawer.pinned);
+        if (pinned && !(surface === "bar" && docked)) openBar("root", {dock: true, focus: false});
+        else applyDock();
+      }
+    }
+    const room = (width || 1280) - (pinned ? drawerWidth : 0);
+    columns = room >= 1200 ? 4 : room >= 860 ? 3 : room >= 560 ? 2 : 1;
+    document.documentElement.style.setProperty("--columns", columns);
+    document.body.classList.toggle("wide", (width || 1280) >= 960);
+    // On the board the field leaves room for the marks beside it. Over four columns it takes
+    // the middle two, so its edges meet the tiles'.
+    const field = columns === 4 && !pinned ? Math.min(720, Math.floor((width - 84) / 2) + 12) : Math.min(640, width - 136);
+    if (width) document.documentElement.style.setProperty("--home-bar-width", Math.max(200, field) + "px");
+    if (surface === "bar" || home) render(); else report();
+    renderBoard();
   };
-  window.addEventListener("resize", reportPanel);
-  window.openBrowserPanel = showPanel;
-  window.focusAddress = () => {
-    if (openPanel) showPanel("");
-    address.focus();
-    address.select();
+  window.chromeEvent = ({type, x}) => {
+    if (type === "pointer") {
+      if (dragging) setDrawerWidth(x);
+    } else if (type === "pointerUp") {
+      endDrag();
+    } else if (type === "summon") {
+      // The lone Alt opens the drawer, and puts it away again. A pinned drawer cannot be put
+      // away, so there the key moves the keyboard in and out of it.
+      if (surface === "bar" && docked && (!pinned || document.activeElement === input)) closeBar();
+      else openBar("root", {dock: true});
+    } else if (type === "dismiss") {
+      closeBar(false);
+    } else if (type === "corner") {
+      clearTimeout(cornerTimer);
+      if (surface !== "bar" && !home) cornerTimer = setTimeout(() => { if (surface !== "bar" && !home) show("corner"); }, 140);
+    } else if (type === "cornerLeave") {
+      clearTimeout(cornerTimer);
+      if (surface === "corner") { show(""); updateTag(); }
+    }
   };
+  window.openBrowserPanel = name => openBar(VIEWS[name] ? name : "root");
+  window.focusAddress = () => openBar("root", {address: addressOf(active())});
   send("ready");
 </script>
 </html>

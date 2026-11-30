@@ -23,8 +23,114 @@ use super::session::{SavedTab, SavedWindow};
 use crate::running_app_state::{RunningAppState, UserInterfaceCommand};
 use crate::window::ServoShellWindow;
 
-pub(crate) const HEIGHT: f32 = 78.0;
-pub(crate) const SIDEBAR_WIDTH: f32 = 190.0;
+/// The pointer resting this close to the top-left corner of the window asks the interface to
+/// show the Armature mark there.
+pub(crate) const CORNER: f32 = 24.0;
+/// The pointer has to move this far from the corner before the mark leaves again.
+pub(crate) const CORNER_LEAVE: f32 = 72.0;
+
+/// The width the drawer opens at until the user drags it.
+const DRAWER_WIDTH: f32 = 280.0;
+/// The drawer cannot be dragged narrower than this.
+const DRAWER_MIN_WIDTH: f64 = 220.0;
+
+/// The rectangle the interface wants to be drawn in. The interface draws nothing at rest, so
+/// the default surface is empty and the page has the whole window.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Surface {
+    /// Centred along the top edge of the window when true, otherwise against the left edge.
+    pub(crate) centered: bool,
+    pub(crate) width: f32,
+    /// `None` fills the height of the window.
+    pub(crate) height: Option<f32>,
+    /// Lay the page out beside the surface instead of drawing the surface over the page.
+    pub(crate) reserve: bool,
+}
+
+impl Default for Surface {
+    /// Nothing to draw.
+    fn default() -> Self {
+        Self {
+            centered: false,
+            width: 0.0,
+            height: Some(0.0),
+            reserve: false,
+        }
+    }
+}
+
+impl Surface {
+    pub(crate) fn from_request(request: &Value) -> Self {
+        let length = |value: &Value| {
+            value
+                .as_f64()
+                .map(|length| length.clamp(0.0, 8192.0) as f32)
+        };
+        Self {
+            centered: request["anchor"] == "center",
+            width: length(&request["width"]).unwrap_or_default(),
+            height: if request["height"] == "full" {
+                None
+            } else {
+                Some(length(&request["height"]).unwrap_or_default())
+            },
+            reserve: request["reserve"] == true,
+        }
+    }
+
+    /// The rectangle of this surface inside a window of the given size, as `(x, y, width,
+    /// height)`. A surface never extends past the window.
+    pub(crate) fn rect_in(&self, window_width: f32, window_height: f32) -> (f32, f32, f32, f32) {
+        let width = self.width.min(window_width).max(0.0);
+        let height = self
+            .height
+            .unwrap_or(window_height)
+            .min(window_height)
+            .max(0.0);
+        let x = if self.centered {
+            ((window_width - width) / 2.0).round()
+        } else {
+            0.0
+        };
+        (x, 0.0, width, height)
+    }
+}
+
+/// Recognises Alt pressed and released on its own, which calls up the interface. Holding Alt,
+/// or pressing anything else while it is down, is not a tap.
+#[derive(Default)]
+pub(crate) struct AltTap {
+    armed: Cell<bool>,
+}
+
+impl AltTap {
+    /// Feed every key event through here. Returns true when a lone Alt was just released.
+    pub(crate) fn key(
+        &self,
+        is_alt: bool,
+        pressed: bool,
+        repeat: bool,
+        other_modifiers: bool,
+    ) -> bool {
+        match (is_alt, pressed) {
+            (true, true) => {
+                self.armed.set(!repeat && !other_modifiers);
+                false
+            },
+            (true, false) => self.armed.take(),
+            (false, true) => {
+                self.armed.set(false);
+                false
+            },
+            (false, false) => false,
+        }
+    }
+
+    /// A pointer button, a scroll or the window losing focus cancels a tap in progress.
+    pub(crate) fn cancel(&self) {
+        self.armed.set(false);
+    }
+}
 const PREFIX: &str = "armature-chrome:";
 
 #[derive(Default)]
@@ -98,9 +204,16 @@ pub(crate) struct BrowserData {
     history: Vec<Value>,
     bookmarks: Vec<Value>,
     pub(crate) previous: Vec<SavedWindow>,
-    tabs_left: bool,
     sessions: Vec<SavedWindow>,
     pub(crate) tab_history: HashMap<servo::WebViewId, Option<Rc<SavedTab>>>,
+    /// The tab that opened each tab, for tabs opened by a page.
+    pub(crate) openers: HashMap<servo::WebViewId, servo::WebViewId>,
+    /// The width the user dragged the drawer to.
+    drawer_width: f32,
+    /// Whether the drawer stays open, with the page laid out beside it.
+    drawer_pinned: bool,
+    /// The tiles the user put on the new tab board, as the interface gave them.
+    board: Value,
     writer: Option<std::thread::JoinHandle<()>>,
     persist: Option<Sender<Value>>,
 }
@@ -144,8 +257,15 @@ impl BrowserData {
             bookmarks: saved["bookmarks"].as_array().cloned().unwrap_or_default(),
             sessions: previous.clone(),
             previous,
-            tabs_left: saved["tabsLeft"] == true,
             tab_history: HashMap::new(),
+            openers: HashMap::new(),
+            drawer_width: saved["drawer"]["width"]
+                .as_f64()
+                .map_or(DRAWER_WIDTH, |width| {
+                    width.clamp(DRAWER_MIN_WIDTH, 8192.0) as f32
+                }),
+            drawer_pinned: saved["drawer"]["pinned"] == true,
+            board: saved["board"].clone(),
             writer,
             persist,
         }
@@ -153,7 +273,11 @@ impl BrowserData {
 
     fn save(&self) {
         if let Some(sender) = &self.persist {
-            let _ = sender.send(json!({"history":self.history,"bookmarks":self.bookmarks,"session":self.sessions,"tabsLeft":self.tabs_left}));
+            let _ = sender.send(
+                json!({"history":self.history,"bookmarks":self.bookmarks,"session":self.sessions,
+                    "drawer":{"width":self.drawer_width,"pinned":self.drawer_pinned},
+                    "board":self.board}),
+            );
         }
     }
 
@@ -182,10 +306,26 @@ impl BrowserData {
                 }
             }
             if !tabs.is_empty() {
-                session.push(SavedWindow { tabs, selected });
+                // The arrangement of the tabs into lines is kept by the window's interface.
+                let platform_window = window.platform_window();
+                let lines = platform_window
+                    .as_headed_window()
+                    .and_then(|headed| {
+                        headed
+                            .chrome()
+                            .as_ref()
+                            .map(|chrome| chrome.lines.borrow().clone())
+                    })
+                    .unwrap_or_default();
+                session.push(SavedWindow {
+                    tabs,
+                    selected,
+                    lines,
+                });
             }
         }
         self.tab_history.retain(|id, _| live.contains(id));
+        self.openers.retain(|id, _| live.contains(id));
         if self.sessions != session {
             self.sessions = session;
             self.save();
@@ -198,6 +338,52 @@ impl BrowserData {
             let _ = writer.join();
         }
     }
+}
+
+/// Standard base64, for the `data:` URLs site icons are handed to the interface in.
+pub(crate) fn base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut encoded = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let bits = u32::from(chunk[0]) << 16 |
+            u32::from(chunk.get(1).copied().unwrap_or_default()) << 8 |
+            u32::from(chunk.get(2).copied().unwrap_or_default());
+        let letter = |shift: u32| ALPHABET[(bits >> shift) as usize & 63] as char;
+        encoded.push(letter(18));
+        encoded.push(letter(12));
+        encoded.push(if chunk.len() > 1 { letter(6) } else { '=' });
+        encoded.push(if chunk.len() > 2 { letter(0) } else { '=' });
+    }
+    encoded
+}
+
+/// A site's icon as a 32 px PNG in a `data:` URL. The interface may load nothing from outside
+/// itself, and the pixels are re-encoded here, so nothing a site sent reaches it as it came.
+fn icon_data_url(icon: &servo::Image) -> Option<String> {
+    let pixels: Vec<u8> = match icon.format {
+        servo::PixelFormat::K8 => icon.data().iter().flat_map(|&k| [k, k, k, 255]).collect(),
+        servo::PixelFormat::KA8 => icon
+            .data()
+            .chunks_exact(2)
+            .flat_map(|pixel| [pixel[0], pixel[0], pixel[0], pixel[1]])
+            .collect(),
+        servo::PixelFormat::RGB8 => icon
+            .data()
+            .chunks_exact(3)
+            .flat_map(|pixel| [pixel[0], pixel[1], pixel[2], 255])
+            .collect(),
+        servo::PixelFormat::RGBA8 => icon.data().to_vec(),
+        servo::PixelFormat::BGRA8 => icon
+            .data()
+            .chunks_exact(4)
+            .flat_map(|pixel| [pixel[2], pixel[1], pixel[0], pixel[3]])
+            .collect(),
+    };
+    let picture = image::RgbaImage::from_raw(icon.width, icon.height, pixels)?;
+    let picture = image::imageops::resize(&picture, 32, 32, image::imageops::FilterType::Triangle);
+    let mut png = std::io::Cursor::new(Vec::new());
+    picture.write_to(&mut png, image::ImageFormat::Png).ok()?;
+    Some(format!("data:image/png;base64,{}", base64(png.get_ref())))
 }
 
 pub(super) fn web_url(input: &str) -> Option<Url> {
@@ -221,8 +407,19 @@ pub(crate) struct Chrome {
     last_browser: RefCell<Value>,
     visits: RefCell<HashMap<String, String>>,
     recently_closed: RefCell<Vec<Url>>,
-    pub(crate) panel_height: Cell<f32>,
-    pub(crate) tabs_left: Cell<bool>,
+    /// Where the interface asked to be drawn.
+    pub(crate) surface: Cell<Surface>,
+    /// The size of the window's content area, which the interface needs to size its surfaces.
+    pub(crate) window_size: Cell<(f32, f32)>,
+    /// How the interface has arranged this window's tabs into lines. It is opaque to the shell,
+    /// which only keeps it with the session.
+    pub(crate) lines: RefCell<Value>,
+    /// The interface is dragging something and wants to be told where the pointer is until the
+    /// button comes up, because the pointer leaves its view as it drags.
+    pub(crate) capture: Cell<bool>,
+    /// Each tab's site icon as the interface is given it. An entry is dropped when the icon
+    /// changes, and made again the next time the tabs are described.
+    icons: RefCell<HashMap<servo::WebViewId, Option<String>>>,
     transfers: RefCell<Vec<Value>>,
     transfer_events: Receiver<(usize, String, bool)>,
     transfer_sender: Sender<(usize, String, bool)>,
@@ -263,8 +460,11 @@ impl Chrome {
             last_browser: RefCell::new(Value::Null),
             visits: RefCell::new(HashMap::new()),
             recently_closed: RefCell::new(Vec::new()),
-            panel_height: Cell::new(0.0),
-            tabs_left: Cell::new(state.browser_data.borrow().tabs_left),
+            surface: Cell::default(),
+            window_size: Cell::default(),
+            lines: RefCell::new(Value::Null),
+            capture: Cell::new(false),
+            icons: RefCell::new(HashMap::new()),
             transfers: RefCell::new(Vec::new()),
             transfer_events,
             transfer_sender,
@@ -282,6 +482,7 @@ impl Chrome {
             return;
         }
         let active = window.active_webview().map(|view| view.id());
+        let openers = state.browser_data.borrow().openers.clone();
         let tabs: Vec<_> = window.webviews().into_iter().map(|(id, view)| {
             json!({
                 "id": id.to_string(),
@@ -291,6 +492,10 @@ impl Chrome {
                 "loading": matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed),
                 "back": view.can_go_back(),
                 "forward": view.can_go_forward(),
+                "opener": openers.get(&id).map(|opener| opener.to_string()),
+                "icon": self.icons.borrow_mut().entry(id).or_insert_with(|| {
+                    view.favicon().and_then(|icon| icon_data_url(&icon))
+                }).clone(),
             })
         }).collect();
         for (index, status, active) in self.transfer_events.try_iter() {
@@ -300,6 +505,9 @@ impl Chrome {
             }
         }
         let current = json!(tabs);
+        self.icons
+            .borrow_mut()
+            .retain(|id, _| window.webview_by_id(*id).is_some());
         if *self.last_state.borrow() != current {
             self.deliver("updateChrome", &current);
             self.last_state.replace(current.clone());
@@ -327,9 +535,6 @@ impl Chrome {
 
     fn update_browser(&self, window: &ServoShellWindow, state: &RunningAppState, tabs: &Value) {
         let mut data = state.browser_data.borrow_mut();
-        if self.tabs_left.replace(data.tabs_left) != data.tabs_left {
-            window.set_needs_repaint();
-        }
         let mut visits = self.visits.borrow_mut();
         let mut changed = false;
         let tabs = tabs.as_array().map(Vec::as_slice).unwrap_or_default();
@@ -365,7 +570,14 @@ impl Chrome {
             "scheme":url.as_ref().map(Url::scheme),
             "bookmarked":url.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
             "downloads":*self.transfers.borrow(),
-            "tabsLeft":data.tabs_left, "canRestore":!data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty(),
+            "canRestore":!data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty(),
+            "window":[self.window_size.get().0.round(), self.window_size.get().1.round()],
+            "drawer":{"width":data.drawer_width, "pinned":data.drawer_pinned},
+            "lines":*self.lines.borrow(),
+            "board":data.board,
+            "closed":self.recently_closed.borrow().iter().rev().map(Url::as_str).collect::<Vec<_>>(),
+            "previous":{"windows":data.previous.len(),
+                "tabs":data.previous.iter().map(|window| window.tabs.len()).sum::<usize>()},
         });
         if *self.last_browser.borrow() != current {
             self.deliver("updateBrowser", &current);
@@ -576,19 +788,42 @@ impl Chrome {
                     window.queue_user_interface_command(UserInterfaceCommand::Go(url.to_owned()));
                 }
             },
-            Some("panel") => {
-                let height = request["height"]
-                    .as_f64()
-                    .unwrap_or_default()
-                    .clamp(0.0, 172.0) as f32;
-                if self.panel_height.replace(height) != height {
+            Some("drawer") => {
+                let mut data = state.browser_data.borrow_mut();
+                if let Some(width) = request["width"].as_f64() {
+                    data.drawer_width = width.clamp(DRAWER_MIN_WIDTH, 8192.0) as f32;
+                }
+                data.drawer_pinned = request["pinned"] == true;
+                data.save();
+            },
+            Some("lines") => {
+                self.lines.replace(request["data"].clone());
+                // The arrangement is saved with the session, so the session has changed.
+                window.set_needs_update();
+            },
+            Some("board") => {
+                let mut data = state.browser_data.borrow_mut();
+                data.board = request["data"].clone();
+                data.save();
+            },
+            Some("capture") => self.capture.set(true),
+            Some("release") => self.capture.set(false),
+            Some("surface") => {
+                let surface = Surface::from_request(&request);
+                if self.surface.replace(surface) != surface {
                     window.set_needs_repaint();
                 }
             },
-            Some("tabPlacement") => {
-                let mut data = state.browser_data.borrow_mut();
-                data.tabs_left = request["left"] == true;
-                data.save();
+            Some("openTab") => {
+                if let Some(input) = request["url"].as_str() &&
+                    let Some(url) = crate::parser::location_bar_input_to_url(
+                        input,
+                        &state.servoshell_preferences.searchpage,
+                    )
+                {
+                    Self::open_tab(window, state, url.into_url());
+                    focus_page(window);
+                }
             },
             Some("fullscreen") => {
                 if let Some(headed) = window.platform_window().as_headed_window() {
@@ -618,6 +853,11 @@ impl Chrome {
                 window.queue_user_interface_command(UserInterfaceCommand::RestoreSession)
             },
             Some("focusPage") => focus_page(window),
+            Some("focusChrome") => {
+                if let Some(headed) = window.platform_window().as_headed_window() {
+                    headed.focus_chrome(window, true);
+                }
+            },
             Some("download") => {
                 if let Some(url) = request["url"].as_str() {
                     self.download(state, url);
@@ -713,6 +953,25 @@ impl Chrome {
     pub(crate) fn focus_address(&self) {
         self.view
             .evaluate_javascript("window.focusAddress()", |_| {});
+    }
+
+    /// Tell the interface that the shell saw something it draws a surface for: `summon` (the
+    /// lone Alt), `corner` and `cornerLeave` (the pointer), or `dismiss` (a press on the page).
+    pub(crate) fn event(&self, name: &str) {
+        if self.ready.get() {
+            self.deliver("chromeEvent", &json!({ "type": name }));
+        }
+    }
+
+    /// A tab's site icon changed, so it has to be encoded again.
+    pub(crate) fn forget_icon(&self, view: servo::WebViewId) {
+        self.icons.borrow_mut().remove(&view);
+    }
+
+    /// Tell the interface where the pointer is while it holds the capture: `pointer` as it moves
+    /// and `pointerUp` when the drag ends. The position is in the window's coordinates.
+    pub(crate) fn pointer(&self, name: &str, x: f32, y: f32) {
+        self.deliver("chromeEvent", &json!({ "type": name, "x": x, "y": y }));
     }
 }
 
