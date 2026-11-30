@@ -34,56 +34,58 @@ None of these projects is affiliated with or endorses Armature.
 ## Conformance
 
 Armature scored **79.72%** across **62,223** selected web-platform-tests on 30 November 2026
-at `a8ec884e70b`, up **0.07 percentage points** from the 25 November run on the same test IDs.
+at `a8ec884e70b`. The `Tests` column gives the full Armature test count for each area.
 Each test has equal weight and earns partial credit for the share of its subtests that pass.
 [Measurement details](docs/armature/measurement-notes.md#30-november-2026-full-run)
 
-On the 57,419 test IDs with a result in the Firefox 161.0 Ubuntu 22.04 report, Armature scored
-**80.00%** and Firefox scored **83.99%**. Parentheses in the Firefox column show how many tests
-had results for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
+On the 61,548 test IDs selected for the 7 November fork-point comparison, current Armature scored **79.59%**
+against **66.5%** for Servo at `90c3f623175`, a gain of **13.1 percentage points**.
+[Servo baseline and test selection](docs/armature/measurement-notes.md#historical-servo-comparison)
 
-The historical fork-point comparison reports 69.5% for Armature and 66.5% for upstream Servo
-across 61,548 selected tests. The Servo build used `90c3f623175`.
-[Historical Servo comparison](docs/armature/measurement-notes.md#historical-servo-comparison)
+On the 57,419 test IDs with a result in the Firefox 161.0 Ubuntu 22.04 report, Armature scored
+**80.00%**, **3.99 percentage points** behind Firefox at **83.99%**. Parentheses in the Firefox column
+show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
+
+Each points column uses the Armature results for the test IDs covered by that comparison.
 
 [firefox-161-wpt]: https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz
 
-| Area | Tests | Firefox 161.0 | Armature, 30 Nov | Armature, 25 Nov | Change (points) |
-|---|--:|--:|--:|--:|--:|
-| CSS | 29,211 | 84.50% (28,822/29,211) | 79.19% | 79.12% | +0.06 |
-| HTML | 10,253 | 81.10% (10,214/10,253) | 81.89% | 81.94% | -0.05 |
-| WebGL conformance | 2,939 | — | 81.92% | 82.17% | -0.25 |
-| Referrer Policy | 1,483 | 93.54% | 92.84% | 92.84% | 0.00 |
-| SVG | 1,422 | 89.73% (1,401/1,422) | 88.20% | 88.34% | -0.13 |
-| Encoding | 1,345 | 99.33% | 99.17% | 99.17% | 0.00 |
-| Servo-specific tests | 1,248 | — | 75.87% | 75.63% | +0.24 |
-| Fetch | 957 | 84.96% | 79.11% | 79.07% | +0.04 |
-| Content Security Policy | 918 | 87.99% | 80.38% | 80.22% | +0.16 |
-| Editing | 860 | 89.96% | 51.41% | 51.40% | 0.00 |
-| DOM | 845 | 85.86% | 86.67% | 86.58% | +0.09 |
-| IndexedDB | 820 | 99.30% | 73.32% | 73.44% | -0.12 |
-| WebSockets | 799 | 86.11% | 68.95% | 69.08% | -0.13 |
-| MathML | 624 | 84.41% | 47.32% | 47.00% | +0.32 |
-| WebAssembly | 615 | 85.43% (537/615) | 68.86% | 69.16% | -0.30 |
-| XMLHttpRequest | 440 | 97.54% | 94.05% | 93.93% | +0.11 |
-| Mixed Content | 388 | 96.12% | 90.52% | 90.39% | +0.13 |
-| Shadow DOM | 366 | 82.45% (328/366) | 68.52% | 68.52% | 0.00 |
-| Web Audio | 355 | 72.65% | 62.04% | 62.04% | 0.00 |
-| Workers | 336 | 95.38% | 96.06% | 96.36% | -0.30 |
-| Web Crypto | 334 | 66.89% | 100.00% | 100.00% | 0.00 |
-| Streams | 317 | 93.36% | 94.07% | 94.07% | 0.00 |
-| Trusted Types | 249 | 99.42% | 90.82% | 90.69% | +0.13 |
-| Web Animations | 204 | 91.90% | 93.20% | 93.69% | -0.49 |
-| Custom Elements | 203 | 95.11% (202/203) | 80.13% | 80.13% | 0.00 |
-| Upgrade Insecure Requests | 197 | 51.52% (194/197) | 73.18% | 74.20% | -1.02 |
-| DOM Parsing | 94 | 78.69% (58/94) | 48.25% | 48.25% | 0.00 |
-| Compression Streams | 78 | 94.87% | 100.00% | 100.00% | 0.00 |
-| Clipboard | 61 | 71.50% | 73.72% | 27.41% | +46.31 |
-| Focus | 43 | 90.70% | 63.18% | 60.85% | +2.33 |
-| Scroll-driven Animations | 17 | 100.00% | 100.00% | 100.00% | 0.00 |
-| WebNN | 598 | 0.43% | 90.23% | 89.94% | +0.29 |
-| Everything else | 3,604 | 80.19% (3,592/3,604) | 70.74% | 70.55% | +0.18 |
-| **Total** | **62,223** | **83.99% (57,419/62,223)** | **79.72%** | **79.65%** | **+0.07** |
+| Area | Tests | Firefox 161.0 | Servo (fork point) | Armature, 30 Nov | vs. Servo (points) | vs. Firefox (points) |
+|---|--:|--:|--:|--:|--:|--:|
+| CSS | 29,211 | 84.50% (28,822/29,211) | 67.0% | 79.19% | +12.2 | -5.19 |
+| HTML | 10,253 | 81.10% (10,214/10,253) | 66.7% | 81.89% | +15.2 | +0.96 |
+| WebGL conformance | 2,939 | — | 40.5% | 81.92% | +41.4 | — |
+| Referrer Policy | 1,483 | 93.54% | 86.3% | 92.84% | +6.5 | -0.70 |
+| SVG | 1,422 | 89.73% (1,401/1,422) | 24.9% | 88.20% | +63.2 | -1.24 |
+| Encoding | 1,345 | 99.33% | 98.3% | 99.17% | +0.9 | -0.16 |
+| Servo-specific tests | 1,248 | — | 75.6% | 75.87% | -0.1 | — |
+| Fetch | 957 | 84.96% | 66.6% | 79.11% | +12.5 | -5.85 |
+| Content Security Policy | 918 | 87.99% | 79.5% | 80.38% | +0.9 | -7.61 |
+| Editing | 860 | 89.96% | 49.8% | 51.41% | +1.6 | -38.56 |
+| DOM | 845 | 85.86% | 76.3% | 86.67% | +10.4 | +0.81 |
+| IndexedDB | 820 | 99.30% | 57.4% | 73.32% | +15.9 | -25.99 |
+| WebSockets | 799 | 86.11% | 68.1% | 68.95% | +0.9 | -17.16 |
+| MathML | 624 | 84.41% | 45.6% | 47.32% | +1.7 | -37.09 |
+| WebAssembly | 615 | 85.43% (537/615) | 65.3% | 68.86% | +3.6 | -6.57 |
+| XMLHttpRequest | 440 | 97.54% | 92.1% | 94.05% | +1.9 | -3.50 |
+| Mixed Content | 388 | 96.12% | 87.6% | 90.52% | +2.9 | -5.60 |
+| Shadow DOM | 366 | 82.45% (328/366) | 67.3% | 68.52% | +1.2 | -7.92 |
+| Web Audio | 355 | 72.65% | 58.9% | 62.04% | +3.1 | -10.61 |
+| Workers | 336 | 95.38% | 91.8% | 96.06% | +4.3 | +0.68 |
+| Web Crypto | 334 | 66.89% | 97.5% | 100.00% | +2.5 | +33.11 |
+| Streams | 317 | 93.36% | 91.6% | 94.07% | +2.5 | +0.71 |
+| Trusted Types | 249 | 99.42% | 86.7% | 90.82% | +4.1 | -8.60 |
+| Web Animations | 204 | 91.90% | 27.6% | 93.20% | +65.6 | +1.30 |
+| Custom Elements | 203 | 95.11% (202/203) | 76.1% | 80.13% | +4.0 | -15.07 |
+| Upgrade Insecure Requests | 197 | 51.52% (194/197) | 73.6% | 73.18% | -0.4 | +21.76 |
+| DOM Parsing | 94 | 78.69% (58/94) | 43.5% | 48.25% | +4.7 | -7.24 |
+| Compression Streams | 78 | 94.87% | 70.2% | 100.00% | +29.8 | +5.13 |
+| Clipboard | 61 | 71.50% | 25.8% | 73.72% | +47.9 | +2.22 |
+| Focus | 43 | 90.70% | 60.9% | 63.18% | +2.3 | -27.52 |
+| Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% | +78.4 | +0.00 |
+| WebNN | 598 | 0.43% | — | 90.23% | — | +89.80 |
+| Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% | +1.2 | -9.22 |
+| **Total** | **62,223** | **83.99% (57,419/62,223)** | **66.5%** | **79.72%** | **+13.1** | **-3.99** |
 
 The targeted Windows clipboard run on 24 November passed all 61 tests and 247 subtests.
 [Clipboard measurement notes](docs/armature/measurement-notes.md#targeted-html-and-clipboard-runs)

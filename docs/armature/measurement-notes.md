@@ -15,17 +15,25 @@ LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
   --log-raw=results.log
 ```
 
-The 25 November full run was the first with service workers enabled. Both full runs reported results for
-the same 62,223 unique test IDs, including URL variants. Each test with recorded subtests contributes its
+The 25 November full run scored 79.65% and was the first with service workers enabled. Both full runs reported
+results for the same 62,223 unique test IDs, including URL variants. Each test with recorded subtests contributes its
 passing fraction. A test with no subtests scores 1 for PASS or OK and 0 otherwise. The Armature totals
-include skipped tests with a score of 0. The table calculates changes before rounding the scores.
+include skipped tests with a score of 0.
 The same WebGL test IDs emitted 2.67 million subtest results on 25 November and 17.63 million on 30 November.
 
 The Firefox 161.0 Ubuntu reference uses the same formula over the full test IDs shared with Armature,
-excluding skipped Firefox results. This gives 57,419 matched IDs. The public report and Armature's
+excluding skipped Firefox results. This gives 57,419 matched IDs. The Firefox gaps use the unrounded
+scores on those IDs for each area. The public report and Armature's
 checkout may use different revisions of tests with the same ID. [Firefox 161.0 WPT report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz)
 
 ## Historical Servo comparison
+
+The README's Servo gains use the published 7 November scores and the 30 November Armature results restricted
+to the 7 November selection. We reconstructed that selection from the manifests and `tests/wpt/include.ini`
+at `568f69bdeac`. The reconstruction matches the originally published count for every area. All 61,548 IDs
+appear in the 30 November run. The later run adds 47 CSS tests, 11 SVG tests, 19 Servo-specific tests and
+598 WebNN tests. The gains use the published Servo scores at their original one-decimal precision. Some tests
+have changed since the baseline, including clipboard tests whose IDs stayed the same.
 
 The 7 November 2026 baseline measured upstream Servo at the fork point (`90c3f623175`, 30 October 2026)
 and Armature at `568f69bdeac` on the same machine. The historical total covers 61,548 tests, with 2,088,378
@@ -129,7 +137,8 @@ run and Armature's checkout.
   `a9a59f478`. The Firefox CSS reference has 29,211 selected IDs and the Servo-specific row has 1,248.
 - The Firefox Total covers 61,124 of the 61,602 IDs selected at `91ff4d1d6`, including 4,311 Windows
   results. The original 61,548-test Servo run had 35 fewer CSS tests and 19 fewer Servo-specific tests,
-  and its exact list of test IDs is unavailable in the repository.
+  and the raw list of test IDs is unavailable in the repository. The reconstruction above uses the archived
+  test selection at `568f69bdeac`.
 
 ## SVG rerun history
 
