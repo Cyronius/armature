@@ -33,81 +33,63 @@ None of these projects is affiliated with or endorses Armature.
 
 ## Conformance
 
-The table uses the 7 November 2026 run of 61,548 selected web-platform-tests as its baseline.
-Two builds ran on the same machine: upstream Servo at the commit Armature forked from
-(`90c3f623175`, 30 October 2026) and Armature at `568f69bdeac`. As on [wpt.fyi](https://wpt.fyi/), each test counts
-once, with partial credit for the share of its subtests that pass; the last column counts individual subtests. The
-Total row reports 63,770 more passing subtests than upstream Servo (2,088,378 against 2,024,608) and predates the
-WebGL rerun. The CSS row records Armature's 15 November 2026 result on the current test selection; its upstream and
-subtest figures are carried forward until the next full-suite rerun. On 22 November 2026 the 10,601 tests under
-`html/` scored 67.9% before the batch of canvas, `dir`, body margin, lazy loading and render-blocking, preload scanner, lazy loading, form
-control, pseudo-class, history, template and editing-attribute work described in [docs/armature/html.md](docs/armature/html.md) and 79.8% after it. On 23 November,
-behaviour ported from Gecko (form controls, charset detection, media and text tracks) raised it to 80.05%, and modal
-dialogs, the top layer and canvas text and pattern fixes then raised it to 81.11%; the HTML row has not been remeasured
-against upstream Servo yet.
+Armature scored **79.72%** across **62,223** selected web-platform-tests on 30 November 2026
+at `a8ec884e70b`, up **0.07 percentage points** from the 25 November run on the same test IDs.
+Each test has equal weight and earns partial credit for the share of its subtests that pass.
+[Measurement details](docs/armature/measurement-notes.md#30-november-2026-full-run)
 
-On 24 November 2026, the Windows release build passed all 61 `clipboard-apis/` test cases and all
-247 subtests. The previous Armature build fully passed 13 of 61 test cases and scored 27.4% with
-partial credit. The current suite checks CSS preservation and sanitization in HTML and SVG and
-delegates `clipboard-write` to the cross-origin frame used to test write cancellation. The Clipboard
-row uses the 7 November upstream score and the 24 November Armature score. The Total row still
-reflects the earlier full-suite run.
+On the 57,419 test IDs with a result in the Firefox 161.0 Ubuntu 22.04 report, Armature scored
+**80.00%** and Firefox scored **83.99%**. Parentheses in the Firefox column show how many tests
+had results for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 
-A full run of Armature alone on 25 November 2026, with service workers newly enabled, scored **79.65%** across 62,223
-tests (upstream Servo was not rerun). Enabling service workers lets the `.any.serviceworker.html` variants of about
-450 tests run instead of erroring. Several rows in the table are out of date: in that run SVG scored 88.3%, IndexedDB
-73.4%, Fetch 79.1%, Referrer Policy 92.8% and Workers 96.4%.
+The historical fork-point comparison reports 69.5% for Armature and 66.5% for upstream Servo
+across 61,548 selected tests. The Servo build used `90c3f623175`.
+[Historical Servo comparison](docs/armature/measurement-notes.md#historical-servo-comparison)
 
-On 29 November 2026, SVG-only release runs covered 1,422 tests. On the 1,401 test IDs shared with the Firefox 161.0
-reference, Armature scored **88.48%** with the default renderer and **89.27%** with native SVG enabled. Firefox
-scored **89.73%** on those IDs. The native SVG renderer is available through `--pref=layout_servo_svg_enabled`.
-See the [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history).
+[firefox-161-wpt]: https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz
 
-The Firefox column combines the [24 November 2026 public Firefox 160.0.1 run on Ubuntu 22.04][firefox-wpt]
-with a targeted headless Firefox 160.0.1 run on Windows for IDs missing or skipped in the public report.
-Scores average the subtest pass fraction for each matched test ID. Tests without subtests count as a full
-pass or a failure. Parentheses show coverage where some IDs still have no result. Some Servo-specific
-tests depend on private Servo APIs. The [measurement notes](docs/armature/measurement-notes.md#firefox-reference)
-give the run details and describe where the Firefox and Servo test selections differ.
+| Area | Tests | Armature, 30 Nov | Armature, 25 Nov | Change (points) | Firefox 161.0 |
+|---|--:|--:|--:|--:|--:|
+| CSS | 29,211 | 79.19% | 79.12% | +0.06 | 84.50% (28,822/29,211) |
+| HTML | 10,253 | 81.89% | 81.94% | -0.05 | 81.10% (10,214/10,253) |
+| WebGL conformance | 2,939 | 81.92% | 82.17% | -0.25 | — |
+| Referrer Policy | 1,483 | 92.84% | 92.84% | 0.00 | 93.54% |
+| SVG | 1,422 | 88.20% | 88.34% | -0.13 | 89.73% (1,401/1,422) |
+| Encoding | 1,345 | 99.17% | 99.17% | 0.00 | 99.33% |
+| Servo-specific tests | 1,248 | 75.87% | 75.63% | +0.24 | — |
+| Fetch | 957 | 79.11% | 79.07% | +0.04 | 84.96% |
+| Content Security Policy | 918 | 80.38% | 80.22% | +0.16 | 87.99% |
+| Editing | 860 | 51.41% | 51.40% | 0.00 | 89.96% |
+| DOM | 845 | 86.67% | 86.58% | +0.09 | 85.86% |
+| IndexedDB | 820 | 73.32% | 73.44% | -0.12 | 99.30% |
+| WebSockets | 799 | 68.95% | 69.08% | -0.13 | 86.11% |
+| MathML | 624 | 47.32% | 47.00% | +0.32 | 84.41% |
+| WebAssembly | 615 | 68.86% | 69.16% | -0.30 | 85.43% (537/615) |
+| XMLHttpRequest | 440 | 94.05% | 93.93% | +0.11 | 97.54% |
+| Mixed Content | 388 | 90.52% | 90.39% | +0.13 | 96.12% |
+| Shadow DOM | 366 | 68.52% | 68.52% | 0.00 | 82.45% (328/366) |
+| Web Audio | 355 | 62.04% | 62.04% | 0.00 | 72.65% |
+| Workers | 336 | 96.06% | 96.36% | -0.30 | 95.38% |
+| Web Crypto | 334 | 100.00% | 100.00% | 0.00 | 66.89% |
+| Streams | 317 | 94.07% | 94.07% | 0.00 | 93.36% |
+| Trusted Types | 249 | 90.82% | 90.69% | +0.13 | 99.42% |
+| Web Animations | 204 | 93.20% | 93.69% | -0.49 | 91.90% |
+| Custom Elements | 203 | 80.13% | 80.13% | 0.00 | 95.11% (202/203) |
+| Upgrade Insecure Requests | 197 | 73.18% | 74.20% | -1.02 | 51.52% (194/197) |
+| DOM Parsing | 94 | 48.25% | 48.25% | 0.00 | 78.69% (58/94) |
+| Compression Streams | 78 | 100.00% | 100.00% | 0.00 | 94.87% |
+| Clipboard | 61 | 73.72% | 27.41% | +46.31 | 71.50% |
+| Focus | 43 | 63.18% | 60.85% | +2.33 | 90.70% |
+| Scroll-driven Animations | 17 | 100.00% | 100.00% | 0.00 | 100.00% |
+| WebNN | 598 | 90.23% | 89.94% | +0.29 | 0.43% |
+| Everything else | 3,604 | 70.74% | 70.55% | +0.18 | 80.19% (3,592/3,604) |
+| **Total** | **62,223** | **79.72%** | **79.65%** | **+0.07** | **83.99% (57,419/62,223)** |
 
-[firefox-wpt]: https://storage.googleapis.com/wptd/056c528ccb5844b01628e0cd667520535dee16cc/firefox-160.0.1-linux-22.04-d60efb357b-summary_v2.json.gz
+The targeted Windows clipboard run on 24 November passed all 61 tests and 247 subtests.
+[Clipboard measurement notes](docs/armature/measurement-notes.md#targeted-html-and-clipboard-runs)
 
-| Area | Tests | Firefox | Upstream Servo | Armature | Change (points) | Subtests newly passing |
-|---|--:|--:|--:|--:|--:|--:|
-| CSS | 29,542 | 84.0% | 67.0% | **78.87%** | +11.9 | +23,261 |
-| HTML | 10,253 | 81.0% | 66.7% | 68.1% | +1.4 | +18,030 |
-| WebGL conformance | 2,939 | 97.3% (2,539/2,939) | 40.5% | **82.2%** | +41.7 | — |
-| Referrer Policy | 1,483 | 93.5% | 86.3% | 87.0% | +0.7 | +11 |
-| SVG | 1,411 | 89.1% | 24.9% | 46.7% | +21.8 | +3,658 |
-| Encoding | 1,345 | 99.3% | 98.3% | 98.3% | +0.0 | +9 |
-| Servo-specific tests | 1,229 | 63.4% | 75.6% | 75.6% | -0.0 | +4 |
-| Fetch | 957 | 83.4% | 66.6% | 66.8% | +0.2 | +47 |
-| Content Security Policy | 918 | 88.0% | 79.5% | 80.0% | +0.5 | +10 |
-| Editing | 860 | 90.0% | 49.8% | 51.4% | +1.6 | +8,857 |
-| DOM | 845 | 85.8% | 76.3% | 85.9% | +9.6 | +2,107 |
-| IndexedDB | 820 | 99.3% | 57.4% | 57.4% | +0.0 | +0 |
-| WebSockets | 799 | 86.1% | 68.1% | 68.1% | +0.0 | +0 |
-| MathML | 624 | 84.1% | 45.6% | 46.8% | +1.2 | +40 |
-| WebAssembly | 615 | 85.4% (537/615) | 65.3% | 68.9% | +3.6 | +449 |
-| XMLHttpRequest | 440 | 97.5% | 92.1% | 93.8% | +1.7 | +88 |
-| Mixed Content | 388 | 96.1% | 87.6% | 87.4% | -0.1 | -1 |
-| Shadow DOM | 366 | 75.5% | 67.3% | 68.2% | +0.9 | +28 |
-| Web Audio | 355 | 72.6% | 58.9% | 62.0% | +3.1 | +126 |
-| Workers | 336 | 95.4% | 91.8% | 92.1% | +0.3 | +1 |
-| Web Crypto | 334 | 66.9% | 97.5% | 99.4% | +1.9 | +2,036 |
-| Streams | 317 | 93.4% | 91.6% | 94.1% | +2.4 | +320 |
-| Trusted Types | 249 | 99.4% | 86.7% | 89.2% | +2.6 | +85 |
-| Web Animations | 204 | 91.1% | 27.6% | 86.7% | +59.1 | +3,479 |
-| Custom Elements | 203 | 95.0% | 76.1% | 79.5% | +3.4 | +156 |
-| Upgrade Insecure Requests | 197 | 50.7% | 73.6% | 73.1% | -0.5 | -6 |
-| DOM Parsing | 94 | 52.9% | 43.5% | 48.8% | +5.2 | +51 |
-| Compression Streams | 78 | 94.9% | 70.2% | 73.7% | +3.5 | +63 |
-| Clipboard | 61 | 63.7% | 25.8% | **100.0%** | +74.2 | — |
-| Focus | 43 | 90.7% | 60.9% | 60.9% | +0.0 | +0 |
-| Scroll-driven Animations | 17 | 100.0% | 21.6% | 100.0% | +78.4 | +372 |
-| WebNN | 598 | 0.4% | — | **89.9%** | — | +12,772 |
-| Everything else | 3,604 | 79.8% | 69.5% | 69.6% | +0.1 | +606 |
-| **Total** | **61,548** | **84.5%** (61,124/61,602) | **66.5%** | **69.5%** | **+2.9** | **+63,770** |
+In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
+89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)
 
 ## Added features
 
@@ -185,7 +167,7 @@ all; Chromium ships it behind a flag and Firefox has only an experimental protot
   from `add` to `lstm`), `MLGraph`, `MLOperand` and `MLTensor`, in windows and workers.
 - **Real execution:** graphs are compiled and run by [ONNX Runtime](https://onnxruntime.ai/), through the Rust
   [rustnn](https://github.com/rustnn/rustnn) crate, on a dedicated thread so pages stay responsive.
-- **Conformance:** `webnn/` in web-platform-tests passes 12,772 of 13,755 subtests (89.9%).
+- The 30 November conformance run scored **90.23%** across 598 `webnn/` tests and passed 12,776 of 13,755 subtests.
 
 Try it with the `webnn` Cargo feature (on by default) and ONNX Runtime installed (Arch: `onnxruntime-cpu`; or point
 `ORT_DYLIB_PATH` at `libonnxruntime.so`):

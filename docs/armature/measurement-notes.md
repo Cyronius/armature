@@ -2,10 +2,79 @@
 
 Notes on the table in the [README](../../README.md).
 
+## 30 November 2026 full run
+
+The Armature build at `a8ec884e70b` ran the default `tests/wpt/include.ini` selection on x86-64 Linux with
+32 workers, headless mode and llvmpipe software rendering. The run used Armature's default SVG preferences.
+All 62,223 results were recorded in 2,408.7 seconds. The runner returned status 1 for unexpected results.
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
+  ./mach test-wpt --release --headless --processes 32 --no-manifest-update --no-manifest-download \
+  --binary-arg=--pref=network_http_proxy_uri= --binary-arg=--pref=network_https_proxy_uri= \
+  --log-raw=results.log
+```
+
+The 25 November full run was the first with service workers enabled. Both full runs reported results for
+the same 62,223 unique test IDs, including URL variants. Each test with recorded subtests contributes its
+passing fraction. A test with no subtests scores 1 for PASS or OK and 0 otherwise. The Armature totals
+include skipped tests with a score of 0. The table calculates changes before rounding the scores.
+The same WebGL test IDs emitted 2.67 million subtest results on 25 November and 17.63 million on 30 November.
+
+The Firefox 161.0 Ubuntu reference uses the same formula over the full test IDs shared with Armature,
+excluding skipped Firefox results. This gives 57,419 matched IDs. The public report and Armature's
+checkout may use different revisions of tests with the same ID. [Firefox 161.0 WPT report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz)
+
+## Historical Servo comparison
+
+The 7 November 2026 baseline measured upstream Servo at the fork point (`90c3f623175`, 30 October 2026)
+and Armature at `568f69bdeac` on the same machine. The historical total covers 61,548 tests, with 2,088,378
+passing subtests for Armature and 2,024,608 for upstream Servo. The table preserves that comparison and
+the subsequent focused updates. Its CSS row carries the 15 November Armature score and the upstream and
+subtest figures from the earlier run. Its Clipboard row uses the 24 November Windows Armature score.
+The historical Firefox figures use Firefox 160.0.1. [Public Firefox 160.0.1 report](https://storage.googleapis.com/wptd/056c528ccb5844b01628e0cd667520535dee16cc/firefox-160.0.1-linux-22.04-d60efb357b-summary_v2.json.gz)
+
+| Area | Tests | Firefox | Upstream Servo | Armature | Change (points) | Subtests newly passing |
+|---|--:|--:|--:|--:|--:|--:|
+| CSS | 29,542 | 84.0% | 67.0% | **78.87%** | +11.9 | +23,261 |
+| HTML | 10,253 | 81.0% | 66.7% | 68.1% | +1.4 | +18,030 |
+| WebGL conformance | 2,939 | 97.3% (2,539/2,939) | 40.5% | **82.2%** | +41.7 | — |
+| Referrer Policy | 1,483 | 93.5% | 86.3% | 87.0% | +0.7 | +11 |
+| SVG | 1,411 | 89.1% | 24.9% | 46.7% | +21.8 | +3,658 |
+| Encoding | 1,345 | 99.3% | 98.3% | 98.3% | +0.0 | +9 |
+| Servo-specific tests | 1,229 | 63.4% | 75.6% | 75.6% | -0.0 | +4 |
+| Fetch | 957 | 83.4% | 66.6% | 66.8% | +0.2 | +47 |
+| Content Security Policy | 918 | 88.0% | 79.5% | 80.0% | +0.5 | +10 |
+| Editing | 860 | 90.0% | 49.8% | 51.4% | +1.6 | +8,857 |
+| DOM | 845 | 85.8% | 76.3% | 85.9% | +9.6 | +2,107 |
+| IndexedDB | 820 | 99.3% | 57.4% | 57.4% | +0.0 | +0 |
+| WebSockets | 799 | 86.1% | 68.1% | 68.1% | +0.0 | +0 |
+| MathML | 624 | 84.1% | 45.6% | 46.8% | +1.2 | +40 |
+| WebAssembly | 615 | 85.4% (537/615) | 65.3% | 68.9% | +3.6 | +449 |
+| XMLHttpRequest | 440 | 97.5% | 92.1% | 93.8% | +1.7 | +88 |
+| Mixed Content | 388 | 96.1% | 87.6% | 87.4% | -0.1 | -1 |
+| Shadow DOM | 366 | 75.5% | 67.3% | 68.2% | +0.9 | +28 |
+| Web Audio | 355 | 72.6% | 58.9% | 62.0% | +3.1 | +126 |
+| Workers | 336 | 95.4% | 91.8% | 92.1% | +0.3 | +1 |
+| Web Crypto | 334 | 66.9% | 97.5% | 99.4% | +1.9 | +2,036 |
+| Streams | 317 | 93.4% | 91.6% | 94.1% | +2.4 | +320 |
+| Trusted Types | 249 | 99.4% | 86.7% | 89.2% | +2.6 | +85 |
+| Web Animations | 204 | 91.1% | 27.6% | 86.7% | +59.1 | +3,479 |
+| Custom Elements | 203 | 95.0% | 76.1% | 79.5% | +3.4 | +156 |
+| Upgrade Insecure Requests | 197 | 50.7% | 73.6% | 73.1% | -0.5 | -6 |
+| DOM Parsing | 94 | 52.9% | 43.5% | 48.8% | +5.2 | +51 |
+| Compression Streams | 78 | 94.9% | 70.2% | 73.7% | +3.5 | +63 |
+| Clipboard | 61 | 63.7% | 25.8% | **100.0%** | +74.2 | — |
+| Focus | 43 | 90.7% | 60.9% | 60.9% | +0.0 | +0 |
+| Scroll-driven Animations | 17 | 100.0% | 21.6% | 100.0% | +78.4 | +372 |
+| WebNN | 598 | 0.4% | — | **89.9%** | — | +12,772 |
+| Everything else | 3,604 | 79.8% | 69.5% | 69.6% | +0.1 | +606 |
+| **Total** | **61,548** | **84.5%** (61,124/61,602) | **66.5%** | **69.5%** | **+2.9** | **+63,770** |
+
 - The Armature WebGL score comes from a full `_webgl` run on 11 November 2026 at `5b9c25bdcbb`: 2,415.7
   passing-test equivalents across 2,939 tests. Its upstream score comes from the 7 November run; the two scores
-  were not measured as a pair. The subtest difference was not recalculated. The Total row still excludes the WebGL
-  rerun because a new whole-suite run has not been made.
+  were not measured as a pair. The subtest difference was not recalculated. The historical Total row uses the
+  earlier WebGL result.
 - Both builds ran the same tests, including the directories that Armature added to `include.ini` and upstream
   Servo skips (all of `web-animations`, and CSS directories whose properties Armature enables). Tests that set a
   preference only Armature has (Observable, popovers, `ProcessingInstruction` attributes, ARIA reflection) error on
@@ -32,9 +101,22 @@ Notes on the table in the [README](../../README.md).
   and `?npu` variants separately). Upstream Servo has no WebNN and does not run these tests, so it has no upstream
   score, and the row is not included in the Total.
 
+## Targeted HTML and clipboard runs
+
+On 22 November 2026, the 10,601 tests under `html/` went from 67.9% to 79.8% after changes to canvas,
+`dir`, body margins, lazy loading, render blocking, preload scanning, form controls, pseudo-classes, history,
+templates and editing attributes. On 23 November, changes ported from Gecko for form controls, charset detection,
+media and text tracks raised the score to 80.05%. Fixes for modal dialogs, the top layer, and canvas text and patterns
+raised it to 81.11%. [HTML changes](html.md)
+
+On 24 November 2026, the Windows release build passed all 61 `clipboard-apis/` test cases and all
+247 subtests. The previous Armature build fully passed 13 of 61 test cases and scored 27.4% with
+partial credit. The current suite checks CSS preservation and sanitization in HTML and SVG and
+delegates `clipboard-write` to the cross-origin frame used to test write cancellation.
+
 ## Firefox reference
 
-The Firefox comparison matches full WPT test IDs, including URL variants. It uses the selected test
+The historical Firefox 160.0.1 comparison matches full WPT test IDs, including URL variants. It uses the selected test
 types (`testharness`, `reftest`, `wdspec` and `crashtest`) from the tracked WPT manifests and filters
 them through `tests/wpt/include.ini`. The same ID can refer to different test revisions in the public
 run and Armature's checkout.
@@ -50,6 +132,11 @@ run and Armature's checkout.
   and its exact list of test IDs is unavailable in the repository.
 
 ## SVG rerun history
+
+On 30 November 2026, two headless runs on the unified SVG implementation each covered 1,823 tests,
+including 1,422 SVG tests. Among the SVG tests, the default run scored 88.34% and the run with
+`layout_servo_svg_enabled` scored 89.18%. On the 1,401 SVG IDs shared with Firefox 161.0, the same runs
+scored 88.63% and 89.48%, respectively. Firefox scored 89.73% on those IDs.
 
 On 29 November 2026, `./mach test-wpt --release --processes 8 svg` and the same command with
 `--pref layout_servo_svg_enabled` each ran 1,422 tests. The comparison uses the 1,401 IDs present in the

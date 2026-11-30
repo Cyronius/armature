@@ -45,9 +45,10 @@ Detail behind the SVG row of the [README](../../README.md) conformance table: wh
   mouse events) finds the shape under the point inside an `svg` element, which layout treats as one box. `SVGLength`
   preserves unresolved `var()` text and reports an unknown unit with a zero numeric value until script replaces it.
   Eight more SVG styling subtests pass, and the 97-file scripted SVG types directory matches expectations. The SVG
-  area went from 36.5% to 49.2% before hit testing (the table above was measured earlier still, at 46.7%), and hit
-  testing, with the SVG values of `pointer-events` that Stylo now builds for Servo (AS-508), makes about 4,700 more
-  subtests pass. SVG 2 `pointer-events: bounding-box` (AS-511) now parses and hit-tests group, shape, text and image
+  area went from 36.5% to 49.2% before hit testing. The earlier score of 46.7% appears in the
+  [historical Servo comparison](measurement-notes.md#historical-servo-comparison). Hit testing with the SVG values of
+  `pointer-events` that Stylo now builds for Servo (AS-508) makes about 4,700 more subtests pass. SVG 2
+  `pointer-events: bounding-box` (AS-511) now parses and hit-tests group, shape, text and image
   bounds, including their edges. Eighteen pointer-events subtests and three text hit-test subtests now pass. A
   subsequent fix makes `getPointAtLength()` return the move point of a move-only path and throw
   `InvalidStateError` for an empty path, bringing 22 more SVG subtests into conformance. The path DOM APIs
