@@ -81,7 +81,7 @@ Each points column uses the Armature results for the test IDs covered by that co
 | DOM Parsing | 94 | 78.69% (58/94) | 43.5% | 48.25% | +4.7 | -7.24 |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% | +29.8 | +5.13 |
 | Clipboard | 61 | 71.50% | 25.8% | 73.72% | +47.9 | +2.22 |
-| Focus | 43 | 90.70% | 60.9% | 63.18% | +2.3 | -27.52 |
+| Focus | 43 | 90.70% | 60.9% | 98.84% | +37.9 | +8.14 |
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% | +78.4 | +0.00 |
 | WebNN | 598 | 0.43% | — | 90.23% | — | +89.80 |
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% | +1.2 | -9.22 |
@@ -92,11 +92,6 @@ The targeted Windows clipboard run on 24 November passed all 61 tests and 247 su
 
 In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
 89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)
-
-A targeted headless Windows release run on 30 November scored **98.84%** across the 43 `focus/` tests,
-up from **58.53%** in the pre-change Armature run. The sole failing subtest depends on when a popup
-installs its focus listener. Both subtests passed on two diagnostic reruns that waited for the listener.
-The table above uses the whole-suite run. [Focus measurement notes](docs/armature/measurement-notes.md#focus-rerun-history)
 
 ## Added features
 

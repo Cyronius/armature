@@ -10,6 +10,12 @@ README's Conformance, "What has been done" and "What has not been done" sections
 when a batch of work lands. Servo's AI policy forbids AI-generated contributions, so nothing here is sent upstream.
 Remotes: `origin` is github.com/Cyronius/armature, `upstream` is servo/servo. Push only when the user approves.
 
+## Recording conformance
+
+Put each newly verified conformance score directly in its area row in the README's Conformance table, including
+scores from targeted reruns. Use a plain number in the score cell and update its comparison columns. Keep
+measurement details in `docs/armature/measurement-notes.md` and use the table as the README's record of the score.
+
 ## Commands
 
 Everything goes through `./mach` (Python, run via `uv`).
