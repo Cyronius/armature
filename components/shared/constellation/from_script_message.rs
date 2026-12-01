@@ -734,20 +734,22 @@ pub enum ScriptToConstellationMessage {
     ),
     /// Notifies the constellation that this pipeline is requesting focus.
     ///
-    /// When this message is sent, the sender pipeline has already its local
-    /// focus state updated. The constellation, after receiving this message,
-    /// will broadcast messages to other pipelines that are affected by this
-    /// focus operation.
+    /// The sender and other pipelines on its script thread may already have
+    /// updated their focus state. The constellation notifies the remaining
+    /// affected pipelines.
     ///
     /// The first field contains the browsing context ID of the container
     /// element if one was focused.
     ///
-    /// The second field is a sequence number that the constellation should use
-    /// when sending a focus-related message to the sender pipeline next time.
-    FocusAncestorBrowsingContextsForFocusingSteps(Option<BrowsingContextId>, FocusSequenceNumber),
+    /// The second field lists the pipelines that have applied this operation
+    /// locally and the sequence numbers to use for subsequent messages to them.
+    FocusAncestorBrowsingContextsForFocusingSteps(
+        Option<BrowsingContextId>,
+        Vec<(PipelineId, FocusSequenceNumber)>,
+    ),
     /// Focus a remote `BrowsingContext` and run the focusing steps. This is used in two situations:
-    /// - When calling the DOM `focus()` API on a remote `Window` as well as from
-    ///   WebDriver. The difference between this and `FocusDocumentAsPartOfFocusingSteps` is that this
+    /// - When calling the DOM `focus()` API on a remote `Window`.
+    ///   The difference between this and `FocusDocumentAsPartOfFocusingSteps` is that this
     ///   version actually does run the focusing steps and may result in blur and focus events firing
     ///   up the frame tree.
     /// - When doing sequential focus navigation into and out of frames.

@@ -21,7 +21,6 @@ use servo_constellation_traits::{
     RemoteFocusOperation, ScriptToConstellationMessage, SequentialFocusDirection,
 };
 
-use crate::dom::bindings::codegen::Bindings::DocumentBinding::DocumentMethods;
 use crate::dom::bindings::root::MutNullableDom;
 use crate::dom::focusevent::FocusEventType;
 use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
@@ -29,6 +28,7 @@ use crate::dom::html::htmltextareaelement::HTMLTextAreaElement;
 use crate::dom::node::focus::{FocusNavigationScopeOwner, FocusTrigger};
 use crate::dom::types::{Element, EventTarget, FocusEvent, HTMLElement, HTMLIFrameElement, Window};
 use crate::dom::{Document, Event, EventBubbles, EventCancelable, Node, NodeTraits};
+use crate::event_loop::script_thread::ScriptThread;
 use crate::realms::enter_auto_realm;
 
 /// The kind of focusable area a [`FocusableArea`] is. A [`FocusableArea`] may be click focusable,
@@ -95,6 +95,23 @@ impl std::fmt::Debug for FocusableArea {
 }
 
 impl FocusableArea {
+    pub(crate) fn iframe(iframe: &HTMLIFrameElement, no_gc: &NoGC) -> Self {
+        Self::IFrameViewport {
+            iframe_element: Dom::from_ref(iframe),
+            kind: iframe.upcast::<Element>().focusable_area_kind(no_gc),
+        }
+    }
+
+    fn local_child_document(&self) -> Option<DomRoot<Document>> {
+        let Self::IFrameViewport { iframe_element, .. } = self else {
+            return None;
+        };
+        iframe_element
+            .pipeline_id()
+            .and_then(ScriptThread::find_document)
+            .filter(|document| document.is_fully_active())
+    }
+
     pub(crate) fn kind(&self) -> FocusableAreaKind {
         match self {
             Self::Node { kind, .. } | Self::IFrameViewport { kind, .. } => *kind,
@@ -165,6 +182,8 @@ pub(crate) struct DocumentFocusHandler {
     /// The last sequence number sent to the constellation.
     #[no_trace]
     focus_sequence: Cell<FocusSequenceNumber>,
+    /// Used on the highest ancestor on this script thread to detect reentrant focus changes.
+    focus_revision: Cell<u64>,
     /// Indicates whether the container is included in the top-level browsing
     /// context's focus chain (not considering system focus). This is independent
     /// of the whether or not all `Document`s in a `WebView` have system focus.
@@ -180,6 +199,7 @@ impl DocumentFocusHandler {
             window: Dom::from_ref(window),
             focused_area: Default::default(),
             focus_sequence: Cell::new(FocusSequenceNumber::default()),
+            focus_revision: Cell::new(0),
             has_focus: Cell::new(has_focus),
             sequential_focus_navigation_starting_point: Default::default(),
             last_non_script_focus_triggered_by_keyboard: Cell::new(true),
@@ -297,27 +317,158 @@ impl DocumentFocusHandler {
         self.focused_area().focus_chain()
     }
 
-    /// Reassign the focus context to the element that last requested focus during this
-    /// transaction, or the document if no elements requested it.
+    /// Apply the part of a focus change belonging to this document.
+    fn focus_locally(
+        &self,
+        cx: &mut JSContext,
+        target: &FocusableArea,
+        focus_trigger: FocusTrigger,
+    ) {
+        let mut realm = enter_auto_realm(cx, &*self.window);
+        let cx = &mut realm.current_realm();
+        rooted!(&in(cx) let new_focus_chain = target.focus_chain());
+        rooted!(&in(cx) let old_focus_chain = self.current_focus_chain());
+        self.focus_update_steps(
+            cx,
+            new_focus_chain,
+            old_focus_chain,
+            target,
+            false,
+            focus_trigger,
+        );
+    }
+
+    fn local_focus_root(&self) -> DomRoot<Document> {
+        let mut document = self.window.Document();
+        while let Some(parent) = document
+            .window()
+            .parent_info()
+            .and_then(ScriptThread::find_document)
+        {
+            document = parent;
+        }
+        document
+    }
+
+    /// Blur local descendants before removing their iframe from the parent's focus chain.
+    fn unfocus_local_descendants(
+        &self,
+        cx: &mut JSContext,
+        is_current: &impl Fn() -> bool,
+        local_documents: &mut Vec<DomRoot<Document>>,
+    ) {
+        let Some(child) = self.focused_area().local_child_document() else {
+            return;
+        };
+        let handler = child.focus_handler();
+        handler.unfocus_local_descendants(cx, is_current, local_documents);
+        if !is_current() {
+            return;
+        }
+
+        let mut realm = enter_auto_realm(cx, child.window());
+        let cx = &mut realm.current_realm();
+        rooted!(&in(cx) let new_focus_chain = vec![]);
+        rooted!(&in(cx) let old_focus_chain = handler.current_focus_chain());
+        handler.focus_update_steps(
+            cx,
+            new_focus_chain,
+            old_focus_chain,
+            &FocusableArea::Viewport,
+            false,
+            FocusTrigger::Script,
+        );
+        local_documents.push(child);
+    }
+
+    /// Update ancestors on this script thread before returning to author script. The constellation
+    /// propagates the same focus change across script threads.
+    fn focus_local_ancestors(
+        &self,
+        cx: &mut JSContext,
+        focus_trigger: FocusTrigger,
+        is_current: &impl Fn() -> bool,
+        local_documents: &mut Vec<DomRoot<Document>>,
+    ) {
+        let Some(parent) = self
+            .window
+            .parent_info()
+            .and_then(ScriptThread::find_document)
+        else {
+            return;
+        };
+        let child_id = self.window.window_proxy().browsing_context_id();
+        let Some(iframe) = parent.iframes().element(child_id) else {
+            return;
+        };
+        let handler = parent.focus_handler();
+        handler.focus_local_ancestors(cx, focus_trigger, is_current, local_documents);
+        if !is_current() {
+            return;
+        }
+        rooted!(&in(cx) let target = FocusableArea::iframe(&iframe, cx.no_gc()));
+        if *handler.focused_area() != *target {
+            handler.unfocus_local_descendants(cx, is_current, local_documents);
+        }
+        if is_current() {
+            handler.focus_locally(cx, &target, focus_trigger);
+            local_documents.push(parent);
+        }
+    }
+
+    /// Focus an area and propagate the change to the traversable's other documents.
     pub(crate) fn focus(
         &self,
         cx: &mut JSContext,
         new_focus_target: &FocusableArea,
         focus_trigger: FocusTrigger,
     ) {
-        rooted!(&in(cx) let new_focus_chain = new_focus_target.focus_chain());
-        rooted!(&in(cx) let old_focus_chain = self.current_focus_chain());
+        if self.has_focus() && *self.focused_area() == *new_focus_target {
+            return;
+        }
+        let root = self.local_focus_root();
+        let focus_revision = &root.focus_handler().focus_revision;
+        let revision = focus_revision.get() + 1;
+        focus_revision.set(revision);
+        let is_current = || focus_revision.get() == revision;
+        let document = self.window.Document();
+        let mut local_documents = vec![document.clone()];
 
-        self.focus_update_steps(
-            cx,
-            new_focus_chain,
-            old_focus_chain,
-            new_focus_target,
-            false, /* for_system_focus_change */
-            focus_trigger,
-        );
+        self.focus_local_ancestors(cx, focus_trigger, &is_current, &mut local_documents);
+        if !is_current() {
+            return;
+        }
+        if *self.focused_area() != *new_focus_target {
+            self.unfocus_local_descendants(cx, &is_current, &mut local_documents);
+        }
+        if !is_current() {
+            return;
+        }
+        self.focus_locally(cx, new_focus_target, focus_trigger);
+        if !is_current() {
+            return;
+        }
 
-        self.window.Document().fire_pending_clipboard_change(cx);
+        document.fire_pending_clipboard_change(cx);
+        if !is_current() {
+            return;
+        }
+
+        // Run a local child's focus listeners before delivering its pending clipboard event.
+        if let Some(child) = new_focus_target.local_child_document() {
+            let handler = child.focus_handler();
+            if !handler.has_focus() {
+                handler.focus_locally(cx, &FocusableArea::Viewport, focus_trigger);
+            }
+            if !is_current() {
+                return;
+            }
+            child.fire_pending_clipboard_change(cx);
+            local_documents.push(child);
+        }
+        if !is_current() {
+            return;
+        }
 
         // Advertise the change in the focus chain.
         // <https://html.spec.whatwg.org/multipage/#focus-chain>
@@ -347,46 +498,26 @@ impl DocumentFocusHandler {
             },
             _ => None,
         };
-        let sequence = self.increment_fetch_focus_sequence();
-
+        // The constellation skips these already-applied updates. Advancing the
+        // sequences also invalidates older updates it has already sent.
+        let local_updates = local_documents
+            .iter()
+            .map(|document| {
+                (
+                    document.window().pipeline_id(),
+                    document.focus_handler().increment_fetch_focus_sequence(),
+                )
+            })
+            .collect();
         debug!(
-            "Advertising the focus request to the constellation \
-                        with sequence number {sequence:?} and child \
-                        {child_browsing_context_id:?}",
+            "Advertising the focus request to the constellation with child {child_browsing_context_id:?}",
         );
         self.window.send_to_constellation(
             ScriptToConstellationMessage::FocusAncestorBrowsingContextsForFocusingSteps(
                 child_browsing_context_id,
-                sequence,
+                local_updates,
             ),
         );
-
-        // The local child is already in this document's focus chain. Finish
-        // focusing its viewport before returning to script so focus listeners
-        // run before post-focus work such as the pending clipboard change.
-        if let FocusableArea::IFrameViewport { iframe_element, .. } = new_focus_target &&
-            let Some(child) = iframe_element.GetContentDocument() &&
-            child.HasFocus()
-        {
-            let handler = child.focus_handler();
-            if !handler.has_focus() {
-                let window = child.window();
-                let mut realm = enter_auto_realm(cx, window);
-                let cx = &mut realm.current_realm();
-                rooted!(&in(cx) let target = FocusableArea::Viewport);
-                rooted!(&in(cx) let new_focus_chain = target.focus_chain());
-                rooted!(&in(cx) let old_focus_chain = handler.current_focus_chain());
-                handler.focus_update_steps(
-                    cx,
-                    new_focus_chain,
-                    old_focus_chain,
-                    &target,
-                    false,
-                    focus_trigger,
-                );
-            }
-            child.fire_pending_clipboard_change(cx);
-        }
     }
 
     /// <https://html.spec.whatwg.org/multipage/#focus-update-steps>
@@ -405,6 +536,12 @@ impl DocumentFocusHandler {
         focus_trigger: FocusTrigger,
     ) {
         let new_focus_chain_was_empty = new_focus_chain.is_empty();
+        let old_window_focused = old_focus_chain
+            .first()
+            .is_some_and(|area| !matches!(area, FocusableArea::IFrameViewport { .. }));
+        let new_window_focused = new_focus_chain
+            .first()
+            .is_some_and(|area| !matches!(area, FocusableArea::IFrameViewport { .. }));
 
         // Step 1: If the last entry in old chain and the last entry in new chain are the same,
         // pop the last entry from old chain and the last entry from new chain and redo this
@@ -414,7 +551,10 @@ impl DocumentFocusHandler {
         while let (Some(last_new), Some(last_old)) =
             (new_focus_chain.last(), old_focus_chain.last())
         {
-            if last_new == last_old {
+            if last_new == last_old &&
+                (!matches!(last_new, FocusableArea::Viewport) ||
+                    old_window_focused == new_window_focused)
+            {
                 new_focus_chain.as_mut_ref(cx.no_gc()).pop();
                 old_focus_chain.as_mut_ref(cx.no_gc()).pop();
             } else {
@@ -460,11 +600,19 @@ impl DocumentFocusHandler {
         if !for_system_focus_change {
             self.set_focused_area(cx.no_gc(), FocusableArea::Viewport);
         }
+        // A focus or blur listener can start a newer focus change in any local
+        // document in this chain. Stop dispatching events for the superseded change.
+        let root = self.local_focus_root();
+        let focus_revision = &root.focus_handler().focus_revision;
+        let revision = focus_revision.get();
 
         // Step 2: For each entry entry in old chain, in order, run these substeps:
         // Note: `old_focus_chain` might be empty!
         let last_old_focus_chain_entry = old_focus_chain.len().saturating_sub(1);
         for (index, entry) in old_focus_chain.iter().enumerate() {
+            if !old_window_focused && matches!(entry, FocusableArea::Viewport) {
+                continue;
+            }
             // Step 2.1: If entry is an input element, and the change event applies to the element,
             // and the element does not have a defined activation behavior, and the user has
             // changed the element's value or its list of selected files while the control was
@@ -512,6 +660,9 @@ impl DocumentFocusHandler {
                 blur_event_target,
                 related_blur_target,
             );
+            if focus_revision.get() != revision {
+                return;
+            }
 
             self.fire_focus_event(
                 cx,
@@ -519,6 +670,9 @@ impl DocumentFocusHandler {
                 blur_event_target,
                 related_blur_target,
             );
+            if focus_revision.get() != revision {
+                return;
+            }
         }
 
         if !for_system_focus_change {
@@ -555,6 +709,10 @@ impl DocumentFocusHandler {
                 if !for_system_focus_change {
                     self.set_focused_area(cx.no_gc(), entry.clone());
                 }
+            }
+
+            if !new_window_focused && matches!(entry, FocusableArea::Viewport) {
+                continue;
             }
 
             // Step 4.2:
@@ -595,6 +753,9 @@ impl DocumentFocusHandler {
                 focus_event_target,
                 related_focus_target,
             );
+            if focus_revision.get() != revision {
+                return;
+            }
 
             self.fire_focus_event(
                 cx,
@@ -602,6 +763,9 @@ impl DocumentFocusHandler {
                 focus_event_target,
                 related_focus_target,
             );
+            if focus_revision.get() != revision {
+                return;
+            }
         }
     }
 
@@ -901,7 +1065,15 @@ impl DocumentFocusHandler {
     }
 
     pub(crate) fn gained_or_lost_system_focus(&self, cx: &mut JSContext, gained_focus: bool) {
-        if !self.has_focus() {
+        // The focused descendant receives the system focus event. Ancestor
+        // documents keep their iframe as the active element across the switch.
+        if !self.has_focus() ||
+            matches!(
+                &*self.focused_area(),
+                FocusableArea::IFrameViewport { iframe_element, .. }
+                    if iframe_element.browsing_context_id().is_some()
+            )
+        {
             return;
         }
 

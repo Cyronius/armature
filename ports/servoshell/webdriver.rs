@@ -202,9 +202,6 @@ impl RunningAppState {
                     let window = self.window_for_webview(&webview);
                     window.activate_webview(webview_id);
                 },
-                WebDriverCommandMsg::FocusBrowsingContext(..) => {
-                    self.servo().execute_webdriver_command(msg);
-                },
                 WebDriverCommandMsg::GetAllWebViews(response_sender) => {
                     let webviews = self
                         .windows()

@@ -1286,10 +1286,6 @@ impl Handler {
                 self.session_mut()?
                     .set_browsing_context_id(browsing_context_id);
 
-                // Step 4. Update any implementation-specific state that would result from
-                // the user selecting session's current browsing context for interaction,
-                // without altering OS-level focus.
-                self.focus_browsing_context(browsing_context_id)?;
                 return Ok(WebDriverResponse::Void);
             },
             // id is a Number object
@@ -1321,22 +1317,17 @@ impl Handler {
 
         // Step 2. If session's current parent browsing context is no longer open,
         // return error with error code no such window.
-        let (sender, receiver) = generic_channel::channel().unwrap();
-        let cmd = WebDriverScriptCommand::GetParentFrameId(sender);
-        self.browsing_context_script_command(cmd, VerifyBrowsingContextIsOpen::Yes)?;
+        let Some(parent) = self.session()?.parent_browsing_context_id() else {
+            return Ok(WebDriverResponse::Void);
+        };
+        self.verify_browsing_context_is_open(parent)?;
 
         // Step 3. Handle any user prompt.
         self.handle_any_user_prompts(webview_id)?;
 
         // Step 4. If session's current parent browsing context is not null,
         // set the current browsing context with session and current parent browsing context.
-        let browsing_context_id = wait_for_ipc_response_flatten(receiver)?;
-        self.session_mut()?
-            .set_browsing_context_id(browsing_context_id);
-        // Step 5. Update any implementation-specific state that would result from
-        // the user selecting session's current browsing context for interaction,
-        // without altering OS-level focus.
-        self.focus_browsing_context(browsing_context_id)?;
+        self.session_mut()?.leave_child_browsing_context();
         Ok(WebDriverResponse::Void)
     }
 
@@ -1379,11 +1370,7 @@ impl Handler {
 
         let browsing_context_id = wait_for_ipc_response_flatten(receiver)?;
         self.session_mut()?
-            .set_browsing_context_id(browsing_context_id);
-        // Step 4. Update any implementation-specific state that would result from
-        // the user selecting session's current browsing context for interaction,
-        // without altering OS-level focus.
-        self.focus_browsing_context(browsing_context_id)?;
+            .enter_child_browsing_context(browsing_context_id);
         Ok(WebDriverResponse::Void)
     }
 
@@ -2012,6 +1999,16 @@ impl Handler {
             .extract_an_action_sequence(parameters.actions)
             .map_err(|error| WebDriverError::new(error, ""))?;
 
+        // Frame selection directs WebDriver commands. Only keyboard input
+        // needs the selected frame in the browser's focus chain.
+        if actions_by_tick
+            .iter()
+            .flatten()
+            .any(|(_, action)| matches!(action, ActionItem::Key(KeyActionItem::Key(_))))
+        {
+            self.focus_frame_for_keyboard()?;
+        }
+
         // Step 6. Dispatch actions with current browsing context
         match self.dispatch_actions(actions_by_tick, browsing_context) {
             Ok(_) => Ok(WebDriverResponse::Void),
@@ -2212,6 +2209,7 @@ impl Handler {
         if !wait_for_ipc_response_flatten(receiver)? {
             return Ok(WebDriverResponse::Void);
         }
+        self.focus_frame_for_keyboard()?;
 
         // Step 10. Let input id be a the result of generating a UUID.
         let id = Uuid::new_v4().to_string();
@@ -2666,10 +2664,16 @@ impl Handler {
         self.send_message_to_embedder(WebDriverCommandMsg::SelectWebViewForInteraction(webview_id))
     }
 
-    fn focus_browsing_context(&self, browsing_cotext_id: BrowsingContextId) -> WebDriverResult<()> {
-        self.send_message_to_embedder(WebDriverCommandMsg::FocusBrowsingContext(
-            browsing_cotext_id,
-        ))
+    fn focus_frame_for_keyboard(&self) -> WebDriverResult<()> {
+        if self.browsing_context_id()? == self.webview_id()? {
+            return Ok(());
+        }
+        let (sender, receiver) = generic_channel::channel().unwrap();
+        self.browsing_context_script_command(
+            WebDriverScriptCommand::FocusFrameForKeyboard(sender),
+            VerifyBrowsingContextIsOpen::No,
+        )?;
+        wait_for_ipc_response_flatten(receiver)
     }
 
     /// <https://www.w3.org/TR/permissions/#webdriver-command-set-permission>

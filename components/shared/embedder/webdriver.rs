@@ -154,7 +154,6 @@ pub enum WebDriverCommandMsg {
     ),
     GetAlertText(WebViewId, GenericOneshotSender<Result<String, ()>>),
     SendAlertText(WebViewId, String),
-    FocusBrowsingContext(BrowsingContextId),
     Shutdown,
     ResetAllCookies(Sender<()>),
 }
@@ -255,6 +254,8 @@ pub enum WebDriverScriptCommand {
         GenericSender<Result<BrowsingContextId, ErrorStatus>>,
     ),
     GetParentFrameId(GenericSender<Result<BrowsingContextId, ErrorStatus>>),
+    /// Put the selected frame in the focus chain before dispatching keyboard input.
+    FocusFrameForKeyboard(GenericSender<Result<(), ErrorStatus>>),
     GetFrameContentOrigin(
         BrowsingContextId,
         GenericOneshotSender<Result<(f64, f64), ErrorStatus>>,

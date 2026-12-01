@@ -1907,12 +1907,12 @@ where
             },
             ScriptToConstellationMessage::FocusAncestorBrowsingContextsForFocusingSteps(
                 focused_child_browsing_context_id,
-                sequence,
+                local_updates,
             ) => {
                 self.handle_focus_ancestor_browsing_contexts_for_focusing_steps(
                     source_pipeline_id,
                     focused_child_browsing_context_id,
-                    sequence,
+                    local_updates,
                 );
             },
             ScriptToConstellationMessage::FocusRemoteBrowsingContext(
@@ -5119,15 +5119,17 @@ where
         &mut self,
         pipeline_id: PipelineId,
         focused_child_browsing_context_id: Option<BrowsingContextId>,
-        sequence: FocusSequenceNumber,
+        local_updates: Vec<(PipelineId, FocusSequenceNumber)>,
     ) {
-        let browsing_context_id = match self.pipelines.get_mut(&pipeline_id) {
-            Some(pipeline) => {
-                pipeline.focus_sequence = sequence;
-                pipeline.browsing_context_id
-            },
+        let browsing_context_id = match self.pipelines.get(&pipeline_id) {
+            Some(pipeline) => pipeline.browsing_context_id,
             None => return warn!("{}: Focus parent after closure", pipeline_id),
         };
+        for &(pipeline_id, sequence) in &local_updates {
+            if let Some(pipeline) = self.pipelines.get_mut(&pipeline_id) {
+                pipeline.focus_sequence = sequence;
+            }
+        }
 
         // Ignore if the pipeline isn't fully active.
         if self.get_activity(pipeline_id) != DocumentActivity::FullyActive {
@@ -5145,10 +5147,7 @@ where
         let focused_browsing_context_id =
             focused_child_browsing_context_id.unwrap_or(browsing_context_id);
 
-        // Send focus messages to the affected pipelines, except
-        // `pipeline_id`, which has already its local focus state
-        // updated.
-        self.focus_browsing_context(Some(pipeline_id), focused_browsing_context_id);
+        self.focus_browsing_context(&local_updates, focused_browsing_context_id);
     }
 
     fn handle_focus_remote_browsing_context(
@@ -5174,17 +5173,14 @@ where
     /// Perform [the focusing steps][1] for the active document of
     /// `focused_browsing_context_id`.
     ///
-    /// If `initiator_pipeline_id` is specified, this method avoids sending
-    /// a message to `initiator_pipeline_id`, assuming its local focus state has
-    /// already been updated. This is necessary for performing the focusing
-    /// steps for an object that is not the document itself but something that
-    /// belongs to the document.
+    /// Pipelines in `local_updates` have already applied the focus change
+    /// synchronously and do not need a message.
     ///
     /// [1]: https://html.spec.whatwg.org/multipage/#focusing-steps
     #[servo_tracing::instrument(skip_all)]
     fn focus_browsing_context(
         &mut self,
-        initiator_pipeline_id: Option<PipelineId>,
+        local_updates: &[(PipelineId, FocusSequenceNumber)],
         focused_browsing_context_id: BrowsingContextId,
     ) {
         let webview_id = match self.browsing_contexts.get(&focused_browsing_context_id) {
@@ -5205,6 +5201,9 @@ where
                 );
             },
         };
+        if old_focused_browsing_context_id == focused_browsing_context_id {
+            return;
+        }
 
         // The following part is similar to [the focus update steps][1] except
         // that only `Document`s in the given focus chains are considered. It's
@@ -5264,11 +5263,13 @@ where
         }
 
         let mut send_errors = Vec::new();
+        let applied_locally =
+            |pipeline: &Pipeline| local_updates.iter().any(|(id, _)| *id == pipeline.id);
 
         // > For each entry `entry` in `old chain`, in order, run these
         // > substeps: [...]
         for &pipeline in old_focus_chain_pipelines.iter() {
-            if Some(pipeline.id) != initiator_pipeline_id {
+            if !applied_locally(pipeline) {
                 let msg = ScriptThreadMessage::UnfocusDocumentAsPartOfFocusingSteps(
                     pipeline.id,
                     pipeline.focus_sequence,
@@ -5277,45 +5278,32 @@ where
                 if let Err(e) = pipeline.event_loop.send(msg) {
                     send_errors.push((pipeline.id, e));
                 }
-            } else {
-                trace!(
-                    "Not notifying {} - it's the initiator of this focus operation",
-                    pipeline.id
-                );
             }
         }
 
         // > For each entry entry in `new chain`, in reverse order, run these
         // > substeps: [...]
-        let mut child_browsing_context_id = None;
-        for &pipeline in new_focus_chain_pipelines.iter().rev() {
-            // Don't send a message to the browsing context that initiated this
-            // focus operation. It already knows that it has gotten focus.
-            if Some(pipeline.id) != initiator_pipeline_id &&
-                let Err(error) = pipeline.event_loop.send(
+        // The nearest common ancestor changes which of its children it points to.
+        // Visit it first and then descend, so the next pipeline is always the child
+        // whose iframe becomes this document's active element.
+        let mut focus_updates = first_common_pipeline_in_chain
+            .into_iter()
+            .chain(new_focus_chain_pipelines.into_iter().rev())
+            .peekable();
+        while let Some(pipeline) = focus_updates.next() {
+            if !applied_locally(pipeline) {
+                let child_browsing_context_id =
+                    focus_updates.peek().map(|child| child.browsing_context_id);
+                if let Err(error) = pipeline.event_loop.send(
                     ScriptThreadMessage::FocusDocumentAsPartOfFocusingSteps(
                         pipeline.id,
                         pipeline.focus_sequence,
                         child_browsing_context_id,
                     ),
-                )
-            {
-                send_errors.push((pipeline.id, error));
+                ) {
+                    send_errors.push((pipeline.id, error));
+                }
             }
-            child_browsing_context_id = Some(pipeline.browsing_context_id);
-        }
-
-        if let Some(pipeline) = first_common_pipeline_in_chain &&
-            Some(pipeline.id) != initiator_pipeline_id &&
-            let Err(error) = pipeline.event_loop.send(
-                ScriptThreadMessage::FocusDocumentAsPartOfFocusingSteps(
-                    pipeline.id,
-                    pipeline.focus_sequence,
-                    child_browsing_context_id,
-                ),
-            )
-        {
-            send_errors.push((pipeline.id, error));
         }
 
         for (pipeline_id, error) in send_errors {
@@ -5377,12 +5365,6 @@ where
             WebDriverCommandMsg::IsBrowsingContextOpen(browsing_context_id, response_sender) => {
                 let is_open = self.browsing_contexts.contains_key(&browsing_context_id);
                 let _ = response_sender.send(is_open);
-            },
-            WebDriverCommandMsg::FocusBrowsingContext(browsing_context_id) => {
-                self.handle_focus_remote_browsing_context(
-                    browsing_context_id,
-                    RemoteFocusOperation::Viewport,
-                );
             },
             // TODO: This should use the ScriptThreadMessage::EvaluateJavaScript command
             WebDriverCommandMsg::ScriptCommand(browsing_context_id, cmd) => {

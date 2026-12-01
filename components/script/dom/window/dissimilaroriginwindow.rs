@@ -24,8 +24,10 @@ use crate::dom::bindings::error::{Error, ErrorResult};
 use crate::dom::bindings::root::{Dom, DomRoot, MutNullableDom};
 use crate::dom::bindings::str::USVString;
 use crate::dom::bindings::structuredclone;
+use crate::dom::document::focus::FocusableArea;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::location::Location;
+use crate::dom::node::focus::FocusTrigger;
 use crate::dom::windowproxy::WindowProxy;
 
 /// Represents a dissimilar-origin `Window` that exists in another script thread.
@@ -222,8 +224,20 @@ impl DissimilarOriginWindowMethods<crate::DomTypeHolder> for DissimilarOriginWin
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-window-focus>
-    fn Focus(&self) {
+    fn Focus(&self, cx: &mut JSContext) {
         let browsing_context_id = self.window_proxy.browsing_context_id();
+        if let Some(parent) = self.window_proxy.parent().and_then(WindowProxy::document) &&
+            parent.is_fully_active()
+        {
+            let iframe = parent.iframes().element(browsing_context_id);
+            if let Some(iframe) = iframe {
+                rooted!(&in(cx) let target = FocusableArea::iframe(&iframe, cx.no_gc()));
+                parent
+                    .focus_handler()
+                    .focus(cx, &target, FocusTrigger::Script);
+                return;
+            }
+        }
         debug!("Initiating a focus operation for {browsing_context_id:?}");
         let _ = self.globalscope.script_to_constellation_chan().send(
             ScriptToConstellationMessage::FocusRemoteBrowsingContext(

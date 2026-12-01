@@ -1056,6 +1056,9 @@ impl ScriptThread {
         // Do not handle events if the BC has been, or is being, discarded
         if document.window().Closed() {
             warn!("Input event sent to a pipeline with a closed window {pipeline_id}.");
+            document
+                .event_handler()
+                .discard_pending_input_events(cx.no_gc());
             return;
         }
         if !document.event_handler().has_pending_input_events() {
@@ -2713,6 +2716,20 @@ impl ScriptThread {
             WebDriverScriptCommand::GetParentFrameId(reply) => {
                 webdriver_handlers::handle_get_parent_frame_id(&documents, pipeline_id, reply)
             },
+            WebDriverScriptCommand::FocusFrameForKeyboard(reply) => {
+                let document = documents.find_document(pipeline_id);
+                drop(documents);
+                let result = document
+                    .filter(|document| document.is_fully_active())
+                    .ok_or(webdriver::error::ErrorStatus::NoSuchWindow)
+                    .map(|document| {
+                        let handler = document.focus_handler();
+                        if !handler.has_focus() {
+                            handler.focus(cx, &FocusableArea::Viewport, FocusTrigger::Script);
+                        }
+                    });
+                let _ = reply.send(result);
+            },
             WebDriverScriptCommand::GetFrameContentOrigin(child, reply) => {
                 webdriver_handlers::handle_get_frame_content_origin(
                     cx,
@@ -2977,6 +2994,11 @@ impl ScriptThread {
 
         let document = self.documents.borrow().find_document(id);
         if let Some(document) = document {
+            if activity != DocumentActivity::FullyActive {
+                document
+                    .event_handler()
+                    .discard_pending_input_events(cx.no_gc());
+            }
             document.set_activity(cx, activity);
             return;
         }
@@ -3328,6 +3350,9 @@ impl ScriptThread {
         // to prevent any further incoming networking messages from being handled.
         let document = self.documents.borrow_mut().remove(pipeline_id);
         if let Some(document) = document {
+            document
+                .event_handler()
+                .discard_pending_input_events(cx.no_gc());
             // We should never have a pipeline that's still an incomplete load, but also has a Document.
             debug_assert!(
                 !self
@@ -3996,8 +4021,9 @@ impl ScriptThread {
         pipeline_id: PipelineId,
         event: ConstellationInputEvent,
     ) {
-        let Some(document) = self.documents.borrow().find_document(pipeline_id) else {
-            warn!("Input event sent to closed pipeline {pipeline_id}.");
+        let document = self.documents.borrow().find_document(pipeline_id);
+        let Some(document) = document.filter(|document| document.is_fully_active()) else {
+            debug!("Input event sent to inactive or closed pipeline {pipeline_id}.");
             let _ = self
                 .senders
                 .pipeline_to_embedder_sender

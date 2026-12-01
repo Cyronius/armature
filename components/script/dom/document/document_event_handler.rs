@@ -11,8 +11,9 @@ use std::time::{Duration, Instant};
 use embedder_traits::{
     Cursor, EmbedderMsg, ImeEvent, InputEvent, InputEventId, InputEventOutcome, InputEventResult,
     KeyboardEvent as EmbedderKeyboardEvent, MouseButton, MouseButtonAction, MouseButtonEvent,
-    MouseLeftViewportEvent, MouseMoveEvent, TouchEvent as EmbedderTouchEvent, TouchEventType,
-    TouchId, TouchPointerType, UntrustedNodeAddress, WheelEvent as EmbedderWheelEvent,
+    MouseLeftViewportEvent, MouseMoveEvent, ScriptToEmbedderChan, TouchEvent as EmbedderTouchEvent,
+    TouchEventType, TouchId, TouchPointerType, UntrustedNodeAddress,
+    WheelEvent as EmbedderWheelEvent,
 };
 #[cfg(feature = "gamepad")]
 use embedder_traits::{
@@ -40,6 +41,7 @@ use script_bindings::num::Finite;
 use script_bindings::root::{Dom, DomRoot, DomSlice};
 use script_bindings::str::DOMString;
 use script_traits::{ConstellationInputEvent, MouseButtons};
+use servo_base::id::WebViewId;
 use servo_config::pref;
 use servo_constellation_traits::{
     KeyboardScroll, LoadData, NavigationHistoryBehavior, ScriptToConstellationMessage,
@@ -188,6 +190,21 @@ impl MouseClickTracker {
         for state in self.state.values_mut() {
             state.reset_click_count();
         }
+    }
+}
+
+struct InputEventAcknowledgement {
+    sender: ScriptToEmbedderChan,
+    webview_id: WebViewId,
+    outcomes: Vec<InputEventOutcome>,
+}
+
+impl Drop for InputEventAcknowledgement {
+    fn drop(&mut self) {
+        let _ = self.sender.send(EmbedderMsg::InputEventsHandled(
+            self.webview_id,
+            mem::take(&mut self.outcomes),
+        ));
     }
 }
 
@@ -356,6 +373,38 @@ impl DocumentEventHandler {
         !self.pending_input_events.borrow().is_empty()
     }
 
+    /// A document leaving the rendering loop still owes the embedder a result
+    /// for each queued input event, including events coalesced with later ones.
+    pub(crate) fn discard_pending_input_events(&self, no_gc: &NoGC) {
+        if !self.has_pending_input_events() {
+            return;
+        }
+        *self.mouse_move_event_index.safe_borrow_mut(no_gc) = None;
+        *self.wheel_event_index.safe_borrow_mut(no_gc) = None;
+        let pending = mem::take(&mut *self.pending_input_events.safe_borrow_mut(no_gc));
+        let mouse_moves =
+            mem::take(&mut *self.coalesced_mouse_move_event_ids.safe_borrow_mut(no_gc));
+        let wheel_events = mem::take(&mut *self.coalesced_wheel_event_ids.safe_borrow_mut(no_gc));
+        let outcomes = pending
+            .into_iter()
+            .map(|event| event.event.id)
+            .chain(mouse_moves)
+            .chain(wheel_events)
+            .map(|id| InputEventOutcome {
+                id,
+                result: InputEventResult::DispatchFailed,
+            })
+            .collect();
+        let _ = self
+            .window
+            .as_global_scope()
+            .script_to_embedder_chan()
+            .send(EmbedderMsg::InputEventsHandled(
+                self.window.webview_id(),
+                outcomes,
+            ));
+    }
+
     pub(crate) fn alternate_action_keyboard_modifier_active(&self) -> bool {
         #[cfg(target_os = "macos")]
         {
@@ -469,16 +518,19 @@ impl DocumentEventHandler {
         &self,
         input_event_outcomes: Vec<InputEventOutcome>,
     ) {
-        // Wait for pending DOM event processing. The event may have detached its
-        // document, so delivery of the acknowledgement must survive that pipeline.
+        // Wait for pending DOM event processing. Dropping the queued task must
+        // also deliver the results if the input closed the entire script loop.
         let global = self.window.as_global_scope();
-        let sender = global.script_to_embedder_chan().clone();
-        let webview_id = self.window.webview_id();
+        let acknowledgement = InputEventAcknowledgement {
+            sender: global.script_to_embedder_chan().clone(),
+            webview_id: self.window.webview_id(),
+            outcomes: input_event_outcomes,
+        };
         global
             .task_manager()
             .dom_manipulation_task_source()
             .queue_for_event_loop(task!(notify_webdriver_input_event_completed: move || {
-                let _ = sender.send(EmbedderMsg::InputEventsHandled(webview_id, input_event_outcomes));
+                drop(acknowledgement);
             }));
     }
 

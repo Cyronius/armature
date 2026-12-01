@@ -270,14 +270,14 @@ impl ConstellationWebView {
                 .point_in_viewport;
         }
 
-        let _ = pipeline
+        pipeline
             .event_loop
             .send(ScriptThreadMessage::SendInputEvent(
                 self.webview_id,
                 pipeline.id,
                 event,
-            ));
-        true
+            ))
+            .is_ok()
     }
 
     pub(crate) fn close_browsing_context(&mut self, browsing_context_id: BrowsingContextId) {

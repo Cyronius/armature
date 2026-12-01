@@ -51,8 +51,9 @@ pub(crate) struct WebDriverSession {
     webview_id: Option<WebViewId>,
 
     /// <https://www.w3.org/TR/webdriver2/#dfn-current-browsing-context>
-    /// The id of the current browsing context
-    browsing_context_id: Option<BrowsingContextId>,
+    /// The selected browsing context and its ancestors, from the top-level context to the
+    /// current context. Keep the parent IDs available even if the selected frame is removed.
+    browsing_context_path: Vec<BrowsingContextId>,
 
     timeouts: TimeoutsConfiguration,
 
@@ -75,7 +76,7 @@ impl WebDriverSession {
         WebDriverSession {
             id: Uuid::new_v4(),
             webview_id: None,
-            browsing_context_id: None,
+            browsing_context_path: Vec::new(),
             timeouts: TimeoutsConfiguration::default(),
             page_loading_strategy: PageLoadStrategy::Normal,
             strict_file_interactability: false,
@@ -90,7 +91,20 @@ impl WebDriverSession {
     }
 
     pub(crate) fn set_browsing_context_id(&mut self, browsing_context_id: BrowsingContextId) {
-        self.browsing_context_id = Some(browsing_context_id);
+        self.browsing_context_path.clear();
+        self.browsing_context_path.push(browsing_context_id);
+    }
+
+    pub(crate) fn enter_child_browsing_context(&mut self, child: BrowsingContextId) {
+        self.browsing_context_path.push(child);
+    }
+
+    pub(crate) fn parent_browsing_context_id(&self) -> Option<BrowsingContextId> {
+        self.browsing_context_path.iter().rev().nth(1).copied()
+    }
+
+    pub(crate) fn leave_child_browsing_context(&mut self) {
+        self.browsing_context_path.pop();
     }
 
     pub(crate) fn current_webview_id(&self) -> Option<WebViewId> {
@@ -98,7 +112,7 @@ impl WebDriverSession {
     }
 
     pub(crate) fn current_browsing_context_id(&self) -> Option<BrowsingContextId> {
-        self.browsing_context_id
+        self.browsing_context_path.last().copied()
     }
 
     pub(crate) fn session_timeouts(&self) -> &TimeoutsConfiguration {

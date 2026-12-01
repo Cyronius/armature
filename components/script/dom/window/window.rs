@@ -1483,7 +1483,7 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
         //
         // Note: This is equivalent to there being an active `Document`.
         let document = self.Document();
-        if !document.is_active() {
+        if !document.is_fully_active() {
             return;
         }
 
@@ -1491,9 +1491,12 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
         // TODO: Implement this.
 
         // Step 4. Run the focusing steps with current.
-        document
-            .focus_handler()
-            .focus(cx, &FocusableArea::Viewport, FocusTrigger::Script);
+        let handler = document.focus_handler();
+        rooted!(&in(cx) let target = match &*handler.focused_area() {
+            area @ FocusableArea::Node { .. } => area.clone(),
+            _ => FocusableArea::Viewport,
+        });
+        handler.focus(cx, &target, FocusTrigger::Script);
 
         // Step 5. If current is a top-level traversable, user agents are encouraged to trigger some
         // sort of notification to indicate to the user that the page is attempting to gain focus.
