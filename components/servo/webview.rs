@@ -45,7 +45,7 @@ use crate::servo::PendingHandledInputEvent;
 use crate::webview_delegate::{CreateNewWebViewRequest, DefaultWebViewDelegate, WebViewDelegate};
 use crate::{
     ColorPicker, ContextMenu, EmbedderControl, InputMethodControl, SelectElement, Servo,
-    UserContentManager, WebRenderDebugOption,
+    UserContentManager, WebAuthnPrompt, WebRenderDebugOption,
 };
 
 pub(crate) const MINIMUM_WEBVIEW_SIZE: Size2D<i32, DevicePixel> = Size2D::new(1, 1);
@@ -885,6 +885,14 @@ impl WebView {
             },
             EmbedderControlRequest::FilePicker { .. } => {
                 unreachable!("This message should be routed through the FileManagerThread")
+            },
+            EmbedderControlRequest::WebAuthn(request) => {
+                EmbedderControl::WebAuthn(WebAuthnPrompt {
+                    id: control_id,
+                    request,
+                    constellation_proxy,
+                    response_sent: false,
+                })
             },
         };
 

@@ -13,6 +13,7 @@ pub mod geolocation;
 pub mod input_events;
 pub mod resources;
 pub mod user_contents;
+mod webauthn;
 pub mod webdriver;
 
 use std::collections::HashMap;
@@ -54,6 +55,7 @@ pub use crate::embedder_controls::*;
 pub use crate::geolocation::*;
 pub use crate::input_events::*;
 use crate::user_contents::UserContentManagerId;
+pub use crate::webauthn::{WebAuthnError, WebAuthnOperation, WebAuthnRequest, WebAuthnResponse};
 pub use crate::webdriver::*;
 
 /// A point in a `WebView`, either expressed in device pixels or page pixels.

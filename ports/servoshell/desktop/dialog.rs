@@ -17,11 +17,12 @@ use servo::{
     AlertDialog, AuthenticationRequest, BluetoothDeviceSelectionRequest, ColorPicker,
     ConfirmDialog, ContextMenu, ContextMenuItem, DeviceIndependentPixel, EmbedderControlId,
     FilePicker, PermissionRequest, PromptDialog, RgbColor, SelectElement, SelectElementOption,
-    SelectElementOptionOrOptgroup, SimpleDialog,
+    SelectElementOptionOrOptgroup, SimpleDialog, WebAuthnPrompt,
 };
 use winit::window::Window as WinitWindow;
 
 use crate::desktop::event_loop::RepaintEventLoopWaker;
+use crate::desktop::passkey_dialog::PasskeyDialog;
 
 /// The minimum width of many UI elements including dialog boxes and menus,
 /// for the sake of consistency.
@@ -36,6 +37,7 @@ pub enum Dialog {
     Alert(Option<AlertDialog>),
     Confirm(Option<ConfirmDialog>),
     Prompt(Option<PromptDialog>),
+    Passkeys(Box<PasskeyDialog>),
     Authentication {
         username: String,
         password: String,
@@ -65,6 +67,10 @@ pub enum Dialog {
 }
 
 impl Dialog {
+    pub(super) fn new_passkey_dialog(prompt: WebAuthnPrompt) -> Self {
+        Self::Passkeys(Box::new(PasskeyDialog::new(prompt)))
+    }
+
     pub fn new_file_dialog(
         file_picker: FilePicker,
         window: &WinitWindow,
@@ -183,6 +189,7 @@ impl Dialog {
         }
 
         match self {
+            Dialog::Passkeys(dialog) => dialog.update(ctx),
             Dialog::File {
                 future,
                 waker,
@@ -757,6 +764,7 @@ impl Dialog {
 
     pub(crate) fn embedder_control_id(&self) -> Option<EmbedderControlId> {
         match self {
+            Dialog::Passkeys(dialog) => dialog.id(),
             Dialog::SelectElement { maybe_prompt, .. } => {
                 maybe_prompt.as_ref().map(|element| element.id())
             },

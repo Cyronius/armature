@@ -3,9 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 use dom_struct::dom_struct;
 use js::context::JSContext;
+use js::jsval::UndefinedValue;
 use js::realm::CurrentRealm;
+use script_bindings::codegen::GenericBindings::AbortSignalBinding::AbortSignalMethods;
 use script_bindings::codegen::GenericBindings::CredentialsContainerBinding::{
-    CredentialCreationOptions, CredentialRequestOptions,
+    CredentialCreationOptions, CredentialMediationRequirement, CredentialRequestOptions,
 };
 use script_bindings::codegen::GenericBindings::WindowBinding::WindowMethods;
 use script_bindings::error::{Error, Fallible};
@@ -15,6 +17,7 @@ use crate::dom::bindings::codegen::Bindings::CredentialsContainerBinding::Creden
 use crate::dom::bindings::codegen::DomTypeHolder::DomTypeHolder;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::credentialmanagement::credential::Credential;
+use crate::dom::credentialmanagement::webauthn;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::promise::{Promise, RootedPromise};
 
@@ -54,8 +57,32 @@ impl CredentialsContainer {
             return Ok(promise);
         }
         // Step 5. If options.signal is aborted, then return a promise rejected with options.signal’s abort reason.
-        if options.signal.as_ref().is_some_and(|s| s.aborted()) {
-            promise.reject_error(cx, Error::Abort(None));
+        if let Some(signal) = options.signal.as_ref().filter(|signal| signal.aborted()) {
+            rooted!(&in(cx) let mut reason = UndefinedValue());
+            signal.Reason(reason.handle_mut());
+            promise.reject(cx, reason.handle());
+            return Ok(promise);
+        }
+        if let Some(public_key) = &options.publicKey {
+            if matches!(
+                options.mediation,
+                CredentialMediationRequirement::Silent |
+                    CredentialMediationRequirement::Conditional
+            ) {
+                promise.resolve_native(cx, &Option::<DomRoot<Credential>>::None);
+            } else {
+                match webauthn::get(&document, public_key) {
+                    Ok((request, client_data_json)) => document.embedder_controls().show_webauthn(
+                        cx,
+                        &promise,
+                        request,
+                        client_data_json,
+                        false,
+                        options.signal.as_deref(),
+                    ),
+                    Err(error) => promise.reject_error(cx, error),
+                }
+            }
             return Ok(promise);
         }
         promise.reject_error(cx, Error::NotSupported(None));
@@ -87,7 +114,7 @@ impl CredentialsContainer {
     fn create_credential(
         &self,
         cx: &mut CurrentRealm,
-        _options: &CredentialCreationOptions<DomTypeHolder>,
+        options: &CredentialCreationOptions<DomTypeHolder>,
     ) -> Fallible<RootedPromise> {
         // Step 1. Let settings be the current settings object.
         let global = GlobalScope::from_current_realm(cx);
@@ -101,6 +128,35 @@ impl CredentialsContainer {
         // Step 5. If document is not fully active, then return a promise rejected with an "InvalidStateError" DOMException.
         if !document.is_fully_active() {
             promise.reject_error(cx, Error::InvalidState(None));
+            return Ok(promise);
+        }
+        if let Some(signal) = options.signal.as_ref().filter(|signal| signal.aborted()) {
+            rooted!(&in(cx) let mut reason = UndefinedValue());
+            signal.Reason(reason.handle_mut());
+            promise.reject(cx, reason.handle());
+            return Ok(promise);
+        }
+        if let Some(public_key) = &options.publicKey {
+            if options.mediation == CredentialMediationRequirement::Conditional {
+                promise.reject_error(
+                    cx,
+                    Error::NotAllowed(Some("Conditional passkey creation is unavailable.".into())),
+                );
+            } else {
+                match webauthn::create(&document, public_key) {
+                    Ok((request, client_data_json, cred_props)) => {
+                        document.embedder_controls().show_webauthn(
+                            cx,
+                            &promise,
+                            request,
+                            client_data_json,
+                            cred_props,
+                            options.signal.as_deref(),
+                        )
+                    },
+                    Err(error) => promise.reject_error(cx, error),
+                }
+            }
             return Ok(promise);
         }
         promise.reject_error(cx, Error::NotSupported(None));

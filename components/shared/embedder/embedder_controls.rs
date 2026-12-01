@@ -16,7 +16,7 @@ use servo_url::ImmutableOrigin;
 use url::Url;
 use uuid::Uuid;
 
-use crate::{InputMethodType, RgbColor};
+use crate::{InputMethodType, RgbColor, WebAuthnError, WebAuthnRequest, WebAuthnResponse};
 
 /// The id of a user interface control that the engine requests that the
 /// embedder show.
@@ -44,6 +44,8 @@ pub enum EmbedderControlRequest {
     InputMethod(InputMethodRequest),
     /// Indicates that the the user has triggered the display of a context menu.
     ContextMenu(ContextMenuRequest),
+    /// A Web Authentication operation that requires trusted browser UI.
+    WebAuthn(WebAuthnRequest),
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -175,6 +177,7 @@ pub enum EmbedderControlResponse {
     ColorPicker(Option<RgbColor>),
     FilePicker(Option<Vec<SelectedFile>>),
     ContextMenu(Option<ContextMenuAction>),
+    WebAuthn(Result<WebAuthnResponse, WebAuthnError>),
 }
 
 /// Response to file selection request

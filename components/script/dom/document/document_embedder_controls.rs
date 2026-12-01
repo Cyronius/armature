@@ -5,14 +5,17 @@
 #![cfg_attr(crown, allow(crown::jscontext_first_arg))]
 
 use std::cell::Cell;
+use std::time::Duration;
 
 use embedder_traits::{
     ClipboardAction, ContextMenuAction, ContextMenuElementInformation,
     ContextMenuElementInformationFlags, ContextMenuItem, ContextMenuRequest, EmbedderControlId,
-    EmbedderControlRequest, EmbedderControlResponse, EmbedderMsg,
+    EmbedderControlRequest, EmbedderControlResponse, EmbedderMsg, WebAuthnError, WebAuthnRequest,
+    WebAuthnResponse,
 };
 use euclid::{Point2D, Rect, Size2D};
 use js::context::JSContext;
+use js::rust::HandleValue;
 use net_traits::CoreResourceMsg;
 use net_traits::filemanager_thread::FileManagerThreadMsg;
 use rustc_hash::FxHashMap;
@@ -28,16 +31,20 @@ use servo_base::generic_channel::GenericSend;
 use servo_url::ServoUrl;
 use webrender_api::units::{DeviceIntRect, DevicePoint};
 
+use crate::dom::abort::abortsignal::{AbortAlgorithm, AbortSignal};
 use crate::dom::activation::Activatable;
 use crate::dom::bindings::trace::NoTrace;
+use crate::dom::credentialmanagement::webauthn;
 use crate::dom::inputevent::HitTestResult;
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::links::htmlhyperlinkelementutils::HyperlinkElementTraits;
 use crate::dom::node::{Node, NodeTraits};
+use crate::dom::promise::{RootedPromise, TracedPromise};
 use crate::dom::types::{
     Element, HTMLAnchorElement, HTMLElement, HTMLImageElement, HTMLInputElement, HTMLSelectElement,
     Window,
 };
+use crate::event_loop::timers::{OneshotTimerCallback, OneshotTimerHandle};
 use crate::messaging::MainThreadScriptMsg;
 
 #[derive(JSTraceable, MallocSizeOf)]
@@ -66,6 +73,21 @@ impl js::gc::Rootable for ControlElement {}
 
 #[derive(JSTraceable, MallocSizeOf)]
 #[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
+struct PendingWebAuthn {
+    #[no_trace]
+    #[ignore_malloc_size_of = "A control identifier"]
+    id: EmbedderControlId,
+    timer: Option<OneshotTimerHandle>,
+    promise: TracedPromise,
+    signal: Option<Dom<AbortSignal>>,
+    client_data_json: Vec<u8>,
+    cred_props: bool,
+}
+
+impl js::gc::Rootable for PendingWebAuthn {}
+
+#[derive(JSTraceable, MallocSizeOf)]
+#[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
 pub(crate) struct DocumentEmbedderControls {
     /// The [`Window`] element for this [`DocumentUserInterfaceElements`].
     window: Dom<Window>,
@@ -75,6 +97,10 @@ pub(crate) struct DocumentEmbedderControls {
     user_interface_element_index: Cell<Epoch>,
     /// A map of visible user interface elements.
     visible_elements: DomRefCell<FxHashMap<NoTrace<Epoch>, ControlElement>>,
+    pending_webauthn: DomRefCell<Option<PendingWebAuthn>>,
+    #[no_trace]
+    #[ignore_malloc_size_of = "A control identifier"]
+    passkey_settings: Cell<Option<EmbedderControlId>>,
 }
 
 impl DocumentEmbedderControls {
@@ -83,6 +109,8 @@ impl DocumentEmbedderControls {
             window: Dom::from_ref(window),
             user_interface_element_index: Default::default(),
             visible_elements: Default::default(),
+            pending_webauthn: Default::default(),
+            passkey_settings: Cell::new(None),
         }
     }
 
@@ -95,6 +123,131 @@ impl DocumentEmbedderControls {
             webview_id: self.window.webview_id(),
             pipeline_id: self.window.pipeline_id(),
             index,
+        }
+    }
+
+    pub(crate) fn show_webauthn(
+        &self,
+        cx: &mut JSContext,
+        promise: &RootedPromise,
+        request: WebAuthnRequest,
+        client_data_json: Vec<u8>,
+        cred_props: bool,
+        signal: Option<&AbortSignal>,
+    ) {
+        self.cancel_pending_webauthn(cx);
+        let id = self.next_control_id();
+        if let Some(signal) = signal {
+            signal.add(&AbortAlgorithm::WebAuthn {
+                document: Dom::from_ref(&*self.window.Document()),
+                id,
+            });
+        }
+        let timer = match &request {
+            WebAuthnRequest::Credential { timeout_ms, .. } => {
+                Some(self.window.as_global_scope().schedule_callback(
+                    OneshotTimerCallback::WebAuthnTimeout(id),
+                    Duration::from_millis(u64::from(*timeout_ms)),
+                ))
+            },
+            WebAuthnRequest::Setup => None,
+        };
+        self.pending_webauthn.borrow_mut().replace(PendingWebAuthn {
+            id,
+            timer,
+            promise: promise.to_traced(),
+            signal: signal.map(Dom::from_ref),
+            client_data_json,
+            cred_props,
+        });
+        self.send_embedder_control_request(
+            EmbedderControlRequest::WebAuthn(request),
+            id,
+            DeviceIntRect::zero(),
+        );
+    }
+
+    pub(crate) fn show_passkey_settings(&self) {
+        if self.passkey_settings.get().is_some() {
+            return;
+        }
+        let id = self.next_control_id();
+        self.passkey_settings.set(Some(id));
+        self.send_embedder_control_request(
+            EmbedderControlRequest::WebAuthn(WebAuthnRequest::Setup),
+            id,
+            DeviceIntRect::zero(),
+        );
+    }
+
+    pub(crate) fn abort_webauthn(
+        &self,
+        cx: &mut JSContext,
+        id: EmbedderControlId,
+        reason: HandleValue,
+    ) {
+        self.finish_webauthn(cx, id, Err(WebAuthnError::NotAllowed), Some(reason));
+    }
+
+    pub(crate) fn cancel_pending_webauthn(&self, cx: &mut JSContext) {
+        if let Some(id) = self.passkey_settings.take() {
+            self.window
+                .send_to_embedder(EmbedderMsg::HideEmbedderControl(id));
+        }
+        let id = self
+            .pending_webauthn
+            .borrow()
+            .as_ref()
+            .map(|pending| pending.id);
+        if let Some(id) = id {
+            self.finish_webauthn(cx, id, Err(WebAuthnError::NotAllowed), None);
+        }
+    }
+
+    pub(crate) fn timeout_webauthn(&self, cx: &mut JSContext, id: EmbedderControlId) {
+        self.finish_webauthn(cx, id, Err(WebAuthnError::NotAllowed), None);
+    }
+
+    fn finish_webauthn(
+        &self,
+        cx: &mut JSContext,
+        id: EmbedderControlId,
+        result: Result<WebAuthnResponse, WebAuthnError>,
+        abort_reason: Option<HandleValue>,
+    ) {
+        if !self
+            .pending_webauthn
+            .borrow()
+            .as_ref()
+            .is_some_and(|pending| pending.id == id)
+        {
+            return;
+        }
+        rooted!(&in(cx) let pending = self.pending_webauthn.borrow_mut().take());
+        let pending = (&*pending)
+            .as_ref()
+            .expect("matched pending WebAuthn operation");
+        if let Some(timer) = pending.timer {
+            self.window.as_global_scope().unschedule_callback(timer);
+        }
+        self.window
+            .send_to_embedder(EmbedderMsg::HideEmbedderControl(id));
+        let promise = pending.promise.root(cx);
+        if let Some(reason) = abort_reason {
+            // An abort signal clears its algorithms once it finishes invoking them.
+            promise.reject(cx, reason);
+        } else {
+            if let Some(signal) = &pending.signal {
+                signal.remove_webauthn_algorithm(id);
+            }
+            webauthn::complete(
+                cx,
+                &self.window.Document(),
+                &promise,
+                &pending.client_data_json,
+                pending.cred_props,
+                result,
+            );
         }
     }
 
@@ -144,7 +297,8 @@ impl DocumentEmbedderControls {
             EmbedderControlRequest::SelectElement(..) |
             EmbedderControlRequest::ColorPicker(..) |
             EmbedderControlRequest::InputMethod(..) |
-            EmbedderControlRequest::ContextMenu(..) => self
+            EmbedderControlRequest::ContextMenu(..) |
+            EmbedderControlRequest::WebAuthn(..) => self
                 .window
                 .send_to_embedder(EmbedderMsg::ShowEmbedderControl(id, rect, request)),
             EmbedderControlRequest::FilePicker(file_picker_request) => {
@@ -202,6 +356,17 @@ impl DocumentEmbedderControls {
     ) {
         assert_eq!(self.window.pipeline_id(), id.pipeline_id);
         assert_eq!(self.window.webview_id(), id.webview_id);
+
+        if let EmbedderControlResponse::WebAuthn(result) = response {
+            if self.passkey_settings.get() == Some(id) {
+                self.passkey_settings.set(None);
+            } else if self.window.Document().is_fully_active() {
+                self.finish_webauthn(cx, id, result, None);
+            } else {
+                self.timeout_webauthn(cx, id);
+            }
+            return;
+        }
 
         rooted!(&in(cx) let visible_element = self.visible_elements.borrow_mut().remove(&id.index.into()));
 

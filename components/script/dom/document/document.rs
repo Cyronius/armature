@@ -1260,6 +1260,7 @@ impl Document {
             ClientContextId::build(pipeline_id.namespace_id.0, pipeline_id.index.0.get());
 
         if activity != DocumentActivity::FullyActive {
+            self.embedder_controls.cancel_pending_webauthn(cx);
             if !self.window_detached() {
                 self.window().suspend(cx);
             }

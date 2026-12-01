@@ -12,6 +12,7 @@ Func="ServoInternals::is_servo_internal"]
 interface ServoInternals {
     Promise<object> reportMemory();
     undefined garbageCollectAllContexts();
+    [Throws] undefined openPasskeySettings();
 
     sequence<USVString> preferenceList();
     [Throws] USVString preferenceType(USVString name);

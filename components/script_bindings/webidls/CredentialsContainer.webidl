@@ -27,6 +27,7 @@ dictionary CredentialRequestOptions {
    // FIXME: This should be part of a partial dictionary, but that is not implemented yet
    // From PasswordCredential.webidl
    boolean password = false;
+   PublicKeyCredentialRequestOptions publicKey;
 };
 
 // https://www.w3.org/TR/credential-management-1/#dictdef-credentialcreationoptions
@@ -36,6 +37,7 @@ dictionary CredentialCreationOptions {
   // FIXME: This should be part of a partial dictionary, but that is not implemented yet
   // From PasswordCredential.webidl
   PasswordCredentialInit password;
+  PublicKeyCredentialCreationOptions publicKey;
 };
 
 // https://www.w3.org/TR/credential-management-1/#dictdef-credentialdata

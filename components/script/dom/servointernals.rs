@@ -11,6 +11,7 @@ use js::jsval::UndefinedValue;
 use js::realm::CurrentRealm;
 use js::rust::HandleObject;
 use profile_traits::mem::MemoryReportResult;
+use script_bindings::codegen::GenericBindings::WindowBinding::WindowMethods;
 use script_bindings::error::{Error, Fallible};
 use script_bindings::interfaces::ServoInternalsHelpers;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
@@ -63,6 +64,24 @@ impl ServoInternals {
 }
 
 impl ServoInternalsMethods<crate::DomTypeHolder> for ServoInternals {
+    /// <https://servo.org/internal-no-spec>
+    fn OpenPasskeySettings(&self) -> Fallible<()> {
+        let global = self.global();
+        let window = global.as_window();
+        let document = window.Document();
+        if global.get_url().as_str() != "servo:preferences" ||
+            !window.is_top_level() ||
+            !document.is_fully_active() ||
+            !window.has_transient_activation()
+        {
+            return Err(Error::NotAllowed(Some(
+                "Passkey setup must be opened from browser preferences.".into(),
+            )));
+        }
+        document.embedder_controls().show_passkey_settings();
+        Ok(())
+    }
+
     /// <https://servo.org/internal-no-spec>
     fn ReportMemory(&self, cx: &mut CurrentRealm) -> RootedPromise {
         let promise = Promise::new_in_realm(cx);

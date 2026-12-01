@@ -12,7 +12,8 @@ use embedder_traits::{
     FilterPattern, InputEventId, InputEventResult, InputMethodType, LoadStatus, MediaSessionEvent,
     NewWebViewDetails, Notification, PermissionFeature, PromptResponse, RgbColor, ScreenGeometry,
     SelectElementOptionOrOptgroup, SelectElementRequest, SimpleDialogRequest, TraversalId,
-    WebResourceRequest, WebResourceResponse, WebResourceResponseMsg,
+    WebAuthnError, WebAuthnRequest, WebAuthnResponse, WebResourceRequest, WebResourceResponse,
+    WebResourceResponseMsg,
 };
 use paint_api::rendering_context::RenderingContext;
 use servo_base::generic_channel::{GenericCallback, GenericSender, SendError};
@@ -362,6 +363,8 @@ pub enum EmbedderControl {
     /// The menu that is actually shown the user may be customized, but custom menu entries
     /// must be handled by the embedder.
     ContextMenu(ContextMenu),
+    /// A trusted browser prompt to authorize a passkey operation.
+    WebAuthn(WebAuthnPrompt),
 }
 
 impl EmbedderControl {
@@ -374,6 +377,49 @@ impl EmbedderControl {
             EmbedderControl::InputMethod(input_method) => input_method.id,
             EmbedderControl::SimpleDialog(simple_dialog) => simple_dialog.id(),
             EmbedderControl::ContextMenu(context_menu) => context_menu.id,
+            EmbedderControl::WebAuthn(prompt) => prompt.id,
+        }
+    }
+}
+
+/// A request to use the embedder's Web Authentication authenticator.
+pub struct WebAuthnPrompt {
+    pub(crate) id: EmbedderControlId,
+    pub(crate) request: WebAuthnRequest,
+    pub(crate) constellation_proxy: ConstellationProxy,
+    pub(crate) response_sent: bool,
+}
+
+impl WebAuthnPrompt {
+    /// The identifier used to dismiss this prompt when its document cancels it.
+    pub fn id(&self) -> EmbedderControlId {
+        self.id
+    }
+
+    /// The operation to present in the browser's trusted UI.
+    pub fn request(&self) -> &WebAuthnRequest {
+        &self.request
+    }
+
+    /// Complete the operation once the user authorizes it or declines.
+    pub fn respond(mut self, result: Result<WebAuthnResponse, WebAuthnError>) {
+        self.response_sent = true;
+        self.constellation_proxy
+            .send(EmbedderToConstellationMessage::EmbedderControlResponse(
+                self.id,
+                EmbedderControlResponse::WebAuthn(result),
+            ));
+    }
+}
+
+impl Drop for WebAuthnPrompt {
+    fn drop(&mut self) {
+        if !self.response_sent {
+            self.constellation_proxy
+                .send(EmbedderToConstellationMessage::EmbedderControlResponse(
+                    self.id,
+                    EmbedderControlResponse::WebAuthn(Err(WebAuthnError::NotAllowed)),
+                ));
         }
     }
 }

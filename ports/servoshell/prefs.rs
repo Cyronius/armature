@@ -276,7 +276,11 @@ pub fn default_config_dir() -> Option<PathBuf> {
 /// Get a Servo [`Preferences`] to use when initializing Servo by first reading the user
 /// preferences file and then overriding these preferences with the ones from the `--prefs-file`
 /// command-line argument, if given.
-fn get_preferences(prefs_files: &[PathBuf], config_dir: &Option<PathBuf>) -> Preferences {
+fn get_preferences(
+    prefs_files: &[PathBuf],
+    config_dir: &Option<PathBuf>,
+    enable_credentials: bool,
+) -> Preferences {
     // Do not read any preferences files from the disk when testing as we do not want it
     // to throw off test results.
     if cfg!(test) {
@@ -296,7 +300,10 @@ fn get_preferences(prefs_files: &[PathBuf], config_dir: &Option<PathBuf>) -> Pre
             }
         };
 
-    let mut preferences = Preferences::default();
+    let mut preferences = Preferences {
+        dom_credential_management_enabled: enable_credentials,
+        ..Preferences::default()
+    };
     apply_preferences(&mut preferences, user_prefs_hash);
     for pref_file_path in prefs_files.iter() {
         apply_preferences(&mut preferences, read_prefs_file(pref_file_path))
@@ -803,9 +810,17 @@ fn parse_arguments_helper(args_without_binary: Args) -> ArgumentParsingResult {
         fs::create_dir_all(&path).expect("Error in creating profiler trace path");
     }
 
-    let mut preferences = get_preferences(&cmd_args.prefs_file, &config_dir);
+    let headed_desktop = !cmd_args.headless &&
+        cfg!(not(any(
+            target_os = "android",
+            target_env = "ohos",
+            target_os = "ios"
+        )));
+    let mut preferences = get_preferences(&cmd_args.prefs_file, &config_dir, headed_desktop);
 
     update_preferences_from_command_line_arguments(&mut preferences, &cmd_args);
+    preferences.dom_webauthn_platform_available =
+        headed_desktop && !temporary_storage && config_dir.is_some();
 
     // FIXME: enable JIT compilation on 32-bit Android after the startup crash issue (#31134) is fixed.
     if cfg!(target_os = "android") && cfg!(target_pointer_width = "32") {

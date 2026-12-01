@@ -6,6 +6,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dom_struct::dom_struct;
+use embedder_traits::EmbedderControlId;
 use indexmap::IndexSet;
 use js::context::JSContext;
 use js::jsapi::{ExceptionStackBehavior, Heap};
@@ -28,6 +29,7 @@ use crate::dom::bindings::refcounted::Trusted;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{Dom, DomRoot};
 use crate::dom::bindings::str::DOMString;
+use crate::dom::document::Document;
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::internalclosewatcher::InternalCloseWatcher;
@@ -58,6 +60,13 @@ pub(crate) enum AbortAlgorithm {
     CloseWatcher(#[conditional_malloc_size_of] Rc<InternalCloseWatcher>),
     /// <https://wicg.github.io/observable/>
     Observable(ObservableAbortAlgorithm),
+    /// <https://w3c.github.io/webauthn/#sctn-automation>
+    WebAuthn {
+        document: Dom<Document>,
+        #[no_trace]
+        #[ignore_malloc_size_of = "A control identifier"]
+        id: EmbedderControlId,
+    },
 }
 
 #[derive(Clone, JSTraceable, MallocSizeOf)]
@@ -199,6 +208,12 @@ impl AbortSignal {
         }
     }
 
+    pub(crate) fn remove_webauthn_algorithm(&self, id: EmbedderControlId) {
+        self.abort_algorithms.borrow_mut().retain(|algorithm| {
+            !matches!(algorithm, AbortAlgorithm::WebAuthn { id: pending_id, .. } if *pending_id == id)
+        });
+    }
+
     /// Run a specific abort algorithm.
     pub(crate) fn run_abort_algorithm(
         &self,
@@ -237,6 +252,13 @@ impl AbortSignal {
                 rooted!(&in(cx) let mut reason = UndefinedValue());
                 reason.set(self.abort_reason.get());
                 return algorithm.run(cx, reason.handle());
+            },
+            AbortAlgorithm::WebAuthn { document, id } => {
+                rooted!(&in(cx) let mut reason = UndefinedValue());
+                reason.set(self.abort_reason.get());
+                document
+                    .embedder_controls()
+                    .abort_webauthn(cx, *id, reason.handle());
             },
         }
         Ok(())

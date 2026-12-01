@@ -1474,6 +1474,9 @@ impl PlatformWindow for HeadedWindow {
                 let offset = self.view_offset(webview_id);
                 self.add_dialog(webview_id, Dialog::new_context_menu(prompt, offset));
             },
+            EmbedderControl::WebAuthn(prompt) => {
+                self.add_dialog(webview_id, Dialog::new_passkey_dialog(prompt));
+            },
         }
     }
 
