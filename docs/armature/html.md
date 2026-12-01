@@ -4,6 +4,12 @@ Detail behind the HTML row of the [README](../../README.md) conformance table: w
 
 ## What has been done
 
+- **Focus across documents**: same-thread frames update their ancestors' `activeElement` synchronously.
+  Across threads, each ancestor receives the ID of its immediate focused child. Local updates are applied once,
+  and a focus request in a focus or blur listener takes precedence over the interrupted request. WebDriver
+  can switch back to a live parent after its selected iframe is removed. Selecting a frame leaves DOM focus
+  in place, and keyboard input focuses the selected frame when needed. When a document closes during input,
+  outstanding input events still report their outcomes to the embedder.
 - **HTML reflecting attributes**: about 130 missing IDL attributes (table, table cell, row and column, heading and
   `body` colors, `ol`/`li`/`dl`, `embed`/`object`/`param`/`area`, frames, `marquee`, form controls, `meta.media`,
   `a.download`/`ping`, `enterKeyHint`, `inputMode` and more). The 11 automated `html/dom/reflection-*` files now

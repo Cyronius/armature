@@ -93,6 +93,11 @@ The targeted Windows clipboard run on 24 November passed all 61 tests and 247 su
 In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
 89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)
 
+A targeted headless Windows release run on 30 November scored **98.84%** across the 43 `focus/` tests,
+up from **58.53%** in the pre-change Armature run. The sole failing subtest depends on when a popup
+installs its focus listener. Both subtests passed on two diagnostic reruns that waited for the listener.
+The table above uses the whole-suite run. [Focus measurement notes](docs/armature/measurement-notes.md#focus-rerun-history)
+
 ## Added features
 
 Capabilities Armature has that upstream Servo does not, beyond fixes that raise conformance.

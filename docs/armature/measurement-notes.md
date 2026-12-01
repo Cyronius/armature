@@ -155,6 +155,23 @@ On those IDs the integrated renderer scored 88.482% with the pref off and 89.274
 coming from text reftests. The native SVG renderer is opt-in while the [remaining stages](svg-native.md#plan) are
 in progress.
 
+## Focus rerun history
+
+On 30 November 2026, the existing Windows headless release binary scored **58.53%** across the 43 test IDs
+in `focus/`. The run after the focus-chain changes scored **95.35%**, with 41 IDs fully passing. The run
+after separating WebDriver frame selection from DOM focus scored **97.67%**. The final run scored **98.84%**,
+with 42 IDs fully passing and one of two subtests passing in the remaining ID.
+These runs use the per-ID weighting described in the README. The Firefox and upstream Servo columns reuse
+the historical measurements, and the whole-suite total predates this rerun.
+
+The iframe-switch event test also passed all four subtests on four isolated reruns after the browser
+began reporting outstanding input outcomes when a frame closes during a click.
+
+In `iframe-activeelement-after-focusing-out-iframes.html`, the outer popup sometimes processes the child's
+readiness message before the outer `load` handler registers its focus listener. Diagnostics showed that
+the parent input took focus before that listener was installed. Waiting for both readiness signals made
+both subtests pass on two diagnostic reruns. The conformance score uses the original test fixtures.
+
 ## CSS rerun history
 
 A CSS-only rerun on 12 November 2026 at `cd542dc6879` selected 29,199 tests and scored **71.3%** (20,829.7
