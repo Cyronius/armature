@@ -139,6 +139,8 @@ servo-base = { workspace = true }
 surfman = { workspace = true, features = ["sm-angle-default"] }
 
 [target.'cfg(not(any(target_os = "android", target_env = "ohos")))'.dependencies]
+argon2 = { workspace = true }
+chacha20poly1305 = { workspace = true }
 dirs = { workspace = true }
 egui = { workspace = true }
 egui-winit = { workspace = true, features = ["accesskit", "clipboard", "wayland"] }
@@ -147,14 +149,19 @@ gilrs = { workspace = true }
 glow = { workspace = true }
 headers = { workspace = true }
 itertools = { workspace = true }
+p256 = { workspace = true, features = ["getrandom"] }
+rand = { workspace = true }
 rfd = { workspace = true }
 serde = { workspace = true, features = ["derive", "rc"] }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 tempfile = { workspace = true }
 # For optional feature servo-allocator/use-jemalloc and servo-allocator/allocation-tracking
 servo-allocator = { workspace = true }
 surfman = { workspace = true, features = ["sm-x11"] }
 winit = { workspace = true }
+zeroize = { workspace = true }
+zxcvbn = { version = "3.1.2", default-features = false }
 
 [target.'cfg(any(all(target_os = "linux", not(target_env = "ohos")), target_os = "macos"))'.dependencies]
 signal-hook-registry = { workspace = true }

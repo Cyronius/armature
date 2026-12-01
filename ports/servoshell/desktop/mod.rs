@@ -17,6 +17,8 @@ mod gui;
 pub(crate) mod headed_window;
 mod headless_window;
 mod keyutils;
+mod passkey_dialog;
+mod passkeys;
 mod protocols;
 pub(crate) mod session;
 mod tracing;

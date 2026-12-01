@@ -952,7 +952,9 @@ impl WebViewDelegate for RunningAppState {
     }
 
     fn show_embedder_control(&self, webview: WebView, embedder_control: EmbedderControl) {
-        if self.servoshell_preferences.webdriver_port.get().is_some() {
+        if self.servoshell_preferences.webdriver_port.get().is_some() &&
+            !matches!(&embedder_control, EmbedderControl::WebAuthn(..))
+        {
             if matches!(&embedder_control, EmbedderControl::SimpleDialog(..)) {
                 self.interrupt_webdriver_script_evaluation();
 
@@ -980,7 +982,6 @@ impl WebViewDelegate for RunningAppState {
         if self.servoshell_preferences.webdriver_port.get().is_some() {
             self.webdriver_embedder_controls
                 .hide_embedder_control(webview.id(), embedder_control_id);
-            return;
         }
 
         self.window_for_webview(&webview)

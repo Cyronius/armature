@@ -97,6 +97,21 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
 
 Capabilities Armature has that upstream Servo does not, beyond fixes that raise conformance.
 
+### WebAuthn passkeys
+
+Desktop Armature can create and use profile-local passkeys on secure websites. The browser dialog
+offers to set up the encrypted passkey vault on first use. You can also open **Passkeys** under
+**Security** in browser preferences. Unlock the vault with its passphrase and confirm each
+registration or sign-in in the browser dialog.
+
+Setup estimates how hard your passphrase is to guess and updates the strength meter as you type.
+The meter progresses from red (Weak) to orange (Fair), yellow (Strong), and green (Very strong).
+Setup accepts a score of 2 out of 4 (Fair) or higher and recommends 3 or 4. You can use any
+combination of characters.
+
+The built-in authenticator uses ES256 keys stored in the browser profile. Sites can request these
+passkeys from top-level pages and same-origin frames.
+
 ### Clipboard
 
 On Windows, the native clipboard carries plain text, HTML, PNG, SVG, URI lists, and web custom formats.
