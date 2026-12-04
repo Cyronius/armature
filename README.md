@@ -52,7 +52,7 @@ Each points column uses the Armature results for the test IDs covered by that co
 
 | Area | Tests | Firefox 161.0 | Servo (fork point) | Armature, 30 Nov | vs. Servo (points) | vs. Firefox (points) |
 |---|--:|--:|--:|--:|--:|--:|
-| CSS | 29,211 | 84.50% (28,822/29,211) | 67.0% | 79.19% | +12.2 | -5.19 |
+| CSS | 34,847 | 84.50% (28,822/29,211) | 67.0% | 92.66% | +25.7 | +8.16 |
 | HTML | 10,253 | 81.10% (10,214/10,253) | 66.7% | 81.89% | +15.2 | +0.96 |
 | WebGL conformance | 2,939 | — | 40.5% | 81.92% | +41.4 | — |
 | Referrer Policy | 1,483 | 93.54% | 86.3% | 92.84% | +6.5 | -0.70 |
