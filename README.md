@@ -60,7 +60,7 @@ Each points column uses the Armature results for the test IDs covered by that co
 | Encoding | 1,345 | 99.33% | 98.3% | 99.17% | +0.9 | -0.16 |
 | Servo-specific tests | 1,248 | — | 75.6% | 75.87% | -0.1 | — |
 | Fetch | 957 | 84.96% | 66.6% | 79.11% | +12.5 | -5.85 |
-| Content Security Policy | 918 | 87.99% | 79.5% | 80.38% | +0.9 | -7.61 |
+| Content Security Policy | 942 | 87.99% | 79.5% | 95.12% | +15.6 | +7.13 |
 | Editing | 860 | 89.96% | 49.8% | 99.42% | +49.6 | +9.46 |
 | DOM | 845 | 85.86% | 76.3% | 86.67% | +10.4 | +0.81 |
 | IndexedDB | 820 | 99.30% | 57.4% | 73.32% | +15.9 | -25.99 |
