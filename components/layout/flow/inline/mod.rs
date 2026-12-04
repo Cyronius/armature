@@ -3140,6 +3140,12 @@ impl InlineContainerState {
                     self.font_metrics.descent -
                         child_block_size.size_for_baseline_positioning.descent
                 },
+                AlignmentBaseline::Alphabetic |
+                AlignmentBaseline::Ideographic |
+                AlignmentBaseline::Central |
+                AlignmentBaseline::Mathematical |
+                AlignmentBaseline::Hanging |
+                AlignmentBaseline::MozMiddleWithBaseline => Au::zero(),
             } +
             match child_baseline_shift {
                 // `top` and `bottom are not actually relative to the baseline, but this value is unused
