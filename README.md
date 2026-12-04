@@ -68,7 +68,7 @@ Each points column uses the Armature results for the test IDs covered by that co
 | MathML | 624 | 84.41% | 45.6% | 96.15% | +50.6 | +11.74 |
 | WebAssembly | 615 | 85.43% (537/615) | 65.3% | 68.86% | +3.6 | -6.57 |
 | XMLHttpRequest | 440 | 97.54% | 92.1% | 94.05% | +1.9 | -3.50 |
-| Mixed Content | 388 | 96.12% | 87.6% | 90.52% | +2.9 | -5.60 |
+| Mixed Content | 388 | 96.12% | 87.6% | 93.04% | +5.4 | -3.08 |
 | Shadow DOM | 366 | 82.45% (328/366) | 67.3% | 68.52% | +1.2 | -7.92 |
 | Web Audio | 355 | 72.65% | 58.9% | 62.04% | +3.1 | -10.61 |
 | Workers | 336 | 95.38% | 91.8% | 96.06% | +4.3 | +0.68 |
