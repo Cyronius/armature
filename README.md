@@ -74,7 +74,7 @@ Each points column uses the Armature results for the test IDs covered by that co
 | Workers | 336 | 95.38% | 91.8% | 96.06% | +4.3 | +0.68 |
 | Web Crypto | 334 | 66.89% | 97.5% | 100.00% | +2.5 | +33.11 |
 | Streams | 317 | 93.36% | 91.6% | 94.07% | +2.5 | +0.71 |
-| Trusted Types | 249 | 99.42% | 86.7% | 90.82% | +4.1 | -8.60 |
+| Trusted Types | 249 | 99.42% | 86.7% | 94.78% | +8.1 | -4.64 |
 | Web Animations | 204 | 91.90% | 27.6% | 93.20% | +65.6 | +1.30 |
 | Custom Elements | 203 | 95.11% (202/203) | 76.1% | 80.13% | +4.0 | -15.07 |
 | Upgrade Insecure Requests | 197 | 51.52% (194/197) | 73.6% | 73.18% | -0.4 | +21.76 |
