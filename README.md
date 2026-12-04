@@ -1,9 +1,9 @@
-# Armature: Servo, accelerated with AI
+# Armature
 
-Armature is an unofficial fork of [Servo](https://github.com/servo/servo) that uses AI to accelerate development of
-the engine. It is built with an AI coding assistant (Claude Code), and progress is measured by
-[web-platform-tests](https://web-platform-tests.org/) conformance. It is **not** affiliated with or endorsed by the
-Servo project.
+Armature started as a fork of [Servo](https://github.com/servo/servo) intended to use AI to accelerate development,
+but is evolving into a general-purpose browser. It is built with AI coding assistants (OpenCode, pi, Claude Code, Codex, DeepSeek, and others), and progress is
+measured by [web-platform-tests](https://web-platform-tests.org/) conformance. It is **not** affiliated with or
+endorsed by the Servo project.
 
 Servo's [AI usage policy](https://book.servo.org/policy/ai-usage.html) does not accept AI-generated contributions,
 so this work is not intended for, and has not been sent to, upstream Servo.
