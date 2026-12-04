@@ -77,7 +77,7 @@ Each points column uses the Armature results for the test IDs covered by that co
 | Trusted Types | 249 | 99.42% | 86.7% | 94.78% | +8.1 | -4.64 |
 | Web Animations | 204 | 91.90% | 27.6% | 93.20% | +65.6 | +1.30 |
 | Custom Elements | 203 | 95.11% (202/203) | 76.1% | 80.13% | +4.0 | -15.07 |
-| Upgrade Insecure Requests | 197 | 51.52% (194/197) | 73.6% | 73.18% | -0.4 | +21.76 |
+| Upgrade Insecure Requests | 197 | 51.52% (194/197) | 73.6% | 97.46% | +23.9 | +45.94 |
 | DOM Parsing | 94 | 78.69% (58/94) | 43.5% | 93.62% | +50.1 | +14.93 |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% | +29.8 | +5.13 |
 | Clipboard | 61 | 71.50% | 25.8% | 91.80% | +66.0 | +20.30 |
