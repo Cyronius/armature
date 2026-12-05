@@ -1473,7 +1473,7 @@ impl InlineFormattingContextLayout<'_> {
             self.current_line_max_block_size_including_nested_containers()
         };
 
-        if !is_phantom_line && !for_block_level {
+        if !is_phantom_line {
             if !self.laid_out_formatted_line {
                 self.apply_text_box_trim_start(&mut effective_block_advance);
                 self.laid_out_formatted_line = true;
