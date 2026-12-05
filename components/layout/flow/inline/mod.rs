@@ -3240,9 +3240,17 @@ impl InlineContainerState {
             &self.font_metrics,
             &self.font_metrics,
         );
+        // In vertical writing modes, line-over/line-under are on the opposite sides
+        // of the physical block-start/end edges from horizontal writing modes, so
+        // the text-over/text-under alignment offsets are swapped.
+        let swap_over_under = self.style.writing_mode.is_vertical();
         self.baseline_offset +
             match child_alignment_baseline {
                 AlignmentBaseline::Baseline => Au::zero(),
+                AlignmentBaseline::TextTop if swap_over_under => {
+                    self.font_metrics.descent -
+                        child_block_size.size_for_baseline_positioning.descent
+                },
                 AlignmentBaseline::TextTop => {
                     child_block_size.size_for_baseline_positioning.ascent - self.font_metrics.ascent
                 },
@@ -3253,6 +3261,9 @@ impl InlineContainerState {
                         child_block_size.size_for_baseline_positioning.descent -
                         self.font_metrics.x_height)
                         .scale_by(0.5)
+                },
+                AlignmentBaseline::TextBottom if swap_over_under => {
+                    child_block_size.size_for_baseline_positioning.ascent - self.font_metrics.ascent
                 },
                 AlignmentBaseline::TextBottom => {
                     self.font_metrics.descent -
