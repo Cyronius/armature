@@ -22,7 +22,6 @@ interface BaseAudioContext : EventTarget {
   readonly attribute double currentTime;
   readonly attribute AudioListener listener;
   readonly attribute AudioContextState  state;
-  Promise<undefined> resume();
   attribute EventHandler onstatechange;
   [Throws] AudioBuffer createBuffer(unsigned long numberOfChannels,
                                     unsigned long length,
@@ -47,7 +46,7 @@ interface BaseAudioContext : EventTarget {
   [Throws] ConvolverNode createConvolver();
   [Throws] ChannelSplitterNode createChannelSplitter(optional unsigned long numberOfOutputs = 6);
   [Throws] ChannelMergerNode createChannelMerger(optional unsigned long numberOfInputs = 6);
-  // DynamicsCompressorNode createDynamicsCompressor();
+  [Throws] DynamicsCompressorNode createDynamicsCompressor();
   [Throws] OscillatorNode createOscillator();
   [Throws] PeriodicWave createPeriodicWave(sequence<float> real,
                                    sequence<float> imag,

@@ -24,6 +24,7 @@ use crate::dom::bindings::codegen::Bindings::BaseAudioContextBinding::BaseAudioC
 use crate::dom::bindings::codegen::Bindings::OfflineAudioContextBinding::{
     OfflineAudioContextMethods, OfflineAudioContextOptions,
 };
+use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
 use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::num::Finite;
@@ -83,6 +84,11 @@ impl OfflineAudioContext {
         length: u32,
         sample_rate: f32,
     ) -> Fallible<DomRoot<OfflineAudioContext>> {
+        if !window.Document().is_fully_active() {
+            return Err(Error::InvalidState(Some(
+                "The audio context's document is inactive".into(),
+            )));
+        }
         if channel_count > MAX_CHANNEL_COUNT ||
             channel_count == 0 ||
             length == 0 ||
@@ -140,9 +146,35 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
         self.length
     }
 
+    /// <https://webaudio.github.io/web-audio-api/#dom-offlineaudiocontext-resume>
+    fn Resume(&self, cx: &mut CurrentRealm) -> RootedPromise {
+        if !self.rendering_started.get() || self.context.State() == AudioContextState::Closed {
+            let promise = Promise::new_in_realm(cx);
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some(
+                    "Offline rendering has not started or has already finished".into(),
+                )),
+            );
+            return promise;
+        }
+        self.context.resume_context(cx)
+    }
+
     /// <https://webaudio.github.io/web-audio-api/#dom-offlineaudiocontext-suspend>
     fn Suspend(&self, cx: &mut CurrentRealm, suspend_time: Finite<f64>) -> RootedPromise {
         let promise = Promise::new_in_realm(cx);
+        if self.context.State() == AudioContextState::Closed ||
+            !self.global().as_window().Document().is_fully_active()
+        {
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some(
+                    "Offline rendering has finished or the document is inactive".into(),
+                )),
+            );
+            return promise;
+        }
         let sample_rate = f64::from(*self.context.SampleRate());
         let suspend_time = *suspend_time;
 
@@ -228,8 +260,13 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
     /// <https://webaudio.github.io/web-audio-api/#dom-offlineaudiocontext-startrendering>
     fn StartRendering(&self, cx: &mut CurrentRealm) -> RootedPromise {
         let promise = Promise::new_in_realm(cx);
-        if self.rendering_started.get() {
-            promise.reject_error(cx, Error::InvalidState(None));
+        if self.rendering_started.get() || !self.global().as_window().Document().is_fully_active() {
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some(
+                    "Offline rendering already started or the document is inactive".into(),
+                )),
+            );
             return promise;
         }
         self.rendering_started.set(true);
@@ -286,6 +323,10 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
                             .unwrap()
                             .root(cx)
                     };
+                    this.context.set_state_attribute(AudioContextState::Closed);
+                    this.global().task_manager().dom_manipulation_task_source().queue_simple_event(
+                        this.upcast(), atom!("statechange")
+                    );
                     promise.resolve_native(cx, &buffer);
                     let global = &this.global();
                     let window = global.as_window();

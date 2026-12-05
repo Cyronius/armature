@@ -8,9 +8,7 @@ use dom_struct::dom_struct;
 use js::context::JSContext;
 use log::warn;
 use script_bindings::cell::DomRefCell;
-use script_bindings::codegen::InheritTypes::{
-    AudioNodeTypeId, AudioScheduledSourceNodeTypeId, EventTargetTypeId,
-};
+use script_bindings::codegen::InheritTypes::{AudioNodeTypeId, EventTargetTypeId};
 use servo_media::audio::audio_node::{
     AudioNodeInit, AudioNodeMessage, ChannelCountMode as ServoMediaChannelCountMode, ChannelInfo,
     ChannelInterpretation as ServoMediaChannelInterpretation,
@@ -402,18 +400,24 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
         match self.upcast::<EventTarget>().type_id() {
             EventTargetTypeId::AudioNode(AudioNodeTypeId::AudioDestinationNode) => {
                 if self.context.is_offline() {
-                    return Err(Error::InvalidState(None));
+                    if value == self.channel_count.get() {
+                        return Ok(());
+                    }
+                    return Err(Error::NotSupported(Some(
+                        "An offline destination has a fixed channel count".into(),
+                    )));
                 } else if !(1..=MAX_CHANNEL_COUNT).contains(&value) {
                     return Err(Error::IndexSize(None));
                 }
             },
-            EventTargetTypeId::AudioNode(AudioNodeTypeId::PannerNode) if value > 2 => {
-                return Err(Error::NotSupported(None));
-            },
-            EventTargetTypeId::AudioNode(AudioNodeTypeId::AudioScheduledSourceNode(
-                AudioScheduledSourceNodeTypeId::StereoPannerNode,
-            )) if value > 2 => {
-                return Err(Error::NotSupported(None));
+            EventTargetTypeId::AudioNode(
+                AudioNodeTypeId::PannerNode |
+                AudioNodeTypeId::DynamicsCompressorNode |
+                AudioNodeTypeId::StereoPannerNode,
+            ) if value > 2 => {
+                return Err(Error::NotSupported(Some(
+                    "Unsupported channel configuration for this node".into(),
+                )));
             },
             EventTargetTypeId::AudioNode(AudioNodeTypeId::ChannelMergerNode) => {
                 return Err(Error::InvalidState(None));
@@ -452,17 +456,21 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
             EventTargetTypeId::AudioNode(AudioNodeTypeId::AudioDestinationNode)
                 if self.context.is_offline() =>
             {
-                return Err(Error::InvalidState(None));
+                if value == self.channel_count_mode.get() {
+                    return Ok(());
+                }
+                return Err(Error::InvalidState(Some(
+                    "An offline destination has a fixed channel count mode".into(),
+                )));
             },
-            EventTargetTypeId::AudioNode(AudioNodeTypeId::PannerNode)
-                if value == ChannelCountMode::Max =>
-            {
-                return Err(Error::NotSupported(None));
-            },
-            EventTargetTypeId::AudioNode(AudioNodeTypeId::AudioScheduledSourceNode(
-                AudioScheduledSourceNodeTypeId::StereoPannerNode,
-            )) if value == ChannelCountMode::Max => {
-                return Err(Error::NotSupported(None));
+            EventTargetTypeId::AudioNode(
+                AudioNodeTypeId::PannerNode |
+                AudioNodeTypeId::DynamicsCompressorNode |
+                AudioNodeTypeId::StereoPannerNode,
+            ) if value == ChannelCountMode::Max => {
+                return Err(Error::NotSupported(Some(
+                    "Unsupported channel configuration for this node".into(),
+                )));
             },
             EventTargetTypeId::AudioNode(AudioNodeTypeId::ChannelMergerNode) => {
                 return Err(Error::InvalidState(None));

@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dynamics compressor rendering</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+promise_test(async () => {
+  const rate = 48000;
+  const context = new OfflineAudioContext(2, 2048, rate);
+  const buffer = context.createBuffer(2, context.length, rate);
+  buffer.getChannelData(0).fill(1);
+  buffer.getChannelData(1).fill(-0.25);
+  const source = new AudioBufferSourceNode(context, {buffer});
+  const compressor = new DynamicsCompressorNode(context, {
+    threshold: -20, ratio: 10, knee: 0, attack: 0, release: 0
+  });
+  source.connect(compressor).connect(context.destination);
+  source.start();
+  const rendered = await context.startRendering();
+  const left = rendered.getChannelData(0);
+  const right = rendered.getChannelData(1);
+  const delayFrames = 0.006 * rate;
+  assert_true(left.subarray(0, delayFrames).every(sample => sample === 0));
+  assert_greater_than(left[delayFrames], 0);
+  assert_less_than(left[delayFrames], 1);
+  assert_approx_equals(right[delayFrames], -0.25 * left[delayFrames], 1e-6);
+  assert_approx_equals(left[left.length - 1], left[delayFrames], 1e-6);
+  assert_less_than(compressor.reduction, 0);
+  assert_equals(compressor.threshold.defaultValue, -24);
+  assert_equals(context.state, "closed");
+}, "A compressor delays the audio, reduces loud samples, and preserves stereo balance");
+
+promise_test(async t => {
+  const context = new AudioContext();
+  t.add_cleanup(() => context.close());
+  const source = new OscillatorNode(context);
+  const compressor = context.createDynamicsCompressor();
+  const analyser = context.createAnalyser();
+  // Keep the graph running without playing the test tone through the speakers.
+  const mute = new GainNode(context, {gain: 0});
+  source.connect(compressor).connect(analyser).connect(mute).connect(context.destination);
+  source.start();
+  await context.resume();
+  const samples = new Float32Array(analyser.fftSize);
+  await t.step_wait(() => {
+    analyser.getFloatTimeDomainData(samples);
+    return samples.some(sample => Math.abs(sample) > 0.01);
+  }, "the analyser receives non-silent samples from the compressor");
+  assert_less_than(compressor.reduction, 0);
+  source.stop();
+}, "An AudioContext renders a live oscillator through a compressor");
+</script>

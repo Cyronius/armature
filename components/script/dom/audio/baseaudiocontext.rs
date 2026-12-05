@@ -24,6 +24,9 @@ use script_bindings::codegen::GenericBindings::ConvolverNodeBinding::{
     ConvolverNodeMethods, ConvolverOptions,
 };
 use script_bindings::codegen::GenericBindings::DelayNodeBinding::{DelayNodeMethods, DelayOptions};
+use script_bindings::codegen::GenericBindings::DynamicsCompressorNodeBinding::{
+    DynamicsCompressorNodeMethods, DynamicsCompressorOptions,
+};
 use script_bindings::codegen::GenericBindings::GainNodeBinding::GainNodeMethods;
 use script_bindings::codegen::GenericBindings::IIRFilterNodeBinding::IIRFilterNodeMethods;
 use script_bindings::codegen::GenericBindings::OscillatorNodeBinding::OscillatorNodeMethods;
@@ -53,8 +56,10 @@ use crate::dom::audio::channelsplitternode::ChannelSplitterNode;
 use crate::dom::audio::constantsourcenode::ConstantSourceNode;
 use crate::dom::audio::convolvernode::ConvolverNode;
 use crate::dom::audio::delaynode::DelayNode;
+use crate::dom::audio::dynamicscompressornode::DynamicsCompressorNode;
 use crate::dom::audio::gainnode::GainNode;
 use crate::dom::audio::iirfilternode::IIRFilterNode;
+use crate::dom::audio::offlineaudiocontext::OfflineAudioContext;
 use crate::dom::audio::oscillatornode::OscillatorNode;
 use crate::dom::audio::pannernode::PannerNode;
 use crate::dom::audio::periodicwave::PeriodicWave;
@@ -172,7 +177,7 @@ impl BaseAudioContext {
 
     /// Tells whether this is an OfflineAudioContext or not.
     pub(crate) fn is_offline(&self) -> bool {
-        false
+        self.is::<OfflineAudioContext>()
     }
 
     pub(crate) fn audio_context_impl(&self) -> Arc<Mutex<AudioContext>> {
@@ -269,7 +274,7 @@ impl BaseAudioContext {
                     task!(resume_success: move |cx| {
                         let this = this.root();
                         this.fulfill_in_flight_resume_promises(cx, || {
-                            if this.state.get() != AudioContextState::Running {
+                            if this.state.get() == AudioContextState::Suspended {
                                 this.state.set(AudioContextState::Running);
                                 this.global().task_manager().dom_manipulation_task_source().queue_simple_event(
                                     this.upcast(),
@@ -294,36 +299,20 @@ impl BaseAudioContext {
         }
     }
 
-    pub(crate) fn channel_count(&self) -> u32 {
-        self.channel_count
-    }
-}
-
-impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
-    /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-samplerate>
-    fn SampleRate(&self) -> Finite<f32> {
-        Finite::wrap(self.sample_rate)
-    }
-
-    /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-currenttime>
-    fn CurrentTime(&self) -> Finite<f64> {
-        let current_time = self.audio_context_impl.lock().unwrap().current_time();
-        Finite::wrap(current_time)
-    }
-
-    /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-state>
-    fn State(&self) -> AudioContextState {
-        self.state.get()
-    }
-
-    /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-resume>
-    fn Resume(&self, cx: &mut CurrentRealm) -> RootedPromise {
+    pub(crate) fn resume_context(&self, cx: &mut CurrentRealm) -> RootedPromise {
         // Step 1.
         let promise = Promise::new_in_realm(cx);
 
         // Step 2.
-        if self.audio_context_impl.lock().unwrap().state() == ProcessingState::Closed {
-            promise.reject_error(cx, Error::InvalidState(None));
+        if self.control_thread_state() == ProcessingState::Closed ||
+            !self.global().as_window().Document().is_fully_active()
+        {
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some(
+                    "The audio context is closed or its document is inactive".into(),
+                )),
+            );
             return promise;
         }
 
@@ -345,6 +334,28 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
 
         // Step 7.
         promise
+    }
+
+    pub(crate) fn channel_count(&self) -> u32 {
+        self.channel_count
+    }
+}
+
+impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
+    /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-samplerate>
+    fn SampleRate(&self) -> Finite<f32> {
+        Finite::wrap(self.sample_rate)
+    }
+
+    /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-currenttime>
+    fn CurrentTime(&self) -> Finite<f64> {
+        let current_time = self.audio_context_impl.lock().unwrap().current_time();
+        Finite::wrap(current_time)
+    }
+
+    /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-state>
+    fn State(&self) -> AudioContextState {
+        self.state.get()
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-destination>
@@ -389,6 +400,20 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
             None,
             self,
             &OscillatorOptions::empty(),
+        )
+    }
+
+    /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-createdynamicscompressor>
+    fn CreateDynamicsCompressor(
+        &self,
+        cx: &mut JSContext,
+    ) -> Fallible<DomRoot<DynamicsCompressorNode>> {
+        DynamicsCompressorNode::Constructor(
+            cx,
+            self.global().as_window(),
+            None,
+            self,
+            &DynamicsCompressorOptions::empty(),
         )
     }
 

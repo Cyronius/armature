@@ -32,6 +32,7 @@ use crate::dom::bindings::codegen::Bindings::AudioContextBinding::{
 use crate::dom::bindings::codegen::Bindings::AudioNodeBinding::AudioNodeOptions;
 use crate::dom::bindings::codegen::Bindings::BaseAudioContextBinding::AudioContextState;
 use crate::dom::bindings::codegen::Bindings::BaseAudioContextBinding::BaseAudioContext_Binding::BaseAudioContextMethods;
+use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
 use crate::dom::bindings::codegen::UnionTypes::AudioContextLatencyCategoryOrDouble;
 use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::inheritance::Castable;
@@ -126,6 +127,19 @@ impl AudioContextMethods<crate::DomTypeHolder> for AudioContext {
         proto: Option<HandleObject>,
         options: &AudioContextOptions,
     ) -> Fallible<DomRoot<AudioContext>> {
+        if !window.Document().is_fully_active() {
+            return Err(Error::InvalidState(Some(
+                "The audio context's document is inactive".into(),
+            )));
+        }
+        if options
+            .sampleRate
+            .is_some_and(|rate| !(3_000.0..=768_000.0).contains(&*rate))
+        {
+            return Err(Error::NotSupported(Some(
+                "Unsupported audio context sample rate".into(),
+            )));
+        }
         AudioContext::new(cx, window, proto, options)
     }
 
@@ -148,14 +162,26 @@ impl AudioContextMethods<crate::DomTypeHolder> for AudioContext {
         }
     }
 
+    /// <https://webaudio.github.io/web-audio-api/#dom-audiocontext-resume>
+    fn Resume(&self, cx: &mut CurrentRealm) -> RootedPromise {
+        self.context.resume_context(cx)
+    }
+
     /// <https://webaudio.github.io/web-audio-api/#dom-audiocontext-suspend>
     fn Suspend(&self, cx: &mut CurrentRealm) -> RootedPromise {
         // Step 1.
         let promise = Promise::new_in_realm(cx);
 
         // Step 2.
-        if self.context.control_thread_state() == ProcessingState::Closed {
-            promise.reject_error(cx, Error::InvalidState(None));
+        if self.context.control_thread_state() == ProcessingState::Closed ||
+            !self.global().as_window().Document().is_fully_active()
+        {
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some(
+                    "The audio context is closed or its document is inactive".into(),
+                )),
+            );
             return promise;
         }
 
@@ -210,8 +236,15 @@ impl AudioContextMethods<crate::DomTypeHolder> for AudioContext {
         let promise = Promise::new_in_realm(cx);
 
         // Step 2.
-        if self.context.control_thread_state() == ProcessingState::Closed {
-            promise.reject_error(cx, Error::InvalidState(None));
+        if self.context.control_thread_state() == ProcessingState::Closed ||
+            !self.global().as_window().Document().is_fully_active()
+        {
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some(
+                    "The audio context is closed or its document is inactive".into(),
+                )),
+            );
             return promise;
         }
 

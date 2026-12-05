@@ -11,7 +11,7 @@ dictionary StereoPannerOptions: AudioNodeOptions {
 };
 
 [Exposed=Window]
-interface StereoPannerNode : AudioScheduledSourceNode {
+interface StereoPannerNode : AudioNode {
   [Throws] constructor(BaseAudioContext context, optional StereoPannerOptions options = {});
   readonly attribute AudioParam pan;
 };

@@ -14,7 +14,6 @@ use servo_media::audio::stereo_panner::StereoPannerOptions as ServoMediaStereoPa
 use crate::conversions::Convert;
 use crate::dom::audio::audionode::{AudioNode, AudioNodeOptionsHelper};
 use crate::dom::audio::audioparam::AudioParam;
-use crate::dom::audio::audioscheduledsourcenode::AudioScheduledSourceNode;
 use crate::dom::audio::baseaudiocontext::BaseAudioContext;
 use crate::dom::audionode::UnwrappedAudioNodeOptions;
 use crate::dom::bindings::codegen::Bindings::AudioNodeBinding::{
@@ -30,7 +29,7 @@ use crate::dom::window::Window;
 
 #[dom_struct]
 pub(crate) struct StereoPannerNode {
-    source_node: AudioScheduledSourceNode,
+    node: AudioNode,
     pan: Dom<AudioParam>,
 }
 
@@ -42,7 +41,7 @@ impl StereoPannerNode {
         pan: &AudioParam,
     ) -> Self {
         StereoPannerNode {
-            source_node: AudioScheduledSourceNode::new_inherited(
+            node: AudioNode::new_inherited(
                 node_id,
                 context,
                 node_options,
@@ -79,7 +78,6 @@ impl StereoPannerNodeMethods<crate::DomTypeHolder> for StereoPannerNode {
         if node_options.count > 2 || node_options.count == 0 {
             return Err(Error::NotSupported(None));
         }
-        let pan = *options.pan;
         let audio_node_init = AudioNodeInit::StereoPannerNode(options.convert());
         let node_id =
             AudioNode::generate_audio_node_id(cx, &node_options, audio_node_init, context);
@@ -92,7 +90,7 @@ impl StereoPannerNodeMethods<crate::DomTypeHolder> for StereoPannerNode {
             AudioNodeType::StereoPannerNode,
             ParamType::Pan,
             AutomationRate::A_rate,
-            pan,
+            0.,
             -1.,
             1.,
         );

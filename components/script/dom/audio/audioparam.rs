@@ -204,10 +204,13 @@ impl AudioParamMethods<crate::DomTypeHolder> for AudioParam {
         // > The AudioParams playbackRate and detune MUST be "k-rate". An InvalidStateError must be
         // > thrown if the rate is changed to "a-rate".
         if automation_rate == AutomationRate::A_rate &&
-            self.node_type == AudioNodeType::AudioBufferSourceNode &&
-            (self.param == ParamType::Detune || self.param == ParamType::PlaybackRate)
+            (self.node_type == AudioNodeType::DynamicsCompressorNode ||
+                (self.node_type == AudioNodeType::AudioBufferSourceNode &&
+                    matches!(self.param, ParamType::Detune | ParamType::PlaybackRate)))
         {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "This parameter requires k-rate automation".into(),
+            )));
         }
 
         self.automation_rate.set(automation_rate);
