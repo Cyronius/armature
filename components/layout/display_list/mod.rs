@@ -1466,11 +1466,13 @@ impl Fragment {
         let mut baseline_origin = rect.origin;
         baseline_origin.y += fragment.font_metrics.ascent;
 
+        let is_vertical = fragment.style().writing_mode.is_vertical();
         let (largest_advance, entirely_white_space) = collect_glyphs(
             &mut builder.glyph_buffer,
             &fragment.glyphs,
             baseline_origin,
             fragment.justification_adjustment,
+            is_vertical,
         );
 
         if builder.glyph_buffer.is_empty() && !fragment.is_empty_for_text_cursor {
@@ -1485,9 +1487,13 @@ impl Fragment {
         // contain the inked portion of the glyphs. We assume that the descent and
         // ascent are big enough and then just expand the advance-based boundaries by
         // twice the size of the biggest advance in the advance dimention.
-        let glyph_bounds = rect
-            .inflate(largest_advance.scale_by(2.0), Au::zero())
-            .to_webrender();
+        let largest_advance = largest_advance.scale_by(2.0);
+        let glyph_bounds = if is_vertical {
+            rect.inflate(Au::zero(), largest_advance)
+        } else {
+            rect.inflate(largest_advance, Au::zero())
+        }
+        .to_webrender();
         let common = builder.common_properties(state, glyph_bounds, &parent_style);
 
         // Shadows. According to CSS-BACKGROUNDS, text shadows render in *reverse* order (front to
@@ -3244,7 +3250,11 @@ fn rgba(color: AbsoluteColor) -> wr::ColorF {
 }
 
 /// Clear `glyphs` and fill it with a [`GlyphInstance`] for every glyph in the given
-/// `shaped_text_slices`. Return a tuple that contains:
+/// `shaped_text_slices`. Glyph advances follow the inline axis, so in vertical writing
+/// modes they accumulate along the physical block direction (downward) instead of
+/// horizontally.
+///
+/// Return a tuple that contains:
 ///
 /// - The measure of the largest advance
 /// - A boolean which is true if the slices only contained white space.
@@ -3253,6 +3263,7 @@ fn collect_glyphs(
     shaped_text_slices: &[Arc<ShapedTextSlice>],
     mut baseline_origin: PhysicalPoint<Au>,
     justification_adjustment: Au,
+    is_vertical: bool,
 ) -> (Au, bool) {
     glyphs.clear();
     let mut largest_advance = Au::zero();
@@ -3273,11 +3284,19 @@ fn collect_glyphs(
             glyphs.push(glyph_instance);
 
             if glyph.char_is_word_separator() {
-                baseline_origin.x += justification_adjustment;
+                if is_vertical {
+                    baseline_origin.y += justification_adjustment;
+                } else {
+                    baseline_origin.x += justification_adjustment;
+                }
             }
 
             let advance = glyph.advance();
-            baseline_origin.x += advance;
+            if is_vertical {
+                baseline_origin.y += advance;
+            } else {
+                baseline_origin.x += advance;
+            }
             largest_advance.max_assign(advance);
         }
     }
