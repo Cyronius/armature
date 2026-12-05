@@ -92,6 +92,10 @@ pub(crate) struct BoxFragmentRareData {
     /// If the associated [`BoxFragment`] establishes a spatial node via CSS this holds the
     /// [`ScrollTreeNodeId`] for the generated node set during stacking context tree construction.
     pub generated_scroll_tree_node_id: Option<ScrollTreeNodeId>,
+
+    /// The amount that the block-start and block-end edges of an inline box's
+    /// painted box are trimmed by `text-box-trim`.
+    pub(crate) text_box_trim: Option<PhysicalSides<Au>>,
 }
 
 impl BoxFragmentRareData {
@@ -105,6 +109,7 @@ impl BoxFragmentRareData {
                     specific_layout_info: Some(info),
                     generated_clip_id: None,
                     generated_scroll_tree_node_id: None,
+                    text_box_trim: None,
                 })))
             })
             .unwrap_or_default()

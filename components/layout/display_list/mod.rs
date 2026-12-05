@@ -1955,9 +1955,21 @@ impl<'a> BuilderForBoxFragment<'a> {
         fragment: &'a BoxFragmentWithStyle<'a>,
         containing_block_origin: PhysicalPoint<Au>,
     ) -> Self {
-        let border_rect = fragment
+        let mut border_rect = fragment
             .border_rect()
             .translate(containing_block_origin.to_vector());
+        // `text-box-trim` on an inline box only trims its painted box; its layout
+        // bounds and its children are unaffected.
+        if let Some(rare_data) = fragment.rare_data.get() {
+            if let Some(trim) = rare_data.borrow().text_box_trim {
+                border_rect.origin.x += trim.left;
+                border_rect.origin.y += trim.top;
+                border_rect.size.width =
+                    (border_rect.size.width - trim.left - trim.right).max(Au::zero());
+                border_rect.size.height =
+                    (border_rect.size.height - trim.top - trim.bottom).max(Au::zero());
+            }
+        }
         Self {
             fragment,
             containing_block_origin,

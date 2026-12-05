@@ -1115,6 +1115,51 @@ struct InlineFormattingContextLayout<'layout_data> {
     finishing_last_line: bool,
 }
 
+/// The position of a `text-box-edge` keyword relative to the line's alphabetic
+/// baseline. Over-edge values are measured above the baseline, while under-edge
+/// values are returned as positive distances below it.
+pub(super) fn text_edge_position(
+    edge: TextEdgeKeyword,
+    over: bool,
+    font_metrics: &FontMetrics,
+) -> Au {
+    if over {
+        match edge {
+            TextEdgeKeyword::Text => font_metrics.ascent,
+            TextEdgeKeyword::Ex => font_metrics.x_height,
+            TextEdgeKeyword::Cap => font_metrics.cap_height.unwrap_or(font_metrics.ascent),
+            TextEdgeKeyword::Alphabetic => Au::zero(),
+            TextEdgeKeyword::Ideographic => font_metrics
+                .base_baselines
+                .map(|baselines| baselines.ideographic_over)
+                .unwrap_or(font_metrics.ascent),
+            TextEdgeKeyword::IdeographicInk => font_metrics
+                .base_baselines
+                .map(|baselines| baselines.ideographic_ink_over)
+                .unwrap_or(font_metrics.ascent),
+        }
+    } else {
+        // The values from the `BASE` table are measured above the alphabetic
+        // baseline, while under-edge values are measured below it.
+        match edge {
+            TextEdgeKeyword::Text => font_metrics.descent,
+            TextEdgeKeyword::Alphabetic => font_metrics
+                .base_baselines
+                .map(|baselines| -baselines.alphabetic)
+                .unwrap_or(Au::zero()),
+            TextEdgeKeyword::Ideographic => font_metrics
+                .base_baselines
+                .map(|baselines| -baselines.ideographic_under)
+                .unwrap_or(font_metrics.descent),
+            TextEdgeKeyword::IdeographicInk => font_metrics
+                .base_baselines
+                .map(|baselines| -baselines.ideographic_ink_under)
+                .unwrap_or(font_metrics.descent),
+            TextEdgeKeyword::Cap | TextEdgeKeyword::Ex => font_metrics.descent,
+        }
+    }
+}
+
 impl InlineFormattingContextLayout<'_> {
     fn current_inline_container_state(&self) -> &InlineContainerState {
         match self.inline_box_state_stack.last() {
@@ -3090,6 +3135,63 @@ impl InlineFormattingContext {
 }
 
 impl InlineContainerState {
+    /// The amount that the block-start and block-end edges of an inline box's
+    /// painted box should be trimmed by, according to `text-box-trim`.
+    pub(super) fn text_box_trim_for_inline_box(&self) -> LogicalSides1D<Au> {
+        let mut trims = LogicalSides1D {
+            start: Au::zero(),
+            end: Au::zero(),
+        };
+        let trim = self.style.get_text_box_trim();
+        if trim.is_empty() {
+            return trims;
+        }
+        let (over, under) = match self.style.get_text_box_edge() {
+            TextBoxEdge::Auto => (TextEdgeKeyword::Text, TextEdgeKeyword::Text),
+            TextBoxEdge::TextEdge(edge) => (edge.over, edge.under),
+        };
+        // In vertical-lr, line-over and line-under are swapped with respect to
+        // the block edges. The `text` keyword is a fallback, so the other edge
+        // is the one that specifies the metric to trim to.
+        let choose_edge = |for_start: bool| {
+            if self.style.writing_mode.is_vertical_lr() {
+                match (over, under) {
+                    (TextEdgeKeyword::Text, edge) if edge != TextEdgeKeyword::Text => (edge, false),
+                    (edge, TextEdgeKeyword::Text) if edge != TextEdgeKeyword::Text => (edge, true),
+                    (edge, _) => (edge, true),
+                }
+            } else if for_start {
+                (over, true)
+            } else {
+                (under, false)
+            }
+        };
+        // Unlike block containers, trimming an inline box does not remove the
+        // half-leading from `line-height`; only the space between the font's
+        // ascent/descent and the chosen metrics is trimmed.
+        if trim.contains(TextBoxTrim::TRIM_START) {
+            let (edge, is_over) = choose_edge(true);
+            let edge_extent = if is_over {
+                self.font_metrics.ascent
+            } else {
+                self.font_metrics.descent
+            };
+            trims.start = (edge_extent - text_edge_position(edge, is_over, &self.font_metrics))
+                .max(Au::zero());
+        }
+        if trim.contains(TextBoxTrim::TRIM_END) {
+            let (edge, is_over) = choose_edge(false);
+            let edge_extent = if is_over {
+                self.font_metrics.ascent
+            } else {
+                self.font_metrics.descent
+            };
+            trims.end = (edge_extent - text_edge_position(edge, is_over, &self.font_metrics))
+                .max(Au::zero());
+        }
+        trims
+    }
+
     fn new(
         style: ServoArc<ComputedValues>,
         flags: InlineContainerStateFlags,
