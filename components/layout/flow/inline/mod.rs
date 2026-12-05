@@ -121,7 +121,7 @@ use style::values::generics::box_::{BaselineShiftKeyword, BlockEllipsis};
 use style::values::specified::box_::DisplayInside as StyloDisplayInside;
 use style::values::generics::font::LineHeight;
 use style::values::specified::box_::BaselineSource;
-use style::values::specified::text::TextAlignKeyword;
+use style::values::specified::text::{TextAlignKeyword, TextBoxEdge, TextBoxTrim, TextEdgeKeyword};
 use style::values::specified::{AlignmentBaseline, TextAlignLast, TextJustify};
 use text_run::{TextRun, get_font_for_first_font_for_style};
 use unicode_bidi::{BidiInfo, Level};
@@ -1104,6 +1104,15 @@ struct InlineFormattingContextLayout<'layout_data> {
     /// Whether block-level boxes inside this inline formatting context should ignore their
     /// margins for the purpose of stretching in the block axis.
     ignore_block_margins_for_stretch: LogicalSides1D<bool>,
+
+    /// Whether a non-phantom formatted line has already been laid out in this inline
+    /// formatting context. This is used to apply `text-box-trim: trim-start` only to the
+    /// first formatted line of the block container.
+    laid_out_formatted_line: bool,
+
+    /// Whether the line currently being finished is the last formatted line of the block
+    /// container. This is used to apply `text-box-trim: trim-end` to that line.
+    finishing_last_line: bool,
 }
 
 impl InlineFormattingContextLayout<'_> {
@@ -1263,15 +1272,96 @@ impl InlineFormattingContextLayout<'_> {
 
         // Finally we finish the line itself and convert all of the LineItems into
         // fragments.
+        self.finishing_last_line = true;
         self.finish_current_line_and_reset(
             true,  /* last_line_or_forced_line_break */
             false, /* for_block_level */
         );
+        self.finishing_last_line = false;
+    }
+
+    /// Apply `text-box-trim: trim-start` to the first formatted line of this block
+    /// container. The block-start edge of the line box is moved to the specified
+    /// `text-box-edge` over edge, which removes the leading above the text.
+    ///
+    /// <https://drafts.csswg.org/css-inline-3/#text-box-trim>
+    fn apply_text_box_trim_start(&self, block_sizes: &mut LineBlockSizes) {
+        let style = &self.root_nesting_level.style;
+        let trim = style.get_text_box_trim();
+        if !trim.contains(TextBoxTrim::TRIM_START) {
+            return;
+        }
+
+        let over_edge = match style.get_text_box_edge() {
+            TextBoxEdge::Auto => TextEdgeKeyword::Text,
+            TextBoxEdge::TextEdge(edge) => edge.over,
+        };
+        let font_metrics = &self.root_nesting_level.font_metrics;
+        // The font metrics used here are for the first available font of the block
+        // container. `text` uses the font's ascent (the text-over baseline). The
+        // remaining keywords are only partially supported: `ex` uses the font's
+        // x-height and `cap` falls back to the font ascent until cap-height is
+        // exposed by the font backend.
+        let text_over = match over_edge {
+            TextEdgeKeyword::Text => font_metrics.ascent,
+            TextEdgeKeyword::Ex => font_metrics.x_height,
+            TextEdgeKeyword::Alphabetic => Au::zero(),
+            TextEdgeKeyword::Cap | TextEdgeKeyword::Ideographic | TextEdgeKeyword::IdeographicInk => {
+                font_metrics.ascent
+            },
+        };
+
+        let Some(size) = block_sizes.baseline_relative_size_for_line_height.as_mut() else {
+            return;
+        };
+        let trim_amount = (size.ascent - text_over).max(Au::zero());
+        if trim_amount == Au::zero() {
+            return;
+        }
+        size.ascent -= trim_amount;
+        block_sizes.line_height = (block_sizes.line_height - trim_amount).max(Au::zero());
+    }
+
+    /// Apply `text-box-trim: trim-end` to the last formatted line of this block
+    /// container. The block-end edge of the line box is moved to the specified
+    /// `text-box-edge` under edge, which removes the leading below the text.
+    ///
+    /// <https://drafts.csswg.org/css-inline-3/#text-box-trim>
+    fn apply_text_box_trim_end(&self, block_sizes: &mut LineBlockSizes) {
+        let style = &self.root_nesting_level.style;
+        let trim = style.get_text_box_trim();
+        if !trim.contains(TextBoxTrim::TRIM_END) {
+            return;
+        }
+
+        let under_edge = match style.get_text_box_edge() {
+            TextBoxEdge::Auto => TextEdgeKeyword::Text,
+            TextBoxEdge::TextEdge(edge) => edge.under,
+        };
+        let font_metrics = &self.root_nesting_level.font_metrics;
+        let text_under = match under_edge {
+            TextEdgeKeyword::Text => font_metrics.descent,
+            TextEdgeKeyword::Alphabetic => Au::zero(),
+            TextEdgeKeyword::Cap |
+            TextEdgeKeyword::Ex |
+            TextEdgeKeyword::Ideographic |
+            TextEdgeKeyword::IdeographicInk => font_metrics.descent,
+        };
+
+        let Some(size) = block_sizes.baseline_relative_size_for_line_height.as_mut() else {
+            return;
+        };
+        let trim_amount = (size.descent - text_under).max(Au::zero());
+        if trim_amount == Au::zero() {
+            return;
+        }
+        size.descent -= trim_amount;
+        block_sizes.line_height = (block_sizes.line_height - trim_amount).max(Au::zero());
     }
 
     /// Finish layout of all inline boxes for the current line. This will gather all
     /// [`LineItem`]s and turn them into [`Fragment`]s, then reset the
-    /// [`InlineFormattingContextLayout`] preparing it for laying out a new line.
+    /// [`InlineFormattingContextLayout`] preparing for laying out a new line.
     fn finish_current_line_and_reset(
         &mut self,
         last_line_or_forced_line_break: bool,
@@ -1316,11 +1406,21 @@ impl InlineFormattingContextLayout<'_> {
         let block_start_position =
             self.current_line_block_start_considering_placement_among_floats();
 
-        let effective_block_advance = if is_phantom_line {
+        let mut effective_block_advance = if is_phantom_line {
             LineBlockSizes::zero()
         } else {
             self.current_line_max_block_size_including_nested_containers()
         };
+
+        if !is_phantom_line && !for_block_level {
+            if !self.laid_out_formatted_line {
+                self.apply_text_box_trim_start(&mut effective_block_advance);
+                self.laid_out_formatted_line = true;
+            }
+            if self.finishing_last_line {
+                self.apply_text_box_trim_end(&mut effective_block_advance);
+            }
+        }
 
         let resolved_block_advance = effective_block_advance.resolve();
         let block_end_position = if self.current_line.for_block_level {
@@ -2442,6 +2542,8 @@ impl InlineFormattingContext {
             white_space_collapse: style_text.white_space_collapse,
             text_wrap_mode: style_text.text_wrap_mode,
             ignore_block_margins_for_stretch,
+            laid_out_formatted_line: false,
+            finishing_last_line: false,
         };
 
         for item in self.inline_items.iter() {
