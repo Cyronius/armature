@@ -26,6 +26,17 @@ excluding skipped Firefox results. This gives 57,419 matched IDs. The Firefox ga
 scores on those IDs for each area. The public report and Armature's
 checkout may use different revisions of tests with the same ID. [Firefox 161.0 WPT report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz)
 
+## Web Audio rerun
+
+On 5 December 2026, the Linux release build scored **64.07%** across all 355 `webaudio/` test IDs,
+up from **62.04%** on 30 November. It passed 5,182 of 5,748 reported subtests. The README Web Audio
+row uses this rerun. The whole-suite total retains the 30 November measurement.
+
+Two Servo-specific tests also passed. The interface exposure test checks the new compressor
+constructor. The rendering regression checks stereo gain reduction and look-ahead in an offline
+context, then checks for non-silent samples from a live oscillator routed through the compressor.
+These two tests are outside the 355-test Web Audio score.
+
 ## Historical Servo comparison
 
 The README's Servo gains use the published 7 November scores and the 30 November Armature results restricted

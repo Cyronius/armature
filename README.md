@@ -70,7 +70,7 @@ Each points column uses the Armature results for the test IDs covered by that co
 | XMLHttpRequest | 440 | 97.54% | 92.1% | 94.05% | +1.9 | -3.50 |
 | Mixed Content | 388 | 96.12% | 87.6% | 90.52% | +2.9 | -5.60 |
 | Shadow DOM | 366 | 82.45% (328/366) | 67.3% | 68.52% | +1.2 | -7.92 |
-| Web Audio | 355 | 72.65% | 58.9% | 62.04% | +3.1 | -10.61 |
+| Web Audio | 355 | 72.65% | 58.9% | 64.07% | +5.2 | -8.58 |
 | Workers | 336 | 95.38% | 91.8% | 96.06% | +4.3 | +0.68 |
 | Web Crypto | 334 | 66.89% | 97.5% | 100.00% | +2.5 | +33.11 |
 | Streams | 317 | 93.36% | 91.6% | 94.07% | +2.5 | +0.71 |
@@ -111,6 +111,13 @@ combination of characters.
 
 The built-in authenticator uses ES256 keys stored in the browser profile. Sites can request these
 passkeys from top-level pages and same-origin frames.
+
+### Web Audio
+
+Sites can use `new DynamicsCompressorNode(context)` or `context.createDynamicsCompressor()` in
+real-time and offline audio graphs. The compressor supports mono and stereo input, parameter
+automation, and gain-reduction metering. Custom JavaScript audio processors using `AudioWorklet`
+or `ScriptProcessorNode` remain unsupported. [Web Audio test results](docs/armature/measurement-notes.md#web-audio-rerun)
 
 ### Clipboard
 

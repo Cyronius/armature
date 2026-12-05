@@ -17,6 +17,10 @@ Detail behind the Other directories row of the [README](../../README.md) conform
     mutation observer callbacks in creation order.
   - Web Audio: `WaveShaperNode`, `BiquadFilterNode.getFrequencyResponse()`, `AudioParam` automation event tracking and
     validation, `AudioNode.connect()` and `disconnect()` validation, and `OfflineAudioContext.suspend()`.
+- Web Audio also supports dynamics compression with a 6 ms look-ahead, linked stereo gain, and
+  k-rate automation for threshold, knee, ratio, attack, and release. Stereo panners inherit from
+  `AudioNode`. Offline rendering closes the context on completion, and context lifecycle methods
+  reject calls from discarded documents.
 - **Crashes**: 16 tests that recorded a crash now run. Panics are fixed in:
   - the HTML parser dropping text, doctypes and reparented children that script made impossible to insert
   - service worker registration from a detached iframe
