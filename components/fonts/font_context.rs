@@ -961,6 +961,7 @@ impl FontContext {
         data: &[u8],
         descriptors: CSSFontFaceDescriptors,
     ) -> Option<(LowercaseFontFamilyName, FontTemplate)> {
+        let baselines = crate::base_baseline_offsets_from_data(data);
         let mut bytes = fontsan::process(data)
             .inspect_err(|error| {
                 debug!(
@@ -970,7 +971,7 @@ impl FontContext {
             })
             .ok()?;
         bytes.shrink_to_fit();
-        let font_data = FontData::from_vec(bytes);
+        let font_data = FontData::from_vec_with_baselines(bytes, baselines);
 
         let identifier = FontIdentifier::ArrayBuffer(Uuid::new_v4());
         let handle =
@@ -1373,8 +1374,9 @@ impl RemoteWebFontDownloader {
             font_data.len()
         );
 
+        let baselines = crate::base_baseline_offsets_from_data(&font_data);
         let font_data = match fontsan::process(&font_data) {
-            Ok(bytes) => FontData::from_vec(bytes),
+            Ok(bytes) => FontData::from_vec_with_baselines(bytes, baselines),
             Err(error) => {
                 debug!(
                     "Sanitiser rejected web font url={:?} with {error:?}",

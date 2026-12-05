@@ -15,7 +15,7 @@ use bitflags::bitflags;
 use euclid::default::{Point2D, Rect};
 use euclid::num::Zero;
 use font_types::NameId;
-use fonts_traits::FontDescriptor;
+use fonts_traits::{FontBaselineOffsets, FontDescriptor};
 use icu_locale_core::subtags::Language;
 use icu_properties::props::{EnumeratedProperty, GeneralCategory};
 use log::debug;
@@ -26,7 +26,7 @@ use read_fonts::tables::fvar::Fvar;
 use read_fonts::tables::name::Name as NameTable;
 use read_fonts::tables::os2::{Os2, SelectionFlags};
 use read_fonts::types::Tag;
-use read_fonts::{FontRead, ReadError};
+use read_fonts::{FontRead, ReadError, TableProvider};
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 use servo_base::id::PainterId;
@@ -218,6 +218,68 @@ pub(crate) trait FontTableMethods {
     }
 }
 
+/// Baseline positions from the font's `BASE` table, in pixels above the
+/// alphabetic baseline. Positive values are above the alphabetic baseline.
+#[derive(Clone, Copy, Debug, Default, Deserialize, MallocSizeOf, PartialEq, Serialize)]
+pub struct FontBaselineMetrics {
+    pub alphabetic: Au,
+    pub hanging: Au,
+    pub ideographic_over: Au,
+    pub ideographic_under: Au,
+    pub ideographic_ink_over: Au,
+    pub ideographic_ink_under: Au,
+}
+
+/// Extract baseline positions from a font's `BASE` table. Coordinates are in
+/// font design units, measured above the alphabetic baseline.
+pub(crate) fn base_baseline_offsets(
+    font_ref: &read_fonts::FontRef<'_>,
+) -> Option<FontBaselineOffsets> {
+    let base = font_ref.base().ok()?;
+    let axis = base.horiz_axis()?.ok()?;
+    let tag_list = axis.base_tag_list()?.ok()?;
+    let script_list = axis.base_script_list().ok()?;
+    let records = script_list.base_script_records();
+    let record = records
+        .iter()
+        .find(|record| record.base_script_tag() == Tag::new(b"DFLT"))
+        .or_else(|| records.first())?;
+    let script = record.base_script(script_list.offset_data()).ok()?;
+    let values = script.base_values()?.ok()?;
+
+    let mut offsets = FontBaselineOffsets::default();
+    let mut found = false;
+    for (tag, coordinate) in tag_list
+        .baseline_tags()
+        .iter()
+        .zip(values.base_coords().iter())
+    {
+        let Ok(coordinate) = coordinate else {
+            continue;
+        };
+        let value = coordinate.coordinate();
+        match tag.get() {
+            tag if tag == Tag::new(b"romn") => offsets.alphabetic = value,
+            tag if tag == Tag::new(b"hang") => offsets.hanging = value,
+            tag if tag == Tag::new(b"idtp") => offsets.ideographic_over = value,
+            tag if tag == Tag::new(b"ideo") => offsets.ideographic_under = value,
+            tag if tag == Tag::new(b"icft") => offsets.ideographic_ink_over = value,
+            tag if tag == Tag::new(b"icfb") => offsets.ideographic_ink_under = value,
+            _ => continue,
+        }
+        found = true;
+    }
+    found.then_some(offsets)
+}
+
+/// Extract baseline positions from raw font file data.
+pub fn base_baseline_offsets_from_data(data: &[u8]) -> Option<FontBaselineOffsets> {
+    let font_ref = read_fonts::FontRef::new(data)
+        .or_else(|_| read_fonts::FontRef::from_index(data, 0))
+        .ok()?;
+    base_baseline_offsets(&font_ref)
+}
+
 #[derive(Clone, Debug, Default, Deserialize, MallocSizeOf, PartialEq, Serialize)]
 pub struct FontMetrics {
     pub underline_size: Au,
@@ -226,6 +288,11 @@ pub struct FontMetrics {
     pub strikeout_offset: Au,
     pub leading: Au,
     pub x_height: Au,
+    /// The font's cap height above the baseline, if the font provides it. Used by
+    /// `text-box-edge: cap`.
+    pub cap_height: Option<Au>,
+    /// Baselines from the font's `BASE` table, if it has one.
+    pub base_baselines: Option<FontBaselineMetrics>,
     pub em_size: Au,
     pub ascent: Au,
     pub descent: Au,

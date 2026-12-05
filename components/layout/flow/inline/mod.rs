@@ -1298,17 +1298,22 @@ impl InlineFormattingContextLayout<'_> {
         };
         let font_metrics = &self.root_nesting_level.font_metrics;
         // The font metrics used here are for the first available font of the block
-        // container. `text` uses the font's ascent (the text-over baseline). The
-        // remaining keywords are only partially supported: `ex` uses the font's
-        // x-height and `cap` falls back to the font ascent until cap-height is
-        // exposed by the font backend.
+        // container. `text` uses the font's ascent (the text-over baseline), `ex` uses
+        // the x-height, `cap` uses the cap height, and the ideographic edges use the
+        // corresponding baselines from the font's `BASE` table when available.
         let text_over = match over_edge {
             TextEdgeKeyword::Text => font_metrics.ascent,
             TextEdgeKeyword::Ex => font_metrics.x_height,
+            TextEdgeKeyword::Cap => font_metrics.cap_height.unwrap_or(font_metrics.ascent),
             TextEdgeKeyword::Alphabetic => Au::zero(),
-            TextEdgeKeyword::Cap | TextEdgeKeyword::Ideographic | TextEdgeKeyword::IdeographicInk => {
-                font_metrics.ascent
-            },
+            TextEdgeKeyword::Ideographic => font_metrics
+                .base_baselines
+                .map(|baselines| baselines.ideographic_over)
+                .unwrap_or(font_metrics.ascent),
+            TextEdgeKeyword::IdeographicInk => font_metrics
+                .base_baselines
+                .map(|baselines| baselines.ideographic_ink_over)
+                .unwrap_or(font_metrics.ascent),
         };
 
         let Some(size) = block_sizes.baseline_relative_size_for_line_height.as_mut() else {
@@ -1339,13 +1344,24 @@ impl InlineFormattingContextLayout<'_> {
             TextBoxEdge::TextEdge(edge) => edge.under,
         };
         let font_metrics = &self.root_nesting_level.font_metrics;
+        // The `under` baselines are measured as distances below the line's
+        // alphabetic baseline, but the values from the `BASE` table are measured
+        // above it.
         let text_under = match under_edge {
             TextEdgeKeyword::Text => font_metrics.descent,
-            TextEdgeKeyword::Alphabetic => Au::zero(),
-            TextEdgeKeyword::Cap |
-            TextEdgeKeyword::Ex |
-            TextEdgeKeyword::Ideographic |
-            TextEdgeKeyword::IdeographicInk => font_metrics.descent,
+            TextEdgeKeyword::Alphabetic => font_metrics
+                .base_baselines
+                .map(|baselines| -baselines.alphabetic)
+                .unwrap_or(Au::zero()),
+            TextEdgeKeyword::Ideographic => font_metrics
+                .base_baselines
+                .map(|baselines| -baselines.ideographic_under)
+                .unwrap_or(font_metrics.descent),
+            TextEdgeKeyword::IdeographicInk => font_metrics
+                .base_baselines
+                .map(|baselines| -baselines.ideographic_ink_under)
+                .unwrap_or(font_metrics.descent),
+            TextEdgeKeyword::Cap | TextEdgeKeyword::Ex => font_metrics.descent,
         };
 
         let Some(size) = block_sizes.baseline_relative_size_for_line_height.as_mut() else {

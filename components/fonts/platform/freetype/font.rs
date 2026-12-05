@@ -6,7 +6,9 @@ use std::fs::File;
 
 use app_units::Au;
 use euclid::default::{Point2D, Rect, Size2D};
-use fonts_traits::{FontIdentifier, FontTemplateDescriptor, LocalFontIdentifier};
+use fonts_traits::{
+    FontBaselineOffsets, FontIdentifier, FontTemplateDescriptor, LocalFontIdentifier,
+};
 use freetype_sys::{
     FT_F26Dot6, FT_Get_Char_Index, FT_Get_Kerning, FT_GlyphSlot, FT_KERNING_DEFAULT,
     FT_LOAD_DEFAULT, FT_LOAD_NO_HINTING, FT_Load_Glyph, FT_Size_Metrics, FT_SizeRec, FT_UInt,
@@ -24,7 +26,9 @@ use webrender_api::{FontInstanceFlags, FontInstancePlatformOptions, FontVariatio
 
 use super::library_handle::FreeTypeLibraryHandle;
 use crate::FontData;
-use crate::font::{FontMetrics, FontTableMethods, FractionalPixel, PlatformFontMethods};
+use crate::font::{
+    FontBaselineMetrics, FontMetrics, FontTableMethods, FractionalPixel, PlatformFontMethods,
+};
 use crate::glyph::GlyphId;
 use crate::platform::freetype::freetype_face::{
     FALLBACK_HINTING_STYLE, FontBackingStore, FreeTypeFace,
@@ -63,6 +67,10 @@ pub struct PlatformFont {
 
     /// A member that allows using `skrifa` to read values from this font.
     table_provider_data: FreeTypeFaceTableProviderData,
+
+    /// Baseline positions from the original font's `BASE` table. Web fonts are
+    /// sanitized, which drops this table, so the values are carried separately.
+    base_baselines: Option<FontBaselineOffsets>,
 }
 
 impl PlatformFontMethods for PlatformFont {
@@ -90,6 +98,7 @@ impl PlatformFontMethods for PlatformFont {
             requested_face_size,
             actual_face_size,
             table_provider_data,
+            base_baselines: font_data.baselines(),
             variations: vec![],
             synthetic_bold,
         })
@@ -131,6 +140,7 @@ impl PlatformFontMethods for PlatformFont {
             requested_face_size,
             actual_face_size,
             table_provider_data,
+            base_baselines: None,
             variations: vec![],
             synthetic_bold,
         })
@@ -292,7 +302,29 @@ impl PlatformFontMethods for PlatformFont {
         // impossible or impractical to determine the x-height, a value of
         // 0.5em should be used."
         let mut x_height = 0.5 * em_height;
+        let mut cap_height = None;
         let mut average_advance = 0.0;
+
+        let base_baselines = self
+            .base_baselines
+            .or_else(|| {
+                font_ref
+                    .as_ref()
+                    .ok()
+                    .and_then(crate::base_baseline_offsets)
+            })
+            .map(|offsets| FontBaselineMetrics {
+                alphabetic: Au::from_f64_px(offsets.alphabetic as f64 * y_scale),
+                hanging: Au::from_f64_px(offsets.hanging as f64 * y_scale),
+                ideographic_over: Au::from_f64_px(offsets.ideographic_over as f64 * y_scale),
+                ideographic_under: Au::from_f64_px(offsets.ideographic_under as f64 * y_scale),
+                ideographic_ink_over: Au::from_f64_px(
+                    offsets.ideographic_ink_over as f64 * y_scale,
+                ),
+                ideographic_ink_under: Au::from_f64_px(
+                    offsets.ideographic_ink_under as f64 * y_scale,
+                ),
+            });
 
         if let Ok(os2) = font_ref.and_then(|font_ref| font_ref.os2()) {
             let y_strikeout_size = os2.y_strikeout_size();
@@ -305,6 +337,11 @@ impl PlatformFontMethods for PlatformFont {
             let sx_height = os2.sx_height().unwrap_or(0);
             if !sx_height.is_zero() {
                 x_height = sx_height as f64 * y_scale;
+            }
+
+            let s_cap_height = os2.s_cap_height().unwrap_or(0);
+            if !s_cap_height.is_zero() {
+                cap_height = Some(Au::from_f64_px(s_cap_height as f64 * y_scale));
             }
 
             let x_average_char_width = os2.x_avg_char_width();
@@ -340,6 +377,8 @@ impl PlatformFontMethods for PlatformFont {
             strikeout_offset: Au::from_f64_px(strikeout_offset),
             leading: Au::from_f64_px(leading),
             x_height: Au::from_f64_px(x_height),
+            cap_height,
+            base_baselines,
             em_size: Au::from_f64_px(em_height),
             ascent: Au::from_f64_px(max_ascent),
             descent: Au::from_f64_px(max_descent),
