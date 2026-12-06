@@ -17,10 +17,8 @@ feature-depth = 1
 # quickly, which could be abused by supply-chain attacks that yank old versions.
 yanked = "allow"
 ignore = [
-    # WebDriver 0.54 uses cookie 0.16 without the private-cookie feature.
-    "RUSTSEC-2026-0594",
-    # Chrono is still used by DevTools, networking, script and tracing-perfetto.
-    "RUSTSEC-2026-0543",
+    { id = "RUSTSEC-2026-0594", reason = "WebDriver uses cookie 0.16 without private-cookie support" },
+    { id = "RUSTSEC-2026-0543", reason = "Chrono is still used by DevTools, networking, script and tracing-perfetto" },
     # The crate `paste` is no longer maintained.
     "RUSTSEC-2024-0436",
     # The crate `unic-char-range` is unmaintained.
