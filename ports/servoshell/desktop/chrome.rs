@@ -443,6 +443,7 @@ impl Chrome {
         let view = WebViewBuilder::new(state.servo(), context.clone())
             .url(Url::parse(&data).expect("valid chrome data URL"))
             .hidpi_scale_factor(window.platform_window().hidpi_scale_factor())
+            .hidden_from_devtools(true)
             .delegate(Rc::new(ChromeDelegate {
                 window: Rc::downgrade(window),
                 messages: messages.clone(),

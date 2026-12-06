@@ -475,14 +475,10 @@ fn webdriver_port() -> impl Parser<Option<u16>> {
     )
 }
 
-fn web_chrome() -> impl Parser<Option<bool>> {
-    let enable = long("web-chrome")
-        .help("Use the Armature browser shell (the desktop default).")
-        .req_flag(true);
-    let disable = long("no-web-chrome")
-        .help("Use the previous desktop interface.")
-        .req_flag(false);
-    construct!([enable, disable]).optional()
+fn web_chrome() -> impl Parser<bool> {
+    long("web-chrome")
+        .help("Use the Armature browser shell. Desktop windows always do; kept for existing launchers.")
+        .switch()
 }
 
 fn map_debug_options(arg: String) -> Vec<String> {
@@ -558,7 +554,7 @@ struct CmdArgs {
     headless: bool,
 
     #[bpaf(external)]
-    web_chrome: Option<bool>,
+    web_chrome: bool,
 
     ///
     /// Path to a hosts file (like `/etc/hosts`).
@@ -842,17 +838,11 @@ fn parse_arguments_helper(args_without_binary: Args) -> ArgumentParsingResult {
         log::error!("Memory reporting only works with tracing and tracing-hitrace enabled.");
     }
 
-    let web_chrome_available = !cmd_args.headless &&
-        cmd_args.webdriver_port.is_none() &&
-        !preferences.devtools_server_enabled &&
-        !cfg!(any(target_os = "android", target_env = "ohos"));
-    if cmd_args.web_chrome == Some(true) && !web_chrome_available {
-        eprintln!(
-            "--web-chrome requires desktop windowing and exclusive control of the chrome WebView"
-        );
+    let web_chrome = !cmd_args.headless && !cfg!(any(target_os = "android", target_env = "ohos"));
+    if cmd_args.web_chrome && !web_chrome {
+        eprintln!("--web-chrome requires a desktop window");
         return ArgumentParsingResult::ErrorParsing;
     }
-    let web_chrome = cmd_args.web_chrome.unwrap_or(web_chrome_available);
     if web_chrome {
         // Sites such as GitHub rely on these features. Preserve explicit --pref overrides.
         for &pref in WEB_CHROME_PREFS {

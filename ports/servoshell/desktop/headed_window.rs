@@ -11,7 +11,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use euclid::{Angle, Length, Point2D, Rect, Rotation3D, Scale, Size2D, UnknownUnit, Vector3D};
+use euclid::{Angle, Point2D, Rect, Rotation3D, Scale, Size2D, UnknownUnit, Vector3D};
 use keyboard_types::ShortcutMatcher;
 use log::{debug, info};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawWindowHandle};
@@ -120,7 +120,6 @@ impl HeadedWindow {
         servoshell_preferences: &ServoShellPreferences,
         event_loop: &ActiveEventLoop,
         event_loop_proxy: EventLoopProxy<AppEvent>,
-        initial_url: Url,
     ) -> Rc<Self> {
         let no_native_titlebar =
             servoshell_preferences.no_native_titlebar && !servoshell_preferences.web_chrome;
@@ -201,7 +200,6 @@ impl HeadedWindow {
             event_loop,
             event_loop_proxy.clone(),
             rendering_context.clone(),
-            initial_url,
         ));
 
         debug!("Created window {:?}", winit_window.id());
@@ -328,7 +326,7 @@ impl HeadedWindow {
             self.gui.borrow().chrome_origin()
         } else {
             let gui = self.gui.borrow();
-            euclid::Vector2D::new(gui.sidebar_width().get(), gui.toolbar_height().get())
+            euclid::Vector2D::new(gui.sidebar_width().get(), 0.0)
         }
     }
 
@@ -787,10 +785,6 @@ impl HeadedWindow {
         dialogs.contains_key(&webview_id)
     }
 
-    fn toolbar_height(&self) -> Length<f32, DeviceIndependentPixel> {
-        self.gui.borrow().toolbar_height()
-    }
-
     pub(crate) fn handle_winit_window_event(
         &self,
         state: Rc<RunningAppState>,
@@ -812,7 +806,7 @@ impl HeadedWindow {
         // contents are available to the window manager.
         if event == WindowEvent::RedrawRequested || resized {
             let mut gui = self.gui.borrow_mut();
-            gui.update(&state, &window, self);
+            gui.update(&window, self);
             gui.paint(&self.winit_window);
         }
 
@@ -838,13 +832,7 @@ impl HeadedWindow {
             {
                 return true;
             }
-            if self.chrome.borrow().is_some() {
-                return false;
-            }
-            // Otherwise, if the cursor is over the egui interface, forward the event.
-            self.last_mouse_position
-                .get()
-                .is_none_or(|point| self.gui.borrow().is_in_egui_toolbar_rect(point))
+            false
         };
 
         // Handle the event
@@ -1187,13 +1175,12 @@ impl PlatformWindow for HeadedWindow {
 
     fn screen_geometry(&self) -> ScreenGeometry {
         let hidpi_factor = self.hidpi_scale_factor();
-        let toolbar_size = Size2D::new(0.0, (self.toolbar_height() * self.hidpi_scale_factor()).0);
         let screen_size = self.screen_size.to_f32() * hidpi_factor;
 
         // FIXME: In reality, this should subtract screen space used by the system interface
         // elements, but it is difficult to get this value with `winit` currently. See:
         // See https://github.com/rust-windowing/winit/issues/2494
-        let available_screen_size = screen_size - toolbar_size;
+        let available_screen_size = screen_size;
 
         let window_rect = DeviceIntRect::from_origin_and_size(
             winit_position_to_euclid_point(self.winit_window.outer_position().unwrap_or_default()),
@@ -1232,7 +1219,7 @@ impl PlatformWindow for HeadedWindow {
             *self.last_title.borrow_mut() = title;
         }
 
-        self.gui.borrow_mut().update_webview_data(window)
+        false
     }
 
     fn request_repaint(&self, _: &ServoShellWindow) {

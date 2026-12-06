@@ -178,11 +178,9 @@ pub(crate) enum UserInterfaceCommand {
     Back,
     Forward,
     Reload,
-    ReloadAll,
     #[cfg(not(any(target_os = "android", target_env = "ohos")))]
     RestoreSession,
     NewWebView,
-    CloseWebView(WebViewId),
     NewWindow(TopLevelWebViewCreationRequest),
 }
 
@@ -232,6 +230,7 @@ pub(crate) struct RunningAppState {
     exit_scheduled: Cell<bool>,
 
     /// Whether the user has enabled experimental preferences.
+    #[cfg_attr(not(target_os = "android"), expect(dead_code))]
     experimental_preferences_enabled: Cell<bool>,
 
     /// The set of [`ServoShellWindow`]s that currently exist for this instance of servoshell.
@@ -442,12 +441,7 @@ impl RunningAppState {
         }
     }
 
-    #[cfg_attr(any(target_os = "android", target_env = "ohos"), expect(dead_code))]
-    pub(crate) fn experimental_preferences_enabled(&self) -> bool {
-        self.experimental_preferences_enabled.get()
-    }
-
-    #[cfg_attr(target_env = "ohos", expect(dead_code))]
+    #[cfg_attr(not(target_os = "android"), expect(dead_code))]
     pub(crate) fn set_experimental_preferences_enabled(&self, new_value: bool) {
         let old_value = self.experimental_preferences_enabled.replace(new_value);
         if old_value == new_value {

@@ -348,40 +348,33 @@ mod web_chrome {
     }
 
     #[test]
-    fn desktop_launches_default_to_web_chrome() {
-        for arguments in [&[][..], &["https://example.org"], &["--web-chrome"]] {
-            assert_eq!(chrome_and_web_features(arguments), (true, true, true));
-        }
-    }
-
-    #[test]
-    fn non_browsing_modes_and_explicit_opt_out_skip_web_chrome() {
+    fn desktop_windows_always_use_web_chrome() {
         for arguments in [
-            &["--headless"][..],
+            &[][..],
+            &["https://example.org"],
+            &["--web-chrome"],
             &["--webdriver=7000"],
             &["--pref", "devtools_server_enabled=true"],
-            &["--no-web-chrome"],
         ] {
-            assert_eq!(chrome_and_web_features(arguments), (false, false, false));
+            assert_eq!(chrome_and_web_features(arguments), (true, true, true));
         }
         #[cfg(feature = "devtools")]
         assert_eq!(
             chrome_and_web_features(&["--devtools=127.0.0.1:7000"]),
-            (false, false, false)
+            (true, true, true)
         );
     }
 
     #[test]
-    fn explicit_web_chrome_rejects_incompatible_modes() {
-        for arguments in [
-            ["--web-chrome", "--headless"],
-            ["--web-chrome", "--no-web-chrome"],
-        ] {
-            assert!(matches!(
-                parse_command_line_arguments(arguments.as_slice()),
-                ArgumentParsingResult::ErrorParsing
-            ));
-        }
+    fn headless_runs_skip_web_chrome() {
+        assert_eq!(
+            chrome_and_web_features(&["--headless"]),
+            (false, false, false)
+        );
+        assert!(matches!(
+            parse_command_line_arguments(&["--web-chrome", "--headless"]),
+            ArgumentParsingResult::ErrorParsing
+        ));
     }
 
     #[test]

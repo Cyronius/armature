@@ -61,9 +61,6 @@ pub(crate) struct ServoShellWindow {
     /// Whether or not Servo needs to repaint its display. Currently this is global
     /// because every `WebView` shares a `RenderingContext`.
     needs_repaint: Cell<bool>,
-    /// List of webviews that have favicon textures which are not yet uploaded
-    /// to the GPU by egui.
-    pending_favicon_loads: RefCell<Vec<WebViewId>>,
     /// Pending [`UserInterfaceCommand`] that have yet to be processed by the main loop.
     pending_commands: RefCell<Vec<UserInterfaceCommand>>,
 }
@@ -83,7 +80,6 @@ impl ServoShellWindow {
             close_scheduled: Default::default(),
             needs_update: Default::default(),
             needs_repaint: Default::default(),
-            pending_favicon_loads: Default::default(),
             pending_commands: Default::default(),
         }
     }
@@ -287,8 +283,7 @@ impl ServoShellWindow {
         self.set_needs_repaint();
     }
 
-    pub(crate) fn notify_favicon_changed(&self, webview: WebView) {
-        self.pending_favicon_loads.borrow_mut().push(webview.id());
+    pub(crate) fn notify_favicon_changed(&self, _webview: WebView) {
         self.set_needs_repaint();
     }
 
@@ -314,12 +309,6 @@ impl ServoShellWindow {
             .active()
             .or(webview_collection.newest())
             .cloned()
-    }
-
-    /// Return a list of all webviews that have favicons that have not yet been loaded by egui.
-    #[cfg_attr(any(target_os = "android", target_env = "ohos"), expect(dead_code))]
-    pub(crate) fn take_pending_favicon_loads(&self) -> Vec<WebViewId> {
-        std::mem::take(&mut *self.pending_favicon_loads.borrow_mut())
     }
 
     pub(crate) fn show_embedder_control(
@@ -386,14 +375,6 @@ impl ServoShellWindow {
                         active_webview.reload();
                     }
                 },
-                UserInterfaceCommand::ReloadAll => {
-                    for window in state.windows().iter() {
-                        window.set_needs_update();
-                        for (_, webview) in window.webviews() {
-                            webview.reload();
-                        }
-                    }
-                },
                 UserInterfaceCommand::NewWebView => {
                     self.set_needs_update();
                     let url = Url::parse("servo:newtab").expect("Should always be able to parse");
@@ -405,10 +386,6 @@ impl ServoShellWindow {
                     if let Some(headed) = self.platform_window.as_headed_window() {
                         headed.focus_new_tab_address(self);
                     }
-                },
-                UserInterfaceCommand::CloseWebView(id) => {
-                    self.set_needs_update();
-                    self.close_webview(id);
                 },
                 #[cfg(not(any(target_os = "android", target_env = "ohos")))]
                 UserInterfaceCommand::RestoreSession => {

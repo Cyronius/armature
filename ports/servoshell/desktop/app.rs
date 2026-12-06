@@ -172,7 +172,7 @@ impl App {
     #[servo::servo_tracing::instrument(level = "debug", skip_all)]
     fn create_platform_window(
         &self,
-        url: Url,
+        _url: Url,
         active_event_loop: Option<&ActiveEventLoop>,
     ) -> Rc<dyn PlatformWindow> {
         assert_eq!(
@@ -190,7 +190,6 @@ impl App {
             self.event_loop_proxy
                 .clone()
                 .expect("Should always have event loop proxy in headed mode."),
-            url,
         )
     }
 
