@@ -13,8 +13,9 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use serde_json::{Value, json};
 use servo::{
     ConsoleLogLevel, ContextMenu, ContextMenuItem, Cursor, EmbedderControl, EmbedderControlId,
-    JSValue, LoadStatus, NavigationRequest, OffscreenRenderingContext, SimpleDialog, WebView,
-    WebViewBuilder, WebViewDelegate, WebViewId,
+    JSValue, LoadStatus, NavigationRequest, OffscreenRenderingContext, SelectElement,
+    SelectElementOption, SelectElementOptionOrOptgroup, SimpleDialog, WebView, WebViewBuilder,
+    WebViewDelegate, WebViewId,
 };
 use url::Url;
 use winit::event_loop::EventLoopProxy;
@@ -115,6 +116,8 @@ pub(crate) enum PageDialog {
     Simple(SimpleDialog),
     /// A context menu, with its top-left corner in window coordinates.
     ContextMenu(ContextMenu, (f32, f32)),
+    /// A `<select>` popup, with the element's rectangle in window coordinates.
+    Select(SelectElement, euclid::default::Box2D<f32>),
 }
 
 impl PageDialog {
@@ -122,6 +125,7 @@ impl PageDialog {
         match self {
             Self::Simple(dialog) => Some(dialog.id()),
             Self::ContextMenu(menu, _) => Some(menu.id()),
+            Self::Select(select, _) => Some(select.id()),
         }
     }
 
@@ -153,6 +157,38 @@ impl PageDialog {
                     })
                     .collect();
                 json!({ "kind": "menu", "x": x, "y": y, "items": items })
+            },
+            Self::Select(select, rect) => {
+                let option = |option: &SelectElementOption, grouped: bool| {
+                    json!({
+                        "id": option.id,
+                        "label": option.label,
+                        "enabled": !option.is_disabled,
+                        "grouped": grouped,
+                    })
+                };
+                let mut items = Vec::new();
+                for entry in select.options() {
+                    match entry {
+                        SelectElementOptionOrOptgroup::Option(entry) => {
+                            items.push(option(entry, false))
+                        },
+                        SelectElementOptionOrOptgroup::Optgroup { label, options } => {
+                            items.push(json!({ "group": label }));
+                            items.extend(options.iter().map(|entry| option(entry, true)));
+                        },
+                    }
+                }
+                json!({
+                    "kind": "select",
+                    "x": rect.min.x,
+                    "y": rect.max.y,
+                    "top": rect.min.y,
+                    "width": rect.width(),
+                    "multiple": select.allow_select_multiple(),
+                    "selected": select.selected_options(),
+                    "items": items,
+                })
             },
         }
     }
@@ -187,6 +223,35 @@ impl PageDialog {
                     Some(action) if response["accept"] == true => menu.select(action),
                     _ => menu.dismiss(),
                 }
+            },
+            Self::Select(mut select, _) => {
+                if response["accept"] == true &&
+                    let Some(chosen) = response["selected"].as_array()
+                {
+                    // Only enabled options the page offered can be chosen.
+                    let allowed: Vec<usize> = select
+                        .options()
+                        .iter()
+                        .flat_map(|entry| match entry {
+                            SelectElementOptionOrOptgroup::Option(option) => {
+                                std::slice::from_ref(option)
+                            },
+                            SelectElementOptionOrOptgroup::Optgroup { options, .. } => options,
+                        })
+                        .filter(|option| !option.is_disabled)
+                        .map(|option| option.id)
+                        .collect();
+                    let mut chosen: Vec<usize> = chosen
+                        .iter()
+                        .filter_map(|id| id.as_u64().map(|id| id as usize))
+                        .filter(|id| allowed.contains(id))
+                        .collect();
+                    if !select.allow_select_multiple() {
+                        chosen.truncate(1);
+                    }
+                    select.select(chosen);
+                }
+                select.submit();
             },
         }
     }

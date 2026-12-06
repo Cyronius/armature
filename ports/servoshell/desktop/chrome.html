@@ -179,6 +179,15 @@
   #dialog-menu .item:hover, #dialog-menu .item[aria-selected="true"] { background: var(--active); }
   #dialog-menu .item:disabled { color: #5a6379; background: none; cursor: default; }
   #dialog-menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
+  /* A <select> popup: at least as wide as the element, scrolling past a screenful of options. */
+  #dialog.select { max-width: 480px; }
+  #dialog.select #dialog-menu { max-height: 320px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  #dialog-menu .group { height: 26px; padding: 0 12px; line-height: 26px; font-size: 12px; font-weight: 600; color: var(--faint); white-space: nowrap; }
+  #dialog-menu .item.grouped { padding-left: 22px; }
+  #dialog-menu .item.chosen { color: var(--accent); }
+  #dialog-menu .item { display: flex; align-items: center; }
+  #dialog-menu .item .check { width: 14px; height: 14px; margin-right: 8px; flex: none; }
+  #dialog-menu .item .check svg { width: 14px; height: 14px; }
   #foot { display: flex; align-items: center; gap: 16px; height: 30px; flex: none; padding: 0 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; }
 </style>
 <div id="surfaces">
@@ -342,8 +351,8 @@
   function report() {
     const element = surface && byId(surface);
     const rect = element ? element.getBoundingClientRect() : {width: 0, height: 0};
-    const wanted = surface === "dialog" && shownDialog?.kind === "menu" ?
-      {anchor: "at", x: shownDialog.x, y: shownDialog.y, width: Math.ceil(rect.width), height: Math.ceil(rect.height)} :
+    const wanted = surface === "dialog" && popup() ?
+      {anchor: "at", x: shownDialog.x, y: popupTop(rect.height), width: Math.ceil(rect.width), height: Math.ceil(rect.height)} :
       home ? {anchor: "left", width: 8192, height: "full", reserve: false} :
       surface === "bar" && docked ?
       {anchor: "left", width: drawerWidth, height: "full", reserve: pinned} :
@@ -1209,20 +1218,89 @@
   });
 
   // ---- dialogs pages open
-  let shownDialog = null, menuItems = [], menuSelected = -1;
+  let shownDialog = null, menuItems = [], menuSelected = -1, chosen = [];
+  let typed = "", typedAt = 0;
+  const popup = () => shownDialog?.kind === "menu" || shownDialog?.kind === "select";
+  // A select opens below its element, or above it when there is no room below.
+  function popupTop(height) {
+    const {y, top, kind} = shownDialog;
+    if (kind === "select" && windowHeight && y + height > windowHeight && top - height >= 0) return top - height;
+    return y;
+  }
   function answerDialog(accept, index = null) {
     if (!shownDialog) return;
     const value = shownDialog.kind === "prompt" ? byId("dialog-value").value : null;
-    send("dialogResponse", {id: shownDialog.id, accept, value, index});
+    const selected = shownDialog.kind === "select" ? chosen : null;
+    send("dialogResponse", {id: shownDialog.id, accept, value, index, selected});
+  }
+  function choose(id) {
+    if (!shownDialog.multiple) { chosen = [id]; answerDialog(true); return; }
+    chosen = chosen.includes(id) ? chosen.filter(other => other !== id) : [...chosen, id];
+    for (const item of menuItems) {
+      const on = chosen.includes(Number(item.dataset.id));
+      item.classList.toggle("chosen", on);
+      item.setAttribute("aria-checked", String(on));
+      item.querySelector(".check").innerHTML = on ? svg("check") : "";
+    }
+  }
+  function drawSelect(dialog) {
+    const list = byId("dialog-menu");
+    list.replaceChildren();
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-multiselectable", String(dialog.multiple));
+    byId("dialog").style.minWidth = Math.max(120, Math.ceil(dialog.width)) + "px";
+    menuItems = [];
+    chosen = [...dialog.selected];
+    typed = "";
+    typedAt = 0;
+    for (const entry of dialog.items) {
+      if (entry.group !== undefined) {
+        list.append(make("div", "group", entry.group));
+        continue;
+      }
+      const item = make("button", "item" + (entry.grouped ? " grouped" : ""));
+      item.type = "button";
+      item.setAttribute("role", "option");
+      if (dialog.multiple) item.append(make("span", "check"));
+      item.append(document.createTextNode(entry.label));
+      item.disabled = !entry.enabled;
+      item.dataset.id = entry.id;
+      item.dataset.label = entry.label.trim().toLowerCase();
+      item.onclick = () => choose(entry.id);
+      item.onmouseenter = () => { if (!item.disabled) selectMenuItem(menuItems.indexOf(item)); };
+      list.append(item);
+      if (entry.enabled) menuItems.push(item);
+    }
+    if (dialog.multiple) {
+      const selected = chosen;
+      chosen = [];
+      for (const id of selected) choose(id);
+    } else {
+      for (const item of menuItems) item.classList.toggle("chosen", chosen.includes(Number(item.dataset.id)));
+    }
+  }
+  // Typing letters jumps to the next option that starts with them, as a native select does.
+  function typeAhead(key) {
+    const now = Date.now();
+    typed = now - typedAt > 800 ? key : typed + key;
+    typedAt = now;
+    const text = typed.toLowerCase();
+    const order = menuItems.map((_, index) => (menuSelected + (typed.length === 1 ? 1 : 0) + index) % menuItems.length);
+    const found = order.find(index => menuItems[index].dataset.label.startsWith(text));
+    if (found !== undefined) selectMenuItem(found);
   }
   function selectMenuItem(next) {
     menuSelected = next;
     menuItems.forEach((item, index) => item.setAttribute("aria-selected", String(index === next)));
     menuItems[next]?.focus();
+    menuItems[next]?.scrollIntoView({block: "nearest"});
   }
   function drawMenu(dialog) {
     const list = byId("dialog-menu");
     list.replaceChildren();
+    list.setAttribute("role", "menu");
+    list.removeAttribute("aria-multiselectable");
+    byId("dialog").style.minWidth = "";
     menuItems = [];
     dialog.items.forEach((entry, index) => {
       if (entry.separator) { list.append(document.createElement("hr")); return; }
@@ -1243,15 +1321,19 @@
     if (dialog) {
       if (shownDialog?.id !== dialog.id) {
         shownDialog = dialog;
-        byId("dialog").classList.toggle("menu", dialog.kind === "menu");
-        if (dialog.kind === "menu") {
-          drawMenu(dialog);
+        byId("dialog").classList.toggle("menu", popup());
+        byId("dialog").classList.toggle("select", dialog.kind === "select");
+        if (popup()) {
+          if (dialog.kind === "menu") drawMenu(dialog); else drawSelect(dialog);
           surface = "";
           show("dialog");
           send("focusChrome");
-          selectMenuItem(-1);
           byId("dialog").setAttribute("tabindex", "-1");
           byId("dialog").focus();
+          const current = dialog.kind === "select" ?
+            menuItems.findIndex(item => chosen.includes(Number(item.dataset.id))) : -1;
+          selectMenuItem(current);
+          if (current < 0) byId("dialog").focus();
           return;
         }
         // The origin comes from the shell, so the page cannot pretend to be someone else.
@@ -1277,17 +1359,26 @@
   byId("dialog-ok").onclick = () => answerDialog(true);
   byId("dialog-cancel").onclick = () => answerDialog(false);
   byId("dialog").addEventListener("keydown", event => {
-    if (shownDialog?.kind === "menu") {
+    if (popup()) {
+      const select = shownDialog.kind === "select";
       const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
+      const current = menuItems[menuSelected];
+      event.preventDefault();
       if (step && menuItems.length) {
-        event.preventDefault();
-        selectMenuItem((menuSelected + step + menuItems.length) % menuItems.length);
-      } else if (event.key === "Enter" && menuSelected >= 0) {
-        event.preventDefault();
-        answerDialog(true, Number(menuItems[menuSelected].dataset.index));
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        answerDialog(false);
+        // A select stops at its ends; a menu wraps around.
+        const next = menuSelected + step;
+        selectMenuItem(select ? Math.max(0, Math.min(menuItems.length - 1, next)) : (next + menuItems.length) % menuItems.length);
+      } else if (select && (event.key === "Home" || event.key === "End")) {
+        selectMenuItem(event.key === "Home" ? 0 : menuItems.length - 1);
+      } else if (event.key === "Enter" || (event.key === " " && Date.now() - typedAt > 800)) {
+        if (select && shownDialog.multiple && event.key === "Enter") answerDialog(true);
+        else if (select && current) choose(Number(current.dataset.id));
+        else if (current) answerDialog(true, Number(current.dataset.index));
+      } else if (event.key === "Escape" || event.key === "Tab") {
+        // Leaving a multiple select keeps what was ticked, as closing a native one does.
+        answerDialog(select && shownDialog.multiple);
+      } else if (select && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        typeAhead(event.key);
       }
       return;
     }
@@ -1352,7 +1443,7 @@
       endDrag();
     } else if (surface === "dialog") {
       // A press on the page closes a popup; a modal dialog holds the page, so none arrives.
-      if (shownDialog?.kind === "menu" && (type === "dismiss" || type === "summon")) answerDialog(false);
+      if (popup() && (type === "dismiss" || type === "summon")) answerDialog(shownDialog.kind === "select" && shownDialog.multiple);
     } else if (type === "summon") {
       // The lone Alt opens the drawer, and puts it away again. A pinned drawer cannot be put
       // away, so there the key moves the keyboard in and out of it.

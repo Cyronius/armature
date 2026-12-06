@@ -1465,9 +1465,13 @@ impl PlatformWindow for HeadedWindow {
         let control_id = embedder_control.id();
         match embedder_control {
             EmbedderControl::SelectElement(prompt) => {
-                // FIXME: Reading the toolbar height is needed here to properly position the select dialog.
-                // But if the toolbar height changes while the dialog is open then the position won't be updated
                 let offset = self.view_offset(webview_id);
+                if let Some(chrome) = self.chrome.borrow().as_ref() {
+                    let rect = prompt.position().to_f32() / self.hidpi_scale_factor();
+                    let rect = rect.translate(offset).to_untyped();
+                    chrome.show_dialog(webview_id, PageDialog::Select(prompt, rect));
+                    return;
+                }
                 self.add_dialog(
                     webview_id,
                     Dialog::new_select_element_dialog(prompt, offset),

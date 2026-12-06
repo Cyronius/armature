@@ -37,6 +37,12 @@ For `menu` (a context menu) it is `{id, kind, x, y, items}`. `x` and `y` are the
 window, and each item is `{label, enabled}` or `{separator: true}`. Draw it there with a surface anchored `at` that
 point. A menu is not modal: a press on the page sends `dismiss`, and switching tabs closes it.
 
+For `select` (a `<select>` popup) it is `{id, kind, x, y, top, width, multiple, selected, items}`. `x`, `y` is the
+element's bottom-left corner and `top` its top edge, so the popup can open above the element when there is no room
+below; `width` is the element's width. `selected` lists option ids. Each item is `{id, label, enabled, grouped}` or
+an option group heading `{group}`. Answer with `selected`; a dismissal keeps the page's selection. Like a menu, it is
+not modal.
+
 An alert, confirm or prompt belongs to its tab. The shell holds pointer input to that tab's page until the dialog is answered, and
 keeps the interface focused while that tab is active. Other tabs and shell shortcuts keep working. Answer with
 `dialogResponse`. If the tab closes first, the page gets its default answer.
@@ -60,5 +66,5 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `download` | `{url}` | Download to the user's downloads folder. |
 | `savePage` | — | Save the active page as HTML. |
 | `find` | `{text, backward}` | Find in the active page. |
-| `dialogResponse` | `{id, accept, value, index}` | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. |
+| `dialogResponse` | `{id, accept, value, index, selected}` | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. |
 | `queryDOM`, `mutateDOM`, `evaluateScript` | `{id, target, ...}` | Scripting access to a tab, answered through `finishChromeRequest`. |
