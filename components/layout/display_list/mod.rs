@@ -391,68 +391,68 @@ impl DisplayListBuilder<'_> {
         );
 
         let spatial_id = self.spatial_id(clip.parent_scroll_node_id);
-        let new_clip_id = if let Some(clip::MaskClip::Polygon { points, even_odd }) =
-            clip.mask.as_deref()
-        {
-            match self.polygon_mask(points, *even_odd) {
-                Some((image, rect)) => self.wr().define_clip_image_mask(
+        let new_clip_id =
+            if let Some(clip::MaskClip::Polygon { points, even_odd }) = clip.mask.as_deref() {
+                match self.polygon_mask(points, *even_odd) {
+                    Some((image, rect)) => self.wr().define_clip_image_mask(
+                        spatial_id,
+                        wr::ImageMask { image, rect },
+                        &[],
+                        wr::FillRule::Nonzero,
+                    ),
+                    None => self.wr().define_clip_rect(
+                        spatial_id,
+                        LayoutRect::from_origin_and_size(clip.rect.min, LayoutSize::zero()),
+                    ),
+                }
+            } else if let Some(clip::MaskClip::CornerShape {
+                shape,
+                insets,
+                origin,
+            }) = clip.mask.as_deref()
+            {
+                match self.corner_shape_mask(shape, *insets, *origin) {
+                    Some((image, rect)) => self.wr().define_clip_image_mask(
+                        spatial_id,
+                        wr::ImageMask { image, rect },
+                        &[],
+                        wr::FillRule::Nonzero,
+                    ),
+                    None => self.wr().define_clip_rect(
+                        spatial_id,
+                        LayoutRect::from_origin_and_size(clip.rect.min, LayoutSize::zero()),
+                    ),
+                }
+            } else if let Some(clip::MaskClip::Image(mask)) = clip.mask.as_deref() {
+                match self.mask_image_clip(mask) {
+                    Ok(Some((image, rect))) => self.wr().define_clip_image_mask(
+                        spatial_id,
+                        wr::ImageMask { image, rect },
+                        &[],
+                        wr::FillRule::Nonzero,
+                    ),
+                    Ok(None) => self.wr().define_clip_rect(
+                        spatial_id,
+                        LayoutRect::new(LayoutPoint::new(-1e9, -1e9), LayoutPoint::new(1e9, 1e9)),
+                    ),
+                    // Without an image to show through, everything is masked out.
+                    Err(()) => self.wr().define_clip_rect(
+                        spatial_id,
+                        LayoutRect::from_origin_and_size(clip.rect.min, LayoutSize::zero()),
+                    ),
+                }
+            } else if clip.radii.is_zero() {
+                self.wr().define_clip_rect(spatial_id, clip.rect)
+            } else {
+                self.wr().define_clip_rounded_rect(
                     spatial_id,
-                    wr::ImageMask { image, rect },
-                    &[],
-                    wr::FillRule::Nonzero,
-                ),
-                None => self.wr().define_clip_rect(
-                    spatial_id,
-                    LayoutRect::from_origin_and_size(clip.rect.min, LayoutSize::zero()),
-                ),
-            }
-        } else if let Some(clip::MaskClip::CornerShape {
-            shape,
-            insets,
-            origin,
-        }) = clip.mask.as_deref()
-        {
-            match self.corner_shape_mask(shape, *insets, *origin) {
-                Some((image, rect)) => self.wr().define_clip_image_mask(
-                    spatial_id,
-                    wr::ImageMask { image, rect },
-                    &[],
-                    wr::FillRule::Nonzero,
-                ),
-                None => self.wr().define_clip_rect(
-                    spatial_id,
-                    LayoutRect::from_origin_and_size(clip.rect.min, LayoutSize::zero()),
-                ),
-            }
-        } else if let Some(clip::MaskClip::Image(mask)) = clip.mask.as_deref() {
-            match self.mask_image_clip(mask) {
-                Ok(Some((image, rect))) => self.wr().define_clip_image_mask(
-                    spatial_id,
-                    wr::ImageMask { image, rect },
-                    &[],
-                    wr::FillRule::Nonzero,
-                ),
-                Ok(None) => self.wr().define_clip_rect(
-                    spatial_id,
-                    LayoutRect::new(LayoutPoint::new(-1e9, -1e9), LayoutPoint::new(1e9, 1e9)),
-                ),
-                // Without an image to show through, everything is masked out.
-                Err(()) => self
-                    .wr()
-                    .define_clip_rect(spatial_id, LayoutRect::from_origin_and_size(clip.rect.min, LayoutSize::zero())),
-            }
-        } else if clip.radii.is_zero() {
-            self.wr().define_clip_rect(spatial_id, clip.rect)
-        } else {
-            self.wr().define_clip_rounded_rect(
-                spatial_id,
-                ComplexClipRegion {
-                    rect: clip.rect,
-                    radii: clip.radii,
-                    mode: ClipMode::Clip,
-                },
-            )
-        };
+                    ComplexClipRegion {
+                        rect: clip.rect,
+                        radii: clip.radii,
+                        mode: ClipMode::Clip,
+                    },
+                )
+            };
 
         // WebRender has two different ways of expressing "no clip." ClipChainId::INVALID should be
         // used for primitives, but `None` is used for stacking contexts and clip chains. We convert
@@ -505,8 +505,9 @@ impl DisplayListBuilder<'_> {
         points: &[LayoutPoint],
         even_odd: bool,
     ) -> Option<(wr::ImageKey, LayoutRect)> {
-        use servo_svg::tiny_skia;
         use std::hash::{Hash, Hasher};
+
+        use servo_svg::tiny_skia;
 
         // Pad the mask so that its filtered edges don't blend the polygon's edges with
         // transparent texels outside the image.
@@ -611,17 +612,18 @@ impl DisplayListBuilder<'_> {
             Image::Vector(vector_image) => NaturalSizes::from_vector_image(vector_image, 1.),
             Image::Raster(_) => NaturalSizes::from_width_and_height(size.width, size.height),
         };
-        let area = |origin: &style::computed_values::background_origin::single_value::T| match origin {
-            style::computed_values::background_origin::single_value::T::ContentBox => {
-                mask.content_rect
-            },
-            style::computed_values::background_origin::single_value::T::PaddingBox => {
-                mask.padding_rect
-            },
-            style::computed_values::background_origin::single_value::T::BorderBox => {
-                mask.border_rect
-            },
-        };
+        let area =
+            |origin: &style::computed_values::background_origin::single_value::T| match origin {
+                style::computed_values::background_origin::single_value::T::ContentBox => {
+                    mask.content_rect
+                },
+                style::computed_values::background_origin::single_value::T::PaddingBox => {
+                    mask.padding_rect
+                },
+                style::computed_values::background_origin::single_value::T::BorderBox => {
+                    mask.border_rect
+                },
+            };
         let positioning_area = area(background::get_cyclic(&svg.mask_origin.0, index));
         let tile = background::layout_tile(
             positioning_area,
@@ -631,7 +633,8 @@ impl DisplayListBuilder<'_> {
             background::get_cyclic(&svg.mask_repeat.0, index),
             background::get_cyclic(&svg.mask_position_x.0, index),
             background::get_cyclic(&svg.mask_position_y.0, index),
-        ).ok_or(())?;
+        )
+        .ok_or(())?;
         let rect = LayoutRect::from_origin_and_size(tile.bounds.min, tile.tile_size);
         let scale = self.device_pixel_ratio.get();
         let device_size = Size2D::new(
@@ -2178,7 +2181,9 @@ impl<'a> BuilderForBoxFragment<'a> {
             widths.bottom > Au::zero())
         .then(|| {
             let current_color = style.get_inherited_text().get_color();
-            BorderStyleColor::from_border(border, current_color).top.color
+            BorderStyleColor::from_border(border, current_color)
+                .top
+                .color
         });
         let background_color = style.resolve_color(&style.get_background().background_color);
         let shadows = style
@@ -2264,7 +2269,8 @@ impl<'a> BuilderForBoxFragment<'a> {
         };
         let style = self.fragment.style();
         let info = &grid_info.info;
-        if style.get_display().inside() == style::values::specified::box_::DisplayInside::GridLanes {
+        if style.get_display().inside() == style::values::specified::box_::DisplayInside::GridLanes
+        {
             self.build_grid_lanes_gap_decorations(
                 builder,
                 state,
@@ -2424,10 +2430,7 @@ impl<'a> BuilderForBoxFragment<'a> {
         let layout = gap_decorations::GridLanesGapLayout {
             tracks,
             items,
-            stacking_extent: (
-                stacking_extent.0.to_f32_px(),
-                stacking_extent.1.to_f32_px(),
-            ),
+            stacking_extent: (stacking_extent.0.to_f32_px(), stacking_extent.1.to_f32_px()),
             stacking_gap: stacking_gap.to_f32_px(),
             tracks_are_rows,
         };
@@ -2473,7 +2476,10 @@ impl<'a> BuilderForBoxFragment<'a> {
             let (rect, widths) = if segment.vertical {
                 (
                     LayoutRect::from_origin_and_size(
-                        LayoutPoint::new(origin.x + segment.center - half, origin.y + segment.start),
+                        LayoutPoint::new(
+                            origin.x + segment.center - half,
+                            origin.y + segment.start,
+                        ),
                         LayoutSize::new(segment.width, segment.end - segment.start),
                     ),
                     SideOffsets2D::new(0., 0., 0., segment.width),
@@ -2481,7 +2487,10 @@ impl<'a> BuilderForBoxFragment<'a> {
             } else {
                 (
                     LayoutRect::from_origin_and_size(
-                        LayoutPoint::new(origin.x + segment.start, origin.y + segment.center - half),
+                        LayoutPoint::new(
+                            origin.x + segment.start,
+                            origin.y + segment.center - half,
+                        ),
                         LayoutSize::new(segment.end - segment.start, segment.width),
                     ),
                     SideOffsets2D::new(segment.width, 0., 0., 0.),

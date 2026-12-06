@@ -7,7 +7,9 @@ use js::context::JSContext;
 use net_traits::request::Referrer;
 use script_bindings::dom::MutNullableDom;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
-use servo_constellation_traits::{LoadData, LoadOrigin, NavigationHistoryBehavior};
+use servo_constellation_traits::{
+    LoadData, LoadOrigin, NavigationHistoryBehavior, ScriptToConstellationMessage,
+};
 use servo_url::ServoUrl;
 
 use crate::dom::bindings::codegen::Bindings::LocationBinding::LocationMethods;
@@ -16,8 +18,6 @@ use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::root::{Dom, DomRoot};
 use crate::dom::bindings::str::USVString;
-use servo_constellation_traits::ScriptToConstellationMessage;
-
 use crate::dom::dissimilaroriginwindow::DissimilarOriginWindow;
 use crate::dom::document::Document;
 use crate::dom::domstringlist::DOMStringList;

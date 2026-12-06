@@ -297,7 +297,10 @@ pub(crate) fn radio_group_iter<'a>(
 
 /// A radio button group is one stop of sequential focus navigation: the checked radio button of the
 /// group that can be focused, or the first one that can be if none of them is checked.
-pub(crate) fn is_skipped_by_sequential_navigation(no_gc: &js::context::NoGC, element: &Element) -> bool {
+pub(crate) fn is_skipped_by_sequential_navigation(
+    no_gc: &js::context::NoGC,
+    element: &Element,
+) -> bool {
     let Some(input) = element.downcast::<HTMLInputElement>() else {
         return false;
     };

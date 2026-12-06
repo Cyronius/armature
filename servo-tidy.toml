@@ -7,6 +7,8 @@ files = [
     "./components/shared/net/tests/parsable_mime/text",
     "./components/default-resources/resources/hsts_preload.fstmap",
     "./tests/wpt/meta/MANIFEST.json",
+    # The WPT CLI creates this virtual environment inside the suite.
+    "./tests/wpt/tests/_venv3/",
     "./tests/wpt/mozilla/meta/MANIFEST.json",
     # Long encoded string
     "./tests/wpt/mozilla/tests/mozilla/resources/brotli.py",

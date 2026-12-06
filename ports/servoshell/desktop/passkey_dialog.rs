@@ -216,8 +216,8 @@ impl PasskeyForm {
                 }
             } else if self.pending.is_some() {
                 ui.spinner();
-            } else if let WebAuthnRequest::Setup = request
-                && !self.setup
+            } else if let WebAuthnRequest::Setup = request &&
+                !self.setup
             {
                 ui.label("Passkeys are set up for this profile.");
                 finish_setup = ui.button("Done").clicked();
@@ -244,9 +244,8 @@ impl PasskeyForm {
                             .hint_text("Confirm passphrase"),
                     );
                 }
-                let can_open = !self.setup
-                    || self
-                        .strength
+                let can_open = !self.setup ||
+                    self.strength
                         .is_some_and(|score| score >= MIN_PASSPHRASE_SCORE);
                 open_vault = ui
                     .add_enabled(
@@ -300,9 +299,9 @@ impl PasskeyForm {
             self.open_vault(ctx);
         }
         self.poll_vault(ctx);
-        if submit
-            && let Some(unlocked) = &mut self.unlocked
-            && let WebAuthnRequest::Credential {
+        if submit &&
+            let Some(unlocked) = &mut self.unlocked &&
+            let WebAuthnRequest::Credential {
                 rp_id,
                 operation,
                 client_data_hash,

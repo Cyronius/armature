@@ -569,11 +569,12 @@ impl WindowProxy {
 
         // Step 9. Let noopener be the result of getting noopener for window
         // open with sourceDocument, tokenizedFeatures, and urlRecord.
-        let noopener = if noreferrer {
-            true
-        } else {
-            parse_open_feature_boolean(&tokenized_features, "noopener")
-        } || crate::coop::forces_noopener(self, source_document.origin().immutable());
+        let noopener =
+            if noreferrer {
+                true
+            } else {
+                parse_open_feature_boolean(&tokenized_features, "noopener")
+            } || crate::coop::forces_noopener(self, source_document.origin().immutable());
         // (TODO) Step 10. Remove tokenizedFeatures["noopener"] and tokenizedFeatures["noreferrer"].
 
         // (TODO) Step 11. Let referrerPolicy be the empty string.

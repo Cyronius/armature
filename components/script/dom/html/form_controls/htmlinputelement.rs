@@ -1780,7 +1780,9 @@ impl HTMLInputElementMethods<crate::DomTypeHolder> for HTMLInputElement {
         if element.disabled_state() ||
             (supports_readonly && element.has_attribute(&local_name!("readonly")))
         {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "The control is not mutable".into(),
+            )));
         }
 
         // Step 2. If this's relevant settings object's origin is not same origin with this's
@@ -1790,13 +1792,17 @@ impl HTMLInputElementMethods<crate::DomTypeHolder> for HTMLInputElement {
         if window.is_cross_origin_with_top_level() &&
             !matches!(self.input_type().as_str(), "file" | "color")
         {
-            return Err(Error::Security(None));
+            return Err(Error::Security(Some(
+                "The control is in a cross-origin frame".into(),
+            )));
         }
 
         // Step 4. If this's relevant global object does not have transient activation, then throw
         // a "NotAllowedError" DOMException.
         if !window.has_transient_activation() {
-            return Err(Error::NotAllowed(None));
+            return Err(Error::NotAllowed(Some(
+                "Showing a picker requires transient user activation".into(),
+            )));
         }
 
         // Step 5. Consume user activation given this's relevant global object.

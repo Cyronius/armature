@@ -13,7 +13,6 @@ use script_bindings::reflector::DomObject;
 use script_bindings::str::DOMString;
 use servo_config::pref;
 use style::attr::AttrValue;
-use stylo_atoms::Atom;
 use style::context::QuirksMode;
 use style::parser::ParserContext;
 use style::properties::{PropertyDeclaration, PropertyId, SourcePropertyDeclaration, longhands};
@@ -21,6 +20,7 @@ use style::stylesheets::{CssRuleType, Origin, UrlExtraData};
 use style::values::generics::NonNegative;
 use style::values::specified;
 use style_traits::ParsingMode;
+use stylo_atoms::Atom;
 use stylo_dom::ElementState;
 
 use crate::dom::bindings::codegen::Bindings::HTMLOrSVGOrMathMLElementBinding::FocusOptions;
@@ -763,10 +763,28 @@ impl SVGElementMethods<crate::DomTypeHolder> for SVGElement {
                 &LocalName::from("focusgroup"),
                 Some(
                     [
-                        "toolbar", "tablist", "radiogroup", "listbox", "menu", "menubar", "wrap",
-                        "nowrap", "inline", "block", "nomemory", "none", "feed", "grid",
-                        "itemcontrols", "noitemcontrols", "manual", "rowwrap", "colwrap", "flow",
-                        "rowflow", "colflow",
+                        "toolbar",
+                        "tablist",
+                        "radiogroup",
+                        "listbox",
+                        "menu",
+                        "menubar",
+                        "wrap",
+                        "nowrap",
+                        "inline",
+                        "block",
+                        "nomemory",
+                        "none",
+                        "feed",
+                        "grid",
+                        "itemcontrols",
+                        "noitemcontrols",
+                        "manual",
+                        "rowwrap",
+                        "colwrap",
+                        "flow",
+                        "rowflow",
+                        "colflow",
                     ]
                     .into_iter()
                     .map(Atom::from)
@@ -1076,8 +1094,8 @@ impl<'dom> LayoutDom<'dom, SVGElement> {
         // <image> and <foreignObject> have the same geometry attributes.
         // https://svgwg.org/svg2-draft/embedded.html#ImageElement
         // https://svgwg.org/svg2-draft/embedded.html#ForeignObjectElement
-        let has_geometry_size = element.is::<SVGImageElement>() ||
-            element.is::<SVGForeignObjectElement>();
+        let has_geometry_size =
+            element.is::<SVGImageElement>() || element.is::<SVGForeignObjectElement>();
         let is_nested_svg = pref!(layout_servo_svg_enabled) &&
             element.is::<SVGSVGElement>() &&
             self.upcast::<Node>()
@@ -1190,9 +1208,9 @@ impl<'dom> LayoutDom<'dom, SVGElement> {
             // rotation center. Cascade a CSS equivalent so authored CSS can override it.
             let css = format!("matrix({a},{b},{c},{d},{e},{f})");
             let mut parser = cssparser::Parser::new(&css);
-            if let Ok(transform) = parser.parse_entirely(|input| {
-                longhands::transform::parse_declared(parser_context, input)
-            }) {
+            if let Ok(transform) = parser
+                .parse_entirely(|input| longhands::transform::parse_declared(parser_context, input))
+            {
                 push(transform);
             }
         }

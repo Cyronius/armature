@@ -127,7 +127,8 @@ impl HTMLBaseElementMethods<crate::DomTypeHolder> for HTMLBaseElement {
 
         // Step 3. Let urlRecord be the result of parsing url with document's fallback base URL,
         // and document's character encoding. (Thus, the base element isn't affected by other base elements or itself.)
-        let url_record = document.encoding_parse_a_url_with_base(&url, &document.fallback_base_url());
+        let url_record =
+            document.encoding_parse_a_url_with_base(&url, &document.fallback_base_url());
 
         match url_record {
             Err(_) => {

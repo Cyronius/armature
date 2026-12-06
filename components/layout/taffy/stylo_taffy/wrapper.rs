@@ -52,8 +52,8 @@ impl<T: Deref<Target = ComputedValues>> TaffyStyloStyle<T> {
         // Orthogonal children are measured in their own physical axes by compute_child_layout.
         self.grid_container_writing_mode
             .unwrap_or(self.style.writing_mode)
-            .is_vertical()
-            && (self.grid_container_writing_mode.is_none() || self.style.writing_mode.is_vertical())
+            .is_vertical() &&
+            (self.grid_container_writing_mode.is_none() || self.style.writing_mode.is_vertical())
     }
 
     fn rect_in_grid_axes<U: Copy>(&self, rect: taffy::Rect<U>) -> taffy::Rect<U> {
@@ -89,8 +89,8 @@ impl<T: Deref<Target = ComputedValues>> TaffyStyloStyle<T> {
         input: stylo::AlignFlags,
         horizontal: bool,
     ) -> Option<taffy::AlignSelf> {
-        if self.grid_lanes_stacking_axis_is_horizontal == Some(horizontal)
-            && matches!(
+        if self.grid_lanes_stacking_axis_is_horizontal == Some(horizontal) &&
+            matches!(
                 input.value(),
                 stylo::AlignFlags::AUTO | stylo::AlignFlags::NORMAL
             )

@@ -639,7 +639,8 @@ impl LayoutDom<'_, HTMLVideoElement> {
             } else {
                 video.htmlmediaelement.current_src_url()
             },
-            poster_vector_image: if video.htmlmediaelement.show_poster() || current_frame.is_none() {
+            poster_vector_image: if video.htmlmediaelement.show_poster() || current_frame.is_none()
+            {
                 video.poster_vector_image.borrow().clone()
             } else {
                 None

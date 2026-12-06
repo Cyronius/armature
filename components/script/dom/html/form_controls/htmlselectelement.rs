@@ -555,7 +555,9 @@ impl HTMLSelectElement {
         // While the picker is open, the keys move through the picker instead.
         if self.Multiple() ||
             self.display_size() != 1 ||
-            self.upcast::<Element>().state().contains(ElementState::OPEN)
+            self.upcast::<Element>()
+                .state()
+                .contains(ElementState::OPEN)
         {
             return false;
         }
@@ -850,20 +852,26 @@ impl HTMLSelectElementMethods<crate::DomTypeHolder> for HTMLSelectElement {
     fn ShowPicker(&self, cx: &mut JSContext) -> ErrorResult {
         // Step 1. If this is not mutable, then throw an "InvalidStateError" DOMException.
         if self.upcast::<Element>().disabled_state() {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "The control is not mutable".into(),
+            )));
         }
 
         // Step 2. If this's relevant settings object's origin is not same origin with this's
         // relevant settings object's top-level origin, then throw a "SecurityError" DOMException.
         let window = self.owner_window();
         if window.is_cross_origin_with_top_level() {
-            return Err(Error::Security(None));
+            return Err(Error::Security(Some(
+                "The control is in a cross-origin frame".into(),
+            )));
         }
 
         // Step 3. If this's relevant global object does not have transient activation, then throw a
         // "NotAllowedError" DOMException.
         if !window.has_transient_activation() {
-            return Err(Error::NotAllowed(None));
+            return Err(Error::NotAllowed(Some(
+                "Showing a picker requires transient user activation".into(),
+            )));
         }
 
         // Step 4. Consume user activation given this's relevant global object.
@@ -884,7 +892,9 @@ impl HTMLSelectElementMethods<crate::DomTypeHolder> for HTMLSelectElement {
                 })
             });
         if !element.has_css_layout_box() || in_skipped_contents {
-            return Err(Error::NotSupported(None));
+            return Err(Error::NotSupported(Some(
+                "The select is not being rendered".into(),
+            )));
         }
 
         // Step 6. Show the picker, if applicable, for this.

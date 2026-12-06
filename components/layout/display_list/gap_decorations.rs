@@ -81,7 +81,9 @@ pub(crate) fn expand_values<T: Clone>(
         if values.is_empty() {
             return Vec::new();
         }
-        (0..count).map(|i| values[i % values.len()].clone()).collect()
+        (0..count)
+            .map(|i| values[i % values.len()].clone())
+            .collect()
     };
 
     let Some(auto_values) = auto_values else {
@@ -234,7 +236,10 @@ impl GridGapLayout {
         let crosses_gap = |t: usize, range: Range<usize>| {
             self.items.iter().any(|(rows, cols)| {
                 let (main, cross) = if columns { (cols, rows) } else { (rows, cols) };
-                main.start <= t && main.end > t + 1 && cross.start < range.end && range.start < cross.end
+                main.start <= t &&
+                    main.end > t + 1 &&
+                    cross.start < range.end &&
+                    range.start < cross.end
             })
         };
         // Whether the item covering crossing track `c` and main track `t` also covers `c + 1`.
@@ -258,7 +263,11 @@ impl GridGapLayout {
             // Whether another painted gap segment touches the junction between crossing
             // tracks `junction` and `junction + 1`, apart from segment `own`.
             let is_junction = |junction: usize, own: usize| {
-                let other = if own == junction { junction + 1 } else { junction };
+                let other = if own == junction {
+                    junction + 1
+                } else {
+                    junction
+                };
                 painted_matrix[gap].get(other).copied().unwrap_or(false) ||
                     crossing_painted_matrix
                         .get(junction)
@@ -312,12 +321,12 @@ impl GridGapLayout {
                     // sits in the junction with the crossing gap before it.
                     let start_junction = (run_start > 0 && is_junction(run_start - 1, run_start))
                         .then(|| {
-                        let junction = run_start - 1;
-                        (
-                            crossing[run_start].0 - crossing[junction].1,
-                            crossing_rules.widths.get(junction).copied().unwrap_or(0.),
-                        )
-                    });
+                            let junction = run_start - 1;
+                            (
+                                crossing[run_start].0 - crossing[junction].1,
+                                crossing_rules.widths.get(junction).copied().unwrap_or(0.),
+                            )
+                        });
                     let end_junction = (run_end < segment_count &&
                         is_junction(run_end - 1, run_end - 1))
                     .then(|| {
@@ -382,9 +391,10 @@ impl GridGapLayout {
                         // covered by an item spanning the gap is not painted.
                         let covered = rules.rule_break != GapRuleBreak::None &&
                             self.items.iter().any(|(rows, cols)| {
-                            let (main, cross) = if columns { (cols, rows) } else { (rows, cols) };
-                            main.start <= gap && main.end > gap + 1 && cross.contains(&c)
-                        });
+                                let (main, cross) =
+                                    if columns { (cols, rows) } else { (rows, cols) };
+                                main.start <= gap && main.end > gap + 1 && cross.contains(&c)
+                            });
                         rules.paints(gap) &&
                             !covered &&
                             match rules.visibility {
@@ -456,18 +466,17 @@ pub(crate) fn flex_segments(
 
     // The physical start and end of the gap between two ranges in placement order.
     let between = |a: (f32, f32), b: (f32, f32)| {
-        if a.1 <= b.0 {
-            (a.1, b.0)
-        } else {
-            (b.1, a.0)
-        }
+        if a.1 <= b.0 { (a.1, b.0) } else { (b.1, a.0) }
     };
 
     // Main-axis gaps, numbered across lines.
     let mut main_gaps = Vec::new();
     for (line_index, line) in lines.iter().enumerate() {
         for pair in line.items.windows(2) {
-            let gap = between((px(pair[0].0), px(pair[0].1)), (px(pair[1].0), px(pair[1].1)));
+            let gap = between(
+                (px(pair[0].0), px(pair[0].1)),
+                (px(pair[1].0), px(pair[1].1)),
+            );
             main_gaps.push((line_index, gap));
         }
     }
@@ -494,9 +503,12 @@ pub(crate) fn flex_segments(
         let (cross_start, cross_end) = (px(line.cross.0), px(line.cross.1));
         // The line's edges abut the cross-axis gaps before and after it, if any.
         let junction = |cross_gap: Option<usize>| {
-            cross_gap
-                .filter(|gap| cross_rules.paints(*gap))
-                .map(|gap| (cross_gaps[gap].1 - cross_gaps[gap].0, cross_rules.widths[gap]))
+            cross_gap.filter(|gap| cross_rules.paints(*gap)).map(|gap| {
+                (
+                    cross_gaps[gap].1 - cross_gaps[gap].0,
+                    cross_rules.widths[gap],
+                )
+            })
         };
         let before = junction(line_index.checked_sub(1));
         let after = junction((*line_index + 1 < lines.len()).then_some(*line_index));
@@ -508,7 +520,9 @@ pub(crate) fn flex_segments(
             (before, after)
         };
         let start_inset = match start_junction {
-            Some((size, width)) => resolve_inset(&main_rules.inset_junction_start, Some(size), width),
+            Some((size, width)) => {
+                resolve_inset(&main_rules.inset_junction_start, Some(size), width)
+            },
             None => resolve_inset(&main_rules.inset_cap_start, None, 0.),
         };
         let end_inset = match end_junction {
@@ -542,7 +556,9 @@ pub(crate) fn flex_segments(
             .filter(|(main_index, (line_index, _))| {
                 (*line_index == index || *line_index == index + 1) && main_rules.paints(*main_index)
             })
-            .map(|(main_index, (_, main_gap))| (main_gap.0, main_gap.1, main_rules.widths[main_index]))
+            .map(|(main_index, (_, main_gap))| {
+                (main_gap.0, main_gap.1, main_rules.widths[main_index])
+            })
             .collect();
         junctions.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut merged: Vec<(f32, f32, f32)> = Vec::new();
@@ -580,7 +596,9 @@ pub(crate) fn flex_segments(
                 None => resolve_inset(&cross_rules.inset_cap_start, None, 0.),
             };
             let end_inset = match end_junction {
-                Some((size, width)) => resolve_inset(&cross_rules.inset_junction_end, Some(size), width),
+                Some((size, width)) => {
+                    resolve_inset(&cross_rules.inset_junction_end, Some(size), width)
+                },
                 None => resolve_inset(&cross_rules.inset_cap_end, None, 0.),
             };
             let (start, end) = (start + start_inset, end - end_inset);
@@ -672,8 +690,11 @@ impl GridLanesGapLayout {
         let grid_gaps = self.tracks.len().saturating_sub(1);
         // Rules in the gaps between tracks: column rules when the tracks are columns.
         let grid_rules = AxisRules::new(style, !self.tracks_are_rows, grid_gaps);
-        let item_tracks: Vec<Range<usize>> =
-            self.items.iter().map(|item| self.item_tracks(item)).collect();
+        let item_tracks: Vec<Range<usize>> = self
+            .items
+            .iter()
+            .map(|item| self.item_tracks(item))
+            .collect();
 
         let mut grid_segments = Vec::new();
         for gap in 0..grid_gaps {
@@ -776,7 +797,9 @@ impl GridLanesGapLayout {
                     None => resolve_inset(&rules.inset_cap_start, None, 0.),
                 };
                 let end_inset = match end_junction {
-                    Some((size, width)) => resolve_inset(&rules.inset_junction_end, Some(size), width),
+                    Some((size, width)) => {
+                        resolve_inset(&rules.inset_junction_end, Some(size), width)
+                    },
                     None => resolve_inset(&rules.inset_cap_end, None, 0.),
                 };
                 let start = self.tracks[track].0 + start_inset;

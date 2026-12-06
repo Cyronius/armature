@@ -23,7 +23,7 @@ use script_bindings::dom::UnrootedDom;
 use script_bindings::domstring::TracedDOMString;
 use script_bindings::match_domstring_ascii;
 use script_bindings::reflector::DomObject;
-use servo_constellation_traits::{LoadData, LoadOrigin, NavigationHistoryBehavior};
+use servo_constellation_traits::{BlobImpl, LoadData, LoadOrigin, NavigationHistoryBehavior};
 use style::attr::AttrValue;
 use style::str::split_html_space_chars;
 use stylo_atoms::Atom;
@@ -59,7 +59,6 @@ use crate::dom::element::{AttributeMutation, Element};
 use crate::dom::event::{Event, EventBubbles, EventCancelable};
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::file::File;
-use servo_constellation_traits::BlobImpl;
 use crate::dom::formdata::FormData;
 use crate::dom::formdataevent::FormDataEvent;
 use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
@@ -1340,7 +1339,8 @@ impl HTMLFormElement {
                         // generic type.
                         if input.input_type().as_str() == "file" {
                             for datum in form_datums.iter_mut() {
-                                if matches!(&datum.value, FormDatumValue::String(value) if value.is_empty()) {
+                                if matches!(&datum.value, FormDatumValue::String(value) if value.is_empty())
+                                {
                                     datum.value = FormDatumValue::File(File::new(
                                         cx,
                                         &self.global(),

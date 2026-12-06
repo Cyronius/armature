@@ -499,8 +499,10 @@ impl BlockFormattingContext {
                 containing_block,
                 layout_context,
             );
-            content_block_size = content_block_size
-                .max(line_clamp::floats_block_end(&flow_layout.fragments, Au::zero()));
+            content_block_size = content_block_size.max(line_clamp::floats_block_end(
+                &flow_layout.fragments,
+                Au::zero(),
+            ));
         }
 
         // Buttons center their contents in the block axis. Therefore, create an `AnonymousFragment`
@@ -1279,7 +1281,11 @@ impl IndependentFormattingContext {
 
         // The parent's block axis is the child's inline axis. When it is indefinite,
         // the initial containing block supplies the available inline size.
-        let viewport = layout_context.style_context.stylist.device().au_viewport_size();
+        let viewport = layout_context
+            .style_context
+            .stylist
+            .device()
+            .au_viewport_size();
         let fallback_inline_size = if style.writing_mode.is_vertical() {
             viewport.height
         } else {
@@ -1297,11 +1303,10 @@ impl IndependentFormattingContext {
         let parent_max = fixed_length(&parent_style.max_box_size(parent_mode).block);
         let parent_min = fixed_length(&parent_style.min_box_size(parent_mode).block);
         let fallback_inline_size = match parent_max {
-            Some(max) => {
-                max.max(parent_min.unwrap_or_default())
-                    .min(fallback_inline_size)
-                    .max(Au::zero())
-            },
+            Some(max) => max
+                .max(parent_min.unwrap_or_default())
+                .min(fallback_inline_size)
+                .max(Au::zero()),
             None => fallback_inline_size,
         };
         let child_inline_stretch = containing_block

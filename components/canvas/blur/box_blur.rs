@@ -51,11 +51,11 @@ fn create_box_gauss(sigma: f32) -> [i32; STEPS] {
         let wu = wl + 2;
 
         let wl_float = wl as f32;
-        let m_ideal = (12.0 * sigma * sigma
-            - n_float * wl_float * wl_float
-            - 4.0 * n_float * wl_float
-            - 3.0 * n_float)
-            / (-4.0 * wl_float - 4.0);
+        let m_ideal = (12.0 * sigma * sigma -
+            n_float * wl_float * wl_float -
+            4.0 * n_float * wl_float -
+            3.0 * n_float) /
+            (-4.0 * wl_float - 4.0);
         let m = m_ideal.round() as usize;
 
         let mut sizes = [0; STEPS];
@@ -99,8 +99,8 @@ fn box_blur_vert(blur_radius: usize, backbuf: &ImageRefMut, frontbuf: &mut Image
     let blur_radius_next = blur_radius as isize + 1;
 
     for i in 0..width {
-        let col_start = i; //inclusive
-        let col_end = i + width * (height - 1); //inclusive
+        let col_start = i; // inclusive
+        let col_end = i + width * (height - 1); // inclusive
         let mut ti = i;
         let mut li = ti;
         let mut ri = ti + blur_radius * width;
@@ -325,7 +325,7 @@ fn box_blur_horz(blur_radius: usize, backbuf: &ImageRefMut, frontbuf: &mut Image
 /// Fast rounding for x <= 2^23.
 /// This is orders of magnitude faster than built-in rounding intrinsic.
 ///
-/// Source: https://stackoverflow.com/a/42386149/585725
+/// Source: <https://stackoverflow.com/a/42386149/585725>
 #[inline]
 fn round(mut x: f32) -> f32 {
     x += 12582912.0;

@@ -640,8 +640,8 @@ impl<'dom> BlockContainerBuilder<'dom, '_> {
         // so push it there (`LineItemLayout::layout_absolute` can handle this well). A clamped
         // block also needs an inline formatting context when its first child is out of flow,
         // so that following inline content can be clamped by that context.
-        let needs_inline_builder =
-            info.style.get_box().original_display.outside() == StyloDisplayOutside::Inline ||
+        let needs_inline_builder = info.style.get_box().original_display.outside() ==
+            StyloDisplayOutside::Inline ||
             (!self.info.style.get_box().line_clamp.is_none() &&
                 self.block_level_boxes.is_empty());
         if needs_inline_builder {

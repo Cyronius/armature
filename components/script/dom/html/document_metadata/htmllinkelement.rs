@@ -298,10 +298,7 @@ impl VirtualMethods for HTMLLinkElement {
             _ => {},
         }
 
-        if matches!(
-            &**local_name,
-            "rel" | "href" | "blocking" | "media"
-        ) {
+        if matches!(&**local_name, "rel" | "href" | "blocking" | "media") {
             self.update_expect_link_blocking();
         }
 
@@ -542,8 +539,7 @@ impl VirtualMethods for HTMLLinkElement {
         }
 
         self.remove_stylesheet(cx.no_gc());
-        self.owner_document()
-            .unblock_rendering_on_expect_link(self);
+        self.owner_document().unblock_rendering_on_expect_link(self);
     }
 }
 
@@ -795,7 +791,9 @@ impl HTMLLinkElement {
         // https://html.spec.whatwg.org/multipage/#link-type-stylesheet
         // > An alternative style sheet needs a title that names it.
         if self.relations.get().contains(LinkRelations::ALTERNATE) &&
-            element.get_string_attribute(&local_name!("title")).is_empty()
+            element
+                .get_string_attribute(&local_name!("title"))
+                .is_empty()
         {
             return;
         }

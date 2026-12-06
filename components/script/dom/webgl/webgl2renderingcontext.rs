@@ -3432,8 +3432,14 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             self.base.webgl_error(InvalidEnum);
             return Ok(());
         }
-        if level < 0 || level as u32 > self.base.limits().max_3d_tex_size.ilog2() ||
-            width < 0 || height < 0 || depth < 0 || xoffset < 0 || yoffset < 0 || zoffset < 0
+        if level < 0 ||
+            level as u32 > self.base.limits().max_3d_tex_size.ilog2() ||
+            width < 0 ||
+            height < 0 ||
+            depth < 0 ||
+            xoffset < 0 ||
+            yoffset < 0 ||
+            zoffset < 0
         {
             self.base.webgl_error(InvalidValue);
             return Ok(());
@@ -3446,9 +3452,15 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             self.base.webgl_error(InvalidOperation);
             return Ok(());
         };
-        if xoffset.checked_add(width).is_none_or(|end| end as u32 > image_info.width()) ||
-            yoffset.checked_add(height).is_none_or(|end| end as u32 > image_info.height()) ||
-            zoffset.checked_add(depth).is_none_or(|end| end as u32 > image_info.depth())
+        if xoffset
+            .checked_add(width)
+            .is_none_or(|end| end as u32 > image_info.width()) ||
+            yoffset
+                .checked_add(height)
+                .is_none_or(|end| end as u32 > image_info.height()) ||
+            zoffset
+                .checked_add(depth)
+                .is_none_or(|end| end as u32 > image_info.depth())
         {
             self.base.webgl_error(InvalidValue);
             return Ok(());
@@ -3468,7 +3480,10 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             return Ok(());
         }
         if format != image_info.internal_format().to_unsized() ||
-            !image_info.internal_format().compatible_data_types().contains(&data_type)
+            !image_info
+                .internal_format()
+                .compatible_data_types()
+                .contains(&data_type)
         {
             self.base.webgl_error(InvalidOperation);
             return Ok(());
@@ -3592,9 +3607,15 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
         if xoffset < 0 ||
             yoffset < 0 ||
             zoffset < 0 ||
-            (xoffset as u32).checked_add(width).is_none_or(|end| end > info.width()) ||
-            (yoffset as u32).checked_add(height).is_none_or(|end| end > info.height()) ||
-            (zoffset as u32).checked_add(depth).is_none_or(|end| end > info.depth())
+            (xoffset as u32)
+                .checked_add(width)
+                .is_none_or(|end| end > info.width()) ||
+            (yoffset as u32)
+                .checked_add(height)
+                .is_none_or(|end| end > info.height()) ||
+            (zoffset as u32)
+                .checked_add(depth)
+                .is_none_or(|end| end > info.depth())
         {
             self.base.webgl_error(InvalidValue);
             return Ok(());
@@ -4056,15 +4077,7 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             data_type,
             ..
         } = match TexImage2DValidator::new(
-            &self.base,
-            target,
-            level,
-            format,
-            width,
-            height,
-            0,
-            format,
-            data_type,
+            &self.base, target, level, format, width, height, 0, format, data_type,
         )
         .validate()
         {
@@ -4083,15 +4096,7 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             return Ok(());
         };
         self.base.tex_sub_image_2d(
-            texture,
-            target,
-            level,
-            xoffset,
-            yoffset,
-            format,
-            data_type,
-            1,
-            pixels,
+            texture, target, level, xoffset, yoffset, format, data_type, 1, pixels,
         );
         Ok(())
     }
@@ -4131,7 +4136,10 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             self.base.webgl_error(InvalidEnum);
             return Ok(());
         };
-        if target.dimensions() != 2 || level < 0 || level as u32 > self.base.limits().max_tex_size.ilog2() {
+        if target.dimensions() != 2 ||
+            level < 0 ||
+            level as u32 > self.base.limits().max_tex_size.ilog2()
+        {
             self.base.webgl_error(InvalidValue);
             return Ok(());
         }
@@ -4167,8 +4175,12 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
         };
         if xoffset < 0 ||
             yoffset < 0 ||
-            (xoffset as u32).checked_add(width).is_none_or(|end| end > info.width()) ||
-            (yoffset as u32).checked_add(height).is_none_or(|end| end > info.height())
+            (xoffset as u32)
+                .checked_add(width)
+                .is_none_or(|end| end > info.width()) ||
+            (yoffset as u32)
+                .checked_add(height)
+                .is_none_or(|end| end > info.height())
         {
             self.base.webgl_error(InvalidValue);
             return Ok(());
@@ -4211,7 +4223,9 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
         let offset = pbo_offset as usize;
         if offset > u32::MAX as usize ||
             offset % data_type.element_size() as usize != 0 ||
-            offset.checked_add(required).is_none_or(|end| end > buffer.capacity())
+            offset
+                .checked_add(required)
+                .is_none_or(|end| end > buffer.capacity())
         {
             self.base.webgl_error(InvalidOperation);
             return Ok(());

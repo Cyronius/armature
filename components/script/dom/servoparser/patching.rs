@@ -8,8 +8,10 @@
 //!
 //! <https://github.com/WICG/declarative-partial-updates>
 
+use html5ever::local_name;
 use js::context::JSContext;
 
+use crate::dom::bindings::codegen::Bindings::NodeBinding::{GetRootNodeOptions, NodeMethods};
 use crate::dom::bindings::codegen::Bindings::ProcessingInstructionBinding::ProcessingInstructionMethods;
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::root::{Dom, DomRoot};
@@ -19,10 +21,8 @@ use crate::dom::document::Document;
 use crate::dom::document::documentfragment::DocumentFragment;
 use crate::dom::element::Element;
 use crate::dom::html::htmltemplateelement::HTMLTemplateElement;
-use crate::dom::bindings::codegen::Bindings::NodeBinding::{GetRootNodeOptions, NodeMethods};
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::node::Node;
-use html5ever::local_name;
 
 /// A `<template for>` element that the parser is in.
 #[derive(JSTraceable, MallocSizeOf)]
@@ -98,13 +98,17 @@ impl Document {
 
         // Find the start of the range, or the marker that stands for an empty one.
         let root = parent.GetRootNode(&GetRootNodeOptions::empty());
-        let Some(start) = root.traverse_preorder(ShadowIncluding::Yes).find(|node| {
-            instruction_target(node).is_some_and(|target| target == "start" || target == "marker") &&
-                node.downcast::<ProcessingInstruction>().is_some_and(|instruction| {
-                    marker_name(&instruction.upcast::<CharacterData>().data())
-                        .is_some_and(|marker| marker == name)
-                })
-        }) else {
+        let Some(start) =
+            root.traverse_preorder(ShadowIncluding::Yes).find(|node| {
+                instruction_target(node)
+                    .is_some_and(|target| target == "start" || target == "marker") &&
+                    node.downcast::<ProcessingInstruction>()
+                        .is_some_and(|instruction| {
+                            marker_name(&instruction.upcast::<CharacterData>().data())
+                                .is_some_and(|marker| marker == name)
+                        })
+            })
+        else {
             return;
         };
         let Some(container) = start.GetParentNode() else {
@@ -245,8 +249,9 @@ impl Document {
                     let scripts: Vec<DomRoot<Node>> = child
                         .traverse_preorder(ShadowIncluding::No)
                         .filter(|node| {
-                            node.downcast::<Element>()
-                                .is_some_and(|element| element.local_name() == &local_name!("script"))
+                            node.downcast::<Element>().is_some_and(|element| {
+                                element.local_name() == &local_name!("script")
+                            })
                         })
                         .collect();
                     for script in scripts {

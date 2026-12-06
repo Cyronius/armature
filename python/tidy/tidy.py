@@ -494,9 +494,15 @@ def run_python_type_checker() -> Iterator[tuple[str, int, str]]:
 
 def run_cargo_deny_lints() -> Iterator[tuple[str, int, str]]:
     print("\r ➤  Running `cargo-deny` checks...")
-    result = subprocess.run(
-        ["cargo-deny", "--format=json", "--all-features", "check"], encoding="utf-8", capture_output=True
-    )
+    try:
+        result = subprocess.run(
+            ["cargo-deny", "--locked", "--format=json", "--all-features", "check"],
+            encoding="utf-8",
+            capture_output=True,
+        )
+    except FileNotFoundError:
+        yield (CARGO_DENY_CONFIG_FILE, 1, "cargo-deny is missing from PATH. Run `./mach bootstrap` to install it.")
+        return
     assert result.stderr is not None, "cargo deny should return error information via stderr when failing"
 
     errors = []
@@ -551,7 +557,7 @@ def run_cargo_deny_lints() -> Iterator[tuple[str, int, str]]:
             (
                 CARGO_DENY_CONFIG_FILE,
                 1,
-                f"Unknown error when running `cargo-deny`. See the full output:\n f{result.stderr}",
+                f"Unknown error when running `cargo-deny`. See the full output:\n{result.stderr}",
             )
         )
 

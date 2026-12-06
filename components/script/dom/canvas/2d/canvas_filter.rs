@@ -15,8 +15,9 @@ use style_traits::ParsingMode;
 
 use super::canvas_state::{parse_color, resolve_color};
 use crate::css::css::{ANONYMOUS_CONTENT_URL_DATA, parser_context_for_anonymous_content};
-use crate::dom::bindings::codegen::Bindings::CanvasRenderingContext2DBinding::CanvasFilterInput;
-use crate::dom::bindings::codegen::Bindings::CanvasRenderingContext2DBinding::CanvasFilterPrimitive;
+use crate::dom::bindings::codegen::Bindings::CanvasRenderingContext2DBinding::{
+    CanvasFilterInput, CanvasFilterPrimitive,
+};
 use crate::dom::bindings::codegen::UnionTypes::DoubleOrDoubleSequence;
 use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::html::htmlcanvaselement::HTMLCanvasElement;

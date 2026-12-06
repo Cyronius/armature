@@ -22,13 +22,14 @@ use stylo_dom::ElementState;
 
 use crate::dom::activation::Activatable;
 use crate::dom::bindings::codegen::Bindings::CharacterDataBinding::CharacterData_Binding::CharacterDataMethods;
+use crate::dom::bindings::codegen::Bindings::ElementBinding::ElementMethods;
 use crate::dom::bindings::codegen::Bindings::EventHandlerBinding::{
     EventHandlerNonNull, OnErrorEventHandlerNonNull,
 };
-use crate::dom::bindings::codegen::Bindings::HTMLInputElementBinding::HTMLInputElementMethods;
 use crate::dom::bindings::codegen::Bindings::HTMLElementBinding::{
     HTMLElementMethods, ShowPopoverOptions,
 };
+use crate::dom::bindings::codegen::Bindings::HTMLInputElementBinding::HTMLInputElementMethods;
 use crate::dom::bindings::codegen::Bindings::HTMLLabelElementBinding::HTMLLabelElementMethods;
 use crate::dom::bindings::codegen::Bindings::HTMLOrSVGOrMathMLElementBinding::FocusOptions;
 use crate::dom::bindings::codegen::Bindings::NodeBinding::GetRootNodeOptions;
@@ -40,8 +41,6 @@ use crate::dom::bindings::codegen::UnionTypes::{
 };
 use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
 use crate::dom::bindings::inheritance::{Castable, ElementTypeId, HTMLElementTypeId, NodeTypeId};
-use crate::dom::bindings::codegen::Bindings::ElementBinding::ElementMethods;
-use crate::dom::htmlbuttonelement::{CommandState, HTMLButtonElement, ScrollKind};
 use crate::dom::bindings::root::{Dom, DomRoot, MutNullableDom};
 use crate::dom::bindings::str::DOMString;
 use crate::dom::characterdata::CharacterData;
@@ -75,6 +74,7 @@ use crate::dom::html::htmlhtmlelement::HTMLHtmlElement;
 use crate::dom::html::htmllabelelement::{HTMLLabelElement, is_interactive_content};
 use crate::dom::html::htmltextareaelement::HTMLTextAreaElement;
 use crate::dom::html::internals::elementinternals::ElementInternals;
+use crate::dom::htmlbuttonelement::{CommandState, HTMLButtonElement, ScrollKind};
 use crate::dom::htmlformelement::FormControlElementHelpers;
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::medialist::MediaList;
@@ -415,13 +415,17 @@ impl HTMLElementMethods<crate::DomTypeHolder> for HTMLElement {
         // "until-found".
         // Step 2. If the hidden attribute is set, then return true.
         // Step 3. Return false.
-        Some(match element.get_attribute_string_value(&local_name!("hidden")) {
-            Some(value) if value.eq_ignore_ascii_case("until-found") => {
-                BooleanOrUnrestrictedDoubleOrString::String(DOMString::from_static("until-found"))
+        Some(
+            match element.get_attribute_string_value(&local_name!("hidden")) {
+                Some(value) if value.eq_ignore_ascii_case("until-found") => {
+                    BooleanOrUnrestrictedDoubleOrString::String(DOMString::from_static(
+                        "until-found",
+                    ))
+                },
+                Some(_) => BooleanOrUnrestrictedDoubleOrString::Boolean(true),
+                None => BooleanOrUnrestrictedDoubleOrString::Boolean(false),
             },
-            Some(_) => BooleanOrUnrestrictedDoubleOrString::Boolean(true),
-            None => BooleanOrUnrestrictedDoubleOrString::Boolean(false),
-        })
+        )
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-hidden>
@@ -438,8 +442,7 @@ impl HTMLElementMethods<crate::DomTypeHolder> for HTMLElement {
             },
             // Step 4. Otherwise, if the given value is false, null, 0, NaN or the empty string,
             // then remove the hidden attribute.
-            None |
-            Some(BooleanOrUnrestrictedDoubleOrString::Boolean(false)) => {
+            None | Some(BooleanOrUnrestrictedDoubleOrString::Boolean(false)) => {
                 element.remove_attribute(cx, &ns!(), &name);
             },
             Some(BooleanOrUnrestrictedDoubleOrString::UnrestrictedDouble(number))
@@ -479,10 +482,28 @@ impl HTMLElementMethods<crate::DomTypeHolder> for HTMLElement {
                 &LocalName::from("focusgroup"),
                 Some(
                     [
-                        "toolbar", "tablist", "radiogroup", "listbox", "menu", "menubar", "wrap",
-                        "nowrap", "inline", "block", "nomemory", "none", "feed", "grid",
-                        "itemcontrols", "noitemcontrols", "manual", "rowwrap", "colwrap", "flow",
-                        "rowflow", "colflow",
+                        "toolbar",
+                        "tablist",
+                        "radiogroup",
+                        "listbox",
+                        "menu",
+                        "menubar",
+                        "wrap",
+                        "nowrap",
+                        "inline",
+                        "block",
+                        "nomemory",
+                        "none",
+                        "feed",
+                        "grid",
+                        "itemcontrols",
+                        "noitemcontrols",
+                        "manual",
+                        "rowwrap",
+                        "colwrap",
+                        "flow",
+                        "rowflow",
+                        "colflow",
                     ]
                     .into_iter()
                     .map(Atom::from)
@@ -963,9 +984,7 @@ impl HTMLElementMethods<crate::DomTypeHolder> for HTMLElement {
                     return false;
                 }
             }
-            current = element
-                .upcast::<Node>()
-                .GetParentElement();
+            current = element.upcast::<Node>().GetParentElement();
         }
         false
     }
@@ -983,7 +1002,9 @@ impl HTMLElementMethods<crate::DomTypeHolder> for HTMLElement {
     fn WritingSuggestions(&self) -> DOMString {
         let mut current = Some(DomRoot::from_ref(self.as_element()));
         while let Some(element) = current {
-            if let Some(value) = element.get_attribute_string_value(&LocalName::from("writingsuggestions")) {
+            if let Some(value) =
+                element.get_attribute_string_value(&LocalName::from("writingsuggestions"))
+            {
                 if value.is_empty() || value.eq_ignore_ascii_case("true") {
                     return DOMString::from_static("true");
                 }
@@ -998,11 +1019,8 @@ impl HTMLElementMethods<crate::DomTypeHolder> for HTMLElement {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-writingsuggestions>
     fn SetWritingSuggestions(&self, cx: &mut JSContext, value: DOMString) {
-        self.as_element().set_string_attribute(
-            cx,
-            &LocalName::from("writingsuggestions"),
-            value,
-        );
+        self.as_element()
+            .set_string_attribute(cx, &LocalName::from("writingsuggestions"), value);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-autocapitalize>
@@ -1022,11 +1040,8 @@ impl HTMLElementMethods<crate::DomTypeHolder> for HTMLElement {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-autocapitalize>
     fn SetAutocapitalize(&self, cx: &mut JSContext, value: DOMString) {
-        self.as_element().set_string_attribute(
-            cx,
-            &LocalName::from("autocapitalize"),
-            value,
-        );
+        self.as_element()
+            .set_string_attribute(cx, &LocalName::from("autocapitalize"), value);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-autocorrect>
@@ -1573,7 +1588,9 @@ impl HTMLElement {
                 if is_excluded || has_dir {
                     continue;
                 }
-                if let Some(is_rtl) = Self::auto_directionality_of_descendants(child.upcast::<Node>()) {
+                if let Some(is_rtl) =
+                    Self::auto_directionality_of_descendants(child.upcast::<Node>())
+                {
                     return Some(is_rtl);
                 }
             }
@@ -1845,7 +1862,12 @@ impl VirtualMethods for HTMLElement {
         // Which way the page goes depends on the writing mode and the direction.
         let (vertical, ltr) = element
             .style()
-            .map(|style| (style.writing_mode.is_vertical(), style.writing_mode.is_bidi_ltr()))
+            .map(|style| {
+                (
+                    style.writing_mode.is_vertical(),
+                    style.writing_mode.is_bidi_ltr(),
+                )
+            })
             .unwrap_or((false, true));
         let (horizontal_axis, sign) = match block_or_physical {
             ScrollKind::Up => (false, -1.0),
@@ -1866,9 +1888,15 @@ impl VirtualMethods for HTMLElement {
             },
         };
         let (dx, dy) = if horizontal_axis {
-            (sign * f64::from(element.ClientWidth(cx.no_gc())) * 0.875, 0.0)
+            (
+                sign * f64::from(element.ClientWidth(cx.no_gc())) * 0.875,
+                0.0,
+            )
         } else {
-            (0.0, sign * f64::from(element.ClientHeight(cx.no_gc())) * 0.875)
+            (
+                0.0,
+                sign * f64::from(element.ClientHeight(cx.no_gc())) * 0.875,
+            )
         };
         element.ScrollBy_(cx, dx, dy);
         true
@@ -2102,7 +2130,10 @@ impl Activatable for HTMLElement {
             let on_interactive_content = target
                 .inclusive_ancestors(ShadowIncluding::Yes)
                 .take_while(|node| &**node != summary)
-                .any(|node| node.downcast::<Element>().is_some_and(is_interactive_content));
+                .any(|node| {
+                    node.downcast::<Element>()
+                        .is_some_and(is_interactive_content)
+                });
             if on_interactive_content {
                 return;
             }

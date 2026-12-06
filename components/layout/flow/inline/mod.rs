@@ -76,8 +76,8 @@ mod line_breaker;
 mod mathml_italics;
 mod shaping_queue;
 mod small_kana;
-pub mod text_run;
 mod text_overflow;
+pub mod text_run;
 pub(crate) use text_overflow::place_block_ellipsis;
 use text_overflow::run_data_with_styles;
 pub mod text_transform;
@@ -118,9 +118,8 @@ use style::context::{QuirksMode, SharedStyleContext};
 use style::properties::ComputedValues;
 use style::values::computed::BaselineShift;
 use style::values::generics::box_::{BaselineShiftKeyword, BlockEllipsis};
-use style::values::specified::box_::DisplayInside as StyloDisplayInside;
 use style::values::generics::font::LineHeight;
-use style::values::specified::box_::BaselineSource;
+use style::values::specified::box_::{BaselineSource, DisplayInside as StyloDisplayInside};
 use style::values::specified::text::{TextAlignKeyword, TextBoxEdge, TextBoxTrim, TextEdgeKeyword};
 use style::values::specified::{AlignmentBaseline, TextAlignLast, TextJustify};
 use text_run::{TextRun, get_font_for_first_font_for_style};
@@ -2172,12 +2171,15 @@ impl InlineFormattingContextLayout<'_> {
         else {
             return;
         };
-        let style = text_item.text_fragment_run_data.inline_styles.style.borrow().clone();
+        let style = text_item
+            .text_fragment_run_data
+            .inline_styles
+            .style
+            .borrow()
+            .clone();
         let hyphen = match &style.get_inherited_text().hyphenate_character {
             style::values::computed::text::HyphenateCharacter::Auto => "-".to_owned(),
-            style::values::computed::text::HyphenateCharacter::String(string) => {
-                string.to_string()
-            },
+            style::values::computed::text::HyphenateCharacter::String(string) => string.to_string(),
         };
         if hyphen.is_empty() {
             return;
@@ -2511,7 +2513,12 @@ impl InlineFormattingContext {
         else {
             return;
         };
-        let root_color = self.shared_inline_styles.style.borrow().get_inherited_text().color;
+        let root_color = self
+            .shared_inline_styles
+            .style
+            .borrow()
+            .get_inherited_text()
+            .color;
         let children = restyle_first_line_children(&line.children, first_line_style, &root_color);
         let rect = line.base.rect();
         let style = line.style.borrow().clone();
@@ -2788,18 +2795,16 @@ impl InlineFormattingContext {
                                         ellipsis_rect.size.width = ellipsis.total_advance();
                                         // The ellipsis sits on the baseline of the text, in
                                         // the first font of the container.
-                                        ellipsis_rect.origin.y += text.font_metrics.ascent -
-                                            font.metrics().ascent;
+                                        ellipsis_rect.origin.y +=
+                                            text.font_metrics.ascent - font.metrics().ascent;
                                         ellipsis_rect.size.height =
                                             font.metrics().ascent + font.metrics().descent;
                                         let simple_text_line = children
                                             .iter()
                                             .all(|child| matches!(child, Fragment::Text(_)));
                                         if simple_text_line {
-                                            ellipsis_rect.origin.x -= text
-                                                .glyphs
-                                                .last()
-                                                .map_or(Au::zero(), |slice| {
+                                            ellipsis_rect.origin.x -=
+                                                text.glyphs.last().map_or(Au::zero(), |slice| {
                                                     slice.removable_advance()
                                                 });
                                             if style_text.text_wrap_mode == TextWrapMode::Nowrap &&
@@ -2810,18 +2815,22 @@ impl InlineFormattingContext {
                                                 ellipsis_rect.origin.x = Au::zero();
                                             } else {
                                                 while !children.is_empty() &&
-                                                    ellipsis_rect.origin.x + ellipsis_rect.size.width >
+                                                    ellipsis_rect.origin.x +
+                                                        ellipsis_rect.size.width >
                                                         rect.size.width
                                                 {
                                                     children.pop();
                                                     ellipsis_rect.origin.x = match children.last() {
                                                         Some(Fragment::Text(previous)) => {
-                                                            let previous_rect = previous.base.rect();
+                                                            let previous_rect =
+                                                                previous.base.rect();
                                                             previous_rect.origin.x +
                                                                 previous_rect.size.width -
                                                                 previous.glyphs.last().map_or(
                                                                     Au::zero(),
-                                                                    |slice| slice.removable_advance(),
+                                                                    |slice| {
+                                                                        slice.removable_advance()
+                                                                    },
                                                                 )
                                                         },
                                                         _ => Au::zero(),
@@ -2833,20 +2842,23 @@ impl InlineFormattingContext {
                                             rect.size.width
                                         {
                                             if simple_text_line &&
-                                                let Some(Fragment::Text(last)) = children.last_mut() &&
+                                                let Some(Fragment::Text(last)) =
+                                                    children.last_mut() &&
                                                 let Some(last_slice) = last.glyphs.last() &&
                                                 !last_slice.all_removable() &&
                                                 !last_slice.removable_advance().is_zero()
                                             {
                                                 let mut glyphs = last.glyphs.clone();
-                                                let trimmed = last_slice.without_removable_white_space();
+                                                let trimmed =
+                                                    last_slice.without_removable_white_space();
                                                 let removed = last_slice.character_count() -
                                                     trimmed.character_count();
                                                 *glyphs.last_mut().unwrap() = trimmed;
                                                 let mut last_rect = last.base.rect();
-                                                last_rect.size.width -= last_slice.removable_advance();
-                                                *children.last_mut().unwrap() = Fragment::Text(
-                                                    Arc::new(TextFragment {
+                                                last_rect.size.width -=
+                                                    last_slice.removable_advance();
+                                                *children.last_mut().unwrap() =
+                                                    Fragment::Text(Arc::new(TextFragment {
                                                         base: BaseFragment::new(
                                                             BaseFragmentInfo {
                                                                 tag: last.base.tag,
@@ -2858,15 +2870,16 @@ impl InlineFormattingContext {
                                                         font_metrics: last.font_metrics.clone(),
                                                         font_key: last.font_key,
                                                         glyphs,
-                                                        justification_adjustment:
-                                                            last.justification_adjustment,
-                                                        character_range_in_dom_node:
-                                                            last.character_range_in_dom_node.start..
-                                                                last.character_range_in_dom_node.end - removed,
-                                                        is_empty_for_text_cursor:
-                                                            last.is_empty_for_text_cursor,
-                                                    }),
-                                                );
+                                                        justification_adjustment: last
+                                                            .justification_adjustment,
+                                                        character_range_in_dom_node: last
+                                                            .character_range_in_dom_node
+                                                            .start..
+                                                            last.character_range_in_dom_node.end -
+                                                                removed,
+                                                        is_empty_for_text_cursor: last
+                                                            .is_empty_for_text_cursor,
+                                                    }));
                                             }
                                             let end = text.character_range_in_dom_node.end;
                                             children.push(Fragment::Text(Arc::new(TextFragment {
@@ -4151,70 +4164,75 @@ fn restyle_first_line_children(
 ) -> Vec<Fragment> {
     children
         .iter()
-            .map(|child| {
-                let text = match child {
-                    Fragment::Text(text) => text,
-                    Fragment::Box(box_fragment)
-                        if box_fragment.style().is_inline_box(box_fragment.base.flags) =>
-                    {
-                        let children = restyle_first_line_children(
-                            &box_fragment.children,
-                            first_line_style,
-                            root_color,
-                        );
-                        return Fragment::Box(Arc::new(
-                            crate::fragment_tree::BoxFragment::new(
-                                BaseFragmentInfo {
-                                    tag: box_fragment.base.tag,
-                                    flags: box_fragment.base.flags,
-                                },
-                                box_fragment.style().clone(),
-                                children,
-                                box_fragment.base.rect(),
-                                box_fragment.padding,
-                                box_fragment.border,
-                                box_fragment.margin,
-                                None,
-                            ),
-                        ));
-                    },
-                    _ => return child.clone(),
-                };
-                // Text whose color is inherited from the block takes the first line's.
-                if text.run_data.inline_styles.style.borrow().get_inherited_text().color != *root_color {
-                    return child.clone();
-                }
-                let run_data = &text.run_data;
-                let first_line_run_data = Arc::new(text_run::SharedTextRunData {
-                    text_content: run_data.text_content.clone(),
-                    inline_styles: SharedInlineStyles {
-                        style: SharedStyle::new(first_line_style.clone()),
-                        selected: run_data.inline_styles.selected.clone(),
-                    },
-                    character_range_in_ifc_text: run_data.character_range_in_ifc_text.clone(),
-                    original_offset: run_data.original_offset,
-                    selection: atomic_refcell::AtomicRefCell::new(*run_data.selection.borrow()),
-                    paints_caret: run_data.paints_caret,
-                    needs_caret_placeholder: run_data.needs_caret_placeholder,
-                    offset_map: run_data.offset_map.clone(),
-                });
-                Fragment::Text(Arc::new(TextFragment {
-                    base: BaseFragment::new(
+        .map(|child| {
+            let text = match child {
+                Fragment::Text(text) => text,
+                Fragment::Box(box_fragment)
+                    if box_fragment.style().is_inline_box(box_fragment.base.flags) =>
+                {
+                    let children = restyle_first_line_children(
+                        &box_fragment.children,
+                        first_line_style,
+                        root_color,
+                    );
+                    return Fragment::Box(Arc::new(crate::fragment_tree::BoxFragment::new(
                         BaseFragmentInfo {
-                            tag: text.base.tag,
-                            flags: text.base.flags,
+                            tag: box_fragment.base.tag,
+                            flags: box_fragment.base.flags,
                         },
-                        text.base.rect(),
-                    ),
-                    run_data: first_line_run_data,
-                    font_metrics: text.font_metrics.clone(),
-                    font_key: text.font_key,
-                    glyphs: text.glyphs.clone(),
-                    justification_adjustment: text.justification_adjustment,
-                    character_range_in_dom_node: text.character_range_in_dom_node.clone(),
-                    is_empty_for_text_cursor: text.is_empty_for_text_cursor,
-                }))
-            })
-            .collect()
+                        box_fragment.style().clone(),
+                        children,
+                        box_fragment.base.rect(),
+                        box_fragment.padding,
+                        box_fragment.border,
+                        box_fragment.margin,
+                        None,
+                    )));
+                },
+                _ => return child.clone(),
+            };
+            // Text whose color is inherited from the block takes the first line's.
+            if text
+                .run_data
+                .inline_styles
+                .style
+                .borrow()
+                .get_inherited_text()
+                .color !=
+                *root_color
+            {
+                return child.clone();
+            }
+            let run_data = &text.run_data;
+            let first_line_run_data = Arc::new(text_run::SharedTextRunData {
+                text_content: run_data.text_content.clone(),
+                inline_styles: SharedInlineStyles {
+                    style: SharedStyle::new(first_line_style.clone()),
+                    selected: run_data.inline_styles.selected.clone(),
+                },
+                character_range_in_ifc_text: run_data.character_range_in_ifc_text.clone(),
+                original_offset: run_data.original_offset,
+                selection: atomic_refcell::AtomicRefCell::new(*run_data.selection.borrow()),
+                paints_caret: run_data.paints_caret,
+                needs_caret_placeholder: run_data.needs_caret_placeholder,
+                offset_map: run_data.offset_map.clone(),
+            });
+            Fragment::Text(Arc::new(TextFragment {
+                base: BaseFragment::new(
+                    BaseFragmentInfo {
+                        tag: text.base.tag,
+                        flags: text.base.flags,
+                    },
+                    text.base.rect(),
+                ),
+                run_data: first_line_run_data,
+                font_metrics: text.font_metrics.clone(),
+                font_key: text.font_key,
+                glyphs: text.glyphs.clone(),
+                justification_adjustment: text.justification_adjustment,
+                character_range_in_dom_node: text.character_range_in_dom_node.clone(),
+                is_empty_for_text_cursor: text.is_empty_for_text_cursor,
+            }))
+        })
+        .collect()
 }
-

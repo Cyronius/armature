@@ -219,17 +219,16 @@ impl<InputIterator: Iterator<Item = char>> Iterator for WhitespaceCollapse<Input
                         next_character = Some(character);
                         break;
                     }
-                    let removed = self.previous_character.zip(next_character).is_some_and(
-                        |(before, after)| segment_break_is_removed(before, after),
-                    );
-                    let iteration = if removed ||
-                        self.following_newline ||
-                        self.trimming_leading_white_space
-                    {
-                        CharacterTransformIteration::collapse(collapsed, None)
-                    } else {
-                        CharacterTransformIteration::collapse(collapsed, Some(' '))
-                    };
+                    let removed = self
+                        .previous_character
+                        .zip(next_character)
+                        .is_some_and(|(before, after)| segment_break_is_removed(before, after));
+                    let iteration =
+                        if removed || self.following_newline || self.trimming_leading_white_space {
+                            CharacterTransformIteration::collapse(collapsed, None)
+                        } else {
+                            CharacterTransformIteration::collapse(collapsed, Some(' '))
+                        };
                     match next_character {
                         Some(character) => self.character_pending_to_return = Some(character),
                         None => self.following_newline = true,
@@ -494,9 +493,8 @@ fn lowercase_iterator(
         .iter()
         .map(|iteration| iteration.is_one_to_one().then(|| iteration.characters[0]))
         .collect();
-    let is_cased_letter = |character: Option<char>| {
-        character.is_some_and(|character| character.is_alphabetic())
-    };
+    let is_cased_letter =
+        |character: Option<char>| character.is_some_and(|character| character.is_alphabetic());
     let mut result = Vec::with_capacity(iterations.len());
     for (index, iteration) in iterations.into_iter().enumerate() {
         let Some(character) = characters[index] else {

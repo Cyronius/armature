@@ -2274,7 +2274,9 @@ fn invalidate_relative_selectors(
         };
         let state_changes = snapshot
             .state()
-            .map_or(element.state() ^ element.state(), |state| state ^ element.state());
+            .map_or(element.state() ^ element.state(), |state| {
+                state ^ element.state()
+            });
         let mut old_classes = Vec::new();
         if snapshot.class_changed() {
             snapshot.each_class(|class| old_classes.push(class.0.clone()));
@@ -2342,7 +2344,7 @@ fn invalidate_relative_selectors(
                     if let Some(dependencies) = map.other_attribute_affecting_selectors.get(name) {
                         for dependency in dependencies {
                             found_dependencies = true;
-                                collector.add_dependency(dependency, *element, scope);
+                            collector.add_dependency(dependency, *element, scope);
                         }
                     }
                 });

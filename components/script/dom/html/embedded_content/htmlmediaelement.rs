@@ -44,7 +44,6 @@ use uuid::Uuid;
 use crate::dom::audio::audiotrack::AudioTrack;
 use crate::dom::audio::audiotracklist::AudioTrackList;
 use crate::dom::bindings::cell::AtomicSafeBorrowMut;
-use crate::dom::domtokenlist::DOMTokenList;
 use crate::dom::bindings::codegen::Bindings::ElementBinding::ElementMethods;
 use crate::dom::bindings::codegen::Bindings::HTMLMediaElementBinding::{
     CanPlayTypeResult, HTMLMediaElementConstants, HTMLMediaElementMethods,
@@ -72,6 +71,7 @@ use crate::dom::bindings::str::{DOMString, USVString};
 use crate::dom::blob::Blob;
 use crate::dom::csp::{GlobalCspReporting, Violation};
 use crate::dom::document::Document;
+use crate::dom::domtokenlist::DOMTokenList;
 use crate::dom::element::attributes::storage::AttrRef;
 use crate::dom::element::{
     AttributeMutation, Element, cors_setting_for_element, reflect_cross_origin_attribute,
@@ -85,6 +85,7 @@ use crate::dom::html::htmlaudioelement::HTMLAudioElement;
 use crate::dom::html::htmlelement::HTMLElement;
 use crate::dom::html::htmlsourceelement::HTMLSourceElement;
 use crate::dom::html::htmlvideoelement::HTMLVideoElement;
+use crate::dom::htmlbuttonelement::{CommandState, HTMLButtonElement};
 use crate::dom::mediaerror::MediaError;
 use crate::dom::mediafragmentparser::MediaFragmentParser;
 use crate::dom::medialist::MediaList;
@@ -111,7 +112,6 @@ use crate::event_loop::document_loader::{LoadBlocker, LoadType};
 use crate::event_loop::script_thread::ScriptThread;
 use crate::fetch::fetch::{RequestWithGlobalScope, create_a_potential_cors_request};
 use crate::fetch::network_listener::{self, FetchResponseListener, ResourceTimingListener};
-use crate::dom::htmlbuttonelement::{CommandState, HTMLButtonElement};
 use crate::realms::enter_auto_realm;
 use crate::runtime::job_queue::MicrotaskRunnable;
 
@@ -3311,8 +3311,10 @@ impl HTMLMediaElement {
             let default_tracks: Vec<DomRoot<TextTrack>> = text_tracks_list
                 .iter(cx.no_gc())
                 .filter(|track| {
-                    matches!(track.Kind(), TextTrackKind::Chapters | TextTrackKind::Metadata) &&
-                        track.Mode() == TextTrackMode::Disabled &&
+                    matches!(
+                        track.Kind(),
+                        TextTrackKind::Chapters | TextTrackKind::Metadata
+                    ) && track.Mode() == TextTrackMode::Disabled &&
                         track.associated_track().is_some_and(|track| {
                             track
                                 .upcast::<Element>()

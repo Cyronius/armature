@@ -11,13 +11,13 @@ use std::sync::Arc;
 
 use app_units::Au;
 use cssparser::Parser;
-use html5ever::{QualName, local_name, ns};
 use cssparser::color::clamp_unit_f32;
 use euclid::default::{Point2D, Rect, Size2D, Transform2D};
 use euclid::{Vector2D, vec2};
 use fonts::{
     FontBaseline, FontContext, FontGroup, FontIdentifier, FontRef, ShapingFlags, ShapingOptions,
 };
+use html5ever::{QualName, local_name, ns};
 use icu_locale_core::subtags::Language;
 use js::context::{JSContext, NoGC};
 use net_traits::image_cache::{ImageCache, ImageResponse};
@@ -29,9 +29,9 @@ use servo_base::generic_channel::GenericBufferedSender;
 use servo_base::{Epoch, generic_channel};
 use servo_canvas_traits::canvas::{
     CanvasCommand, CanvasFont, CanvasId, CanvasMsg, CompositionOptions, CompositionOrBlending,
-    FillOrStrokeStyle, FillRule, FilterOperation, GlyphAndPosition, LayerOptions, LineCapStyle,
-    LineJoinStyle, LineOptions, ConicGradientStyle, LinearGradientStyle, Path, RadialGradientStyle, RangeError,
-    RepetitionStyle, RoundRectRadius, ShadowOptions, TextRun,
+    ConicGradientStyle, FillOrStrokeStyle, FillRule, FilterOperation, GlyphAndPosition,
+    LayerOptions, LineCapStyle, LineJoinStyle, LineOptions, LinearGradientStyle, Path,
+    RadialGradientStyle, RangeError, RepetitionStyle, RoundRectRadius, ShadowOptions, TextRun,
 };
 use servo_constellation_traits::ScriptToConstellationMessage;
 use servo_url::{ImmutableOrigin, ServoUrl};
@@ -56,9 +56,9 @@ use crate::canvas_context::{CanvasContext, OffscreenRenderingContext, RenderingC
 use crate::conversions::Convert;
 use crate::css::css::{ANONYMOUS_CONTENT_URL_DATA, parser_context_for_anonymous_content};
 use crate::dom::bindings::codegen::Bindings::CanvasRenderingContext2DBinding::{
-    CanvasDirection, CanvasFillRule, CanvasImageSource, CanvasLineCap, CanvasLineJoin,
-    CanvasFontKerning, CanvasFontStretch, CanvasFontVariantCaps, CanvasTextAlign,
-    CanvasTextBaseline, CanvasTextRendering, ImageDataMethods,
+    CanvasDirection, CanvasFillRule, CanvasFontKerning, CanvasFontStretch, CanvasFontVariantCaps,
+    CanvasImageSource, CanvasLineCap, CanvasLineJoin, CanvasTextAlign, CanvasTextBaseline,
+    CanvasTextRendering, ImageDataMethods,
 };
 use crate::dom::bindings::codegen::Bindings::DOMMatrixBinding::DOMMatrix2DInit;
 use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
@@ -76,7 +76,6 @@ use crate::dom::canvaspattern::CanvasPattern;
 use crate::dom::dommatrix::DOMMatrix;
 use crate::dom::dommatrixreadonly::dommatrix2dinit_to_matrix;
 use crate::dom::element::{CustomElementCreationMode, Element, ElementCreator};
-use crate::dom::window::Window;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::html::htmlcanvaselement::HTMLCanvasElement;
 use crate::dom::html::htmlvideoelement::HTMLVideoElement;
@@ -86,6 +85,7 @@ use crate::dom::node::{Node, NodeTraits};
 use crate::dom::offscreencanvas::OffscreenCanvas;
 use crate::dom::paintworkletglobalscope::PaintWorkletGlobalScope;
 use crate::dom::textmetrics::TextMetrics;
+use crate::dom::window::Window;
 
 const HANGING_BASELINE_DEFAULT: f64 = 0.8;
 const IDEOGRAPHIC_BASELINE_DEFAULT: f64 = 0.5;
@@ -1038,7 +1038,9 @@ impl CanvasState {
                 },
                 RenderingContext::Placeholder(ref context) => {
                     let Some(context) = context.context() else {
-                        return Err(Error::InvalidState(None));
+                        return Err(Error::InvalidState(Some(
+                            "The placeholder canvas has no rendering context".into(),
+                        )));
                     };
                     match *context {
                         OffscreenRenderingContext::Context2d(ref context) => {
@@ -1102,11 +1104,17 @@ impl CanvasState {
                             ));
                         },
                         OffscreenRenderingContext::Detached => {
-                            return Err(Error::InvalidState(None));
+                            return Err(Error::InvalidState(Some(
+                                "The offscreen canvas is detached".into(),
+                            )));
                         },
                     }
                 },
-                _ => return Err(Error::InvalidState(None)),
+                _ => {
+                    return Err(Error::InvalidState(Some(
+                        "The canvas has no supported rendering context".into(),
+                    )));
+                },
             }
         } else {
             self.send_canvas_command(CanvasCommand::DrawEmptyImage(
@@ -1808,15 +1816,20 @@ impl CanvasState {
         max_width: Option<f64>,
     ) {
         // Step 1: If any of the arguments are infinite or NaN, then return.
-        if !x.is_finite()
-            || !y.is_finite()
-            || max_width.is_some_and(|max_width| !max_width.is_finite())
+        if !x.is_finite() ||
+            !y.is_finite() ||
+            max_width.is_some_and(|max_width| !max_width.is_finite())
         {
             return;
         }
 
         if self.state.borrow().font_style.is_none() {
-            self.set_font(cx, canvas, global_scope, CanvasContextState::DEFAULT_FONT_STYLE.into())
+            self.set_font(
+                cx,
+                canvas,
+                global_scope,
+                CanvasContextState::DEFAULT_FONT_STYLE.into(),
+            )
         }
         // This may be `None` if if this is offscreen canvas, in which case just use
         // the initial values for the text style.
@@ -1854,15 +1867,20 @@ impl CanvasState {
         max_width: Option<f64>,
     ) {
         // Step 1: If any of the arguments are infinite or NaN, then return.
-        if !x.is_finite()
-            || !y.is_finite()
-            || max_width.is_some_and(|max_width| !max_width.is_finite())
+        if !x.is_finite() ||
+            !y.is_finite() ||
+            max_width.is_some_and(|max_width| !max_width.is_finite())
         {
             return;
         }
 
         if self.state.borrow().font_style.is_none() {
-            self.set_font(cx, canvas, global_scope, CanvasContextState::DEFAULT_FONT_STYLE.into())
+            self.set_font(
+                cx,
+                canvas,
+                global_scope,
+                CanvasContextState::DEFAULT_FONT_STYLE.into(),
+            )
         }
         // This may be `None` if if this is offscreen canvas, in which case just use
         // the initial values for the text style.
@@ -1907,7 +1925,12 @@ impl CanvasState {
         // > Step 3: Let font be the current font of target, as given by that object's font
         // > attribute.
         if self.state.borrow().font_style.is_none() {
-            self.set_font(cx, canvas, global, CanvasContextState::DEFAULT_FONT_STYLE.into());
+            self.set_font(
+                cx,
+                canvas,
+                global,
+                CanvasContextState::DEFAULT_FONT_STYLE.into(),
+            );
         }
 
         let font_context = &global.font_context();
@@ -2490,14 +2513,14 @@ impl CanvasState {
         dw: f64,
         dh: f64,
     ) -> ErrorResult {
-        if !(sx.is_finite()
-            && sy.is_finite()
-            && sw.is_finite()
-            && sh.is_finite()
-            && dx.is_finite()
-            && dy.is_finite()
-            && dw.is_finite()
-            && dh.is_finite())
+        if !(sx.is_finite() &&
+            sy.is_finite() &&
+            sw.is_finite() &&
+            sh.is_finite() &&
+            dx.is_finite() &&
+            dy.is_finite() &&
+            dw.is_finite() &&
+            dh.is_finite())
         {
             return Ok(());
         }
@@ -2636,12 +2659,12 @@ impl CanvasState {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-transform>
     pub(super) fn transform(&self, a: f64, b: f64, c: f64, d: f64, e: f64, f: f64) {
-        if !(a.is_finite()
-            && b.is_finite()
-            && c.is_finite()
-            && d.is_finite()
-            && e.is_finite()
-            && f.is_finite())
+        if !(a.is_finite() &&
+            b.is_finite() &&
+            c.is_finite() &&
+            d.is_finite() &&
+            e.is_finite() &&
+            f.is_finite())
         {
             return;
         }
@@ -2663,12 +2686,12 @@ impl CanvasState {
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-settransform>
     pub(super) fn set_transform(&self, a: f64, b: f64, c: f64, d: f64, e: f64, f: f64) {
         // Step 1. If any of the arguments are infinite or NaN, then return.
-        if !a.is_finite()
-            || !b.is_finite()
-            || !c.is_finite()
-            || !d.is_finite()
-            || !e.is_finite()
-            || !f.is_finite()
+        if !a.is_finite() ||
+            !b.is_finite() ||
+            !c.is_finite() ||
+            !d.is_finite() ||
+            !e.is_finite() ||
+            !f.is_finite()
         {
             return;
         }
@@ -2686,12 +2709,12 @@ impl CanvasState {
         // Step 2. If one or more of matrix's m11 element, m12 element, m21
         // element, m22 element, m41 element, or m42 element are infinite or
         // NaN, then return.
-        if !matrix.m11.is_finite()
-            || !matrix.m12.is_finite()
-            || !matrix.m21.is_finite()
-            || !matrix.m22.is_finite()
-            || !matrix.m31.is_finite()
-            || !matrix.m32.is_finite()
+        if !matrix.m11.is_finite() ||
+            !matrix.m12.is_finite() ||
+            !matrix.m21.is_finite() ||
+            !matrix.m22.is_finite() ||
+            !matrix.m31.is_finite() ||
+            !matrix.m32.is_finite()
         {
             return Ok(());
         }
@@ -2917,7 +2940,8 @@ impl CanvasState {
             ShapingFlags::empty()
         };
         drop(state);
-        let mut current_text_run = UnshapedTextRun::new(language, letter_spacing, word_spacing, flags);
+        let mut current_text_run =
+            UnshapedTextRun::new(language, letter_spacing, word_spacing, flags);
         let mut current_text_run_start_index = 0;
 
         // Variation Selectors (U+FE00–U+FE0F) and Variation Selectors Supplement (U+E0100–U+E01EF)
@@ -2936,8 +2960,8 @@ impl CanvasState {
 
             let font = font_group.find_by_codepoint(font_context, character, next_char, language);
 
-            if !is_variation_selector(character)
-                && !current_text_run.script_and_font_compatible(script, &font)
+            if !is_variation_selector(character) &&
+                !current_text_run.script_and_font_compatible(script, &font)
             {
                 let previous_text_run = std::mem::replace(
                     &mut current_text_run,
@@ -3249,11 +3273,10 @@ fn adjust_canvas_size(size: Size2D<u64>) -> Size2D<u64> {
     // Max width/height to 65535 in CSS pixels.
     const MAX_CANVAS_SIZE: u64 = 65535;
 
-    if !size.is_empty()
-        && size
-            .greater_than(Size2D::new(MAX_CANVAS_SIZE, MAX_CANVAS_SIZE))
-            .none()
-        && size.area() < MAX_CANVAS_AREA
+    if !size.is_empty() &&
+        size.greater_than(Size2D::new(MAX_CANVAS_SIZE, MAX_CANVAS_SIZE))
+            .none() &&
+        size.area() < MAX_CANVAS_AREA
     {
         size
     } else {

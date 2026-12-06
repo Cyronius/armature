@@ -9,8 +9,8 @@ use dom_struct::dom_struct;
 use script_bindings::cell::DomRefCell;
 use script_bindings::domstring::TracedDOMString;
 
-use crate::dom::bindings::error::{Error, ErrorResult};
 use crate::dom::bindings::codegen::Bindings::TextTrackCueBinding::TextTrackCueMethods;
+use crate::dom::bindings::error::{Error, ErrorResult};
 use crate::dom::bindings::num::Finite;
 use crate::dom::bindings::root::{DomRoot, MutNullableDom};
 use crate::dom::bindings::str::DOMString;

@@ -6,21 +6,21 @@ use std::borrow::Cow;
 use std::ops::Deref;
 
 use atomic_refcell::AtomicRef;
-use web_atoms::{LocalName, local_name};
 use layout_api::{
     LayoutElement, LayoutElementType, LayoutNode, LayoutNodeType, PseudoElementChain,
 };
 use script::layout_dom::ServoLayoutNode;
 use servo_arc::Arc as ServoArc;
+use style::computed_values::float::T as Float;
 use style::dom::NodeInfo;
 use style::properties::ComputedValues;
-use style::computed_values::float::T as Float;
 use style::properties::longhands::content_visibility::computed_value::T as ContentVisibility;
 use style::selector_parser::PseudoElement;
 use style::values::generics::counters::{Content, ContentItem};
 use style::values::specified::box_::{
     DisplayInside as StyloDisplayInside, DisplayOutside as StyloDisplayOutside,
 };
+use web_atoms::{LocalName, local_name};
 
 use crate::context::LayoutContext;
 use crate::dom::{BoxSlot, LayoutBox, NodeExt};
@@ -191,9 +191,9 @@ fn traverse_children_of<'dom>(
         } else if child.is_element() {
             let mut is_rendered_legend = false;
             if legend_candidate &&
-                child
-                    .as_element()
-                    .is_some_and(|element| is_html_element_named(&element, &local_name!("legend")))
+                child.as_element().is_some_and(|element| {
+                    is_html_element_named(&element, &local_name!("legend"))
+                })
             {
                 legend_candidate = false;
                 let style = child.style(&context.style_context);
@@ -209,10 +209,7 @@ fn traverse_children_of<'dom>(
     }
 }
 
-fn is_html_element_named<'dom>(
-    element: &impl LayoutElement<'dom>,
-    name: &LocalName,
-) -> bool {
+fn is_html_element_named<'dom>(element: &impl LayoutElement<'dom>, name: &LocalName) -> bool {
     element.is_html_element_in_html_document() && element.local_name() == name
 }
 

@@ -24,10 +24,10 @@ use style_traits::{CSSPixel, ParsingMode, ToCss};
 
 use crate::css::css::{ANONYMOUS_CONTENT_URL_DATA, parser_context_for_anonymous_content};
 use crate::dom::bindings::callback::ExceptionHandling;
-use crate::dom::bindings::codegen::Bindings::IntersectionObserverEntryBinding::IntersectionObserverEntryMethods;
 use crate::dom::bindings::codegen::Bindings::IntersectionObserverBinding::{
     IntersectionObserverCallback, IntersectionObserverInit, IntersectionObserverMethods,
 };
+use crate::dom::bindings::codegen::Bindings::IntersectionObserverEntryBinding::IntersectionObserverEntryMethods;
 use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
 use crate::dom::bindings::codegen::UnionTypes::{DoubleOrDoubleSequence, ElementOrDocument};
 use crate::dom::bindings::error::{Error, Fallible};
@@ -219,10 +219,9 @@ impl IntersectionObserver {
     /// <https://html.spec.whatwg.org/multipage/#lazy-loading-attributes>
     pub(crate) fn new_for_lazy_loading(cx: &mut JSContext, window: &Window) -> DomRoot<Self> {
         // Start loading well before elements scroll into view, like other browsers do.
-        let margin = parse_a_margin(Some(&DOMString::from("1250px")))
-            .expect("The margin is valid");
-        let scroll_margin = parse_a_margin(Some(&DOMString::from("1250px")))
-            .expect("The margin is valid");
+        let margin = parse_a_margin(Some(&DOMString::from("1250px"))).expect("The margin is valid");
+        let scroll_margin =
+            parse_a_margin(Some(&DOMString::from("1250px"))).expect("The margin is valid");
         let observer = reflect_dom_object_with_proto(
             cx,
             Box::new(Self::new_inherited(

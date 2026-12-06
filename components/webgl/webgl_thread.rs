@@ -3195,10 +3195,7 @@ fn image_to_tex_image_data(
                         let exponent = ((maximum.log2().floor() as i32 + 16).clamp(0, 31)) as u32;
                         let scale = 2.0_f32.powi(exponent as i32 - 24);
                         let channel = |index| (normalized(index) / scale).round().min(511.0) as u32;
-                        channel(0) |
-                            (channel(1) << 9) |
-                            (channel(2) << 18) |
-                            (exponent << 27)
+                        channel(0) | (channel(1) << 9) | (channel(2) << 18) | (exponent << 27)
                     }
                 },
                 _ => unreachable!(),
@@ -3225,9 +3222,8 @@ fn image_to_tex_image_data(
                 TexFormat::RGBInteger |
                 TexFormat::RGBAInteger
         );
-        let mut converted = Vec::with_capacity(
-            pixel_count * channels.len() * data_type.element_size() as usize,
-        );
+        let mut converted =
+            Vec::with_capacity(pixel_count * channels.len() * data_type.element_size() as usize);
         let converted_type = matches!(
             data_type,
             TexDataType::UnsignedByte |
@@ -3250,18 +3246,18 @@ fn image_to_tex_image_data(
                         } else {
                             ((value as u16 * 127 + 127) / 255) as u8
                         }),
-                        TexDataType::UnsignedShort => converted
-                            .write_u16::<NativeEndian>(value as u16)
-                            .unwrap(),
+                        TexDataType::UnsignedShort => {
+                            converted.write_u16::<NativeEndian>(value as u16).unwrap()
+                        },
                         TexDataType::Short => converted
                             .write_i16::<NativeEndian>(value.min(127) as i16)
                             .unwrap(),
-                        TexDataType::UnsignedInt => converted
-                            .write_u32::<NativeEndian>(value as u32)
-                            .unwrap(),
-                        TexDataType::Int => converted
-                            .write_i32::<NativeEndian>(value as i32)
-                            .unwrap(),
+                        TexDataType::UnsignedInt => {
+                            converted.write_u32::<NativeEndian>(value as u32).unwrap()
+                        },
+                        TexDataType::Int => {
+                            converted.write_i32::<NativeEndian>(value as i32).unwrap()
+                        },
                         TexDataType::Float => converted
                             .write_f32::<NativeEndian>(value as f32 / 255.0)
                             .unwrap(),

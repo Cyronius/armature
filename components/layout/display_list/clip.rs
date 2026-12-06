@@ -6,8 +6,8 @@ use std::cell::LazyCell;
 
 use app_units::Au;
 use malloc_size_of_derive::MallocSizeOf;
-use servo_base::id::ScrollTreeNodeId;
 use servo_arc::Arc as ServoArc;
+use servo_base::id::ScrollTreeNodeId;
 use style::dom::OpaqueNode;
 use style::properties::ComputedValues;
 use style::values::computed::basic_shape::{BasicShape, ClipPath};
@@ -197,9 +197,15 @@ impl StackingContextTreeClipStore {
             .map(|coordinate| {
                 LayoutPoint::new(
                     reference.min.x +
-                        coordinate.0.to_used_value(Au::from_f32_px(reference.width())).to_f32_px(),
+                        coordinate
+                            .0
+                            .to_used_value(Au::from_f32_px(reference.width()))
+                            .to_f32_px(),
                     reference.min.y +
-                        coordinate.1.to_used_value(Au::from_f32_px(reference.height())).to_f32_px(),
+                        coordinate
+                            .1
+                            .to_used_value(Au::from_f32_px(reference.height()))
+                            .to_f32_px(),
                 )
             })
             .collect();

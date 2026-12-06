@@ -142,9 +142,8 @@ impl TokenSink for PrefetchSink {
         // Track the elements whose contents are not fetched, or are fetched differently.
         match (tag.kind, &tag.name) {
             (TagKind::StartTag, &local_name!("template")) => {
-                let is_declarative_shadow_root = self
-                    .get_attr(tag, local_name!("shadowrootmode"))
-                    .is_some();
+                let is_declarative_shadow_root =
+                    self.get_attr(tag, local_name!("shadowrootmode")).is_some();
                 let is_inert = self.template_depth.get() > 0 || !is_declarative_shadow_root;
                 self.templates.borrow_mut().push(is_inert);
                 if is_inert {
@@ -177,10 +176,10 @@ impl TokenSink for PrefetchSink {
                             attr.value.trim().to_ascii_lowercase().starts_with("image/")
                     })
                 {
-                    *picture_source =
-                        Some(self.get_attr(tag, local_name!("srcset")).and_then(|attr| {
-                            self.parse_srcset(&attr.value)
-                        }));
+                    *picture_source = Some(
+                        self.get_attr(tag, local_name!("srcset"))
+                            .and_then(|attr| self.parse_srcset(&attr.value)),
+                    );
                 }
                 return TokenSinkResult::Continue;
             },
@@ -279,7 +278,8 @@ impl TokenSink for PrefetchSink {
             },
             // `image` is parsed as `img`, and lazy images are not fetched until they get near the
             // viewport.
-            (TagKind::StartTag, &local_name!("img")) | (TagKind::StartTag, &local_name!("image"))
+            (TagKind::StartTag, &local_name!("img")) |
+            (TagKind::StartTag, &local_name!("image"))
                 if fetching &&
                     !in_math &&
                     !self.images_blocked.get() &&
@@ -299,12 +299,7 @@ impl TokenSink for PrefetchSink {
                     // The image of an `img` is the one of its `src`, of a source of its picture,
                     // or of its `srcset`.
                     self.get_url(tag, local_name!("src"))
-                        .or_else(|| {
-                            self.picture_source
-                                .borrow()
-                                .clone()
-                                .flatten()
-                        })
+                        .or_else(|| self.picture_source.borrow().clone().flatten())
                         .or_else(|| {
                             self.get_attr(tag, local_name!("srcset"))
                                 .and_then(|attr| self.parse_srcset(&attr.value))
@@ -338,10 +333,12 @@ impl TokenSink for PrefetchSink {
                 let has_rel = |token: &str| rel.split_ascii_whitespace().any(|rel| rel == token);
                 // Only the media queries that can never match are recognized, as the scanner does not know
                 // the environment.
-                let media_never_matches = self.get_attr(tag, local_name!("media")).is_some_and(|attr| {
-                    let media = attr.value.trim().to_ascii_lowercase();
-                    media == "not all" || media == "not screen"
-                });
+                let media_never_matches =
+                    self.get_attr(tag, local_name!("media"))
+                        .is_some_and(|attr| {
+                            let media = attr.value.trim().to_ascii_lowercase();
+                            media == "not all" || media == "not screen"
+                        });
                 let destination = if has_rel("stylesheet") &&
                     !has_rel("alternate") &&
                     !media_never_matches &&
@@ -352,14 +349,15 @@ impl TokenSink for PrefetchSink {
                     }) {
                     Some(Destination::Style)
                 } else if has_rel("preload") {
-                    self.get_attr(tag, local_name!("as"))
-                        .and_then(|attr| match &*attr.value.to_ascii_lowercase() {
+                    self.get_attr(tag, local_name!("as")).and_then(|attr| {
+                        match &*attr.value.to_ascii_lowercase() {
                             "image" => Some(Destination::Image),
                             "script" => Some(Destination::Script),
                             "style" => Some(Destination::Style),
                             "font" => Some(Destination::Font),
                             _ => None,
-                        })
+                        }
+                    })
                 } else {
                     None
                 };

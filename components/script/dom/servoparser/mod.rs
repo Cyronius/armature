@@ -1501,7 +1501,9 @@ impl ParserContext {
             crate::coop::document_created(
                 &window_proxy,
                 crate::coop::CoopValue::from_headers(
-                    metadata.as_ref().and_then(|metadata| metadata.headers.as_deref()),
+                    metadata
+                        .as_ref()
+                        .and_then(|metadata| metadata.headers.as_deref()),
                 ),
                 document.origin().immutable().clone(),
             );
@@ -1779,9 +1781,11 @@ fn insert_an_element_at_the_adjusted_insertion_location(
         return;
     }
     if let Some(template) = node_to_insert.downcast::<HTMLTemplateElement>() {
-        node_to_insert
-            .owner_doc()
-            .begin_template_patch(cx, template, adjusted_insertion_location_parent);
+        node_to_insert.owner_doc().begin_template_patch(
+            cx,
+            template,
+            adjusted_insertion_location_parent,
+        );
     }
 
     // Step 2: If it is not possible to insert element at the adjusted insertion location,
@@ -1874,8 +1878,8 @@ fn insert(
                 Some(reference_child) => reference_child.GetPreviousSibling(),
                 None => parent.GetLastChild(),
             }
-                .filter(|node| !node.is::<CDATASection>())
-                .and_then(DomRoot::downcast::<Text>);
+            .filter(|node| !node.is::<CDATASection>())
+            .and_then(DomRoot::downcast::<Text>);
 
             if let Some(text) = text {
                 text.upcast::<CharacterData>().append_data(cx, &t);
