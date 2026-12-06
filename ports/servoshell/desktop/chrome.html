@@ -156,6 +156,19 @@
   .choice svg { width: 12px; height: 12px; }
   .choice[aria-pressed="true"] svg { color: var(--accent); }
   .choice:disabled { cursor: default; }
+  /* A dialog a page opened (alert, confirm, prompt). It belongs to its tab: other tabs and the
+     shell keep working, and only this tab's page waits for an answer. */
+  #dialog { display: flex; flex-direction: column; gap: 12px; width: min(440px, var(--bar-width)); padding: 16px; border: 1px solid var(--line); border-top: 0; background: var(--ground); }
+  body.home #dialog { position: absolute; z-index: 5; top: 16px; left: 50%; margin-left: calc(min(440px, var(--bar-width)) / -2); border-top: 1px solid var(--line); border-radius: 10px; box-shadow: 0 14px 36px rgba(5, 7, 12, .5); }
+  #dialog-origin { font-size: 12px; color: var(--dim); }
+  #dialog-message { max-height: 240px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  #dialog-value { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); outline: none; caret-color: var(--accent); }
+  #dialog-value:focus { border-color: var(--accent); }
+  #dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+  #dialog-buttons button { height: 28px; padding: 0 14px; border-radius: 6px; background: var(--active); }
+  #dialog-buttons button:hover { background: var(--hover); }
+  #dialog-ok { background: #3d568a !important; }
+  #dialog-ok:hover { background: #4a66a0 !important; }
   #foot { display: flex; align-items: center; gap: 16px; height: 30px; flex: none; padding: 0 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; }
 </style>
 <div id="surfaces">
@@ -181,6 +194,15 @@
     <div id="fixed" role="listbox" aria-label="Always available"></div>
     <div id="foot"></div>
     <div id="edge" hidden title="Drag to resize"></div>
+  </section>
+  <section id="dialog" hidden role="alertdialog" aria-modal="true" aria-labelledby="dialog-origin" aria-describedby="dialog-message">
+    <div id="dialog-origin"></div>
+    <div id="dialog-message"></div>
+    <input id="dialog-value" hidden autocomplete="off" spellcheck="false" aria-labelledby="dialog-message">
+    <div id="dialog-buttons">
+      <button type="button" id="dialog-cancel">Cancel</button>
+      <button type="button" id="dialog-ok">OK</button>
+    </div>
   </section>
   <main id="board" hidden aria-label="New tab"></main>
   <button type="button" class="tool" id="home-mark" hidden aria-label="Open the drawer" title="Armature (Alt)"></button>
@@ -300,7 +322,7 @@
   const addressOf = tab => !tab?.url || tab.url === "servo:newtab" ? "" : tab.url;
 
   // ---- surfaces
-  let surface = "";       // "", "tag", "corner" or "bar"
+  let surface = "";       // "", "tag", "corner", "bar" or "dialog"
   let docked = false;     // the bar is against the left edge as the drawer
   let pinned = false;     // the drawer stays open and the page is laid out beside it
   let drawerWidth = 280, windowWidth = 0, windowHeight = 0, dragging = false;
@@ -312,7 +334,7 @@
     const wanted = home ? {anchor: "left", width: 8192, height: "full", reserve: false} :
       surface === "bar" && docked ?
       {anchor: "left", width: drawerWidth, height: "full", reserve: pinned} :
-      {anchor: surface === "bar" ? "center" : "left", width: Math.ceil(rect.width), height: Math.ceil(rect.height)};
+      {anchor: surface === "bar" || surface === "dialog" ? "center" : "left", width: Math.ceil(rect.width), height: Math.ceil(rect.height)};
     const encoded = JSON.stringify(wanted);
     if (encoded !== reported) {
       reported = encoded;
@@ -320,7 +342,10 @@
     }
   }
   function show(name, quiet) {
+    // While the tab waits on a dialog, nothing else takes the surface.
+    if (active()?.dialog && name !== "dialog") return;
     surface = name;
+    byId("dialog").hidden = name !== "dialog";
     byId("tag").hidden = home || name !== "tag";
     byId("corner").hidden = home || name !== "corner";
     // On a new tab the bar is always there, as the field at the top of the board.
@@ -1134,7 +1159,7 @@
   }
 
   // Nothing here but the field holds text worth selecting, so a drag never starts a selection.
-  document.addEventListener("mousedown", event => { if (event.target !== input) event.preventDefault(); });
+  document.addEventListener("mousedown", event => { if (event.target !== input && event.target !== byId("dialog-value")) event.preventDefault(); });
 
   input.oninput = () => { pristine = false; selected = 0; render(); };
   byId("crumb").onclick = () => openBar("root");
@@ -1169,6 +1194,46 @@
     }
   });
 
+  // ---- dialogs pages open
+  let shownDialog = null;
+  function answerDialog(accept) {
+    if (!shownDialog) return;
+    const value = shownDialog.kind === "prompt" ? byId("dialog-value").value : null;
+    send("dialogResponse", {id: shownDialog.id, accept, value});
+  }
+  function syncDialog() {
+    const tab = active();
+    const dialog = tab?.dialog || null;
+    if (dialog) {
+      if (shownDialog?.id !== dialog.id) {
+        shownDialog = dialog;
+        // The origin comes from the shell, so the page cannot pretend to be someone else.
+        byId("dialog-origin").textContent = (hostOf(tab.url) || "This page") + " says";
+        byId("dialog-message").textContent = dialog.message;
+        const field = byId("dialog-value");
+        field.hidden = dialog.kind !== "prompt";
+        field.value = dialog.value ?? "";
+        byId("dialog-cancel").hidden = dialog.kind === "alert";
+        surface = "";
+        show("dialog");
+        send("focusChrome");
+        if (dialog.kind === "prompt") { field.focus(); field.select(); } else byId("dialog-ok").focus();
+      }
+      return;
+    }
+    if (surface !== "dialog") return;
+    shownDialog = null;
+    show("", true);
+    if (pinned) openBar("root", {dock: true, focus: false});
+    else { report(); send("focusPage"); updateTag(); }
+  }
+  byId("dialog-ok").onclick = () => answerDialog(true);
+  byId("dialog-cancel").onclick = () => answerDialog(false);
+  byId("dialog").addEventListener("keydown", event => {
+    if (event.key === "Escape") { event.preventDefault(); answerDialog(false); }
+    else if (event.key === "Enter" && document.activeElement !== byId("dialog-cancel")) { event.preventDefault(); answerDialog(true); }
+  });
+
   // ---- messages from the shell
   window.updateChrome = next => {
     tabs = Object.freeze(next.map(tab => Object.freeze(tab)));
@@ -1183,6 +1248,7 @@
     homeTab = shown;
     if (surface === "bar" || home) render(); else updateTag();
     renderBoard();
+    syncDialog();
   };
   window.updateBrowser = state => {
     browser = state;
@@ -1223,6 +1289,8 @@
       if (dragging) setDrawerWidth(x);
     } else if (type === "pointerUp") {
       endDrag();
+    } else if (surface === "dialog") {
+      return;
     } else if (type === "summon") {
       // The lone Alt opens the drawer, and puts it away again. A pinned drawer cannot be put
       // away, so there the key moves the keyboard in and out of it.

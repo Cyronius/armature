@@ -46,7 +46,7 @@ use {
 use super::geometry::{winit_position_to_euclid_point, winit_size_to_euclid_size};
 use super::keyutils::{CMD_OR_ALT, keyboard_event_from_winit};
 use crate::desktop::accelerated_gl_media::setup_gl_accelerated_media;
-use crate::desktop::chrome::Chrome;
+use crate::desktop::chrome::{Chrome, PageDialog};
 use crate::desktop::dialog::Dialog;
 use crate::desktop::event_loop::{AppEvent, RepaintEventLoopWaker};
 use crate::desktop::gui::Gui;
@@ -260,6 +260,8 @@ impl HeadedWindow {
             chrome.tick(window, state);
             if self.is_chrome_hidden() {
                 self.focus_chrome(window, false);
+            } else if self.page_held(window) {
+                self.focus_chrome(window, true);
             }
             chrome
                 .view
@@ -281,6 +283,16 @@ impl HeadedWindow {
             .borrow()
             .as_ref()
             .map(|chrome| chrome.view.clone())
+    }
+
+    /// Whether the active tab has a dialog open in the interface, which holds back input to its page.
+    fn page_held(&self, window: &ServoShellWindow) -> bool {
+        window.active_webview().is_some_and(|view| {
+            self.chrome
+                .borrow()
+                .as_ref()
+                .is_some_and(|chrome| chrome.has_dialog(view.id()))
+        })
     }
 
     fn focused_webview(&self, window: &ServoShellWindow) -> Option<WebView> {
@@ -922,7 +934,7 @@ impl HeadedWindow {
             WindowEvent::MouseWheel { .. } |
             WindowEvent::CursorLeft { .. } => chrome_under_pointer
                 .clone()
-                .or_else(|| window.active_webview()),
+                .or_else(|| window.active_webview().filter(|_| !self.page_held(&window))),
             WindowEvent::Touch(ref touch) => self
                 .visible_chrome_view()
                 .filter(|_| {
@@ -931,7 +943,7 @@ impl HeadedWindow {
                             self.hidpi_scale_factor(),
                     )
                 })
-                .or_else(|| window.active_webview()),
+                .or_else(|| window.active_webview().filter(|_| !self.page_held(&window))),
             WindowEvent::Ime(_) => self.focused_webview(&window),
             _ => window.active_webview(),
         };
@@ -1457,7 +1469,11 @@ impl PlatformWindow for HeadedWindow {
                 );
             },
             EmbedderControl::SimpleDialog(simple_dialog) => {
-                self.add_dialog(webview_id, Dialog::new_simple_dialog(simple_dialog));
+                if let Some(chrome) = self.chrome.borrow().as_ref() {
+                    chrome.show_dialog(webview_id, PageDialog::Simple(simple_dialog));
+                } else {
+                    self.add_dialog(webview_id, Dialog::new_simple_dialog(simple_dialog));
+                }
             },
             EmbedderControl::ContextMenu(prompt) => {
                 let offset = self.view_offset(webview_id);
@@ -1473,6 +1489,11 @@ impl PlatformWindow for HeadedWindow {
         if self.visible_input_method.get() == Some(embedder_control_id) {
             self.visible_input_method.set(None);
             self.winit_window.set_ime_allowed(false);
+            return;
+        }
+        if let Some(chrome) = self.chrome.borrow().as_ref() &&
+            chrome.hide_dialog(embedder_control_id)
+        {
             return;
         }
         self.remove_dialog(webview_id, embedder_control_id);
@@ -1506,6 +1527,9 @@ impl PlatformWindow for HeadedWindow {
 
     fn dismiss_embedder_controls_for_webview(&self, webview_id: WebViewId) {
         self.dialogs.borrow_mut().remove(&webview_id);
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.dismiss_dialogs_for(webview_id);
+        }
     }
 
     fn show_console_message(&self, level: servo::ConsoleLogLevel, message: &str) {

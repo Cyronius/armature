@@ -13,7 +13,8 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use serde_json::{Value, json};
 use servo::{
     ConsoleLogLevel, Cursor, EmbedderControl, EmbedderControlId, JSValue, LoadStatus,
-    NavigationRequest, OffscreenRenderingContext, WebView, WebViewBuilder, WebViewDelegate,
+    NavigationRequest, OffscreenRenderingContext, SimpleDialog, WebView, WebViewBuilder,
+    WebViewDelegate, WebViewId,
 };
 use url::Url;
 use winit::event_loop::EventLoopProxy;
@@ -93,6 +94,50 @@ impl Surface {
             0.0
         };
         (x, 0.0, width, height)
+    }
+}
+
+/// A dialog a page opened. The interface shows it over its tab until the user answers it.
+pub(crate) enum PageDialog {
+    Simple(SimpleDialog),
+}
+
+impl PageDialog {
+    fn control_id(&self) -> Option<EmbedderControlId> {
+        match self {
+            Self::Simple(dialog) => Some(dialog.id()),
+        }
+    }
+
+    /// What the interface needs to draw the dialog. Message text comes from the page.
+    fn describe(&self) -> Value {
+        match self {
+            Self::Simple(dialog) => {
+                let (kind, value) = match dialog {
+                    SimpleDialog::Alert(_) => ("alert", None),
+                    SimpleDialog::Confirm(_) => ("confirm", None),
+                    SimpleDialog::Prompt(prompt) => ("prompt", Some(prompt.current_value())),
+                };
+                json!({ "kind": kind, "message": dialog.message(), "value": value })
+            },
+        }
+    }
+
+    fn respond(self, response: &Value) {
+        match self {
+            Self::Simple(mut dialog) => {
+                if response["accept"] != true {
+                    dialog.dismiss();
+                    return;
+                }
+                if let SimpleDialog::Prompt(prompt) = &mut dialog &&
+                    let Some(value) = response["value"].as_str()
+                {
+                    prompt.set_current_value(value);
+                }
+                dialog.confirm();
+            },
+        }
     }
 }
 
@@ -424,6 +469,9 @@ pub(crate) struct Chrome {
     transfer_events: Receiver<(usize, String, bool)>,
     transfer_sender: Sender<(usize, String, bool)>,
     proxy: EventLoopProxy<AppEvent>,
+    /// Dialogs pages have open, oldest first, each with the number the interface answers it by.
+    dialogs: RefCell<Vec<(u64, WebViewId, PageDialog)>>,
+    next_dialog: Cell<u64>,
 }
 
 impl Chrome {
@@ -470,6 +518,48 @@ impl Chrome {
             transfer_events,
             transfer_sender,
             proxy,
+            dialogs: RefCell::new(Vec::new()),
+            next_dialog: Cell::new(1),
+        }
+    }
+
+    pub(crate) fn show_dialog(&self, webview: WebViewId, dialog: PageDialog) {
+        let id = self.next_dialog.get();
+        self.next_dialog.set(id + 1);
+        self.dialogs.borrow_mut().push((id, webview, dialog));
+    }
+
+    /// The page withdrew a dialog, for example by navigating away.
+    pub(crate) fn hide_dialog(&self, control: EmbedderControlId) -> bool {
+        let mut dialogs = self.dialogs.borrow_mut();
+        let before = dialogs.len();
+        dialogs.retain(|(_, _, dialog)| dialog.control_id() != Some(control));
+        dialogs.len() != before
+    }
+
+    pub(crate) fn dismiss_dialogs_for(&self, webview: WebViewId) {
+        self.dialogs
+            .borrow_mut()
+            .retain(|(_, view, _)| *view != webview);
+    }
+
+    /// Whether the tab has a dialog open, which holds back input to its page.
+    pub(crate) fn has_dialog(&self, webview: WebViewId) -> bool {
+        self.dialogs
+            .borrow()
+            .iter()
+            .any(|(_, view, _)| *view == webview)
+    }
+
+    fn answer_dialog(&self, response: &Value) {
+        let Some(id) = response["id"].as_u64() else {
+            return;
+        };
+        let mut dialogs = self.dialogs.borrow_mut();
+        if let Some(index) = dialogs.iter().position(|(number, ..)| *number == id) {
+            let (_, _, dialog) = dialogs.remove(index);
+            drop(dialogs);
+            dialog.respond(response);
         }
     }
 
@@ -484,8 +574,19 @@ impl Chrome {
         }
         let active = window.active_webview().map(|view| view.id());
         let openers = state.browser_data.borrow().openers.clone();
+        // Dropping a dialog whose tab closed gives the page its default answer.
+        self.dialogs
+            .borrow_mut()
+            .retain(|(_, view, _)| window.webview_by_id(*view).is_some());
+        let dialogs = self.dialogs.borrow();
         let tabs: Vec<_> = window.webviews().into_iter().map(|(id, view)| {
+            let dialog = dialogs.iter().find(|(_, view, _)| *view == id).map(|(number, _, dialog)| {
+                let mut description = dialog.describe();
+                description["id"] = json!(number);
+                description
+            });
             json!({
+                "dialog": dialog,
                 "id": id.to_string(),
                 "active": Some(id) == active,
                 "url": view.url().map(|url| url.to_string()),
@@ -499,6 +600,7 @@ impl Chrome {
                 }).clone(),
             })
         }).collect();
+        drop(dialogs);
         for (index, status, active) in self.transfer_events.try_iter() {
             if let Some(transfer) = self.transfers.borrow_mut().get_mut(index) {
                 transfer["status"] = json!(status);
@@ -854,6 +956,7 @@ impl Chrome {
                 window.queue_user_interface_command(UserInterfaceCommand::RestoreSession)
             },
             Some("focusPage") => focus_page(window),
+            Some("dialogResponse") => self.answer_dialog(&request),
             Some("focusChrome") => {
                 if let Some(headed) = window.platform_window().as_headed_window() {
                     headed.focus_chrome(window, true);
