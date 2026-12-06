@@ -54,7 +54,7 @@ Everything goes through `./mach` (Python, run via `uv`).
 
 ## Architecture (big picture)
 
-- `ports/servoshell`: the browser shell (winit/egui, headless mode).
+- `ports/servoshell`: the browser shell (the web chrome in a winit window, or headless).
 - `components/servo`: the embedding API.
 - `components/constellation`: manages pipelines (one per document) and event loops.
 - `components/script`: the DOM and the JS bindings, running SpiderMonkey via `mozjs`.
@@ -79,6 +79,18 @@ Everything goes through `./mach` (Python, run via `uv`).
     `dom/svg/svggeometry.rs` and `svgtext.rs`. See `docs/armature/svg-native.md` for the layout plan.
 - Web Animations timing is owned by script: `dom/animations/` and `document/animation_manager.rs`. Script feeds
   animation values to Stylo, which applies them for both script and CSS animations.
+
+## Browser shell
+
+- The browser UI (`--web-chrome`'s `ports/servoshell/desktop/chrome.html`, and the armature-shell frontend) uses only
+  web technologies. Everything Armature draws itself belongs in the web chrome, including UI that pages trigger
+  (HTTP login, `<select>` popups, color pickers, context menus, passkey choosers). Only dialogs the OS owns stay
+  native (the file chooser portal, polkit and keyring prompts, OS user verification); the shell reaches them through
+  the API. Don't build new UI in egui or another native toolkit. The egui dialogs in `desktop/dialog.rs` are legacy:
+  move them to the web chrome rather than extending them.
+- Anything the shell needs beyond the web platform (saved logins and other profile data, the OS keyring, downloads,
+  window control) is exposed to it by servoshell as an API: the JSON `op` requests handled in
+  `chrome.rs::handle_request`. Document each API so any frontend can use it.
 
 ## Code conventions that the build enforces
 
