@@ -260,7 +260,7 @@ impl HeadedWindow {
             chrome.tick(window, state);
             if self.is_chrome_hidden() {
                 self.focus_chrome(window, false);
-            } else if self.page_held(window) {
+            } else if self.page_has_dialog(window) {
                 self.focus_chrome(window, true);
             }
             chrome
@@ -287,6 +287,16 @@ impl HeadedWindow {
 
     /// Whether the active tab has a dialog open in the interface, which holds back input to its page.
     fn page_held(&self, window: &ServoShellWindow) -> bool {
+        window.active_webview().is_some_and(|view| {
+            self.chrome
+                .borrow()
+                .as_ref()
+                .is_some_and(|chrome| chrome.has_modal_dialog(view.id()))
+        })
+    }
+
+    /// Whether the interface shows something for the active tab that needs the keyboard.
+    fn page_has_dialog(&self, window: &ServoShellWindow) -> bool {
         window.active_webview().is_some_and(|view| {
             self.chrome
                 .borrow()
@@ -1477,7 +1487,16 @@ impl PlatformWindow for HeadedWindow {
             },
             EmbedderControl::ContextMenu(prompt) => {
                 let offset = self.view_offset(webview_id);
-                self.add_dialog(webview_id, Dialog::new_context_menu(prompt, offset));
+                if let Some(chrome) = self.chrome.borrow().as_ref() {
+                    let corner =
+                        prompt.position().min.to_f32() / self.hidpi_scale_factor() + offset;
+                    chrome.show_dialog(
+                        webview_id,
+                        PageDialog::ContextMenu(prompt, (corner.x, corner.y)),
+                    );
+                } else {
+                    self.add_dialog(webview_id, Dialog::new_context_menu(prompt, offset));
+                }
             },
             EmbedderControl::WebAuthn(prompt) => {
                 self.add_dialog(webview_id, Dialog::new_passkey_dialog(prompt));

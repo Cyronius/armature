@@ -1,0 +1,64 @@
+# Shell API
+
+The browser interface (`ports/servoshell/desktop/chrome.html`, or any other frontend that replaces it) is an
+ordinary web page in a privileged WebView. It uses only web technologies. Everything it needs from outside the web
+platform comes from servoshell through the messages below. Keep this file in step with
+`ports/servoshell/desktop/chrome.rs` when adding to the API.
+
+## Transport
+
+- **Interface → shell:** `console.log("armature-chrome:" + JSON.stringify({op, ...params}))`. The shell reads these
+  from the chrome WebView's console only. Requests that expect an answer carry an `id`; the answer arrives through
+  `finishChromeRequest`.
+- **Shell → interface:** the shell calls functions the page defines on `window`, each with one JSON argument.
+
+The chrome WebView is hidden from devtools and WebDriver.
+
+## Shell → interface
+
+| Function | Argument | When |
+|---|---|---|
+| `updateChrome(tabs)` | Array of tabs, in window order: `{id, active, url, title, loading, back, forward, opener, icon, dialog}` | A tab changed. `icon` is a data URL or null. `dialog` is the tab's oldest open page dialog or null (see below). |
+| `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, bookmarks, history, downloads, closed, canReopen, canRestore, ...}` | Browser-wide state changed. |
+| `chromeEvent(event)` | `{type}`: `summon` (lone Alt), `dismiss` (press on the page), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture | Input the shell saw outside the interface. |
+| `finishChromeRequest(reply)` | `{id, result}` or `{id, error}` | Answer to a request that carried an `id`. |
+| `openBrowserPanel(name)` | Panel name | A shell shortcut asked for a panel. |
+| `focusAddress()` | — | Ctrl+L. |
+
+### Page dialogs
+
+`tab.dialog`, when set, is `{id, kind, ...}`. For `alert`, `confirm` and `prompt` it is `{id, kind, message, value}`:
+
+- `message`: text from the page. Show it as page content, never as browser text. Show the origin from `tab.url`
+  next to it.
+- `value`: the prompt's default text (`prompt` only).
+
+For `menu` (a context menu) it is `{id, kind, x, y, items}`. `x` and `y` are the pointer's position in the
+window, and each item is `{label, enabled}` or `{separator: true}`. Draw it there with a surface anchored `at` that
+point. A menu is not modal: a press on the page sends `dismiss`, and switching tabs closes it.
+
+An alert, confirm or prompt belongs to its tab. The shell holds pointer input to that tab's page until the dialog is answered, and
+keeps the interface focused while that tab is active. Other tabs and shell shortcuts keep working. Answer with
+`dialogResponse`. If the tab closes first, the page gets its default answer.
+
+## Interface → shell
+
+| `op` | Parameters | Effect |
+|---|---|---|
+| `ready` | — | The interface is loaded and can receive messages. |
+| `surface` | `{anchor: "left" \| "center" \| "at", x, y, width, height: number \| "full", reserve}` | The rectangle the interface draws in, at the top of the window, or with `anchor: "at"` at `x`, `y` (moved back inside the window near an edge). Opaque. `reserve` lays the page out beside it. Width 0 draws nothing. |
+| `capture` / `release` | — | Start or stop receiving `pointer` events while dragging outside the surface. |
+| `focusChrome` / `focusPage` | — | Move keyboard focus to the interface or back to the page. |
+| `navigate` | `{url}` | Load in the active tab. |
+| `openTab` | `{url}` | Open a tab. |
+| `newTab`, `back`, `forward`, `reload` | `{tab}` optional | Tab commands. |
+| `reopenTab`, `restoreTabs` | — | Reopen the last closed tab, or restore the previous session. |
+| `fullscreen` | — | Toggle browser fullscreen. |
+| `bookmark` | — | Toggle a bookmark for the active tab. |
+| `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
+| `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |
+| `download` | `{url}` | Download to the user's downloads folder. |
+| `savePage` | — | Save the active page as HTML. |
+| `find` | `{text, backward}` | Find in the active page. |
+| `dialogResponse` | `{id, accept, value, index}` | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. |
+| `queryDOM`, `mutateDOM`, `evaluateScript` | `{id, target, ...}` | Scripting access to a tab, answered through `finishChromeRequest`. |

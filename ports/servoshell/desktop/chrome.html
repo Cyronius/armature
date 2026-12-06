@@ -169,6 +169,16 @@
   #dialog-buttons button:hover { background: var(--hover); }
   #dialog-ok { background: #3d568a !important; }
   #dialog-ok:hover { background: #4a66a0 !important; }
+  /* A context menu: a popup at the pointer instead of a box at the top. */
+  #dialog.menu { width: max-content; min-width: 200px; max-width: 360px; gap: 0; padding: 4px; border-top: 1px solid var(--line); }
+  #dialog.menu > :not(#dialog-menu) { display: none; }
+  #dialog.menu:focus { outline: none; }
+  #dialog-menu { display: flex; flex-direction: column; }
+  #dialog:not(.menu) #dialog-menu { display: none; }
+  #dialog-menu .item { height: 28px; padding: 0 12px; border-radius: 5px; text-align: left; white-space: nowrap; }
+  #dialog-menu .item:hover, #dialog-menu .item[aria-selected="true"] { background: var(--active); }
+  #dialog-menu .item:disabled { color: #5a6379; background: none; cursor: default; }
+  #dialog-menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
   #foot { display: flex; align-items: center; gap: 16px; height: 30px; flex: none; padding: 0 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; }
 </style>
 <div id="surfaces">
@@ -203,6 +213,7 @@
       <button type="button" id="dialog-cancel">Cancel</button>
       <button type="button" id="dialog-ok">OK</button>
     </div>
+    <div id="dialog-menu" role="menu"></div>
   </section>
   <main id="board" hidden aria-label="New tab"></main>
   <button type="button" class="tool" id="home-mark" hidden aria-label="Open the drawer" title="Armature (Alt)"></button>
@@ -331,7 +342,9 @@
   function report() {
     const element = surface && byId(surface);
     const rect = element ? element.getBoundingClientRect() : {width: 0, height: 0};
-    const wanted = home ? {anchor: "left", width: 8192, height: "full", reserve: false} :
+    const wanted = surface === "dialog" && shownDialog?.kind === "menu" ?
+      {anchor: "at", x: shownDialog.x, y: shownDialog.y, width: Math.ceil(rect.width), height: Math.ceil(rect.height)} :
+      home ? {anchor: "left", width: 8192, height: "full", reserve: false} :
       surface === "bar" && docked ?
       {anchor: "left", width: drawerWidth, height: "full", reserve: pinned} :
       {anchor: surface === "bar" || surface === "dialog" ? "center" : "left", width: Math.ceil(rect.width), height: Math.ceil(rect.height)};
@@ -1195,11 +1208,33 @@
   });
 
   // ---- dialogs pages open
-  let shownDialog = null;
-  function answerDialog(accept) {
+  let shownDialog = null, menuItems = [], menuSelected = -1;
+  function answerDialog(accept, index = null) {
     if (!shownDialog) return;
     const value = shownDialog.kind === "prompt" ? byId("dialog-value").value : null;
-    send("dialogResponse", {id: shownDialog.id, accept, value});
+    send("dialogResponse", {id: shownDialog.id, accept, value, index});
+  }
+  function selectMenuItem(next) {
+    menuSelected = next;
+    menuItems.forEach((item, index) => item.setAttribute("aria-selected", String(index === next)));
+    menuItems[next]?.focus();
+  }
+  function drawMenu(dialog) {
+    const list = byId("dialog-menu");
+    list.replaceChildren();
+    menuItems = [];
+    dialog.items.forEach((entry, index) => {
+      if (entry.separator) { list.append(document.createElement("hr")); return; }
+      const item = make("button", "item", entry.label);
+      item.type = "button";
+      item.setAttribute("role", "menuitem");
+      item.disabled = !entry.enabled;
+      item.onclick = () => answerDialog(true, index);
+      item.onmouseenter = () => { if (!item.disabled) selectMenuItem(menuItems.indexOf(item)); };
+      item.dataset.index = index;
+      list.append(item);
+      if (entry.enabled) menuItems.push(item);
+    });
   }
   function syncDialog() {
     const tab = active();
@@ -1207,6 +1242,17 @@
     if (dialog) {
       if (shownDialog?.id !== dialog.id) {
         shownDialog = dialog;
+        byId("dialog").classList.toggle("menu", dialog.kind === "menu");
+        if (dialog.kind === "menu") {
+          drawMenu(dialog);
+          surface = "";
+          show("dialog");
+          send("focusChrome");
+          selectMenuItem(-1);
+          byId("dialog").setAttribute("tabindex", "-1");
+          byId("dialog").focus();
+          return;
+        }
         // The origin comes from the shell, so the page cannot pretend to be someone else.
         byId("dialog-origin").textContent = (hostOf(tab.url) || "This page") + " says";
         byId("dialog-message").textContent = dialog.message;
@@ -1230,6 +1276,20 @@
   byId("dialog-ok").onclick = () => answerDialog(true);
   byId("dialog-cancel").onclick = () => answerDialog(false);
   byId("dialog").addEventListener("keydown", event => {
+    if (shownDialog?.kind === "menu") {
+      const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
+      if (step && menuItems.length) {
+        event.preventDefault();
+        selectMenuItem((menuSelected + step + menuItems.length) % menuItems.length);
+      } else if (event.key === "Enter" && menuSelected >= 0) {
+        event.preventDefault();
+        answerDialog(true, Number(menuItems[menuSelected].dataset.index));
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        answerDialog(false);
+      }
+      return;
+    }
     if (event.key === "Escape") { event.preventDefault(); answerDialog(false); }
     else if (event.key === "Enter" && document.activeElement !== byId("dialog-cancel")) { event.preventDefault(); answerDialog(true); }
   });
@@ -1290,7 +1350,8 @@
     } else if (type === "pointerUp") {
       endDrag();
     } else if (surface === "dialog") {
-      return;
+      // A press on the page closes a popup; a modal dialog holds the page, so none arrives.
+      if (shownDialog?.kind === "menu" && (type === "dismiss" || type === "summon")) answerDialog(false);
     } else if (type === "summon") {
       // The lone Alt opens the drawer, and puts it away again. A pinned drawer cannot be put
       // away, so there the key moves the keyboard in and out of it.

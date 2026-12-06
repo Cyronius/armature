@@ -441,6 +441,7 @@ mod web_chrome {
             bar,
             Surface {
                 centered: true,
+                at: None,
                 width: 640.0,
                 height: Some(473.0),
                 reserve: false
@@ -453,6 +454,7 @@ mod web_chrome {
             drawer,
             Surface {
                 centered: false,
+                at: None,
                 width: 280.0,
                 height: None,
                 reserve: true
@@ -470,6 +472,7 @@ mod web_chrome {
     fn a_surface_never_leaves_the_window() {
         let bar = Surface {
             centered: true,
+            at: None,
             width: 640.0,
             height: Some(473.0),
             reserve: false,
@@ -480,6 +483,7 @@ mod web_chrome {
 
         let drawer = Surface {
             centered: false,
+            at: None,
             width: 280.0,
             height: None,
             reserve: true,
@@ -490,5 +494,24 @@ mod web_chrome {
             Surface::default().rect_in(1280.0, 800.0),
             (0.0, 0.0, 0.0, 0.0)
         );
+    }
+
+    #[test]
+    fn a_popup_opens_at_its_point_and_stays_inside_the_window() {
+        let menu = Surface::from_request(
+            &json!({"anchor": "at", "x": 100, "y": 50, "width": 200, "height": 280}),
+        );
+        assert_eq!(menu.at, Some((100.0, 50.0)));
+        assert_eq!(menu.rect_in(1280.0, 800.0), (100.0, 50.0, 200.0, 280.0));
+        // Opened near the bottom-right corner, it moves up and left to fit.
+        let corner = Surface {
+            at: Some((1200.0, 700.0)),
+            ..menu
+        };
+        assert_eq!(corner.rect_in(1280.0, 800.0), (1080.0, 520.0, 200.0, 280.0));
+        // Without a point it falls back to the left edge.
+        let pointless =
+            Surface::from_request(&json!({"anchor": "at", "width": 200, "height": 280}));
+        assert_eq!(pointless.at, None);
     }
 }

@@ -12,9 +12,9 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use serde_json::{Value, json};
 use servo::{
-    ConsoleLogLevel, Cursor, EmbedderControl, EmbedderControlId, JSValue, LoadStatus,
-    NavigationRequest, OffscreenRenderingContext, SimpleDialog, WebView, WebViewBuilder,
-    WebViewDelegate, WebViewId,
+    ConsoleLogLevel, ContextMenu, ContextMenuItem, Cursor, EmbedderControl, EmbedderControlId,
+    JSValue, LoadStatus, NavigationRequest, OffscreenRenderingContext, SimpleDialog, WebView,
+    WebViewBuilder, WebViewDelegate, WebViewId,
 };
 use url::Url;
 use winit::event_loop::EventLoopProxy;
@@ -41,6 +41,8 @@ const DRAWER_MIN_WIDTH: f64 = 220.0;
 pub(crate) struct Surface {
     /// Centred along the top edge of the window when true, otherwise against the left edge.
     pub(crate) centered: bool,
+    /// A popup's top-left corner in the window, which overrides `centered`.
+    pub(crate) at: Option<(f32, f32)>,
     pub(crate) width: f32,
     /// `None` fills the height of the window.
     pub(crate) height: Option<f32>,
@@ -53,6 +55,7 @@ impl Default for Surface {
     fn default() -> Self {
         Self {
             centered: false,
+            at: None,
             width: 0.0,
             height: Some(0.0),
             reserve: false,
@@ -67,8 +70,12 @@ impl Surface {
                 .as_f64()
                 .map(|length| length.clamp(0.0, 8192.0) as f32)
         };
+        let at = (request["anchor"] == "at")
+            .then(|| Some((length(&request["x"])?, length(&request["y"])?)))
+            .flatten();
         Self {
             centered: request["anchor"] == "center",
+            at,
             width: length(&request["width"]).unwrap_or_default(),
             height: if request["height"] == "full" {
                 None
@@ -88,6 +95,12 @@ impl Surface {
             .unwrap_or(window_height)
             .min(window_height)
             .max(0.0);
+        if let Some((x, y)) = self.at {
+            // A popup near the right or bottom edge moves back inside the window.
+            let x = x.min(window_width - width).max(0.0);
+            let y = y.min(window_height - height).max(0.0);
+            return (x, y, width, height);
+        }
         let x = if self.centered {
             ((window_width - width) / 2.0).round()
         } else {
@@ -100,13 +113,21 @@ impl Surface {
 /// A dialog a page opened. The interface shows it over its tab until the user answers it.
 pub(crate) enum PageDialog {
     Simple(SimpleDialog),
+    /// A context menu, with its top-left corner in window coordinates.
+    ContextMenu(ContextMenu, (f32, f32)),
 }
 
 impl PageDialog {
     fn control_id(&self) -> Option<EmbedderControlId> {
         match self {
             Self::Simple(dialog) => Some(dialog.id()),
+            Self::ContextMenu(menu, _) => Some(menu.id()),
         }
+    }
+
+    /// A modal dialog holds back input to its page. A popup closes when the page is pressed.
+    fn is_modal(&self) -> bool {
+        matches!(self, Self::Simple(_))
     }
 
     /// What the interface needs to draw the dialog. Message text comes from the page.
@@ -119,6 +140,19 @@ impl PageDialog {
                     SimpleDialog::Prompt(prompt) => ("prompt", Some(prompt.current_value())),
                 };
                 json!({ "kind": kind, "message": dialog.message(), "value": value })
+            },
+            Self::ContextMenu(menu, (x, y)) => {
+                let items: Vec<_> = menu
+                    .items()
+                    .iter()
+                    .map(|item| match item {
+                        ContextMenuItem::Item { label, enabled, .. } => {
+                            json!({ "label": label, "enabled": enabled })
+                        },
+                        ContextMenuItem::Separator => json!({ "separator": true }),
+                    })
+                    .collect();
+                json!({ "kind": "menu", "x": x, "y": y, "items": items })
             },
         }
     }
@@ -136,6 +170,23 @@ impl PageDialog {
                     prompt.set_current_value(value);
                 }
                 dialog.confirm();
+            },
+            Self::ContextMenu(menu, _) => {
+                let action = response["index"]
+                    .as_u64()
+                    .and_then(|index| menu.items().get(index as usize))
+                    .and_then(|item| match item {
+                        ContextMenuItem::Item {
+                            action,
+                            enabled: true,
+                            ..
+                        } => Some(*action),
+                        _ => None,
+                    });
+                match action {
+                    Some(action) if response["accept"] == true => menu.select(action),
+                    _ => menu.dismiss(),
+                }
             },
         }
     }
@@ -543,7 +594,15 @@ impl Chrome {
             .retain(|(_, view, _)| *view != webview);
     }
 
-    /// Whether the tab has a dialog open, which holds back input to its page.
+    /// Whether the tab has a modal dialog open, which holds back input to its page.
+    pub(crate) fn has_modal_dialog(&self, webview: WebViewId) -> bool {
+        self.dialogs
+            .borrow()
+            .iter()
+            .any(|(_, view, dialog)| *view == webview && dialog.is_modal())
+    }
+
+    /// Whether the interface is showing anything for a page, so it needs the keyboard.
     pub(crate) fn has_dialog(&self, webview: WebViewId) -> bool {
         self.dialogs
             .borrow()
@@ -574,10 +633,11 @@ impl Chrome {
         }
         let active = window.active_webview().map(|view| view.id());
         let openers = state.browser_data.borrow().openers.clone();
-        // Dropping a dialog whose tab closed gives the page its default answer.
-        self.dialogs
-            .borrow_mut()
-            .retain(|(_, view, _)| window.webview_by_id(*view).is_some());
+        // Dropping a dialog whose tab closed gives the page its default answer. A popup closes
+        // when its tab stops being the active one.
+        self.dialogs.borrow_mut().retain(|(_, view, dialog)| {
+            window.webview_by_id(*view).is_some() && (dialog.is_modal() || Some(*view) == active)
+        });
         let dialogs = self.dialogs.borrow();
         let tabs: Vec<_> = window.webviews().into_iter().map(|(id, view)| {
             let dialog = dialogs.iter().find(|(_, view, _)| *view == id).map(|(number, _, dialog)| {
