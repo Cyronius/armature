@@ -66,6 +66,11 @@ every `updateChrome`. `stage` is one of:
 Any other action, such as `{action: "cancel"}`, refuses the request. The site's time limit also ends the prompt.
 Passphrases reach the shell as ordinary strings.
 
+For `permission` it is `{id, kind, origin, feature}`, where `feature` is worded to follow "wants to" (for example
+`know your location`) and `origin` may be `"null"` for an opaque origin. Answer with `accept` (Allow) or not (Block).
+It neither holds the page nor takes the keyboard, a press on the page leaves it open, and it waits with its tab
+until answered.
+
 An alert, confirm, prompt, login or passkey prompt belongs to its tab. The shell holds pointer input to that tab's page until the dialog is answered, and
 keeps the interface focused while that tab is active. Other tabs and shell shortcuts keep working. Answer with
 `dialogResponse`. If the tab closes first, the page gets its default answer.

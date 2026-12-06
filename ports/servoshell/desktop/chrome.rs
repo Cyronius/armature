@@ -15,9 +15,9 @@ use serde_json::{Value, json};
 use servo::{
     AuthenticationRequest, ColorPicker, ConsoleLogLevel, ContextMenu, ContextMenuItem, Cursor,
     EmbedderControl, EmbedderControlId, JSValue, LoadStatus, NavigationRequest,
-    OffscreenRenderingContext, RgbColor, SelectElement, SelectElementOption,
-    SelectElementOptionOrOptgroup, SimpleDialog, WebAuthnPrompt, WebView, WebViewBuilder,
-    WebViewDelegate, WebViewId,
+    OffscreenRenderingContext, PermissionFeature, PermissionRequest, RgbColor, SelectElement,
+    SelectElementOption, SelectElementOptionOrOptgroup, SimpleDialog, WebAuthnPrompt, WebView,
+    WebViewBuilder, WebViewDelegate, WebViewId,
 };
 use url::Url;
 use winit::event_loop::EventLoopProxy;
@@ -127,6 +127,8 @@ pub(crate) enum PageDialog {
     Color(ColorPicker, euclid::default::Box2D<f32>),
     /// Creating or using a passkey, or setting up the passkey vault.
     Passkey(WebAuthnPrompt, Box<PasskeyFlow>),
+    /// A site asking to use a feature. It waits for an answer without holding the page.
+    Permission(PermissionRequest),
 }
 
 impl PageDialog {
@@ -138,12 +140,21 @@ impl PageDialog {
             Self::Login(_) => None,
             Self::Color(picker, _) => Some(picker.id()),
             Self::Passkey(prompt, _) => Some(prompt.id()),
+            Self::Permission(_) => None,
         }
     }
 
     /// A modal dialog holds back input to its page. A popup closes when the page is pressed.
     fn is_modal(&self) -> bool {
         matches!(self, Self::Simple(_) | Self::Login(_) | Self::Passkey(..))
+    }
+
+    /// A popup belongs to the moment it opened in, so it closes when its tab is left.
+    fn is_popup(&self) -> bool {
+        matches!(
+            self,
+            Self::ContextMenu(..) | Self::Select(..) | Self::Color(..)
+        )
     }
 
     /// What the interface needs to draw the dialog. Message text comes from the page.
@@ -225,6 +236,11 @@ impl PageDialog {
                 })
             },
             Self::Passkey(prompt, flow) => flow.describe(prompt.request()),
+            Self::Permission(request) => json!({
+                "kind": "permission",
+                "origin": request.origin(),
+                "feature": permission_wording(request.feature()),
+            }),
         }
     }
 
@@ -313,6 +329,13 @@ impl PageDialog {
                 }
                 picker.submit();
             },
+            Self::Permission(request) => {
+                if response["accept"] == true {
+                    request.allow();
+                } else {
+                    request.deny();
+                }
+            },
         }
         None
     }
@@ -330,6 +353,27 @@ impl PageDialog {
             },
             other => Some(other),
         }
+    }
+}
+
+/// What a site asks to do, worded to follow "wants to".
+fn permission_wording(feature: PermissionFeature) -> &'static str {
+    match feature {
+        PermissionFeature::Geolocation => "know your location",
+        PermissionFeature::Notifications => "show notifications",
+        PermissionFeature::Push => "send you push messages",
+        PermissionFeature::Midi => "use your MIDI devices",
+        PermissionFeature::Camera => "use your camera",
+        PermissionFeature::Microphone => "use your microphone",
+        PermissionFeature::Speaker => "choose your speakers",
+        PermissionFeature::DeviceInfo => "see your media devices",
+        PermissionFeature::BackgroundSync => "sync in the background",
+        PermissionFeature::Bluetooth => "use Bluetooth devices",
+        PermissionFeature::PersistentStorage => "keep its data on this device",
+        PermissionFeature::ScreenWakeLock(_) => "keep your screen on",
+        PermissionFeature::Gamepad => "use your gamepads",
+        PermissionFeature::ClipboardRead => "see what you copy",
+        PermissionFeature::ClipboardWrite => "change what you copy",
     }
 }
 
@@ -757,12 +801,12 @@ impl Chrome {
             .any(|(_, view, dialog)| *view == webview && dialog.is_modal())
     }
 
-    /// Whether the interface is showing anything for a page, so it needs the keyboard.
+    /// Whether the interface is showing something for a page that needs the keyboard. A
+    /// permission request does not take it from the page.
     pub(crate) fn has_dialog(&self, webview: WebViewId) -> bool {
-        self.dialogs
-            .borrow()
-            .iter()
-            .any(|(_, view, _)| *view == webview)
+        self.dialogs.borrow().iter().any(|(_, view, dialog)| {
+            *view == webview && !matches!(dialog, PageDialog::Permission(_))
+        })
     }
 
     fn answer_dialog(&self, response: &Value) {
@@ -795,7 +839,7 @@ impl Chrome {
         // Dropping a dialog whose tab closed gives the page its default answer. A popup closes
         // when its tab stops being the active one.
         self.dialogs.borrow_mut().retain(|(_, view, dialog)| {
-            window.webview_by_id(*view).is_some() && (dialog.is_modal() || Some(*view) == active)
+            window.webview_by_id(*view).is_some() && (!dialog.is_popup() || Some(*view) == active)
         });
         let open = mem::take(&mut *self.dialogs.borrow_mut());
         let open: Vec<_> = open

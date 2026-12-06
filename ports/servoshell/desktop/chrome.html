@@ -428,8 +428,10 @@
     }
   }
   function show(name, quiet) {
-    // While the tab waits on a dialog, nothing else takes the surface.
-    if (active()?.dialog && name !== "dialog") return;
+    // While the tab waits on a dialog, nothing else takes the surface. A permission request
+    // waits too, but lets the bar open over it.
+    const waiting = active()?.dialog;
+    if (waiting && waiting.kind !== "permission" && name !== "dialog") return;
     surface = name;
     byId("dialog").hidden = name !== "dialog";
     byId("tag").hidden = home || name !== "tag";
@@ -745,6 +747,7 @@
     // On a new tab this view is the page, so the keyboard stays with it.
     if (returnFocus && !home) send("focusPage");
     updateTag();
+    syncDialog();
   }
   function setPinned(next) {
     pinned = next;
@@ -1562,7 +1565,9 @@
         drawPasskey(dialog, stageChanged);
         return;
       }
-      if (shownDialog?.id !== dialog.id) {
+      // A permission request comes back when the bar that covered it closes.
+      const reshow = dialog.kind === "permission" && surface !== "dialog" && surface !== "bar";
+      if (shownDialog?.id !== dialog.id || reshow) {
         shownDialog = dialog;
         byId("dialog").classList.toggle("menu", popup());
         byId("dialog").classList.toggle("select", dialog.kind === "select");
@@ -1584,11 +1589,13 @@
           return;
         }
         // The origin comes from the shell, so the page cannot pretend to be someone else.
-        const login = dialog.kind === "login";
+        const login = dialog.kind === "login", permission = dialog.kind === "permission";
+        const site = dialog.origin === "null" ? "This page" : dialog.origin;
         byId("dialog-origin").textContent = login ? (dialog.proxy ? "Proxy " : "") + dialog.origin :
-          (hostOf(tab.url) || "This page") + " says";
+          permission ? site : (hostOf(tab.url) || "This page") + " says";
         byId("dialog-message").textContent = login ?
-          (dialog.proxy ? "The proxy asks you to sign in." : "This site asks you to sign in.") : dialog.message;
+          (dialog.proxy ? "The proxy asks you to sign in." : "This site asks you to sign in.") :
+          permission ? (dialog.origin === "null" ? "This page" : "This site") + " wants to " + dialog.feature + "." : dialog.message;
         const field = byId("dialog-value");
         field.hidden = dialog.kind !== "prompt";
         field.value = dialog.value ?? "";
@@ -1599,10 +1606,13 @@
         byId("dialog-warning").hidden = !login || dialog.secure;
         byId("dialog-user").value = "";
         byId("dialog-password").value = "";
-        byId("dialog-ok").textContent = login ? "Sign in" : "OK";
+        byId("dialog-ok").textContent = login ? "Sign in" : permission ? "Allow" : "OK";
+        byId("dialog-cancel").textContent = permission ? "Block" : "Cancel";
         byId("dialog-cancel").hidden = dialog.kind === "alert";
+        // A pinned drawer's keyboard stays put; the request does not take it from the page.
         surface = "";
         show("dialog");
+        if (permission) return;
         send("focusChrome");
         if (dialog.kind === "passkey") drawPasskey(dialog, true);
         else if (dialog.kind === "prompt") { field.focus(); field.select(); }
@@ -1611,7 +1621,7 @@
       }
       return;
     }
-    if (surface !== "dialog") return;
+    if (surface !== "dialog") { shownDialog = null; return; }
     shownDialog = null;
     show("", true);
     if (pinned) openBar("root", {dock: true, focus: false});
@@ -1707,7 +1717,7 @@
       if (dragging) setDrawerWidth(x);
     } else if (type === "pointerUp") {
       endDrag();
-    } else if (surface === "dialog") {
+    } else if (surface === "dialog" && !(shownDialog?.kind === "permission" && type === "summon" && !pinned)) {
       // A press on the page closes a popup; a modal dialog holds the page, so none arrives.
       // Leaving a multiple select or a colour picker keeps the choice, as closing a native one does.
       if (popup() && (type === "dismiss" || type === "summon")) answerDialog(shownDialog.kind === "color" || Boolean(shownDialog.multiple));
