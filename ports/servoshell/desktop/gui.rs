@@ -777,6 +777,8 @@ impl Gui {
             .parent_context()
             .prepare_for_rendering();
         self.context.paint(window);
+        // Asks winit to hold the next redraw until the compositor wants a frame, so a hidden window stops drawing.
+        window.pre_present_notify();
         self.rendering_context.parent_context().present();
     }
 

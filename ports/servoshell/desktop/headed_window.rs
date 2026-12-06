@@ -192,6 +192,8 @@ impl HeadedWindow {
         window_rendering_context
             .make_current()
             .expect("Could not make window RenderingContext current");
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+        stop_swap_from_waiting();
 
         let rendering_context = Rc::new(window_rendering_context.offscreen_context(inner_size));
         let gui = RefCell::new(Gui::new(
@@ -1727,5 +1729,32 @@ impl TouchEventSimulator {
             TouchPointerType::Touch,
         )));
         true
+    }
+}
+
+// Mesa's Wayland eglSwapBuffers otherwise waits forever for a frame callback a hidden window never gets.
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+fn stop_swap_from_waiting() {
+    type GetCurrentDisplay = unsafe extern "C" fn() -> *mut std::ffi::c_void;
+    type SwapInterval = unsafe extern "C" fn(*mut std::ffi::c_void, i32) -> u32;
+    // SAFETY: surfman has already loaded libEGL (RTLD_NOLOAD only finds it), and the symbols have these signatures.
+    unsafe {
+        let library = libc::dlopen(c"libEGL.so.1".as_ptr(), libc::RTLD_NOW | libc::RTLD_NOLOAD);
+        if library.is_null() {
+            return;
+        }
+        let get_display = libc::dlsym(library, c"eglGetCurrentDisplay".as_ptr());
+        let swap_interval = libc::dlsym(library, c"eglSwapInterval".as_ptr());
+        if !get_display.is_null() && !swap_interval.is_null() {
+            let get_display: GetCurrentDisplay = std::mem::transmute(get_display);
+            let swap_interval: SwapInterval = std::mem::transmute(swap_interval);
+            let display = get_display();
+            if display.is_null() || swap_interval(display, 0) == 0 {
+                log::warn!(
+                    "Could not turn off the EGL swap interval; a hidden window may stop responding"
+                );
+            }
+        }
+        libc::dlclose(library);
     }
 }
