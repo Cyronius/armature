@@ -856,6 +856,11 @@ VENDORED_COPIES = [
     VendoredCopy("markup5ever", "third_party/markup5ever", "third_party/markup5ever.md", "AM", "Markup5ever"),
 ]
 VENDORED_FILES = re.compile(r"^- Files: (.*)$")
+# These commits reached origin/main before their changelog entries were added.
+STYLO_HISTORICAL_CHANGES = {
+    "5fb27d43122acc1732393f57fb354a89a1ee9780": "AS-541",
+    "af8dd0bb21b968e4d069038c703b9247601c1f35": "AS-542",
+}
 
 
 def git_output(*args: str) -> str:
@@ -867,6 +872,7 @@ def parse_vendored_log(copy: VendoredCopy) -> dict[str, tuple[int, set[str]]]:
     entries: dict[str, tuple[int, set[str]]] = {}
     current = None
     in_code_block = False
+    reading_files = False
     with open(os.path.join(TOPDIR, copy.log), encoding="utf-8") as log:
         for line_number, line in enumerate(log, start=1):
             if line.startswith("```"):
@@ -874,10 +880,15 @@ def parse_vendored_log(copy: VendoredCopy) -> dict[str, tuple[int, set[str]]]:
                 continue
             if in_code_block:
                 continue
+            if current and reading_files and line.startswith("  ") and line.lstrip().startswith("`"):
+                entries[current][1].update(re.findall(r"`([^`]+)`", line))
+                continue
+            reading_files = False
             if match := copy.entry.match(line):
                 current = match.group(1)
                 entries[current] = (line_number, set())
             elif current and (match := VENDORED_FILES.match(line)):
+                reading_files = True
                 entries[current][1].update(re.findall(r"`([^`]+)`", match.group(1)))
     return entries
 
@@ -925,6 +936,16 @@ def check_vendored_copy_changes(copy: VendoredCopy) -> Iterator[tuple[str, int, 
         message = git_output("log", "-1", "--format=%B", commit)
         summary = f"Commit {commit[:11]}"
         trailers = copy.change_trailer.findall(message)
+        historical_entry = STYLO_HISTORICAL_CHANGES.get(commit) if copy.name == "Stylo" else None
+        if historical_entry:
+            if historical_entry not in entries:
+                yield (copy.log, 0, f"{summary} names {historical_entry}, which has no entry")
+            else:
+                changed_files = git_output("diff-tree", "--no-commit-id", "--name-only", "-r", commit).splitlines()
+                for path in changed_files:
+                    if path.startswith(prefix) and path[len(prefix) :] not in entries[historical_entry][1]:
+                        yield (copy.log, 0, f"{historical_entry} does not list {path}")
+            continue
         if import_trailer in message:
             continue
         if not trailers:
@@ -972,6 +993,7 @@ def check_that_manifests_are_clean() -> Iterator[tuple[str, int, str]]:
 
 def lint_wpt_test_files() -> Iterator[tuple[str, int, str]]:
     from tools.lint import lint
+    from tools.wpt.wpt import venv_dir
 
     # Override the logging function so that we can collect errors from
     # the lint script, which doesn't allow configuration of the output.
@@ -994,7 +1016,11 @@ def lint_wpt_test_files() -> Iterator[tuple[str, int, str]]:
 
         suite_directory = os.path.abspath(os.path.join(WPT_PATH, suite))
         tests_changed = filter_files(suite_directory, only_changed_files=False, progress=False)
-        tests_changed = [os.path.relpath(file, suite_directory) for file in tests_changed]
+        # WPT's CLI can create its virtual environment under the checked suite.
+        venv_prefix = os.path.join(suite_directory, venv_dir(), "")
+        tests_changed = [
+            os.path.relpath(file, suite_directory) for file in tests_changed if not file.startswith(venv_prefix)
+        ]
 
         if lint.lint(suite_directory, tests_changed, output_format="normal"):
             for message in messages:

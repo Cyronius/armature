@@ -17,6 +17,10 @@ feature-depth = 1
 # quickly, which could be abused by supply-chain attacks that yank old versions.
 yanked = "allow"
 ignore = [
+    # WebDriver 0.54 uses cookie 0.16 without the private-cookie feature.
+    "RUSTSEC-2026-0594",
+    # Chrono is still used by DevTools, networking, script and tracing-perfetto.
+    "RUSTSEC-2026-0543",
     # The crate `paste` is no longer maintained.
     "RUSTSEC-2024-0436",
     # The crate `unic-char-range` is unmaintained.
@@ -104,6 +108,20 @@ deny = [
 
 # List of crates to skip for the duplicate check:
 skip = [
+    # fancy-regex and the newer graphics dependencies use different bit-set releases.
+    { crate = "bit-set@0.8.0" },
+    { crate = "bit-vec@0.8.0" },
+    # prost-build still uses the older petgraph and fixedbitset.
+    { crate = "petgraph@0.6.5" },
+    { crate = "fixedbitset@0.4.2" },
+    # OpenSSL and the Apple frameworks use different foreign-types releases.
+    { crate = "foreign-types@0.3.2" },
+    { crate = "foreign-types-shared@0.1.1" },
+    # rusqlite 0.41 uses hashlink 0.12 while script still uses 0.11.
+    { crate = "hashlink@0.11.1" },
+    # backtrace still uses object 0.37.
+    { crate = "object@0.37.3" },
+
     "base64",
     "bitflags",
     "cookie",
@@ -180,7 +198,6 @@ skip = [
     "fearless_simd",
 
     # Duplicated by the SVG and image pipelines
-    "roxmltree",
     "tiny-skia",
     "tiny-skia-path",
 

@@ -18,6 +18,7 @@ exclude = [
     "third_party/html5ever",
     "third_party/markup5ever",
     "third_party/stylo",
+    "third_party/sea-query-rusqlite",
     "third_party/xml5ever",
 ]
 
@@ -228,7 +229,7 @@ regex = "1.12"
 rfd = "0.17.2"
 rgb = "0.8"
 rsa = "=0.10.0-rc.19"
-rusqlite = { version = "0.38", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 rustc-demangle = "0.1"
 rustc-hash = "2.1.2"
 rustnn = { version = "0.6.0", default-features = false, features = ["onnx-runtime"] }
@@ -236,7 +237,7 @@ rustls = { version = "0.23", default-features = false, features = ["logging", "s
 rustls-pki-types = "1.14"
 rustls-platform-verifier = "0.7.0"
 sea-query = { version = "1.0.1", default-features = false, features = ["backend-sqlite", "derive"] }
-sea-query-rusqlite = "0.8.0"
+sea-query-rusqlite = { path = "third_party/sea-query-rusqlite" }
 selectors = { path = "third_party/stylo/selectors" }
 serde = "1.0.228"
 serde_bytes = "0.11"

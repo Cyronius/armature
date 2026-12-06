@@ -582,3 +582,13 @@ Each entry has this form (the check reads the `### AS-NNN` headings and the `Fil
   Gecko does, matching the topmost modal element state. The user agent style sheet uses it to keep
   the topmost modal dialog from being inert while the rest of the document is.
 - Upstream: Could go upstream, but Servo's AI policy currently prevents sending it.
+
+### AS-541: Enable alignment-baseline keywords for Servo
+- Files: `style/values/specified/box.rs`
+- Why: Servo's inline layout uses the alignment baseline when positioning inline boxes.
+- Original commit: `5fb27d43122` also contains the layout and expectation changes.
+
+### AS-542: Parse the full initial-letter value grammar
+- Files: `style/values/generics/text.rs`, `style/values/specified/text.rs`
+- Why: Accept the initial-letter value forms used by Servo's inline formatting implementation.
+- Original commit: `af8dd0bb21b` landed before this entry was recorded.
