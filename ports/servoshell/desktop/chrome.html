@@ -174,10 +174,15 @@
   #pk-meter { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); }
   #pk-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--active); overflow: hidden; }
   #pk-fill { height: 100%; width: 0; }
-  #pk-accounts { display: flex; flex-direction: column; gap: 2px; }
-  #pk-accounts label { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; }
-  #pk-accounts label:hover { background: var(--hover); }
-  #pk-accounts input { accent-color: var(--accent); }
+  #pk-accounts, #dialog-devices { display: flex; flex-direction: column; gap: 2px; }
+  #dialog-devices { max-height: 240px; overflow-y: auto; }
+  /* Drawn here because the engine's own radio buttons barely show which one is chosen. */
+  #dialog input[type=radio] { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+  #dialog .dot { width: 14px; height: 14px; flex: none; border: 1.5px solid var(--dim); border-radius: 50%; }
+  #dialog input[type=radio]:checked + .dot { border: 4px solid var(--accent); }
+  #dialog input[type=radio]:focus-visible + .dot { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #pk-accounts label, #dialog-devices label { position: relative; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; }
+  #pk-accounts label:hover, #dialog-devices label:hover { background: var(--hover); }
   #pk-note { color: var(--dim); }
   #dialog-passkey > label { margin-bottom: -4px; font-size: 12px; color: var(--dim); }
   #pk-message { color: #f0b95a; }
@@ -268,6 +273,7 @@
       <div id="pk-accounts" role="radiogroup" aria-label="Accounts"></div>
       <div id="pk-message" role="status"></div>
     </div>
+    <div id="dialog-devices" hidden role="radiogroup" aria-label="Devices"></div>
     <div id="dialog-warning" hidden>The connection is not secure, so the password can be read on the way.</div>
     <div id="dialog-buttons">
       <button type="button" id="dialog-cancel">Cancel</button>
@@ -1300,6 +1306,11 @@
     const value = shownDialog.kind === "prompt" ? byId("dialog-value").value : null;
     const selected = shownDialog.kind === "select" ? chosen : null;
     const color = shownDialog.kind === "color" ? {color: hexOf(hsv)} : {};
+    if (shownDialog.kind === "device") {
+      const picked = byId("dialog-devices").querySelector("input:checked");
+      index = accept && picked ? Number(picked.value) : null;
+      if (accept && index === null) return;
+    }
     const login = shownDialog.kind === "login" && accept ?
       {username: byId("dialog-user").value, password: byId("dialog-password").value} : {};
     send("dialogResponse", {id: shownDialog.id, accept, value, index, selected, ...login, ...color});
@@ -1409,7 +1420,7 @@
         radio.name = "pk-account";
         radio.value = account.index;
         radio.onchange = () => drawPasskey(shownDialog, false);
-        label.append(radio, document.createTextNode(account.name));
+        label.append(radio, make("span", "dot"), document.createTextNode(account.name));
         accounts.append(label);
       }
       accounts.dataset.drawn = wanted;
@@ -1589,24 +1600,40 @@
           return;
         }
         // The origin comes from the shell, so the page cannot pretend to be someone else.
-        const login = dialog.kind === "login", permission = dialog.kind === "permission";
+        const login = dialog.kind === "login", permission = dialog.kind === "permission", device = dialog.kind === "device";
         const site = dialog.origin === "null" ? "This page" : dialog.origin;
         byId("dialog-origin").textContent = login ? (dialog.proxy ? "Proxy " : "") + dialog.origin :
-          permission ? site : (hostOf(tab.url) || "This page") + " says";
+          permission ? site : device ? hostOf(tab.url) || "This page" : (hostOf(tab.url) || "This page") + " says";
         byId("dialog-message").textContent = login ?
           (dialog.proxy ? "The proxy asks you to sign in." : "This site asks you to sign in.") :
-          permission ? (dialog.origin === "null" ? "This page" : "This site") + " wants to " + dialog.feature + "." : dialog.message;
+          permission ? (dialog.origin === "null" ? "This page" : "This site") + " wants to " + dialog.feature + "." :
+          device ? (dialog.devices.length ? "Choose a Bluetooth device to pair with this site." : "No Bluetooth devices were found.") :
+          dialog.message;
+        const devices = byId("dialog-devices");
+        devices.hidden = !device;
+        devices.replaceChildren();
+        if (device) dialog.devices.forEach((entry, index) => {
+          const label = make("label");
+          const radio = make("input");
+          radio.type = "radio";
+          radio.name = "device";
+          radio.value = index;
+          radio.checked = index === 0;
+          label.append(radio, make("span", "dot"), document.createTextNode(entry.name || entry.address));
+          label.title = entry.address;
+          devices.append(label);
+        });
         const field = byId("dialog-value");
         field.hidden = dialog.kind !== "prompt";
         field.value = dialog.value ?? "";
         byId("dialog-login").hidden = !login;
         byId("dialog-passkey").hidden = dialog.kind !== "passkey";
         byId("dialog-ok").disabled = false;
-        byId("dialog-ok").hidden = false;
+        byId("dialog-ok").hidden = dialog.kind === "device" && !dialog.devices.length;
         byId("dialog-warning").hidden = !login || dialog.secure;
         byId("dialog-user").value = "";
         byId("dialog-password").value = "";
-        byId("dialog-ok").textContent = login ? "Sign in" : permission ? "Allow" : "OK";
+        byId("dialog-ok").textContent = login ? "Sign in" : permission ? "Allow" : device ? "Pair" : "OK";
         byId("dialog-cancel").textContent = permission ? "Block" : "Cancel";
         byId("dialog-cancel").hidden = dialog.kind === "alert";
         // A pinned drawer's keyboard stays put; the request does not take it from the page.

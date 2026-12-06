@@ -71,7 +71,10 @@ For `permission` it is `{id, kind, origin, feature}`, where `feature` is worded 
 It neither holds the page nor takes the keyboard, a press on the page leaves it open, and it waits with its tab
 until answered.
 
-An alert, confirm, prompt, login or passkey prompt belongs to its tab. The shell holds pointer input to that tab's page until the dialog is answered, and
+For `device` (choosing a Bluetooth device) it is `{id, kind, devices}`, each device `{name, address}`. Answer with
+`accept` and `index`, the chosen device's place in `devices`; anything else cancels.
+
+An alert, confirm, prompt, login, passkey prompt or device chooser belongs to its tab. The shell holds pointer input to that tab's page until the dialog is answered, and
 keeps the interface focused while that tab is active. Other tabs and shell shortcuts keep working. Answer with
 `dialogResponse`. If the tab closes first, the page gets its default answer.
 

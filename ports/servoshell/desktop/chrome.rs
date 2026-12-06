@@ -13,11 +13,11 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use serde_json::{Value, json};
 use servo::{
-    AuthenticationRequest, ColorPicker, ConsoleLogLevel, ContextMenu, ContextMenuItem, Cursor,
-    EmbedderControl, EmbedderControlId, JSValue, LoadStatus, NavigationRequest,
-    OffscreenRenderingContext, PermissionFeature, PermissionRequest, RgbColor, SelectElement,
-    SelectElementOption, SelectElementOptionOrOptgroup, SimpleDialog, WebAuthnPrompt, WebView,
-    WebViewBuilder, WebViewDelegate, WebViewId,
+    AuthenticationRequest, BluetoothDeviceSelectionRequest, ColorPicker, ConsoleLogLevel,
+    ContextMenu, ContextMenuItem, Cursor, EmbedderControl, EmbedderControlId, JSValue, LoadStatus,
+    NavigationRequest, OffscreenRenderingContext, PermissionFeature, PermissionRequest, RgbColor,
+    SelectElement, SelectElementOption, SelectElementOptionOrOptgroup, SimpleDialog,
+    WebAuthnPrompt, WebView, WebViewBuilder, WebViewDelegate, WebViewId,
 };
 use url::Url;
 use winit::event_loop::EventLoopProxy;
@@ -129,6 +129,8 @@ pub(crate) enum PageDialog {
     Passkey(WebAuthnPrompt, Box<PasskeyFlow>),
     /// A site asking to use a feature. It waits for an answer without holding the page.
     Permission(PermissionRequest),
+    /// Choosing a Bluetooth device for a site.
+    Device(BluetoothDeviceSelectionRequest),
 }
 
 impl PageDialog {
@@ -140,13 +142,16 @@ impl PageDialog {
             Self::Login(_) => None,
             Self::Color(picker, _) => Some(picker.id()),
             Self::Passkey(prompt, _) => Some(prompt.id()),
-            Self::Permission(_) => None,
+            Self::Permission(_) | Self::Device(_) => None,
         }
     }
 
     /// A modal dialog holds back input to its page. A popup closes when the page is pressed.
     fn is_modal(&self) -> bool {
-        matches!(self, Self::Simple(_) | Self::Login(_) | Self::Passkey(..))
+        matches!(
+            self,
+            Self::Simple(_) | Self::Login(_) | Self::Passkey(..) | Self::Device(_)
+        )
     }
 
     /// A popup belongs to the moment it opened in, so it closes when its tab is left.
@@ -241,6 +246,14 @@ impl PageDialog {
                 "origin": request.origin(),
                 "feature": permission_wording(request.feature()),
             }),
+            Self::Device(request) => {
+                let devices: Vec<_> = request
+                    .devices()
+                    .iter()
+                    .map(|device| json!({ "name": device.name, "address": device.address }))
+                    .collect();
+                json!({ "kind": "device", "devices": devices })
+            },
         }
     }
 
@@ -335,6 +348,17 @@ impl PageDialog {
                 } else {
                     request.deny();
                 }
+            },
+            Self::Device(request) => {
+                let device = response["index"]
+                    .as_u64()
+                    .and_then(|index| request.devices().get(index as usize).cloned())
+                    .filter(|_| response["accept"] == true);
+                // A failed send means the page has gone, so there is no one left to tell.
+                let _ = match device {
+                    Some(device) => request.pick_device(&device),
+                    None => request.cancel(),
+                };
             },
         }
         None

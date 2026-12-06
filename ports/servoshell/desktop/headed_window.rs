@@ -1551,6 +1551,10 @@ impl PlatformWindow for HeadedWindow {
         webview_id: WebViewId,
         request: BluetoothDeviceSelectionRequest,
     ) {
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.show_dialog(webview_id, PageDialog::Device(request));
+            return;
+        }
         self.add_dialog(webview_id, Dialog::new_device_selection_dialog(request));
     }
 
