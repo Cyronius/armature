@@ -33,7 +33,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use profile_traits::path;
 use rand::{Rng, rng};
 use resource::{ResourceArrayType, ResourceAvailable};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Serialize;
 use serde_json::{Map, Number, Value};
 use servo_base::generic_channel::{self, GenericSender};
@@ -165,6 +165,9 @@ struct DevtoolsInstance {
     sender: Sender<DevtoolsControlMsg>,
     receiver: Receiver<DevtoolsControlMsg>,
     pipelines: FxHashMap<PipelineId, BrowsingContextId>,
+    /// WebViews the embedder keeps to itself, such as its own browser interface.
+    hidden_webviews: FxHashSet<WebViewId>,
+    hidden_pipelines: FxHashSet<PipelineId>,
     actor_workers: FxHashMap<WorkerId, String>,
     actor_requests: HashMap<Uuid, String>,
     /// A map of active TCP connections to devtools clients.
@@ -224,6 +227,8 @@ impl DevtoolsInstance {
             id_map: Arc::new(Mutex::new(IdMap::default())),
             browsing_contexts: FxHashMap::default(),
             pipelines: FxHashMap::default(),
+            hidden_webviews: FxHashSet::default(),
+            hidden_pipelines: FxHashSet::default(),
             sender: sender.clone(),
             receiver,
             actor_requests: HashMap::new(),
@@ -258,7 +263,15 @@ impl DevtoolsInstance {
         let mut next_id = StreamId(0);
         while let Ok(msg) = self.receiver.recv() {
             trace!("{:?}", msg);
+            if let DevtoolsControlMsg::FromScript(message) = &msg &&
+                self.is_hidden(message)
+            {
+                continue;
+            }
             match msg {
+                DevtoolsControlMsg::FromChrome(ChromeToDevtoolsControlMsg::HideWebView(id)) => {
+                    self.hidden_webviews.insert(id);
+                },
                 DevtoolsControlMsg::FromChrome(ChromeToDevtoolsControlMsg::AddClient(stream)) => {
                     let id = next_id;
                     next_id = StreamId(id.0 + 1);
@@ -573,6 +586,31 @@ impl DevtoolsInstance {
         };
 
         ConsoleActor::register(&self.registry, console_name, parent_actor);
+    }
+
+    /// Whether a message comes from a hidden WebView. Its pipelines are recorded as their globals appear.
+    fn is_hidden(&mut self, message: &ScriptToDevtoolsControlMsg) -> bool {
+        let pipeline = match message {
+            ScriptToDevtoolsControlMsg::NewGlobal((_, pipeline, _, webview), ..) => {
+                if !self.hidden_webviews.contains(webview) {
+                    return false;
+                }
+                self.hidden_pipelines.insert(*pipeline);
+                return true;
+            },
+            ScriptToDevtoolsControlMsg::TitleChanged(pipeline, ..) |
+            ScriptToDevtoolsControlMsg::ConsoleAPI(pipeline, ..) |
+            ScriptToDevtoolsControlMsg::ClearConsole(pipeline, ..) |
+            ScriptToDevtoolsControlMsg::CreateSourceActor(_, pipeline, _) |
+            ScriptToDevtoolsControlMsg::UpdateSourceContent(pipeline, _) |
+            ScriptToDevtoolsControlMsg::ReportPageError(pipeline, _) |
+            ScriptToDevtoolsControlMsg::ReportCSSError(pipeline, _) |
+            ScriptToDevtoolsControlMsg::DomMutation(pipeline, _) |
+            ScriptToDevtoolsControlMsg::DebuggerPause(pipeline, ..) |
+            ScriptToDevtoolsControlMsg::CreateFrameActor(_, pipeline, _) => pipeline,
+            _ => return false,
+        };
+        self.hidden_pipelines.contains(pipeline)
     }
 
     fn handle_title_changed(&self, pipeline_id: PipelineId, title: String) {

@@ -261,6 +261,8 @@ struct PendingClipboardWrite {
 }
 
 struct ServoInner {
+    #[cfg(feature = "devtools")]
+    devtools_sender: Option<Sender<DevtoolsMessage>>,
     delegate: RefCell<Rc<dyn ServoDelegate>>,
     paint: Rc<RefCell<Paint>>,
     constellation_proxy: ConstellationProxy,
@@ -1275,7 +1277,7 @@ impl Servo {
             time_profiler_chan,
             mem_profiler_chan,
             #[cfg(feature = "devtools")]
-            devtools_sender,
+            devtools_sender.clone(),
             protocols,
             public_resource_threads.clone(),
             private_resource_threads.clone(),
@@ -1292,6 +1294,8 @@ impl Servo {
         }
 
         Servo(Rc::new(ServoInner {
+            #[cfg(feature = "devtools")]
+            devtools_sender,
             delegate: RefCell::new(Rc::new(DefaultServoDelegate)),
             paint,
             clipboard_generation: Default::default(),
@@ -1415,6 +1419,16 @@ impl Servo {
         &'a self,
     ) -> RefMut<'a, FxHashMap<WebViewId, Weak<RefCell<WebViewInner>>>> {
         self.0.webviews.borrow_mut()
+    }
+
+    /// Keep a WebView, such as the embedder's own interface, out of devtools.
+    pub(crate) fn hide_webview_from_devtools(&self, _webview_id: WebViewId) {
+        #[cfg(feature = "devtools")]
+        if let Some(sender) = &self.0.devtools_sender {
+            let _ = sender.send(devtools_traits::DevtoolsControlMsg::FromChrome(
+                devtools_traits::ChromeToDevtoolsControlMsg::HideWebView(_webview_id),
+            ));
+        }
     }
 
     pub(crate) fn constellation_proxy(&self) -> &ConstellationProxy {

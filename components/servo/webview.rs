@@ -160,6 +160,10 @@ impl WebView {
             .register_rendering_context(builder.rendering_context.clone());
 
         let id = WebViewId::new(painter_id);
+        // Sent before the constellation learns of the WebView, so devtools hears it before any global appears.
+        if builder.hidden_from_devtools {
+            servo.hide_webview_from_devtools(id);
+        }
         let webview = Self(Rc::new(RefCell::new(WebViewInner {
             id,
             servo: servo.clone(),
@@ -1142,6 +1146,7 @@ pub struct WebViewBuilder {
     #[cfg(feature = "gamepad")]
     gamepad_delegate: Option<Rc<dyn GamepadDelegate>>,
     geolocation_delegate: Option<Rc<dyn GeolocationDelegate>>,
+    hidden_from_devtools: bool,
 }
 
 impl WebViewBuilder {
@@ -1163,6 +1168,7 @@ impl WebViewBuilder {
             #[cfg(feature = "gamepad")]
             gamepad_delegate: None,
             geolocation_delegate: None,
+            hidden_from_devtools: false,
         }
     }
 
@@ -1242,6 +1248,12 @@ impl WebViewBuilder {
     }
 
     /// Create the [`WebView`] using the configuration specified in this [`WebViewBuilder`].
+    /// Keep this WebView and everything it runs out of devtools, for an embedder's own interface.
+    pub fn hidden_from_devtools(mut self, hidden: bool) -> Self {
+        self.hidden_from_devtools = hidden;
+        self
+    }
+
     pub fn build(self) -> WebView {
         WebView::new(self)
     }

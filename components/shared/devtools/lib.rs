@@ -82,6 +82,8 @@ pub enum ChromeToDevtoolsControlMsg {
     NetworkEvent(Uuid, NetworkEvent),
     /// Perform a memory report.
     CollectMemoryReport(ReportsChan),
+    /// Never show this WebView, or anything running in it, to devtools clients.
+    HideWebView(WebViewId),
 }
 
 /// The state of a page navigation.
