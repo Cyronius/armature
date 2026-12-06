@@ -23,6 +23,8 @@ use winit::window::Window as WinitWindow;
 
 use crate::desktop::event_loop::RepaintEventLoopWaker;
 use crate::desktop::passkey_dialog::PasskeyDialog;
+#[cfg(target_os = "linux")]
+use crate::desktop::saved_info::SavedInfoDialog;
 
 /// The minimum width of many UI elements including dialog boxes and menus,
 /// for the sake of consistency.
@@ -38,6 +40,8 @@ pub enum Dialog {
     Confirm(Option<ConfirmDialog>),
     Prompt(Option<PromptDialog>),
     Passkeys(Box<PasskeyDialog>),
+    #[cfg(target_os = "linux")]
+    SavedInfo(Box<SavedInfoDialog>),
     Authentication {
         username: String,
         password: String,
@@ -190,6 +194,8 @@ impl Dialog {
 
         match self {
             Dialog::Passkeys(dialog) => dialog.update(ctx),
+            #[cfg(target_os = "linux")]
+            Dialog::SavedInfo(dialog) => dialog.update(ctx),
             Dialog::File {
                 future,
                 waker,

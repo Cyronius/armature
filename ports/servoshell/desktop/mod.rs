@@ -20,6 +20,8 @@ mod keyutils;
 mod passkey_dialog;
 mod passkeys;
 mod protocols;
+#[cfg(target_os = "linux")]
+mod saved_info;
 pub(crate) mod session;
 mod tracing;
 #[cfg(feature = "webxr")]

@@ -792,6 +792,20 @@ impl HeadedWindow {
             .push(dialog)
     }
 
+    #[cfg(target_os = "linux")]
+    pub(super) fn show_saved_info(&self, webview_id: WebViewId) {
+        use crate::desktop::saved_info::{SavedInfoDialog, profile_directory};
+
+        if let Some(directory) = profile_directory() &&
+            !self.has_active_dialog_for_webview(webview_id)
+        {
+            self.add_dialog(
+                webview_id,
+                Dialog::SavedInfo(Box::new(SavedInfoDialog::new(directory))),
+            );
+        }
+    }
+
     fn remove_dialog(&self, webview_id: WebViewId, embedder_control_id: EmbedderControlId) {
         let mut dialogs = self.dialogs.borrow_mut();
         if let Some(dialogs) = dialogs.get_mut(&webview_id) {

@@ -697,6 +697,11 @@ impl Chrome {
     }
 
     fn update_browser(&self, window: &ServoShellWindow, state: &RunningAppState, tabs: &Value) {
+        #[cfg(target_os = "linux")]
+        let saved_info = super::saved_info::profile_directory().is_some();
+        #[cfg(not(target_os = "linux"))]
+        let saved_info = false;
+
         let mut data = state.browser_data.borrow_mut();
         let mut visits = self.visits.borrow_mut();
         let mut changed = false;
@@ -733,6 +738,7 @@ impl Chrome {
             "scheme":url.as_ref().map(Url::scheme),
             "bookmarked":url.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
             "downloads":*self.transfers.borrow(),
+            "savedInfo":saved_info,
             "canRestore":!data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty(),
             "window":[self.window_size.get().0.round(), self.window_size.get().1.round()],
             "drawer":{"width":data.drawer_width, "pinned":data.drawer_pinned},
@@ -945,6 +951,15 @@ impl Chrome {
     ) {
         match request["op"].as_str() {
             Some("ready") => self.ready.set(true),
+            #[cfg(target_os = "linux")]
+            Some("savedInfo") => {
+                if let Some(view) = window.active_webview() &&
+                    let Some(headed) = window.platform_window().as_headed_window()
+                {
+                    headed.show_saved_info(view.id());
+                    window.set_needs_repaint();
+                }
+            },
             Some("navigate") => {
                 if let Some(url) = request["url"].as_str() {
                     focus_page(window);

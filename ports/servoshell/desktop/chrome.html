@@ -735,6 +735,7 @@
     {label: "Restore previous windows", icon: "undo", when: () => browser.canRestore, run: () => { closeBar(); send("restoreTabs"); }},
     {label: "Save this page as HTML", icon: "download", when: () => active(), run: () => { send("savePage"); openBar("downloads"); }},
     {label: "Browser preferences", icon: "settings", run: () => go("servo:preferences")},
+    {label: "Passwords, addresses, and cards", icon: "settings", when: () => browser.savedInfo && active(), run: () => { closeBar(); send("savedInfo"); }},
     {label: "New line", icon: "plus", run: newLine},
     {label: "Rename this line", icon: "pencil", when: currentGroup, run: () => openBar("rename", {value: currentGroup().name})},
     {label: "Move this tab to a new line", icon: "right", when: () => currentGroup() && members(currentGroup()).length > 1, run: () => { moveToNewLine(); openBar("root"); }},
@@ -812,7 +813,7 @@
       if (found.length) section("Commands", found.map(commandRow));
       else list.push({empty: "No command matches."});
     } else if (view === "settings") {
-      const found = COMMANDS.filter(command => ["Browser preferences", "Fullscreen", "Restore previous windows"].includes(command.label))
+      const found = COMMANDS.filter(command => ["Browser preferences", "Passwords, addresses, and cards", "Fullscreen", "Restore previous windows"].includes(command.label))
         .filter(available).filter(command => matches(query, labelOf(command)));
       if (found.length) section("Settings", found.map(commandRow));
       else list.push({empty: "No setting matches."});
