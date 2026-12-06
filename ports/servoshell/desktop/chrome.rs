@@ -12,10 +12,10 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use serde_json::{Value, json};
 use servo::{
-    ConsoleLogLevel, ContextMenu, ContextMenuItem, Cursor, EmbedderControl, EmbedderControlId,
-    JSValue, LoadStatus, NavigationRequest, OffscreenRenderingContext, SelectElement,
-    SelectElementOption, SelectElementOptionOrOptgroup, SimpleDialog, WebView, WebViewBuilder,
-    WebViewDelegate, WebViewId,
+    AuthenticationRequest, ConsoleLogLevel, ContextMenu, ContextMenuItem, Cursor, EmbedderControl,
+    EmbedderControlId, JSValue, LoadStatus, NavigationRequest, OffscreenRenderingContext,
+    SelectElement, SelectElementOption, SelectElementOptionOrOptgroup, SimpleDialog, WebView,
+    WebViewBuilder, WebViewDelegate, WebViewId,
 };
 use url::Url;
 use winit::event_loop::EventLoopProxy;
@@ -118,6 +118,8 @@ pub(crate) enum PageDialog {
     ContextMenu(ContextMenu, (f32, f32)),
     /// A `<select>` popup, with the element's rectangle in window coordinates.
     Select(SelectElement, euclid::default::Box2D<f32>),
+    /// HTTP authentication for a site or a proxy.
+    Login(AuthenticationRequest),
 }
 
 impl PageDialog {
@@ -126,12 +128,13 @@ impl PageDialog {
             Self::Simple(dialog) => Some(dialog.id()),
             Self::ContextMenu(menu, _) => Some(menu.id()),
             Self::Select(select, _) => Some(select.id()),
+            Self::Login(_) => None,
         }
     }
 
     /// A modal dialog holds back input to its page. A popup closes when the page is pressed.
     fn is_modal(&self) -> bool {
-        matches!(self, Self::Simple(_))
+        matches!(self, Self::Simple(_) | Self::Login(_))
     }
 
     /// What the interface needs to draw the dialog. Message text comes from the page.
@@ -188,6 +191,15 @@ impl PageDialog {
                     "multiple": select.allow_select_multiple(),
                     "selected": select.selected_options(),
                     "items": items,
+                })
+            },
+            Self::Login(request) => {
+                let url = request.url();
+                json!({
+                    "kind": "login",
+                    "origin": url.origin().ascii_serialization(),
+                    "proxy": request.for_proxy(),
+                    "secure": url.scheme() == "https",
                 })
             },
         }
@@ -252,6 +264,13 @@ impl PageDialog {
                     select.select(chosen);
                 }
                 select.submit();
+            },
+            // Dropping the request without an answer cancels the sign-in.
+            Self::Login(request) => {
+                if response["accept"] == true {
+                    let field = |name: &str| response[name].as_str().unwrap_or_default().to_owned();
+                    request.authenticate(field("username"), field("password"));
+                }
             },
         }
     }

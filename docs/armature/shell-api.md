@@ -43,7 +43,10 @@ below; `width` is the element's width. `selected` lists option ids. Each item is
 an option group heading `{group}`. Answer with `selected`; a dismissal keeps the page's selection. Like a menu, it is
 not modal.
 
-An alert, confirm or prompt belongs to its tab. The shell holds pointer input to that tab's page until the dialog is answered, and
+For `login` (HTTP authentication) it is `{id, kind, origin, proxy, secure}`: the origin asking, whether it is a
+proxy, and whether the connection is encrypted. Answer with `username` and `password`; Cancel fails the request.
+
+An alert, confirm, prompt or login belongs to its tab. The shell holds pointer input to that tab's page until the dialog is answered, and
 keeps the interface focused while that tab is active. Other tabs and shell shortcuts keep working. Answer with
 `dialogResponse`. If the tab closes first, the page gets its default answer.
 
@@ -66,5 +69,5 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `download` | `{url}` | Download to the user's downloads folder. |
 | `savePage` | — | Save the active page as HTML. |
 | `find` | `{text, backward}` | Find in the active page. |
-| `dialogResponse` | `{id, accept, value, index, selected}` | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. |
+| `dialogResponse` | `{id, accept, value, index, selected}` | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login. |
 | `queryDOM`, `mutateDOM`, `evaluateScript` | `{id, target, ...}` | Scripting access to a tab, answered through `finishChromeRequest`. |

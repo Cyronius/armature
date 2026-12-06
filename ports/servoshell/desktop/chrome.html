@@ -163,7 +163,11 @@
   #dialog-origin { font-size: 12px; color: var(--dim); }
   #dialog-message { max-height: 240px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   #dialog-value { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); outline: none; caret-color: var(--accent); }
-  #dialog-value:focus { border-color: var(--accent); }
+  #dialog-value:focus, #dialog-login input:focus { border-color: var(--accent); }
+  #dialog-login { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 10px; }
+  #dialog-login label { color: var(--dim); }
+  #dialog-login input { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); outline: none; caret-color: var(--accent); }
+  #dialog-warning { font-size: 12px; color: #f0b95a; }
   #dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
   #dialog-buttons button { height: 28px; padding: 0 14px; border-radius: 6px; background: var(--active); }
   #dialog-buttons button:hover { background: var(--hover); }
@@ -218,6 +222,13 @@
     <div id="dialog-origin"></div>
     <div id="dialog-message"></div>
     <input id="dialog-value" hidden autocomplete="off" spellcheck="false" aria-labelledby="dialog-message">
+    <div id="dialog-login" hidden>
+      <label for="dialog-user">User name</label>
+      <input id="dialog-user" autocomplete="off" spellcheck="false">
+      <label for="dialog-password">Password</label>
+      <input id="dialog-password" type="password" autocomplete="off">
+    </div>
+    <div id="dialog-warning" hidden>The connection is not secure, so the password can be read on the way.</div>
     <div id="dialog-buttons">
       <button type="button" id="dialog-cancel">Cancel</button>
       <button type="button" id="dialog-ok">OK</button>
@@ -1182,7 +1193,7 @@
   }
 
   // Nothing here but the field holds text worth selecting, so a drag never starts a selection.
-  document.addEventListener("mousedown", event => { if (event.target !== input && event.target !== byId("dialog-value")) event.preventDefault(); });
+  document.addEventListener("mousedown", event => { if (event.target !== input && !(event.target instanceof HTMLInputElement && byId("dialog").contains(event.target))) event.preventDefault(); });
 
   input.oninput = () => { pristine = false; selected = 0; render(); };
   byId("crumb").onclick = () => openBar("root");
@@ -1231,7 +1242,10 @@
     if (!shownDialog) return;
     const value = shownDialog.kind === "prompt" ? byId("dialog-value").value : null;
     const selected = shownDialog.kind === "select" ? chosen : null;
-    send("dialogResponse", {id: shownDialog.id, accept, value, index, selected});
+    const login = shownDialog.kind === "login" && accept ?
+      {username: byId("dialog-user").value, password: byId("dialog-password").value} : {};
+    send("dialogResponse", {id: shownDialog.id, accept, value, index, selected, ...login});
+    if (shownDialog.kind === "login") byId("dialog-password").value = "";
   }
   function choose(id) {
     if (!shownDialog.multiple) { chosen = [id]; answerDialog(true); return; }
@@ -1337,16 +1351,26 @@
           return;
         }
         // The origin comes from the shell, so the page cannot pretend to be someone else.
-        byId("dialog-origin").textContent = (hostOf(tab.url) || "This page") + " says";
-        byId("dialog-message").textContent = dialog.message;
+        const login = dialog.kind === "login";
+        byId("dialog-origin").textContent = login ? (dialog.proxy ? "Proxy " : "") + dialog.origin :
+          (hostOf(tab.url) || "This page") + " says";
+        byId("dialog-message").textContent = login ?
+          (dialog.proxy ? "The proxy asks you to sign in." : "This site asks you to sign in.") : dialog.message;
         const field = byId("dialog-value");
         field.hidden = dialog.kind !== "prompt";
         field.value = dialog.value ?? "";
+        byId("dialog-login").hidden = !login;
+        byId("dialog-warning").hidden = !login || dialog.secure;
+        byId("dialog-user").value = "";
+        byId("dialog-password").value = "";
+        byId("dialog-ok").textContent = login ? "Sign in" : "OK";
         byId("dialog-cancel").hidden = dialog.kind === "alert";
         surface = "";
         show("dialog");
         send("focusChrome");
-        if (dialog.kind === "prompt") { field.focus(); field.select(); } else byId("dialog-ok").focus();
+        if (dialog.kind === "prompt") { field.focus(); field.select(); }
+        else if (login) byId("dialog-user").focus();
+        else byId("dialog-ok").focus();
       }
       return;
     }

@@ -1556,6 +1556,10 @@ impl PlatformWindow for HeadedWindow {
         webview_id: WebViewId,
         authentication_request: AuthenticationRequest,
     ) {
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.show_dialog(webview_id, PageDialog::Login(authentication_request));
+            return;
+        }
         self.add_dialog(
             webview_id,
             Dialog::new_authentication_dialog(authentication_request),
