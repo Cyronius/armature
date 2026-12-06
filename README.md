@@ -93,6 +93,33 @@ The targeted Windows clipboard run on 24 November passed all 61 tests and 247 su
 In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
 89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)
 
+## Spec support
+
+Desktop API availability as of December 2026. “Yes” means the core API is available. “Partial” indicates known
+implementation gaps, and “Experimental” means a flag or preference is required. “Undocumented” means Servo's
+public sources don't establish a status. Availability can vary by platform, hardware, and build.
+
+| API | Chrome | Firefox | Servo | Armature |
+| --- | --- | --- | --- | --- |
+| [WebNN](https://web-platform-dx.github.io/web-features-explorer/features/webnn/) | [Preview](https://developer.chrome.com/release-notes/146#webnn) | No | Undocumented | [Experimental](#webnn-neural-networks-in-the-browser) |
+| [WebUSB](https://web-platform-dx.github.io/web-features-explorer/features/webusb/) | Yes | No | Undocumented | No |
+| [Web Speech API: recognition](https://web-platform-dx.github.io/web-features-explorer/features/speech-recognition/) | Yes | [On-device only](https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Releases/160#apis) | Undocumented | No |
+| [Web Speech API: synthesis](https://web-platform-dx.github.io/web-features-explorer/features/speech-synthesis/) | Yes | Yes | Undocumented | No |
+| [Web Audio](https://web-platform-dx.github.io/web-features-explorer/features/web-audio/) | Yes | Yes | Partial | Partial |
+| [WebGPU](https://web-platform-dx.github.io/web-features-explorer/features/webgpu/) | Yes | [Windows and Apple silicon Macs](https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Experimental_features#webgpu) | Yes | Experimental |
+| [WebGL](https://web-platform-dx.github.io/web-features-explorer/features/webgl/) | Yes | Yes | Yes | Yes |
+| [Web Authentication](https://web-platform-dx.github.io/web-features-explorer/features/webauthn/) | Yes | Yes | Undocumented | [Partial](#webauthn-passkeys) |
+| [Async Clipboard](https://web-platform-dx.github.io/web-features-explorer/features/async-clipboard/) | Yes | Yes | Experimental | Experimental |
+| [IndexedDB](https://web-platform-dx.github.io/web-features-explorer/features/indexeddb/) | Yes | Yes | Experimental | Experimental |
+| [Service Workers](https://web-platform-dx.github.io/web-features-explorer/features/service-workers/) | Yes | Yes | Experimental | Experimental |
+| [WebRTC](https://web-platform-dx.github.io/web-features-explorer/features/webrtc/) | Yes | Yes | Experimental | Experimental |
+
+Chrome and Firefox sources are linked in the table. Chrome's WebNN preview began as an origin trial in Chrome 146.
+Servo sources include its [feature overview](https://servo.org/), [experimental features list][servo-experimental],
+and [Web Audio implementation notes](https://github.com/servo/servo/wiki/DOM-missing-pieces).
+
+[servo-experimental]: https://book.servo.org/design-documentation/experimental-features.html
+
 ## Added features
 
 Capabilities Armature has that upstream Servo does not, beyond fixes that raise conformance.
