@@ -108,6 +108,29 @@ impl<Integer: ToCss + PartialEq> ToCss for GenericHyphenateLimitChars<Integer> {
     }
 }
 
+/// Whether an `initial-letter` is dropped or raised.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    MallocSizeOf,
+    PartialEq,
+    SpecifiedValueInfo,
+    ToComputedValue,
+    ToCss,
+    ToResolvedValue,
+    ToShmem,
+    ToTyped,
+)]
+pub enum InitialLetterKind {
+    /// No `drop` or `raise` keyword was specified.
+    Auto,
+    /// The `drop` keyword.
+    Drop,
+    /// The `raise` keyword.
+    Raise,
+}
+
 /// A generic value for the `initial-letter` property.
 #[derive(
     Clone,
@@ -127,6 +150,8 @@ pub struct GenericInitialLetter<Number, Integer> {
     pub size: Number,
     /// The sink, >=1, if specified, 0 otherwise.
     pub sink: Integer,
+    /// The `drop` or `raise` keyword, if specified.
+    pub kind: InitialLetterKind,
 }
 
 pub use self::GenericInitialLetter as InitialLetter;
@@ -137,6 +162,7 @@ impl<N: Zero, I: Zero> InitialLetter<N, I> {
         InitialLetter {
             size: N::zero(),
             sink: I::zero(),
+            kind: InitialLetterKind::Auto,
         }
     }
 }
@@ -153,6 +179,12 @@ impl<N: ToCss + Zero, I: ToCss + Zero> ToCss for InitialLetter<N, I> {
         if !self.sink.is_zero() {
             dest.write_char(' ')?;
             self.sink.to_css(dest)?;
+        } else {
+            match self.kind {
+                InitialLetterKind::Auto => {},
+                InitialLetterKind::Drop => dest.write_str(" drop")?,
+                InitialLetterKind::Raise => dest.write_str(" raise")?,
+            }
         }
         Ok(())
     }

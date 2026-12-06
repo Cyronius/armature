@@ -1,9 +1,9 @@
-# Armature: Servo, accelerated with AI
+# Armature
 
-Armature is an unofficial fork of [Servo](https://github.com/servo/servo) that uses AI to accelerate development of
-the engine. It is built with an AI coding assistant (Claude Code), and progress is measured by
-[web-platform-tests](https://web-platform-tests.org/) conformance. It is **not** affiliated with or endorsed by the
-Servo project.
+Armature started as a fork of [Servo](https://github.com/servo/servo) intended to use AI to accelerate development,
+but is evolving into a general-purpose browser. It is built with AI coding assistants (OpenCode, pi, Claude Code, Codex, DeepSeek, and others), and progress is
+measured by [web-platform-tests](https://web-platform-tests.org/) conformance. It is **not** affiliated with or
+endorsed by the Servo project.
 
 Servo's [AI usage policy](https://book.servo.org/policy/ai-usage.html) does not accept AI-generated contributions,
 so this work is not intended for, and has not been sent to, upstream Servo.
@@ -52,38 +52,38 @@ Each points column uses the Armature results for the test IDs covered by that co
 
 | Area | Tests | Firefox 161.0 | Servo (fork point) | Armature, 30 Nov | vs. Servo (points) | vs. Firefox (points) |
 |---|--:|--:|--:|--:|--:|--:|
-| CSS | 29,211 | 84.50% (28,822/29,211) | 67.0% | 79.19% | +12.2 | -5.19 |
-| HTML | 10,253 | 81.10% (10,214/10,253) | 66.7% | 81.89% | +15.2 | +0.96 |
-| WebGL conformance | 2,939 | — | 40.5% | 81.92% | +41.4 | — |
-| Referrer Policy | 1,483 | 93.54% | 86.3% | 92.84% | +6.5 | -0.70 |
-| SVG | 1,422 | 89.73% (1,401/1,422) | 24.9% | 88.20% | +63.2 | -1.24 |
-| Encoding | 1,345 | 99.33% | 98.3% | 99.17% | +0.9 | -0.16 |
+| CSS | 34,847 | 84.50% (28,822/29,211) | 67.0% | 92.66% | +25.7 | +8.16 |
+| HTML | 10,601 | 81.10% (10,214/10,253) | 66.7% | 95.89% | +29.2 | +14.79 |
+| WebGL conformance | 2,939 | — | 40.5% | 98.16% | +57.7 | — |
+| Referrer Policy | 1,483 | 93.54% | 86.3% | 94.20% | +7.9 | +0.66 |
+| SVG | 1,422 | 89.73% (1,401/1,422) | 24.9% | 97.96% | +73.1 | +8.23 |
+| Encoding | 1,345 | 99.33% | 98.3% | 100.00% | +1.7 | +0.67 |
 | Servo-specific tests | 1,248 | — | 75.6% | 75.87% | -0.1 | — |
-| Fetch | 957 | 84.96% | 66.6% | 79.11% | +12.5 | -5.85 |
-| Content Security Policy | 918 | 87.99% | 79.5% | 80.38% | +0.9 | -7.61 |
-| Editing | 860 | 89.96% | 49.8% | 51.41% | +1.6 | -38.56 |
-| DOM | 845 | 85.86% | 76.3% | 86.67% | +10.4 | +0.81 |
-| IndexedDB | 820 | 99.30% | 57.4% | 73.32% | +15.9 | -25.99 |
-| WebSockets | 799 | 86.11% | 68.1% | 68.95% | +0.9 | -17.16 |
-| MathML | 624 | 84.41% | 45.6% | 47.32% | +1.7 | -37.09 |
-| WebAssembly | 615 | 85.43% (537/615) | 65.3% | 68.86% | +3.6 | -6.57 |
-| XMLHttpRequest | 440 | 97.54% | 92.1% | 94.05% | +1.9 | -3.50 |
-| Mixed Content | 388 | 96.12% | 87.6% | 90.52% | +2.9 | -5.60 |
-| Shadow DOM | 366 | 82.45% (328/366) | 67.3% | 68.52% | +1.2 | -7.92 |
+| Fetch | 957 | 84.96% | 66.6% | 98.22% | +31.6 | +13.26 |
+| Content Security Policy | 942 | 87.99% | 79.5% | 95.12% | +15.6 | +7.13 |
+| Editing | 860 | 89.96% | 49.8% | 99.42% | +49.6 | +9.46 |
+| DOM | 845 | 85.86% | 76.3% | 98.46% | +22.2 | +12.60 |
+| IndexedDB | 820 | 99.30% | 57.4% | 99.88% | +42.5 | +0.58 |
+| WebSockets | 799 | 86.11% | 68.1% | 99.75% | +31.7 | +13.64 |
+| MathML | 624 | 84.41% | 45.6% | 96.15% | +50.6 | +11.74 |
+| WebAssembly | 615 | 85.43% (537/615) | 65.3% | 99.35% | +34.1 | +13.92 |
+| XMLHttpRequest | 440 | 97.54% | 92.1% | 99.77% | +7.7 | +2.23 |
+| Mixed Content | 388 | 96.12% | 87.6% | 93.04% | +5.4 | -3.08 |
+| Shadow DOM | 366 | 82.45% (328/366) | 67.3% | 98.91% | +31.6 | +16.46 |
 | Web Audio | 355 | 72.65% | 58.9% | 64.07% | +5.2 | -8.58 |
-| Workers | 336 | 95.38% | 91.8% | 96.06% | +4.3 | +0.68 |
+| Workers | 336 | 95.38% | 91.8% | 99.11% | +7.3 | +3.73 |
 | Web Crypto | 334 | 66.89% | 97.5% | 100.00% | +2.5 | +33.11 |
-| Streams | 317 | 93.36% | 91.6% | 94.07% | +2.5 | +0.71 |
-| Trusted Types | 249 | 99.42% | 86.7% | 90.82% | +4.1 | -8.60 |
-| Web Animations | 204 | 91.90% | 27.6% | 93.20% | +65.6 | +1.30 |
-| Custom Elements | 203 | 95.11% (202/203) | 76.1% | 80.13% | +4.0 | -15.07 |
-| Upgrade Insecure Requests | 197 | 51.52% (194/197) | 73.6% | 73.18% | -0.4 | +21.76 |
-| DOM Parsing | 94 | 78.69% (58/94) | 43.5% | 48.25% | +4.7 | -7.24 |
+| Streams | 317 | 93.36% | 91.6% | 100.00% | +8.4 | +6.64 |
+| Trusted Types | 249 | 99.42% | 86.7% | 94.78% | +8.1 | -4.64 |
+| Web Animations | 207 | 91.90% | 27.6% | 97.10% | +69.5 | +5.20 |
+| Custom Elements | 203 | 95.11% (202/203) | 76.1% | 98.52% | +22.4 | +3.41 |
+| Upgrade Insecure Requests | 197 | 51.52% (194/197) | 73.6% | 97.46% | +23.9 | +45.94 |
+| DOM Parsing | 94 | 78.69% (58/94) | 43.5% | 93.62% | +50.1 | +14.93 |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% | +29.8 | +5.13 |
-| Clipboard | 61 | 71.50% | 25.8% | 73.72% | +47.9 | +2.22 |
+| Clipboard | 61 | 71.50% | 25.8% | 91.80% | +66.0 | +20.30 |
 | Focus | 43 | 90.70% | 60.9% | 98.84% | +37.9 | +8.14 |
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% | +78.4 | +0.00 |
-| WebNN | 598 | 0.43% | — | 90.23% | — | +89.80 |
+| WebNN | 598 | 0.43% | — | 1.84% | — | +1.41 |
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% | +1.2 | -9.22 |
 | **Total** | **62,223** | **83.99% (57,419/62,223)** | **66.5%** | **79.72%** | **+13.1** | **-3.99** |
 

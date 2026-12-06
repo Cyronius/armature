@@ -14,7 +14,7 @@ use crate::values::computed::{Context, ToComputedValue};
 use crate::values::generics::NumberOrAuto;
 use crate::values::generics::text::{
     GenericHyphenateLimitChars, GenericInitialLetter, GenericTextDecorationInset,
-    GenericTextDecorationLength, GenericTextIndent,
+    GenericTextDecorationLength, GenericTextIndent, InitialLetterKind,
 };
 use crate::values::specified::length::{Length, LengthPercentage};
 use crate::values::specified::{AllowQuirks, Integer, Number};
@@ -197,11 +197,40 @@ impl Parse for InitialLetter {
         {
             return Ok(Self::normal());
         }
+        let kind_from_ident = |ident: &str| match ident {
+            "drop" => Some(InitialLetterKind::Drop),
+            "raise" => Some(InitialLetterKind::Raise),
+            _ => None,
+        };
+        let leading_ident = input
+            .try_parse(|i| i.expect_ident().map(|ident| ident.to_string()))
+            .ok();
+        let leading_kind = match leading_ident.as_deref() {
+            Some(ident) => Some(
+                kind_from_ident(ident).ok_or(ParseError::custom(
+                    StyleParseErrorKind::UnspecifiedError,
+                ))?,
+            ),
+            None => None,
+        };
         let size = Number::parse_at_least_one(context, input)?;
-        let sink = input
-            .try_parse(|i| Integer::parse_positive(context, i))
-            .unwrap_or_else(|_| crate::Zero::zero());
-        Ok(Self { size, sink })
+        let mut sink = crate::Zero::zero();
+        let kind = if let Some(kind) = leading_kind {
+            kind
+        } else if let Some(trailing_ident) = input
+            .try_parse(|i| i.expect_ident().map(|ident| ident.to_string()))
+            .ok()
+        {
+            kind_from_ident(&trailing_ident).ok_or(ParseError::custom(
+                StyleParseErrorKind::UnspecifiedError,
+            ))?
+        } else {
+            sink = input
+                .try_parse(|i| Integer::parse_positive(context, i))
+                .unwrap_or_else(|_| crate::Zero::zero());
+            InitialLetterKind::Auto
+        };
+        Ok(Self { size, sink, kind })
     }
 }
 
