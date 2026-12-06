@@ -43,6 +43,9 @@ below; `width` is the element's width. `selected` lists option ids. Each item is
 an option group heading `{group}`. Answer with `selected`; a dismissal keeps the page's selection. Like a menu, it is
 not modal.
 
+For `color` (an `<input type=color>` picker) it is `{id, kind, x, y, top, width, color}`, placed like a select, with
+`color` as `#rrggbb` or null. Answer with `color` as `#rrggbb`; anything else keeps the page's colour. It is not modal.
+
 For `login` (HTTP authentication) it is `{id, kind, origin, proxy, secure}`: the origin asking, whether it is a
 proxy, and whether the connection is encrypted. Answer with `username` and `password`; Cancel fails the request.
 
@@ -69,5 +72,5 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `download` | `{url}` | Download to the user's downloads folder. |
 | `savePage` | — | Save the active page as HTML. |
 | `find` | `{text, backward}` | Find in the active page. |
-| `dialogResponse` | `{id, accept, value, index, selected}` | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login. |
+| `dialogResponse` | `{id, accept, value, index, selected}` | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login, `color` a colour picker. |
 | `queryDOM`, `mutateDOM`, `evaluateScript` | `{id, target, ...}` | Scripting access to a tab, answered through `finishChromeRequest`. |

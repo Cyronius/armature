@@ -1478,9 +1478,13 @@ impl PlatformWindow for HeadedWindow {
                 );
             },
             EmbedderControl::ColorPicker(color_picker) => {
-                // FIXME: Reading the toolbar height is needed here to properly position the select dialog.
-                // But if the toolbar height changes while the dialog is open then the position won't be updated
                 let offset = self.view_offset(webview_id);
+                if let Some(chrome) = self.chrome.borrow().as_ref() {
+                    let rect = color_picker.position().to_f32() / self.hidpi_scale_factor();
+                    let rect = rect.translate(offset).to_untyped();
+                    chrome.show_dialog(webview_id, PageDialog::Color(color_picker, rect));
+                    return;
+                }
                 self.add_dialog(
                     webview_id,
                     Dialog::new_color_picker_dialog(color_picker, offset),

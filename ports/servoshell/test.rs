@@ -331,7 +331,7 @@ fn search_terms_stay_in_one_query_parameter() {
 mod web_chrome {
     use serde_json::json;
 
-    use crate::desktop::chrome::{AltTap, Surface, base64};
+    use crate::desktop::chrome::{AltTap, Surface, base64, parse_hex_color};
     use crate::prefs::{ArgumentParsingResult, parse_command_line_arguments};
 
     fn chrome_and_web_features(arguments: &[&str]) -> (bool, bool, bool) {
@@ -513,5 +513,14 @@ mod web_chrome {
         let pointless =
             Surface::from_request(&json!({"anchor": "at", "width": 200, "height": 280}));
         assert_eq!(pointless.at, None);
+    }
+
+    #[test]
+    fn colour_answers_are_read_strictly() {
+        let color = parse_hex_color("#c0ffee").unwrap();
+        assert_eq!((color.red, color.green, color.blue), (0xc0, 0xff, 0xee));
+        for bad in ["c0ffee", "#c0ffe", "#c0ffeee", "#gg0000", "#ééé", ""] {
+            assert!(parse_hex_color(bad).is_none(), "{bad}");
+        }
     }
 }

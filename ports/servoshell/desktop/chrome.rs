@@ -12,10 +12,11 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use serde_json::{Value, json};
 use servo::{
-    AuthenticationRequest, ConsoleLogLevel, ContextMenu, ContextMenuItem, Cursor, EmbedderControl,
-    EmbedderControlId, JSValue, LoadStatus, NavigationRequest, OffscreenRenderingContext,
-    SelectElement, SelectElementOption, SelectElementOptionOrOptgroup, SimpleDialog, WebView,
-    WebViewBuilder, WebViewDelegate, WebViewId,
+    AuthenticationRequest, ColorPicker, ConsoleLogLevel, ContextMenu, ContextMenuItem, Cursor,
+    EmbedderControl, EmbedderControlId, JSValue, LoadStatus, NavigationRequest,
+    OffscreenRenderingContext, RgbColor, SelectElement, SelectElementOption,
+    SelectElementOptionOrOptgroup, SimpleDialog, WebView, WebViewBuilder, WebViewDelegate,
+    WebViewId,
 };
 use url::Url;
 use winit::event_loop::EventLoopProxy;
@@ -120,6 +121,8 @@ pub(crate) enum PageDialog {
     Select(SelectElement, euclid::default::Box2D<f32>),
     /// HTTP authentication for a site or a proxy.
     Login(AuthenticationRequest),
+    /// An `<input type=color>` picker, with the element's rectangle in window coordinates.
+    Color(ColorPicker, euclid::default::Box2D<f32>),
 }
 
 impl PageDialog {
@@ -129,6 +132,7 @@ impl PageDialog {
             Self::ContextMenu(menu, _) => Some(menu.id()),
             Self::Select(select, _) => Some(select.id()),
             Self::Login(_) => None,
+            Self::Color(picker, _) => Some(picker.id()),
         }
     }
 
@@ -202,6 +206,19 @@ impl PageDialog {
                     "secure": url.scheme() == "https",
                 })
             },
+            Self::Color(picker, rect) => {
+                let color = picker.current_color().map(|color| {
+                    format!("#{:02x}{:02x}{:02x}", color.red, color.green, color.blue)
+                });
+                json!({
+                    "kind": "color",
+                    "x": rect.min.x,
+                    "y": rect.max.y,
+                    "top": rect.min.y,
+                    "width": rect.width(),
+                    "color": color,
+                })
+            },
         }
     }
 
@@ -272,8 +289,30 @@ impl PageDialog {
                     request.authenticate(field("username"), field("password"));
                 }
             },
+            Self::Color(mut picker, _) => {
+                if response["accept"] == true &&
+                    let Some(color) = response["color"].as_str().and_then(parse_hex_color)
+                {
+                    picker.select(Some(color));
+                }
+                picker.submit();
+            },
         }
     }
+}
+
+/// Reads a `#rrggbb` colour, the only form the interface sends.
+pub(crate) fn parse_hex_color(text: &str) -> Option<RgbColor> {
+    let digits = text.strip_prefix('#')?;
+    if digits.len() != 6 || !digits.is_ascii() {
+        return None;
+    }
+    let channel = |at: usize| u8::from_str_radix(&digits[at..at + 2], 16).ok();
+    Some(RgbColor {
+        red: channel(0)?,
+        green: channel(2)?,
+        blue: channel(4)?,
+    })
 }
 
 /// Recognises Alt pressed and released on its own, which calls up the interface. Holding Alt,
