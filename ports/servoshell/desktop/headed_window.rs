@@ -677,6 +677,14 @@ impl HeadedWindow {
                 window.queue_user_interface_command(UserInterfaceCommand::NewWebView);
             })
             .optional_shortcut(
+                self.chrome.borrow().is_some(),
+                CMD_OR_CONTROL | Modifiers::SHIFT,
+                'P',
+                || {
+                    window.queue_user_interface_command(UserInterfaceCommand::NewPrivacyWindow);
+                },
+            )
+            .optional_shortcut(
                 self.visible_chrome_view().is_some(),
                 CMD_OR_CONTROL,
                 'L',
@@ -1225,6 +1233,11 @@ impl PlatformWindow for HeadedWindow {
                     .or_else(|| webview.url().map(|url| url.to_string()))
             })
             .unwrap_or_else(|| INITIAL_WINDOW_TITLE.to_string());
+        let title = if window.is_privacy() {
+            format!("{title} — Privacy mode")
+        } else {
+            title
+        };
         if title != *self.last_title.borrow() {
             self.winit_window.set_title(&title);
             *self.last_title.borrow_mut() = title;

@@ -954,6 +954,13 @@ where
         load_data: &LoadData,
         is_private: bool,
     ) -> Result<Rc<EventLoop>, SendError> {
+        // A private pipeline must always use the private resource and storage
+        // threads. Event loops cached by domain were spawned for ordinary
+        // browsing and would give a privacy window access to public site data.
+        if is_private {
+            return EventLoop::spawn(self, is_private);
+        }
+
         let registered_domain_name = if load_data
             .creation_sandboxing_flag_set
             .contains(SandboxingFlagSet::SANDBOXED_ORIGIN_BROWSING_CONTEXT_FLAG)
@@ -3443,13 +3450,13 @@ where
             webview_id,
             viewport_details,
             user_content_manager_id,
+            is_private,
         }: NewWebViewDetails,
         history: servo_constellation_traits::RestoredHistory,
     ) {
         let pipeline_id = PipelineId::new();
         let browsing_context_id = BrowsingContextId::from(webview_id);
         let load_data = LoadData::new_for_new_unrelated_webview(url);
-        let is_private = false;
 
         // Register this new top-level browsing context id as a webview and set
         // its focused browsing context to be itself.
@@ -3833,6 +3840,7 @@ where
             webview_id: new_webview_id,
             viewport_details,
             user_content_manager_id,
+            is_private: _,
         } = match webview_id_receiver.recv() {
             Ok(Some(new_webview_details)) => new_webview_details,
             Ok(None) | Err(_) => {

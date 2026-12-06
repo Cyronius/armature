@@ -66,6 +66,9 @@ pub(crate) struct ServoShellWindow {
     pending_favicon_loads: RefCell<Vec<WebViewId>>,
     /// Pending [`UserInterfaceCommand`] that have yet to be processed by the main loop.
     pending_commands: RefCell<Vec<UserInterfaceCommand>>,
+    /// Whether this is a privacy window. Every tab in one uses the engine's
+    /// private resource and storage threads.
+    privacy: bool,
 }
 
 pub(crate) enum TopLevelWebViewCreationRequest {
@@ -76,7 +79,7 @@ pub(crate) enum TopLevelWebViewCreationRequest {
 }
 
 impl ServoShellWindow {
-    pub(crate) fn new(platform_window: Rc<dyn PlatformWindow>) -> Self {
+    pub(crate) fn new(platform_window: Rc<dyn PlatformWindow>, privacy: bool) -> Self {
         Self {
             webview_collection: Default::default(),
             platform_window,
@@ -85,7 +88,13 @@ impl ServoShellWindow {
             needs_repaint: Default::default(),
             pending_favicon_loads: Default::default(),
             pending_commands: Default::default(),
+            privacy,
         }
+    }
+
+    /// Whether this window is a privacy window.
+    pub(crate) fn is_privacy(&self) -> bool {
+        self.privacy
     }
 
     pub(crate) fn id(&self) -> ServoShellWindowId {
@@ -133,6 +142,7 @@ impl ServoShellWindow {
         webview_builder = webview_builder
             .hidpi_scale_factor(self.platform_window.hidpi_scale_factor())
             .user_content_manager(state.user_content_manager.clone())
+            .privacy(self.privacy)
             .delegate(state.clone());
 
         #[cfg(all(
@@ -277,7 +287,7 @@ impl ServoShellWindow {
         if let Some(headed) = self.platform_window.as_headed_window() &&
             let Some(chrome) = headed.chrome().as_ref()
         {
-            chrome.record_closed(&view);
+            chrome.record_closed(&view, self.is_privacy());
         }
         drop(view);
         self.platform_window
@@ -434,7 +444,19 @@ impl ServoShellWindow {
                         },
                     };
                     let platform_window = create_platform_window(url);
-                    state.open_window(platform_window, creation_request);
+                    state.open_window(platform_window, creation_request, false);
+                },
+                UserInterfaceCommand::NewPrivacyWindow => {
+                    let Some(create_platform_window) = create_platform_window else {
+                        continue;
+                    };
+                    let url = Url::parse("servo:newtab").expect("Should always be able to parse");
+                    let platform_window = create_platform_window(url.clone());
+                    state.open_window(
+                        platform_window,
+                        TopLevelWebViewCreationRequest::WithUrl(url),
+                        true,
+                    );
                 },
             }
         }

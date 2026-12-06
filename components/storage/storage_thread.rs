@@ -50,9 +50,13 @@ pub fn new_storage_threads(
     config_dir: Option<PathBuf>,
     temporary_storage: bool,
 ) -> (StorageThreads, StorageThreads) {
+    // Privacy windows share no site data with ordinary windows, so their
+    // storage threads never see the profile directory. With no config dir,
+    // client storage uses a temporary directory that is removed when the
+    // thread exits and web storage keeps its databases in memory.
     let private_storage_threads = new_storage_thread_group(
         mem_profiler_chan.clone(),
-        config_dir.clone(),
+        None,
         temporary_storage,
         "private",
     );

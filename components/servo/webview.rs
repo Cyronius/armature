@@ -214,6 +214,7 @@ impl WebView {
             webview_id: webview.id(),
             viewport_details,
             user_content_manager_id,
+            is_private: builder.is_private,
         };
 
         // There are two possibilities here. Either the WebView is a new toplevel
@@ -1135,6 +1136,8 @@ pub struct WebViewBuilder {
     delegate: Rc<dyn WebViewDelegate>,
     url: Option<Url>,
     restored_history: servo_constellation_traits::RestoredHistory,
+    /// Whether the WebView is part of a privacy window.
+    is_private: bool,
     hidpi_scale_factor: Scale<f32, DeviceIndependentPixel, DevicePixel>,
     create_new_webview_responder: Option<AutomaticResponder<Option<NewWebViewDetails>>>,
     user_content_manager: Option<Rc<UserContentManager>>,
@@ -1155,6 +1158,7 @@ impl WebViewBuilder {
             rendering_context,
             url: None,
             restored_history: Default::default(),
+            is_private: false,
             hidpi_scale_factor: Scale::new(1.0),
             delegate: Rc::new(DefaultWebViewDelegate),
             create_new_webview_responder: None,
@@ -1196,6 +1200,14 @@ impl WebViewBuilder {
             past: past.into_iter().map(Into::into).collect(),
             future: future.into_iter().map(Into::into).collect(),
         };
+        self
+    }
+
+    /// Put the [`WebView`] in a privacy window. Its browsing context uses the
+    /// private resource and storage threads, so cookies, cache and site data
+    /// are kept separate from ordinary windows and are not written to disk.
+    pub fn privacy(mut self, is_private: bool) -> Self {
+        self.is_private = is_private;
         self
     }
 

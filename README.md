@@ -97,6 +97,14 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
 
 Capabilities Armature has that upstream Servo does not, beyond fixes that raise conformance.
 
+### Privacy mode
+
+Press Ctrl/Cmd+Shift+P, or choose **New privacy window** in the Command Bar, to open a window whose tabs
+use the engine's private resource and storage threads. Cookies, the HTTP cache, HSTS and auth state,
+localStorage, IndexedDB and Cache Storage are isolated from ordinary windows and are not written to the
+profile. A privacy window also leaves no history, bookmarks, session or board state behind; its title and
+site tag are marked "Privacy mode". `--privacy-mode` starts the whole browser in that state.
+
 ### WebAuthn passkeys
 
 Desktop Armature can create and use profile-local passkeys on secure websites. The browser dialog

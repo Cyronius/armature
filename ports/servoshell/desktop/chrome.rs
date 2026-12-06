@@ -214,13 +214,15 @@ pub(crate) struct BrowserData {
     drawer_pinned: bool,
     /// The tiles the user put on the new tab board, as the interface gave them.
     board: Value,
+    /// Whether the browser was started in privacy mode.
+    privacy: bool,
     writer: Option<std::thread::JoinHandle<()>>,
     persist: Option<Sender<Value>>,
 }
 
 impl BrowserData {
-    pub(crate) fn new() -> Self {
-        let path = (!servo::opts::get().temporary_storage)
+    pub(crate) fn new(privacy: bool) -> Self {
+        let path = (!privacy && !servo::opts::get().temporary_storage)
             .then(|| servo::opts::get().config_dir.as_ref())
             .flatten()
             .map(|dir| dir.join("armature-chrome.json"));
@@ -266,12 +268,22 @@ impl BrowserData {
                 }),
             drawer_pinned: saved["drawer"]["pinned"] == true,
             board: saved["board"].clone(),
+            privacy,
             writer,
             persist,
         }
     }
 
-    fn save(&self) {
+    /// Whether shell state must be kept only in memory. Privacy windows do not
+    /// write history, bookmarks, board, drawer or session state to the profile.
+    fn is_private(privacy: bool) -> bool {
+        privacy || servo::opts::get().temporary_storage
+    }
+
+    fn save(&self, privacy: bool) {
+        if Self::is_private(privacy) || self.privacy {
+            return;
+        }
         if let Some(sender) = &self.persist {
             let _ = sender.send(
                 json!({"history":self.history,"bookmarks":self.bookmarks,"session":self.sessions,
@@ -282,6 +294,11 @@ impl BrowserData {
     }
 
     pub(crate) fn snapshot(&mut self, windows: &[Rc<ServoShellWindow>], exiting: bool) {
+        // A privacy window must not replace the saved session with its own
+        // tabs, nor leave them behind when the window closes.
+        if self.privacy || windows.iter().any(|window| window.is_privacy()) {
+            return;
+        }
         let closing_all = windows.iter().all(|window| window.should_close());
         let mut session = Vec::new();
         let mut live = std::collections::HashSet::new();
@@ -328,7 +345,7 @@ impl BrowserData {
         self.openers.retain(|id, _| live.contains(id));
         if self.sessions != session {
             self.sessions = session;
-            self.save();
+            self.save(false);
         }
     }
 
@@ -537,6 +554,7 @@ impl Chrome {
         let mut data = state.browser_data.borrow_mut();
         let mut visits = self.visits.borrow_mut();
         let mut changed = false;
+        let privacy = window.is_privacy();
         let tabs = tabs.as_array().map(Vec::as_slice).unwrap_or_default();
         visits.retain(|id, _| tabs.iter().any(|tab| tab["id"].as_str() == Some(id)));
         for tab in tabs {
@@ -544,6 +562,9 @@ impl Chrome {
             else {
                 continue;
             };
+            if privacy {
+                continue;
+            }
             if tab["loading"] == true {
                 continue;
             }
@@ -558,14 +579,14 @@ impl Chrome {
             }
         }
         if changed {
-            data.save();
+            data.save(privacy);
         }
         let url = window
             .active_webview()
             .and_then(|view| view.url())
             .and_then(|url| web_url(url.as_str()));
         let current = json!({
-            "history":data.history, "bookmarks":data.bookmarks,
+            "privacy":privacy, "history":data.history, "bookmarks":data.bookmarks,
             "origin":url.as_ref().map(|url|url.origin().ascii_serialization()),
             "scheme":url.as_ref().map(Url::scheme),
             "bookmarked":url.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
@@ -585,7 +606,10 @@ impl Chrome {
         }
     }
 
-    pub(crate) fn record_closed(&self, view: &WebView) {
+    pub(crate) fn record_closed(&self, view: &WebView, privacy: bool) {
+        if privacy {
+            return;
+        }
         if let Some(url) = view.url().and_then(|url| web_url(url.as_str())) {
             let mut closed = self.recently_closed.borrow_mut();
             if closed.len() == 20 {
@@ -794,7 +818,7 @@ impl Chrome {
                     data.drawer_width = width.clamp(DRAWER_MIN_WIDTH, 8192.0) as f32;
                 }
                 data.drawer_pinned = request["pinned"] == true;
-                data.save();
+                data.save(window.is_privacy());
             },
             Some("lines") => {
                 self.lines.replace(request["data"].clone());
@@ -804,7 +828,7 @@ impl Chrome {
             Some("board") => {
                 let mut data = state.browser_data.borrow_mut();
                 data.board = request["data"].clone();
-                data.save();
+                data.save(window.is_privacy());
             },
             Some("capture") => self.capture.set(true),
             Some("release") => self.capture.set(false),
@@ -831,6 +855,10 @@ impl Chrome {
                 }
             },
             Some("bookmark") => {
+                // Bookmarks are profile data, so a privacy window cannot add to them.
+                if window.is_privacy() {
+                    return;
+                }
                 if let Some(view) = window.active_webview() &&
                     let Some(url) = view.url().and_then(|url| web_url(url.as_str()))
                 {
@@ -845,8 +873,11 @@ impl Chrome {
                         data.bookmarks
                             .insert(0, json!({"url":url.as_str(),"title":view.page_title()}));
                     }
-                    data.save();
+                    data.save(false);
                 }
+            },
+            Some("newPrivacyWindow") => {
+                window.queue_user_interface_command(UserInterfaceCommand::NewPrivacyWindow)
             },
             Some("reopenTab") => self.reopen_tab(window, state),
             Some("restoreTabs") => {
