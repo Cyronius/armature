@@ -51,6 +51,7 @@ use crate::desktop::dialog::Dialog;
 use crate::desktop::event_loop::{AppEvent, RepaintEventLoopWaker};
 use crate::desktop::gui::Gui;
 use crate::desktop::keyutils::CMD_OR_CONTROL;
+use crate::desktop::passkey_flow::PasskeyFlow;
 use crate::prefs::ServoShellPreferences;
 use crate::running_app_state::{RunningAppState, UserInterfaceCommand};
 use crate::window::{
@@ -1521,6 +1522,11 @@ impl PlatformWindow for HeadedWindow {
                 }
             },
             EmbedderControl::WebAuthn(prompt) => {
+                if let Some(chrome) = self.chrome.borrow().as_ref() {
+                    let flow = PasskeyFlow::for_profile(prompt.request());
+                    chrome.show_dialog(webview_id, PageDialog::Passkey(prompt, Box::new(flow)));
+                    return;
+                }
                 self.add_dialog(webview_id, Dialog::new_passkey_dialog(prompt));
             },
         }

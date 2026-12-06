@@ -6,6 +6,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
+use std::mem;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -15,14 +16,15 @@ use servo::{
     AuthenticationRequest, ColorPicker, ConsoleLogLevel, ContextMenu, ContextMenuItem, Cursor,
     EmbedderControl, EmbedderControlId, JSValue, LoadStatus, NavigationRequest,
     OffscreenRenderingContext, RgbColor, SelectElement, SelectElementOption,
-    SelectElementOptionOrOptgroup, SimpleDialog, WebView, WebViewBuilder, WebViewDelegate,
-    WebViewId,
+    SelectElementOptionOrOptgroup, SimpleDialog, WebAuthnPrompt, WebView, WebViewBuilder,
+    WebViewDelegate, WebViewId,
 };
 use url::Url;
 use winit::event_loop::EventLoopProxy;
 
 use super::event_loop::AppEvent;
 use super::session::{SavedTab, SavedWindow};
+use crate::desktop::passkey_flow::PasskeyFlow;
 use crate::running_app_state::{RunningAppState, UserInterfaceCommand};
 use crate::window::ServoShellWindow;
 
@@ -123,6 +125,8 @@ pub(crate) enum PageDialog {
     Login(AuthenticationRequest),
     /// An `<input type=color>` picker, with the element's rectangle in window coordinates.
     Color(ColorPicker, euclid::default::Box2D<f32>),
+    /// Creating or using a passkey, or setting up the passkey vault.
+    Passkey(WebAuthnPrompt, Box<PasskeyFlow>),
 }
 
 impl PageDialog {
@@ -133,12 +137,13 @@ impl PageDialog {
             Self::Select(select, _) => Some(select.id()),
             Self::Login(_) => None,
             Self::Color(picker, _) => Some(picker.id()),
+            Self::Passkey(prompt, _) => Some(prompt.id()),
         }
     }
 
     /// A modal dialog holds back input to its page. A popup closes when the page is pressed.
     fn is_modal(&self) -> bool {
-        matches!(self, Self::Simple(_) | Self::Login(_))
+        matches!(self, Self::Simple(_) | Self::Login(_) | Self::Passkey(..))
     }
 
     /// What the interface needs to draw the dialog. Message text comes from the page.
@@ -219,15 +224,26 @@ impl PageDialog {
                     "color": color,
                 })
             },
+            Self::Passkey(prompt, flow) => flow.describe(prompt.request()),
         }
     }
 
-    fn respond(self, response: &Value) {
+    /// Answer the page. A passkey prompt can take several answers, so it may come back.
+    fn respond(self, response: &Value) -> Option<Self> {
         match self {
+            Self::Passkey(prompt, mut flow) => {
+                return match flow.answer(prompt.request(), response) {
+                    Some(result) => {
+                        prompt.respond(result);
+                        None
+                    },
+                    None => Some(Self::Passkey(prompt, flow)),
+                };
+            },
             Self::Simple(mut dialog) => {
                 if response["accept"] != true {
                     dialog.dismiss();
-                    return;
+                    return None;
                 }
                 if let SimpleDialog::Prompt(prompt) = &mut dialog &&
                     let Some(value) = response["value"].as_str()
@@ -297,6 +313,22 @@ impl PageDialog {
                 }
                 picker.submit();
             },
+        }
+        None
+    }
+
+    /// Let a passkey prompt take in its vault result and check its time limit. Returns the
+    /// dialog if it is still open.
+    fn poll(self) -> Option<Self> {
+        match self {
+            Self::Passkey(prompt, mut flow) => match flow.poll() {
+                Some(result) => {
+                    prompt.respond(result);
+                    None
+                },
+                None => Some(Self::Passkey(prompt, flow)),
+            },
+            other => Some(other),
         }
     }
 }
@@ -739,9 +771,13 @@ impl Chrome {
         };
         let mut dialogs = self.dialogs.borrow_mut();
         if let Some(index) = dialogs.iter().position(|(number, ..)| *number == id) {
-            let (_, _, dialog) = dialogs.remove(index);
+            let (number, view, dialog) = dialogs.remove(index);
             drop(dialogs);
-            dialog.respond(response);
+            if let Some(dialog) = dialog.respond(response) {
+                self.dialogs
+                    .borrow_mut()
+                    .insert(index, (number, view, dialog));
+            }
         }
     }
 
@@ -761,6 +797,12 @@ impl Chrome {
         self.dialogs.borrow_mut().retain(|(_, view, dialog)| {
             window.webview_by_id(*view).is_some() && (dialog.is_modal() || Some(*view) == active)
         });
+        let open = mem::take(&mut *self.dialogs.borrow_mut());
+        let open: Vec<_> = open
+            .into_iter()
+            .filter_map(|(number, view, dialog)| Some((number, view, dialog.poll()?)))
+            .collect();
+        self.dialogs.borrow_mut().splice(0..0, open);
         let dialogs = self.dialogs.borrow();
         let tabs: Vec<_> = window.webviews().into_iter().map(|(id, view)| {
             let dialog = dialogs.iter().find(|(_, view, _)| *view == id).map(|(number, _, dialog)| {

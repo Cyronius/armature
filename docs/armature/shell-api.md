@@ -49,7 +49,24 @@ For `color` (an `<input type=color>` picker) it is `{id, kind, x, y, top, width,
 For `login` (HTTP authentication) it is `{id, kind, origin, proxy, secure}`: the origin asking, whether it is a
 proxy, and whether the connection is encrypted. Answer with `username` and `password`; Cancel fails the request.
 
-An alert, confirm, prompt or login belongs to its tab. The shell holds pointer input to that tab's page until the dialog is answered, and
+For `passkey` (creating or using a passkey, or setting up the passkey vault) it is `{id, kind, stage, origin, rpId,
+userName, accounts, strength, minStrength, message}`. Unlike the others it changes while it is open, so redraw it on
+every `updateChrome`. `stage` is one of:
+
+- `unavailable`: the profile cannot keep passkeys (`message` may say why). Offer Cancel.
+- `setup` / `unlock`: ask for the vault passphrase (twice for setup). While typing in setup, send
+  `{action: "strength", passphrase}`; `strength` (0–4) comes back, and setup needs at least `minStrength`. Then send
+  `{action: "unlock", passphrase, confirmation}`.
+- `working`: the vault is opening.
+- `ready`: setup finished from settings. Send `{action: "done"}`.
+- `create`: ask to save a passkey for `userName`. Send `{action: "create"}`.
+- `choose`: pick one of `accounts` (`{index, name}`). Send `{action: "sign", account: index}`.
+- `none`: no passkey matches this site.
+
+Any other action, such as `{action: "cancel"}`, refuses the request. The site's time limit also ends the prompt.
+Passphrases reach the shell as ordinary strings.
+
+An alert, confirm, prompt, login or passkey prompt belongs to its tab. The shell holds pointer input to that tab's page until the dialog is answered, and
 keeps the interface focused while that tab is active. Other tabs and shell shortcuts keep working. Answer with
 `dialogResponse`. If the tab closes first, the page gets its default answer.
 
@@ -72,5 +89,5 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `download` | `{url}` | Download to the user's downloads folder. |
 | `savePage` | — | Save the active page as HTML. |
 | `find` | `{text, backward}` | Find in the active page. |
-| `dialogResponse` | `{id, accept, value, index, selected}` | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login, `color` a colour picker. |
+| `dialogResponse` | `{id, accept, value, index, selected}`, or `{id, action, ...}` for a passkey prompt | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login, `color` a colour picker. |
 | `queryDOM`, `mutateDOM`, `evaluateScript` | `{id, target, ...}` | Scripting access to a tab, answered through `finishChromeRequest`. |

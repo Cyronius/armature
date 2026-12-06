@@ -168,6 +168,20 @@
   #dialog-login label { color: var(--dim); }
   #dialog-login input { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); outline: none; caret-color: var(--accent); }
   #dialog-warning { font-size: 12px; color: #f0b95a; }
+  #dialog-passkey { display: flex; flex-direction: column; gap: 8px; }
+  #dialog-passkey input[type=password] { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); outline: none; caret-color: var(--accent); }
+  #dialog-passkey input[type=password]:focus { border-color: var(--accent); }
+  #pk-meter { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); }
+  #pk-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--active); overflow: hidden; }
+  #pk-fill { height: 100%; width: 0; }
+  #pk-accounts { display: flex; flex-direction: column; gap: 2px; }
+  #pk-accounts label { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; }
+  #pk-accounts label:hover { background: var(--hover); }
+  #pk-accounts input { accent-color: var(--accent); }
+  #pk-note { color: var(--dim); }
+  #dialog-passkey > label { margin-bottom: -4px; font-size: 12px; color: var(--dim); }
+  #pk-message { color: #f0b95a; }
+  #dialog-ok:disabled { opacity: .5; cursor: default; }
   #dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
   #dialog-buttons button { height: 28px; padding: 0 14px; border-radius: 6px; background: var(--active); }
   #dialog-buttons button:hover { background: var(--hover); }
@@ -243,6 +257,16 @@
       <input id="dialog-user" autocomplete="off" spellcheck="false">
       <label for="dialog-password">Password</label>
       <input id="dialog-password" type="password" autocomplete="off">
+    </div>
+    <div id="dialog-passkey" hidden>
+      <div id="pk-note"></div>
+      <label id="pk-pass-label" for="pk-pass">Passphrase</label>
+      <input id="pk-pass" type="password" autocomplete="off">
+      <label id="pk-confirm-label" for="pk-confirm">Confirm passphrase</label>
+      <input id="pk-confirm" type="password" autocomplete="off">
+      <div id="pk-meter"><div id="pk-bar"><div id="pk-fill"></div></div><span id="pk-strength">Passphrase strength</span></div>
+      <div id="pk-accounts" role="radiogroup" aria-label="Accounts"></div>
+      <div id="pk-message" role="status"></div>
     </div>
     <div id="dialog-warning" hidden>The connection is not secure, so the password can be read on the way.</div>
     <div id="dialog-buttons">
@@ -1269,6 +1293,7 @@
   }
   function answerDialog(accept, index = null) {
     if (!shownDialog) return;
+    if (shownDialog.kind === "passkey") { answerPasskey(accept); return; }
     const value = shownDialog.kind === "prompt" ? byId("dialog-value").value : null;
     const selected = shownDialog.kind === "select" ? chosen : null;
     const color = shownDialog.kind === "color" ? {color: hexOf(hsv)} : {};
@@ -1323,6 +1348,85 @@
       for (const item of menuItems) item.classList.toggle("chosen", chosen.includes(Number(item.dataset.id)));
     }
   }
+  // ---- passkeys
+  const STRENGTH = [["Weak", "#d64b4b"], ["Weak", "#d64b4b"], ["Fair", "#dc722a"], ["Strong", "#d3a924"], ["Very strong", "#36975a"]];
+  function sendPasskey(action, extra = {}) {
+    send("dialogResponse", {id: shownDialog.id, action, ...extra});
+  }
+  function answerPasskey(accept) {
+    const dialog = shownDialog;
+    if (!accept) { sendPasskey("cancel"); return; }
+    if (byId("dialog-ok").disabled || byId("dialog-ok").hidden) return;
+    if (dialog.stage === "setup" || dialog.stage === "unlock") {
+      sendPasskey("unlock", {passphrase: byId("pk-pass").value, confirmation: byId("pk-confirm").value});
+      byId("pk-pass").value = byId("pk-confirm").value = "";
+    } else if (dialog.stage === "ready") sendPasskey("done");
+    else if (dialog.stage === "create") sendPasskey("create");
+    else if (dialog.stage === "choose") {
+      const picked = byId("pk-accounts").querySelector("input:checked");
+      if (picked) sendPasskey("sign", {account: Number(picked.value)});
+    }
+  }
+  byId("pk-pass").oninput = () => {
+    if (shownDialog?.stage === "setup") sendPasskey("strength", {passphrase: byId("pk-pass").value});
+  };
+  function drawPasskey(dialog, fresh) {
+    const stage = dialog.stage;
+    const typing = stage === "setup" || stage === "unlock";
+    byId("dialog-origin").textContent = dialog.origin || "Armature";
+    byId("dialog-message").textContent = stage === "setup" || (stage === "ready" && !dialog.origin) ? "Set up passkeys" :
+      dialog.rpId ? "Passkey for " + dialog.rpId : "Passkeys";
+    byId("pk-note").textContent = {
+      unavailable: dialog.message ? "" : "Passkeys need a browser profile that is kept between runs.",
+      working: "Opening the passkey vault…",
+      ready: "Passkeys are set up for this profile.",
+      setup: "Choose a passphrase for the passkey vault. Fair or better is accepted; strong or very strong is recommended.",
+      unlock: "Enter your passkey vault passphrase.",
+      create: "Save a passkey for " + (dialog.userName || "this account") + "?",
+      choose: "Choose an account.",
+      none: "This profile has no passkey for this site.",
+    }[stage] || "";
+    byId("pk-pass").hidden = byId("pk-pass-label").hidden = !typing;
+    byId("pk-confirm").hidden = byId("pk-confirm-label").hidden = stage !== "setup";
+    byId("pk-meter").hidden = stage !== "setup";
+    const strength = dialog.strength;
+    const [label, colour] = strength === null ? ["Passphrase strength", "transparent"] : STRENGTH[strength];
+    byId("pk-fill").style.width = strength === null ? "0" : Math.max(1, strength) * 25 + "%";
+    byId("pk-fill").style.background = colour;
+    byId("pk-strength").textContent = label;
+    const accounts = byId("pk-accounts");
+    const drawn = accounts.dataset.drawn;
+    const wanted = JSON.stringify(dialog.accounts);
+    if (drawn !== wanted) {
+      accounts.replaceChildren();
+      for (const account of dialog.accounts) {
+        const label = make("label");
+        const radio = make("input");
+        radio.type = "radio";
+        radio.name = "pk-account";
+        radio.value = account.index;
+        radio.onchange = () => drawPasskey(shownDialog, false);
+        label.append(radio, document.createTextNode(account.name));
+        accounts.append(label);
+      }
+      accounts.dataset.drawn = wanted;
+      if (dialog.accounts.length === 1) accounts.querySelector("input").checked = true;
+    }
+    accounts.hidden = stage !== "choose";
+    byId("pk-message").textContent = dialog.message || "";
+    byId("pk-message").hidden = !dialog.message;
+    const ok = byId("dialog-ok");
+    ok.textContent = {setup: "Set up", unlock: "Unlock", ready: "Done", create: "Create passkey", choose: "Sign in"}[stage] || "OK";
+    ok.hidden = !["setup", "unlock", "ready", "create", "choose"].includes(stage);
+    ok.disabled = (stage === "setup" && !(strength !== null && strength >= dialog.minStrength)) ||
+      (stage === "choose" && !accounts.querySelector("input:checked"));
+    byId("dialog-cancel").hidden = stage === "ready";
+    if (fresh || (typing && !byId("dialog-passkey").contains(document.activeElement))) {
+      if (typing) byId("pk-pass").focus(); else if (!ok.hidden) ok.focus(); else byId("dialog-cancel").focus();
+    }
+    report();
+  }
+
   // ---- colour picker
   let hsv = [0, 0, 0];
   const PRESETS = ["#000000", "#434343", "#666666", "#999999", "#b7b7b7", "#cccccc", "#d9d9d9", "#efefef", "#f3f3f3", "#ffffff",
@@ -1451,6 +1555,13 @@
     const tab = active();
     const dialog = tab?.dialog || null;
     if (dialog) {
+      // A passkey prompt changes as it goes (strength, vault opening, accounts), so redraw it.
+      if (dialog.kind === "passkey" && shownDialog?.id === dialog.id) {
+        const stageChanged = shownDialog.stage !== dialog.stage;
+        shownDialog = dialog;
+        drawPasskey(dialog, stageChanged);
+        return;
+      }
       if (shownDialog?.id !== dialog.id) {
         shownDialog = dialog;
         byId("dialog").classList.toggle("menu", popup());
@@ -1482,6 +1593,9 @@
         field.hidden = dialog.kind !== "prompt";
         field.value = dialog.value ?? "";
         byId("dialog-login").hidden = !login;
+        byId("dialog-passkey").hidden = dialog.kind !== "passkey";
+        byId("dialog-ok").disabled = false;
+        byId("dialog-ok").hidden = false;
         byId("dialog-warning").hidden = !login || dialog.secure;
         byId("dialog-user").value = "";
         byId("dialog-password").value = "";
@@ -1490,7 +1604,8 @@
         surface = "";
         show("dialog");
         send("focusChrome");
-        if (dialog.kind === "prompt") { field.focus(); field.select(); }
+        if (dialog.kind === "passkey") drawPasskey(dialog, true);
+        else if (dialog.kind === "prompt") { field.focus(); field.select(); }
         else if (login) byId("dialog-user").focus();
         else byId("dialog-ok").focus();
       }

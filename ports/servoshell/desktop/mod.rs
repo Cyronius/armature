@@ -18,6 +18,7 @@ pub(crate) mod headed_window;
 mod headless_window;
 mod keyutils;
 mod passkey_dialog;
+mod passkey_flow;
 mod passkeys;
 mod protocols;
 #[cfg(target_os = "linux")]

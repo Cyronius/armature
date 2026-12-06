@@ -303,8 +303,8 @@ impl UnlockedPasskeys {
             .iter()
             .enumerate()
             .filter(|(_, key)| {
-                key.rp_id == rp_id
-                    && if allow_credentials.is_empty() {
+                key.rp_id == rp_id &&
+                    if allow_credentials.is_empty() {
                         key.discoverable
                     } else {
                         allow_credentials.iter().any(|id| key.id.as_slice() == id)
