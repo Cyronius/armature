@@ -773,7 +773,8 @@ impl SimpleDialog {
 }
 
 impl SimpleDialog {
-    fn id(&self) -> EmbedderControlId {
+    /// Return the [`EmbedderControlId`] associated with this dialog.
+    pub fn id(&self) -> EmbedderControlId {
         match self {
             SimpleDialog::Alert(alert_dialog) => alert_dialog.id,
             SimpleDialog::Confirm(confirm_dialog) => confirm_dialog.id,
