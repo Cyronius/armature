@@ -9362,6 +9362,7 @@ dependencies = [
  "gstreamer-sys",
  "gstreamer-video",
  "gstreamer-webrtc",
+ "libloading 0.9.0",
  "log",
  "servo-base",
  "servo-media",

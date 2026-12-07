@@ -98,6 +98,7 @@ use crate::dom::bindings::frozenarray::CachedFrozenArray;
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
 use crate::dom::bindings::root::{Dom, DomRoot, MutNullableDom};
+use crate::dom::media::mediasource::MediaSource;
 use crate::dom::bindings::settings_stack::{entry_global, incumbent_global};
 use crate::dom::bindings::str::DOMString;
 use crate::dom::bindings::structuredclone;
@@ -183,6 +184,7 @@ pub(crate) struct GlobalScope {
 
     /// The blobs managed by this global, if any.
     blob_state: DomRefCell<HashMapTracedValues<BlobId, BlobInfo, FxBuildHasher>>,
+    media_source_urls: DomRefCell<HashMapTracedValues<String, Dom<MediaSource>, FxBuildHasher>>,
 
     /// <https://w3c.github.io/ServiceWorker/#environment-settings-object-service-worker-registration-object-map>
     registration_map: DomRefCell<
@@ -411,6 +413,7 @@ impl GlobalScope {
             broadcast_channel_state: DomRefCell::new(BroadcastChannelState::UnManaged),
             constellation_interest_counts: Default::default(),
             blob_state: Default::default(),
+            media_source_urls: Default::default(),
             eventtarget: EventTarget::new_inherited(),
             registration_map: DomRefCell::new(HashMapTracedValues::new_fx()),
             indexeddb: Default::default(),
@@ -1484,6 +1487,23 @@ impl GlobalScope {
 
         // Note: the new BlobImpl is a clone, but with it's own BlobId.
         BlobImpl::new_from_bytes(bytes, type_string)
+    }
+
+    pub(crate) fn register_media_source_url(&self, url: String, source: &MediaSource) {
+        self.media_source_urls.borrow_mut().insert(url, Dom::from_ref(source));
+    }
+
+    pub(crate) fn media_source_for_url(&self, url: &ServoUrl) -> Option<DomRoot<MediaSource>> {
+        if url.scheme() != "blob" {
+            return None;
+        }
+        let mut url = url.clone();
+        url.as_mut_url().set_fragment(None);
+        self.media_source_urls.borrow().get(url.as_str()).map(|source| DomRoot::from_ref(&**source))
+    }
+
+    pub(crate) fn revoke_media_source_url(&self, url: &ServoUrl) -> bool {
+        self.media_source_urls.borrow_mut().remove(url.as_str()).is_some()
     }
 
     fn track_blob_info(&self, blob_info: BlobInfo, blob_id: BlobId) {

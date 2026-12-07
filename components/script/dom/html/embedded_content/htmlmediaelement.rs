@@ -57,7 +57,6 @@ use crate::dom::bindings::codegen::Bindings::TextTrackBinding::{
     TextTrackKind, TextTrackMethods, TextTrackMode,
 };
 use crate::dom::bindings::codegen::Bindings::TextTrackCueBinding::TextTrackCueMethods;
-use crate::dom::bindings::codegen::Bindings::URLBinding::URLMethods;
 use crate::dom::bindings::codegen::Bindings::WindowBinding::Window_Binding::WindowMethods;
 use crate::dom::bindings::codegen::UnionTypes::{
     MediaStreamOrBlob, VideoTrackOrAudioTrackOrTextTrack,
@@ -90,6 +89,7 @@ use crate::dom::htmlbuttonelement::{CommandState, HTMLButtonElement};
 use crate::dom::mediaerror::MediaError;
 use crate::dom::mediafragmentparser::MediaFragmentParser;
 use crate::dom::medialist::MediaList;
+use crate::dom::media::mediasource::MediaSource;
 use crate::dom::mediastream::MediaStream;
 use crate::dom::node::virtualmethods::VirtualMethods;
 use crate::dom::node::{Node, NodeDamage, NodeTraits, UnbindContext};
@@ -191,6 +191,7 @@ pub(crate) struct HTMLMediaElement {
     ready_state: Cell<ReadyState>,
     /// <https://html.spec.whatwg.org/multipage/#dom-media-srcobject>
     src_object: DomRefCell<Option<SrcObject>>,
+    media_source: MutNullableDom<MediaSource>,
     /// <https://html.spec.whatwg.org/multipage/#dom-media-currentsrc>
     #[no_trace]
     current_src: AtomicRefCell<String>,
@@ -427,6 +428,7 @@ impl HTMLMediaElement {
             network_state: Cell::new(NetworkState::Empty),
             ready_state: Cell::new(ReadyState::HaveNothing),
             src_object: Default::default(),
+            media_source: Default::default(),
             current_src: Default::default(),
             generation_id: Cell::new(0),
             controls_list: Default::default(),
@@ -1723,6 +1725,18 @@ impl HTMLMediaElement {
 
     /// <https://html.spec.whatwg.org/multipage/#concept-media-load-resource>
     fn resource_fetch_algorithm(&self, cx: &JSContext, resource: Resource) {
+        let resource = match resource {
+            Resource::Url(ref url) => match self.owner_global().media_source_for_url(url) {
+                Some(source) if source.is_closed() => Resource::MediaSource(source),
+                Some(_) => {
+                    self.resource_selection_algorithm_failure_steps(cx);
+                    return;
+                },
+                None => resource,
+            },
+            Resource::Object | Resource::MediaSource(_) => resource,
+        };
+
         if let Err(e) = self.create_media_player(&resource) {
             error!("Create media player error {:?}", e);
             self.resource_selection_algorithm_failure_steps(cx);
@@ -1738,6 +1752,10 @@ impl HTMLMediaElement {
 
         // Step 5. Run the appropriate steps from the following list:
         match resource {
+            Resource::MediaSource(source) => {
+                self.media_source.set(Some(&*source));
+                source.open();
+            },
             Resource::Url(url) => {
                 // Step 5.remote.1. Optionally, run the following substeps. This is the expected
                 // behavior if the user agent intends to not attempt to fetch the resource until the
@@ -1789,7 +1807,7 @@ impl HTMLMediaElement {
                 if let Some(ref src_object) = *self.src_object.borrow() {
                     match src_object {
                         SrcObject::Blob(blob) => {
-                            let blob_url = URL::CreateObjectURL(&self.global(), blob);
+                            let blob_url = URL::create_blob_url(&self.global(), blob);
                             *self.blob_url.borrow_mut() =
                                 Some(ServoUrl::parse(&blob_url.str()).expect("infallible"));
                             self.fetch_request(cx, None, None);
@@ -1968,9 +1986,6 @@ impl HTMLMediaElement {
             if let Some(ref mut current_fetch_context) = *self.current_fetch_context.borrow_mut() {
                 current_fetch_context.cancel(CancelReason::Abort);
             }
-
-            // TODO Step 7.3. If the media element's assigned media provider object is a MediaSource
-            // object, then detach it.
 
             // Step 7.4. Forget the media element's media-resource-specific tracks.
             self.AudioTracks(cx).clear();
@@ -2445,12 +2460,19 @@ impl HTMLMediaElement {
                 self.media_type_id(),
                 HTMLMediaElementTypeId::HTMLVideoElement
             );
-            let should_enable_download_buffering =
-                (is_video || self.Loop()) && self.Preload() == "auto";
-            if let Err(error) =
-                player_guard.set_download_buffering_enabled(should_enable_download_buffering)
-            {
-                warn!("Could not set download buffering: {error:?}");
+            if let Resource::MediaSource(source) = resource {
+                if let Err(error) = player_guard.set_media_source(source.backend()) {
+                    warn!("Could not attach media source: {error:?}");
+                    return Err(());
+                }
+            } else {
+                let should_enable_download_buffering =
+                    (is_video || self.Loop()) && self.Preload() == "auto";
+                if let Err(error) =
+                    player_guard.set_download_buffering_enabled(should_enable_download_buffering)
+                {
+                    warn!("Could not set download buffering: {error:?}");
+                }
             }
 
             if let Err(error) = player_guard.set_mute(self.is_muted()) {
@@ -2487,6 +2509,9 @@ impl HTMLMediaElement {
             if let Some(renderer) = self.audio_renderer.borrow().as_ref() {
                 renderer.lock().unwrap().reset();
             }
+        }
+        if let Some(source) = self.media_source.take() {
+            source.close();
         }
         if self.player.borrow().is_none() {
             return;
@@ -3103,6 +3128,9 @@ impl HTMLMediaElement {
     }
 
     fn seekable(&self) -> TimeRangesContainer {
+        if let Some(source) = self.media_source.get() {
+            return source.seekable();
+        }
         let mut seekable = TimeRangesContainer::default();
         if let Some(ref player) = *self.player.borrow() {
             let ranges = player.lock().unwrap().seekable();
@@ -3811,6 +3839,9 @@ impl HTMLMediaElementMethods<crate::DomTypeHolder> for HTMLMediaElement {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-media-buffered>
     fn Buffered(&self, cx: &mut JSContext) -> DomRoot<TimeRanges> {
+        if let Some(source) = self.media_source.get() {
+            return TimeRanges::new(cx, self.global().as_window(), source.buffered());
+        }
         let mut buffered = TimeRangesContainer::default();
         if let Some(ref player) = *self.player.borrow() {
             let ranges = player.lock().unwrap().buffered();
@@ -4171,6 +4202,7 @@ impl AudioRenderer for OriginCheckedAudioRenderer {
 }
 
 enum Resource {
+    MediaSource(DomRoot<MediaSource>),
     Object,
     Url(ServoUrl),
 }
