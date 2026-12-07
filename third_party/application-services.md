@@ -61,3 +61,11 @@ Each entry has this form (the check reads the `### AA-NNN` headings and the `Fil
 - Why: What the change enables or fixes.
 - Upstream: Whether the change could go upstream, or why it is Armature-only.
 ```
+
+### AA-001: Use Servo's SQLite (rusqlite 0.38)
+- Files: `components/autofill/Cargo.toml`, `components/logins/Cargo.toml`, `components/places/Cargo.toml`, `components/support/guid/Cargo.toml`, `components/support/interrupt/Cargo.toml`, `components/support/rc_crypto/nss/nss_sys/Cargo.toml`, `components/support/sql/Cargo.toml`, `components/support/types/Cargo.toml`, `components/tabs/Cargo.toml`, `components/viaduct/Cargo.toml`
+- Why: Upstream pins `rusqlite` 0.37 (`libsqlite3-sys` 0.35); Servo uses 0.38 (0.36). Both `-sys` crates link
+  `sqlite3`, so only one can be in the build. 0.38 made reading `usize` and `u64` columns opt-in, so
+  `sql-support` (which every store uses) also turns on rusqlite's `fallible_uint` feature. No code changes: the
+  unit tests of sql-support, logins, places, autofill, sync15, sync_manager and fxa-client pass on it.
+- Upstream: Would go upstream with their next rusqlite bump.

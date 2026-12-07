@@ -9,7 +9,8 @@ license = "MPL-2.0"
 crate-type = ["lib"]
 
 [dependencies]
-libsqlite3-sys = { version = "0.35.0", features = ["bundled"] }
+# Armature (AA-001): Servo's SQLite version; two libsqlite3-sys versions cannot be linked together.
+libsqlite3-sys = { version = "0.36.0", features = ["bundled"] }
 
 [build-dependencies]
 nss_build_common = { path = "../nss_build_common" }
