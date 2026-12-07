@@ -10,6 +10,8 @@ mod device_monitor;
 pub mod media_capture;
 pub mod media_stream;
 mod media_stream_source;
+#[cfg(target_os = "linux")]
+mod mse;
 pub mod player;
 mod registry_scanner;
 mod render;
@@ -302,6 +304,22 @@ impl Backend for GStreamerBackend {
             }
         }
         SupportsMediaType::No
+    }
+
+    #[cfg(target_os = "linux")]
+    fn supports_media_source(&self) -> bool {
+        mse::GstMediaSource::available()
+    }
+
+    #[cfg(target_os = "linux")]
+    fn supports_media_source_type(&self, media_type: &str) -> bool {
+        self.can_play_type(media_type) != SupportsMediaType::No
+            && mse::GstMediaSource::is_type_supported(media_type)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn create_media_source(&self) -> Option<Box<dyn servo_media::player::mse::MediaSource>> {
+        mse::GstMediaSource::new().map(|source| Box::new(source) as _)
     }
 
     fn set_capture_mocking(&self, mock: bool) {

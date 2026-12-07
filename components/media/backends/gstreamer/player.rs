@@ -454,6 +454,8 @@ pub struct GStreamerPlayer {
     /// Whether to enable download buffering. This is only enabled heuristically for some media,
     /// because it causes issues in certain situations. See <https://github.com/servo/servo/issues/23241>.
     download_buffering_enabled: AtomicBool,
+    #[cfg(target_os = "linux")]
+    media_source: RefCell<Option<crate::mse::GstMediaSource>>,
 }
 
 impl GStreamerPlayer {
@@ -486,6 +488,8 @@ impl GStreamerPlayer {
             stream_type,
             render: Arc::new(Mutex::new(GStreamerRender::new(gl_context))),
             download_buffering_enabled: AtomicBool::new(false),
+            #[cfg(target_os = "linux")]
+            media_source: RefCell::new(None),
         }
     }
 
@@ -612,7 +616,14 @@ impl GStreamerPlayer {
         // fixed, make sure that state dependent code happens before this line.
         // The estimated version for the fix is 1.14.5 / 1.15.1.
         // https://github.com/servo/servo/issues/22010#issuecomment-432599657
+        #[cfg(target_os = "linux")]
+        let media_source = self.media_source.borrow().clone();
+        #[cfg(target_os = "linux")]
+        let uses_mse = media_source.is_some();
+        #[cfg(not(target_os = "linux"))]
+        let uses_mse = false;
         let uri = match self.stream_type {
+            StreamType::Seekable if uses_mse => "mse://".to_value(),
             StreamType::Stream => {
                 register_servo_media_stream_src().map_err(|error| {
                     PlayerError::Backend(format!(
@@ -835,6 +846,18 @@ impl GStreamerPlayer {
             pipeline.connect("source-setup", false, move |args| {
                 let source = args[1].get::<gstreamer::Element>().unwrap();
 
+                #[cfg(target_os = "linux")]
+                if let Some(media_source) = &media_source {
+                    let result = media_source
+                        .attach(&source)
+                        .then_some(())
+                        .ok_or(PlayerError::SetStreamFailed);
+                    is_ready_clone.call_once(|| {
+                        let _ = notify!(sender, result);
+                    });
+                    return None;
+                }
+
                 let mut inner = inner_clone.lock().unwrap();
                 let source = match inner.stream_type {
                     StreamType::Seekable => {
@@ -1004,6 +1027,22 @@ impl Player for GStreamerPlayer {
     inner_player_proxy!(set_stream, stream, &MediaStreamId, only_stream, bool);
     inner_player_proxy!(set_audio_track, stream_index, i32, enabled, bool);
     inner_player_proxy!(set_video_track, stream_index, i32, enabled, bool);
+
+    #[cfg(target_os = "linux")]
+    fn set_media_source(
+        &self,
+        source: &dyn servo_media::player::mse::MediaSource,
+    ) -> Result<(), PlayerError> {
+        if self.inner.borrow().is_some() {
+            return Err(PlayerError::SetStreamFailed);
+        }
+        let source = source
+            .as_any()
+            .downcast_ref::<crate::mse::GstMediaSource>()
+            .ok_or(PlayerError::SetStreamFailed)?;
+        *self.media_source.borrow_mut() = Some(source.clone());
+        self.setup()
+    }
 
     fn set_download_buffering_enabled(&self, enable: bool) -> Result<(), PlayerError> {
         // We can't use the default implementation because we need to set the
