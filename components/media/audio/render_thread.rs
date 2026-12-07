@@ -11,6 +11,7 @@ use servo_media_streams::{MediaSocket, MediaStreamId};
 
 use crate::analyser_node::AnalyserNode;
 use crate::audio_node::{AudioNodeEngine, AudioNodeInit, AudioNodeMessage, BlockInfo, ChannelInfo};
+use crate::audio_worklet_node::AudioWorkletNode;
 use crate::biquad_filter_node::BiquadFilterNode;
 use crate::block::{Chunk, FRAMES_PER_BLOCK, Tick};
 use crate::buffer_source_node::AudioBufferSourceNode;
@@ -239,6 +240,9 @@ impl AudioRenderThread {
         let mut needs_listener = false;
         let mut is_dest = false;
         let node: Box<dyn AudioNodeEngine> = match node_type {
+            AudioNodeInit::AudioWorkletNode(options) => {
+                Box::new(AudioWorkletNode::new(ch, options))
+            },
             AudioNodeInit::AnalyserNode(sender) => Box::new(AnalyserNode::new(sender, ch)),
             AudioNodeInit::AudioBufferSourceNode(options) => {
                 Box::new(AudioBufferSourceNode::new(options, ch))
@@ -284,7 +288,9 @@ impl AudioRenderThread {
             },
             AudioNodeInit::ChannelSplitterNode => Box::new(ChannelSplitterNode::new(ch)),
             AudioNodeInit::WaveShaperNode(options) => Box::new(WaveShaperNode::new(options, ch)),
-            AudioNodeInit::MediaElementSourceNode => Box::new(MediaElementSourceNode::new(ch)),
+            AudioNodeInit::MediaElementSourceNode => {
+                Box::new(MediaElementSourceNode::new(ch, self.sample_rate))
+            },
             AudioNodeInit::IIRFilterNode(options) => Box::new(IIRFilterNode::new(options, ch)),
             _ => unimplemented!(),
         };

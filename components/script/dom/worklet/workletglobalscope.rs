@@ -5,8 +5,8 @@
 #![cfg_attr(crown, allow(crown::jscontext_first_arg))]
 
 use std::rc::Rc;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use crossbeam_channel::Sender;
 #[cfg(feature = "devtools")]
@@ -21,12 +21,13 @@ use script_bindings::cell::DomRefCell;
 use script_traits::Painter;
 use servo_base::generic_channel::GenericCallback;
 use servo_base::id::PipelineId;
-use servo_constellation_traits::ScriptToConstellationSender;
+use servo_constellation_traits::{ScriptToConstellationSender, StructuredSerializedData};
 use servo_url::{ImmutableOrigin, MutableOrigin, ServoUrl};
 use storage_traits::StorageThreads;
 use stylo_atoms::Atom;
 
 use crate::dom::Window;
+use crate::dom::audio::audioworkletglobalscope::AudioWorkletGlobalScope;
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::trace::{CustomTraceable, HashMapTracedValues};
@@ -102,6 +103,18 @@ impl WorkletGlobalScope {
                 cx,
                 closing,
             )),
+            WorkletGlobalScopeType::Audio { sample_rate } => {
+                DomRoot::upcast(AudioWorkletGlobalScope::new(
+                    cx,
+                    pipeline_id,
+                    base_url,
+                    inherited_secure_context,
+                    executor,
+                    init,
+                    closing,
+                    sample_rate,
+                ))
+            },
             WorkletGlobalScopeType::Paint => DomRoot::upcast(PaintWorkletGlobalScope::new(
                 cx,
                 pipeline_id,
@@ -222,6 +235,7 @@ impl From<&Window> for WorkletGlobalScopeInit {
         let global_scope = window.as_global_scope();
 
         WorkletGlobalScopeInit {
+            audio_message_port: None,
             to_script_thread_sender: window.main_thread_script_chan().clone(),
             resource_threads: global_scope.resource_threads().clone(),
             storage_threads: global_scope.storage_threads().clone(),
@@ -241,6 +255,7 @@ impl From<&Window> for WorkletGlobalScopeInit {
 /// Resources required by workletglobalscopes
 #[derive(Clone)]
 pub(crate) struct WorkletGlobalScopeInit {
+    pub(crate) audio_message_port: Option<Arc<Mutex<Option<StructuredSerializedData>>>>,
     /// Channel to the main script thread
     pub(crate) to_script_thread_sender: Sender<MainThreadScriptMsg>,
     /// Channel to a resource thread
@@ -272,4 +287,6 @@ pub(crate) enum WorkletGlobalScopeType {
     Test,
     /// A paint worklet
     Paint,
+    /// A Web Audio processing worklet tied to one audio context.
+    Audio { sample_rate: f32 },
 }

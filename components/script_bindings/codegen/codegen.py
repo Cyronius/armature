@@ -9713,10 +9713,11 @@ class GlobalGenRoots():
             (camel_to_upper_snake(d.name), 2 ** idx)
             for (idx, d) in enumerate(global_descriptors)
         )
+        storage_width = next(width for width in (8, 16, 32, 64, 128) if len(flags) - 1 <= width)
         global_flags = CGWrapper(CGIndenter(CGList([
             CGGeneric(f"const {args[0]} = {args[1]};")
             for args in flags
-        ], "\n")), pre="#[derive(Clone, Copy)]\npub struct Globals: u8 {\n", post="\n}")
+        ], "\n")), pre=f"#[derive(Clone, Copy)]\npub struct Globals: u{storage_width} {{\n", post="\n}")
         globals_ = CGWrapper(CGIndenter(global_flags), pre="bitflags::bitflags! {\n", post="\n}")
 
         return CGList([

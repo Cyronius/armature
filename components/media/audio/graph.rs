@@ -124,6 +124,7 @@ pub struct AudioGraph {
     dest_id: NodeId,
     dests: Vec<NodeId>,
     script_processors: Vec<NodeId>,
+    worklet_nodes: Vec<NodeId>,
     listener_id: NodeId,
 }
 
@@ -196,16 +197,19 @@ impl AudioGraph {
             dest_id,
             dests: vec![dest_id],
             script_processors: Vec::new(),
+            worklet_nodes: Vec::new(),
             listener_id,
         }
     }
 
     /// Create a node, obtain its id
     pub(crate) fn add_node(&mut self, node: Box<dyn AudioNodeEngine>) -> NodeId {
-        let script_processor = node.node_type() == AudioNodeType::ScriptProcessorNode;
+        let node_type = node.node_type();
         let id = NodeId(self.graph.add_node(Node::new(node)));
-        if script_processor {
-            self.script_processors.push(id);
+        match node_type {
+            AudioNodeType::ScriptProcessorNode => self.script_processors.push(id),
+            AudioNodeType::AudioWorkletNode => self.worklet_nodes.push(id),
+            _ => {},
         }
         id
     }
@@ -416,6 +420,7 @@ impl AudioGraph {
                 .iter()
                 .filter_map(|id| self.graph.neighbors_undirected(id.0).next().map(|_| id.0)),
         );
+        roots.extend(self.worklet_nodes.iter().map(|id| id.0));
         let mut writers: SmallVec<[_; 4]> = SmallVec::new();
         if !feedback_delays.is_empty() {
             // Follow the original graph to find reachable writers, including
@@ -599,7 +604,9 @@ impl AudioGraph {
 
         for (i, mut blocks) in blocks.drain(..).enumerate() {
             if blocks.is_empty() {
-                if mode == ChannelCountMode::Explicit {
+                if curr.node_type() == AudioNodeType::AudioWorkletNode {
+                    chunk.blocks[i] = Block::empty();
+                } else if mode == ChannelCountMode::Explicit {
                     // It's silence, but mix it anyway
                     chunk.blocks[i].mix(count, interpretation);
                 }

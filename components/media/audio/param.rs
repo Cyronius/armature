@@ -11,6 +11,7 @@ use crate::block::{Block, FRAMES_PER_BLOCK_USIZE, Tick};
 
 #[derive(Clone, Copy, Debug, Hash, Eq, PartialEq, Ord, PartialOrd, MallocSizeOf)]
 pub enum ParamType {
+    Worklet(u32),
     Frequency,
     Detune,
     DelayTime,

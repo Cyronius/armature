@@ -31,7 +31,7 @@ use net_traits::policy_container::PolicyContainer;
 use net_traits::request::{Destination, Origin, PreloadedResources, RequestClient};
 use rustc_hash::FxHashMap;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
-use servo_base::id::PipelineId;
+use servo_base::id::{PipelineId, PipelineNamespace};
 use servo_url::{ImmutableOrigin, ServoUrl};
 use style::thread_state::{self, ThreadState};
 use swapper::{Swapper, swapper};
@@ -102,7 +102,7 @@ pub(crate) struct Worklet {
 }
 
 impl Worklet {
-    fn new_inherited(
+    pub(crate) fn new_inherited(
         window: &Window,
         global_type: WorkletGlobalScopeType,
         thread_pool_constructor: Box<dyn FnOnce() -> Rc<dyn WorkletThreadPool>>,
@@ -140,6 +140,11 @@ impl Worklet {
     pub(crate) fn worklet_thread_pool(&self) -> Rc<dyn WorkletThreadPool> {
         self.droppable_field.is_thread_pool_initialized.set(true);
         self.droppable_field.thread_pool.clone()
+    }
+
+    pub(crate) fn task_sender(&self) -> WorkletTaskSender {
+        self.worklet_thread_pool()
+            .task_sender(self.droppable_field.worklet_id)
     }
 
     #[cfg(feature = "testbinding")]
@@ -247,7 +252,7 @@ impl PendingTasksStruct {
     }
 }
 
-pub trait WorkletThreadPool: JSTraceable {
+pub(crate) trait WorkletThreadPool: JSTraceable {
     /// Loads a worklet module into every thread in this thread pool.
     /// If all of the threads load successfully, the promise is resolved.
     /// If any of the threads fails to load, the promise is rejected.
@@ -277,7 +282,10 @@ pub trait WorkletThreadPool: JSTraceable {
     /// Queue a [`WorkletTask`] for execution on this [`WorkletThreadPool`].
     /// The task will be executed in the context of the [`WorkletGlobalScope`]
     /// represented by the [`WorketId`].
-    fn perform_a_worklet_task(&self, worklet_id: WorkletId, worklet_task: WorkletTask);
+    fn perform_a_worklet_task(&self, worklet_id: WorkletId, worklet_task: WorkletTask) {
+        self.task_sender(worklet_id).send(worklet_task);
+    }
+    fn task_sender(&self, worklet_id: WorkletId) -> WorkletTaskSender;
 }
 
 /// The `StatelessWorkletThreadPool` executes the associated
@@ -370,8 +378,8 @@ impl StatelessWorkletThreadPool {
         let cold_backup_sender = cold_backup_role.sender.clone();
         let init = WorkletThreadInit {
             primary_sender: primary_sender.clone(),
-            hot_backup_sender: hot_backup_sender.clone(),
-            cold_backup_sender: cold_backup_sender.clone(),
+            hot_backup_sender: Some(hot_backup_sender.clone()),
+            cold_backup_sender: Some(cold_backup_sender.clone()),
             global_init,
         };
         StatelessWorkletThreadPool {
@@ -442,15 +450,116 @@ impl WorkletThreadPool for StatelessWorkletThreadPool {
         let _ = self.primary_sender.send(WorkletData::WakeUp);
     }
 
-    /// Queue the [`WorkletTask`] for execution on the primary thread.
-    fn perform_a_worklet_task(&self, worklet_id: WorkletId, worklet_task: WorkletTask) {
-        let msg = WorkletData::Task(worklet_id, worklet_task);
-        let _ = self.primary_sender.send(msg);
+    fn task_sender(&self, worklet_id: WorkletId) -> WorkletTaskSender {
+        WorkletTaskSender {
+            worklet_id,
+            sender: self.primary_sender.clone(),
+        }
+    }
+}
+
+/// Runs stateful worklets in one runtime so callbacks and message handlers
+/// always see the same JavaScript objects.
+#[derive(JSTraceable)]
+pub(crate) struct StatefulWorkletThreadPool {
+    #[no_trace]
+    sender: Sender<WorkletData>,
+    #[no_trace]
+    control_sender: Sender<WorkletControl>,
+}
+
+impl StatefulWorkletThreadPool {
+    pub(crate) fn spawn(global_init: WorkletGlobalScopeInit) -> Self {
+        let role = WorkletThreadRole::new(false, false);
+        let sender = role.sender.clone();
+        let init = WorkletThreadInit {
+            primary_sender: sender.clone(),
+            hot_backup_sender: None,
+            cold_backup_sender: None,
+            global_init,
+        };
+        Self {
+            sender,
+            control_sender: WorkletThread::spawn(role, init, 0),
+        }
+    }
+}
+
+impl Drop for StatefulWorkletThreadPool {
+    fn drop(&mut self) {
+        let _ = self.sender.send(WorkletData::Quit);
+    }
+}
+
+impl WorkletThreadPool for StatefulWorkletThreadPool {
+    fn fetch_and_invoke_a_worklet_script(
+        &self,
+        pipeline_id: PipelineId,
+        worklet_id: WorkletId,
+        global_type: WorkletGlobalScopeType,
+        origin: ImmutableOrigin,
+        base_url: ServoUrl,
+        script_url: ServoUrl,
+        policy_container: Arc<PolicyContainer>,
+        credentials: RequestCredentials,
+        pending_tasks_struct: PendingTasksStruct,
+        promise: &RootedPromise,
+        inherited_secure_context: Option<bool>,
+    ) {
+        pending_tasks_struct.set_counter_to(1);
+        let _ = self
+            .control_sender
+            .send(WorkletControl::FetchAndInvokeAWorkletScript {
+                pipeline_id,
+                worklet_id,
+                global_type,
+                origin,
+                base_url,
+                script_url,
+                policy_container,
+                credentials,
+                pending_tasks_struct,
+                promise: TrustedPromise::from(promise),
+                inherited_secure_context,
+            });
+        self.wake_threads();
+    }
+
+    fn exit_worklet(&self, worklet_id: WorkletId) {
+        let _ = self
+            .control_sender
+            .send(WorkletControl::ExitWorklet(worklet_id));
+        self.wake_threads();
+    }
+
+    fn wake_threads(&self) {
+        let _ = self.sender.send(WorkletData::WakeUp);
+    }
+
+    fn task_sender(&self, worklet_id: WorkletId) -> WorkletTaskSender {
+        WorkletTaskSender {
+            worklet_id,
+            sender: self.sender.clone(),
+        }
+    }
+}
+
+#[derive(Clone, MallocSizeOf)]
+pub(crate) struct WorkletTaskSender {
+    worklet_id: WorkletId,
+    sender: Sender<WorkletData>,
+}
+
+impl WorkletTaskSender {
+    pub(crate) fn send(&self, task: WorkletTask) -> bool {
+        self.sender
+            .send(WorkletData::Task(self.worklet_id, task))
+            .is_ok()
     }
 }
 
 /// A task which can be performed in the context of a [`WorkletGlobalScope`].
-type WorkletTask = Box<dyn FnOnce(&mut JSContext, &WorkletGlobalScope) + Send>;
+pub(crate) type WorkletTask = Box<dyn FnOnce(&mut JSContext, &WorkletGlobalScope) + Send>;
 
 /// The data messages sent to worklet threads
 enum WorkletData {
@@ -510,8 +619,8 @@ impl WorkletThreadRole {
 struct WorkletThreadInit {
     /// Senders
     primary_sender: Sender<WorkletData>,
-    hot_backup_sender: Sender<WorkletData>,
-    cold_backup_sender: Sender<WorkletData>,
+    hot_backup_sender: Option<Sender<WorkletData>>,
+    cold_backup_sender: Option<Sender<WorkletData>>,
 
     /// Data for initializing new worklet global scopes
     global_init: WorkletGlobalScopeInit,
@@ -530,8 +639,8 @@ struct WorkletThread {
 
     /// Senders
     primary_sender: Sender<WorkletData>,
-    hot_backup_sender: Sender<WorkletData>,
-    cold_backup_sender: Sender<WorkletData>,
+    hot_backup_sender: Option<Sender<WorkletData>>,
+    cold_backup_sender: Option<Sender<WorkletData>>,
 
     /// Data for initializing new worklet global scopes
     global_init: WorkletGlobalScopeInit,
@@ -577,6 +686,7 @@ impl WorkletThread {
                 // TODO: configure the JS runtime (e.g. discourage GC, encourage agressive JIT)
                 debug!("Initializing worklet thread.");
                 thread_state::initialize(ThreadState::SCRIPT | ThreadState::IN_WORKER);
+                PipelineNamespace::auto_install();
                 let runtime = Runtime::new(None);
                 let mut cx = unsafe { runtime.cx() };
                 let mut thread = RootedTraceableBox::new(WorkletThread {
@@ -644,7 +754,7 @@ impl WorkletThread {
             // Only process control messages if we're the cold backup,
             // otherwise if there are outstanding control messages,
             // try to become the cold backup.
-            if self.role.is_cold_backup {
+            if self.role.is_cold_backup || self.cold_backup_sender.is_none() {
                 if let Some(control) = self.control_buffer.take() {
                     self.process_control(control, cx);
                 }
@@ -656,25 +766,33 @@ impl WorkletThread {
                     worklet_global_scope.perform_a_microtask_checkpoint(cx);
                 }
 
-                self.gc(cx);
+                if self.role.is_cold_backup {
+                    self.gc(cx);
+                }
             } else if self.control_buffer.is_none() &&
+                let Some(cold_backup_sender) = &self.cold_backup_sender &&
                 let Ok(control) = self.control_receiver.try_recv()
             {
                 self.control_buffer = Some(control);
                 let msg = WorkletData::StartSwapRoles(self.role.sender.clone());
-                let _ = self.cold_backup_sender.send(msg);
+                let _ = cold_backup_sender.send(msg);
             }
             // If we are tight on memory, and we're a backup then perform a gc.
             // If we are tight on memory, and we're the primary then try to become the hot backup.
             // Hopefully this happens soon!
             if self.current_memory_usage() > self.gc_threshold {
-                if self.role.is_hot_backup || self.role.is_cold_backup {
+                if self.role.is_hot_backup ||
+                    self.role.is_cold_backup ||
+                    self.hot_backup_sender.is_none()
+                {
                     self.should_gc = false;
                     self.gc(cx);
-                } else if !self.should_gc {
+                } else if !self.should_gc &&
+                    let Some(hot_backup_sender) = &self.hot_backup_sender
+                {
                     self.should_gc = true;
                     let msg = WorkletData::StartSwapRoles(self.role.sender.clone());
-                    let _ = self.hot_backup_sender.send(msg);
+                    let _ = hot_backup_sender.send(msg);
                 }
             }
         }
@@ -801,7 +919,11 @@ impl WorkletThread {
             global,
             script_url,
             request_client,
-            Destination::PaintWorklet,
+            if global_scope.is::<crate::dom::audioworkletglobalscope::AudioWorkletGlobalScope>() {
+                Destination::AudioWorklet
+            } else {
+                Destination::PaintWorklet
+            },
             global.get_referrer(),
             credentials.convert(),
             Some(IntroductionType::WORKLET),
@@ -993,9 +1115,9 @@ pub(crate) struct WorkletExecutor {
     #[no_trace]
     primary_sender: Sender<WorkletData>,
     #[no_trace]
-    hot_backup_sender: Sender<WorkletData>,
+    hot_backup_sender: Option<Sender<WorkletData>>,
     #[no_trace]
-    cold_backup_sender: Sender<WorkletData>,
+    cold_backup_sender: Option<Sender<WorkletData>>,
     #[no_trace]
     control_sender: Sender<WorkletControl>,
 }
@@ -1003,15 +1125,17 @@ pub(crate) struct WorkletExecutor {
 impl WorkletExecutor {
     /// If any of the threads are blocked waiting on data, wake them up.
     pub(crate) fn wake_threads(&self) -> Result<(), SendError<()>> {
-        self.cold_backup_sender
-            .send(WorkletData::WakeUp)
-            .map_err(|_| SendError(()))?;
-        self.hot_backup_sender
-            .send(WorkletData::WakeUp)
-            .map_err(|_| SendError(()))?;
-        self.primary_sender
-            .send(WorkletData::WakeUp)
-            .map_err(|_| SendError(()))
+        for sender in self
+            .cold_backup_sender
+            .iter()
+            .chain(&self.hot_backup_sender)
+            .chain(std::iter::once(&self.primary_sender))
+        {
+            sender
+                .send(WorkletData::WakeUp)
+                .map_err(|_| SendError(()))?;
+        }
+        Ok(())
     }
 
     /// Schedule a worklet task to be peformed by the worklet thread pool.

@@ -10,6 +10,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use servo_base::generic_channel::GenericCallback;
 use servo_media_streams::{MediaSocket, MediaStreamId};
 
+use crate::audio_worklet_node::AudioWorkletNodeInit;
 use crate::biquad_filter_node::{BiquadFilterNodeMessage, BiquadFilterNodeOptions};
 use crate::block::{Block, Chunk, Tick};
 use crate::buffer_source_node::{AudioBufferSourceNodeMessage, AudioBufferSourceNodeOptions};
@@ -34,6 +35,7 @@ pub enum AudioNodeInit {
     AnalyserNode(#[conditional_malloc_size_of] Arc<OnceLock<GenericCallback<Block>>>),
     BiquadFilterNode(BiquadFilterNodeOptions),
     AudioBuffer,
+    AudioWorkletNode(AudioWorkletNodeInit),
     AudioBufferSourceNode(AudioBufferSourceNodeOptions),
     ChannelMergerNode(ChannelNodeOptions),
     ChannelSplitterNode,
@@ -59,6 +61,7 @@ pub enum AudioNodeInit {
 pub enum AudioNodeType {
     /// Not a constructable node
     AudioListenerNode,
+    AudioWorkletNode,
     AnalyserNode,
     BiquadFilterNode,
     AudioBuffer,
