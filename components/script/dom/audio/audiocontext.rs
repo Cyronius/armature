@@ -27,6 +27,7 @@ use servo_media::audio::sink::{AudioOutputDevice, AudioSinkError};
 use stylo_atoms::Atom;
 
 use crate::conversions::Convert;
+use crate::dom::audio::audiobuffer::{MAX_SAMPLE_RATE, MIN_SAMPLE_RATE};
 use crate::dom::audio::audiosinkinfo::AudioSinkInfo;
 use crate::dom::audio::baseaudiocontext::{BaseAudioContext, BaseAudioContextOptions};
 use crate::dom::audio::mediaelementaudiosourcenode::MediaElementAudioSourceNode;
@@ -391,7 +392,7 @@ impl AudioContextMethods<crate::DomTypeHolder> for AudioContext {
         }
         if options
             .sampleRate
-            .is_some_and(|rate| !(3_000.0..=768_000.0).contains(&*rate))
+            .is_some_and(|rate| !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&*rate))
         {
             return Err(Error::NotSupported(Some(
                 "Unsupported audio context sample rate".into(),

@@ -28,7 +28,7 @@ use crate::realms::enter_auto_realm;
 // Spec mandates at least [8000, 96000], we use [8000, 192000] to match Firefox
 // https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-createbuffer
 pub(crate) const MIN_SAMPLE_RATE: f32 = 3000.;
-pub(crate) const MAX_SAMPLE_RATE: f32 = 192000.;
+pub(crate) const MAX_SAMPLE_RATE: f32 = 768000.;
 
 /// The AudioBuffer keeps its data either in js_channels
 /// or in shared_channels if js_channels buffers are detached.

@@ -13,7 +13,6 @@ use js::realm::CurrentRealm;
 use js::rust::CustomAutoRooterGuard;
 use js::typedarray::{ArrayBuffer, ArrayBufferU8};
 use script_bindings::cell::DomRefCell;
-use script_bindings::cformat;
 use script_bindings::codegen::GenericBindings::AnalyserNodeBinding::AnalyserNodeMethods;
 use script_bindings::codegen::GenericBindings::AudioBufferSourceNodeBinding::AudioBufferSourceNodeMethods;
 use script_bindings::codegen::GenericBindings::BiquadFilterNodeBinding::BiquadFilterNodeMethods;
@@ -734,24 +733,28 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
                     }
                     task_source.queue(task!(audio_decode_eos: move |cx| {
                         let this = this.root();
-                        let length = if !decoded_audio.is_empty() {
-                            decoded_audio[0].len()
-                        } else {
-                            0
+                        rooted!(&in(cx) let resolver = this
+                            .decode_resolvers
+                            .safe_borrow_mut(cx.no_gc())
+                            .remove(&uuid_));
+                        let Some(resolver) = &*resolver else {
+                            return;
+                        };
+                        let promise = resolver.promise.root(cx);
+                        let length = decoded_audio.first().map_or(0, Vec::len);
+                        let Ok(length) = u32::try_from(length) else {
+                            promise.reject_error(cx, Error::Encoding(Some(
+                                "The decoded audio exceeds the maximum buffer length".into(),
+                            )));
+                            return;
                         };
                         let buffer = AudioBuffer::new_with_channel_data(
                             cx,
                             this.global().as_window(),
-                            length as u32,
+                            length,
                             this.sample_rate,
                             decoded_audio,
                         );
-                        rooted!(&in(cx) let resolver = this
-                            .decode_resolvers
-                            .safe_borrow_mut(cx.no_gc())
-                            .remove(&uuid_)
-                            .expect("resolver should exist"));
-                        let promise = resolver.promise.root(cx);
 
                         if let Some(callback) = &resolver.success_callback {
                             let _ = callback.Call__(cx, &buffer, ExceptionHandling::Report);
@@ -760,26 +763,30 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
                     }));
                 })
                 .error(move |error| {
-                    task_source_clone.queue(task!(audio_decode_eos: move |cx| {
+                    task_source_clone.queue(task!(audio_decode_error: move |cx| {
                         let this = this_.root();
                         rooted!(&in(cx) let resolver = this
                             .decode_resolvers
                             .safe_borrow_mut(cx.no_gc())
-                            .remove(&uuid)
-                            .expect("resolver should exist"));
+                            .remove(&uuid));
+                        let Some(resolver) = &*resolver else {
+                            return;
+                        };
                         let promise = resolver.promise.root(cx);
 
                         if let Some(callback) = &resolver.error_callback {
                             let exception = DOMException::new(
                                 cx,
                                 &this.global(),
-                                DOMErrorName::DataCloneError,
+                                DOMErrorName::EncodingError,
                             );
                             let _ =
                                 callback.Call__(cx, &exception, ExceptionHandling::Report);
                         }
-                        let error = cformat!("Audio decode error {:?}", error);
-                        promise.reject_error(cx, Error::Type(error));
+                        promise.reject_error(
+                            cx,
+                            Error::Encoding(Some(format!("Audio decoding failed: {error:?}"))),
+                        );
                     }));
                 })
                 .build();

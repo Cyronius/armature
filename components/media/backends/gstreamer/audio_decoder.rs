@@ -148,6 +148,22 @@ impl AudioDecoder for GStreamerAudioDecoder {
                     return;
                 },
             };
+            // Check the decoded duration before the resampler allocates any
+            // output. AudioBuffer.length is an unsigned long per channel.
+            if src_pad
+                .query_duration::<gstreamer::ClockTime>()
+                .is_some_and(|duration| {
+                    let scaled =
+                        u128::from(duration.nseconds()) * u128::from(options.sample_rate as u32);
+                    scaled.div_ceil(u128::from(gstreamer::ClockTime::SECOND.nseconds())) >
+                        u128::from(u32::MAX)
+                })
+            {
+                callbacks.error(AudioDecoderError::InvalidSample);
+                let _ = sender.lock().unwrap().send(());
+                return;
+            }
+
             let channels = sample_audio_info.channels();
             callbacks.ready(channels);
 
@@ -342,6 +358,7 @@ impl AudioDecoder for GStreamerAudioDecoder {
         });
 
         appsrc.set_format(gstreamer::Format::Bytes);
+        appsrc.set_size(data.len() as i64);
         appsrc.set_block(true);
 
         let bus = match pipeline.bus() {
