@@ -109,13 +109,6 @@ fn metadata_from_media_info(media_info: &gstreamer_play::PlayMediaInfo) -> Resul
     })
 }
 
-pub struct GStreamerAudioChunk(gstreamer::buffer::MappedBuffer<gstreamer::buffer::Readable>);
-impl AsRef<[f32]> for GStreamerAudioChunk {
-    fn as_ref(&self) -> &[f32] {
-        self.0.as_ref().as_slice_of::<f32>().unwrap_or_default()
-    }
-}
-
 #[derive(PartialEq)]
 enum PlayerSource {
     Seekable(ServoSrc),
@@ -562,6 +555,13 @@ impl GStreamerPlayer {
             pipeline.set_property("audio-sink", &audio_sink);
 
             let audio_sink = audio_sink.dynamic_cast::<gstreamer_app::AppSink>().unwrap();
+            let sample_rate = audio_renderer.lock().unwrap().sample_rate() as i32;
+            let caps = gstreamer::Caps::builder("audio/x-raw")
+                .field("format", gstreamer_audio::AUDIO_FORMAT_F32.to_str())
+                .field("layout", "interleaved")
+                .field("rate", sample_rate)
+                .build();
+            audio_sink.set_caps(Some(&caps));
 
             let weak_audio_renderer = Arc::downgrade(audio_renderer);
 
@@ -577,26 +577,25 @@ impl GStreamerPlayer {
                             .caps()
                             .and_then(|caps| gstreamer_audio::AudioInfo::from_caps(caps).ok())
                             .ok_or(gstreamer::FlowError::Error)?;
-                        let positions =
-                            audio_info.positions().ok_or(gstreamer::FlowError::Error)?;
-
+                        let channels = audio_info.channels();
+                        if !(1..=32).contains(&channels) {
+                            return Err(gstreamer::FlowError::NotNegotiated);
+                        }
                         let Some(audio_renderer) = weak_audio_renderer.upgrade() else {
                             return Err(gstreamer::FlowError::Flushing);
                         };
 
-                        for position in positions.iter() {
-                            let buffer = buffer.clone();
-                            let map = match buffer.into_mapped_buffer_readable() {
-                                Ok(map) => map,
-                                _ => {
-                                    return Err(gstreamer::FlowError::Error);
-                                },
-                            };
-                            let chunk = Box::new(GStreamerAudioChunk(map));
-                            let channel = position.to_mask() as u32;
-
-                            audio_renderer.lock().unwrap().render(chunk, channel);
-                        }
+                        let map = buffer
+                            .map_readable()
+                            .map_err(|_| gstreamer::FlowError::Error)?;
+                        let samples = map
+                            .as_slice()
+                            .as_slice_of::<f32>()
+                            .map_err(|_| gstreamer::FlowError::Error)?;
+                        audio_renderer
+                            .lock()
+                            .unwrap()
+                            .render(samples, channels as u8);
                         Ok(gstreamer::FlowSuccess::Ok)
                     })
                     .build(),

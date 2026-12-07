@@ -53,6 +53,11 @@ impl MediaElementAudioSourceNodeMethods<crate::DomTypeHolder> for MediaElementAu
         context: &AudioContext,
         options: &MediaElementAudioSourceOptions,
     ) -> Fallible<DomRoot<MediaElementAudioSourceNode>> {
+        if options.mediaElement.has_audio_renderer() {
+            return Err(Error::InvalidState(Some(
+                "The media element already has an audio source node".into(),
+            )));
+        }
         let node_options: UnwrappedAudioNodeOptions = Default::default();
         if AudioNode::channel_count_check(node_options.count) {
             return Err(Error::NotSupported(Some(String::from(

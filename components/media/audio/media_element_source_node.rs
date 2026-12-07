@@ -2,8 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::collections::HashMap;
-use std::collections::hash_map::Entry;
+use std::collections::VecDeque;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
@@ -11,32 +10,37 @@ use malloc_size_of_derive::MallocSizeOf;
 use player::audio::AudioRenderer;
 
 use crate::audio_node::{AudioNodeEngine, AudioNodeType, BlockInfo, ChannelInfo};
-use crate::block::{Block, Chunk, FRAMES_PER_BLOCK};
+use crate::block::{Block, Chunk, FRAMES_PER_BLOCK_USIZE};
 
 #[derive(Debug, Clone, MallocSizeOf)]
 pub enum MediaElementSourceNodeMessage {
     GetAudioRenderer(Sender<Arc<Mutex<dyn AudioRenderer>>>),
 }
 
+#[derive(Default)]
+struct MediaElementAudioQueue {
+    channel_count: u8,
+    samples: VecDeque<f32>,
+}
+
 #[derive(AudioNodeCommon)]
 pub(crate) struct MediaElementSourceNode {
     channel_info: ChannelInfo,
     renderer: Arc<Mutex<dyn AudioRenderer>>,
-    buffers: Arc<Mutex<Vec<Vec<f32>>>>,
-    playback_offset: usize,
+    queue: Arc<Mutex<MediaElementAudioQueue>>,
 }
 
 impl MediaElementSourceNode {
-    pub fn new(channel_info: ChannelInfo) -> Self {
-        let buffers = Arc::new(Mutex::new(Vec::new()));
-        let renderer = Arc::new(Mutex::new(MediaElementSourceNodeRenderer::new(
-            buffers.clone(),
-        )));
+    pub fn new(channel_info: ChannelInfo, sample_rate: f32) -> Self {
+        let queue = Arc::new(Mutex::new(MediaElementAudioQueue::default()));
+        let renderer = Arc::new(Mutex::new(MediaElementSourceNodeRenderer {
+            queue: queue.clone(),
+            sample_rate: sample_rate as u32,
+        }));
         Self {
             channel_info,
             renderer,
-            buffers,
-            playback_offset: 0,
+            queue,
         }
     }
 
@@ -54,50 +58,23 @@ impl AudioNodeEngine for MediaElementSourceNode {
         AudioNodeType::MediaElementSourceNode
     }
 
-    fn process(&mut self, mut inputs: Chunk, _info: &BlockInfo) -> Chunk {
-        debug_assert!(inputs.is_empty());
-
-        let buffers = self.buffers.lock().unwrap();
-        let chans = buffers.len() as u8;
-
-        if chans == 0 {
-            inputs.blocks.push(Default::default());
-            return inputs;
-        }
-
-        let len = buffers[0].len();
-
-        let frames_per_block = FRAMES_PER_BLOCK.0 as usize;
-        let samples_to_copy = if self.playback_offset + frames_per_block > len {
-            len - self.playback_offset
-        } else {
-            frames_per_block
-        };
-        let next_offset = self.playback_offset + samples_to_copy;
-        if samples_to_copy == FRAMES_PER_BLOCK.0 as usize {
-            // copy entire chan
-            let mut block = Block::empty();
-            for chan in 0..chans {
-                block.push_chan(&buffers[chan as usize][self.playback_offset..next_offset]);
-            }
-            inputs.blocks.push(block)
-        } else {
-            // silent fill and copy
+    fn process(&mut self, _: Chunk, _: &BlockInfo) -> Chunk {
+        let mut queue = self.queue.lock().unwrap();
+        let channels = queue.channel_count;
+        if channels == 0 || queue.samples.is_empty() {
             let mut block = Block::default();
-            block.repeat(chans);
-            block.explicit_repeat();
-            for chan in 0..chans {
-                let data = block.data_chan_mut(chan);
-                let (_, data) = data.split_at_mut(0);
-                let (data, _) = data.split_at_mut(samples_to_copy);
-                data.copy_from_slice(&buffers[chan as usize][self.playback_offset..next_offset]);
-            }
-            inputs.blocks.push(block)
+            block.repeat(channels.max(1));
+            return Chunk::new(block);
         }
 
-        self.playback_offset = next_offset;
-
-        inputs
+        let frames = (queue.samples.len() / channels as usize).min(FRAMES_PER_BLOCK_USIZE);
+        let mut block = Block::for_channels_explicit(channels);
+        for frame in 0..frames {
+            for channel in 0..channels {
+                block.data_chan_mut(channel)[frame] = queue.samples.pop_front().unwrap();
+            }
+        }
+        Chunk::new(block)
     }
 
     fn input_count(&self) -> u32 {
@@ -108,30 +85,37 @@ impl AudioNodeEngine for MediaElementSourceNode {
 }
 
 struct MediaElementSourceNodeRenderer {
-    buffers: Arc<Mutex<Vec<Vec<f32>>>>,
-    channels: HashMap<u32, usize>,
-}
-
-impl MediaElementSourceNodeRenderer {
-    pub fn new(buffers: Arc<Mutex<Vec<Vec<f32>>>>) -> Self {
-        Self {
-            buffers,
-            channels: HashMap::new(),
-        }
-    }
+    queue: Arc<Mutex<MediaElementAudioQueue>>,
+    sample_rate: u32,
 }
 
 impl AudioRenderer for MediaElementSourceNodeRenderer {
-    fn render(&mut self, sample: Box<dyn AsRef<[f32]>>, channel_pos: u32) {
-        let channel = match self.channels.entry(channel_pos) {
-            Entry::Occupied(entry) => *entry.get(),
-            Entry::Vacant(entry) => {
-                let mut buffers = self.buffers.lock().unwrap();
-                let len = buffers.len();
-                buffers.resize(len + 1, Vec::new());
-                *entry.insert(buffers.len())
-            },
-        };
-        self.buffers.lock().unwrap()[channel - 1].extend_from_slice((*sample).as_ref());
+    fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    fn render(&mut self, samples: &[f32], channels: u8) {
+        if channels == 0 {
+            return;
+        }
+
+        let mut queue = self.queue.lock().unwrap();
+        if queue.channel_count != channels {
+            queue.channel_count = channels;
+            queue.samples.clear();
+        }
+        // Avoid retaining a media file in memory if the graph is disconnected
+        // or the audio context is suspended while the media element plays.
+        let channels = channels as usize;
+        let capacity = self.sample_rate as usize * channels * 2;
+        let complete_frames = samples.len() / channels * channels;
+        let samples = &samples[complete_frames.saturating_sub(capacity)..complete_frames];
+        let remove = (queue.samples.len() + samples.len()).saturating_sub(capacity);
+        queue.samples.drain(..remove);
+        queue.samples.extend(samples);
+    }
+
+    fn reset(&mut self) {
+        *self.queue.lock().unwrap() = MediaElementAudioQueue::default();
     }
 }

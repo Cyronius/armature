@@ -3,5 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 pub trait AudioRenderer: Send + 'static {
-    fn render(&mut self, sample: Box<dyn AsRef<[f32]>>, channel: u32);
+    fn sample_rate(&self) -> u32;
+
+    /// Render interleaved frames at the rate advertised by the receiver.
+    fn render(&mut self, samples: &[f32], channel_count: u8);
+
+    fn reset(&mut self);
 }

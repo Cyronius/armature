@@ -5,6 +5,7 @@
 use std::cell::{Cell, Ref, RefCell};
 use std::collections::VecDeque;
 use std::ops::Deref;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -232,6 +233,9 @@ pub(crate) struct HTMLMediaElement {
     #[ignore_malloc_size_of = "servo_media"]
     #[no_trace]
     audio_renderer: DomRefCell<Option<Arc<Mutex<dyn AudioRenderer>>>>,
+    #[no_trace]
+    #[ignore_malloc_size_of = "Shared with the media player"]
+    audio_renderer_origin: DomRefCell<Option<Arc<AtomicU8>>>,
     #[conditional_malloc_size_of]
     #[no_trace]
     event_handler: RefCell<Option<Arc<Mutex<HTMLMediaElementEventHandler>>>>,
@@ -449,6 +453,7 @@ impl HTMLMediaElement {
                 document.window().get_player_context(),
             ))),
             audio_renderer: Default::default(),
+            audio_renderer_origin: Default::default(),
             event_handler: Default::default(),
             show_poster: Cell::new(true),
             duration: Cell::new(f64::NAN),
@@ -2370,7 +2375,18 @@ impl HTMLMediaElement {
             HTMLMediaElementTypeId::HTMLVideoElement => Some(self.video_renderer.clone()),
         };
 
-        let audio_renderer = self.audio_renderer.borrow().as_ref().cloned();
+        let audio_renderer = self.audio_renderer.borrow().as_ref().map(|renderer| {
+            let origin = Arc::new(AtomicU8::new(if matches!(resource, Resource::Object) {
+                MediaAudioOrigin::Clean as u8
+            } else {
+                MediaAudioOrigin::Unknown as u8
+            }));
+            *self.audio_renderer_origin.borrow_mut() = Some(origin.clone());
+            Arc::new(Mutex::new(OriginCheckedAudioRenderer {
+                renderer: renderer.clone(),
+                origin,
+            })) as Arc<Mutex<dyn AudioRenderer>>
+        });
 
         let pipeline_id = window.pipeline_id();
         let client_context_id =
@@ -2466,6 +2482,12 @@ impl HTMLMediaElement {
     }
 
     fn reset_media_player(&self, no_gc: &NoGC) {
+        if let Some(origin) = self.audio_renderer_origin.borrow_mut().take() {
+            origin.store(MediaAudioOrigin::Opaque as u8, Ordering::Release);
+            if let Some(renderer) = self.audio_renderer.borrow().as_ref() {
+                renderer.lock().unwrap().reset();
+            }
+        }
         if self.player.borrow().is_none() {
             return;
         }
@@ -3176,6 +3198,26 @@ impl HTMLMediaElement {
 
     pub(crate) fn current_src_url(&self) -> Option<ServoUrl> {
         ServoUrl::parse(&self.current_src.borrow()).ok()
+    }
+
+    pub(crate) fn has_audio_renderer(&self) -> bool {
+        self.audio_renderer.borrow().is_some()
+    }
+
+    fn update_audio_renderer_origin(&self, cors_status: CorsStatus) {
+        let Some(origin) = self.audio_renderer_origin.borrow().as_ref().cloned() else {
+            return;
+        };
+        // Once an opaque response contributes to this resource, a subsequent
+        // range request cannot make previously decoded data safe to expose.
+        if cors_status == CorsStatus::Safe {
+            origin.fetch_max(MediaAudioOrigin::Clean as u8, Ordering::Release);
+        } else {
+            origin.store(MediaAudioOrigin::Opaque as u8, Ordering::Release);
+            if let Some(renderer) = self.audio_renderer.borrow().as_ref() {
+                renderer.lock().unwrap().reset();
+            }
+        }
     }
 
     /// By default the audio is rendered through the audio sink automatically
@@ -4096,6 +4138,38 @@ impl MicrotaskRunnable for MediaElementMicrotask {
     }
 }
 
+#[repr(u8)]
+enum MediaAudioOrigin {
+    Unknown,
+    Clean,
+    Opaque,
+}
+
+struct OriginCheckedAudioRenderer {
+    renderer: Arc<Mutex<dyn AudioRenderer>>,
+    origin: Arc<AtomicU8>,
+}
+
+impl AudioRenderer for OriginCheckedAudioRenderer {
+    fn sample_rate(&self) -> u32 {
+        self.renderer.lock().unwrap().sample_rate()
+    }
+
+    fn render(&mut self, samples: &[f32], channel_count: u8) {
+        let mut renderer = self.renderer.lock().unwrap();
+        let samples = if self.origin.load(Ordering::Acquire) == MediaAudioOrigin::Clean as u8 {
+            samples
+        } else {
+            &[]
+        };
+        renderer.render(samples, channel_count);
+    }
+
+    fn reset(&mut self) {
+        self.renderer.lock().unwrap().reset();
+    }
+}
+
 enum Resource {
     Object,
     Url(ServoUrl),
@@ -4317,6 +4391,7 @@ impl FetchResponseListener for HTMLMediaElementFetchListener {
             return;
         }
 
+        element.update_audio_renderer_origin(cors_status);
         if let Some(ref mut current_fetch_context) = *element.current_fetch_context.borrow_mut() {
             current_fetch_context.set_seekable(is_seekable);
             current_fetch_context.set_origin_clean(cors_status == CorsStatus::Safe);
