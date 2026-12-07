@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Web Audio script processing and feedback</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+const frames = 1024;
+const sampleRate = 48000;
+
+promise_test(async t => {
+  const context = new OfflineAudioContext(1, frames, sampleRate);
+  const generator = context.createScriptProcessor(256, 0, 1);
+  generator.connect(context.destination);
+  generator.onaudioprocess = t.step_func(event => {
+    assert_true(event.isTrusted);
+    assert_equals(event.inputBuffer.numberOfChannels, 0);
+    // This operation synchronously asks the render thread to create a node.
+    context.createGain();
+    event.outputBuffer.getChannelData(0).fill(0.5);
+  });
+  const rendered = (await context.startRendering()).getChannelData(0);
+  assert_array_equals(rendered.slice(0, 512), new Float32Array(512));
+  assert_array_equals(rendered.slice(512), new Float32Array(512).fill(0.5));
+}, "A zero-input ScriptProcessorNode can generate audio and change its offline graph");
+
+promise_test(async t => {
+  const context = new OfflineAudioContext(1, frames, sampleRate);
+  const source = new ConstantSourceNode(context);
+  const processor = context.createScriptProcessor(256, 1, 0);
+  source.connect(processor);
+  source.start();
+
+  const firstCallback = new Promise(resolve => {
+    processor.onaudioprocess = t.step_func(event => {
+      assert_equals(event.outputBuffer.numberOfChannels, 0);
+      assert_array_equals(event.inputBuffer.getChannelData(0), new Float32Array(256).fill(1));
+      resolve();
+    });
+  });
+  await Promise.all([firstCallback, context.startRendering()]);
+}, "An input-only ScriptProcessorNode processes audio without a destination connection");
+
+promise_test(async () => {
+  const context = new OfflineAudioContext(1, frames, sampleRate);
+  const buffer = context.createBuffer(1, 1, sampleRate);
+  buffer.getChannelData(0)[0] = 1;
+  const impulse = new AudioBufferSourceNode(context, {buffer});
+  const delay = new DelayNode(context);
+  impulse.connect(delay);
+  delay.connect(delay);
+  delay.connect(context.destination);
+  impulse.start();
+
+  const expected = new Float32Array(frames);
+  for (let frame = 128; frame < frames; frame += 128) expected[frame] = 1;
+  const rendered = (await context.startRendering()).getChannelData(0);
+  assert_array_equals(rendered, expected);
+}, "A self-connected DelayNode processes its writer independently of its output");
+</script>

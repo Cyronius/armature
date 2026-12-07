@@ -15657,6 +15657,13 @@
       {}
      ]
     ],
+    "web-audio-script-processing.html": [
+     "6e18122cb4938791621c746953eb6dc6ed3096cb",
+     [
+      null,
+      {}
+     ]
+    ],
     "webgl": {
      "bindBuffer.html": [
       "e1a38f57e698f0aca07550288ddc4376deefcf6c",
