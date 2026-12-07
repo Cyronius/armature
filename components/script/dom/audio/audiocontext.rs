@@ -2,10 +2,14 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::cell::Cell;
+use std::collections::VecDeque;
+
 use dom_struct::dom_struct;
 use js::context::JSContext;
 use js::realm::CurrentRealm;
 use js::rust::HandleObject;
+use script_bindings::cell::DomRefCell;
 use script_bindings::codegen::GenericBindings::MediaElementAudioSourceNodeBinding::{
     MediaElementAudioSourceNodeMethods, MediaElementAudioSourceOptions,
 };
@@ -37,19 +41,29 @@ use crate::dom::bindings::codegen::UnionTypes::AudioContextLatencyCategoryOrDoub
 use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::num::Finite;
-use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
+use crate::dom::bindings::refcounted::Trusted;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
+use crate::dom::eventtarget::EventTarget;
 use crate::dom::html::htmlmediaelement::HTMLMediaElement;
 use crate::dom::mediastream::MediaStream;
 use crate::dom::mediastreamtrack::MediaStreamTrack;
 use crate::dom::performance::performance::ToDOMHighResTimeStamp;
-use crate::dom::promise::{Promise, RootedPromise};
+use crate::dom::promise::{Promise, RootedPromise, TracedPromise};
 use crate::dom::window::Window;
+
+#[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
+#[derive(JSTraceable, MallocSizeOf)]
+struct PendingStateChange {
+    state: Option<AudioContextState>,
+    promise: Option<TracedPromise>,
+}
 
 #[dom_struct]
 pub(crate) struct AudioContext {
     context: BaseAudioContext,
+    pending_state_changes: DomRefCell<VecDeque<PendingStateChange>>,
+    state_change_in_progress: Cell<bool>,
     latency_hint: AudioContextLatencyCategory,
     /// <https://webaudio.github.io/web-audio-api/#dom-audiocontext-baselatency>
     base_latency: f64,
@@ -87,6 +101,8 @@ impl AudioContext {
 
         Ok(AudioContext {
             context,
+            pending_state_changes: Default::default(),
+            state_change_in_progress: Cell::new(false),
             latency_hint,
             base_latency: 0.,   // TODO
             output_latency: 0., // TODO
@@ -108,11 +124,115 @@ impl AudioContext {
     }
 
     fn resume(&self) {
-        // Step 5.
         if self.context.is_allowed_to_start() {
-            // Step 6.
-            self.context.resume();
+            self.begin_state_change(AudioContextState::Running, None);
         }
+    }
+
+    fn request_state_change(
+        &self,
+        cx: &mut CurrentRealm,
+        state: AudioContextState,
+    ) -> RootedPromise {
+        let promise = Promise::new_in_realm(cx);
+        if !self.can_change_state() {
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some(
+                    "The audio context is closed or its document is inactive".into(),
+                )),
+            );
+        } else if self.context.State() == state && !self.state_change_in_progress.get() {
+            promise.resolve_native(cx, &());
+        } else {
+            self.begin_state_change(state, Some(&promise));
+        }
+        promise
+    }
+
+    fn begin_state_change(&self, state: AudioContextState, promise: Option<&RootedPromise>) {
+        let result = {
+            let backend = self.context.audio_context_impl();
+            let backend = backend.lock().unwrap();
+            match state {
+                AudioContextState::Running => backend.resume(),
+                AudioContextState::Suspended => backend.suspend(),
+                AudioContextState::Closed => backend.close(),
+            }
+        };
+        self.pending_state_changes
+            .borrow_mut()
+            .push_back(PendingStateChange {
+                state: result.map(|()| state),
+                promise: promise.map(|promise| promise.to_traced()),
+            });
+        if !self.state_change_in_progress.get() {
+            self.schedule_state_change();
+        }
+    }
+
+    fn schedule_state_change(&self) {
+        let has_state_change = !self.pending_state_changes.borrow().is_empty();
+        self.state_change_in_progress.set(has_state_change);
+        if !has_state_change {
+            return;
+        }
+        let context = Trusted::new(self);
+        self.global().task_manager().media_element_task_source().queue(
+            task!(audio_context_state_change: move |cx| {
+                context.root().complete_state_change(cx);
+            }),
+        );
+    }
+
+    fn complete_state_change(&self, cx: &mut JSContext) {
+        let (state, promise) = {
+            let pending = self.pending_state_changes.borrow();
+            let change = pending
+                .front()
+                .expect("There must be a queued audio state change");
+            (
+                change.state,
+                change.promise.as_ref().map(|promise| promise.root(cx)),
+            )
+        };
+        self.pending_state_changes.borrow_mut().pop_front();
+
+        let state_changed = state.is_some_and(|state| {
+            if state == self.context.State() {
+                return false;
+            }
+            self.context.set_state_attribute(state);
+            true
+        });
+        if let Some(promise) = promise {
+            if state.is_some() {
+                promise.resolve_native(cx, &());
+            } else {
+                promise.reject_error(cx, Error::Type(c"The audio state change failed".to_owned()));
+            }
+        }
+
+        if state_changed {
+            // Keep the next state change behind this event. The promise reactions
+            // and listeners for this change must see the same state.
+            let context = Trusted::new(self);
+            self.global()
+                .task_manager()
+                .media_element_task_source()
+                .queue(task!(audio_context_state_event: move |cx| {
+                    let context = context.root();
+                    context.upcast::<EventTarget>().fire_event(cx, atom!("statechange"));
+                    context.schedule_state_change();
+                }));
+        } else {
+            self.schedule_state_change();
+        }
+    }
+
+    fn can_change_state(&self) -> bool {
+        self.context.control_thread_state() != ProcessingState::Closed &&
+            self.global().as_window().Document().is_fully_active()
     }
 
     pub(crate) fn base(&self) -> DomRoot<BaseAudioContext> {
@@ -179,133 +299,17 @@ impl AudioContextMethods<crate::DomTypeHolder> for AudioContext {
 
     /// <https://webaudio.github.io/web-audio-api/#dom-audiocontext-resume>
     fn Resume(&self, cx: &mut CurrentRealm) -> RootedPromise {
-        self.context.resume_context(cx)
+        self.request_state_change(cx, AudioContextState::Running)
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-audiocontext-suspend>
     fn Suspend(&self, cx: &mut CurrentRealm) -> RootedPromise {
-        // Step 1.
-        let promise = Promise::new_in_realm(cx);
-
-        // Step 2.
-        if self.context.control_thread_state() == ProcessingState::Closed ||
-            !self.global().as_window().Document().is_fully_active()
-        {
-            promise.reject_error(
-                cx,
-                Error::InvalidState(Some(
-                    "The audio context is closed or its document is inactive".into(),
-                )),
-            );
-            return promise;
-        }
-
-        // Step 3.
-        if self.context.State() == AudioContextState::Suspended {
-            promise.resolve_native(cx, &());
-            return promise;
-        }
-
-        // Steps 4 and 5.
-        let trusted_promise = TrustedPromise::from(&promise);
-        match self.context.audio_context_impl().lock().unwrap().suspend() {
-            Some(_) => {
-                let base_context = Trusted::new(&self.context);
-                let context = Trusted::new(self);
-                self.global().task_manager().dom_manipulation_task_source().queue(
-                    task!(suspend_ok: move |cx| {
-                        let base_context = base_context.root();
-                        let context = context.root();
-                        let promise = trusted_promise.root(cx);
-                        promise.resolve_native(cx, &());
-                        if base_context.State() != AudioContextState::Suspended {
-                            base_context.set_state_attribute(AudioContextState::Suspended);
-                            context.global().task_manager().dom_manipulation_task_source().queue_simple_event(
-                                context.upcast(),
-                                atom!("statechange"),
-                            );
-                        }
-                    })
-                );
-            },
-            None => {
-                // The spec does not define the error case and `suspend` should
-                // never fail, but we handle the case here for completion.
-                self.global()
-                    .task_manager()
-                    .dom_manipulation_task_source()
-                    .queue(task!(suspend_error: move |cx| {
-                        let promise = trusted_promise.root(cx);
-                        promise.reject_error(cx, Error::Type(c"Something went wrong".to_owned()));
-                    }));
-            },
-        };
-
-        // Step 6.
-        promise
+        self.request_state_change(cx, AudioContextState::Suspended)
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-audiocontext-close>
     fn Close(&self, cx: &mut CurrentRealm) -> RootedPromise {
-        // Step 1.
-        let promise = Promise::new_in_realm(cx);
-
-        // Step 2.
-        if self.context.control_thread_state() == ProcessingState::Closed ||
-            !self.global().as_window().Document().is_fully_active()
-        {
-            promise.reject_error(
-                cx,
-                Error::InvalidState(Some(
-                    "The audio context is closed or its document is inactive".into(),
-                )),
-            );
-            return promise;
-        }
-
-        // Step 3.
-        if self.context.State() == AudioContextState::Closed {
-            promise.resolve_native(cx, &());
-            return promise;
-        }
-
-        // Steps 4 and 5.
-        let trusted_promise = TrustedPromise::from(&promise);
-        match self.context.audio_context_impl().lock().unwrap().close() {
-            Some(_) => {
-                let base_context = Trusted::new(&self.context);
-                let context = Trusted::new(self);
-                self.global().task_manager().dom_manipulation_task_source().queue(
-                    task!(suspend_ok: move |cx| {
-                        let base_context = base_context.root();
-                        let context = context.root();
-                        let promise = trusted_promise.root(cx);
-                        promise.resolve_native(cx, &());
-                        if base_context.State() != AudioContextState::Closed {
-                            base_context.set_state_attribute(AudioContextState::Closed);
-                            context.global().task_manager().dom_manipulation_task_source().queue_simple_event(
-                                context.upcast(),
-                                atom!("statechange"),
-                            );
-                        }
-                    })
-                );
-            },
-            None => {
-                // The spec does not define the error case and `suspend` should
-                // never fail, but we handle the case here for completion.
-                self.global()
-                    .task_manager()
-                    .dom_manipulation_task_source()
-                    .queue(task!(suspend_error: move |cx| {
-                        let promise = trusted_promise.root(cx);
-                        promise.reject_error(cx, Error::Type(c"Something went wrong".to_owned()));
-                    }));
-            },
-        };
-
-        // Step 6.
-        promise
+        self.request_state_change(cx, AudioContextState::Closed)
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-audiocontext-createmediaelementsource>
