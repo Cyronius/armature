@@ -200,6 +200,10 @@ pub(crate) trait AudioNodeEngine: Send + AudioNodeCommon {
         false
     }
 
+    fn has_pending_ended_event(&self) -> bool {
+        false
+    }
+
     fn as_delay_node(&mut self) -> Option<&mut DelayNode> {
         None
     }

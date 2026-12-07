@@ -125,6 +125,7 @@ pub struct AudioGraph {
     dests: Vec<NodeId>,
     script_processors: Vec<NodeId>,
     worklet_nodes: Vec<NodeId>,
+    scheduled_sources: Vec<NodeId>,
     listener_id: NodeId,
 }
 
@@ -198,6 +199,7 @@ impl AudioGraph {
             dests: vec![dest_id],
             script_processors: Vec::new(),
             worklet_nodes: Vec::new(),
+            scheduled_sources: Vec::new(),
             listener_id,
         }
     }
@@ -209,6 +211,9 @@ impl AudioGraph {
         match node_type {
             AudioNodeType::ScriptProcessorNode => self.script_processors.push(id),
             AudioNodeType::AudioWorkletNode => self.worklet_nodes.push(id),
+            AudioNodeType::AudioBufferSourceNode |
+            AudioNodeType::ConstantSourceNode |
+            AudioNodeType::OscillatorNode => self.scheduled_sources.push(id),
             _ => {},
         }
         id
@@ -421,6 +426,14 @@ impl AudioGraph {
                 .filter_map(|id| self.graph.neighbors_undirected(id.0).next().map(|_| id.0)),
         );
         roots.extend(self.worklet_nodes.iter().map(|id| id.0));
+        // A started source can fire ended even when its output is disconnected.
+        roots.extend(self.scheduled_sources.iter().filter_map(|id| {
+            self.graph[id.0]
+                .node
+                .borrow()
+                .has_pending_ended_event()
+                .then_some(id.0)
+        }));
         let mut writers: SmallVec<[_; 4]> = SmallVec::new();
         if !feedback_delays.is_empty() {
             // Follow the original graph to find reachable writers, including

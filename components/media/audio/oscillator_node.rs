@@ -112,6 +112,10 @@ impl AudioNodeEngine for OscillatorNode {
         AudioNodeType::OscillatorNode
     }
 
+    fn has_pending_ended_event(&self) -> bool {
+        self.start_at.is_some() && self.onended_callback.is_some()
+    }
+
     fn process(&mut self, mut inputs: Chunk, info: &BlockInfo) -> Chunk {
         use std::f64::consts::PI;
         debug_assert!(inputs.is_empty());
