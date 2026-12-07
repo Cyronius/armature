@@ -28,11 +28,21 @@ checkout may use different revisions of tests with the same ID. [Firefox 161.0 W
 
 ## Web Audio rerun
 
-On 6 December 2026, the Linux release build at `7166e9e9d3f` scored **76.01%** across all
+On 6 December 2026, the Linux release build at `6166789bcb4` scored **76.51%** across all
+355 `webaudio/` test IDs and passed 5,502 of 5,872 reported subtests. The run used four workers,
+a writable `XDG_CACHE_HOME` for GStreamer, and alternate WPT server ports. Firefox 161.0 scored
+**72.65%** on the same IDs, a gap of 3.86 percentage points. The interface exposure check and the
+local script processing and feedback regression passed. The README uses this run for Web Audio.
+The whole-suite total comes from 30 November.
+
+The AudioBufferSourceNode, ChannelMergerNode, and ConvolverNode active-processing tests passed
+in the area run and the eight-ID focused run. The worklet parameter-array and unconnected-output
+tests also passed in both runs.
+
+Earlier on 6 December 2026, the Linux release build at `7166e9e9d3f` scored **76.01%** across all
 355 `webaudio/` test IDs and passed 5,497 of 5,872 reported subtests. The run used four workers,
 a writable `XDG_CACHE_HOME` for GStreamer, and alternate WPT server ports. Firefox 161.0 scored
-**72.65%** on the same 355 IDs, a gap of 3.36 percentage points. The README uses this run for Web Audio.
-The whole-suite total comes from 30 November.
+**72.65%** on the same 355 IDs, a gap of 3.36 percentage points.
 
 The regression for calling `resume()` and `suspend()` immediately after constructing an `AudioContext`
 passed in both the 26-ID focused run and the area rerun. The Servo interface check and the regression
@@ -47,8 +57,8 @@ The interface exposure check and the local script processing and feedback regres
 The AudioWorklet shared-port and processor-port subtests passed, as did the media-element tests for
 CORS redirects, opaque responses, and volume changes on a file-backed element. The convolver
 processed silent input without a crash. A 52-ID targeted repeat covered these areas and both local
-regressions. Active processing tests still report incorrect channel counts after upstream audio
-stops. Some output-selection tests depend on `navigator.mediaDevices`, and the media stream source
+regressions. Active processing tests reported incorrect channel counts after upstream audio
+stopped. Some output-selection tests depend on `navigator.mediaDevices`, and the media stream source
 constructor test depends on `canvas.captureStream()`.
 
 With the CSS Paint Worklet preference enabled, the CSS Paint IDL check passed. Of the two rendering
