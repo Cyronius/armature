@@ -40,20 +40,24 @@ promise_test(async t => {
   await Promise.all([firstCallback, context.startRendering()]);
 }, "An input-only ScriptProcessorNode processes audio without a destination connection");
 
-promise_test(async () => {
-  const context = new OfflineAudioContext(1, frames, sampleRate);
-  const buffer = context.createBuffer(1, 1, sampleRate);
-  buffer.getChannelData(0)[0] = 1;
-  const impulse = new AudioBufferSourceNode(context, {buffer});
-  const delay = new DelayNode(context);
-  impulse.connect(delay);
-  delay.connect(delay);
-  delay.connect(context.destination);
-  impulse.start();
+for (const quantumSize of [128, 13]) {
+  promise_test(async () => {
+    const context = new OfflineAudioContext({
+      numberOfChannels: 1, length: frames, sampleRate, renderSizeHint: quantumSize
+    });
+    const buffer = context.createBuffer(1, 1, sampleRate);
+    buffer.getChannelData(0)[0] = 1;
+    const impulse = new AudioBufferSourceNode(context, {buffer});
+    const delay = new DelayNode(context);
+    impulse.connect(delay);
+    delay.connect(delay);
+    delay.connect(context.destination);
+    impulse.start();
 
-  const expected = new Float32Array(frames);
-  for (let frame = 128; frame < frames; frame += 128) expected[frame] = 1;
-  const rendered = (await context.startRendering()).getChannelData(0);
-  assert_array_equals(rendered, expected);
-}, "A self-connected DelayNode processes its writer independently of its output");
+    const expected = new Float32Array(frames);
+    for (let frame = quantumSize; frame < frames; frame += quantumSize) expected[frame] = 1;
+    const rendered = (await context.startRendering()).getChannelData(0);
+    assert_array_equals(rendered, expected);
+  }, `A self-connected DelayNode emits one echo per ${quantumSize}-frame quantum`);
+}
 </script>
