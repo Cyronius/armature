@@ -4,6 +4,7 @@
 
 use std::sync::mpsc::Sender;
 
+use malloc_size_of_derive::MallocSizeOf;
 use servo_media_streams::MediaSocket;
 
 use crate::block::Chunk;
@@ -17,9 +18,24 @@ pub enum AudioSinkError {
     BufferPushFailed,
     /// Could not move to a different state.
     StateChangeFailed,
+    DeviceNotFound,
+}
+
+#[derive(Clone, Debug, Eq, MallocSizeOf, PartialEq)]
+pub enum AudioOutputDevice {
+    Default,
+    Silent,
+    Named(String),
 }
 
 pub trait AudioSink: Send {
+    fn configure_output(&self, device: AudioOutputDevice) -> Result<(), AudioSinkError> {
+        match device {
+            AudioOutputDevice::Default => Ok(()),
+            _ => Err(AudioSinkError::DeviceNotFound),
+        }
+    }
+
     fn init(
         &self,
         sample_rate: f32,

@@ -14,7 +14,7 @@ use gstreamer_app::{AppSrc, AppSrcCallbacks};
 use gstreamer_audio;
 use servo_media_audio::block::{Chunk, FRAMES_PER_BLOCK};
 use servo_media_audio::render_thread::AudioRenderThreadMsg;
-use servo_media_audio::sink::{AudioSink, AudioSinkError};
+use servo_media_audio::sink::{AudioOutputDevice, AudioSink, AudioSinkError};
 use servo_media_streams::MediaSocket;
 
 use crate::media_stream::GstreamerMediaSocket;
@@ -26,6 +26,7 @@ pub struct GStreamerAudioSink {
     appsrc: Arc<AppSrc>,
     sample_rate: Cell<f32>,
     audio_info: RefCell<Option<gstreamer_audio::AudioInfo>>,
+    output: RefCell<AudioOutputDevice>,
     sample_offset: Cell<u64>,
 }
 
@@ -50,6 +51,7 @@ impl GStreamerAudioSink {
             appsrc: Arc::new(appsrc),
             sample_rate: Cell::new(DEFAULT_SAMPLE_RATE),
             audio_info: RefCell::new(None),
+            output: RefCell::new(AudioOutputDevice::Default),
             sample_offset: Cell::new(0),
         })
     }
@@ -84,6 +86,11 @@ impl GStreamerAudioSink {
 }
 
 impl AudioSink for GStreamerAudioSink {
+    fn configure_output(&self, device: AudioOutputDevice) -> Result<(), AudioSinkError> {
+        *self.output.borrow_mut() = device;
+        Ok(())
+    }
+
     fn init(
         &self,
         sample_rate: f32,
@@ -120,11 +127,24 @@ impl AudioSink for GStreamerAudioSink {
             .map_err(|error| {
                 AudioSinkError::Backend(format!("audioconvert creation failed: {error:?}"))
             })?;
-        let sink = gstreamer::ElementFactory::make("autoaudiosink")
-            .build()
-            .map_err(|error| {
-                AudioSinkError::Backend(format!("autoaudiosink creation failed: {error:?}"))
-            })?;
+        let sink = match &*self.output.borrow() {
+            AudioOutputDevice::Default => gstreamer::ElementFactory::make("autoaudiosink").build(),
+            AudioOutputDevice::Silent => gstreamer::ElementFactory::make("fakesink")
+                .property("sync", true)
+                .build(),
+            AudioOutputDevice::Named(id) => {
+                let monitor = gstreamer::DeviceMonitor::new();
+                let caps = gstreamer_audio::AudioCapsBuilder::new().build();
+                monitor.add_filter(Some("Audio/Sink"), Some(&caps));
+                let device = monitor
+                    .devices()
+                    .into_iter()
+                    .find(|device| device.display_name().as_str() == id)
+                    .ok_or(AudioSinkError::DeviceNotFound)?;
+                device.create_element(None)
+            },
+        }
+        .map_err(|error| AudioSinkError::Backend(format!("Audio sink creation failed: {error}")))?;
         self.pipeline
             .add_many([&appsrc, &resample, &convert, &sink])
             .map_err(|error| AudioSinkError::Backend(error.to_string()))?;

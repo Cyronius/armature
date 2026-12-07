@@ -19,7 +19,7 @@ use crate::graph::{AudioGraph, InputPort, NodeId, OutputPort, PortId};
 use crate::render_thread::{
     AudioRenderThread, AudioRenderThreadMsg, OfflineSuspendCallback, SinkEosCallback,
 };
-use crate::sink::AudioSinkError;
+use crate::sink::{AudioOutputDevice, AudioSinkError};
 
 /// Describes the state of the audio context on the control thread.
 #[derive(Clone, Copy, Debug, PartialEq, MallocSizeOf)]
@@ -248,6 +248,16 @@ impl AudioContext {
             let _ = rx.recv();
         }
         *self.output_timestamp.lock().unwrap()
+    }
+
+    pub fn select_output(&self, device: AudioOutputDevice) -> Result<(), AudioSinkError> {
+        let (reply, response) = mpsc::channel();
+        self.sender
+            .send(AudioRenderThreadMsg::SelectOutput(device, reply))
+            .map_err(|_| AudioSinkError::StateChangeFailed)?;
+        response
+            .recv()
+            .map_err(|_| AudioSinkError::StateChangeFailed)?
     }
 
     pub fn create_node(&self, node_type: AudioNodeInit, ch: ChannelInfo) -> Option<NodeId> {

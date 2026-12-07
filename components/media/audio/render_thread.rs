@@ -32,7 +32,7 @@ use crate::offline_sink::OfflineAudioSink;
 use crate::oscillator_node::OscillatorNode;
 use crate::panner_node::PannerNode;
 use crate::script_processor_node::ScriptProcessorNode;
-use crate::sink::{AudioSink, AudioSinkError};
+use crate::sink::{AudioOutputDevice, AudioSink, AudioSinkError};
 use crate::stereo_panner::StereoPannerNode;
 use crate::wave_shaper_node::WaveShaperNode;
 use crate::{AudioBackend, AudioStreamReader};
@@ -52,6 +52,7 @@ pub enum AudioRenderThreadMsg {
     Close(Sender<StateChangeResult>),
     SinkNeedData,
     UpdateOutputTimestamp(Sender<()>),
+    SelectOutput(AudioOutputDevice, Sender<Result<(), AudioSinkError>>),
 
     DisconnectAllFrom(NodeId),
     DisconnectOutput(PortId<OutputPort>),
@@ -154,6 +155,7 @@ pub struct AudioRenderThread {
     pub sample_rate: f32,
     pub current_time: f64,
     output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
+    output_time_offset: f64,
     pub current_frame: Tick,
     render_frame: Arc<AtomicU64>,
     pub muted: bool,
@@ -195,6 +197,7 @@ impl AudioRenderThread {
             sample_rate,
             current_time: 0.,
             output_timestamp,
+            output_time_offset: 0.,
             current_frame: Tick(0),
             render_frame,
             muted: false,
@@ -332,6 +335,29 @@ impl AudioRenderThread {
         self.muted = val;
     }
 
+    fn select_output(&mut self, device: AudioOutputDevice) -> Result<(), AudioSinkError> {
+        let Sink::RealTime(current) = &self.sink else {
+            return Err(AudioSinkError::DeviceNotFound);
+        };
+        let replacement = (self.sink_factory)()?;
+        replacement.configure_output(device)?;
+        replacement.init(self.sample_rate, self.sender.clone())?;
+
+        if self.state == ProcessingState::Running {
+            current.stop()?;
+            if let Err(error) = replacement.play() {
+                let _ = current.play();
+                return Err(error);
+            }
+        }
+
+        // New sinks start their local timestamp at zero. Keep their positions
+        // in the time coordinate system of the existing render graph.
+        self.output_time_offset = self.current_time;
+        self.sink = Sink::RealTime(replacement);
+        Ok(())
+    }
+
     fn update_output_timestamp(&self) {
         if self.state != ProcessingState::Running || self.current_frame == Tick(0) {
             return;
@@ -342,7 +368,7 @@ impl AudioRenderThread {
         let Some(position) = sink.output_position() else {
             return;
         };
-        let position = position.min(self.current_time);
+        let position = (self.output_time_offset + position).min(self.current_time);
         let mut last_timestamp = self.output_timestamp.lock().unwrap();
         if last_timestamp.is_none_or(|timestamp| position > timestamp.context_time) {
             *last_timestamp = Some(OutputTimestamp {
@@ -378,6 +404,9 @@ impl AudioRenderThread {
                 AudioRenderThreadMsg::UpdateOutputTimestamp(tx) => {
                     context.update_output_timestamp();
                     let _ = tx.send(());
+                },
+                AudioRenderThreadMsg::SelectOutput(device, tx) => {
+                    let _ = tx.send(context.select_output(device));
                 },
                 AudioRenderThreadMsg::MessageNode(id, msg) => {
                     context.graph.node_mut(id).message(msg, sample_rate)
