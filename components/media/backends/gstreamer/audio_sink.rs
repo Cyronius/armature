@@ -243,6 +243,16 @@ impl AudioSink for GStreamerAudioSink {
             .map_err(|_| AudioSinkError::BufferPushFailed)
     }
 
+    fn output_position(&self) -> Option<f64> {
+        if self.pipeline.current_state() != gstreamer::State::Playing {
+            return None;
+        }
+
+        self.pipeline
+            .query_position::<gstreamer::ClockTime>()
+            .map(|position| position.nseconds() as f64 / 1e9)
+    }
+
     fn set_eos_callback(&self, _: Box<dyn Fn(Box<dyn AsRef<[f32]>>) + Send + Sync + 'static>) {}
 }
 

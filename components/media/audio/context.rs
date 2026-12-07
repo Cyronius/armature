@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::Builder;
 
 use malloc_size_of_derive::MallocSizeOf;
+use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_media_traits::{BackendMsg, ClientContextId, MediaInstance, MediaInstanceError};
 
 use crate::AudioBackend;
@@ -33,6 +34,12 @@ pub enum ProcessingState {
 }
 
 pub type StateChangeResult = Option<()>;
+
+#[derive(Clone, Copy, MallocSizeOf)]
+pub struct OutputTimestamp {
+    pub context_time: f64,
+    pub sampled_at: CrossProcessInstant,
+}
 
 /// Identify the type of playback, which affects tradeoffs between audio output
 /// and power consumption.
@@ -123,6 +130,8 @@ pub struct AudioContext {
     backend_chan: Arc<Mutex<Sender<BackendMsg>>>,
     /// Rendering thread communication channel.
     sender: Sender<AudioRenderThreadMsg>,
+    #[conditional_malloc_size_of]
+    output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
     /// State of the audio context on the control thread.
     state: Cell<ProcessingState>,
     /// Number of samples that will be played in one second.
@@ -168,6 +177,8 @@ impl AudioContext {
         let listener = graph.listener_id();
 
         let (init_sender, init_receiver) = mpsc::channel();
+        let output_timestamp = Arc::new(Mutex::new(None));
+        let render_timestamp = output_timestamp.clone();
         Builder::new()
             .name("AudioRenderThread".to_owned())
             .spawn(move || {
@@ -178,6 +189,7 @@ impl AudioContext {
                     graph,
                     options,
                     init_sender,
+                    render_timestamp,
                 )
             })
             .expect("Failed to spawn AudioRenderThread");
@@ -190,6 +202,7 @@ impl AudioContext {
             client_context_id: *client_context_id,
             backend_chan,
             sender,
+            output_timestamp,
             state: Cell::new(ProcessingState::Suspended),
             sample_rate,
             dest_node,
@@ -214,6 +227,18 @@ impl AudioContext {
         let (tx, rx) = mpsc::channel();
         let _ = self.sender.send(AudioRenderThreadMsg::GetCurrentTime(tx));
         rx.recv().unwrap()
+    }
+
+    pub fn output_timestamp(&self) -> Option<OutputTimestamp> {
+        let (tx, rx) = mpsc::channel();
+        if self
+            .sender
+            .send(AudioRenderThreadMsg::UpdateOutputTimestamp(tx))
+            .is_ok()
+        {
+            let _ = rx.recv();
+        }
+        *self.output_timestamp.lock().unwrap()
     }
 
     pub fn create_node(&self, node_type: AudioNodeInit, ch: ChannelInfo) -> Option<NodeId> {

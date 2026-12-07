@@ -63,6 +63,7 @@ use crate::dom::audio::offlineaudiocontext::OfflineAudioContext;
 use crate::dom::audio::oscillatornode::OscillatorNode;
 use crate::dom::audio::pannernode::PannerNode;
 use crate::dom::audio::periodicwave::PeriodicWave;
+use crate::dom::audio::scriptprocessornode::ScriptProcessorNode;
 use crate::dom::audio::stereopannernode::StereoPannerNode;
 use crate::dom::audio::waveshapernode::WaveShaperNode;
 use crate::dom::bindings::buffer_source::HeapBufferSource;
@@ -489,6 +490,17 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
             self,
             &AnalyserOptions::empty(),
         )
+    }
+
+    /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-createscriptprocessor>
+    fn CreateScriptProcessor(
+        &self,
+        cx: &mut JSContext,
+        buffer_size: u32,
+        inputs: u32,
+        outputs: u32,
+    ) -> Fallible<DomRoot<ScriptProcessorNode>> {
+        ScriptProcessorNode::new(cx, self, buffer_size, inputs, outputs)
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-createbiquadfilter>

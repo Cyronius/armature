@@ -43,6 +43,7 @@ use crate::dom::bindings::root::DomRoot;
 use crate::dom::html::htmlmediaelement::HTMLMediaElement;
 use crate::dom::mediastream::MediaStream;
 use crate::dom::mediastreamtrack::MediaStreamTrack;
+use crate::dom::performance::performance::ToDOMHighResTimeStamp;
 use crate::dom::promise::{Promise, RootedPromise};
 use crate::dom::window::Window;
 
@@ -153,12 +154,26 @@ impl AudioContextMethods<crate::DomTypeHolder> for AudioContext {
         Finite::wrap(self.output_latency)
     }
 
-    /// <https://webaudio.github.io/web-audio-api/#dom-audiocontext-outputlatency>
+    /// <https://webaudio.github.io/web-audio-api/#dom-audiocontext-getoutputtimestamp>
     fn GetOutputTimestamp(&self) -> AudioTimestamp {
-        // TODO
+        let timestamp = self
+            .context
+            .audio_context_impl()
+            .lock()
+            .unwrap()
+            .output_timestamp();
+        let (context_time, performance_time) =
+            timestamp.map_or((0., Finite::wrap(0.)), |timestamp| {
+                let origin = self.global().as_window().navigation_start();
+                (
+                    timestamp.context_time,
+                    (timestamp.sampled_at - origin).to_dom_high_res_time_stamp(),
+                )
+            });
+
         AudioTimestamp {
-            contextTime: Some(Finite::wrap(0.)),
-            performanceTime: Some(Finite::wrap(0.)),
+            contextTime: Some(Finite::wrap(context_time)),
+            performanceTime: Some(performance_time),
         }
     }
 

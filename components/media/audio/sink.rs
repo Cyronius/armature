@@ -35,5 +35,9 @@ pub trait AudioSink: Send {
     fn stop(&self) -> Result<(), AudioSinkError>;
     fn has_enough_data(&self) -> bool;
     fn push_data(&self, chunk: Chunk) -> Result<(), AudioSinkError>;
+    /// The current position, in seconds, of the device playing the stream.
+    fn output_position(&self) -> Option<f64> {
+        None
+    }
     fn set_eos_callback(&self, callback: SinkEosCallback);
 }

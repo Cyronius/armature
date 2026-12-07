@@ -10,12 +10,17 @@ use malloc_size_of_derive::MallocSizeOf;
 use petgraph::Direction;
 use petgraph::algo::tarjan_scc;
 use petgraph::graph::DefaultIx;
-use petgraph::stable_graph::{NodeIndex, StableGraph};
-use petgraph::visit::{DfsPostOrder, EdgeRef, Reversed};
+use petgraph::stable_graph::{EdgeReference, NodeIndex, StableGraph};
+use petgraph::visit::{
+    Dfs, DfsPostOrder, EdgeFiltered, EdgeRef, IntoEdges, IntoNodeIdentifiers, NodeIndexable,
+    Reversed,
+};
 use rustc_hash::FxHashSet;
 use smallvec::SmallVec;
 
-use crate::audio_node::{AudioNodeEngine, BlockInfo, ChannelCountMode, ChannelInterpretation};
+use crate::audio_node::{
+    AudioNodeEngine, AudioNodeType, BlockInfo, ChannelCountMode, ChannelInterpretation,
+};
 use crate::block::{Block, Chunk};
 use crate::destination_node::DestinationNode;
 use crate::listener::AudioListenerNode;
@@ -118,6 +123,7 @@ pub struct AudioGraph {
     graph: StableGraph<Node, Edge>,
     dest_id: NodeId,
     dests: Vec<NodeId>,
+    script_processors: Vec<NodeId>,
     listener_id: NodeId,
 }
 
@@ -189,13 +195,25 @@ impl AudioGraph {
             graph,
             dest_id,
             dests: vec![dest_id],
+            script_processors: Vec::new(),
             listener_id,
         }
     }
 
     /// Create a node, obtain its id
     pub(crate) fn add_node(&mut self, node: Box<dyn AudioNodeEngine>) -> NodeId {
-        NodeId(self.graph.add_node(Node::new(node)))
+        let script_processor = node.node_type() == AudioNodeType::ScriptProcessorNode;
+        let id = NodeId(self.graph.add_node(Node::new(node)));
+        if script_processor {
+            self.script_processors.push(id);
+        }
+        id
+    }
+
+    pub(crate) fn waiting_for_scripts(&self) -> bool {
+        self.script_processors
+            .iter()
+            .any(|id| self.node_mut(*id).waiting_for_script())
     }
 
     /// Connect an output port to an input port
@@ -368,22 +386,76 @@ impl AudioGraph {
     /// <https://webaudio.github.io/web-audio-api/#rendering-loop>
     pub fn process(&mut self, info: &BlockInfo) -> Chunk {
         // Step 4.2. Order the AudioNodes of the BaseAudioContext to be processed.
-        let cycle_nodes = self.detect_nodes_in_cycles();
+        let original_cycles = Self::detect_nodes_in_cycles(&self.graph);
+        let feedback_delays: FxHashSet<_> = original_cycles
+            .iter()
+            .copied()
+            .filter(|ix| self.graph[*ix].node.borrow().node_type() == AudioNodeType::DelayNode)
+            .collect();
+
+        // A feedback delay's reader depends on delayTime modulation. Its audio
+        // inputs belong to a separate writer, which runs after the readers.
+        let dependencies = EdgeFiltered::from_fn(&self.graph, |edge: EdgeReference<'_, Edge>| {
+            !feedback_delays.contains(&edge.target()) ||
+                edge.weight()
+                    .connections
+                    .iter()
+                    .any(|connection| matches!(connection.input_idx, PortIndex::Param(_)))
+        });
+        let cycle_nodes = if feedback_delays.is_empty() {
+            original_cycles
+        } else {
+            Self::detect_nodes_in_cycles(&dependencies)
+        };
+
+        let mut roots: SmallVec<[_; 4]> = self.dests.iter().map(|dest| dest.0).collect();
+        // A connected processor can consume its input through audioprocess
+        // even when its output does not reach a destination.
+        roots.extend(
+            self.script_processors
+                .iter()
+                .filter_map(|id| self.graph.neighbors_undirected(id.0).next().map(|_| id.0)),
+        );
+        let mut writers: SmallVec<[_; 4]> = SmallVec::new();
+        if !feedback_delays.is_empty() {
+            // Follow the original graph to find reachable writers, including
+            // those whose inputs will become separate traversal roots.
+            let reversed = Reversed(&self.graph);
+            let mut reachable = Dfs::empty(reversed);
+            for root in roots.clone() {
+                reachable.move_to(root);
+                while let Some(ix) = reachable.next(reversed) {
+                    if feedback_delays.contains(&ix) {
+                        writers.push(ix);
+                        roots.extend(
+                            self.graph
+                                .edges_directed(ix, Direction::Incoming)
+                                .filter(|edge| {
+                                    edge.weight().connections.iter().any(|connection| {
+                                        matches!(connection.input_idx, PortIndex::Port(_))
+                                    })
+                                })
+                                .map(|edge| edge.source()),
+                        );
+                    }
+                }
+            }
+        }
 
         // DFS post order: Children are processed before their parent,
         // which is exactly what we need since the parent depends on the
         // children's output
         //
         // This will only visit each node once
-        let reversed = Reversed(&self.graph);
+        let reversed = Reversed(&dependencies);
 
-        let mut blocks: SmallVec<[SmallVec<[Block; 1]>; 1]> = SmallVec::new();
+        let mut blocks = SmallVec::new();
         let mut output_counts: SmallVec<[u32; 1]> = SmallVec::new();
 
         let mut visit = DfsPostOrder::empty(reversed);
 
-        for dest in &self.dests {
-            visit.move_to(dest.0);
+        for root in roots {
+            visit.move_to(root);
 
             while let Some(ix) = visit.next(reversed) {
                 let mut curr = self.graph[ix].node.borrow_mut();
@@ -404,91 +476,15 @@ impl AudioGraph {
                     continue;
                 }
 
-                let mut chunk = Chunk::default();
-                chunk
-                    .blocks
-                    .resize(curr.input_count() as usize, Default::default());
-
-                // if we have inputs, collect all the computed blocks
-                // and construct a Chunk
-
-                // set up scratch space to store all the blocks
-                blocks.clear();
-                blocks.resize(curr.input_count() as usize, Default::default());
-
-                let mode = curr.channel_count_mode();
-                let count = curr.channel_count();
-                let interpretation = curr.channel_interpretation();
-
-                // all edges to this node are from its dependencies
-                for edge in self.graph.edges_directed(ix, Direction::Incoming) {
-                    let edge = edge.weight();
-                    for connection in &edge.connections {
-                        let mut block = connection
-                            .cache
-                            .borrow_mut()
-                            .take()
-                            .expect("Cache should have been filled from traversal");
-
-                        match connection.input_idx {
-                            PortIndex::Port(idx) => {
-                                blocks[idx as usize].push(block);
-                            },
-                            PortIndex::Param(param) => {
-                                // param inputs are downmixed to mono
-                                // https://webaudio.github.io/web-audio-api/#dom-audionode-connect-destinationparam-output
-                                block.mix(1, ChannelInterpretation::Speakers);
-                                curr.get_param(param).add_block(block)
-                            },
-                            PortIndex::Listener(_) => curr.set_listenerdata(block),
-                        }
-                    }
-                }
-
-                for (i, mut blocks) in blocks.drain(..).enumerate() {
-                    if blocks.is_empty() {
-                        if mode == ChannelCountMode::Explicit {
-                            // It's silence, but mix it anyway
-                            chunk.blocks[i].mix(count, interpretation);
-                        }
-                    } else if blocks.len() == 1 {
-                        chunk.blocks[i] = blocks.pop().expect("`blocks` had length 1");
-                        match mode {
-                            ChannelCountMode::Explicit => {
-                                chunk.blocks[i].mix(count, interpretation);
-                            },
-                            ChannelCountMode::ClampedMax => {
-                                if chunk.blocks[i].chan_count() > count {
-                                    chunk.blocks[i].mix(count, interpretation);
-                                }
-                            },
-                            // It's one channel, it maxes itself
-                            ChannelCountMode::Max => (),
-                        }
-                    } else {
-                        let mix_count = match mode {
-                            ChannelCountMode::Explicit => count,
-                            _ => {
-                                let mut max = 0; // max channel count
-                                for block in &blocks {
-                                    max = cmp::max(max, block.chan_count());
-                                }
-                                if mode == ChannelCountMode::ClampedMax {
-                                    max = cmp::min(max, count);
-                                }
-                                max
-                            },
-                        };
-                        let block = blocks.into_iter().fold(Block::default(), |acc, mut block| {
-                            block.mix(mix_count, interpretation);
-                            acc.sum(block)
-                        });
-                        chunk.blocks[i] = block;
-                    }
-                }
-
-                // actually run the node engine
-                let mut out = curr.process(chunk, info);
+                let feedback = feedback_delays.contains(&ix);
+                let chunk = self.mix_inputs(ix, curr.as_mut(), &mut blocks, |port| {
+                    !feedback || matches!(port, PortIndex::Param(_))
+                });
+                let mut out = if feedback {
+                    curr.as_delay_node().unwrap().read_feedback(info)
+                } else {
+                    curr.process(chunk, info)
+                };
 
                 assert_eq!(out.len(), curr.output_count() as usize);
                 if curr.output_count() == 0 {
@@ -534,6 +530,14 @@ impl AudioGraph {
                 }
             }
         }
+        for writer in writers {
+            let mut node = self.graph[writer].node.borrow_mut();
+            let inputs = self.mix_inputs(writer, node.as_mut(), &mut blocks, |port| {
+                matches!(port, PortIndex::Port(_))
+            });
+            node.as_delay_node().unwrap().write_feedback(inputs, info);
+        }
+
         // The destination node stores its output on itself, extract it.
         self.graph[self.dest_id.0]
             .node
@@ -542,50 +546,120 @@ impl AudioGraph {
             .expect("Destination node should have data cached")
     }
 
+    fn mix_inputs(
+        &self,
+        ix: NodeIndex<DefaultIx>,
+        curr: &mut dyn AudioNodeEngine,
+        blocks: &mut SmallVec<[SmallVec<[Block; 1]>; 1]>,
+        include: impl Fn(PortIndex<InputPort>) -> bool,
+    ) -> Chunk {
+        let mut chunk = Chunk::default();
+        chunk
+            .blocks
+            .resize(curr.input_count() as usize, Default::default());
+
+        // if we have inputs, collect all the computed blocks
+        // and construct a Chunk
+
+        // set up scratch space to store all the blocks
+        blocks.clear();
+        blocks.resize(curr.input_count() as usize, Default::default());
+
+        let mode = curr.channel_count_mode();
+        let count = curr.channel_count();
+        let interpretation = curr.channel_interpretation();
+
+        // all edges to this node are from its dependencies
+        for edge in self.graph.edges_directed(ix, Direction::Incoming) {
+            let edge = edge.weight();
+            for connection in &edge.connections {
+                if !include(connection.input_idx) {
+                    continue;
+                }
+                let mut block = connection
+                    .cache
+                    .borrow_mut()
+                    .take()
+                    .expect("Cache should have been filled from traversal");
+
+                match connection.input_idx {
+                    PortIndex::Port(idx) => {
+                        blocks[idx as usize].push(block);
+                    },
+                    PortIndex::Param(param) => {
+                        // param inputs are downmixed to mono
+                        // https://webaudio.github.io/web-audio-api/#dom-audionode-connect-destinationparam-output
+                        block.mix(1, ChannelInterpretation::Speakers);
+                        curr.get_param(param).add_block(block)
+                    },
+                    PortIndex::Listener(_) => curr.set_listenerdata(block),
+                }
+            }
+        }
+
+        for (i, mut blocks) in blocks.drain(..).enumerate() {
+            if blocks.is_empty() {
+                if mode == ChannelCountMode::Explicit {
+                    // It's silence, but mix it anyway
+                    chunk.blocks[i].mix(count, interpretation);
+                }
+            } else if blocks.len() == 1 {
+                chunk.blocks[i] = blocks.pop().expect("`blocks` had length 1");
+                match mode {
+                    ChannelCountMode::Explicit => {
+                        chunk.blocks[i].mix(count, interpretation);
+                    },
+                    ChannelCountMode::ClampedMax => {
+                        if chunk.blocks[i].chan_count() > count {
+                            chunk.blocks[i].mix(count, interpretation);
+                        }
+                    },
+                    // It's one channel, it maxes itself
+                    ChannelCountMode::Max => (),
+                }
+            } else {
+                let mix_count = match mode {
+                    ChannelCountMode::Explicit => count,
+                    _ => {
+                        let mut max = 0; // max channel count
+                        for block in &blocks {
+                            max = cmp::max(max, block.chan_count());
+                        }
+                        if mode == ChannelCountMode::ClampedMax {
+                            max = cmp::min(max, count);
+                        }
+                        max
+                    },
+                };
+                let block = blocks.into_iter().fold(Block::default(), |acc, mut block| {
+                    block.mix(mix_count, interpretation);
+                    acc.sum(block)
+                });
+                chunk.blocks[i] = block;
+            }
+        }
+
+        chunk
+    }
+
     /// Obtain a mutable reference to a node
     pub(crate) fn node_mut(&self, ix: NodeId) -> RefMut<'_, Box<dyn AudioNodeEngine>> {
         self.graph[ix.0].node.borrow_mut()
     }
 
-    /// Detect cycles in this graph and return the indices of their nodes.
-    ///
-    /// This covers the cycle-related part of step 4.2. Tarjan's algorithm finds
-    /// the cycles, and [`Self::process`] mutes the affected nodes as required by
-    /// step 4.2.7.
-    ///
-    /// The outer render-loop steps, including returning `render_result`, are
-    /// outside this method because [`Self::process`] returns audio data.
-    ///
-    /// <https://webaudio.github.io/web-audio-api/#rendering-loop>
-    ///
-    /// > 4. Process a render quantum.
-    /// >    2. Order the AudioNodes of the BaseAudioContext to be processed.
-    /// >       4. Let cycle breakers be an empty set of DelayNodes. It will contain all the
-    /// >          DelayNodes that are part of a cycle.
-    /// >       5. For each AudioNode node in nodes:
-    /// >          1. If node is a DelayNode that is part of a cycle, add it to cycle breakers
-    /// >             and remove it from nodes.
-    /// >       6. For each DelayNode delay in cycle breakers:
-    /// >          1. Let delayWriter and delayReader respectively be a DelayWriter and a
-    /// >             DelayReader, for delay. Add delayWriter and delayReader to nodes. Disconnect
-    /// >             delay from all its input and outputs.
-    /// >             Note: This breaks the cycle: if a DelayNode is in a cycle, its two ends can be
-    /// >             considered separately, because delay lines cannot be smaller than one render
-    /// >             quantum when in a cycle.
-    /// >       7. If nodes contains cycles, mute all the AudioNodes that are part of this cycle, and
-    /// >          remove them from nodes.
-    ///
-    /// TODO: Implement steps 4.2.4–4.2.6 for cyclic `DelayNode`s by replacing
-    /// each with a `DelayWriter` and `DelayReader`.
-    fn detect_nodes_in_cycles(&self) -> FxHashSet<NodeIndex<DefaultIx>> {
+    /// Find nodes that belong to a strongly connected component with a cycle.
+    fn detect_nodes_in_cycles<G>(graph: G) -> FxHashSet<NodeIndex<DefaultIx>>
+    where
+        G: IntoNodeIdentifiers<NodeId = NodeIndex<DefaultIx>> + IntoEdges + NodeIndexable,
+    {
         let mut cycle_nodes = FxHashSet::default();
-        for component in tarjan_scc(&self.graph) {
+        for component in tarjan_scc(graph) {
             // Tarjan's algorithm groups the graph into strongly connected components.
             // A component with multiple nodes is a cycle; a single-node component is a
             // cycle only when the node has an edge to itself.
             let is_cycle = component.len() > 1 ||
                 component.first().is_some_and(|node_index| {
-                    self.graph
+                    graph
                         .edges(*node_index)
                         .any(|edge| edge.target() == *node_index)
                 });

@@ -163,7 +163,11 @@ impl AudioNodeEngine for AudioBufferSourceNode {
     fn process(&mut self, mut inputs: Chunk, info: &BlockInfo) -> Chunk {
         debug_assert!(inputs.is_empty());
 
-        if self.buffer.is_none() {
+        if self
+            .buffer
+            .as_ref()
+            .is_none_or(|buffer| buffer.chans() == 0)
+        {
             inputs.blocks.push(Default::default());
             return inputs;
         }
@@ -400,7 +404,7 @@ impl AudioBuffer {
     }
 
     pub fn len(&self) -> usize {
-        self.buffers[0].len()
+        self.buffers.first().map_or(0, Vec::len)
     }
 
     pub fn is_empty(&self) -> bool {

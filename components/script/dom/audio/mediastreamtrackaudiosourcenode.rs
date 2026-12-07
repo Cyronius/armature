@@ -8,6 +8,7 @@ use js::rust::HandleObject;
 use script_bindings::reflector::reflect_dom_object_with_proto;
 use servo_media::audio::audio_node::AudioNodeInit;
 use servo_media::audio::graph::NodeId;
+use servo_media::streams::MediaStreamType;
 
 use crate::dom::audio::audiocontext::AudioContext;
 use crate::dom::audio::audionode::AudioNode;
@@ -59,6 +60,11 @@ impl MediaStreamTrackAudioSourceNodeMethods<crate::DomTypeHolder>
         context: &AudioContext,
         options: &MediaStreamTrackAudioSourceOptions,
     ) -> Fallible<DomRoot<MediaStreamTrackAudioSourceNode>> {
+        if options.mediaStreamTrack.ty() != MediaStreamType::Audio {
+            return Err(Error::InvalidState(Some(
+                "The media stream track is not an audio track".into(),
+            )));
+        }
         let node_options: UnwrappedAudioNodeOptions = Default::default();
         if AudioNode::channel_count_check(node_options.count) {
             return Err(Error::NotSupported(Some(String::from(

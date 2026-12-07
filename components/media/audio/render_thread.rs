@@ -3,8 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::sync::mpsc::{Receiver, Sender};
+use std::sync::{Arc, Mutex};
 
 use malloc_size_of_derive::MallocSizeOf;
+use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_media_streams::{MediaSocket, MediaStreamId};
 
 use crate::analyser_node::AnalyserNode;
@@ -14,7 +16,7 @@ use crate::block::{Chunk, FRAMES_PER_BLOCK, Tick};
 use crate::buffer_source_node::AudioBufferSourceNode;
 use crate::channel_node::{ChannelMergerNode, ChannelSplitterNode};
 use crate::constant_source_node::ConstantSourceNode;
-use crate::context::{AudioContextOptions, ProcessingState, StateChangeResult};
+use crate::context::{AudioContextOptions, OutputTimestamp, ProcessingState, StateChangeResult};
 use crate::convolver_node::ConvolverNode;
 use crate::delay_node::DelayNode;
 use crate::dynamics_compressor_node::DynamicsCompressorNode;
@@ -27,6 +29,7 @@ use crate::media_stream_source_node::MediaStreamSourceNode;
 use crate::offline_sink::OfflineAudioSink;
 use crate::oscillator_node::OscillatorNode;
 use crate::panner_node::PannerNode;
+use crate::script_processor_node::ScriptProcessorNode;
 use crate::sink::{AudioSink, AudioSinkError};
 use crate::stereo_panner::StereoPannerNode;
 use crate::wave_shaper_node::WaveShaperNode;
@@ -47,6 +50,7 @@ pub enum AudioRenderThreadMsg {
     Close(Sender<StateChangeResult>),
     SinkNeedData,
     GetCurrentTime(Sender<f64>),
+    UpdateOutputTimestamp(Sender<()>),
 
     DisconnectAllFrom(NodeId),
     DisconnectOutput(PortId<OutputPort>),
@@ -142,11 +146,13 @@ pub type ReaderFactoryCallback =
 pub struct AudioRenderThread {
     pub graph: AudioGraph,
     pub sink: Sink,
+    sender: Sender<AudioRenderThreadMsg>,
     pub sink_factory: Box<dyn Fn() -> Result<Box<dyn AudioSink + 'static>, AudioSinkError>>,
     pub reader_factory: Box<ReaderFactoryCallback>,
     pub state: ProcessingState,
     pub sample_rate: f32,
     pub current_time: f64,
+    output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
     pub current_frame: Tick,
     pub muted: bool,
     /// The frames at which an offline context should suspend, in ascending order.
@@ -163,6 +169,7 @@ impl AudioRenderThread {
         sample_rate: f32,
         graph: AudioGraph,
         options: AudioContextOptions,
+        output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
     ) -> Result<Self, AudioSinkError> {
         let sink_factory = Box::new(|| B::make_sink().map(|s| Box::new(s) as Box<dyn AudioSink>));
         let reader_factory = Box::new(|id, sample_rate| B::make_streamreader(id, sample_rate));
@@ -173,16 +180,18 @@ impl AudioRenderThread {
             ),
         };
 
-        sink.init(sample_rate, sender)?;
+        sink.init(sample_rate, sender.clone())?;
 
         Ok(Self {
             graph,
             sink,
+            sender,
             sink_factory,
             reader_factory,
             state: ProcessingState::Suspended,
             sample_rate,
             current_time: 0.,
+            output_timestamp,
             current_frame: Tick(0),
             muted: false,
             offline_suspend_frames: Default::default(),
@@ -200,8 +209,15 @@ impl AudioRenderThread {
         graph: AudioGraph,
         options: AudioContextOptions,
         init_sender: Sender<Result<(), AudioSinkError>>,
+        output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
     ) {
-        let mut thread = match Self::prepare_thread::<B>(sender, sample_rate, graph, options) {
+        let mut thread = match Self::prepare_thread::<B>(
+            sender,
+            sample_rate,
+            graph,
+            options,
+            output_timestamp,
+        ) {
             Ok(thread) => {
                 let _ = init_sender.send(Ok(()));
                 thread
@@ -263,6 +279,9 @@ impl AudioRenderThread {
                     ch,
                 ))
             },
+            AudioNodeInit::ScriptProcessorNode(options) => {
+                Box::new(ScriptProcessorNode::new(ch, options, self.sender.clone()))
+            },
             AudioNodeInit::ChannelSplitterNode => Box::new(ChannelSplitterNode::new(ch)),
             AudioNodeInit::WaveShaperNode(options) => Box::new(WaveShaperNode::new(options, ch)),
             AudioNodeInit::MediaElementSourceNode => Box::new(MediaElementSourceNode::new(ch)),
@@ -301,6 +320,26 @@ impl AudioRenderThread {
         self.muted = val;
     }
 
+    fn update_output_timestamp(&self) {
+        if self.state != ProcessingState::Running || self.current_frame == Tick(0) {
+            return;
+        }
+        let Sink::RealTime(sink) = &self.sink else {
+            return;
+        };
+        let Some(position) = sink.output_position() else {
+            return;
+        };
+        let position = position.min(self.current_time);
+        let mut last_timestamp = self.output_timestamp.lock().unwrap();
+        if last_timestamp.is_none_or(|timestamp| position > timestamp.context_time) {
+            *last_timestamp = Some(OutputTimestamp {
+                context_time: position,
+                sampled_at: CrossProcessInstant::now(),
+            });
+        }
+    }
+
     fn event_loop(&mut self, event_queue: Receiver<AudioRenderThreadMsg>) {
         let sample_rate = self.sample_rate;
         let handle_msg = move |context: &mut Self, msg: AudioRenderThreadMsg| -> bool {
@@ -316,14 +355,20 @@ impl AudioRenderThread {
                     let _ = tx.send(context.resume());
                 },
                 AudioRenderThreadMsg::Suspend(tx) => {
+                    context.update_output_timestamp();
                     let _ = tx.send(context.suspend());
                 },
                 AudioRenderThreadMsg::Close(tx) => {
+                    context.update_output_timestamp();
                     let _ = tx.send(context.suspend());
                     break_loop = true;
                 },
                 AudioRenderThreadMsg::GetCurrentTime(response) => {
                     response.send(context.current_time).unwrap()
+                },
+                AudioRenderThreadMsg::UpdateOutputTimestamp(tx) => {
+                    context.update_output_timestamp();
+                    let _ = tx.send(());
                 },
                 AudioRenderThreadMsg::MessageNode(id, msg) => {
                     context.graph.node_mut(id).message(msg, sample_rate)
@@ -366,12 +411,16 @@ impl AudioRenderThread {
         };
 
         loop {
-            if self.sink.has_enough_data() || self.state == ProcessingState::Suspended {
+            if self.sink.has_enough_data() ||
+                self.state == ProcessingState::Suspended ||
+                (matches!(self.sink, Sink::Offline(_)) && self.graph.waiting_for_scripts())
+            {
                 // If we are not processing audio or
                 // if we have already pushed enough data into the audio sink
                 // we wait for messages coming from the control thread or
                 // the audio sink. The audio sink will notify whenever it
-                // needs more data.
+                // needs more data. Offline rendering also waits for script
+                // processing while continuing to handle control messages.
                 if event_queue.recv().is_ok_and(|msg| handle_msg(self, msg)) {
                     break;
                 }

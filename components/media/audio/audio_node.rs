@@ -16,7 +16,7 @@ use crate::buffer_source_node::{AudioBufferSourceNodeMessage, AudioBufferSourceN
 use crate::channel_node::ChannelNodeOptions;
 use crate::constant_source_node::ConstantSourceNodeOptions;
 use crate::convolver_node::{ConvolverNodeMessage, ConvolverNodeOptions};
-use crate::delay_node::DelayNodeOptions;
+use crate::delay_node::{DelayNode, DelayNodeOptions};
 use crate::dynamics_compressor_node::DynamicsCompressorOptions;
 use crate::gain_node::GainNodeOptions;
 use crate::iir_filter_node::IIRFilterNodeOptions;
@@ -24,6 +24,7 @@ use crate::media_element_source_node::MediaElementSourceNodeMessage;
 use crate::oscillator_node::{OscillatorNodeMessage, OscillatorNodeOptions};
 use crate::panner_node::{PannerNodeMessage, PannerNodeOptions};
 use crate::param::{Param, ParamRate, ParamType, UserAutomationEvent};
+use crate::script_processor_node::ScriptProcessorOptions;
 use crate::stereo_panner::StereoPannerOptions;
 use crate::wave_shaper_node::{WaveShaperNodeMessage, WaveShaperNodeOptions};
 
@@ -48,7 +49,7 @@ pub enum AudioNodeInit {
     OscillatorNode(OscillatorNodeOptions),
     PannerNode(PannerNodeOptions),
     PeriodicWave,
-    ScriptProcessorNode,
+    ScriptProcessorNode(ScriptProcessorOptions),
     StereoPannerNode(StereoPannerOptions),
     WaveShaperNode(WaveShaperNodeOptions),
 }
@@ -190,6 +191,14 @@ pub(crate) trait AudioNodeEngine: Send + AudioNodeCommon {
             AudioNodeMessage::SetParamRate(id, rate) => self.get_param(id).set_rate(rate),
             _ => self.message_specific(msg, sample_rate),
         }
+    }
+
+    fn waiting_for_script(&mut self) -> bool {
+        false
+    }
+
+    fn as_delay_node(&mut self) -> Option<&mut DelayNode> {
+        None
     }
 
     /// Messages specific to this node

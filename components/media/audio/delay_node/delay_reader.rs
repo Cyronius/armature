@@ -15,7 +15,7 @@ use crate::param::{Param, ParamType};
 /// > It is connected to the same AudioNodes as the DelayNode it was created from.
 #[derive(AudioNodeCommon)]
 pub(crate) struct DelayReader {
-    channel_info: ChannelInfo,
+    pub(super) channel_info: ChannelInfo,
     // Tracks the delay time in terms of number of frames, relative to each frame in the input block.
     // When reading from the buffer, we look for the stored block with the relevant frames
     delay_frames: [f32; FRAMES_PER_BLOCK_USIZE],
@@ -46,28 +46,6 @@ impl DelayReader {
             upmixed_block,
             delay_time,
         }
-    }
-
-    /// <https://webaudio.github.io/web-audio-api/#dom-delaynode-delaytime>
-    fn update_parameters(&mut self, info: &BlockInfo, tick: Tick) -> bool {
-        let updated = self.delay_time.update(info, tick);
-        self.update_delay_frames(tick.0 as usize, self.delay_time.value() * info.sample_rate);
-        updated
-    }
-
-    /// 1.18.4
-    /// > When producing an output buffer, a DelayReader MUST yield exactly the audio that was written to the
-    /// > corresponding DelayWriter delayTime seconds ago.
-    ///
-    /// We are processing tick t, where t ranges from 0 to (FRAMES_PER_BLOCK - 1).
-    /// The DelayWriter is writing a frame into the delay line every tick.
-    /// Let delay_frame = delay_time * sample_rate, at tick t.
-    /// Now let's process tick t + 1. delay_frame must increase by 1 to account for the new tick.
-    /// There are FRAMES_PER_BLOCK - 1 - t ticks to process after tick t.
-    /// So after processing all ticks (FRAMES_PER_BLOCK - 1),
-    /// delay_frames[t] = delay_time * sample_rate + FRAMES_PER_BLOCK - 1 - t
-    fn update_delay_frames(&mut self, tick: usize, value: f32) {
-        self.delay_frames[tick] = value + FRAMES_PER_BLOCK_USIZE as f32 - 1. - tick as f32;
     }
 
     /// Calculates the output channel count
@@ -165,7 +143,11 @@ impl DelayReader {
                         {
                             let mut maybe_upmixed_block = self.upmixed_block.write();
                             if let Some(upmixed_block) = maybe_upmixed_block.as_ref() {
-                                if upmixed_block.index() != block_index {
+                                if upmixed_block.index() != block_index ||
+                                    upmixed_block.block().chan_count() != channel_count ||
+                                    upmixed_block.interpretation !=
+                                        self.channel_info.interpretation
+                                {
                                     *maybe_upmixed_block =
                                         Some(self.upmix_block(block_index, channel_count, block));
                                 }
@@ -207,22 +189,31 @@ impl DelayReader {
     }
 }
 
+impl DelayReader {
+    pub(super) fn process_delay(&mut self, info: &BlockInfo, feedback: bool) -> Chunk {
+        for i in 0..FRAMES_PER_BLOCK_USIZE {
+            self.delay_time.update(info, Tick(i as u64));
+            let mut delay_frames = self.delay_time.value() * info.sample_rate;
+            if feedback {
+                // The writer has yet to append this quantum. Clamp the delay to at
+                // least one quantum and index from the end of the previous quantum.
+                let quantum = FRAMES_PER_BLOCK_USIZE as f32;
+                delay_frames = delay_frames.max(quantum) - quantum;
+            }
+            self.delay_frames[i] = delay_frames + (FRAMES_PER_BLOCK_USIZE - 1 - i) as f32;
+        }
+
+        self.read()
+    }
+}
+
 impl AudioNodeEngine for DelayReader {
     fn node_type(&self) -> AudioNodeType {
         AudioNodeType::DelayReader
     }
 
     fn process(&mut self, _inputs: Chunk, info: &BlockInfo) -> Chunk {
-        // Reset the delay frames array
-        self.delay_frames = [0.; FRAMES_PER_BLOCK_USIZE];
-
-        // Update delay_frames
-        for i in 0..FRAMES_PER_BLOCK_USIZE {
-            self.update_parameters(info, Tick(i as u64));
-        }
-
-        // Read from the internal buffer
-        self.read()
+        self.process_delay(info, false)
     }
 
     fn get_param(&mut self, id: ParamType) -> &mut Param {
