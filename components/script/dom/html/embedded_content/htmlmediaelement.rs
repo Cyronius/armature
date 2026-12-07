@@ -2391,11 +2391,11 @@ impl HTMLMediaElement {
         };
 
         let audio_renderer = self.audio_renderer.borrow().as_ref().map(|renderer| {
-            let origin = Arc::new(AtomicU8::new(if matches!(resource, Resource::Object) {
-                MediaAudioOrigin::Clean as u8
-            } else {
-                MediaAudioOrigin::Unknown as u8
-            }));
+            let origin = match resource {
+                Resource::Object | Resource::MediaSource(_) => MediaAudioOrigin::Clean,
+                Resource::Url(_) => MediaAudioOrigin::Unknown,
+            };
+            let origin = Arc::new(AtomicU8::new(origin as u8));
             *self.audio_renderer_origin.borrow_mut() = Some(origin.clone());
             Arc::new(Mutex::new(OriginCheckedAudioRenderer {
                 renderer: renderer.clone(),
