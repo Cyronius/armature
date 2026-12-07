@@ -70,7 +70,7 @@ Each points column uses the Armature results for the test IDs covered by that co
 | XMLHttpRequest | 440 | 97.54% | 92.1% | 99.77% | +7.7 | +2.23 |
 | Mixed Content | 388 | 96.12% | 87.6% | 93.04% | +5.4 | -3.08 |
 | Shadow DOM | 366 | 82.45% (328/366) | 67.3% | 98.91% | +31.6 | +16.46 |
-| Web Audio | 355 | 72.65% | 58.9% | 64.07% | +5.2 | -8.58 |
+| Web Audio | 355 | 72.65% | 58.9% | 65.76% | +6.9 | -6.88 |
 | Workers | 336 | 95.38% | 91.8% | 99.11% | +7.3 | +3.73 |
 | Web Crypto | 334 | 66.89% | 97.5% | 100.00% | +2.5 | +33.11 |
 | Streams | 317 | 93.36% | 91.6% | 100.00% | +8.4 | +6.64 |
@@ -149,10 +149,10 @@ passkeys from top-level pages and same-origin frames.
 
 ### Web Audio
 
-Sites can use `new DynamicsCompressorNode(context)` or `context.createDynamicsCompressor()` in
-real-time and offline audio graphs. The compressor supports mono and stereo input, parameter
-automation, and gain-reduction metering. Custom JavaScript audio processors using `AudioWorklet`
-or `ScriptProcessorNode` remain unsupported. [Web Audio test results](docs/armature/measurement-notes.md#web-audio-rerun)
+Live and offline audio graphs support dynamics compression, feedback loops through `DelayNode`,
+and legacy JavaScript audio processing with `createScriptProcessor()`. GStreamer-backed audio contexts
+report playback timestamps through `getOutputTimestamp()`. `AudioWorklet` remains under development.
+[Web Audio test results](docs/armature/measurement-notes.md#web-audio-rerun)
 
 ### Clipboard
 

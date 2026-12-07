@@ -28,14 +28,21 @@ checkout may use different revisions of tests with the same ID. [Firefox 161.0 W
 
 ## Web Audio rerun
 
-On 5 December 2026, the Linux release build scored **64.07%** across all 355 `webaudio/` test IDs,
-up from **62.04%** on 30 November. It passed 5,182 of 5,748 reported subtests. The README Web Audio
-row uses this rerun. The whole-suite total retains the 30 November measurement.
+On 6 December 2026, the Linux release build at `157b45d781a` scored **65.76%** across all
+355 `webaudio/` test IDs and passed 5,251 of 5,752 reported subtests. The run used four workers and a
+writable `XDG_CACHE_HOME` for GStreamer. Firefox 161.0 scored **72.65%** on the same 355 IDs, a gap
+of 6.88 percentage points. The README uses this run for Web Audio. The whole-suite total comes from
+30 November.
 
-Two Servo-specific tests also passed. The interface exposure test checks the new compressor
-constructor. The rendering regression checks stereo gain reduction and look-ahead in an offline
-context, then checks for non-silent samples from a live oscillator routed through the compressor.
-These two tests are outside the 355-test Web Audio score.
+The delay feedback and legacy script-processor rendering tests passed. The Servo-specific interface
+check and the regression for zero-channel processors, graph changes from a script callback, and
+self-connected delays also passed. The two Servo-specific IDs are outside the Web Audio score.
+The media-element script-processor test received audio, but its recorded samples differed from the
+reference. The media-stream volume subtest timed out.
+
+The 5 December release build scored **64.07%** across the same 355 IDs and passed 5,182 of 5,748
+reported subtests. Its targeted regression covered stereo compression and look-ahead in offline
+and live audio graphs.
 
 ## Historical Servo comparison
 
