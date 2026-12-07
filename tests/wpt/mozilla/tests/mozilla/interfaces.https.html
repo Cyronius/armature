@@ -323,6 +323,8 @@ test_interfaces([
   "MediaQueryList",
   "MediaQueryListEvent",
   "MediaSession",
+  // These bindings are exposed together when the native MSE backend is available.
+  ...("MediaSource" in window ? ["MediaSource", "SourceBuffer", "SourceBufferList"] : []),
   "MediaStream",
   "MediaStreamAudioDestinationNode",
   "MediaStreamAudioSourceNode",
