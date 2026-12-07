@@ -27,6 +27,7 @@ use js::jsapi::{GCReason, JSGCParamKey, JSTracer};
 use js::realm::CurrentRealm;
 use js::rust::wrappers2::{JS_GC, JS_GetGCParameter};
 use malloc_size_of::malloc_size_of_is_0;
+use net_traits::blob_url_store::UrlWithBlobClaim;
 use net_traits::policy_container::PolicyContainer;
 use net_traits::request::{Destination, Origin, PreloadedResources, RequestClient};
 use rustc_hash::FxHashMap;
@@ -183,6 +184,8 @@ impl WorkletMethods<crate::DomTypeHolder> for Worklet {
         debug!("Adding Worklet module {}.", module_url_record);
 
         let global_scope = self.window.as_global_scope();
+        let module_url_record =
+            ensure_blob_referenced_by_url_is_kept_alive(global_scope, module_url_record);
 
         let pending_tasks_struct = PendingTasksStruct::new();
 
@@ -266,7 +269,7 @@ pub(crate) trait WorkletThreadPool: JSTraceable {
         global_type: WorkletGlobalScopeType,
         origin: ImmutableOrigin,
         base_url: ServoUrl,
-        script_url: ServoUrl,
+        script_url: UrlWithBlobClaim,
         policy_container: Arc<PolicyContainer>,
         credentials: RequestCredentials,
         pending_tasks_struct: PendingTasksStruct,
@@ -402,7 +405,7 @@ impl WorkletThreadPool for StatelessWorkletThreadPool {
         global_type: WorkletGlobalScopeType,
         origin: ImmutableOrigin,
         base_url: ServoUrl,
-        script_url: ServoUrl,
+        script_url: UrlWithBlobClaim,
         policy_container: Arc<PolicyContainer>,
         credentials: RequestCredentials,
         pending_tasks_struct: PendingTasksStruct,
@@ -499,7 +502,7 @@ impl WorkletThreadPool for StatefulWorkletThreadPool {
         global_type: WorkletGlobalScopeType,
         origin: ImmutableOrigin,
         base_url: ServoUrl,
-        script_url: ServoUrl,
+        script_url: UrlWithBlobClaim,
         policy_container: Arc<PolicyContainer>,
         credentials: RequestCredentials,
         pending_tasks_struct: PendingTasksStruct,
@@ -579,7 +582,7 @@ pub(crate) enum WorkletControl {
         global_type: WorkletGlobalScopeType,
         origin: ImmutableOrigin,
         base_url: ServoUrl,
-        script_url: ServoUrl,
+        script_url: UrlWithBlobClaim,
         policy_container: Arc<PolicyContainer>,
         credentials: RequestCredentials,
         pending_tasks_struct: PendingTasksStruct,
@@ -872,14 +875,14 @@ impl WorkletThread {
         global_scope: &WorkletGlobalScope,
         pipeline_id: PipelineId,
         origin: ImmutableOrigin,
-        script_url: ServoUrl,
+        script_url: UrlWithBlobClaim,
         policy_container: Arc<PolicyContainer>,
         credentials: RequestCredentials,
         pending_tasks_struct: PendingTasksStruct,
         promise: TrustedPromise,
         cx: &mut JSContext,
     ) {
-        debug!("Fetching from {}.", script_url);
+        debug!("Fetching from {}.", &*script_url);
         // TODO: Settings object?
 
         // TODO: Fetch the script asynchronously?
@@ -906,8 +909,6 @@ impl WorkletThread {
         let promise_task = Rc::new(RefCell::new(Some(promise)));
         let script_thread_sender = self.global_init.to_script_thread_sender.clone();
         let rooted_global = DomRoot::from_ref(global);
-        let script_url = ensure_blob_referenced_by_url_is_kept_alive(global, script_url);
-
         // NOTE: We implement the rest of the steps in AddModule here
         // <https://html.spec.whatwg.org/multipage/#dom-worklet-addmodule>
         // Step 6.4. For each workletGlobalScope of workletInstance's global scopes,
