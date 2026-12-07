@@ -93,9 +93,27 @@ The targeted Windows clipboard run on 24 November passed all 61 tests and 247 su
 In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
 89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)
 
+The 6 December Linux media run covered the following targeted WPT selections. Firefox results use
+the same test IDs. [Media playback measurement notes](docs/armature/measurement-notes.md#media-source-playback)
+
+| Targeted selection | Tests | Armature | Firefox 161.0 |
+|---|--:|--:|--:|
+| Media Source Extensions follow-up cases | 8 | 0.00% | 90.62% |
+| File API object URLs | 16 | 83.97% | 99.53% |
+| HTML media-element event smoke tests | 2 | 75.00% | 100.00% |
+
 ## Added features
 
 Capabilities Armature has that upstream Servo does not, beyond fixes that raise conformance.
+
+### Media Source Extensions on Linux
+
+Armature can attach `MediaSource` object URLs to audio and video elements on Linux when GStreamer
+provides `libgstmse-1.0` and the `msesrc` plugin. This supports media players that fetch separate
+audio and video segments, including fragmented MP4 and WebM streams.
+
+The implementation exposes the window APIs. GStreamer 1.28 has incomplete support for explicit
+buffer removal, codec changes, and some append-window operations.
 
 ### WebAuthn passkeys
 
