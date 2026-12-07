@@ -184,7 +184,12 @@ struct Connection {
     output_idx: PortIndex<OutputPort>,
     /// When the from node finishes processing, it will push
     /// its data into this cache for the input node to read
-    cache: RefCell<Option<Block>>,
+    cache: RefCell<Option<CachedOutput>>,
+}
+
+struct CachedOutput {
+    block: Block,
+    active: bool,
 }
 
 impl AudioGraph {
@@ -495,9 +500,10 @@ impl AudioGraph {
                 }
 
                 let feedback = feedback_delays.contains(&ix);
-                let chunk = self.mix_inputs(ix, curr.as_mut(), &mut blocks, |port| {
-                    !feedback || matches!(port, PortIndex::Param(_))
-                });
+                let (chunk, active_input) =
+                    self.mix_inputs(ix, curr.as_mut(), &mut blocks, |port| {
+                        !feedback || matches!(port, PortIndex::Param(_))
+                    });
                 let mut out = if feedback {
                     curr.as_delay_node().unwrap().read_feedback(info)
                 } else {
@@ -508,6 +514,7 @@ impl AudioGraph {
                 if curr.output_count() == 0 {
                     continue;
                 }
+                let active = curr.output_is_active(active_input, &out);
 
                 // Count how many output connections fan out from each port
                 // This is so that we don't have to needlessly clone audio buffers
@@ -540,7 +547,7 @@ impl AudioGraph {
                             } else {
                                 out[conn.output_idx].clone()
                             };
-                            *conn.cache.borrow_mut() = Some(block);
+                            *conn.cache.borrow_mut() = Some(CachedOutput { block, active });
                         } else {
                             unreachable!()
                         }
@@ -550,7 +557,7 @@ impl AudioGraph {
         }
         for writer in writers {
             let mut node = self.graph[writer].node.borrow_mut();
-            let inputs = self.mix_inputs(writer, node.as_mut(), &mut blocks, |port| {
+            let (inputs, _) = self.mix_inputs(writer, node.as_mut(), &mut blocks, |port| {
                 matches!(port, PortIndex::Port(_))
             });
             node.as_delay_node().unwrap().write_feedback(inputs, info);
@@ -570,7 +577,7 @@ impl AudioGraph {
         curr: &mut dyn AudioNodeEngine,
         blocks: &mut SmallVec<[SmallVec<[Block; 1]>; 1]>,
         include: impl Fn(PortIndex<InputPort>) -> bool,
-    ) -> Chunk {
+    ) -> (Chunk, bool) {
         let mut chunk = Chunk::default();
         chunk
             .blocks
@@ -586,6 +593,8 @@ impl AudioGraph {
         let mode = curr.channel_count_mode();
         let count = curr.channel_count();
         let interpretation = curr.channel_interpretation();
+        let is_worklet = curr.node_type() == AudioNodeType::AudioWorkletNode;
+        let mut active_input = false;
 
         // all edges to this node are from its dependencies
         for edge in self.graph.edges_directed(ix, Direction::Incoming) {
@@ -594,7 +603,7 @@ impl AudioGraph {
                 if !include(connection.input_idx) {
                     continue;
                 }
-                let mut block = connection
+                let CachedOutput { mut block, active } = connection
                     .cache
                     .borrow_mut()
                     .take()
@@ -602,7 +611,10 @@ impl AudioGraph {
 
                 match connection.input_idx {
                     PortIndex::Port(idx) => {
-                        blocks[idx as usize].push(block);
+                        active_input |= active;
+                        if active || !is_worklet {
+                            blocks[idx as usize].push(block);
+                        }
                     },
                     PortIndex::Param(param) => {
                         // param inputs are downmixed to mono
@@ -617,7 +629,7 @@ impl AudioGraph {
 
         for (i, mut blocks) in blocks.drain(..).enumerate() {
             if blocks.is_empty() {
-                if curr.node_type() == AudioNodeType::AudioWorkletNode {
+                if is_worklet {
                     chunk.blocks[i] = Block::empty();
                 } else if mode == ChannelCountMode::Explicit {
                     // It's silence, but mix it anyway
@@ -659,7 +671,7 @@ impl AudioGraph {
             }
         }
 
-        chunk
+        (chunk, active_input)
     }
 
     /// Obtain a mutable reference to a node
@@ -705,7 +717,10 @@ impl AudioGraph {
             for connection in &edge.connections {
                 if let PortIndex::Port(index) = connection.output_idx {
                     if index < output_count {
-                        *connection.cache.borrow_mut() = Some(Block::default());
+                        *connection.cache.borrow_mut() = Some(CachedOutput {
+                            block: Block::default(),
+                            active: false,
+                        });
                     }
                 } else {
                     unreachable!()

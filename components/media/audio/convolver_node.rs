@@ -32,6 +32,7 @@ pub(crate) struct ConvolverNode {
     buffer: Option<Arc<AudioBuffer>>,
     normalize: bool,
     convolvers: Option<Vec<FFTConvolver<f32>>>,
+    tail_frames: usize,
 }
 
 // <https://webaudio.github.io/web-audio-api/#dom-convolvernode-normalize>
@@ -147,12 +148,14 @@ impl ConvolverNode {
             buffer,
             normalize: options.normalize,
             convolvers,
+            tail_frames: 0,
         }
     }
 
     fn handle_convolver_message(&mut self, message: ConvolverNodeMessage, _sample_rate: f32) {
         match message {
             ConvolverNodeMessage::SetBuffer(maybe_buffer) => {
+                self.tail_frames = 0;
                 let mut buffer = maybe_buffer;
                 // <https://webaudio.github.io/web-audio-api/#dom-convolvernode-normalize>
                 // > Changes to this value do not take effect until the next time the buffer attribute is set.
@@ -181,6 +184,19 @@ impl ConvolverNode {
 impl AudioNodeEngine for ConvolverNode {
     fn node_type(&self) -> AudioNodeType {
         AudioNodeType::ConvolverNode
+    }
+
+    fn output_is_active(&mut self, active_input: bool, _output: &Chunk) -> bool {
+        let Some(buffer) = &self.buffer else {
+            return false;
+        };
+        if active_input {
+            self.tail_frames = buffer.len().saturating_sub(1);
+            return true;
+        }
+        let active = self.tail_frames > 0;
+        self.tail_frames = self.tail_frames.saturating_sub(FRAMES_PER_BLOCK_USIZE);
+        active
     }
 
     fn process(&mut self, mut inputs: Chunk, _info: &BlockInfo) -> Chunk {

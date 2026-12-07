@@ -52,6 +52,10 @@ impl AudioNodeEngine for ConstantSourceNode {
         AudioNodeType::ConstantSourceNode
     }
 
+    fn output_is_active(&mut self, _active_input: bool, output: &Chunk) -> bool {
+        !output.blocks[0].is_silence()
+    }
+
     fn has_pending_ended_event(&self) -> bool {
         self.start_at.is_some() && self.onended_callback.is_some()
     }

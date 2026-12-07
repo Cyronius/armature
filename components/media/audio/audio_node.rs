@@ -158,6 +158,11 @@ pub(crate) trait AudioNodeEngine: Send + AudioNodeCommon {
 
     fn process(&mut self, inputs: Chunk, info: &BlockInfo) -> Chunk;
 
+    /// Activity is separate from sample values. A node can actively emit zeros.
+    fn output_is_active(&mut self, _active_input: bool, _output: &Chunk) -> bool {
+        true
+    }
+
     /// <https://webaudio.github.io/web-audio-api/#mute>
     ///
     /// Muting an AudioNode means that its output MUST be silence for the

@@ -78,6 +78,7 @@ pub(crate) struct AudioBufferSourceNode {
     detune: Param,
     /// Whether we need to compute offsets from scratch.
     initialized_pos: bool,
+    finished: bool,
     /// Indicates if the region of audio data designated by loopStart and loopEnd
     /// should be played continuously in a loop.
     loop_enabled: bool,
@@ -114,6 +115,7 @@ impl AudioBufferSourceNode {
             buffer_pos: 0.,
             detune: Param::new_krate(options.detune),
             initialized_pos: false,
+            finished: false,
             loop_enabled: options.loop_enabled,
             loop_end: options.loop_end,
             loop_start: options.loop_start,
@@ -156,6 +158,10 @@ impl AudioNodeEngine for AudioBufferSourceNode {
         AudioNodeType::AudioBufferSourceNode
     }
 
+    fn output_is_active(&mut self, _active_input: bool, output: &Chunk) -> bool {
+        !output.blocks[0].is_silence()
+    }
+
     fn has_pending_ended_event(&self) -> bool {
         self.start_at.is_some() && self.onended_callback.is_some()
     }
@@ -167,10 +173,10 @@ impl AudioNodeEngine for AudioBufferSourceNode {
     fn process(&mut self, mut inputs: Chunk, info: &BlockInfo) -> Chunk {
         debug_assert!(inputs.is_empty());
 
-        if self
-            .buffer
-            .as_ref()
-            .is_none_or(|buffer| buffer.chans() == 0)
+        if self.finished ||
+            self.buffer
+                .as_ref()
+                .is_none_or(|buffer| buffer.chans() == 0)
         {
             inputs.blocks.push(Default::default());
             return inputs;
@@ -353,6 +359,7 @@ impl AudioNodeEngine for AudioBufferSourceNode {
         if !self.loop_enabled && (self.buffer_pos < 0. || self.buffer_pos >= buffer.len() as f64) ||
             self.buffer_duration <= 0.
         {
+            self.finished = true;
             self.maybe_trigger_onended_callback();
         }
 

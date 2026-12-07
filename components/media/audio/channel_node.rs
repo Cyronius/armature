@@ -34,6 +34,10 @@ impl AudioNodeEngine for ChannelMergerNode {
         AudioNodeType::ChannelMergerNode
     }
 
+    fn output_is_active(&mut self, active_input: bool, _output: &Chunk) -> bool {
+        active_input
+    }
+
     fn process(&mut self, mut inputs: Chunk, _: &BlockInfo) -> Chunk {
         debug_assert!(inputs.len() == self.channels as usize);
 
@@ -81,6 +85,10 @@ impl ChannelSplitterNode {
 impl AudioNodeEngine for ChannelSplitterNode {
     fn node_type(&self) -> AudioNodeType {
         AudioNodeType::ChannelSplitterNode
+    }
+
+    fn output_is_active(&mut self, active_input: bool, _output: &Chunk) -> bool {
+        active_input
     }
 
     fn process(&mut self, mut inputs: Chunk, _: &BlockInfo) -> Chunk {
