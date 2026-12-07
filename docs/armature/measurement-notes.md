@@ -28,11 +28,22 @@ checkout may use different revisions of tests with the same ID. [Firefox 161.0 W
 
 ## Web Audio rerun
 
-On 6 December 2026, the Linux release build at `181ca7c3e6a` scored **76.51%** across all
+On 6 December 2026, the Linux release build at `25d1f82478d` scored **77.36%** across all
+355 `webaudio/` test IDs and passed 5,524 of 5,872 reported subtests, with zero crashes. The
+four-worker run used a writable `XDG_CACHE_HOME` for GStreamer and alternate WPT server ports.
+Firefox 161.0 scored **72.65%** on the same IDs, a gap of 4.71 percentage points. The three
+Servo-specific IDs also passed. The README uses this run for Web Audio. The whole-suite total
+comes from 30 November.
+
+The 83-ID focused run and the full area run both passed the processor lifetime, promise checkpoint,
+and processor construction port tests. A source now becomes inactive exactly at its scheduled
+boundary. Registering and returning a previously constructed processor preserves that object's
+original port.
+
+Earlier on 6 December 2026, the Linux release build at `181ca7c3e6a` scored **76.51%** across all
 355 `webaudio/` test IDs and passed 5,518 of 5,872 reported subtests, with zero crashes. The
 four-worker run used a writable `XDG_CACHE_HOME` for GStreamer and alternate WPT server ports.
 Firefox 161.0 scored **72.65%** on the same IDs, a gap of 3.87 percentage points using unrounded scores.
-The README uses this run for Web Audio. The whole-suite total comes from 30 November.
 
 Output selection added 14 passing IDL assertions. All three Servo-specific checks passed,
 including sink change ordering, rendering with a silent sink, and cancellation of an outstanding
