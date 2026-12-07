@@ -17,7 +17,6 @@ pub struct WorkletParameterOptions {
 }
 
 pub struct WorkletRenderQuantum {
-    pub frame: u64,
     pub inputs: Chunk,
     pub output_channels: Vec<u8>,
     pub parameters: Vec<(String, Vec<f32>)>,
@@ -135,7 +134,6 @@ impl AudioNodeEngine for AudioWorkletNode {
             })
             .collect();
         let result = (self.processor)(WorkletRenderQuantum {
-            frame: info.frame.0,
             inputs,
             output_channels: output_channels.clone(),
             parameters,

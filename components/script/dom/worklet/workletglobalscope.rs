@@ -5,7 +5,7 @@
 #![cfg_attr(crown, allow(crown::jscontext_first_arg))]
 
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crossbeam_channel::Sender;
@@ -236,6 +236,7 @@ impl From<&Window> for WorkletGlobalScopeInit {
 
         WorkletGlobalScopeInit {
             audio_message_port: None,
+            audio_render_frame: None,
             to_script_thread_sender: window.main_thread_script_chan().clone(),
             resource_threads: global_scope.resource_threads().clone(),
             storage_threads: global_scope.storage_threads().clone(),
@@ -256,6 +257,7 @@ impl From<&Window> for WorkletGlobalScopeInit {
 #[derive(Clone)]
 pub(crate) struct WorkletGlobalScopeInit {
     pub(crate) audio_message_port: Option<Arc<Mutex<Option<StructuredSerializedData>>>>,
+    pub(crate) audio_render_frame: Option<Arc<AtomicU64>>,
     /// Channel to the main script thread
     pub(crate) to_script_thread_sender: Sender<MainThreadScriptMsg>,
     /// Channel to a resource thread

@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
@@ -50,7 +51,6 @@ pub enum AudioRenderThreadMsg {
     Suspend(Sender<StateChangeResult>),
     Close(Sender<StateChangeResult>),
     SinkNeedData,
-    GetCurrentTime(Sender<f64>),
     UpdateOutputTimestamp(Sender<()>),
 
     DisconnectAllFrom(NodeId),
@@ -155,6 +155,7 @@ pub struct AudioRenderThread {
     pub current_time: f64,
     output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
     pub current_frame: Tick,
+    render_frame: Arc<AtomicU64>,
     pub muted: bool,
     /// The frames at which an offline context should suspend, in ascending order.
     pub offline_suspend_frames: std::collections::BTreeSet<usize>,
@@ -171,6 +172,7 @@ impl AudioRenderThread {
         graph: AudioGraph,
         options: AudioContextOptions,
         output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
+        render_frame: Arc<AtomicU64>,
     ) -> Result<Self, AudioSinkError> {
         let sink_factory = Box::new(|| B::make_sink().map(|s| Box::new(s) as Box<dyn AudioSink>));
         let reader_factory = Box::new(|id, sample_rate| B::make_streamreader(id, sample_rate));
@@ -194,6 +196,7 @@ impl AudioRenderThread {
             current_time: 0.,
             output_timestamp,
             current_frame: Tick(0),
+            render_frame,
             muted: false,
             offline_suspend_frames: Default::default(),
             offline_suspend_callback: None,
@@ -203,6 +206,7 @@ impl AudioRenderThread {
     /// Start the audio render thread
     ///
     /// In case something fails, it will instead start a thread with a dummy backend
+    #[expect(clippy::too_many_arguments)]
     pub fn start<B: AudioBackend>(
         event_queue: Receiver<AudioRenderThreadMsg>,
         sender: Sender<AudioRenderThreadMsg>,
@@ -211,6 +215,7 @@ impl AudioRenderThread {
         options: AudioContextOptions,
         init_sender: Sender<Result<(), AudioSinkError>>,
         output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
+        render_frame: Arc<AtomicU64>,
     ) {
         let mut thread = match Self::prepare_thread::<B>(
             sender,
@@ -218,6 +223,7 @@ impl AudioRenderThread {
             graph,
             options,
             output_timestamp,
+            render_frame,
         ) {
             Ok(thread) => {
                 let _ = init_sender.send(Ok(()));
@@ -369,9 +375,6 @@ impl AudioRenderThread {
                     let _ = tx.send(context.suspend());
                     break_loop = true;
                 },
-                AudioRenderThreadMsg::GetCurrentTime(response) => {
-                    response.send(context.current_time).unwrap()
-                },
                 AudioRenderThreadMsg::UpdateOutputTimestamp(tx) => {
                     context.update_output_timestamp();
                     let _ = tx.send(());
@@ -465,6 +468,8 @@ impl AudioRenderThread {
                     // increment current frame by the render quantum size.
                     self.current_frame += FRAMES_PER_BLOCK;
                     self.current_time = self.current_frame / self.sample_rate as f64;
+                    self.render_frame
+                        .store(self.current_frame.0, Ordering::Relaxed);
                 } else {
                     eprintln!("Could not push data to audio sink");
                 }

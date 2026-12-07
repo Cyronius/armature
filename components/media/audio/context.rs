@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::Cell;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::Builder;
@@ -132,6 +133,8 @@ pub struct AudioContext {
     sender: Sender<AudioRenderThreadMsg>,
     #[conditional_malloc_size_of]
     output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
+    #[ignore_malloc_size_of = "Shared with the rendering thread"]
+    render_frame: Arc<AtomicU64>,
     /// State of the audio context on the control thread.
     state: Cell<ProcessingState>,
     /// Number of samples that will be played in one second.
@@ -179,6 +182,8 @@ impl AudioContext {
         let (init_sender, init_receiver) = mpsc::channel();
         let output_timestamp = Arc::new(Mutex::new(None));
         let render_timestamp = output_timestamp.clone();
+        let render_frame = Arc::new(AtomicU64::new(0));
+        let shared_frame = render_frame.clone();
         Builder::new()
             .name("AudioRenderThread".to_owned())
             .spawn(move || {
@@ -190,6 +195,7 @@ impl AudioContext {
                     options,
                     init_sender,
                     render_timestamp,
+                    shared_frame,
                 )
             })
             .expect("Failed to spawn AudioRenderThread");
@@ -203,6 +209,7 @@ impl AudioContext {
             backend_chan,
             sender,
             output_timestamp,
+            render_frame,
             state: Cell::new(ProcessingState::Suspended),
             sample_rate,
             dest_node,
@@ -224,9 +231,11 @@ impl AudioContext {
     }
 
     pub fn current_time(&self) -> f64 {
-        let (tx, rx) = mpsc::channel();
-        let _ = self.sender.send(AudioRenderThreadMsg::GetCurrentTime(tx));
-        rx.recv().unwrap()
+        self.render_frame.load(Ordering::Relaxed) as f64 / f64::from(self.sample_rate)
+    }
+
+    pub fn render_frame(&self) -> Arc<AtomicU64> {
+        self.render_frame.clone()
     }
 
     pub fn output_timestamp(&self) -> Option<OutputTimestamp> {

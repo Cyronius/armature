@@ -2,10 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::cell::Cell;
 use std::ptr;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use dom_struct::dom_struct;
 use js::context::JSContext;
@@ -71,7 +70,9 @@ pub(crate) struct AudioWorkletGlobalScope {
     worklet_port: MutNullableDom<MessagePort>,
     #[ignore_malloc_size_of = "mozjs"]
     instances: DomRefCell<HashMapTracedValues<u64, Box<Heap<JSVal>>>>,
-    current_frame: Cell<u64>,
+    #[no_trace]
+    #[ignore_malloc_size_of = "Shared with the rendering thread"]
+    render_frame: Arc<AtomicU64>,
     sample_rate: f32,
 }
 
@@ -100,7 +101,10 @@ impl AudioWorkletGlobalScope {
             construction_port: Default::default(),
             worklet_port: Default::default(),
             instances: Default::default(),
-            current_frame: Cell::new(0),
+            render_frame: init
+                .audio_render_frame
+                .clone()
+                .expect("AudioWorklet requires a rendering clock"),
             sample_rate,
         });
         let global = AudioWorkletGlobalScopeBinding::Wrap::<crate::DomTypeHolder>(
@@ -192,7 +196,6 @@ impl AudioWorkletGlobalScope {
         id: u64,
         quantum: WorkletRenderQuantum,
     ) -> Fallible<WorkletRenderResult> {
-        self.current_frame.set(quantum.frame);
         rooted!(&in(cx) let mut instance = UndefinedValue());
         {
             let instances = self.instances.borrow();
@@ -349,8 +352,8 @@ impl AudioWorkletGlobalScopeMethods<crate::DomTypeHolder> for AudioWorkletGlobal
                     "Duplicate audio parameter name".into(),
                 )));
             }
-            if !(*descriptor.minValue <= *descriptor.defaultValue
-                && *descriptor.defaultValue <= *descriptor.maxValue)
+            if !(*descriptor.minValue <= *descriptor.defaultValue &&
+                *descriptor.defaultValue <= *descriptor.maxValue)
             {
                 return Err(Error::InvalidState(Some(
                     "Invalid audio parameter range".into(),
@@ -380,11 +383,11 @@ impl AudioWorkletGlobalScopeMethods<crate::DomTypeHolder> for AudioWorkletGlobal
     }
 
     fn CurrentFrame(&self) -> u64 {
-        self.current_frame.get()
+        self.render_frame.load(Ordering::Relaxed)
     }
 
     fn CurrentTime(&self) -> Finite<f64> {
-        Finite::wrap(self.current_frame.get() as f64 / f64::from(self.sample_rate))
+        Finite::wrap(self.CurrentFrame() as f64 / f64::from(self.sample_rate))
     }
 
     fn SampleRate(&self) -> Finite<f32> {

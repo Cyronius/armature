@@ -497,8 +497,15 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
 
     /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-audioworklet>
     fn AudioWorklet(&self, cx: &mut JSContext) -> DomRoot<AudioWorklet> {
-        self.audio_worklet
-            .or_init(|| AudioWorklet::new(cx, self.global().as_window(), self.sample_rate))
+        self.audio_worklet.or_init(|| {
+            let render_frame = self.audio_context_impl.lock().unwrap().render_frame();
+            AudioWorklet::new(
+                cx,
+                self.global().as_window(),
+                self.sample_rate,
+                render_frame,
+            )
+        })
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-createscriptprocessor>

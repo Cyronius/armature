@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::rc::Rc;
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex};
 
 use dom_struct::dom_struct;
@@ -28,8 +29,14 @@ pub(crate) struct AudioWorklet {
 }
 
 impl AudioWorklet {
-    pub(crate) fn new(cx: &mut JSContext, window: &Window, sample_rate: f32) -> DomRoot<Self> {
+    pub(crate) fn new(
+        cx: &mut JSContext,
+        window: &Window,
+        sample_rate: f32,
+        render_frame: Arc<AtomicU64>,
+    ) -> DomRoot<Self> {
         let mut global_init = WorkletGlobalScopeInit::from(window);
+        global_init.audio_render_frame = Some(render_frame);
         let channel = MessageChannel::Constructor(cx, window.as_global_scope(), None);
         let port = channel.Port1();
         let rendered = channel.Port2();
