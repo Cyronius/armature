@@ -2510,9 +2510,6 @@ impl HTMLMediaElement {
                 renderer.lock().unwrap().reset();
             }
         }
-        if let Some(source) = self.media_source.take() {
-            source.close();
-        }
         if self.player.borrow().is_none() {
             return;
         }
@@ -2523,6 +2520,9 @@ impl HTMLMediaElement {
             error!("Could not stop player: {error:?}");
         }
 
+        if let Some(source) = self.media_source.take() {
+            source.close();
+        }
         *self.player.borrow_mut() = None;
         self.video_renderer.lock().unwrap().reset();
         *self.event_handler.borrow_mut() = None;
@@ -2533,6 +2533,12 @@ impl HTMLMediaElement {
     }
 
     pub(crate) fn set_audio_track(&self, idx: usize, enabled: bool) {
+        // The MSE pipeline automatically selects the first track of each
+        // type. Sending a selection during its first metadata notification
+        // races with decodebin3 installing its next stream collection.
+        if self.media_source.get().is_some() && self.ready_state.get() == ReadyState::HaveNothing {
+            return;
+        }
         if let Some(ref player) = *self.player.borrow() &&
             let Err(error) = player.lock().unwrap().set_audio_track(idx as i32, enabled)
         {
@@ -2541,6 +2547,12 @@ impl HTMLMediaElement {
     }
 
     pub(crate) fn set_video_track(&self, idx: usize, enabled: bool) {
+        // The MSE pipeline automatically selects the first track of each
+        // type. Sending a selection during its first metadata notification
+        // races with decodebin3 installing its next stream collection.
+        if self.media_source.get().is_some() && self.ready_state.get() == ReadyState::HaveNothing {
+            return;
+        }
         if let Some(ref player) = *self.player.borrow() &&
             let Err(error) = player.lock().unwrap().set_video_track(idx as i32, enabled)
         {
