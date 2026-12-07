@@ -1,0 +1,34 @@
+[package]
+name = "servo-profile-data"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Armature's saved logins, cards, addresses, bookmarks and history, on Mozilla's application-services stores."
+
+[lib]
+name = "profile_data"
+path = "lib.rs"
+
+[dependencies]
+autofill = { path = "../../third_party/application-services/components/autofill" }
+db-crypto = { path = "../../third_party/application-services/components/support/db-crypto" }
+log = { workspace = true }
+logins = { path = "../../third_party/application-services/components/logins" }
+nss = { package = "nss-as", path = "../../third_party/application-services/components/support/rc_crypto/nss" }
+places = { path = "../../third_party/application-services/components/places" }
+serde = { workspace = true, features = ["derive"] }
+sync-guid = { path = "../../third_party/application-services/components/support/guid" }
+url = { workspace = true }
+zeroize = { workspace = true }
+
+[target.'cfg(all(target_os = "linux", not(target_env = "ohos")))'.dependencies]
+secret-service = { version = "5.2.0", features = ["rt-async-io-crypto-rust"] }
+uuid = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+tempfile = { workspace = true }

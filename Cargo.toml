@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "components/media/examples",
+    "components/profile_data",
     "components/svg",
     "components/xpath",
     "ffi/capi",
@@ -480,6 +481,8 @@ codegen-units = 1
 # The vendored markup5ever (see third_party/markup5ever.md). The vendored html5ever and xml5ever depend on
 # markup5ever by version, so this makes them build against the copy too.
 markup5ever = { path = "third_party/markup5ever" }
+# application-services' stand-in for a mozilla-central build helper (see third_party/application-services.md).
+mozbuild = { path = "third_party/application-services/monorepo-hacks/mozbuild" }
 
 # If you need to temporarily test Servo with a local fork of some upstream
 # crate, add that here. Use the form:
