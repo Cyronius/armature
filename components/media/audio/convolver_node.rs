@@ -183,7 +183,7 @@ impl AudioNodeEngine for ConvolverNode {
         AudioNodeType::ConvolverNode
     }
 
-    fn process(&mut self, inputs: Chunk, _info: &BlockInfo) -> Chunk {
+    fn process(&mut self, mut inputs: Chunk, _info: &BlockInfo) -> Chunk {
         debug_assert!(inputs.len() == 1);
 
         let Some(buffer) = self.buffer.as_ref() else {
@@ -194,7 +194,10 @@ impl AudioNodeEngine for ConvolverNode {
             return inputs;
         };
 
-        let input_block = &inputs.blocks[0];
+        let input_block = &mut inputs.blocks[0];
+        // Feed zeros into the FFT state when the upstream signal stops so its
+        // convolution tail can finish and channel slices remain available.
+        input_block.explicit_silence();
 
         // <https://webaudio.github.io/web-audio-api/#Convolution-channel-configurations>
         let convolution_output = match (input_block.chan_count(), buffer.chans()) {
