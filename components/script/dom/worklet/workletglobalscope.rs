@@ -103,18 +103,20 @@ impl WorkletGlobalScope {
                 cx,
                 closing,
             )),
-            WorkletGlobalScopeType::Audio { sample_rate } => {
-                DomRoot::upcast(AudioWorkletGlobalScope::new(
-                    cx,
-                    pipeline_id,
-                    base_url,
-                    inherited_secure_context,
-                    executor,
-                    init,
-                    closing,
-                    sample_rate,
-                ))
-            },
+            WorkletGlobalScopeType::Audio {
+                sample_rate,
+                quantum_size,
+            } => DomRoot::upcast(AudioWorkletGlobalScope::new(
+                cx,
+                pipeline_id,
+                base_url,
+                inherited_secure_context,
+                executor,
+                init,
+                closing,
+                sample_rate,
+                quantum_size,
+            )),
             WorkletGlobalScopeType::Paint => DomRoot::upcast(PaintWorkletGlobalScope::new(
                 cx,
                 pipeline_id,
@@ -290,5 +292,8 @@ pub(crate) enum WorkletGlobalScopeType {
     /// A paint worklet
     Paint,
     /// A Web Audio processing worklet tied to one audio context.
-    Audio { sample_rate: f32 },
+    Audio {
+        sample_rate: f32,
+        quantum_size: usize,
+    },
 }

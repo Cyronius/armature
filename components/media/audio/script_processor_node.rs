@@ -9,7 +9,7 @@ use std::sync::{Arc, OnceLock};
 use malloc_size_of_derive::MallocSizeOf;
 
 use crate::audio_node::{AudioNodeEngine, AudioNodeType, BlockInfo, ChannelInfo};
-use crate::block::{Block, Chunk, FRAMES_PER_BLOCK_USIZE};
+use crate::block::{Block, Chunk};
 use crate::buffer_source_node::AudioBuffer;
 use crate::render_thread::AudioRenderThreadMsg;
 
@@ -123,9 +123,9 @@ impl AudioNodeEngine for ScriptProcessorNode {
             }
         }
 
-        let block_end = self.offset + FRAMES_PER_BLOCK_USIZE;
+        let block_end = self.offset + info.frames;
         let block_range = self.offset..block_end;
-        let mut output = Block::for_channels_explicit(self.options.outputs.max(1));
+        let mut output = Block::for_channels_explicit(info.frames, self.options.outputs.max(1));
         if let Some(buffer) = &self.playing {
             for (index, channel) in buffer.buffers.iter().enumerate() {
                 if let Some(samples) = channel.get(block_range.clone()) {
@@ -151,8 +151,7 @@ impl AudioNodeEngine for ScriptProcessorNode {
                     vec![vec![0.; self.options.buffer_size]; self.options.inputs as usize],
                 );
                 // The output buffer plays two buffer lengths after its input.
-                let playback_frame =
-                    info.frame.0 + (FRAMES_PER_BLOCK_USIZE + self.options.buffer_size) as u64;
+                let playback_frame = info.frame.0 + (info.frames + self.options.buffer_size) as u64;
                 self.pending = Some((self.buffer_index + 2, rx));
                 callback(ScriptProcessorInput {
                     channels,

@@ -14,6 +14,7 @@ use servo_media_traits::{BackendMsg, ClientContextId, MediaInstance, MediaInstan
 
 use crate::AudioBackend;
 use crate::audio_node::{AudioNodeInit, AudioNodeMessage, ChannelInfo};
+use crate::block::DEFAULT_QUANTUM_SIZE;
 use crate::decoder::{AudioDecoder, AudioDecoderCallbacks, AudioDecoderOptions};
 use crate::graph::{AudioGraph, InputPort, NodeId, OutputPort, PortId};
 use crate::render_thread::{
@@ -61,6 +62,8 @@ pub enum LatencyCategory {
 pub struct RealTimeAudioContextOptions {
     /// Number of samples that will play in one second, measured in Hz.
     pub sample_rate: f32,
+    /// Number of sample frames per render quantum.
+    pub quantum_size: usize,
     /// Type of playback.
     pub latency_hint: LatencyCategory,
 }
@@ -69,6 +72,7 @@ impl Default for RealTimeAudioContextOptions {
     fn default() -> Self {
         Self {
             sample_rate: 44100.,
+            quantum_size: DEFAULT_QUANTUM_SIZE,
             latency_hint: LatencyCategory::Interactive,
         }
     }
@@ -83,6 +87,8 @@ pub struct OfflineAudioContextOptions {
     pub length: usize,
     /// Number of samples that will be rendered in one second, measured in Hz.
     pub sample_rate: f32,
+    /// Number of sample frames per render quantum.
+    pub quantum_size: usize,
 }
 
 impl Default for OfflineAudioContextOptions {
@@ -91,6 +97,7 @@ impl Default for OfflineAudioContextOptions {
             channels: 1,
             length: 0,
             sample_rate: 44100.,
+            quantum_size: DEFAULT_QUANTUM_SIZE,
         }
     }
 }
@@ -112,6 +119,15 @@ impl From<OfflineAudioContextOptions> for AudioContextOptions {
 pub enum AudioContextOptions {
     RealTimeAudioContext(RealTimeAudioContextOptions),
     OfflineAudioContext(OfflineAudioContextOptions),
+}
+
+impl AudioContextOptions {
+    pub fn quantum_size(self) -> usize {
+        match self {
+            Self::RealTimeAudioContext(options) => options.quantum_size,
+            Self::OfflineAudioContext(options) => options.quantum_size,
+        }
+    }
 }
 
 impl Default for AudioContextOptions {

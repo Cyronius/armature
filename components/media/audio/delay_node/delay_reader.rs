@@ -5,7 +5,7 @@
 use num_traits::Zero;
 
 use crate::audio_node::{AudioNodeEngine, AudioNodeType, BlockInfo, ChannelInfo};
-use crate::block::{Block, Chunk, FRAMES_PER_BLOCK_USIZE, Tick};
+use crate::block::{Block, Chunk, Tick};
 use crate::delay_node::{CachedUpmixedBlock, DelayBuffer, UpmixedBlock};
 use crate::param::{Param, ParamType};
 
@@ -18,7 +18,7 @@ pub(crate) struct DelayReader {
     pub(super) channel_info: ChannelInfo,
     // Tracks the delay time in terms of number of frames, relative to each frame in the input block.
     // When reading from the buffer, we look for the stored block with the relevant frames
-    delay_frames: [f32; FRAMES_PER_BLOCK_USIZE],
+    delay_frames: Vec<f32>,
     // Ring buffer where we push to the front.
     // Easier mental model since entries in the back are the oldest.
     delay_line: DelayBuffer,
@@ -26,10 +26,6 @@ pub(crate) struct DelayReader {
     upmixed_block: CachedUpmixedBlock,
     // delay_time param passed on from the delay node. Delay time in seconds.
     delay_time: Param,
-}
-
-fn find_block_with_index(delay_frame_index: usize) -> usize {
-    delay_frame_index / FRAMES_PER_BLOCK_USIZE
 }
 
 impl DelayReader {
@@ -41,7 +37,7 @@ impl DelayReader {
     ) -> Self {
         DelayReader {
             channel_info,
-            delay_frames: [0.; FRAMES_PER_BLOCK_USIZE],
+            delay_frames: Vec::new(),
             delay_line: buffer,
             upmixed_block,
             delay_time,
@@ -77,8 +73,8 @@ impl DelayReader {
                 (frames.0.min(*delay_frame), frames.1.max(*delay_frame))
             });
         // With the range of delay frames we can check which blocks we will be reading from.
-        let earlier_block = find_block_with_index(max_delay_frame.ceil() as usize);
-        let later_block = find_block_with_index(min_delay_frame.floor() as usize);
+        let earlier_block = max_delay_frame.ceil() as usize / self.delay_frames.len();
+        let later_block = min_delay_frame.floor() as usize / self.delay_frames.len();
         // Now search through the potential blocks for their channel counts
         // By construction earlier blocks are in higher indices of the delay line
         let mut channel_count = 0;
@@ -116,18 +112,18 @@ impl DelayReader {
         // If channel count is 0, then no data is outputted.
         // In this case we just return an output block with a single channel of 0s.
         if channel_count.is_zero() {
-            return Chunk::explicit_silence();
+            return Chunk::explicit_silence(self.delay_frames.len());
         }
         let mut has_active_value = false;
         // Initialize the output block
-        let mut output_block = Block::for_channels_explicit(channel_count);
+        let mut output_block = Block::for_channels_explicit(self.delay_frames.len(), channel_count);
         {
             let delay_line = self.delay_line.read();
-            for (tick, delay_frame) in self.delay_frames.into_iter().enumerate() {
+            for (tick, delay_frame) in self.delay_frames.iter().copied().enumerate() {
                 let lower_frame_index = delay_frame.floor() as usize;
                 let higher_frame_index = delay_frame.ceil() as usize;
-                let lower_block_index = find_block_with_index(lower_frame_index);
-                let higher_block_index = find_block_with_index(higher_frame_index);
+                let lower_block_index = lower_frame_index / self.delay_frames.len();
+                let higher_block_index = higher_frame_index / self.delay_frames.len();
                 let mut linear_interpolation_factor = delay_frame.fract();
                 for (frame_index, block_index) in [
                     (lower_frame_index, lower_block_index),
@@ -158,7 +154,7 @@ impl DelayReader {
                         }
                         for channel in 0..channel_count as usize {
                             // Get the position of the target frame within the block
-                            let position_for_block = frame_index % FRAMES_PER_BLOCK_USIZE;
+                            let position_for_block = frame_index % self.delay_frames.len();
                             // Remember that block buffer data goes from oldest to newest
                             let upmixed_value = self
                                 .upmixed_block
@@ -166,7 +162,7 @@ impl DelayReader {
                                 .as_ref()
                                 .map(|upmixed_block| {
                                     upmixed_block.block().data_chan_frame(
-                                        FRAMES_PER_BLOCK_USIZE - 1 - position_for_block,
+                                        self.delay_frames.len() - 1 - position_for_block,
                                         channel as u8,
                                     )
                                 })
@@ -191,16 +187,17 @@ impl DelayReader {
 
 impl DelayReader {
     pub(super) fn process_delay(&mut self, info: &BlockInfo, feedback: bool) -> Chunk {
-        for i in 0..FRAMES_PER_BLOCK_USIZE {
+        self.delay_frames.resize(info.frames, 0.);
+        for i in 0..info.frames {
             self.delay_time.update(info, Tick(i as u64));
             let mut delay_frames = self.delay_time.value() * info.sample_rate;
             if feedback {
                 // The writer has yet to append this quantum. Clamp the delay to at
                 // least one quantum and index from the end of the previous quantum.
-                let quantum = FRAMES_PER_BLOCK_USIZE as f32;
+                let quantum = self.delay_frames.len() as f32;
                 delay_frames = delay_frames.max(quantum) - quantum;
             }
-            self.delay_frames[i] = delay_frames + (FRAMES_PER_BLOCK_USIZE - 1 - i) as f32;
+            self.delay_frames[i] = delay_frames + (self.delay_frames.len() - 1 - i) as f32;
         }
 
         self.read()

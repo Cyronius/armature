@@ -340,9 +340,11 @@ impl AudioBackend for GStreamerBackend {
     fn make_streamreader(
         id: MediaStreamId,
         sample_rate: f32,
+        quantum_size: usize,
     ) -> Result<Box<dyn AudioStreamReader + Send>, AudioSinkError> {
-        let reader = audio_stream_reader::GStreamerAudioStreamReader::new(id, sample_rate)
-            .map_err(AudioSinkError::Backend)?;
+        let reader =
+            audio_stream_reader::GStreamerAudioStreamReader::new(id, sample_rate, quantum_size)
+                .map_err(AudioSinkError::Backend)?;
         Ok(Box::new(reader))
     }
 }

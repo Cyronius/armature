@@ -58,6 +58,11 @@ impl ScriptProcessorNode {
                 )));
             },
         };
+        if !buffer_size.is_multiple_of(context.RenderQuantumSize()) {
+            return Err(Error::NotSupported(Some(
+                "The script processor buffer size must be a multiple of the render quantum".into(),
+            )));
+        }
         if inputs > MAX_CHANNEL_COUNT ||
             outputs > MAX_CHANNEL_COUNT ||
             (inputs == 0 && outputs == 0)

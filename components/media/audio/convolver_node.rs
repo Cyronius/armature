@@ -11,7 +11,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use crate::audio_node::{
     AudioNodeEngine, AudioNodeType, BlockInfo, ChannelInfo, ChannelInterpretation,
 };
-use crate::block::{Block, Chunk, FRAMES_PER_BLOCK_USIZE};
+use crate::block::{Block, Chunk, DEFAULT_QUANTUM_SIZE};
 use crate::buffer_source_node::AudioBuffer;
 
 #[derive(Clone, Debug, MallocSizeOf)]
@@ -72,7 +72,7 @@ fn initialize_convolvers(buffer: Arc<AudioBuffer>) -> Option<Vec<FFTConvolver<f3
     let initialize_convolver = |impulse_response: &Vec<f32>| {
         let mut convolver = FFTConvolver::<f32>::default();
         convolver
-            .init(FRAMES_PER_BLOCK_USIZE * 8, impulse_response.as_slice())
+            .init(DEFAULT_QUANTUM_SIZE * 8, impulse_response.as_slice())
             .inspect_err(|error| error!("Failed to initialize convolver {}", error))
             .ok()?;
         Some(convolver)
@@ -99,7 +99,7 @@ fn initialize_convolvers(buffer: Arc<AudioBuffer>) -> Option<Vec<FFTConvolver<f3
 /// FFTConvolver uses the overlap-add algorithm to calculate the convolution.
 // TODO: Switch to ThreadedFFTConvolver when this feature is stable.
 fn linear_convolution(input: &[f32], convolver: &mut FFTConvolver<f32>) -> Option<Vec<f32>> {
-    let mut output = vec![0.0; FRAMES_PER_BLOCK_USIZE];
+    let mut output = vec![0.0; input.len()];
     convolver
         .process(input, output.as_mut_slice())
         .inspect_err(|e| {
@@ -186,7 +186,7 @@ impl AudioNodeEngine for ConvolverNode {
         AudioNodeType::ConvolverNode
     }
 
-    fn output_is_active(&mut self, active_input: bool, _output: &Chunk) -> bool {
+    fn output_is_active(&mut self, active_input: bool, output: &Chunk) -> bool {
         let Some(buffer) = &self.buffer else {
             return false;
         };
@@ -195,15 +195,15 @@ impl AudioNodeEngine for ConvolverNode {
             return true;
         }
         let active = self.tail_frames > 0;
-        self.tail_frames = self.tail_frames.saturating_sub(FRAMES_PER_BLOCK_USIZE);
+        self.tail_frames = self.tail_frames.saturating_sub(output.blocks[0].frames());
         active
     }
 
-    fn process(&mut self, mut inputs: Chunk, _info: &BlockInfo) -> Chunk {
+    fn process(&mut self, mut inputs: Chunk, info: &BlockInfo) -> Chunk {
         debug_assert!(inputs.len() == 1);
 
         let Some(buffer) = self.buffer.as_ref() else {
-            return Chunk::explicit_silence();
+            return Chunk::explicit_silence(info.frames);
         };
 
         let Some(convolvers) = &mut self.convolvers else {
@@ -230,7 +230,7 @@ impl AudioNodeEngine for ConvolverNode {
             (1, 1) => {
                 let output = linear_convolution(input_block.data_chan(0), &mut convolvers[0]);
                 let input = match self.channel_info.interpretation {
-                    ChannelInterpretation::Discrete => &[0.; FRAMES_PER_BLOCK_USIZE],
+                    ChannelInterpretation::Discrete => &vec![0.; info.frames],
                     ChannelInterpretation::Speakers => input_block.data_chan(0),
                 };
                 let _ = linear_convolution(input, &mut convolvers[1]);
@@ -298,9 +298,9 @@ impl AudioNodeEngine for ConvolverNode {
 
         let Some(output) = convolution_output else {
             error!("Failed to calculate convolution.");
-            return Chunk::explicit_silence();
+            return Chunk::explicit_silence(info.frames);
         };
-        let block = Block::for_vec(output);
+        let block = Block::for_vec(info.frames, output);
         let mut chunk = Chunk::default();
         chunk.blocks.push(block);
         chunk

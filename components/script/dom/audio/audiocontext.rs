@@ -90,11 +90,9 @@ impl AudioContext {
         options: &AudioContextOptions,
         pipeline_id: PipelineId,
     ) -> Fallible<AudioContext> {
-        // Steps 1-3.
-        let context = BaseAudioContext::new_inherited(
-            BaseAudioContextOptions::AudioContext(options.convert()),
-            pipeline_id,
-        )?;
+        let sample_rate = *options.sampleRate.unwrap_or(Finite::wrap(44100.));
+        let quantum_size =
+            BaseAudioContext::resolve_quantum_size(&options.renderSizeHint, sample_rate)?;
 
         // Step 4.1.
         let latency_hint = match options.latencyHint {
@@ -104,9 +102,14 @@ impl AudioContext {
             }, // TODO
         };
 
-        // Step 4.2. The sample rate is set during the creation of the BaseAudioContext.
-        // servo-media takes care of setting the default sample rate of the output device
-        // and of resampling the audio output if needed.
+        let context = BaseAudioContext::new_inherited(
+            BaseAudioContextOptions::AudioContext(RealTimeAudioContextOptions {
+                sample_rate,
+                quantum_size,
+                latency_hint: latency_hint.convert(),
+            }),
+            pipeline_id,
+        )?;
 
         // Steps 5 and 6 of the construction algorithm will happen in `resume`,
         // after reflecting dom object.
@@ -119,7 +122,7 @@ impl AudioContext {
             reported_output: DomRefCell::new(AudioOutputDevice::Default),
             silent_output_info: Default::default(),
             latency_hint,
-            base_latency: 0.,   // TODO
+            base_latency: quantum_size as f64 / f64::from(sample_rate),
             output_latency: 0., // TODO
         })
     }
@@ -556,20 +559,6 @@ impl Convert<LatencyCategory> for AudioContextLatencyCategory {
             AudioContextLatencyCategory::Balanced => LatencyCategory::Balanced,
             AudioContextLatencyCategory::Interactive => LatencyCategory::Interactive,
             AudioContextLatencyCategory::Playback => LatencyCategory::Playback,
-        }
-    }
-}
-
-impl Convert<RealTimeAudioContextOptions> for &AudioContextOptions {
-    fn convert(self) -> RealTimeAudioContextOptions {
-        RealTimeAudioContextOptions {
-            sample_rate: *self.sampleRate.unwrap_or(Finite::wrap(44100.)),
-            latency_hint: match self.latencyHint {
-                AudioContextLatencyCategoryOrDouble::AudioContextLatencyCategory(category) => {
-                    category.convert()
-                },
-                AudioContextLatencyCategoryOrDouble::Double(_) => LatencyCategory::Interactive, // TODO
-            },
         }
     }
 }

@@ -8,7 +8,7 @@ use crate::audio_node::{
     AudioNodeEngine, AudioNodeType, AudioScheduledSourceNodeMessage, BlockInfo, ChannelInfo,
     OnEndedCallback, ShouldPlay,
 };
-use crate::block::{Chunk, Tick};
+use crate::block::{Block, Chunk, Tick};
 use crate::param::{Param, ParamType};
 use crate::periodic_wave::PeriodicWave;
 
@@ -123,8 +123,8 @@ impl AudioNodeEngine for OscillatorNode {
     fn process(&mut self, mut inputs: Chunk, info: &BlockInfo) -> Chunk {
         use std::f64::consts::PI;
         debug_assert!(inputs.is_empty());
-        inputs.blocks.push(Default::default());
-        let (start_at, stop_at) = match self.should_play_at(info.frame) {
+        inputs.blocks.push(Block::silence(info.frames));
+        let (start_at, stop_at) = match self.should_play_at(info.frame, info.frames) {
             ShouldPlay::No => {
                 return inputs;
             },

@@ -23,14 +23,15 @@ fn impl_audio_scheduled_source_node(ast: &syn::DeriveInput) -> proc_macro2::Toke
     let name = &ast.ident;
     quote! {
         impl #name {
-            fn should_play_at(&mut self, tick: Tick) -> ShouldPlay {
+            fn should_play_at(&mut self, tick: Tick, frames: usize) -> ShouldPlay {
                 let start = if let Some(start) = self.start_at {
                     start
                 } else {
                     return ShouldPlay::No;
                 };
 
-                let frame_end = tick + Tick::FRAMES_PER_BLOCK;
+                let quantum = Tick(frames as u64);
+                let frame_end = tick + quantum;
                 if tick < start {
                     if frame_end <= start {
                         ShouldPlay::No
@@ -42,23 +43,23 @@ fn impl_audio_scheduled_source_node(ast: &syn::DeriveInput) -> proc_macro2::Toke
                                 return ShouldPlay::No;
                             }
                             if stop > frame_end {
-                                ShouldPlay::Between(delta_start, Tick::FRAMES_PER_BLOCK)
+                                ShouldPlay::Between(delta_start, quantum)
                             } else {
                                 self.maybe_trigger_onended_callback();
                                 ShouldPlay::Between(delta_start, stop - tick)
                             }
                         } else {
-                            ShouldPlay::Between(delta_start, Tick::FRAMES_PER_BLOCK)
+                            ShouldPlay::Between(delta_start, quantum)
                         }
                     }
                 } else {
                     let stop = if let Some(stop) = self.stop_at {
                         stop
                     } else {
-                        return ShouldPlay::Between(Tick(0), Tick::FRAMES_PER_BLOCK);
+                        return ShouldPlay::Between(Tick(0), quantum);
                     };
                     if stop > frame_end {
-                        ShouldPlay::Between(Tick(0), Tick::FRAMES_PER_BLOCK)
+                        ShouldPlay::Between(Tick(0), quantum)
                     } else if stop <= tick {
                         self.maybe_trigger_onended_callback();
                         ShouldPlay::No

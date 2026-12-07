@@ -13,6 +13,7 @@ use js::rust::HandleObject;
 use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::reflect_dom_object_with_proto;
 use servo_base::id::PipelineId;
+use servo_media::audio::block::DEFAULT_QUANTUM_SIZE;
 use servo_media::audio::context::OfflineAudioContextOptions as ServoMediaOfflineAudioContextOptions;
 
 use crate::dom::audio::audiobuffer::{AudioBuffer, MAX_SAMPLE_RATE, MIN_SAMPLE_RATE};
@@ -53,12 +54,14 @@ impl OfflineAudioContext {
         channel_count: u32,
         length: u32,
         sample_rate: f32,
+        quantum_size: usize,
         pipeline_id: PipelineId,
     ) -> Fallible<OfflineAudioContext> {
         let options = ServoMediaOfflineAudioContextOptions {
             channels: channel_count as u8,
             length: length as usize,
             sample_rate,
+            quantum_size,
         };
         let context = BaseAudioContext::new_inherited(
             BaseAudioContextOptions::OfflineAudioContext(options),
@@ -83,6 +86,7 @@ impl OfflineAudioContext {
         channel_count: u32,
         length: u32,
         sample_rate: f32,
+        quantum_size: usize,
     ) -> Fallible<DomRoot<OfflineAudioContext>> {
         if !window.Document().is_fully_active() {
             return Err(Error::InvalidState(Some(
@@ -97,8 +101,13 @@ impl OfflineAudioContext {
             return Err(Error::NotSupported(None));
         }
         let pipeline_id = window.pipeline_id();
-        let context =
-            OfflineAudioContext::new_inherited(channel_count, length, sample_rate, pipeline_id)?;
+        let context = OfflineAudioContext::new_inherited(
+            channel_count,
+            length,
+            sample_rate,
+            quantum_size,
+            pipeline_id,
+        )?;
         Ok(reflect_dom_object_with_proto(
             cx,
             Box::new(context),
@@ -116,6 +125,12 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
         proto: Option<HandleObject>,
         options: &OfflineAudioContextOptions,
     ) -> Fallible<DomRoot<OfflineAudioContext>> {
+        let quantum_size = options
+            .renderSizeHint
+            .as_ref()
+            .map(|hint| BaseAudioContext::resolve_quantum_size(hint, *options.sampleRate))
+            .transpose()?
+            .unwrap_or(DEFAULT_QUANTUM_SIZE);
         OfflineAudioContext::new(
             cx,
             window,
@@ -123,6 +138,7 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
             options.numberOfChannels,
             options.length,
             *options.sampleRate,
+            quantum_size,
         )
     }
 
@@ -135,7 +151,15 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
         length: u32,
         sample_rate: Finite<f32>,
     ) -> Fallible<DomRoot<OfflineAudioContext>> {
-        OfflineAudioContext::new(cx, window, proto, number_of_channels, length, *sample_rate)
+        OfflineAudioContext::new(
+            cx,
+            window,
+            proto,
+            number_of_channels,
+            length,
+            *sample_rate,
+            DEFAULT_QUANTUM_SIZE,
+        )
     }
 
     // https://webaudio.github.io/web-audio-api/#dom-offlineaudiocontext-oncomplete
@@ -188,9 +212,8 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
         }
 
         // Round up to a multiple of the render quantum size.
-        const RENDER_QUANTUM: f64 = 128.;
-        let frame =
-            ((suspend_time * sample_rate / RENDER_QUANTUM).ceil() * RENDER_QUANTUM) as usize;
+        let quantum_size = f64::from(self.context.RenderQuantumSize());
+        let frame = ((suspend_time * sample_rate / quantum_size).ceil() * quantum_size) as usize;
 
         // Only one suspend can be scheduled for a given frame.
         if self

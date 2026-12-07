@@ -10,7 +10,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use player::audio::AudioRenderer;
 
 use crate::audio_node::{AudioNodeEngine, AudioNodeType, BlockInfo, ChannelInfo};
-use crate::block::{Block, Chunk, FRAMES_PER_BLOCK_USIZE};
+use crate::block::{Block, Chunk};
 
 #[derive(Debug, Clone, MallocSizeOf)]
 pub enum MediaElementSourceNodeMessage {
@@ -58,17 +58,17 @@ impl AudioNodeEngine for MediaElementSourceNode {
         AudioNodeType::MediaElementSourceNode
     }
 
-    fn process(&mut self, _: Chunk, _: &BlockInfo) -> Chunk {
+    fn process(&mut self, _: Chunk, info: &BlockInfo) -> Chunk {
         let mut queue = self.queue.lock().unwrap();
         let channels = queue.channel_count;
         if channels == 0 || queue.samples.is_empty() {
-            let mut block = Block::default();
+            let mut block = Block::silence(info.frames);
             block.repeat(channels.max(1));
             return Chunk::new(block);
         }
 
-        let frames = (queue.samples.len() / channels as usize).min(FRAMES_PER_BLOCK_USIZE);
-        let mut block = Block::for_channels_explicit(channels);
+        let frames = (queue.samples.len() / channels as usize).min(info.frames);
+        let mut block = Block::for_channels_explicit(info.frames, channels);
         for frame in 0..frames {
             for channel in 0..channels {
                 block.data_chan_mut(channel)[frame] = queue.samples.pop_front().unwrap();

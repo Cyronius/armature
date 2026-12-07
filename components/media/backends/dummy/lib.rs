@@ -134,18 +134,19 @@ impl AudioBackend for DummyBackend {
     fn make_streamreader(
         _id: MediaStreamId,
         _sample_rate: f32,
+        quantum_size: usize,
     ) -> Result<Box<dyn AudioStreamReader + Send>, AudioSinkError> {
-        Ok(Box::new(DummyStreamReader))
+        Ok(Box::new(DummyStreamReader(quantum_size)))
     }
 }
 
 pub struct DummyPlayer;
 
-pub struct DummyStreamReader;
+pub struct DummyStreamReader(usize);
 
 impl AudioStreamReader for DummyStreamReader {
     fn pull(&self) -> Block {
-        Default::default()
+        Block::silence(self.0)
     }
     fn start(&self) {}
     fn stop(&self) {}

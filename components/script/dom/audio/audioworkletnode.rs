@@ -120,7 +120,7 @@ impl ProcessorHandle {
         if !self.construction_queued.load(Ordering::Acquire) {
             let mut outputs = Chunk::default();
             for channel_count in quantum.output_channels {
-                let mut block = Block::default();
+                let mut block = Block::silence(quantum.frames);
                 block.repeat(channel_count);
                 outputs.blocks.push(block);
             }

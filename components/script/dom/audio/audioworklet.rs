@@ -38,6 +38,7 @@ impl AudioWorklet {
         cx: &mut JSContext,
         window: &Window,
         sample_rate: f32,
+        quantum_size: usize,
         render_frame: Arc<AtomicU64>,
     ) -> DomRoot<Self> {
         let mut global_init = WorkletGlobalScopeInit::from(window);
@@ -53,7 +54,10 @@ impl AudioWorklet {
         let worklet = Box::new(Self {
             worklet: Worklet::new_inherited(
                 window,
-                WorkletGlobalScopeType::Audio { sample_rate },
+                WorkletGlobalScopeType::Audio {
+                    sample_rate,
+                    quantum_size,
+                },
                 Box::new(move || Rc::new(StatefulWorkletThreadPool::spawn(global_init))),
             ),
             port: Dom::from_ref(&port),

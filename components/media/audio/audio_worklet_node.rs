@@ -5,7 +5,7 @@
 use malloc_size_of_derive::MallocSizeOf;
 
 use crate::audio_node::{AudioNodeEngine, AudioNodeType, BlockInfo, ChannelInfo};
-use crate::block::{Block, Chunk, FRAMES_PER_BLOCK_USIZE, Tick};
+use crate::block::{Block, Chunk, Tick};
 use crate::param::{Param, ParamRate, ParamType};
 
 pub struct WorkletParameterOptions {
@@ -17,6 +17,7 @@ pub struct WorkletParameterOptions {
 }
 
 pub struct WorkletRenderQuantum {
+    pub frames: usize,
     pub inputs: Chunk,
     pub output_channels: Vec<u8>,
     pub parameters: Vec<(String, Vec<f32>)>,
@@ -114,7 +115,7 @@ impl AudioNodeEngine for AudioWorkletNode {
         let silence = || {
             let mut chunk = Chunk::default();
             for count in &output_channels {
-                let mut block = Block::default();
+                let mut block = Block::silence(info.frames);
                 block.repeat(*count);
                 chunk.blocks.push(block);
             }
@@ -131,8 +132,8 @@ impl AudioNodeEngine for AudioWorkletNode {
             .parameters
             .iter_mut()
             .map(|(name, parameter)| {
-                let mut values = Vec::with_capacity(FRAMES_PER_BLOCK_USIZE);
-                for frame in 0..FRAMES_PER_BLOCK_USIZE {
+                let mut values = Vec::with_capacity(info.frames);
+                for frame in 0..info.frames {
                     parameter.update(info, Tick(frame as u64));
                     values.push(parameter.value());
                 }
@@ -143,6 +144,7 @@ impl AudioNodeEngine for AudioWorkletNode {
             })
             .collect();
         let result = (self.processor)(WorkletRenderQuantum {
+            frames: info.frames,
             inputs,
             output_channels: output_channels.clone(),
             parameters,

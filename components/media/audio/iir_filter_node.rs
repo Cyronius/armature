@@ -170,11 +170,11 @@ impl AudioNodeEngine for IIRFilterNode {
         AudioNodeType::IIRFilterNode
     }
 
-    fn process(&mut self, inputs: Chunk, _info: &BlockInfo) -> Chunk {
+    fn process(&mut self, inputs: Chunk, info: &BlockInfo) -> Chunk {
         debug_assert!(inputs.len() == 1);
 
         let mut inputs = if inputs.blocks[0].is_silence() {
-            Chunk::explicit_silence()
+            Chunk::explicit_silence(info.frames)
         } else {
             inputs
         };

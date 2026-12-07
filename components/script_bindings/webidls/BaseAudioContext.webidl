@@ -19,6 +19,7 @@ callback DecodeSuccessCallback = undefined (AudioBuffer decodedData);
 interface BaseAudioContext : EventTarget {
   readonly attribute AudioDestinationNode destination;
   readonly attribute float sampleRate;
+  readonly attribute unsigned long renderQuantumSize;
   readonly attribute double currentTime;
   readonly attribute AudioListener listener;
   [SameObject, SecureContext] readonly attribute AudioWorklet audioWorklet;

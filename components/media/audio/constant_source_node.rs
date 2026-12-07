@@ -8,7 +8,7 @@ use crate::audio_node::{
     AudioNodeEngine, AudioNodeType, AudioScheduledSourceNodeMessage, BlockInfo, ChannelInfo,
     OnEndedCallback, ShouldPlay,
 };
-use crate::block::{Chunk, Tick};
+use crate::block::{Block, Chunk, Tick};
 use crate::param::{Param, ParamType};
 
 #[derive(Copy, Clone, Debug, MallocSizeOf)]
@@ -63,9 +63,9 @@ impl AudioNodeEngine for ConstantSourceNode {
     fn process(&mut self, mut inputs: Chunk, info: &BlockInfo) -> Chunk {
         debug_assert!(inputs.is_empty());
 
-        inputs.blocks.push(Default::default());
+        inputs.blocks.push(Block::silence(info.frames));
 
-        let (start_at, stop_at) = match self.should_play_at(info.frame) {
+        let (start_at, stop_at) = match self.should_play_at(info.frame, info.frames) {
             ShouldPlay::No => {
                 return inputs;
             },

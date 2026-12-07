@@ -105,6 +105,7 @@ pub enum ChannelInterpretation {
 pub struct BlockInfo {
     pub sample_rate: f32,
     pub frame: Tick,
+    pub frames: usize,
     pub time: f64,
 }
 
@@ -167,11 +168,11 @@ pub(crate) trait AudioNodeEngine: Send + AudioNodeCommon {
     ///
     /// Muting an AudioNode means that its output MUST be silence for the
     /// rendering of this audio block.
-    fn mute_node(&mut self) -> Chunk {
+    fn mute_node(&mut self, frames: usize) -> Chunk {
         let mut chunk = Chunk::default();
         chunk
             .blocks
-            .resize(self.input_count() as usize, Default::default());
+            .resize(self.input_count() as usize, Block::silence(frames));
 
         let mode = self.channel_count_mode();
         let count = self.channel_count();

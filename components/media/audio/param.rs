@@ -7,7 +7,7 @@ use std::cmp::Ordering;
 use malloc_size_of_derive::MallocSizeOf;
 
 use crate::audio_node::BlockInfo;
-use crate::block::{Block, FRAMES_PER_BLOCK_USIZE, Tick};
+use crate::block::{Block, Tick};
 
 #[derive(Clone, Copy, Debug, Hash, Eq, PartialEq, Ord, PartialOrd, MallocSizeOf)]
 pub enum ParamType {
@@ -367,21 +367,18 @@ impl Param {
     ///
     /// Only for use with AudioListener.
     ///
-    /// Invariant: `block` must be a FRAMES_PER_BLOCK length array filled with silence
+    /// Invariant: `block` must be an array with one render quantum filled with silence
     pub(crate) fn flush_to_block(&mut self, info: &BlockInfo, block: &mut [f32]) {
         // common case
         if self.current_event >= self.events.len() && self.blocks.is_empty() {
             if self.val != 0. {
-                for block_tick in &mut block[0..FRAMES_PER_BLOCK_USIZE] {
-                    // ideally this can use some kind of vectorized memset()
-                    *block_tick = self.val;
-                }
+                block.fill(self.val);
             }
         // if the value is zero, our buffer is already zeroed
         } else {
-            for block_tick in &mut block[0..FRAMES_PER_BLOCK_USIZE] {
-                self.update(info, Tick(*block_tick as u64));
-                *block_tick = self.val;
+            for (frame, sample) in block.iter_mut().enumerate() {
+                self.update(info, Tick(frame as u64));
+                *sample = self.val;
             }
         }
     }

@@ -14,7 +14,7 @@ use crate::analyser_node::AnalyserNode;
 use crate::audio_node::{AudioNodeEngine, AudioNodeInit, AudioNodeMessage, BlockInfo, ChannelInfo};
 use crate::audio_worklet_node::AudioWorkletNode;
 use crate::biquad_filter_node::BiquadFilterNode;
-use crate::block::{Chunk, FRAMES_PER_BLOCK, Tick};
+use crate::block::{Chunk, Tick};
 use crate::buffer_source_node::AudioBufferSourceNode;
 use crate::channel_node::{ChannelMergerNode, ChannelSplitterNode};
 use crate::constant_source_node::ConstantSourceNode;
@@ -159,6 +159,7 @@ pub struct AudioRenderThread {
     output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
     output_time_offset: f64,
     pub current_frame: Tick,
+    quantum_size: usize,
     render_frame: Arc<AtomicU64>,
     pub muted: bool,
     worklet_quantum_end: Option<WorkletQuantumEndCallback>,
@@ -179,12 +180,14 @@ impl AudioRenderThread {
         output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
         render_frame: Arc<AtomicU64>,
     ) -> Result<Self, AudioSinkError> {
+        let quantum_size = options.quantum_size();
         let sink_factory = Box::new(|| B::make_sink().map(|s| Box::new(s) as Box<dyn AudioSink>));
-        let reader_factory = Box::new(|id, sample_rate| B::make_streamreader(id, sample_rate));
+        let reader_factory =
+            Box::new(move |id, sample_rate| B::make_streamreader(id, sample_rate, quantum_size));
         let sink = match options {
             AudioContextOptions::RealTimeAudioContext(_) => Sink::RealTime(sink_factory()?),
             AudioContextOptions::OfflineAudioContext(options) => Sink::Offline(
-                OfflineAudioSink::new(options.channels as usize, options.length),
+                OfflineAudioSink::new(options.channels as usize, options.length, quantum_size),
             ),
         };
 
@@ -202,6 +205,7 @@ impl AudioRenderThread {
             output_timestamp,
             output_time_offset: 0.,
             current_frame: Tick(0),
+            quantum_size,
             render_frame,
             muted: false,
             worklet_quantum_end: None,
@@ -324,12 +328,13 @@ impl AudioRenderThread {
 
     fn process(&mut self) -> Chunk {
         if self.muted {
-            return Chunk::explicit_silence();
+            return Chunk::explicit_silence(self.quantum_size);
         }
 
         let info = BlockInfo {
             sample_rate: self.sample_rate,
             frame: self.current_frame,
+            frames: self.quantum_size,
             time: self.current_time,
         };
         self.graph.process(&info)
@@ -502,7 +507,7 @@ impl AudioRenderThread {
                 let data = self.process();
                 if self.sink.push_data(data).is_ok() {
                     // increment current frame by the render quantum size.
-                    self.current_frame += FRAMES_PER_BLOCK;
+                    self.current_frame += Tick(self.quantum_size as u64);
                     self.current_time = self.current_frame / self.sample_rate as f64;
                     self.render_frame
                         .store(self.current_frame.0, Ordering::Relaxed);

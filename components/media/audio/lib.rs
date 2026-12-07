@@ -59,6 +59,7 @@ pub trait AudioBackend {
     fn make_streamreader(
         id: servo_media_streams::MediaStreamId,
         sample_rate: f32,
+        quantum_size: usize,
     ) -> Result<Box<dyn AudioStreamReader + Send>, sink::AudioSinkError>;
 }
 

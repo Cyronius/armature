@@ -12,9 +12,14 @@ enum AudioContextLatencyCategory {
   "playback"
 };
 
+enum AudioContextRenderSizeCategory { "default", "hardware" };
+
+typedef (AudioContextRenderSizeCategory or unsigned long) AudioContextRenderSizeHint;
+
 dictionary AudioContextOptions {
   (AudioContextLatencyCategory or double) latencyHint = "interactive";
   float sampleRate;
+  AudioContextRenderSizeHint renderSizeHint = "default";
   (DOMString or AudioSinkOptions) sinkId;
 };
 

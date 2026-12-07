@@ -7,7 +7,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use crate::audio_node::{
     AudioNodeEngine, AudioNodeType, BlockInfo, ChannelCountMode, ChannelInfo, ChannelInterpretation,
 };
-use crate::block::{Block, Chunk, FRAMES_PER_BLOCK_USIZE};
+use crate::block::{Block, Chunk};
 
 #[derive(Copy, Clone, Debug, MallocSizeOf)]
 pub struct ChannelNodeOptions {
@@ -38,18 +38,14 @@ impl AudioNodeEngine for ChannelMergerNode {
         active_input
     }
 
-    fn process(&mut self, mut inputs: Chunk, _: &BlockInfo) -> Chunk {
+    fn process(&mut self, mut inputs: Chunk, info: &BlockInfo) -> Chunk {
         debug_assert!(inputs.len() == self.channels as usize);
 
-        let mut block = Block::default();
+        let mut block = Block::silence(info.frames);
         block.repeat(self.channels);
         block.explicit_repeat();
 
-        for (i, channel) in block
-            .data_mut()
-            .chunks_mut(FRAMES_PER_BLOCK_USIZE)
-            .enumerate()
-        {
+        for (i, channel) in block.data_mut().chunks_mut(info.frames).enumerate() {
             channel.copy_from_slice(inputs.blocks[i].data_mut())
         }
 
@@ -91,7 +87,7 @@ impl AudioNodeEngine for ChannelSplitterNode {
         active_input
     }
 
-    fn process(&mut self, mut inputs: Chunk, _: &BlockInfo) -> Chunk {
+    fn process(&mut self, mut inputs: Chunk, info: &BlockInfo) -> Chunk {
         debug_assert!(inputs.len() == 1);
 
         let original = inputs.blocks.pop().unwrap();
@@ -99,10 +95,10 @@ impl AudioNodeEngine for ChannelSplitterNode {
         if original.is_silence() {
             inputs
                 .blocks
-                .resize(original.chan_count() as usize, Block::default())
+                .resize(original.chan_count() as usize, Block::silence(info.frames))
         } else {
             for chan in 0..original.chan_count() {
-                let mut block = Block::empty();
+                let mut block = Block::empty(info.frames);
                 block.push_chan(original.data_chan(chan));
                 inputs.blocks.push(block);
             }

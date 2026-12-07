@@ -486,7 +486,7 @@ impl AudioGraph {
                 if cycle_nodes.contains(&ix) {
                     // Step 4.2.7. If nodes contains cycles, mute all the AudioNodes
                     // that are part of this cycle, and remove them from nodes.
-                    let chunk = curr.as_mut().mute_node();
+                    let chunk = curr.as_mut().mute_node(info.frames);
                     if curr.output_count() == 0 {
                         // Step 4.4.5. If this AudioNode is a destination node, record
                         // the input of this AudioNode.
@@ -494,14 +494,14 @@ impl AudioGraph {
                     } else {
                         // Step 4.4.6. Else, process the input buffer, and make
                         // available for reading the resulting buffer.
-                        self.fill_node_cache_with_silence(ix, curr.output_count());
+                        self.fill_node_cache_with_silence(ix, curr.output_count(), info.frames);
                     }
                     continue;
                 }
 
                 let feedback = feedback_delays.contains(&ix);
                 let (chunk, active_input) =
-                    self.mix_inputs(ix, curr.as_mut(), &mut blocks, |port| {
+                    self.mix_inputs(ix, curr.as_mut(), &mut blocks, info.frames, |port| {
                         !feedback || matches!(port, PortIndex::Param(_))
                     });
                 let mut out = if feedback {
@@ -557,9 +557,10 @@ impl AudioGraph {
         }
         for writer in writers {
             let mut node = self.graph[writer].node.borrow_mut();
-            let (inputs, _) = self.mix_inputs(writer, node.as_mut(), &mut blocks, |port| {
-                matches!(port, PortIndex::Port(_))
-            });
+            let (inputs, _) =
+                self.mix_inputs(writer, node.as_mut(), &mut blocks, info.frames, |port| {
+                    matches!(port, PortIndex::Port(_))
+                });
             node.as_delay_node().unwrap().write_feedback(inputs, info);
         }
 
@@ -576,12 +577,13 @@ impl AudioGraph {
         ix: NodeIndex<DefaultIx>,
         curr: &mut dyn AudioNodeEngine,
         blocks: &mut SmallVec<[SmallVec<[Block; 1]>; 1]>,
+        frames: usize,
         include: impl Fn(PortIndex<InputPort>) -> bool,
     ) -> (Chunk, bool) {
         let mut chunk = Chunk::default();
         chunk
             .blocks
-            .resize(curr.input_count() as usize, Default::default());
+            .resize(curr.input_count() as usize, Block::silence(frames));
 
         // if we have inputs, collect all the computed blocks
         // and construct a Chunk
@@ -630,7 +632,7 @@ impl AudioGraph {
         for (i, mut blocks) in blocks.drain(..).enumerate() {
             if blocks.is_empty() {
                 if is_worklet {
-                    chunk.blocks[i] = Block::empty();
+                    chunk.blocks[i] = Block::empty(frames);
                 } else if mode == ChannelCountMode::Explicit {
                     // It's silence, but mix it anyway
                     chunk.blocks[i].mix(count, interpretation);
@@ -663,10 +665,12 @@ impl AudioGraph {
                         max
                     },
                 };
-                let block = blocks.into_iter().fold(Block::default(), |acc, mut block| {
-                    block.mix(mix_count, interpretation);
-                    acc.sum(block)
-                });
+                let block = blocks
+                    .into_iter()
+                    .fold(Block::silence(frames), |acc, mut block| {
+                        block.mix(mix_count, interpretation);
+                        acc.sum(block)
+                    });
                 chunk.blocks[i] = block;
             }
         }
@@ -711,14 +715,19 @@ impl AudioGraph {
     /// The specification does not require these buffers to be silent. This helper
     /// runs after [`AudioNodeEngine::mute_node`], so it fills the caches with
     /// silence for downstream nodes.
-    fn fill_node_cache_with_silence(&self, node_index: NodeIndex<DefaultIx>, output_count: u32) {
+    fn fill_node_cache_with_silence(
+        &self,
+        node_index: NodeIndex<DefaultIx>,
+        output_count: u32,
+        frames: usize,
+    ) {
         for edge in self.graph.edges(node_index) {
             let edge = edge.weight();
             for connection in &edge.connections {
                 if let PortIndex::Port(index) = connection.output_idx {
                     if index < output_count {
                         *connection.cache.borrow_mut() = Some(CachedOutput {
-                            block: Block::default(),
+                            block: Block::silence(frames),
                             active: false,
                         });
                     }

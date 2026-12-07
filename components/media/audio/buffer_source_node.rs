@@ -10,7 +10,7 @@ use crate::audio_node::{
     AudioNodeEngine, AudioNodeType, AudioScheduledSourceNodeMessage, BlockInfo, ChannelInfo,
     OnEndedCallback, ShouldPlay,
 };
-use crate::block::{Block, Chunk, FRAMES_PER_BLOCK, Tick};
+use crate::block::{Block, Chunk, Tick};
 use crate::param::{Param, ParamType};
 
 /// Control messages directed to AudioBufferSourceNodes.
@@ -178,13 +178,13 @@ impl AudioNodeEngine for AudioBufferSourceNode {
                 .as_ref()
                 .is_none_or(|buffer| buffer.chans() == 0)
         {
-            inputs.blocks.push(Default::default());
+            inputs.blocks.push(Block::silence(info.frames));
             return inputs;
         }
 
-        let (start_at, stop_at) = match self.should_play_at(info.frame) {
+        let (start_at, stop_at) = match self.should_play_at(info.frame, info.frames) {
             ShouldPlay::No => {
-                inputs.blocks.push(Default::default());
+                inputs.blocks.push(Block::silence(info.frames));
                 return inputs;
             },
             ShouldPlay::Between(start, end) => (start.0 as usize, end.0 as usize),
@@ -291,16 +291,16 @@ impl AudioNodeEngine for AudioBufferSourceNode {
         // We will output at most this many frames (fewer if we run out of data).
         let frames_to_output = stop_at - start_at;
 
-        // Fast path for the case where we can just copy FRAMES_PER_BLOCK
+        // Fast path for the case where we can just copy a render quantum of
         // frames straight from the buffer.
-        if frames_to_output == FRAMES_PER_BLOCK.0 as usize &&
+        if frames_to_output == info.frames &&
             forward &&
             buffer_offset_per_tick == 1. &&
             self.buffer_pos.trunc() == self.buffer_pos &&
-            self.buffer_pos + (FRAMES_PER_BLOCK.0 as f64) <= actual_loop_end &&
-            FRAMES_PER_BLOCK.0 as f64 <= self.buffer_duration
+            self.buffer_pos + (info.frames as f64) <= actual_loop_end &&
+            info.frames as f64 <= self.buffer_duration
         {
-            let mut block = Block::empty();
+            let mut block = Block::empty(info.frames);
             let pos = self.buffer_pos as usize;
 
             for chan in 0..buffer.chans() {
@@ -308,11 +308,11 @@ impl AudioNodeEngine for AudioBufferSourceNode {
             }
 
             inputs.blocks.push(block);
-            self.buffer_pos += FRAMES_PER_BLOCK.0 as f64;
-            self.buffer_duration -= FRAMES_PER_BLOCK.0 as f64;
+            self.buffer_pos += info.frames as f64;
+            self.buffer_duration -= info.frames as f64;
         } else {
             // Slow path, with interpolation.
-            let mut block = Block::default();
+            let mut block = Block::silence(info.frames);
             block.repeat(buffer.chans());
             block.explicit_repeat();
 

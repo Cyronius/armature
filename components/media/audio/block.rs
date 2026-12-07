@@ -14,10 +14,8 @@ use smallvec::{SmallVec, smallvec};
 use crate::audio_node::ChannelInterpretation;
 use crate::graph::{PortIndex, PortKind};
 
-// defined by spec
 // https://webaudio.github.io/web-audio-api/#render-quantum
-pub const FRAMES_PER_BLOCK: Tick = Tick(128);
-pub const FRAMES_PER_BLOCK_USIZE: usize = FRAMES_PER_BLOCK.0 as usize;
+pub const DEFAULT_QUANTUM_SIZE: usize = 128;
 
 /// A tick, i.e. the time taken for a single frame
 #[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Debug)]
@@ -58,19 +56,20 @@ impl Chunk {
         self.blocks.len()
     }
 
-    pub fn explicit_silence() -> Self {
-        let mut block = Block::default();
+    pub fn explicit_silence(frames: usize) -> Self {
+        let mut block = Block::silence(frames);
         block.explicit_silence();
         let blocks = smallvec![block];
         Self { blocks }
     }
 }
 
-/// We render audio in blocks of size FRAMES_PER_BLOCK
+/// One render quantum of audio samples.
 ///
 /// A single block may contain multiple channels
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Block {
+    frames: usize,
     /// The number of channels in this block
     channels: u8,
     /// This is an optimization which means that the buffer is representing multiple channels with the
@@ -80,39 +79,40 @@ pub struct Block {
     /// If this vector is empty, it is a shorthand for "silence"
     /// It is possible to obtain an explicitly silent buffer via .explicit_silence()
     ///
-    /// This must be of length channels * FRAMES_PER_BLOCK, unless `repeat` is true,
-    /// in which case it will be of length FRAMES_PER_BLOCK
+    /// This must be of length channels * frames, unless `repeat` is true,
+    /// in which case it will be of length frames.
     buffer: Vec<f32>,
 }
 
-impl Default for Block {
-    fn default() -> Self {
+impl Block {
+    pub fn silence(frames: usize) -> Self {
         Block {
+            frames,
             channels: 1,
             repeat: false,
             buffer: Vec::new(),
         }
     }
-}
 
-impl Block {
-    /// Empty block with no channels, for pushing
-    /// new channels to.
-    ///
-    /// Must be used with push_chan
-    pub fn empty() -> Self {
+    /// Empty block with no channels, for pushing new channels to.
+    pub fn empty(frames: usize) -> Self {
         Block {
             channels: 0,
-            ..Default::default()
+            ..Self::silence(frames)
         }
     }
 
-    pub fn for_channels_explicit(channels: u8) -> Self {
+    pub fn for_channels_explicit(frames: usize, channels: u8) -> Self {
         Block {
+            frames,
             channels,
             repeat: false,
-            buffer: vec![0.; FRAMES_PER_BLOCK_USIZE * channels as usize],
+            buffer: vec![0.; frames * channels as usize],
         }
+    }
+
+    pub fn frames(&self) -> usize {
+        self.frames
     }
 
     /// This provides the entire buffer as a mutable slice of u8
@@ -120,10 +120,11 @@ impl Block {
         self.data_mut().as_mut_byte_slice()
     }
 
-    pub fn for_vec(buffer: Vec<f32>) -> Self {
-        assert!(buffer.len().is_multiple_of(FRAMES_PER_BLOCK_USIZE));
+    pub fn for_vec(frames: usize, buffer: Vec<f32>) -> Self {
+        assert!(buffer.len().is_multiple_of(frames));
         Block {
-            channels: (buffer.len() / FRAMES_PER_BLOCK_USIZE) as u8,
+            frames,
+            channels: (buffer.len() / frames) as u8,
             repeat: false,
             buffer,
         }
@@ -133,6 +134,7 @@ impl Block {
     ///
     /// Used after mixing multiple inputs to a single port
     pub fn sum(mut self, mut other: Self) -> Self {
+        debug_assert_eq!(self.frames, other.frames);
         if self.is_silence() {
             other
         } else if other.is_silence() {
@@ -154,7 +156,7 @@ impl Block {
     /// If this is in "silence" mode without a buffer, allocate a silent buffer
     pub fn explicit_silence(&mut self) {
         if self.buffer.is_empty() {
-            self.buffer.resize(FRAMES_PER_BLOCK_USIZE, 0.);
+            self.buffer.resize(self.frames, 0.);
             self.repeat = true;
         }
     }
@@ -167,9 +169,9 @@ impl Block {
 
     pub fn explicit_repeat(&mut self) {
         if self.repeat {
-            debug_assert!(self.buffer.len() == FRAMES_PER_BLOCK_USIZE);
+            debug_assert!(self.buffer.len() == self.frames);
             if self.channels > 1 {
-                let mut new = Vec::with_capacity(FRAMES_PER_BLOCK_USIZE * self.channels as usize);
+                let mut new = Vec::with_capacity(self.frames * self.channels as usize);
                 for _ in 0..self.channels {
                     new.extend(&self.buffer)
                 }
@@ -178,15 +180,14 @@ impl Block {
             }
             self.repeat = false;
         } else if self.is_silence() {
-            self.buffer
-                .resize(FRAMES_PER_BLOCK_USIZE * self.channels as usize, 0.);
+            self.buffer.resize(self.frames * self.channels as usize, 0.);
         }
     }
 
     pub fn data_chan_mut(&mut self, chan: u8) -> &mut [f32] {
         self.explicit_repeat();
-        let start = chan as usize * FRAMES_PER_BLOCK_USIZE;
-        &mut self.buffer[start..start + FRAMES_PER_BLOCK_USIZE]
+        let start = chan as usize * self.frames;
+        &mut self.buffer[start..start + self.frames]
     }
 
     #[inline]
@@ -198,15 +199,15 @@ impl Block {
         let offset = if self.repeat {
             0
         } else {
-            chan as usize * FRAMES_PER_BLOCK_USIZE
+            chan as usize * self.frames
         };
-        &self.buffer[offset..offset + FRAMES_PER_BLOCK_USIZE]
+        &self.buffer[offset..offset + self.frames]
     }
 
     pub fn take(&mut self) -> Block {
         let new = Block {
             channels: self.channels,
-            ..Default::default()
+            ..Self::silence(self.frames)
         };
         mem::replace(self, new)
     }
@@ -238,7 +239,7 @@ impl Block {
     pub fn push_chan(&mut self, data: &[f32]) {
         assert!(!self.repeat);
         assert!(!self.is_silence() || self.channels == 0);
-        assert!(data.len() == FRAMES_PER_BLOCK_USIZE);
+        assert!(data.len() == self.frames);
         self.buffer.extend(data);
         self.channels += 1;
     }
@@ -298,9 +299,9 @@ impl Block {
                     self.resize_silence(4);
                 },
                 (1, 6) => {
-                    let mut v = Vec::with_capacity(channels as usize * FRAMES_PER_BLOCK_USIZE);
+                    let mut v = Vec::with_capacity(channels as usize * self.frames);
                     // output.{L, R} = 0
-                    v.resize(2 * FRAMES_PER_BLOCK_USIZE, 0.);
+                    v.resize(2 * self.frames, 0.);
                     // output.C = input
                     v.extend(&self.buffer);
                     self.buffer = v;
@@ -323,13 +324,13 @@ impl Block {
                     // a `repeat` quad block should be rare
                     self.explicit_repeat();
 
-                    let mut v = Vec::with_capacity(6 * FRAMES_PER_BLOCK_USIZE);
+                    let mut v = Vec::with_capacity(6 * self.frames);
                     // output.{L, R} = input.{L, R}
-                    v.extend(&self.buffer[0..2 * FRAMES_PER_BLOCK_USIZE]);
+                    v.extend(&self.buffer[0..2 * self.frames]);
                     // output.{C, LFE} = 0
-                    v.resize(4 * FRAMES_PER_BLOCK_USIZE, 0.);
+                    v.resize(4 * self.frames, 0.);
                     // output.{SL, R} = input.{SL, SR}
-                    v.extend(&self.buffer[2 * FRAMES_PER_BLOCK_USIZE..]);
+                    v.extend(&self.buffer[2 * self.frames..]);
                     self.buffer = v;
                     self.channels = channels;
                 },
@@ -339,8 +340,8 @@ impl Block {
 
                 // mono
                 (2, 1) => {
-                    let mut v = Vec::with_capacity(FRAMES_PER_BLOCK_USIZE);
-                    for frame in 0..FRAMES_PER_BLOCK_USIZE {
+                    let mut v = Vec::with_capacity(self.frames);
+                    for frame in 0..self.frames {
                         // output = 0.5 * (input.L + input.R);
                         let o =
                             0.5 * (self.data_chan_frame(frame, 0) + self.data_chan_frame(frame, 1));
@@ -351,8 +352,8 @@ impl Block {
                     self.repeat = false;
                 },
                 (4, 1) => {
-                    let mut v = Vec::with_capacity(FRAMES_PER_BLOCK_USIZE);
-                    for frame in 0..FRAMES_PER_BLOCK_USIZE {
+                    let mut v = Vec::with_capacity(self.frames);
+                    for frame in 0..self.frames {
                         // output = 0.5 * (input.L + input.R + input.SL + input.SR);
                         let o = 0.25 *
                             (self.data_chan_frame(frame, 0) +
@@ -366,8 +367,8 @@ impl Block {
                     self.repeat = false;
                 },
                 (6, 1) => {
-                    let mut v = Vec::with_capacity(FRAMES_PER_BLOCK_USIZE);
-                    for frame in 0..FRAMES_PER_BLOCK_USIZE {
+                    let mut v = Vec::with_capacity(self.frames);
+                    for frame in 0..self.frames {
                         // output = sqrt(0.5) * (input.L + input.R) + input.C + 0.5 * (input.SL + input.SR)
                         let o =
                             // sqrt(0.5) * (input.L + input.R)
@@ -376,7 +377,7 @@ impl Block {
                             // input.C
                             self.data_chan_frame(frame, 2) +
                             // (ignore LFE)
-                            // + 0 * self.buffer[frame + 3 * FRAMES_PER_BLOCK_USIZE]
+                            // + 0 * self.buffer[frame + 3 * self.frames]
                             // 0.5 * (input.SL + input.SR)
                             0.5 * (self.data_chan_frame(frame, 4) +
                                    self.data_chan_frame(frame, 5));
@@ -389,14 +390,14 @@ impl Block {
 
                 // stereo
                 (4, 2) => {
-                    let mut v = Vec::with_capacity(2 * FRAMES_PER_BLOCK_USIZE);
-                    v.resize(2 * FRAMES_PER_BLOCK_USIZE, 0.);
-                    for frame in 0..FRAMES_PER_BLOCK_USIZE {
+                    let mut v = Vec::with_capacity(2 * self.frames);
+                    v.resize(2 * self.frames, 0.);
+                    for frame in 0..self.frames {
                         // output.L = 0.5 * (input.L + input.SL)
                         v[frame] =
                             0.5 * (self.data_chan_frame(frame, 0) + self.data_chan_frame(frame, 2));
                         // output.R = 0.5 * (input.R + input.SR)
-                        v[frame + FRAMES_PER_BLOCK_USIZE] =
+                        v[frame + self.frames] =
                             0.5 * (self.data_chan_frame(frame, 1) + self.data_chan_frame(frame, 3));
                     }
                     self.buffer = v;
@@ -404,16 +405,16 @@ impl Block {
                     self.repeat = false;
                 },
                 (6, 2) => {
-                    let mut v = Vec::with_capacity(2 * FRAMES_PER_BLOCK_USIZE);
-                    v.resize(2 * FRAMES_PER_BLOCK_USIZE, 0.);
-                    for frame in 0..FRAMES_PER_BLOCK_USIZE {
+                    let mut v = Vec::with_capacity(2 * self.frames);
+                    v.resize(2 * self.frames, 0.);
+                    for frame in 0..self.frames {
                         // output.L = L + sqrt(0.5) * (input.C + input.SL)
                         v[frame] = self.data_chan_frame(frame, 0) +
                             FRAC_1_SQRT_2 *
                                 (self.data_chan_frame(frame, 2) +
                                     self.data_chan_frame(frame, 4));
                         // output.R = R + sqrt(0.5) * (input.C + input.SR)
-                        v[frame + FRAMES_PER_BLOCK_USIZE] = self.data_chan_frame(frame, 1) +
+                        v[frame + self.frames] = self.data_chan_frame(frame, 1) +
                             FRAC_1_SQRT_2 *
                                 (self.data_chan_frame(frame, 2) +
                                     self.data_chan_frame(frame, 5));
@@ -425,19 +426,19 @@ impl Block {
 
                 // quad
                 (6, 4) => {
-                    let mut v = Vec::with_capacity(6 * FRAMES_PER_BLOCK_USIZE);
-                    v.resize(6 * FRAMES_PER_BLOCK_USIZE, 0.);
-                    for frame in 0..FRAMES_PER_BLOCK_USIZE {
+                    let mut v = Vec::with_capacity(6 * self.frames);
+                    v.resize(6 * self.frames, 0.);
+                    for frame in 0..self.frames {
                         // output.L = L + sqrt(0.5) * input.C
                         v[frame] = self.data_chan_frame(frame, 0) +
                             FRAC_1_SQRT_2 * self.data_chan_frame(frame, 2);
                         // output.R = R + sqrt(0.5) * input.C
-                        v[frame + FRAMES_PER_BLOCK_USIZE] = self.data_chan_frame(frame, 1) +
+                        v[frame + self.frames] = self.data_chan_frame(frame, 1) +
                             FRAC_1_SQRT_2 * self.data_chan_frame(frame, 2);
                         // output.SL = input.SL
-                        v[frame + 2 * FRAMES_PER_BLOCK_USIZE] = self.data_chan_frame(frame, 4);
+                        v[frame + 2 * self.frames] = self.data_chan_frame(frame, 4);
                         // output.SR = input.SR
-                        v[frame + 3 * FRAMES_PER_BLOCK_USIZE] = self.data_chan_frame(frame, 5);
+                        v[frame + 3 * self.frames] = self.data_chan_frame(frame, 5);
                     }
                     self.buffer = v;
                     self.channels = 4;
@@ -457,8 +458,7 @@ impl Block {
     /// Resize to add or remove channels, fill extra channels with silence
     pub fn resize_silence(&mut self, channels: u8) {
         self.explicit_repeat();
-        self.buffer
-            .resize(FRAMES_PER_BLOCK_USIZE * channels as usize, 0.);
+        self.buffer.resize(self.frames * channels as usize, 0.);
         self.channels = channels;
     }
 
@@ -477,10 +477,10 @@ impl Block {
         let mut vec = Vec::with_capacity(self.buffer.len());
         // FIXME this isn't too efficient
         vec.resize(self.buffer.len(), 0.);
-        for frame in 0..FRAMES_PER_BLOCK_USIZE {
+        for frame in 0..self.frames {
             let channels = self.channels as usize;
             for chan in 0..channels {
-                vec[frame * channels + chan] = self.buffer[chan * FRAMES_PER_BLOCK_USIZE + frame]
+                vec[frame * channels + chan] = self.buffer[chan * self.frames + frame]
             }
         }
         vec
@@ -537,7 +537,7 @@ impl<'a> FrameIterator<'a> {
     #[inline]
     pub fn next<'b>(&'b mut self) -> Option<FrameRef<'b>> {
         let curr = self.frame;
-        if curr < FRAMES_PER_BLOCK {
+        if curr.0 < self.block.frames as u64 {
             self.frame.advance();
             Some(FrameRef {
                 frame: curr,
@@ -585,7 +585,7 @@ impl<'a> FrameRef<'a> {
             for chan in 0..self.block.channels {
                 f(
                     &mut self.block.buffer
-                        [chan as usize * FRAMES_PER_BLOCK_USIZE + self.frame.0 as usize],
+                        [chan as usize * self.block.frames + self.frame.0 as usize],
                     chan,
                 )
             }
@@ -602,8 +602,7 @@ impl<'a> FrameRef<'a> {
             let mut frames = Vec::with_capacity(self.block.channels as usize);
             for channel in 0..self.block.channels {
                 frames.push(
-                    self.block.buffer
-                        [channel as usize * FRAMES_PER_BLOCK_USIZE + self.frame.0 as usize],
+                    self.block.buffer[channel as usize * self.block.frames + self.frame.0 as usize],
                 );
             }
             frames
@@ -676,7 +675,6 @@ impl Div<f64> for Tick {
 }
 
 impl Tick {
-    pub const FRAMES_PER_BLOCK: Tick = FRAMES_PER_BLOCK;
     const EPSILON: f64 = 1e-7;
     pub fn from_time(time: f64, rate: f32) -> Tick {
         Tick((time * rate as f64 - Tick::EPSILON).ceil() as u64)

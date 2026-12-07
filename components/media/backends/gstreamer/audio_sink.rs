@@ -12,7 +12,7 @@ use gstreamer;
 use gstreamer::prelude::*;
 use gstreamer_app::{AppSrc, AppSrcCallbacks};
 use gstreamer_audio;
-use servo_media_audio::block::{Chunk, FRAMES_PER_BLOCK};
+use servo_media_audio::block::{Block, Chunk, DEFAULT_QUANTUM_SIZE};
 use servo_media_audio::render_thread::AudioRenderThreadMsg;
 use servo_media_audio::sink::{AudioOutputDevice, AudioSink, AudioSinkError};
 use servo_media_streams::MediaSocket;
@@ -217,7 +217,10 @@ impl AudioSink for GStreamerAudioSink {
         let channels = audio_info.channels();
         let bpf = audio_info.bpf() as usize;
         assert_eq!(bpf, 4 * channels as usize);
-        let n_samples = FRAMES_PER_BLOCK.0;
+        let n_samples = chunk
+            .blocks
+            .first()
+            .map_or(DEFAULT_QUANTUM_SIZE, Block::frames) as u64;
         let buf_size = (n_samples as usize) * (bpf);
         let mut buffer = gstreamer::Buffer::with_size(buf_size).unwrap();
         {
@@ -241,7 +244,7 @@ impl AudioSink for GStreamerAudioSink {
 
             // sometimes nothing reaches the output
             if chunk.is_empty() {
-                chunk.blocks.push(Default::default());
+                chunk.blocks.push(Block::silence(n_samples as usize));
                 chunk.blocks[0].repeat(channels as u8);
             }
             debug_assert!(chunk.len() == 1);

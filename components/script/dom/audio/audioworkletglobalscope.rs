@@ -24,7 +24,7 @@ use script_bindings::interfaces::HasOrigin;
 use servo_base::id::PipelineId;
 use servo_constellation_traits::StructuredSerializedData;
 use servo_media::audio::audio_worklet_node::{WorkletRenderQuantum, WorkletRenderResult};
-use servo_media::audio::block::{Block, Chunk, FRAMES_PER_BLOCK_USIZE};
+use servo_media::audio::block::{Block, Chunk};
 use servo_url::{MutableOrigin, ServoUrl};
 use stylo_atoms::Atom;
 
@@ -75,6 +75,7 @@ pub(crate) struct AudioWorkletGlobalScope {
     #[ignore_malloc_size_of = "Shared with the rendering thread"]
     render_frame: Arc<AtomicU64>,
     sample_rate: f32,
+    quantum_size: usize,
 }
 
 impl AudioWorkletGlobalScope {
@@ -88,6 +89,7 @@ impl AudioWorkletGlobalScope {
         init: &WorkletGlobalScopeInit,
         closing: Arc<AtomicBool>,
         sample_rate: f32,
+        quantum_size: usize,
     ) -> DomRoot<Self> {
         let global = Box::new(Self {
             worklet_global: WorkletGlobalScope::new_inherited(
@@ -107,6 +109,7 @@ impl AudioWorkletGlobalScope {
                 .clone()
                 .expect("AudioWorklet requires a rendering clock"),
             sample_rate,
+            quantum_size,
         });
         let global = AudioWorkletGlobalScopeBinding::Wrap::<crate::DomTypeHolder>(
             cx,
@@ -229,7 +232,7 @@ impl AudioWorkletGlobalScope {
             .output_channels
             .iter()
             .map(|channels| {
-                let mut block = Block::default();
+                let mut block = Block::silence(quantum.frames);
                 block.repeat(*channels);
                 block
             })
@@ -287,7 +290,7 @@ impl AudioWorkletGlobalScope {
         let mut outputs = Chunk::default();
         let mut arrays = output_arrays.iter();
         for channels in quantum.output_channels {
-            let mut block = Block::for_channels_explicit(channels);
+            let mut block = Block::for_channels_explicit(quantum.frames, channels);
             for channel in 0..channels {
                 let array = Float32Array::from(arrays.next().unwrap().to_object()).unwrap();
                 if let Some(samples) = array.as_slice_safe(cx.no_gc()) {
@@ -396,7 +399,7 @@ impl AudioWorkletGlobalScopeMethods<crate::DomTypeHolder> for AudioWorkletGlobal
     }
 
     fn RenderQuantumSize(&self) -> u32 {
-        FRAMES_PER_BLOCK_USIZE as u32
+        self.quantum_size as u32
     }
 }
 
@@ -429,7 +432,7 @@ fn worklet_port_array(
         auto_root!(&in(cx) let mut channels = Vec::new());
         for channel in 0..block.chan_count() {
             let samples = if block.is_silence() {
-                CreateWith::Length(FRAMES_PER_BLOCK_USIZE)
+                CreateWith::Length(block.frames())
             } else {
                 CreateWith::Slice(block.data_chan(channel))
             };
