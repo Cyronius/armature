@@ -848,6 +848,13 @@ VENDORED_COPIES = [
     VendoredCopy("html5ever", "third_party/html5ever", "third_party/html5ever.md", "AH", "Html5ever"),
     VendoredCopy("xml5ever", "third_party/xml5ever", "third_party/xml5ever.md", "AX", "Xml5ever"),
     VendoredCopy("markup5ever", "third_party/markup5ever", "third_party/markup5ever.md", "AM", "Markup5ever"),
+    VendoredCopy(
+        "application-services",
+        "third_party/application-services",
+        "third_party/application-services.md",
+        "AA",
+        "Appservices",
+    ),
 ]
 VENDORED_FILES = re.compile(r"^- Files: (.*)$")
 

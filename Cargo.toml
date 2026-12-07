@@ -10,11 +10,12 @@ members = [
     "tests/unit/*",
 ]
 default-members = ["ports/servoshell"]
-# Stylo, html5ever, xml5ever and markup5ever are vendored and build outside this workspace; see
-# third_party/stylo.md, third_party/html5ever.md, third_party/xml5ever.md and third_party/markup5ever.md.
+# Stylo, html5ever, xml5ever, markup5ever and application-services are vendored and build outside this workspace;
+# see the .md file beside each in third_party/.
 exclude = [
     ".cargo",
     "support/crown",
+    "third_party/application-services",
     "third_party/html5ever",
     "third_party/markup5ever",
     "third_party/stylo",
