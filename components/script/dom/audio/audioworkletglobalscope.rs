@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use dom_struct::dom_struct;
 use js::context::JSContext;
-use js::gc::RootedVec;
+use js::gc::CustomAutoRooterGuard;
 use js::jsapi::{HandleValueArray, Heap, IsCallable, IsConstructor, JSObject, Value};
 use js::jsval::{JSVal, ObjectValue, UndefinedValue};
 use js::rust::wrappers2::{
@@ -16,7 +16,7 @@ use js::rust::wrappers2::{
 };
 use js::rust::{HandleObject, MutableHandleValue, ToBoolean};
 use js::typedarray::{CreateWith, Float32Array};
-use js::{rooted, rooted_vec};
+use js::{auto_root, rooted};
 use malloc_size_of_derive::MallocSizeOf;
 use script_bindings::callback::HasCallbackHolder;
 use script_bindings::cell::DomRefCell;
@@ -158,13 +158,13 @@ impl AudioWorkletGlobalScope {
             ))
         })?;
         self.construction_port.set(Some(&port));
-        rooted_vec!(let arguments <- std::iter::once(options.get()));
+        auto_root!(&in(cx) let arguments = vec![options.get()]);
         rooted!(&in(cx) let mut instance = ptr::null_mut::<JSObject>());
         let constructed = unsafe {
             Construct1(
                 cx,
                 constructor.handle(),
-                &HandleValueArray::from(&arguments),
+                &rooted_value_array(&arguments),
                 instance.handle_mut(),
             )
         };
@@ -216,7 +216,7 @@ impl AudioWorkletGlobalScope {
         }
 
         rooted!(&in(cx) let mut js_inputs = UndefinedValue());
-        rooted_vec!(let mut input_arrays);
+        auto_root!(&in(cx) let mut input_arrays = Vec::new());
         worklet_port_array(
             cx,
             &quantum.inputs.blocks,
@@ -234,7 +234,7 @@ impl AudioWorkletGlobalScope {
             })
             .collect();
         rooted!(&in(cx) let mut js_outputs = UndefinedValue());
-        rooted_vec!(let mut output_arrays);
+        auto_root!(&in(cx) let mut output_arrays = Vec::new());
         worklet_port_array(
             cx,
             &output_blocks,
@@ -269,14 +269,14 @@ impl AudioWorkletGlobalScope {
             return Err(Error::JSFailed);
         }
 
-        rooted_vec!(let arguments <- [js_inputs.get(), js_outputs.get(), ObjectValue(parameters.get())].into_iter());
+        auto_root!(&in(cx) let arguments = vec![js_inputs.get(), js_outputs.get(), ObjectValue(parameters.get())]);
         rooted!(&in(cx) let mut result = UndefinedValue());
         if !unsafe {
             Call(
                 cx,
                 instance.handle(),
                 process.handle(),
-                &HandleValueArray::from(&arguments),
+                &rooted_value_array(&arguments),
                 result.handle_mut(),
             )
         } {
@@ -405,18 +405,27 @@ impl HasOrigin for AudioWorkletGlobalScope {
     }
 }
 
+fn rooted_value_array(values: &CustomAutoRooterGuard<'_, Vec<Value>>) -> HandleValueArray {
+    HandleValueArray {
+        length_: values.len(),
+        elements_: values.as_ptr(),
+    }
+}
+
 /// Build the frozen outer port array and its frozen channel lists. The typed
 /// arrays themselves remain mutable so processors can write output samples.
 #[expect(unsafe_code)]
 fn worklet_port_array(
     cx: &mut JSContext,
     blocks: &[Block],
-    arrays: &mut RootedVec<Value>,
+    arrays: &mut CustomAutoRooterGuard<'_, Vec<Value>>,
     mut result: MutableHandleValue,
 ) -> Fallible<()> {
-    rooted_vec!(let mut ports);
+    // Array elements may move during nursery collection while another channel
+    // is allocated. Keep their locations on the engine's native root stack.
+    auto_root!(&in(cx) let mut ports = Vec::new());
     for block in blocks {
-        rooted_vec!(let mut channels);
+        auto_root!(&in(cx) let mut channels = Vec::new());
         for channel in 0..block.chan_count() {
             let samples = if block.is_silence() {
                 CreateWith::Length(FRAMES_PER_BLOCK_USIZE)
@@ -429,12 +438,12 @@ fn worklet_port_array(
             channels.push(ObjectValue(array.get()));
             arrays.push(ObjectValue(array.get()));
         }
-        let args = HandleValueArray::from(&channels);
+        let args = rooted_value_array(&channels);
         rooted!(&in(cx) let array = unsafe { NewArrayObject(cx, &args) });
         freeze_array(cx, array.handle())?;
         ports.push(ObjectValue(array.get()));
     }
-    let args = HandleValueArray::from(&ports);
+    let args = rooted_value_array(&ports);
     rooted!(&in(cx) let array = unsafe { NewArrayObject(cx, &args) });
     freeze_array(cx, array.handle())?;
     result.set(ObjectValue(array.get()));

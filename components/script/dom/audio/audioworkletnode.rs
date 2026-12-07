@@ -218,9 +218,9 @@ impl AudioWorkletNodeMethods<crate::DomTypeHolder> for AudioWorkletNode {
     ) -> Fallible<DomRoot<Self>> {
         let inputs = options.numberOfInputs;
         let outputs = options.numberOfOutputs;
-        if (inputs == 0 && outputs == 0)
-            || inputs > MAX_CHANNEL_COUNT
-            || outputs > MAX_CHANNEL_COUNT
+        if (inputs == 0 && outputs == 0) ||
+            inputs > MAX_CHANNEL_COUNT ||
+            outputs > MAX_CHANNEL_COUNT
         {
             return Err(Error::NotSupported(Some(
                 "Unsupported audio worklet port counts".into(),
