@@ -28,12 +28,24 @@ checkout may use different revisions of tests with the same ID. [Firefox 161.0 W
 
 ## Web Audio rerun
 
-On 6 December 2026, the Linux release build at `25d1f82478d` scored **77.36%** across all
+On 6 December 2026, the Linux release build at `e4b511993b2` scored **79.76%** across all
+355 `webaudio/` test IDs and passed 5,611 of 5,872 reported subtests, with zero crashes.
+Firefox 161.0 scored **72.65%** on the same IDs, a gap of 7.12 percentage points. The
+four-worker run used a writable `XDG_CACHE_HOME` for GStreamer and alternate WPT server ports.
+The README uses this Web Audio result. The whole-suite total comes from 30 November.
+
+The 15-ID focused run and the area rerun passed all 60 render-size smoke assertions and the
+oversized decode test. Separate tests covered context and worklet quantum sizes, suspending at a
+custom quantum boundary, and rendering at 3 kHz and 768 kHz. The Servo check also verified the exact
+output of a feedback loop using 13-frame quanta. All three Servo-specific IDs passed outside the
+Web Audio score. The preceding variable-quantum release build at `9948625a6bf` scored **79.41%**
+across the same 355 IDs with the older upper limit on offline sample rates.
+
+Earlier on 6 December 2026, the Linux release build at `25d1f82478d` scored **77.36%** across all
 355 `webaudio/` test IDs and passed 5,524 of 5,872 reported subtests, with zero crashes. The
 four-worker run used a writable `XDG_CACHE_HOME` for GStreamer and alternate WPT server ports.
 Firefox 161.0 scored **72.65%** on the same IDs, a gap of 4.71 percentage points. The three
-Servo-specific IDs also passed. The README uses this run for Web Audio. The whole-suite total
-comes from 30 November.
+Servo-specific IDs also passed.
 
 The 83-ID focused run and the full area run both passed the processor lifetime, promise checkpoint,
 and processor construction port tests. A source now becomes inactive exactly at its scheduled
