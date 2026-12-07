@@ -26,6 +26,48 @@ excluding skipped Firefox results. This gives 57,419 matched IDs. The Firefox ga
 scores on those IDs for each area. The public report and Armature's
 checkout may use different revisions of tests with the same ID. [Firefox 161.0 WPT report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz)
 
+## Media Source playback
+
+The first Linux release build with Media Source Extensions ran 106 targeted WPT IDs on 6 December
+2026 with eight headless browser processes and llvmpipe. The selection covered all 86 `media-source/`
+IDs, 16 `FileAPI/url/` IDs, two HTML media-element event tests, and two Servo-specific tests.
+The scores use the same weighting and Firefox 161.0 report as the 30 November full run.
+
+| Initial test area | Tests | Armature | Firefox 161.0 |
+|---|--:|--:|--:|
+| Media Source Extensions | 86 | 10.48% | 79.03% |
+| File API object URLs | 16 | 83.97% | 99.53% |
+| HTML media-element event smoke tests | 2 | 75.00% | 100.00% |
+
+Firefox had results for every standard test ID listed here. The WPT runner reported 39 Media Source
+tests as crashes, including some at the runner's timeout. One captured core faulted in the GStreamer
+MSE event task after a warning about joining its own thread. A separate live playback run logged a
+`decodebin3` assertion during a stream-collection switch. The Linux integration defers native object
+disposal to a separate thread and leaves initial track selection to the playback pipeline.
+
+The split-track regression uses the WPT fragmented MP4 audio and video fixtures. It starts playback
+and appends both initialization segments before sending the media fragments. In isolation, the
+corrected test passed on the first release build by observing playback time, video dimensions,
+and two active source buffers.
+
+After the startup and teardown changes, the release build reran 28 IDs. Both Servo-specific
+checks passed, including the split-track playback regression. The File API and HTML event
+selections retained their initial scores. The HTML selection was
+`event_loadedmetadata_noautoplay.html` and `event_playing.html` under
+`html/semantics/embedded-content/media-elements/`.
+
+The eight Media Source follow-up cases scored 0.00%, compared with 90.62% for Firefox on the
+same IDs. The WPT runner reported `SourceBuffer-abort.html`, `URL-createObjectURL-revoke.html`,
+`mediasource-activesourcebuffers.html`, `mediasource-addsourcebuffer-mode.html`,
+`mediasource-endofstream.html`, `mediasource-multiple-attach.html`, and
+`mediasource-seek-during-pending-seek.html` as crashes. No new operating-system core dump was
+recorded during this follow-up. The remaining case, `mediasource-play.html`, failed during
+explicit buffer removal.
+
+In a live Linux check, YouTube played *Me at the zoo* past four seconds. *Big Buck Bunny*
+stalled near 2.5 seconds after navigation in the same session. In a fresh session, it played
+past five seconds at 854 × 480 and extended its initial 20-second buffer to over 24 seconds.
+
 ## Web Audio rerun
 
 On 6 December 2026, the Linux release build at `e4b511993b2` scored **79.76%** across all
