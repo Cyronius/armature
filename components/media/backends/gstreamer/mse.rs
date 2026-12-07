@@ -3,12 +3,14 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::collections::VecDeque;
-use std::ffi::{CString, c_char, c_int};
+use std::ffi::{CString, c_char, c_int, c_void};
 use std::ops::Range;
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, Weak, mpsc};
 use std::{ptr, slice};
 
 use glib::ffi::{GArray, GError, gboolean};
+use glib::gobject_ffi::{self, GObject};
 use glib::prelude::*;
 use glib::translate::{IntoGlibPtr, from_glib_full};
 use gstreamer::ffi::{GstBuffer, GstElement, GstObject};
@@ -117,6 +119,83 @@ fn clock_time(seconds: f64) -> u64 {
     ((seconds * 1_000_000_000.) as u64).min(u64::MAX - 1)
 }
 
+// GStreamer 1.28's MSE objects can lose their last ordinary reference
+// on their own event task. Disposing the object there makes the native
+// event queue try to join itself, then free queue memory it is still using.
+// Retain the toggle reference until a separate thread has joined those tasks.
+struct NativeDisposal {
+    object: *mut GObject,
+    scheduled: *mut AtomicBool,
+}
+
+// SAFETY: GstObject subclasses support access on multiple threads. The toggle
+// reference keeps both the native object and its disposal data alive in transit.
+unsafe impl Send for NativeDisposal {}
+
+impl NativeDisposal {
+    fn dispose(self) {
+        // SAFETY: The toggle reference holds the object alive during disposal.
+        // The native dispose methods stop the MSE event and append tasks. Only
+        // the worker releases the toggle reference and its associated data.
+        unsafe {
+            gobject_ffi::g_object_run_dispose(self.object);
+            gobject_ffi::g_object_remove_toggle_ref(
+                self.object,
+                Some(last_native_reference),
+                self.scheduled.cast(),
+            );
+            drop(Box::from_raw(self.scheduled));
+        }
+    }
+}
+
+fn native_disposal_queue() -> &'static mpsc::Sender<NativeDisposal> {
+    static QUEUE: OnceLock<mpsc::Sender<NativeDisposal>> = OnceLock::new();
+    QUEUE.get_or_init(|| {
+        let (sender, receiver) = mpsc::channel::<NativeDisposal>();
+        std::thread::Builder::new()
+            .name("MSE object disposal".into())
+            .spawn(move || {
+                for object in receiver {
+                    object.dispose();
+                }
+            })
+            .expect("Could not create the MSE disposal thread");
+        sender
+    })
+}
+
+unsafe extern "C" fn last_native_reference(
+    data: *mut c_void,
+    object: *mut GObject,
+    last: gboolean,
+) {
+    if last == 0 {
+        return;
+    }
+
+    let scheduled = data.cast::<AtomicBool>();
+    // SAFETY: The data was allocated when adding the toggle reference. The
+    // callback holds it until the disposal worker removes that reference.
+    if !unsafe { &*scheduled }.swap(true, Ordering::AcqRel) {
+        let _ = native_disposal_queue().send(NativeDisposal { object, scheduled });
+    }
+}
+
+fn defer_native_disposal(object: &gstreamer::Object) {
+    native_disposal_queue();
+    let scheduled = Box::into_raw(Box::new(AtomicBool::new(false)));
+    // SAFETY: This object has an ordinary reference and a GstObject is a
+    // GObject. The callback schedules release of this additional reference.
+    unsafe {
+        gobject_ffi::g_object_add_toggle_ref(
+            object.as_ptr().cast(),
+            Some(last_native_reference),
+            scheduled.cast(),
+        );
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct GstMediaSource {
     object: gstreamer::Object,
@@ -150,8 +229,10 @@ impl GstMediaSource {
             return None;
         }
         // SAFETY: The constructor transfers a full reference to a GstObject subclass.
+        let object = unsafe { from_glib_full((api()?.gst_media_source_new)()) };
+        defer_native_disposal(&object);
         Some(Self {
-            object: unsafe { from_glib_full((api()?.gst_media_source_new)()) },
+            object,
             initialization: Default::default(),
         })
     }
@@ -445,6 +526,7 @@ impl DeferredBuffer {
             }
             // SAFETY: The non-null pointer owns a full GstSourceBuffer reference.
             let buffer = NativeSourceBuffer(unsafe { from_glib_full(buffer) });
+            defer_native_disposal(&buffer.0);
             let configure = || {
                 if state.mode != buffer.mode() {
                     buffer.set_mode(state.mode)?;
