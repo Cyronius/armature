@@ -50,7 +50,10 @@ pub fn link_nss_rustlib() -> Result<(), NoNssDir> {
 }
 
 fn get_nss() -> Result<(PathBuf, PathBuf), NoNssDir> {
-    let nss_dir = env("NSS_DIR").ok_or(NoNssDir)?;
+    // Armature (AA-002): without NSS_DIR, link the system NSS that pkg-config finds.
+    let Some(nss_dir) = env("NSS_DIR") else {
+        return system_nss().ok_or(NoNssDir);
+    };
     let nss_dir = Path::new(&nss_dir);
     if !nss_dir.exists() {
         println!(
@@ -62,6 +65,19 @@ fn get_nss() -> Result<(PathBuf, PathBuf), NoNssDir> {
     let lib_dir = nss_dir.join("lib");
     let include_dir = nss_dir.join("include");
     Ok((lib_dir, include_dir))
+}
+
+// Armature (AA-002): the library and header directories of the system NSS.
+fn system_nss() -> Option<(PathBuf, PathBuf)> {
+    let variable = |name: &str| {
+        let output = std::process::Command::new("pkg-config")
+            .args(["--variable", name, "nss"])
+            .output()
+            .ok()?;
+        let path = String::from_utf8(output.stdout).ok()?;
+        (output.status.success() && !path.trim().is_empty()).then(|| PathBuf::from(path.trim()))
+    };
+    Some((variable("libdir")?, variable("includedir")?))
 }
 
 fn determine_kind() -> LinkingKind {

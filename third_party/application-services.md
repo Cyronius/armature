@@ -69,3 +69,10 @@ Each entry has this form (the check reads the `### AA-NNN` headings and the `Fil
   `sql-support` (which every store uses) also turns on rusqlite's `fallible_uint` feature. No code changes: the
   unit tests of sql-support, logins, places, autofill, sync15, sync_manager and fxa-client pass on it.
 - Upstream: Would go upstream with their next rusqlite bump.
+
+### AA-002: Link the system NSS when `NSS_DIR` is not set
+- Files: `components/support/rc_crypto/nss/nss_build_common/src/lib.rs`
+- Why: Upstream requires `NSS_DIR`, pointing at an NSS it builds itself. Linux distributions ship NSS, so without
+  `NSS_DIR` the build script now asks `pkg-config` for the system NSS's library and header directories and links it
+  dynamically. Servo's build then needs no extra setup on Linux.
+- Upstream: Armature-only; upstream wants its pinned NSS on every platform.
