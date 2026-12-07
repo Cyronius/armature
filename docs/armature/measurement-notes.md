@@ -28,11 +28,28 @@ checkout may use different revisions of tests with the same ID. [Firefox 161.0 W
 
 ## Web Audio rerun
 
-On 6 December 2026, the Linux release build at `157b45d781a` scored **65.76%** across all
+On 6 December 2026, the Linux release build at `151da8cf9aa` scored **75.02%** across all
+355 `webaudio/` test IDs and passed 5,484 of 5,872 reported subtests. The run used four workers,
+a writable `XDG_CACHE_HOME` for GStreamer, and alternate WPT server ports to avoid local port
+collisions. Firefox 161.0 scored **72.65%** on the same IDs. Armature led by 2.37 percentage points.
+The interface exposure check and the local script processing and feedback regression also passed.
+The README uses this run for Web Audio. The whole-suite total comes from 30 November.
+
+The AudioWorklet shared-port and processor-port subtests passed, as did the media-element tests for
+CORS redirects, opaque responses, and volume changes on a file-backed element. The convolver
+processed silent input without a crash. A 52-ID targeted repeat covered these areas and both local
+regressions. Active processing tests still report incorrect channel counts after upstream audio
+stops. Some output-selection tests depend on `navigator.mediaDevices`, and the media stream source
+constructor test depends on `canvas.captureStream()`.
+
+With the CSS Paint Worklet preference enabled, the CSS Paint IDL check passed. Of the two rendering
+checks, `valid-image-before-load.https.html` returned a comparison failure after timing out in the
+baseline, and `background-image-multiple.https.html` timed out in both runs.
+
+Earlier on 6 December 2026, the Linux release build at `157b45d781a` scored **65.76%** across all
 355 `webaudio/` test IDs and passed 5,251 of 5,752 reported subtests. The run used four workers and a
 writable `XDG_CACHE_HOME` for GStreamer. Firefox 161.0 scored **72.65%** on the same 355 IDs, a gap
-of 6.88 percentage points. The README uses this run for Web Audio. The whole-suite total comes from
-30 November.
+of 6.88 percentage points.
 
 The delay feedback and legacy script-processor rendering tests passed. The Servo-specific interface
 check and the regression for zero-channel processors, graph changes from a script callback, and
