@@ -16,9 +16,10 @@ use std::cell::{self, Cell, RefCell, RefMut};
 use std::cmp::max;
 use std::collections::hash_map;
 use std::rc::Rc;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::{Arc, mpsc};
 use std::thread;
+use std::time::Duration;
 
 use crossbeam_channel::{Receiver, SendError, Sender, unbounded};
 use dom_struct::dom_struct;
@@ -554,6 +555,23 @@ pub(crate) struct WorkletTaskSender {
 }
 
 impl WorkletTaskSender {
+    pub(crate) fn send_audio_render_task(&self, task: WorkletTask) -> bool {
+        self.sender
+            .send(WorkletData::RenderAudio(self.worklet_id, task))
+            .is_ok()
+    }
+
+    pub(crate) fn complete_audio_quantum(&self) {
+        let (reply, response) = mpsc::channel();
+        if self
+            .sender
+            .send(WorkletData::CompleteAudioQuantum(reply))
+            .is_ok()
+        {
+            let _ = response.recv_timeout(Duration::from_secs(1));
+        }
+    }
+
     pub(crate) fn send(&self, task: WorkletTask) -> bool {
         self.sender
             .send(WorkletData::Task(self.worklet_id, task))
@@ -567,6 +585,8 @@ pub(crate) type WorkletTask = Box<dyn FnOnce(&mut JSContext, &WorkletGlobalScope
 /// The data messages sent to worklet threads
 enum WorkletData {
     Task(WorkletId, WorkletTask),
+    RenderAudio(WorkletId, WorkletTask),
+    CompleteAudioQuantum(mpsc::Sender<()>),
     StartSwapRoles(Sender<WorkletData>),
     FinishSwapRoles(Swapper<WorkletThreadRole>),
     WakeUp,
@@ -715,10 +735,20 @@ impl WorkletThread {
 
     /// The main event loop for a worklet thread
     fn run(&mut self, cx: &mut JSContext) {
+        let mut rendering_audio = false;
         loop {
             // The handler for data messages
             let message = self.role.receiver.recv().unwrap();
+            let mut complete_audio_quantum = None;
             match message {
+                WorkletData::RenderAudio(id, task) => {
+                    rendering_audio = true;
+                    self.perform_a_worklet_task(cx, id, task);
+                },
+                WorkletData::CompleteAudioQuantum(reply) => {
+                    rendering_audio = false;
+                    complete_audio_quantum = Some(reply);
+                },
                 // The whole point of this thread pool is to perform tasks!
                 WorkletData::Task(id, task) => {
                     self.perform_a_worklet_task(cx, id, task);
@@ -765,8 +795,14 @@ impl WorkletThread {
                     self.process_control(control, cx);
                 }
 
-                for worklet_global_scope in self.global_scopes.values() {
-                    worklet_global_scope.perform_a_microtask_checkpoint(cx);
+                // All processors for a quantum run before their promise jobs.
+                if !rendering_audio {
+                    for worklet_global_scope in self.global_scopes.values() {
+                        worklet_global_scope.perform_a_microtask_checkpoint(cx);
+                    }
+                }
+                if let Some(reply) = complete_audio_quantum {
+                    let _ = reply.send(());
                 }
 
                 if self.role.is_cold_backup {

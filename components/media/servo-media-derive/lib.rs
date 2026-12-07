@@ -32,7 +32,7 @@ fn impl_audio_scheduled_source_node(ast: &syn::DeriveInput) -> proc_macro2::Toke
 
                 let frame_end = tick + Tick::FRAMES_PER_BLOCK;
                 if tick < start {
-                    if frame_end < start {
+                    if frame_end <= start {
                         ShouldPlay::No
                     } else {
                         let delta_start = start - tick;
@@ -59,7 +59,7 @@ fn impl_audio_scheduled_source_node(ast: &syn::DeriveInput) -> proc_macro2::Toke
                     };
                     if stop > frame_end {
                         ShouldPlay::Between(Tick(0), Tick::FRAMES_PER_BLOCK)
-                    } else if stop < tick {
+                    } else if stop <= tick {
                         self.maybe_trigger_onended_callback();
                         ShouldPlay::No
                     } else {

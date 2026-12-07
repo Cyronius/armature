@@ -18,6 +18,7 @@ use crate::decoder::{AudioDecoder, AudioDecoderCallbacks, AudioDecoderOptions};
 use crate::graph::{AudioGraph, InputPort, NodeId, OutputPort, PortId};
 use crate::render_thread::{
     AudioRenderThread, AudioRenderThreadMsg, OfflineSuspendCallback, SinkEosCallback,
+    WorkletQuantumEndCallback,
 };
 use crate::sink::{AudioOutputDevice, AudioSinkError};
 
@@ -373,6 +374,12 @@ impl AudioContext {
         let _ = self
             .sender
             .send(AudioRenderThreadMsg::SetOfflineSuspendCallback(callback));
+    }
+
+    pub fn set_worklet_quantum_end_callback(&self, callback: WorkletQuantumEndCallback) {
+        let _ = self
+            .sender
+            .send(AudioRenderThreadMsg::SetWorkletQuantumEndCallback(callback));
     }
 
     fn set_mute(&self, val: bool) {

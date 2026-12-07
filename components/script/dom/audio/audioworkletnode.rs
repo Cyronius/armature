@@ -105,6 +105,7 @@ impl ProcessorErrorReporter {
 
 struct ProcessorHandle {
     sender: WorkletTaskSender,
+    quantum_needs_checkpoint: Arc<AtomicBool>,
     id: u64,
     construction_queued: Arc<AtomicBool>,
     constructed: Arc<OnceLock<bool>>,
@@ -132,21 +133,25 @@ impl ProcessorHandle {
         let id = self.id;
         let errors = self.errors.clone();
         let (response, receiver) = mpsc::channel();
-        if !self.sender.send(Box::new(move |cx, global| {
-            let Some(global) = global.downcast::<AudioWorkletGlobalScope>() else {
-                return;
-            };
-            let mut realm = enter_auto_realm(cx, global);
-            let cx = &mut realm.current_realm();
-            let result = global.render_quantum(cx, id, quantum);
-            if result.is_err() {
-                errors.fire(take_and_report_pending_exception_for_api(cx));
-            }
-            let _ = response.send(result.ok());
-        })) {
+        if !self
+            .sender
+            .send_audio_render_task(Box::new(move |cx, global| {
+                let Some(global) = global.downcast::<AudioWorkletGlobalScope>() else {
+                    return;
+                };
+                let mut realm = enter_auto_realm(cx, global);
+                let cx = &mut realm.current_realm();
+                let result = global.render_quantum(cx, id, quantum);
+                if result.is_err() {
+                    errors.fire(take_and_report_pending_exception_for_api(cx));
+                }
+                let _ = response.send(result.ok());
+            }))
+        {
             return None;
         }
 
+        self.quantum_needs_checkpoint.store(true, Ordering::Relaxed);
         match receiver.recv_timeout(Duration::from_secs(1)) {
             Ok(result) => result,
             Err(_) => {
@@ -255,7 +260,8 @@ impl AudioWorkletNodeMethods<crate::DomTypeHolder> for AudioWorkletNode {
         }
 
         let worklet = context.AudioWorklet(cx);
-        let sender = worklet.task_sender();
+        let (sender, quantum_needs_checkpoint) =
+            worklet.processor_task_sender(&context.audio_context_impl().lock().unwrap());
         let (response, receiver) = mpsc::channel();
         let name = Atom::from(name);
         let query = name.clone();
@@ -314,6 +320,7 @@ impl AudioWorkletNodeMethods<crate::DomTypeHolder> for AudioWorkletNode {
         });
         let handle = ProcessorHandle {
             sender: sender.clone(),
+            quantum_needs_checkpoint,
             id,
             construction_queued: construction_queued.clone(),
             constructed: constructed.clone(),

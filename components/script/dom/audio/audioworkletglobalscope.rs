@@ -28,12 +28,13 @@ use servo_media::audio::block::{Block, Chunk, FRAMES_PER_BLOCK_USIZE};
 use servo_url::{MutableOrigin, ServoUrl};
 use stylo_atoms::Atom;
 
+use crate::dom::audio::audioworkletprocessor::AudioWorkletProcessor;
 use crate::dom::bindings::callback::RootedCallback;
 use crate::dom::bindings::codegen::Bindings::AudioParamBinding::AutomationRate;
 use crate::dom::bindings::codegen::Bindings::AudioWorkletGlobalScopeBinding::{
     self, AudioParamDescriptor, AudioWorkletGlobalScopeMethods, AudioWorkletProcessorConstructor,
 };
-use crate::dom::bindings::conversions::{get_property, get_property_jsval};
+use crate::dom::bindings::conversions::{get_property, get_property_jsval, root_from_handleobject};
 use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::num::Finite;
@@ -168,16 +169,16 @@ impl AudioWorkletGlobalScope {
                 instance.handle_mut(),
             )
         };
-        let unclaimed_port = self.construction_port.take();
+        self.construction_port.take();
 
         if !constructed {
             return Err(Error::JSFailed);
         }
-        if unclaimed_port.is_some() {
-            return Err(Error::Type(
-                c"The processor did not call AudioWorkletProcessor".to_owned(),
-            ));
-        }
+        // A constructor can return a processor that it previously created.
+        // That object keeps its original port.
+        root_from_handleobject::<AudioWorkletProcessor>(cx, instance.handle()).map_err(|()| {
+            Error::Type(c"The constructor did not return an AudioWorkletProcessor".to_owned())
+        })?;
 
         let heap = Box::new(Heap::default());
         heap.set(ObjectValue(instance.get()));

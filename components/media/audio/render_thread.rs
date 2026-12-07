@@ -41,6 +41,7 @@ pub type SinkEosCallback = Box<dyn Fn(Box<dyn AsRef<[f32]>>) + Send + Sync + 'st
 
 /// Called with the frame at which an offline context suspended rendering.
 pub type OfflineSuspendCallback = Box<dyn Fn(usize) + Send + Sync + 'static>;
+pub type WorkletQuantumEndCallback = Box<dyn Fn() + Send>;
 
 #[derive(MallocSizeOf)]
 pub enum AudioRenderThreadMsg {
@@ -64,6 +65,7 @@ pub enum AudioRenderThreadMsg {
     SetSinkEosCallback(#[ignore_malloc_size_of = "Fn"] SinkEosCallback),
 
     SetMute(bool),
+    SetWorkletQuantumEndCallback(#[ignore_malloc_size_of = "Fn"] WorkletQuantumEndCallback),
 
     /// Suspend rendering of an offline context once it has rendered up to the given frame.
     ScheduleOfflineSuspend(usize),
@@ -159,6 +161,7 @@ pub struct AudioRenderThread {
     pub current_frame: Tick,
     render_frame: Arc<AtomicU64>,
     pub muted: bool,
+    worklet_quantum_end: Option<WorkletQuantumEndCallback>,
     /// The frames at which an offline context should suspend, in ascending order.
     pub offline_suspend_frames: std::collections::BTreeSet<usize>,
     pub offline_suspend_callback: Option<OfflineSuspendCallback>,
@@ -201,6 +204,7 @@ impl AudioRenderThread {
             current_frame: Tick(0),
             render_frame,
             muted: false,
+            worklet_quantum_end: None,
             offline_suspend_frames: Default::default(),
             offline_suspend_callback: None,
         })
@@ -434,6 +438,9 @@ impl AudioRenderThread {
                 AudioRenderThreadMsg::SetSinkEosCallback(callback) => {
                     context.sink.set_eos_callback(callback);
                 },
+                AudioRenderThreadMsg::SetWorkletQuantumEndCallback(callback) => {
+                    context.worklet_quantum_end = Some(callback);
+                },
                 AudioRenderThreadMsg::SetMute(val) => {
                     context.set_mute(val);
                 },
@@ -501,6 +508,9 @@ impl AudioRenderThread {
                         .store(self.current_frame.0, Ordering::Relaxed);
                 } else {
                     eprintln!("Could not push data to audio sink");
+                }
+                if let Some(checkpoint) = &self.worklet_quantum_end {
+                    checkpoint();
                 }
             }
         }

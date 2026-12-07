@@ -51,6 +51,7 @@ pub(crate) struct AudioWorkletNode {
     processor: WorkletProcessor,
     active_source: bool,
     failed: bool,
+    output_active: bool,
 }
 
 impl AudioWorkletNode {
@@ -73,6 +74,7 @@ impl AudioWorkletNode {
             processor: options.processor,
             active_source: true,
             failed: false,
+            output_active: false,
         }
     }
 }
@@ -97,6 +99,10 @@ impl AudioNodeEngine for AudioWorkletNode {
         &mut self.parameters[index as usize].1
     }
 
+    fn output_is_active(&mut self, _active_input: bool, _output: &Chunk) -> bool {
+        self.output_active
+    }
+
     fn process(&mut self, inputs: Chunk, info: &BlockInfo) -> Chunk {
         let output_channels = match &self.output_channels {
             Some(channels) => channels.clone(),
@@ -114,7 +120,10 @@ impl AudioNodeEngine for AudioWorkletNode {
             }
             chunk
         };
-        if self.failed || (!self.active_source && inputs.blocks.iter().all(Block::is_silence)) {
+        self.output_active = false;
+        if self.failed ||
+            (!self.active_source && inputs.blocks.iter().all(|block| block.chan_count() == 0))
+        {
             return silence();
         }
 
@@ -141,6 +150,7 @@ impl AudioNodeEngine for AudioWorkletNode {
         match result {
             Some(result) => {
                 self.active_source = result.keep_alive;
+                self.output_active = true;
                 result.outputs
             },
             None => {

@@ -27,9 +27,7 @@ impl AudioWorkletProcessorMethods<crate::DomTypeHolder> for AudioWorkletProcesso
         proto: Option<HandleObject>,
     ) -> Fallible<DomRoot<Self>> {
         let port = global.take_construction_port().ok_or_else(|| {
-            Error::InvalidState(Some(
-                "An AudioWorkletProcessor requires an AudioWorkletNode".into(),
-            ))
+            Error::Type(c"An AudioWorkletProcessor requires an AudioWorkletNode".to_owned())
         })?;
         Ok(reflect_dom_object_with_proto(
             cx,
