@@ -70,7 +70,7 @@ Each points column uses the Armature results for the test IDs covered by that co
 | XMLHttpRequest | 440 | 97.54% | 92.1% | 99.77% | +7.7 | +2.23 |
 | Mixed Content | 388 | 96.12% | 87.6% | 93.04% | +5.4 | -3.08 |
 | Shadow DOM | 366 | 82.45% (328/366) | 67.3% | 98.91% | +31.6 | +16.46 |
-| Web Audio | 355 | 72.65% | 58.9% | 76.51% | +17.6 | +3.86 |
+| Web Audio | 355 | 72.65% | 58.9% | 76.51% | +17.6 | +3.87 |
 | Workers | 336 | 95.38% | 91.8% | 99.11% | +7.3 | +3.73 |
 | Web Crypto | 334 | 66.89% | 97.5% | 100.00% | +2.5 | +33.11 |
 | Streams | 317 | 93.36% | 91.6% | 100.00% | +8.4 | +6.64 |
@@ -154,11 +154,13 @@ and legacy JavaScript audio processing with `createScriptProcessor()`. `AudioWor
 loading, custom processors, audio parameters, and message ports. Scheduled sources and channel
 mergers report when audio input becomes inactive, and convolvers keep their outputs active
 until the response finishes. Media element audio is resampled to the context's sample rate and
-gated by the resource's CORS status. GStreamer-backed audio contexts
-report playback timestamps through `getOutputTimestamp()`. Real-time contexts settle state-change
-promises and dispatch `statechange` notifications in request order.
+gated by the resource's CORS status. GStreamer-backed audio contexts report playback timestamps
+through `getOutputTimestamp()` and can switch between the default audio device and a silent output.
+Named output devices are available in secure top-level and same-origin contexts with MediaDevices
+enabled. Real-time contexts settle state-change promises and dispatch `statechange` notifications in
+request order.
 
-Output device selection, variable render quantum sizes, and shared memory messaging still need work.
+Variable render quantum sizes and shared memory messaging still need work.
 [Web Audio test results](docs/armature/measurement-notes.md#web-audio-rerun)
 
 ### Clipboard

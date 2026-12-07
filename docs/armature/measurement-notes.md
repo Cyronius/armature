@@ -28,12 +28,24 @@ checkout may use different revisions of tests with the same ID. [Firefox 161.0 W
 
 ## Web Audio rerun
 
-On 6 December 2026, the Linux release build at `6166789bcb4` scored **76.51%** across all
+On 6 December 2026, the Linux release build at `181ca7c3e6a` scored **76.51%** across all
+355 `webaudio/` test IDs and passed 5,518 of 5,872 reported subtests, with zero crashes. The
+four-worker run used a writable `XDG_CACHE_HOME` for GStreamer and alternate WPT server ports.
+Firefox 161.0 scored **72.65%** on the same IDs, a gap of 3.87 percentage points using unrounded scores.
+The README uses this run for Web Audio. The whole-suite total comes from 30 November.
+
+Output selection added 14 passing IDL assertions. All three Servo-specific checks passed,
+including sink change ordering, rendering with a silent sink, and cancellation of an outstanding
+selection on close. These three IDs are outside the Web Audio score. A local Linux check selected
+a named USB output and verified that an unknown device ID rejected the request while leaving
+the active output selected. Several upstream sink ID tests use `getUserMedia()` to get device IDs
+and still fail with MediaDevices disabled in the default WPT configuration.
+
+Earlier on 6 December 2026, the Linux release build at `6166789bcb4` scored **76.51%** across all
 355 `webaudio/` test IDs and passed 5,502 of 5,872 reported subtests. The run used four workers,
 a writable `XDG_CACHE_HOME` for GStreamer, and alternate WPT server ports. Firefox 161.0 scored
 **72.65%** on the same IDs, a gap of 3.86 percentage points. The interface exposure check and the
-local script processing and feedback regression passed. The README uses this run for Web Audio.
-The whole-suite total comes from 30 November.
+local script processing and feedback regression passed.
 
 The AudioBufferSourceNode, ChannelMergerNode, and ConvolverNode active-processing tests passed
 in the area run and the eight-ID focused run. The worklet parameter-array and unconnected-output
