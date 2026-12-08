@@ -166,7 +166,7 @@ mod imp {
             ) -> gstreamer::GhostPad {
                 gstreamer::GhostPad::builder_from_template(pad_template)
                     .name(name)
-                    .chain_function({
+                    .proxy_pad_chain_function({
                         move |pad, parent, buffer| {
                             let chain_result =
                                 gstreamer::ProxyPad::chain_default(pad, parent, buffer);

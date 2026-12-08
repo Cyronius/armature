@@ -1,0 +1,151 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>WebRTC RTP sender audio delivery and replacement</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/webrtc/RTCPeerConnection-helper.js"></script>
+<script>
+promise_test(async t => {
+  const peer = new RTCPeerConnection();
+  t.add_cleanup(() => peer.close());
+  const audio = peer.addTransceiver('audio', {direction: 'recvonly'});
+  const video = peer.addTransceiver('video', {direction: 'inactive'});
+  assert_array_equals(peer.getTransceivers(), [audio, video]);
+  assert_array_equals(peer.getReceivers(), [audio.receiver, video.receiver]);
+  assert_equals(audio.receiver.track.kind, 'audio');
+  assert_equals(video.receiver.track.kind, 'video');
+  assert_true(audio.receiver.track.muted);
+  assert_equals(audio.mid, null);
+  assert_equals(video.currentDirection, null);
+
+  const offer = await peer.createOffer();
+  assert_regexp_match(offer.sdp, /m=audio[^]*?a=recvonly/);
+  assert_regexp_match(offer.sdp, /m=video[^]*?a=inactive/);
+  await peer.setLocalDescription(offer);
+  assert_true(typeof audio.mid === 'string');
+  assert_true(typeof video.mid === 'string');
+  assert_not_equals(audio.mid, video.mid);
+}, 'Trackless transceivers add media sections with the requested directions');
+
+promise_test(async t => {
+  const context = new AudioContext();
+  const caller = new RTCPeerConnection();
+  const callee = new RTCPeerConnection();
+  t.add_cleanup(() => context.close());
+  t.add_cleanup(() => caller.close());
+  t.add_cleanup(() => callee.close());
+
+  function tone(frequency) {
+    const destination = context.createMediaStreamDestination();
+    const oscillator = new OscillatorNode(context, {frequency});
+    oscillator.connect(destination);
+    oscillator.start();
+    t.add_cleanup(() => oscillator.stop());
+    return destination.stream;
+  }
+
+  const stream = tone(440);
+  const [original] = stream.getAudioTracks();
+  const [replacement] = tone(880).getAudioTracks();
+  const transceiver = caller.addTransceiver('audio', {direction: 'recvonly'});
+  const sender = caller.addTrack(original, stream);
+  assert_equals(sender, transceiver.sender);
+  assert_equals(caller.getSenders()[0], sender);
+  assert_equals(transceiver.direction, 'sendrecv');
+  assert_throws_dom('InvalidAccessError', () => caller.addTrack(original));
+  caller.removeTrack(sender);
+  assert_equals(sender.track, null);
+  assert_equals(transceiver.direction, 'recvonly');
+  assert_equals(caller.addTrack(original, stream), sender);
+
+  await context.resume();
+  const incoming = waitUntilEvent(callee, 'track');
+  exchangeIceCandidates(caller, callee);
+  await exchangeOffer(caller, callee);
+  assert_true(caller.localDescription.sdp.includes(stream.id));
+  const event = await incoming;
+  const {track, receiver, streams} = event;
+  assert_equals(track.kind, 'audio');
+  assert_true(track.muted, 'The receiver is muted before the first media arrives');
+  assert_equals(receiver.track, track);
+  assert_array_equals(callee.getReceivers(), [receiver]);
+  assert_array_equals(callee.getTransceivers(), [event.transceiver]);
+  assert_equals(event.transceiver.receiver, receiver);
+  assert_equals(event.transceiver.mid, transceiver.mid);
+  assert_equals(event.transceiver.currentDirection, null);
+  assert_equals(streams.length, 1);
+  assert_equals(streams[0].id, stream.id);
+  assert_array_equals(streams[0].getTracks(), [track]);
+  assert_true(Object.isFrozen(streams));
+  assert_equals(event.streams, streams);
+  const unmuted = waitUntilEvent(track, 'unmute');
+  await exchangeAnswer(caller, callee);
+  await unmuted;
+  assert_false(track.muted);
+  assert_equals(transceiver.currentDirection, 'sendonly');
+
+  const receiverContext = new AudioContext();
+  t.add_cleanup(() => receiverContext.close());
+  const remoteSource = receiverContext.createMediaStreamSource(new MediaStream([track]));
+  const analyser = new AnalyserNode(receiverContext);
+  // Pull the decoded audio through the graph without playing the tones aloud.
+  const mute = new GainNode(receiverContext, {gain: 0});
+  remoteSource.connect(analyser).connect(mute).connect(receiverContext.destination);
+  await receiverContext.resume();
+  const bins = new Float32Array(analyser.frequencyBinCount);
+  async function expectTone(frequency) {
+    const target = Math.round(frequency * analyser.fftSize / receiverContext.sampleRate);
+    await t.step_wait(() => {
+      analyser.getFloatFrequencyData(bins);
+      const maximum = Math.max(...bins);
+      return maximum > -60 && Math.abs(bins.indexOf(maximum) - target) <= 1;
+    }, `The receiving peer decodes the ${frequency} Hz tone`);
+  }
+
+  await expectTone(440);
+  const mid = transceiver.mid;
+  await sender.replaceTrack(replacement);
+  assert_equals(sender.track, replacement);
+  await expectTone(880);
+  await sender.replaceTrack(null);
+  assert_equals(sender.track, null);
+  await sender.replaceTrack(original);
+  await expectTone(440);
+  assert_equals(transceiver.mid, mid);
+  assert_equals(receiver.track, track);
+  callee.close();
+  assert_equals(track.readyState, 'ended');
+}, 'Remote SDP exposes the receiver before media and keeps its track through sender changes');
+
+promise_test(async t => {
+  const context = new AudioContext();
+  const caller = new RTCPeerConnection();
+  const callee = new RTCPeerConnection();
+  t.add_cleanup(() => context.close());
+  t.add_cleanup(() => caller.close());
+  t.add_cleanup(() => callee.close());
+
+  const makeTrack = () => context.createMediaStreamDestination().stream.getAudioTracks()[0];
+  const tracks = [makeTrack(), makeTrack()];
+  const shared = new MediaStream(tracks);
+  for (const track of tracks) {
+    caller.addTrack(track, shared);
+  }
+  caller.addTrack(makeTrack());
+  const events = [];
+  callee.ontrack = event => events.push(event);
+  await exchangeOffer(caller, callee);
+
+  assert_equals(events.length, 3);
+  assert_equals(new Set(events.map(event => event.receiver)).size, 3);
+  const grouped = events.filter(event => event.streams.length === 1);
+  assert_equals(grouped.length, 2);
+  const [remoteStream] = grouped[0].streams;
+  assert_equals(grouped[1].streams[0], remoteStream);
+  assert_equals(remoteStream.id, shared.id);
+  assert_array_equals(remoteStream.getTracks(), grouped.map(event => event.track));
+  const [streamless] = events.filter(event => event.streams.length === 0);
+  assert_true(!!streamless);
+  assert_true(callee.getReceivers().includes(streamless.receiver));
+}, 'Tracks with the same signaled stream ID share a MediaStream and streamless tracks remain separate');
+</script>

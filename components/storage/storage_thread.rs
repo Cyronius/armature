@@ -22,6 +22,7 @@ fn new_storage_thread_group(
     config_dir: Option<PathBuf>,
     temporary_storage: bool,
     label: &str,
+    persist_cache: bool,
 ) -> StorageThreads {
     let client_storage: ClientStorageThreadHandle =
         ClientStorageThreadFactory::new(config_dir.clone(), temporary_storage);
@@ -35,7 +36,7 @@ fn new_storage_thread_group(
         format!("storage-reporter-{label}"),
     );
     let cache_storage: CacheStorageThreadHandle =
-        CacheStorageThreadFactory::new(config_dir, temporary_storage);
+        CacheStorageThreadFactory::new(persist_cache.then(|| client_storage.clone()));
 
     StorageThreads::new(
         client_storage.into(),
@@ -54,14 +55,16 @@ pub fn new_storage_threads(
     // storage threads never see the profile directory. With no config dir,
     // client storage uses a temporary directory that is removed when the
     // thread exits and web storage keeps its databases in memory.
-    let private_storage_threads = new_storage_thread_group(
-        mem_profiler_chan.clone(),
-        None,
+    let private_storage_threads =
+        new_storage_thread_group(mem_profiler_chan.clone(), None, true, "private", false);
+    let persist_cache = config_dir.is_some() && !temporary_storage;
+    let public_storage_threads = new_storage_thread_group(
+        mem_profiler_chan,
+        config_dir,
         temporary_storage,
-        "private",
+        "public",
+        persist_cache,
     );
-    let public_storage_threads =
-        new_storage_thread_group(mem_profiler_chan, config_dir, temporary_storage, "public");
 
     (private_storage_threads, public_storage_threads)
 }

@@ -5,10 +5,13 @@
 use std::sync::Arc;
 
 use content_security_policy::CspList;
+use http::HeaderMap;
 use malloc_size_of_derive::MallocSizeOf;
 use serde::{Deserialize, Serialize};
+use servo_url::{ImmutableOrigin, ServoUrl};
 
 use crate::ReferrerPolicy;
+use crate::pub_domains::reg_suffix;
 
 /// When a policy container is associated with a request, it has an additional state of "Client". As
 /// per the spec:
@@ -186,5 +189,56 @@ impl EmbedderPolicyValue {
             EmbedderPolicyValue::RequireCorp => "require-corp",
             EmbedderPolicyValue::Credentialless => "credentialless",
         }
+    }
+}
+
+/// The enforcement portion of the non-navigation CORP check.
+/// <https://fetch.spec.whatwg.org/#cross-origin-resource-policy-check>
+pub fn cross_origin_resource_policy_allows(
+    origin: Option<&ImmutableOrigin>,
+    embedder_policy: EmbedderPolicyValue,
+    response_url: Option<&ServoUrl>,
+    headers: &HeaderMap,
+) -> bool {
+    let policy = headers
+        .get("Cross-Origin-Resource-Policy")
+        .and_then(|header| header.to_str().ok())
+        .filter(|&value| matches!(value, "same-origin" | "same-site" | "cross-origin"))
+        .or(match embedder_policy {
+            EmbedderPolicyValue::RequireCorp => Some("same-origin"),
+            EmbedderPolicyValue::UnsafeNone | EmbedderPolicyValue::Credentialless => None,
+        });
+
+    match policy {
+        Some("same-origin") => origin.zip(response_url).is_some_and(|(origin, url)| {
+            origin == &url.origin()
+        }),
+        Some("same-site") => origin.zip(response_url).is_some_and(|(origin, url)| {
+            is_schemelessly_same_site(origin, &url.origin()) &&
+                (origin.scheme() == Some("https") || url.scheme() != "https")
+        }),
+        _ => true,
+    }
+}
+
+/// <https://html.spec.whatwg.org/multipage/#schemelessly-same-site>
+fn is_schemelessly_same_site(site_a: &ImmutableOrigin, site_b: &ImmutableOrigin) -> bool {
+    // Step 1
+    if !site_a.is_tuple() && !site_b.is_tuple() && site_a == site_b {
+        true
+    } else if site_a.is_tuple() && site_b.is_tuple() {
+        // Step 2.1
+        let host_a = site_a.host().map(|h| h.to_string()).unwrap_or_default();
+        let host_b = site_b.host().map(|h| h.to_string()).unwrap_or_default();
+
+        let host_a_reg = reg_suffix(&host_a);
+        let host_b_reg = reg_suffix(&host_b);
+
+        // Step 2.2-2.3
+        (site_a.host() == site_b.host() && host_a_reg.is_empty()) ||
+            (host_a_reg == host_b_reg && !host_a_reg.is_empty())
+    } else {
+        // Step 3
+        false
     }
 }

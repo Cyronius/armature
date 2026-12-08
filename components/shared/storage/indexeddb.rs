@@ -280,7 +280,11 @@ pub struct IndexedDBObjectStore {
 pub enum PutItemResult {
     Key(IndexedDBKeyType),
     CannotOverwrite,
+    KeyGeneratorExhausted,
 }
+
+/// <https://w3c.github.io/IndexedDB/#generate-a-key>
+pub const MAX_KEY_GENERATOR_VALUE: i64 = 1 << 53;
 
 #[derive(Debug, Deserialize, MallocSizeOf, Serialize)]
 pub enum AsyncReadOnlyOperation {
@@ -347,12 +351,16 @@ pub enum AsyncReadWriteOperation {
     },
     /// Clears all key/value pairs in the associated idb data
     Clear(GenericCallback<BackendResult<()>>),
+    /// Completes an inline put when there was no key left to inject.
+    RejectExhaustedKeyGenerator(GenericCallback<BackendResult<PutItemResult>>),
 }
 
 impl AsyncReadWriteOperation {
     fn notify_error(&self, error: BackendError) {
         let _ = match self {
-            Self::PutItem { callback, .. } => callback.send(Err(error)),
+            Self::PutItem { callback, .. } | Self::RejectExhaustedKeyGenerator(callback) => {
+                callback.send(Err(error))
+            },
             Self::RemoveItem { callback, .. } => callback.send(Err(error)),
             Self::Clear(callback) => callback.send(Err(error)),
         };
@@ -386,6 +394,11 @@ pub enum AsyncSchemaOperation {
         key_path: Option<KeyPath>,
         auto_increment: bool,
     },
+    /// Rename an object store while preserving its records and indexes.
+    RenameObjectStore {
+        callback: GenericCallback<BackendError>,
+        new_name: String,
+    },
     /// Delete an existing object store in the database
     DeleteObjectStore {
         callback: GenericCallback<BackendError>,
@@ -395,12 +408,11 @@ pub enum AsyncSchemaOperation {
 impl AsyncSchemaOperation {
     pub fn notify_error(&self, error: BackendError) {
         match self {
-            AsyncSchemaOperation::CreateIndex { .. } |
-            AsyncSchemaOperation::RenameIndex { .. } |
-            AsyncSchemaOperation::DeleteIndex { .. } => {},
-            AsyncSchemaOperation::CreateObjectStore { callback, .. } => {
-                let _ = callback.send(error);
-            },
+            AsyncSchemaOperation::CreateIndex { callback, .. } |
+            AsyncSchemaOperation::RenameIndex { callback, .. } |
+            AsyncSchemaOperation::DeleteIndex { callback, .. } |
+            AsyncSchemaOperation::CreateObjectStore { callback, .. } |
+            AsyncSchemaOperation::RenameObjectStore { callback, .. } |
             AsyncSchemaOperation::DeleteObjectStore { callback, .. } => {
                 let _ = callback.send(error);
             },
@@ -466,17 +478,24 @@ pub enum ConnectionMsg {
     VersionChange {
         /// The id of the connection.
         id: Uuid,
+        /// The queued open or delete request that initiated the event.
+        request_id: Uuid,
         /// The name of the connection.
         name: String,
-        version: u64,
+        version: Option<u64>,
         old_version: u64,
     },
-    /// A `blocked` event should be fired for a connection.
+    /// A `blocked` event should be fired for an open or delete request.
     Blocked {
         name: String,
         id: Uuid,
-        version: u64,
+        version: Option<u64>,
         old_version: u64,
+    },
+    DeleteResult {
+        name: String,
+        id: Uuid,
+        result: BackendResult<u64>,
     },
     /// A backend error related to the database occurred.
     DatabaseError {
@@ -563,6 +582,7 @@ pub enum SyncOperation {
         sender: GenericSender<BackendResult<u64>>,
         origin: ImmutableOrigin,
         db_name: String,
+        connection: Uuid,
         mode: IndexedDBTxnMode,
         scope: Vec<String>,
     },
@@ -601,7 +621,7 @@ pub enum SyncOperation {
 
     /// Deletes the database
     DeleteDatabase(
-        GenericCallback<BackendResult<u64>>,
+        GenericCallback<ConnectionMsg>,
         ImmutableOrigin,
         // Database name.
         String,
@@ -626,8 +646,8 @@ pub enum SyncOperation {
 
     NotifyEndOfVersionChange {
         id: Uuid,
+        request_id: Uuid,
         name: String,
-        old_version: u64,
         origin: ImmutableOrigin,
     },
 

@@ -13,6 +13,10 @@ use crate::WebView;
 #[path = "clipboard_windows.rs"]
 mod windows;
 
+#[cfg(all(feature = "clipboard", target_os = "linux", not(target_env = "ohos")))]
+#[path = "clipboard_wayland.rs"]
+mod wayland;
+
 pub type StringRequest = ClipboardRequest<String>;
 
 pub struct ClipboardRequest<T: Serialize + DeserializeOwned + Send + 'static> {
@@ -156,11 +160,71 @@ impl ClipboardDelegate for DefaultClipboardDelegate {
         }
     }
 
+    #[cfg(all(
+        feature = "clipboard",
+        not(any(target_os = "windows", target_os = "android", target_env = "ohos"))
+    ))]
+    fn get_data(&self, _webview: WebView, request: ClipboardRequest<ClipboardData>) {
+        #[cfg(target_os = "linux")]
+        if wayland::available() {
+            return match wayland::get_data() {
+                Ok(data) => request.success(data),
+                Err(message) => request.failure(message),
+            };
+        }
+        match clipboard::get_data() {
+            Ok(data) => request.success(data),
+            Err(message) => request.failure(message),
+        }
+    }
+
+    #[cfg(all(
+        feature = "clipboard",
+        not(any(target_os = "windows", target_os = "android", target_env = "ohos"))
+    ))]
+    fn set_data(&self, _webview: WebView, data: ClipboardData, request: ClipboardRequest<()>) {
+        #[cfg(target_os = "linux")]
+        if wayland::available() {
+            return match wayland::set_data(data, true) {
+                Ok(()) => request.success(()),
+                Err(message) => request.failure(message),
+            };
+        }
+        match clipboard::set_data(data) {
+            Ok(()) => request.success(()),
+            Err(message) => request.failure(message),
+        }
+    }
+
+    #[cfg(all(feature = "clipboard", target_os = "linux", not(target_env = "ohos")))]
+    fn set_data_from_copy(
+        &self,
+        webview: WebView,
+        data: ClipboardData,
+        request: ClipboardRequest<()>,
+    ) {
+        if wayland::available() {
+            match wayland::set_data(data, false) {
+                Ok(()) => request.success(()),
+                Err(message) => request.failure(message),
+            }
+        } else {
+            self.set_data(webview, data, request);
+        }
+    }
+
     fn clear(&self, _webview: WebView) {
         clipboard::clear();
     }
 
     fn get_text(&self, _webview: WebView, request: StringRequest) {
+        #[cfg(all(feature = "clipboard", target_os = "linux", not(target_env = "ohos")))]
+        if wayland::available() {
+            return match wayland::get_text() {
+                Ok(text) => request.success(text),
+                Err(message) => request.failure(message),
+            };
+        }
         clipboard::get_text(request);
     }
 
@@ -172,36 +236,46 @@ impl ClipboardDelegate for DefaultClipboardDelegate {
 }
 
 mod fallback_clipboard {
-    use std::sync::{LockResult, Mutex, OnceLock};
+    use parking_lot::Mutex;
 
-    use crate::clipboard_delegate::StringRequest;
+    use super::{ClipboardData, StringRequest};
 
-    /// If the clipboard cannot be accessed, we fall back to a simple `String` to store
-    /// text for the clipboard. This obviously does not work across processes.
-    static SHARED_FALLBACK_CLIPBOARD: OnceLock<Mutex<String>> = OnceLock::new();
-
-    fn with_shared_clipboard(callback: impl FnOnce(&mut String)) {
-        let clipboard_mutex =
-            SHARED_FALLBACK_CLIPBOARD.get_or_init(|| Mutex::new(Default::default()));
-        if let LockResult::Ok(mut string) = clipboard_mutex.lock() {
-            callback(&mut string)
-        }
-    }
+    // Keep a clipboard item in process when an embedder has no native clipboard.
+    static SHARED_FALLBACK_CLIPBOARD: Mutex<ClipboardData> = Mutex::new(Vec::new());
 
     pub(super) fn clear() {
-        with_shared_clipboard(|clipboard_string| {
-            clipboard_string.clear();
-        });
+        SHARED_FALLBACK_CLIPBOARD.lock().clear();
     }
 
     pub(super) fn get_text(request: StringRequest) {
-        with_shared_clipboard(move |clipboard_string| request.success(clipboard_string.clone()));
+        let text = SHARED_FALLBACK_CLIPBOARD
+            .lock()
+            .iter()
+            .find(|(format, _)| format == "text/plain")
+            .map(|(_, value)| String::from_utf8_lossy(value).into_owned())
+            .unwrap_or_default();
+        request.success(text);
     }
 
     pub(super) fn set_text(new_contents: String) {
-        with_shared_clipboard(move |clipboard_string| {
-            *clipboard_string = new_contents;
-        });
+        *SHARED_FALLBACK_CLIPBOARD.lock() =
+            vec![("text/plain".to_owned(), new_contents.into_bytes())];
+    }
+
+    #[cfg(all(
+        feature = "clipboard",
+        not(any(target_os = "windows", target_os = "android", target_env = "ohos"))
+    ))]
+    pub(super) fn get_data() -> ClipboardData {
+        SHARED_FALLBACK_CLIPBOARD.lock().clone()
+    }
+
+    #[cfg(all(
+        feature = "clipboard",
+        not(any(target_os = "windows", target_os = "android", target_env = "ohos"))
+    ))]
+    pub(super) fn set_data(data: ClipboardData) {
+        *SHARED_FALLBACK_CLIPBOARD.lock() = data;
     }
 }
 
@@ -224,32 +298,114 @@ mod clipboard {
     /// the Windows clipboard at a time. See <https://docs.rs/arboard/latest/arboard/struct.Clipboard.html>.
     static SHARED_CLIPBOARD: OnceLock<Option<Mutex<Clipboard>>> = OnceLock::new();
 
+    fn native_clipboard() -> Option<&'static Mutex<Clipboard>> {
+        SHARED_CLIPBOARD
+            .get_or_init(|| Clipboard::new().ok().map(Mutex::new))
+            .as_ref()
+    }
+
     fn with_shared_clipboard<ResultType>(
         callback: impl FnOnce(&mut Clipboard) -> Result<ResultType, arboard::Error>,
     ) -> Result<ResultType, arboard::Error> {
-        match SHARED_CLIPBOARD.get_or_init(|| Clipboard::new().ok().map(Mutex::new)) {
+        match native_clipboard() {
             Some(clipboard_mutex) => callback(&mut clipboard_mutex.lock()),
             None => Err(arboard::Error::ClipboardNotSupported),
         }
     }
 
-    pub(super) fn clear() {
-        if with_shared_clipboard(|clipboard| clipboard.clear()).is_err() {
-            fallback_clipboard::clear();
+    #[cfg(not(target_os = "windows"))]
+    pub(super) fn get_data() -> Result<super::ClipboardData, String> {
+        use image::ImageEncoder;
+
+        let Some(clipboard) = native_clipboard() else {
+            return Ok(fallback_clipboard::get_data());
+        };
+        let mut clipboard = clipboard.lock();
+        let mut data = Vec::new();
+        if let Ok(text) = clipboard.get_text() {
+            data.push(("text/plain".to_owned(), text.into_bytes()));
         }
+        if let Ok(html) = clipboard.get().html() {
+            data.push(("text/html".to_owned(), html.into_bytes()));
+        }
+        if let Ok(image) = clipboard.get_image() {
+            let width = u32::try_from(image.width).map_err(|error| error.to_string())?;
+            let height = u32::try_from(image.height).map_err(|error| error.to_string())?;
+            let mut bytes = Vec::new();
+            image::codecs::png::PngEncoder::new(&mut bytes)
+                .write_image(&image.bytes, width, height, image::ExtendedColorType::Rgba8)
+                .map_err(|error| error.to_string())?;
+            data.push(("image/png".to_owned(), bytes));
+        }
+        Ok(data)
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    pub(super) fn set_data(data: super::ClipboardData) -> Result<(), String> {
+        let Some(clipboard) = native_clipboard() else {
+            fallback_clipboard::set_data(data);
+            return Ok(());
+        };
+
+        let mut text = None;
+        let mut html = None;
+        let mut png = None;
+        for (format, bytes) in data {
+            match format.as_str() {
+                "text/plain" if text.is_none() => {
+                    text = Some(String::from_utf8_lossy(&bytes).into_owned())
+                },
+                "text/html" if html.is_none() => {
+                    html = Some(String::from_utf8_lossy(&bytes).into_owned())
+                },
+                "image/png" if png.is_none() => png = Some(bytes),
+                _ => return Err("The native clipboard does not support this format.".to_owned()),
+            }
+        }
+
+        let mut clipboard = clipboard.lock();
+        match (text, html, png) {
+            (text, Some(html), None) => clipboard.set_html(html, text),
+            (Some(text), None, None) => clipboard.set_text(text),
+            (None, None, Some(png)) => {
+                let rgba = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
+                    .map_err(|error| error.to_string())?
+                    .into_rgba8();
+                clipboard.set_image(arboard::ImageData {
+                    width: rgba.width() as usize,
+                    height: rgba.height() as usize,
+                    bytes: rgba.into_raw().into(),
+                })
+            },
+            (None, None, None) => clipboard.clear(),
+            _ => {
+                return Err(
+                    "The native clipboard cannot write image and text data together.".to_owned(),
+                );
+            },
+        }
+        .map_err(|error| error.to_string())?;
+        fallback_clipboard::clear();
+        Ok(())
+    }
+
+    pub(super) fn clear() {
+        let _ = with_shared_clipboard(|clipboard| clipboard.clear());
+        fallback_clipboard::clear();
     }
 
     pub(super) fn get_text(request: StringRequest) {
-        if let Ok(text) = with_shared_clipboard(|clipboard| clipboard.get_text()) {
-            request.success(text);
-            return;
-        };
-        fallback_clipboard::get_text(request);
+        match with_shared_clipboard(|clipboard| clipboard.get_text()) {
+            Ok(text) => request.success(text),
+            Err(arboard::Error::ContentNotAvailable) => request.success(String::new()),
+            Err(_) => fallback_clipboard::get_text(request),
+        }
     }
 
     pub(super) fn set_text(new_contents: String) {
-        if with_shared_clipboard(|clipboard| clipboard.set_text(&new_contents)).is_err() {
-            fallback_clipboard::set_text(new_contents);
+        match with_shared_clipboard(|clipboard| clipboard.set_text(&new_contents)) {
+            Ok(()) => fallback_clipboard::clear(),
+            Err(_) => fallback_clipboard::set_text(new_contents),
         }
     }
 }

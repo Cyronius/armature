@@ -30,7 +30,7 @@ use crate::dom::bindings::structuredclone;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::indexeddb::idbindex::IDBIndex;
 use crate::dom::indexeddb::idbobjectstore::IDBObjectStore;
-use crate::dom::indexeddb::idbrequest::IDBRequest;
+use crate::dom::indexeddb::idbrequest::{IDBRequest, RecordQuery};
 use crate::dom::indexeddb::idbtransaction::IDBTransaction;
 use crate::dom::indexeddb::key::{
     ExtractionResult, convert_value_to_key, extract_key, key_type_to_jsval,
@@ -328,7 +328,10 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
             count: Some(count),
         };
 
-        let range = self.range.clone();
+        let range = match &self.source {
+            ObjectStoreOrIndex::ObjectStore(_) => self.range.clone(),
+            ObjectStoreOrIndex::Index(_) => IndexedDBKeyRange::default(),
+        };
         // NOTE: According to the spec, execute_async should take the cursor's source
         // (which may be an index). Using effective_object_store here is a temporary
         // workaround until execute_async supports ObjectStoreOrIndex as source.
@@ -342,7 +345,7 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
                 })
             },
             Some(request),
-            Some(iteration_param),
+            Some(RecordQuery::Cursor(iteration_param)),
         )?;
 
         Ok(())
@@ -422,7 +425,10 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
             count: None,
         };
 
-        let range = self.range.clone();
+        let range = match &self.source {
+            ObjectStoreOrIndex::ObjectStore(_) => self.range.clone(),
+            ObjectStoreOrIndex::Index(_) => IndexedDBKeyRange::default(),
+        };
         // NOTE: According to the spec, execute_async should take the cursor's source
         // (which may be an index). Using effective_object_store here is a temporary
         // workaround until execute_async supports ObjectStoreOrIndex as source.
@@ -436,7 +442,7 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
                 })
             },
             Some(request),
-            Some(iteration_param),
+            Some(RecordQuery::Cursor(iteration_param)),
         )?;
 
         Ok(())
@@ -568,7 +574,10 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
             count: None,
         };
 
-        let range = self.range.clone();
+        let range = match &self.source {
+            ObjectStoreOrIndex::ObjectStore(_) => self.range.clone(),
+            ObjectStoreOrIndex::Index(_) => IndexedDBKeyRange::default(),
+        };
         // NOTE: According to the spec, execute_async should take the cursor's source
         // (which may be an index). Using effective_object_store here is a temporary
         // workaround until execute_async supports ObjectStoreOrIndex as source.
@@ -582,7 +591,7 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
                 })
             },
             Some(request),
-            Some(iteration_param),
+            Some(RecordQuery::Cursor(iteration_param)),
         )?;
 
         Ok(())
@@ -685,6 +694,7 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
             None,
             None,
         )
+        .inspect(|request| request.set_cursor_source(self))
     }
 
     /// <https://www.w3.org/TR/IndexedDB-3/#dom-idbcursor-delete>
@@ -738,6 +748,7 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
             None,
             None,
         )
+        .inspect(|request| request.set_cursor_source(self))
     }
 }
 
@@ -790,6 +801,10 @@ pub(crate) fn iterate_cursor(
 
     // Step 5. Let range be cursor’s range.
     let range = &cursor.range;
+    let records = match source {
+        ObjectStoreOrIndex::ObjectStore(_) => records,
+        ObjectStoreOrIndex::Index(index) => index.index_records(cx, records, range)?,
+    };
 
     // Step 6. Let position be cursor’s position.
     let mut position = cursor.position.borrow().clone();

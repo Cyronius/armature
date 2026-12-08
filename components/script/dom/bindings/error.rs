@@ -5,6 +5,7 @@
 //! Utilities to throw exceptions from Rust bindings.
 
 use std::ffi::CString;
+use std::mem::MaybeUninit;
 use std::ptr::NonNull;
 use std::slice::from_raw_parts;
 
@@ -14,14 +15,15 @@ use embedder_traits::JavaScriptErrorInfo;
 use js::context::JSContext;
 use js::conversions::{ToJSValConvertible, jsstr_to_string};
 use js::error::{throw_range_error, throw_type_error};
-use js::gc::{HandleObject, HandleValue, MutableHandleValue};
-use js::jsapi::ExceptionStackBehavior;
+use js::gc::{HandleObject, HandleValue, MutableHandleValue, RootedGuard};
+use js::glue::JS_GetReservedSlot;
+use js::jsapi::{ExceptionStack, ExceptionStackBehavior, IsSavedFrame, JSObject};
 #[cfg(feature = "js_backtrace")]
 use js::jsapi::StackFormat as JSStackFormat;
 use js::jsval::UndefinedValue;
 use js::realm::CurrentRealm;
 use js::rust::wrappers2::{
-    JS_ClearPendingException, JS_ErrorFromException, JS_GetPendingException,
+    GetPendingExceptionStack, JS_ClearPendingException, JS_ErrorFromException, JS_GetPendingException,
 };
 use js::rust::{describe_scripted_caller, error_info_from_exception_stack};
 use libc::c_uint;
@@ -366,9 +368,56 @@ impl ErrorInfo {
 
 /// Report a pending exception, thereby clearing it.
 pub(crate) fn report_pending_exception(cx: &mut CurrentRealm) {
+    if JS_IsExceptionPending(cx) && pending_exception_has_muted_errors(cx) {
+        unsafe { JS_ClearPendingException(cx) };
+        GlobalScope::from_current_realm(cx).report_an_error(
+            cx,
+            ErrorInfo {
+                message: "Script error.".to_owned(),
+                ..ErrorInfo::default()
+            },
+            HandleValue::null(),
+        );
+        return;
+    }
+
     rooted!(&in(cx) let mut value = UndefinedValue());
     if let Some(error_info) = error_info_from_pending_exception(cx, value.handle_mut()) {
         GlobalScope::from_current_realm(cx).report_an_error(cx, error_info, value.handle());
+    }
+}
+
+/// Inspect the throw site before exception reporting evaluates or exposes the thrown value.
+fn pending_exception_has_muted_errors(cx: &mut JSContext) -> bool {
+    // The binding exposes JS::ExceptionStack's layout without its inline C++ constructor.
+    // Initialize each member in place and leave both roots alive until we finish with the frame.
+    let mut exception_stack = MaybeUninit::<ExceptionStack>::uninit();
+    let stack = exception_stack.as_mut_ptr();
+    unsafe {
+        let _exception = RootedGuard::new(
+            cx.raw_cx(),
+            &mut *(&raw mut (*stack).exception_).cast(),
+            UndefinedValue(),
+        );
+        let frame = RootedGuard::new(
+            cx.raw_cx(),
+            &mut *(&raw mut (*stack).stack_).cast(),
+            std::ptr::null_mut::<JSObject>(),
+        );
+        if !GetPendingExceptionStack(cx, stack) ||
+            frame.get().is_null() ||
+            !IsSavedFrame(frame.get())
+        {
+            return false;
+        }
+
+        // SpiderMonkey's SavedFrame stores the muted-errors bit alongside its principals
+        // in slot 7. This corresponds to SavedFrame::getMutedErrors in the pinned engine.
+        const SAVED_FRAME_PRINCIPALS_SLOT: u32 = 7;
+        let mut principals = UndefinedValue();
+        JS_GetReservedSlot(frame.get(), SAVED_FRAME_PRINCIPALS_SLOT, &mut principals);
+        principals.is_undefined() ||
+            (principals.is_double() && principals.to_private() as usize & 1 != 0)
     }
 }
 

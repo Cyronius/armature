@@ -48,7 +48,7 @@ bluetooth = [
     "script_traits/bluetooth",
 ]
 bundled_freetype = ["fonts/bundled_freetype"]
-clipboard = ["dep:arboard", "dep:clipboard-win", "dep:ohos-pasteboard", "dep:serde_json"]
+clipboard = ["dep:arboard", "dep:clipboard-win", "dep:ohos-pasteboard", "dep:serde_json", "dep:wl-clipboard-rs"]
 crown = ["script/crown"]
 debugmozjs = ["script/debugmozjs"]
 devtools = [
@@ -207,6 +207,10 @@ gaol = { workspace = true }
 clipboard-win = { version = "5.4.1", optional = true }
 serde_json = { workspace = true, optional = true }
 webxr = { workspace = true, optional = true, features = ["glwindow", "headless", "openxr-api"] }
+
+[target.'cfg(all(target_os = "linux", not(target_env = "ohos")))'.dependencies]
+serde_json = { workspace = true, optional = true }
+wl-clipboard-rs = { version = "0.9.4", optional = true }
 
 [target.'cfg(target_env = "ohos")'.dependencies]
 servo-media-ohos = { workspace = true }

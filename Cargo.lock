@@ -8618,6 +8618,7 @@ dependencies = [
  "webrender",
  "webrender_api",
  "winit",
+ "wl-clipboard-rs",
 ]
 
 [[package]]
@@ -8849,6 +8850,7 @@ dependencies = [
  "stylo",
  "stylo_traits",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -10056,6 +10058,7 @@ dependencies = [
 name = "servo-storage"
 version = "0.7.0"
 dependencies = [
+ "http",
  "libc",
  "log",
  "malloc_size_of_derive",
@@ -10068,6 +10071,7 @@ dependencies = [
  "servo-base",
  "servo-config",
  "servo-default-resources",
+ "servo-hyper-serde",
  "servo-malloc-size-of",
  "servo-net-traits",
  "servo-profile",
@@ -10083,10 +10087,14 @@ dependencies = [
 name = "servo-storage-traits"
 version = "0.7.0"
 dependencies = [
+ "bytes",
+ "http",
  "malloc_size_of_derive",
  "serde",
  "servo-base",
+ "servo-hyper-serde",
  "servo-malloc-size-of",
+ "servo-net-traits",
  "servo-profile-traits",
  "servo-url",
  "uuid",

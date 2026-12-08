@@ -7,12 +7,12 @@ use std::thread;
 
 use log::error;
 use malloc_size_of_derive::MallocSizeOf;
-use servo_media_streams::MediaStreamType;
 
 use crate::datachannel::{DataChannelEvent, DataChannelId, DataChannelInit, DataChannelMessage};
 use crate::{
     BundlePolicy, DescriptionType, IceCandidate, MediaStreamId, SdpType, SessionDescription,
-    WebRtcBackend, WebRtcControllerBackend, WebRtcSignaller,
+    TransceiverDirection, TransceiverId, TransceiverInit, TransceiverState, WebRtcBackend,
+    WebRtcCallback, WebRtcControllerBackend, WebRtcError, WebRtcResult, WebRtcSignaller,
 };
 
 #[derive(Clone, MallocSizeOf)]
@@ -45,20 +45,12 @@ impl WebRtcController {
             .sender
             .send(RtcThreadEvent::ConfigureStun(stun_server, policy));
     }
-    pub fn set_remote_description(
-        &self,
-        desc: SessionDescription,
-        cb: Box<dyn FnOnce() + Send + 'static>,
-    ) {
+    pub fn set_remote_description(&self, desc: SessionDescription, cb: WebRtcCallback<()>) {
         let _ = self
             .sender
             .send(RtcThreadEvent::SetRemoteDescription(desc, cb));
     }
-    pub fn set_local_description(
-        &self,
-        desc: SessionDescription,
-        cb: Box<dyn FnOnce() + Send + 'static>,
-    ) {
+    pub fn set_local_description(&self, desc: SessionDescription, cb: WebRtcCallback<()>) {
         let _ = self
             .sender
             .send(RtcThreadEvent::SetLocalDescription(desc, cb));
@@ -66,26 +58,73 @@ impl WebRtcController {
     pub fn add_ice_candidate(&self, candidate: IceCandidate) {
         let _ = self.sender.send(RtcThreadEvent::AddIceCandidate(candidate));
     }
-    pub fn create_offer(&self, cb: Box<dyn FnOnce(SessionDescription) + Send + 'static>) {
+    pub fn create_offer(&self, cb: WebRtcCallback<SessionDescription>) {
         let _ = self.sender.send(RtcThreadEvent::CreateOffer(cb));
     }
-    pub fn create_answer(&self, cb: Box<dyn FnOnce(SessionDescription) + Send + 'static>) {
+    pub fn create_answer(&self, cb: WebRtcCallback<SessionDescription>) {
         let _ = self.sender.send(RtcThreadEvent::CreateAnswer(cb));
     }
     pub fn add_stream(&self, stream: &MediaStreamId) {
         let _ = self.sender.send(RtcThreadEvent::AddStream(*stream));
     }
+    fn transceiver_operation<T>(
+        &self,
+        event: impl FnOnce(Sender<Result<T, WebRtcError>>) -> RtcThreadEvent,
+    ) -> Result<T, WebRtcError> {
+        let (sender, receiver) = channel();
+        self.sender
+            .send(event(sender))
+            .map_err(|_| WebRtcError::from("The WebRTC controller has stopped"))?;
+        receiver
+            .recv()
+            .map_err(|_| WebRtcError::from("The WebRTC controller has stopped"))?
+    }
+
+    pub fn add_transceiver(&self, init: TransceiverInit) -> Result<TransceiverState, WebRtcError> {
+        self.transceiver_operation(|reply| RtcThreadEvent::AddTransceiver(init, reply))
+    }
+
+    pub fn transceiver_states(&self) -> Result<Vec<TransceiverState>, WebRtcError> {
+        self.transceiver_operation(RtcThreadEvent::TransceiverStates)
+    }
+
+    pub fn set_transceiver_direction(
+        &self,
+        id: TransceiverId,
+        direction: TransceiverDirection,
+    ) -> WebRtcResult {
+        self.transceiver_operation(|reply| {
+            RtcThreadEvent::SetTransceiverDirection(id, direction, reply)
+        })
+    }
+
+    pub fn set_transceiver_track(
+        &self,
+        id: TransceiverId,
+        track: Option<MediaStreamId>,
+        stream_id: Option<String>,
+        direction: Option<TransceiverDirection>,
+    ) -> WebRtcResult {
+        self.transceiver_operation(|reply| {
+            RtcThreadEvent::SetTransceiverTrack(id, track, stream_id, direction, reply)
+        })
+    }
+
     pub fn create_data_channel(&self, init: DataChannelInit) -> Option<DataChannelId> {
         let (sender, receiver) = channel();
-        let _ = self
-            .sender
-            .send(RtcThreadEvent::CreateDataChannel(init, sender));
-        receiver.recv().unwrap()
+        self.sender
+            .send(RtcThreadEvent::CreateDataChannel(init, sender))
+            .ok()?;
+        receiver.recv().ok().flatten()
     }
-    pub fn send_data_channel_message(&self, id: &DataChannelId, message: DataChannelMessage) {
-        let _ = self
-            .sender
-            .send(RtcThreadEvent::SendDataChannelMessage(*id, message));
+    pub fn send_data_channel_message(
+        &self,
+        id: &DataChannelId,
+        message: DataChannelMessage,
+    ) -> WebRtcResult {
+        self.sender
+            .send(RtcThreadEvent::SendDataChannelMessage(*id, message))
+            .map_err(|_| WebRtcError::Backend("The data channel controller has stopped".to_owned()))
     }
     pub fn close_data_channel(&self, id: &DataChannelId) {
         let _ = self.sender.send(RtcThreadEvent::CloseDataChannel(*id));
@@ -103,12 +142,25 @@ impl WebRtcController {
 
 pub enum RtcThreadEvent {
     ConfigureStun(String, BundlePolicy),
-    SetRemoteDescription(SessionDescription, Box<dyn FnOnce() + Send + 'static>),
-    SetLocalDescription(SessionDescription, Box<dyn FnOnce() + Send + 'static>),
+    SetRemoteDescription(SessionDescription, WebRtcCallback<()>),
+    SetLocalDescription(SessionDescription, WebRtcCallback<()>),
     AddIceCandidate(IceCandidate),
-    CreateOffer(Box<dyn FnOnce(SessionDescription) + Send + 'static>),
-    CreateAnswer(Box<dyn FnOnce(SessionDescription) + Send + 'static>),
+    CreateOffer(WebRtcCallback<SessionDescription>),
+    CreateAnswer(WebRtcCallback<SessionDescription>),
     AddStream(MediaStreamId),
+    AddTransceiver(
+        TransceiverInit,
+        Sender<Result<TransceiverState, WebRtcError>>,
+    ),
+    TransceiverStates(Sender<Result<Vec<TransceiverState>, WebRtcError>>),
+    SetTransceiverDirection(TransceiverId, TransceiverDirection, Sender<WebRtcResult>),
+    SetTransceiverTrack(
+        TransceiverId,
+        Option<MediaStreamId>,
+        Option<String>,
+        Option<TransceiverDirection>,
+        Sender<WebRtcResult>,
+    ),
     CreateDataChannel(DataChannelInit, Sender<Option<DataChannelId>>),
     CloseDataChannel(DataChannelId),
     SendDataChannelMessage(DataChannelId, DataChannelMessage),
@@ -124,10 +176,11 @@ pub enum RtcThreadEvent {
 pub enum InternalEvent {
     OnNegotiationNeeded,
     OnIceCandidate(IceCandidate),
-    OnAddStream(MediaStreamId, MediaStreamType),
+    OnIncomingMedia(MediaStreamId),
     OnDataChannelEvent(DataChannelId, DataChannelEvent),
+    DataChannelBufferChanged(DataChannelId),
     DescriptionAdded(
-        Box<dyn FnOnce() + Send + 'static>,
+        WebRtcCallback<()>,
         DescriptionType,
         SdpType,
         /* remote offer generation */ u32,
@@ -144,13 +197,39 @@ pub fn handle_rtc_event(
     let result = match event {
         RtcThreadEvent::ConfigureStun(server, policy) => controller.configure(&server, policy),
         RtcThreadEvent::SetRemoteDescription(desc, cb) => {
-            controller.set_remote_description(desc, cb)
+            controller.set_remote_description(desc, cb);
+            Ok(())
         },
-        RtcThreadEvent::SetLocalDescription(desc, cb) => controller.set_local_description(desc, cb),
+        RtcThreadEvent::SetLocalDescription(desc, cb) => {
+            controller.set_local_description(desc, cb);
+            Ok(())
+        },
         RtcThreadEvent::AddIceCandidate(candidate) => controller.add_ice_candidate(candidate),
-        RtcThreadEvent::CreateOffer(cb) => controller.create_offer(cb),
-        RtcThreadEvent::CreateAnswer(cb) => controller.create_answer(cb),
+        RtcThreadEvent::CreateOffer(cb) => {
+            controller.create_offer(cb);
+            Ok(())
+        },
+        RtcThreadEvent::CreateAnswer(cb) => {
+            controller.create_answer(cb);
+            Ok(())
+        },
         RtcThreadEvent::AddStream(media) => controller.add_stream(&media),
+        RtcThreadEvent::AddTransceiver(init, reply) => {
+            let _ = reply.send(controller.add_transceiver(init));
+            Ok(())
+        },
+        RtcThreadEvent::TransceiverStates(reply) => {
+            let _ = reply.send(controller.transceiver_states());
+            Ok(())
+        },
+        RtcThreadEvent::SetTransceiverDirection(id, direction, reply) => {
+            let _ = reply.send(controller.set_transceiver_direction(id, direction));
+            Ok(())
+        },
+        RtcThreadEvent::SetTransceiverTrack(id, track, stream_id, direction, reply) => {
+            let _ = reply.send(controller.set_transceiver_track(id, track, stream_id, direction));
+            Ok(())
+        },
         RtcThreadEvent::CreateDataChannel(init, sender) => controller
             .create_data_channel(&init)
             .map(|id| {

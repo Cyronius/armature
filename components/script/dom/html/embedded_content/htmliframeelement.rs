@@ -300,6 +300,8 @@ impl HTMLIFrameElement {
         match pipeline_type {
             PipelineType::InitialAboutBlank => {
                 self.about_blank_pipeline_id.set(Some(new_pipeline_id));
+                let mut load_data = load_data;
+                load_data.top_level_partition = Some(window.as_global_scope().top_level_partition());
 
                 let load_info = IFrameLoadInfoWithData {
                     info: load_info,
@@ -587,13 +589,16 @@ impl HTMLIFrameElement {
             ancestor = a.parent().map(DomRoot::from_ref);
         }
 
-        let (creator_pipeline_id, about_base_url) = if url.matches_about_blank() {
-            (Some(window.pipeline_id()), Some(document.base_url()))
+        let is_about_blank = url.matches_about_blank();
+        let same_origin = url.origin().same_origin(&window.origin());
+        let creator_pipeline_id = (is_about_blank || (url.scheme() == "blob" && same_origin))
+            .then(|| window.pipeline_id());
+        let about_base_url = if is_about_blank {
+            Some(document.base_url())
         } else {
-            (None, document.about_base_url())
+            document.about_base_url()
         };
 
-        let propagate_encoding_to_child_document = url.origin().same_origin(&window.origin());
         let mut load_data = LoadData::new(
             LoadOrigin::Script(document.origin().snapshot()),
             url,
@@ -608,7 +613,7 @@ impl HTMLIFrameElement {
         );
         load_data.destination = Destination::IFrame;
         load_data.policy_container = Some(window.as_global_scope().policy_container());
-        if propagate_encoding_to_child_document {
+        if same_origin {
             load_data.container_document_encoding = Some(document.encoding());
         }
 

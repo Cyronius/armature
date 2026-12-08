@@ -11401,8 +11401,24 @@
     ],
     "service-workers": {
      "resources": {
+      "fetch-abort-worker.js": [
+       "55feb743575f38e76876a893cf591c003a7ed3ca",
+       []
+      ],
+      "replacement-worker.js": [
+       "057d4f3b3c30a0ed4df1d9eacc7107e2f99c9d16",
+       []
+      ],
+      "streaming-upload-worker.js": [
+       "452dbf50adfa7e69de40695c0620efe74bbcfbd0",
+       []
+      ],
       "sw.js": [
        "53ed1bc7e117138a41b3f3d304d70876e733d842",
+       []
+      ],
+      "window-clients-worker.js": [
+       "edfdb566a8c8746f0d17f8177f451bd26a9ff7e5",
        []
       ]
      },
@@ -14966,7 +14982,7 @@
      ]
     ],
     "interfaces.https.html": [
-     "d40d45f65ec02f6ab39994835758b86a824e46b0",
+     "c4a682afe98715066caa45f307d7f33b69549086",
      [
       null,
       {}
@@ -15484,8 +15500,36 @@
      ]
     ],
     "service-workers": {
+     "fetch-abort.https.html": [
+      "250844e4f513ef863f1ff0b7259924bd48451ab8",
+      [
+       null,
+       {}
+      ]
+     ],
+     "replacement-activation.https.html": [
+      "60772533b6ab12b0a755870649c505c7a6ddaa12",
+      [
+       null,
+       {}
+      ]
+     ],
      "service-worker-registration.https.html": [
       "04d74fb5c582a3fef8dc589868f0b8c3e402eab2",
+      [
+       null,
+       {}
+      ]
+     ],
+     "streaming-upload.h2.html": [
+      "f68a37ea387edd422774fc59107572fae62db551",
+      [
+       null,
+       {}
+      ]
+     ],
+     "window-clients.https.html": [
+      "e2167d83927e62609baf04e05ecbf280713ff534",
       [
        null,
        {}
@@ -15737,6 +15781,24 @@
      ],
      "invalid-vertex-attributes.html": [
       "ed132004abf5b1154606a5844c275f2e03bdc50c",
+      [
+       null,
+       {}
+      ]
+     ]
+    },
+    "webrtc": {
+     "canvas-video.https.html": [
+      "44697ea58a353d2f23fd154e8419f4cf0ef43eb2",
+      [
+       null,
+       {
+        "timeout": "long"
+       }
+      ]
+     ],
+     "rtp-sender-audio.https.html": [
+      "ef767cb96acca400f45f5681b7032f7b3a57673b",
       [
        null,
        {}

@@ -2,69 +2,72 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::collections::VecDeque;
-use std::default::Default;
+use std::cell::Cell;
 
 use dom_struct::dom_struct;
 use js::context::JSContext;
-use js::jsval::UndefinedValue;
+use js::jsval::{NullValue, UndefinedValue};
 use js::realm::CurrentRealm;
+use js::rust::wrappers2::JS_ClearPendingException;
+use script_bindings::callback::RootedCallback;
 use script_bindings::cell::DomRefCell;
 use script_bindings::inheritance::Castable;
 use script_bindings::reflector::reflect_dom_object;
+use script_bindings::utils::to_frozen_array;
 use servo_base::generic_channel::GenericCallback;
 use servo_constellation_traits::{
     Job, JobError, JobResult, JobResultValue, JobType, ScriptToConstellationMessage,
-    ServiceWorkerAlgorithm, ServiceWorkerAlgorithmResult, ServiceWorkerRegistrationInfo,
+    ServiceWorkerAlgorithm, ServiceWorkerAlgorithmResult, ServiceWorkerClientMessage,
+    ServiceWorkerRegistrationInfo, ServiceWorkerScriptType,
 };
-use servo_url::{ImmutableOrigin, ServoUrl};
 
+use crate::dom::RootedPromise;
+use crate::dom::bindings::codegen::Bindings::EventHandlerBinding::EventHandlerNonNull;
 use crate::dom::bindings::codegen::Bindings::ServiceWorkerContainerBinding::{
     RegistrationOptions, ServiceWorkerContainerMethods,
 };
+use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
+use crate::dom::bindings::codegen::Bindings::WorkerBinding::WorkerType;
+use crate::dom::bindings::codegen::UnionTypes::WindowProxyOrMessagePortOrServiceWorker;
 use crate::dom::bindings::error::Error;
-use crate::dom::bindings::refcounted::Trusted;
+use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
 use crate::dom::bindings::reflector::DomGlobal;
-use crate::dom::bindings::root::{DomRoot, MutNullableDom};
-use crate::dom::bindings::str::USVString;
+use crate::dom::bindings::root::DomRoot;
+use crate::dom::bindings::str::{DOMString, USVString};
 use crate::dom::bindings::structuredclone;
+use crate::dom::event::Event;
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::promise::Promise;
 use crate::dom::serviceworker::ServiceWorker;
-use crate::dom::serviceworkerregistration::ServiceWorkerRegistration;
+use crate::dom::serviceworkerregistration::{ServiceWorkerRegistration, service_worker_update_cache};
 use crate::dom::types::MessageEvent;
-use crate::dom::{RootedPromise, TracedPromise};
+use crate::realms::enter_auto_realm;
 
 /// <https://w3c.github.io/ServiceWorker/#serviceworkercontainer>
 #[dom_struct]
 pub(crate) struct ServiceWorkerContainer {
     eventtarget: EventTarget,
-    controller: MutNullableDom<ServiceWorker>,
-
-    /// Pending results for
-    /// <https://w3c.github.io/ServiceWorker/#algorithms>
-    pending_algorithm_results: DomRefCell<VecDeque<TracedPromise>>,
-
-    /// Handler of algorithm results.
+    message_queue_enabled: Cell<bool>,
     #[no_trace]
-    callback: DomRefCell<Option<GenericCallback<ServiceWorkerAlgorithmResult>>>,
+    queued_messages: DomRefCell<Vec<ServiceWorkerClientMessage>>,
 }
 
 impl ServiceWorkerContainer {
-    fn new_inherited() -> ServiceWorkerContainer {
+    fn new_inherited(message_queue_enabled: bool) -> ServiceWorkerContainer {
         ServiceWorkerContainer {
             eventtarget: EventTarget::new_inherited(),
-            controller: Default::default(),
-            pending_algorithm_results: Default::default(),
-            callback: Default::default(),
+            message_queue_enabled: Cell::new(message_queue_enabled),
+            queued_messages: Default::default(),
         }
     }
 
     pub(crate) fn new(cx: &mut JSContext, global: &GlobalScope) -> DomRoot<ServiceWorkerContainer> {
+        let message_queue_enabled = global.as_window().Document().navigation_timing()
+            .dom_content_loaded_event_end.get().is_some();
         reflect_dom_object(
             cx,
-            Box::new(ServiceWorkerContainer::new_inherited()),
+            Box::new(ServiceWorkerContainer::new_inherited(message_queue_enabled)),
             global,
         )
     }
@@ -92,40 +95,14 @@ impl ServiceWorkerContainer {
                 },
             },
             // <https://w3c.github.io/ServiceWorker/#resolve-job-promise>
-            JobResult::ResolvePromise(value) => {
-                match value {
-                    JobResultValue::Unregister(success) => {
-                        promise.resolve_native(cx, &success);
-                    },
-                    JobResultValue::Register(value) => {
-                        let ServiceWorkerRegistrationInfo {
-                            id,
-                            installing_worker,
-                            waiting_worker,
-                            active_worker,
-                            storage_key: _,
-                            scope_url,
-                            script_url,
-                        } = value;
-                        // Step 2.2: If equivalentJob’s job type is either register or update,
-                        // set convertedValue to the result of getting the service worker registration object
-                        // that represents value in equivalentJob’s client.
-                        let registration = global.get_serviceworker_registration(
-                            cx,
-                            &script_url,
-                            &scope_url,
-                            id,
-                            installing_worker,
-                            waiting_worker,
-                            active_worker,
-                        );
-
-                        // TODO Step 2.3: Else, set convertedValue to value, in equivalentJob’s client’s Realm.
-
-                        // Step 2.4: Resolve equivalentJob’s job promise with convertedValue.
-                        promise.resolve_native(cx, &*registration);
-                    },
-                }
+            JobResult::ResolvePromise(value) => match value {
+                JobResultValue::Unregister(success) => {
+                    promise.resolve_native(cx, &success);
+                },
+                JobResultValue::Register(value) => {
+                    let registration = global.get_serviceworker_registration(cx, &value);
+                    promise.resolve_native(cx, &*registration);
+                },
             },
         }
     }
@@ -149,184 +126,176 @@ impl ServiceWorkerContainer {
 
         // Step 8.3: Resolve promise with the result of getting the service worker registration object
         // that represents registration in promise’s relevant settings object.
-        let registration = self.global().get_serviceworker_registration(
-            cx,
-            &info.script_url,
-            &info.scope_url,
-            info.id,
-            info.installing_worker,
-            info.waiting_worker,
-            info.active_worker,
-        );
+        let registration = self.global().get_serviceworker_registration(cx, &info);
         promise.resolve_native(cx, &*registration);
     }
 
-    fn handle_algorithm_result(&self, cx: &mut JSContext, result: ServiceWorkerAlgorithmResult) {
+    fn handle_algorithm_result(
+        &self,
+        cx: &mut JSContext,
+        result: ServiceWorkerAlgorithmResult,
+        promise: Option<RootedPromise>,
+    ) {
         match result {
             ServiceWorkerAlgorithmResult::Job(job_result) => {
-                let promise = self
-                    .pending_algorithm_results
-                    .borrow_mut()
-                    .pop_front()
-                    .map(|promise| promise.root(cx));
-                let Some(promise) = promise else {
-                    debug_assert!(false, "No pending algorithm result.");
-                    return;
-                };
-                self.handle_job_result(cx, job_result, &promise);
+                if let Some(promise) = promise {
+                    self.handle_job_result(cx, job_result, &promise);
+                }
             },
             ServiceWorkerAlgorithmResult::MatchServiceWorkerRegistration(registration_info) => {
-                let promise = self
-                    .pending_algorithm_results
-                    .borrow_mut()
-                    .pop_front()
-                    .map(|promise| promise.root(cx));
-                let Some(promise) = promise else {
-                    debug_assert!(false, "No pending algorithm result.");
-                    return;
-                };
-                self.handle_match_registration_result(cx, registration_info, &promise);
-            },
-            ServiceWorkerAlgorithmResult::MessageFromWorker {
-                message,
-                source,
-                scope_url,
-                script_url,
-                origin,
-            } => {
-                // <https://w3c.github.io/ServiceWorker/#dom-client-postmessage-message-options>
-                // Add a task that runs the following steps to destination’s client message queue:
-                // Note: we are in the task.
-                // Step 4.5.2: Let source be the result of getting the service worker object
-                // that represents contextObject’s relevant global object’s service worker in targetClient.
-                let global = self.global();
-
-                // Note: spec uses a MesssageEvent, so it's unclear what to do with source.
-                // Perhaps an ExtendableMessageEvent should be used instead.
-                // See https://github.com/w3c/ServiceWorker/issues/1823
-                let _source = global.get_serviceworker(cx, &script_url, &scope_url, source);
-
-                // Step 4.5.4: Let messageClone be deserializeRecord.[[Deserialized]].
-                // Step 4.5.5: Let newPorts be a new frozen array consisting of all MessagePort objects
-                // in deserializeRecord.[[TransferredValues]], if any.
-                rooted!(&in(cx) let mut message_val = UndefinedValue());
-                if let Ok(ports) =
-                    structuredclone::read(cx, &global, message, message_val.handle_mut())
-                {
-                    // Step 4.5.6: Dispatch an event named message at destination, using MessageEvent, with its origin initialized to origin,
-                    // the source attribute initialized to source,
-                    // the data attribute initialized to messageClone, and the ports attribute initialized to newPorts.
-                    MessageEvent::dispatch_jsval(
-                        cx,
-                        self.upcast(),
-                        &global,
-                        message_val.handle(),
-                        Some(origin.ascii_serialization().as_ref()),
-                        None,
-                        ports,
-                    );
-                } else {
-                    error!("Failed to deserialize message ports in message from service worker.");
+                if let Some(promise) = promise {
+                    self.handle_match_registration_result(cx, registration_info, &promise);
                 }
+            },
+            ServiceWorkerAlgorithmResult::LifecycleUpdate(update) => {
+                self.global().update_service_worker_lifecycle(cx, &update);
             },
         }
     }
 
-    /// Setup the callback to the backend service, if this hasn't been done already.
-    fn get_or_setup_callback(
+    pub(crate) fn receive_worker_message(&self, message: ServiceWorkerClientMessage) {
+        if !self.message_queue_enabled.get() {
+            self.queued_messages.borrow_mut().push(message);
+            return;
+        }
+        let container = Trusted::new(self);
+        self.global()
+            .task_manager()
+            .dom_manipulation_task_source()
+            .queue(task!(deliver_service_worker_message: move |cx| {
+                container.root().dispatch_worker_message(cx, message);
+            }));
+    }
+
+    pub(crate) fn enable_message_queue(&self) {
+        if !self.message_queue_enabled.replace(true) {
+            let messages = std::mem::take(&mut *self.queued_messages.borrow_mut());
+            for message in messages {
+                self.receive_worker_message(message);
+            }
+        }
+    }
+
+    #[expect(unsafe_code)]
+    fn dispatch_worker_message(&self, cx: &mut JSContext, message: ServiceWorkerClientMessage) {
+        let ServiceWorkerClientMessage {
+            data,
+            source,
+            scope_url,
+            script_url,
+            origin,
+            state,
+        } = message;
+        // <https://w3c.github.io/ServiceWorker/#dom-client-postmessage-message-options>
+        // Add a task that runs the following steps to destination’s client message queue:
+        // Note: we are in the task.
+        // Step 4.5.2: Let source be the result of getting the service worker object
+        // that represents contextObject’s relevant global object’s service worker in targetClient.
+        let global = self.global();
+        let mut realm = enter_auto_realm(cx, &*global);
+        let cx = &mut realm.current_realm();
+
+        let source = global.get_serviceworker(cx, &script_url, &scope_url, source);
+        source.set_state(state);
+        let source = WindowProxyOrMessagePortOrServiceWorker::ServiceWorker(source);
+
+        rooted!(&in(cx) let mut message_val = UndefinedValue());
+        let (name, ports) = match structuredclone::read(cx, &global, data, message_val.handle_mut())
+        {
+            Ok(ports) => (atom!("message"), ports),
+            Err(error) => {
+                if matches!(error, Error::JSFailed) {
+                    // The deserialization failure is reported through the event.
+                    unsafe { JS_ClearPendingException(cx) };
+                }
+                message_val.handle_mut().set(NullValue());
+                (atom!("messageerror"), Vec::new())
+            },
+        };
+        let event = MessageEvent::new(
+            cx,
+            &global,
+            name,
+            false,
+            false,
+            message_val.handle(),
+            DOMString::from(origin.ascii_serialization().as_ref()),
+            Some(&source),
+            DOMString::new(),
+            ports,
+        );
+        event.upcast::<Event>().fire(cx, self.upcast());
+    }
+
+    fn resolve_registrations(
+        &self,
+        cx: &mut JSContext,
+        promise: &RootedPromise,
+        infos: Vec<ServiceWorkerRegistrationInfo>,
+    ) {
+        let global = self.global();
+        let registrations: Vec<DomRoot<ServiceWorkerRegistration>> = infos
+            .into_iter()
+            .map(|info| global.get_serviceworker_registration(cx, &info))
+            .collect();
+        let mut realm = enter_auto_realm(cx, &**promise);
+        let cx = &mut realm.current_realm();
+        rooted!(&in(cx) let mut array = UndefinedValue());
+        to_frozen_array(cx, &registrations, array.handle_mut());
+        promise.resolve(cx, array.handle());
+    }
+
+    fn algorithm_callback(
         &self,
         promise: &RootedPromise,
-    ) -> GenericCallback<ServiceWorkerAlgorithmResult> {
-        self.pending_algorithm_results
-            .borrow_mut()
-            .push_back(promise.to_traced());
-        if let Some(cb) = self.callback.borrow_mut().as_ref() {
-            return cb.clone();
-        }
-
-        let global = self.global();
-        let response_listener = Trusted::new(self);
-
-        let task_source = global
+    ) -> Result<GenericCallback<ServiceWorkerAlgorithmResult>, servo_base::generic_channel::SendError>
+    {
+        let listener = Trusted::new(self);
+        let mut pending = Some(TrustedPromise::from(promise));
+        let task_source = self
+            .global()
             .task_manager()
             .dom_manipulation_task_source()
             .to_sendable();
-        let callback = GenericCallback::new(move |message| {
-            let response_listener = response_listener.clone();
-            let response = match message {
-                Ok(inner) => inner,
-                Err(err) => {
-                    return error!(
-                        "Error in Service worker algorithm result handlings {:?}.",
-                        err
-                    );
-                },
+
+        GenericCallback::<ServiceWorkerAlgorithmResult>::new(move |result| {
+            // A registration keeps its callback for messages emitted by its worker.
+            // Those messages can arrive before or after the registration's job result.
+            let promise = if matches!(
+                &result,
+                Ok(ServiceWorkerAlgorithmResult::LifecycleUpdate(_))
+            ) {
+                None
+            } else {
+                pending.take()
             };
-            task_source.queue(task!(set_request_result_to_database: move |cx| {
-                let container = response_listener.root();
-                container.handle_algorithm_result(cx, response)
+            let listener = listener.clone();
+            task_source.queue(task!(service_worker_algorithm_result: move |cx| {
+                match result {
+                    Ok(result) => {
+                        let promise = promise.map(|promise| promise.root(cx));
+                        listener.root().handle_algorithm_result(cx, result, promise);
+                    },
+                    Err(_) => {
+                        if let Some(promise) = promise {
+                            promise.root(cx).reject_error(cx, Error::Operation(None));
+                        }
+                    },
+                }
             }));
         })
-        .expect("Could not create callback");
-
-        *self.callback.borrow_mut() = Some(callback.clone());
-
-        callback
-    }
-
-    /// Continuation for
-    /// <https://w3c.github.io/ServiceWorker/#dom-serviceworkerregistration-unregister>
-    pub(crate) fn create_and_schedule_unregister_job(
-        &self,
-        cx: &mut JSContext,
-        storage_key: ImmutableOrigin,
-        scope: ServoUrl,
-        script_url: ServoUrl,
-        promise: &RootedPromise,
-    ) {
-        let global = self.global();
-        let result_handler = self.get_or_setup_callback(promise);
-
-        // Step 3: Let job be the result of running Create Job with unregister,
-        // registration’s storage key, registration’s scope url, null, promise,
-        // and this’s relevant settings object.
-        let job = Job::create_job(
-            JobType::Unregister,
-            scope,
-            script_url,
-            result_handler,
-            global.creation_url(),
-            None,
-            storage_key,
-        );
-
-        // Step 4: Invoke Schedule Job with job.
-        if global
-            .script_to_constellation_chan()
-            .send(ScriptToConstellationMessage::ServiceWorkerAlgorithm(
-                ServiceWorkerAlgorithm::Unregister(job),
-            ))
-            .is_err()
-        {
-            // Note: pop the promise we just pushed, since we will not get a result back to handle it.
-            self.pending_algorithm_results.borrow_mut().pop_back();
-
-            debug_assert!(
-                false,
-                "Failed to send Unregister algorithm message to the constellation."
-            );
-            self.handle_algorithm_result(
-                cx,
-                ServiceWorkerAlgorithmResult::Job(JobResult::RejectPromise(JobError::TypeError)),
-            );
-        }
     }
 }
 
 impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContainer {
     /// <https://w3c.github.io/ServiceWorker/#service-worker-container-controller-attribute>
     fn GetController(&self) -> Option<DomRoot<ServiceWorker>> {
-        None
+        self.global().service_worker_controller()
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#service-worker-container-ready-attribute>
+    fn Ready(&self, cx: &mut JSContext) -> RootedPromise {
+        self.global().service_worker_ready(cx)
     }
 
     /// <https://w3c.github.io/ServiceWorker/#dom-serviceworkercontainer-register> - A
@@ -346,7 +315,7 @@ impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContai
 
         // A: Step 3
         let api_base_url = global.api_base_url();
-        let script_url = match api_base_url.join(script_url) {
+        let mut script_url = match api_base_url.join(script_url) {
             Ok(url) => url,
             Err(_) => {
                 // B: Step 1
@@ -356,7 +325,7 @@ impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContai
         };
 
         // A: Step 4-5
-        let scope = match options.scope {
+        let mut scope = match options.scope {
             Some(ref scope) => {
                 let USVString(inner_scope) = scope;
                 match api_base_url.join(inner_scope) {
@@ -382,6 +351,10 @@ impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContai
         };
 
         // A: Step 6 -> invoke B.
+
+        // Fragments do not identify worker scripts or registrations.
+        script_url.set_fragment(None);
+        scope.set_fragment(None);
 
         // B: Step 3
         match script_url.scheme() {
@@ -427,10 +400,12 @@ impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContai
             return promise;
         }
 
-        let result_handler = self.get_or_setup_callback(&promise);
-
-        let scope_things =
+        let mut scope_things =
             ServiceWorkerRegistration::create_scope_things(&global, script_url.clone());
+        scope_things.script_type = match options.type_ {
+            WorkerType::Classic => ServiceWorkerScriptType::Classic,
+            WorkerType::Module => ServiceWorkerScriptType::Module,
+        };
 
         // B: Step 8 - 13
 
@@ -440,16 +415,18 @@ impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContai
                 realm,
                 Error::Type(c"Failed to obtain a storage key".to_owned()),
             );
-            // Note: pop the promise we just pushed, since we will not get a result back to handle it.
-            self.pending_algorithm_results.borrow_mut().pop_back();
             return promise;
         };
 
+        let Ok(result_handler) = self.algorithm_callback(&promise) else {
+            promise.reject_error(realm, Error::Operation(None));
+            return promise;
+        };
         let job = Job::create_job(
-            JobType::Register,
+            JobType::Register(service_worker_update_cache(options.updateViaCache)),
             scope,
             script_url,
-            result_handler,
+            Some(result_handler),
             global.creation_url(),
             Some(scope_things),
             storage_key,
@@ -463,8 +440,6 @@ impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContai
             ))
             .is_err()
         {
-            // Note: pop the promise we just pushed, since we will not get a result back to handle it.
-            self.pending_algorithm_results.borrow_mut().pop_back();
             debug_assert!(
                 false,
                 "Failed to send StartRegister algorithm message to the constellation."
@@ -516,7 +491,10 @@ impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContai
             return promise;
         }
 
-        let result_handler = self.get_or_setup_callback(&promise);
+        let Ok(result_handler) = self.algorithm_callback(&promise) else {
+            promise.reject_error(realm, Error::Operation(None));
+            return promise;
+        };
 
         // Step 8: Run the following substeps in parallel:
         // Note: continues in parallel in the service worker manager,
@@ -532,8 +510,6 @@ impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContai
             ))
             .is_err()
         {
-            // Note: pop the promise we just pushed, since we will not get a result back to handle it.
-            self.pending_algorithm_results.borrow_mut().pop_back();
             promise.reject_error(
                 realm,
                 Error::Type(c"Failed to send MatchServiceWorkerRegistration algorithm".to_owned()),
@@ -544,9 +520,74 @@ impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContai
         promise
     }
 
+    /// <https://w3c.github.io/ServiceWorker/#dom-serviceworkercontainer-getregistrations>
+    fn GetRegistrations(&self, realm: &mut CurrentRealm) -> RootedPromise {
+        let promise = Promise::new_in_realm(realm);
+        let global = self.global();
+        let Some(storage_key) = global.obtain_storage_key() else {
+            self.resolve_registrations(realm, &promise, Vec::new());
+            return promise;
+        };
+
+        let container = Trusted::new(self);
+        let mut pending = Some(TrustedPromise::from(&promise));
+        let tasks = global
+            .task_manager()
+            .dom_manipulation_task_source()
+            .to_sendable();
+        let result_handler = GenericCallback::<Vec<ServiceWorkerRegistrationInfo>>::new(
+            move |result| {
+                let Some(pending) = pending.take() else {
+                    return;
+                };
+                let container = container.clone();
+                tasks.queue(task!(get_service_worker_registrations: move |cx| {
+                    let promise = pending.root(cx);
+                    let container = container.root();
+                    match result {
+                        Ok(infos) => container.resolve_registrations(cx, &promise, infos),
+                        Err(_) => promise.reject_error(
+                            cx, Error::Type(c"Failed to get ServiceWorker registrations".to_owned()),
+                        ),
+                    }
+                }));
+            },
+        );
+        let sent = result_handler.is_ok_and(|result_handler| {
+            global
+                .script_to_constellation_chan()
+                .send(ScriptToConstellationMessage::ServiceWorkerAlgorithm(
+                    ServiceWorkerAlgorithm::GetRegistrations {
+                        storage_key,
+                        result_handler,
+                    },
+                ))
+                .is_ok()
+        });
+        if !sent {
+            promise.reject_error(
+                realm,
+                Error::Type(c"Failed to request ServiceWorker registrations".to_owned()),
+            );
+        }
+        promise
+    }
+
     // <https://w3c.github.io/ServiceWorker/#dom-serviceworkercontainer-onmessage>
-    event_handler!(message, GetOnmessage, SetOnmessage);
+    fn StartMessages(&self) {
+        self.enable_message_queue();
+    }
+
+    fn GetOnmessage(&self, cx: &mut JSContext) -> Option<RootedCallback<EventHandlerNonNull>> {
+        self.upcast::<EventTarget>().get_event_handler_common(cx, "message")
+    }
+
+    fn SetOnmessage(&self, cx: &mut JSContext, listener: Option<RootedCallback<EventHandlerNonNull>>) {
+        self.upcast::<EventTarget>().set_event_handler_common(cx, "message", listener);
+        self.enable_message_queue();
+    }
 
     // <https://w3c.github.io/ServiceWorker/#dom-serviceworkercontainer-onmessageerror>
     event_handler!(messageerror, GetOnmessageerror, SetOnmessageerror);
+    event_handler!(controllerchange, GetOncontrollerchange, SetOncontrollerchange);
 }

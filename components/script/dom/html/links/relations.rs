@@ -20,7 +20,9 @@ use crate::dom::html::htmlanchorelement::HTMLAnchorElement;
 use crate::dom::html::htmlareaelement::HTMLAreaElement;
 use crate::dom::html::htmlformelement::HTMLFormElement;
 use crate::dom::html::htmllinkelement::HTMLLinkElement;
+use crate::dom::navigator::BeaconFetchListener;
 use crate::dom::node::NodeTraits;
+use crate::dom::performanceresourcetiming::InitiatorType;
 use crate::dom::svg::svgaelement::SVGAElement;
 use crate::dom::types::Element;
 use crate::fetch::fetch::RequestWithGlobalScope;
@@ -401,7 +403,10 @@ fn send_pings(
     destination: &ServoUrl,
     referrer_policy: net_traits::ReferrerPolicy,
 ) {
-    if !(subject.is::<HTMLAreaElement>() || subject.is::<HTMLAnchorElement>()) {
+    if !(subject.is::<HTMLAreaElement>() ||
+        subject.is::<HTMLAnchorElement>() ||
+        subject.is::<SVGAElement>())
+    {
         return;
     }
     let Some(ping) = subject.get_attribute_string_value(&local_name!("ping")) else {
@@ -451,7 +456,10 @@ fn send_pings(
         .headers(headers);
         global.fetch(
             request,
-            crate::dom::navigator::BeaconFetchListener { url: ping_url },
+            BeaconFetchListener {
+                url: ping_url,
+                initiator_type: InitiatorType::Ping,
+            },
             global.task_manager().networking_task_source().into(),
         );
     }

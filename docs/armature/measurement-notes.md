@@ -39,6 +39,309 @@ excluding skipped Firefox results. This gives 57,419 matched IDs. The Firefox ga
 scores on those IDs for each area. The public report and Armature's
 checkout may use different revisions of tests with the same ID. [Firefox 161.0 WPT report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz)
 
+## 6 December 2026 web API rerun
+
+The Linux headless API development build passed 5,763 IndexedDB subtests and scored
+**95.42%** across 820 test IDs. Earlier builds scored **94.69%** with 5,755 passing
+subtests, **91.74%** with 5,698, **88.99%** with 5,495, **79.97%** with 4,353,
+and **73.32%** with 4,140.
+Firefox 161.0 scored **99.30%** on the same IDs. Armature used llvmpipe and the
+repository WPT manifest. The three latest runs used eight workers, the 88.99% run
+was serial, and the two earlier runs used 12 workers.
+The origin-isolation test timed out in the 94.69% run and passed in both serial
+reruns. The score above uses the complete eight-worker run.
+
+The 95.42% release passed all 47 subtests across 31 test IDs covering deletion,
+version-change notifications, and connection lifecycle. The open and delete
+requests kept FIFO order in windows, dedicated workers, shared workers, and
+service workers. A storage test also verified that deleting a persisted database
+with no open connection reports its saved version and removes its files and
+registry entry.
+The shared-worker transaction completion case failed in the full run and passed
+all three serial repeats. It failed once in three serial repeats of the previous
+build. The table uses the full-run result.
+
+The 94.69% release passed 273 of 285 subtests across 83 test IDs covering
+transactions and upgrades. All 24 pending-request abort subtests passed,
+including event order and propagation through the transaction and database.
+Both empty-transaction subtests in Service Workers passed. The storage unit
+tests confirmed that ordinary readwrite abort restores the original records and
+key generator after writes in multiple batches, and that uncommitted writes are
+invisible to another SQLite connection. All 39 subtests across four Service
+Worker lifecycle and fetch test IDs passed on the same build.
+
+Across 49 test IDs covering upgrades, schema rollback, and key generators, the
+91.74% release passed 233 of 237 subtests. The four failures covered object-store
+names with unpaired UTF-16 surrogates. Closing a connection in `upgradeneeded`
+passed in windows, dedicated workers, shared workers, and service workers.
+A storage unit test confirmed that abort restores a renamed and deleted store's
+record, key generator, and original database version.
+
+Follow-up runs passed all 72 valid-key subtests and 76 of 80 key-path subtests across
+windows, dedicated workers, shared workers, and service workers. All 84 key-generator
+subtests passed across those four contexts, including delivery of `ConstraintError`
+on the request when an inline key generator is exhausted. These runs are outside
+the 820-ID score.
+
+Serial Clipboard runs used the same 61 test IDs on Linux with Wayland data control.
+The latest release build scored **100.00%** with all 247 subtests passing.
+The preceding build scored **94.85%** with 243 passing subtests. The pre-change
+build scored **73.72%** with 218 passing subtests. Firefox 161.0 scored
+**71.50%** across those IDs.
+
+The Service Worker run passed all three basic registration subtests, including scope
+URLs with fragments, and all six `getRegistration()` subtests. Follow-up runs passed
+all six `getRegistrations()` subtests, including the controlled frame after unregistering,
+all 39 MIME type subtests, and all nine worker-script registration subtests, including
+rejection of malformed chunked responses. Same-origin blob iframes inherited their
+controllers.
+
+A later Service Worker fetch run passed 111 subtests across 16 test IDs, with 20
+failures and one subtest that did not run. Both runs of the same release build
+produced these counts. Custom responses, network fallback, three unregister
+controller checks, and all 14 async `waitUntil()` subtests passed. All 10 worker
+response-stream subtests passed, including explicit cancellation and aborts from
+another window. Invalid response chunks reached the reader as `TypeError`.
+All 122 general Fetch abort subtests also passed in window and dedicated worker
+contexts. Fetches from same-origin blob iframes and workers were intercepted.
+Worker-side `navigator.serviceWorker` and some request metadata remained
+incomplete. One test failed during registration because its worker called the
+missing `skipWaiting()` method.
+
+The byte-backed upload follow-up passed 176 subtests across eight test IDs.
+HTML form POST, string and in-memory Blob bodies, and the POST that receives
+HTTP 421 all passed. Network fallback preserved the upload after the worker read
+or cloned the body. All 17 HTTP loader tests in the selected group passed.
+The keepalive follow-up brought the main fetch-event test to 32 of 43 passing
+subtests, up from 27 before the upload changes. The focused keepalive run passed
+61 subtests across nine test IDs, including all six quota cases and both abort
+cases. The combined rerun passed 189 subtests across 15 test IDs, with 11
+expected failures.
+
+The streaming upload follow-up passed 423 subtests and recorded 10 expected
+failures across 13 test IDs. The main fetch-event test passed 33 of 43
+subtests. Six new HTTP/2 regression cases passed in both single-process and
+multiprocess modes. They cover independent network fallback, cloning and
+forwarding, branch cancellation, incremental response streaming, upload
+errors, and BYOB reads through end of stream. File-backed Blob interception and
+navigation metadata still need work.
+
+The abort-signal follow-up passed 177 subtests across seven test IDs, with 10
+expected failures. The four new cases cover the default AbortError, inheritance
+from a Request, serialization of a custom reason at the time of abort, and
+fallback to AbortError for an uncloneable reason. They also verify that the
+worker receives an explicit null reason. All four passed in both single-process
+and multiprocess runs. The previous build timed out waiting for the worker to
+observe the first abort.
+
+The window Clients follow-up passed 68 subtests across 13 test IDs. Window
+lookup, cross-origin lookup, controlled-window ordering, and MessagePort
+delivery passed in single-process and multiprocess runs. Two local regression
+cases verified that a window keeps its creation URL and client ID, that a
+message goes to its selected window, and that a worker can post an observed
+abort back to the initiating client. The upstream intercepted-abort suite
+now passes its first 10 cases and times out on case 11. Its log reports an
+undefined client in the abort worker. Shared-worker discovery, uncontrolled
+window ordering still has test gaps.
+
+The replacement activation follow-up passed 61 subtests across 14 test IDs.
+Four regression cases passed in both single-process and multiprocess mode.
+They cover activation after the last client closes, a live controller change
+after pending events finish, completion of a response stream during waiting,
+and preservation of the original worker after a failed installation. The
+upstream exact-controller check, waiting-worker messaging, and four
+`skipWaiting()` cases also passed. The follow-up with worker-side
+`self.registration` passed 31 subtests across 13 test IDs in single-process
+mode and 23 subtests across eight test IDs in multiprocess mode. Both runs
+verified the original and replacement workers' registration attributes and
+checked that `skipWaiting()` on a waiting worker resolves after dispatching
+`activate`, while the worker is still `activating`. The
+fetch-event-within-worker suite reaches its Cache API check and fails because
+`Cache.add()` is unavailable.
+
+The worker unregistration follow-up passed 37 subtests across 13 test IDs in
+single-process mode and 24 subtests across nine IDs in multiprocess mode. It
+verified `registration.unregister()` during script evaluation, installation,
+activation, and message handling. Instances that already control a window
+continue controlling it after removal from the registration map. New windows
+load without the removed worker, and registering the same scope creates a new
+instance. The Clear-Site-Data cases remain open.
+
+The explicit registration update follow-up passed 37 subtests across 16 test
+IDs in each browser mode. It exercised updates from pages and workers,
+unchanged main-script bytes, replacement scripts, concurrent requests,
+conditional HTTP validation, and failed updates that preserve the active
+worker. A retiring worker now routes queued MessagePort replies before its
+message event releases the worker.
+
+The classic imported-script follow-up passed 94 subtests across 19 test IDs
+in both single-process and multiprocess mode. It covered same-origin and
+cross-origin imports, redirects, missing scripts, reuse of scripts loaded
+during evaluation and installation, and all 25 `updateViaCache` checks.
+Both byte-check suites had four module cases that failed during registration.
+
+Automatic Service Worker checks ran after controlled navigations, including
+redirects, network fallback, intercepted responses, and failed loads. A stale
+registration also revalidated after a subresource fetch under the test's
+24-hour override. The slow-navigation regression verified that a replacement
+waited until the in-flight document committed and its client closed. The
+recovery test verified that a later navigation loaded the expected content
+after a failed interception.
+
+The module Service Worker follow-up passed 98 subtests across 15 test IDs in
+single-process and multiprocess mode. It covered static imports across
+origins, redirects on dependencies, changed and unchanged module graphs,
+switching between classic and module workers, and fetch metadata on
+automatic checks. Registration rejects top-level await during parsing and
+both worker types reject dynamic imports. The focused run also covered
+classic Service Workers and dedicated and shared module workers.
+
+WebRTC ran with `dom_webrtc_enabled=true`. All 10 `binaryType` subtests passed,
+and the data-channel creation tests ran without the baseline crash. The
+`bufferedAmount` suite passed all 30 subtests after the SCTP wire change, including
+empty strings, buffers, and blobs. The send suite passed 26 of 27 subtests, including
+empty string and ArrayBuffer messages on both negotiated and in-band channels and
+three cases using `setLocalDescription()` with no argument. The remaining send case
+requires `addTransceiver()`. After the current and pending descriptions were exposed,
+the parameterless description tests passed 11 of 13 subtests and the general local
+description tests passed two of three. The remaining cases require `addTransceiver()`
+or `addTrack()`. The close run timed out waiting for remote events after the peer
+connection closed. The creation suite still has failures involving SCTP transport
+exposure and media capture.
+
+## 7 December 2026 Service Worker registration storage
+
+The Linux headless release build scored **90.56%** across 23 tests in
+single-process and multiprocess mode, matching the build before offline
+restoration on every test and subtest. Both modes passed 160 subtests. Five
+redirect assertions still failed and two unregister files with Clear-Site-Data
+assertions timed out. The Firefox 161.0 Ubuntu report scored **88.85%** on the
+same 23 IDs using the scoring formula from the full
+table. [Firefox 161.0 WPT report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz)
+
+The run used two test processes and the default experimental WPT preferences
+against a pinned release binary. It covered the following files under
+`service-workers/service-worker/`.
+
+- `registration-basic.https.html`, `registration-iframe.https.html`,
+  `registration-updateviacache.https.html`, `registration-script-module.https.html`,
+  `registration-scope-module-static-import.https.html`, and `registration-events.https.html`
+- `import-scripts-resource-map.https.html`, `update-import-scripts.https.html`,
+  `update-registration-with-type.https.html`, and `update-bytecheck.https.html`
+- `unregister.https.html`, `unregister-immediately-before-installed.https.html`,
+  `unregister-immediately-during-extendable-events.https.html`,
+  `unregister-then-register.https.html`, and `unregister-then-register-new-script.https.html`
+- `controller-on-load.https.html`, `controller-on-reload.https.html`,
+  `fetch-event-redirect.https.html`, `redirected-response.https.html`,
+  `update-after-navigation-redirect.https.html`, `partitioned.tentative.https.html`,
+  `partitioned-getRegistrations.tentative.https.html`, and `partitioned-claim.tentative.https.html`
+
+A separate browser check installed workers in one process mode, stopped their
+source server, and reopened the same profile in both modes. The restored classic
+and module workers served the first document and its subresources. A server
+redirect from another origin reached an offline controlled document, which could
+enumerate its registrations and unregister offline. A separate profile snapshot
+verified that an installed waiting worker activated before its first navigation.
+Temporary storage could not see the durable profile's registrations. The storage
+tests also covered archived response metadata, partition isolation, and durable
+deletion.
+
+## 7 December 2026 WebRTC RTP senders
+
+A serial Linux headless WPT run with both WebRTC preferences enabled scored
+**55.31%** across 10 test IDs, up from **41.18%** on the pinned release before
+the RTP sender changes. Firefox 161.0 scored **98.33%** on those same IDs using
+the scoring formula from the full table. [Firefox 161.0 WPT report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz)
+
+The run covered `RTCPeerConnection-addTransceiver.https.html` and
+`RTCPeerConnection-setLocalDescription-parameterless.https.html` with their
+`?interop-2026` and `?rest` variants, `RTCPeerConnection-addTrack.https.html`,
+`RTCPeerConnection-removeTrack.https.html`, `RTCRtpSender-replaceTrack.https.html`,
+`RTCRtpTransceiver-direction.html`, `RTCDataChannel-send.html`, and
+`RTCDataChannel-bufferedAmount.html`. All four interop transceiver validation
+subtests and all three direction subtests passed. The eight media and
+transceiver IDs gained 13 passing subtests. Some upstream media tests ended
+early when cleanup called `MediaStreamTrack.stop()`. Both data channel files
+timed out on the final build, limiting the run to 59 passing subtests. An
+earlier run passed 81 subtests and scored **62.64%**. Its multiprocess run
+scored **53.98%**, with timeouts in both data channel files.
+
+Separate browser checks in single-process and multiprocess mode negotiated
+trackless audio and video, associated the outgoing audio with its stream ID,
+and received decoded audio on a second peer. The Armature regression passed
+both subtests in each process mode. It detected 440 Hz, then 880 Hz after track
+replacement, then 440 Hz after clearing and reattaching the original track,
+all on the same negotiated media section. A shared source also appeared on
+three distinct sending sections across two peer connections. The decoder
+output supplies the media type, which avoids a crash when the incoming RTP pad is
+announced before its caps are fixed. The audio reader tolerates partial
+buffers and gaps between tracks. Six Web Audio tests covering media stream
+sources, destinations, and routing produced identical results before and
+after the audio reader change.
+
+## 7 December 2026 WebRTC receivers and track events
+
+The release scored **59.39%** across 10 receiver and track-event test IDs in both
+single-process and multiprocess mode, up from **20.60%** on the pinned RTP sender
+build. Passing subtests increased from 18 to 44. Firefox 161.0 scored **96.67%**
+on the same IDs using the full table's scoring formula. [Firefox 161.0 WPT report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz)
+
+The receiver tests used a pinned Linux headless release with
+`dom_webrtc_enabled` and `dom_webrtc_transceiver_enabled` set to `true` and
+two WPT processes. The selection included `RTCPeerConnection-getTransceivers.html`,
+`RTCTrackEvent-constructor.html`, `RTCTrackEvent-fire.html`,
+`RTCPeerConnection-ontrack.https.html`, `RTCPeerConnection-remote-track-mute.https.html`,
+`RTCPeerConnection-setRemoteDescription-tracks.https.html`, and the two variants
+each of `RTCPeerConnection-addTransceiver.https.html` and
+`RTCPeerConnection-remote-track-properties.https.html`.
+
+The browser regression checked that the remote offer creates a muted receiver
+track and fires `track` before media arrives. The same track unmuted when the
+decoder connected and continued to play during sender replacement. Tracks
+with the same signaled ID shared one remote `MediaStream` and a streamless track
+had an empty streams array. Stream membership changes now dispatch track
+events on the affected `MediaStream` objects during renegotiation.
+
+All nine MSID and stream reassociation subtests passed. The pinned baseline
+crashed in that file when a payload lacked a codec mapping. All seven
+`RTCTrackEvent` constructor subtests passed, as did eight of nine `ontrack`
+subtests. Other fixtures still encounter media track cleanup and video source
+limitations.
+
+## 7 December 2026 canvas video capture and WebRTC
+
+The release scored **94.79%** across nine focused test IDs in both process
+modes, up from **21.94%** on the pinned receiver build. Passing subtests rose from
+19 to 58. Firefox 161.0 scored **100.00%** on the same IDs using the full table's
+scoring formula. [Firefox 161.0 WPT report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz)
+
+The Linux headless run used two WPT processes and enabled
+`dom_canvas_capture_enabled`, `dom_webrtc_enabled`, and
+`dom_webrtc_transceiver_enabled` on both pinned releases. The selection covered
+`HTMLCanvasElement-captureStream-settings.tentative.html`,
+`HTMLCanvasElement-getImageData-noframe.html`,
+`RTCPeerConnection-ontrack.https.html`,
+`RTCPeerConnection-setRemoteDescription-tracks.https.html`,
+`RTCRtpSender-replaceTrack.https.html`, and both variants of
+`RTCPeerConnection-addTransceiver.https.html` and
+`RTCPeerConnection-remote-track-properties.https.html`.
+
+The Armature regression verified that a peer can decode actual canvas pixels,
+that `requestFrame()` controls capture at rate zero, and that a replacement
+canvas sends video on the existing receiver track after the first track stops.
+The same regression verified delayed playback of a static frame, rejection
+of a tainted canvas, and mute and unmute during an active capture. The canvas
+pref remains required.
+
+A live canvas stream with no drawn frames held the document's `load` event
+on the intermediate build. With the fix, the document fired `load` and the
+video stayed at `HAVE_NOTHING` in both process modes. Reading pixels with
+`getImageData()` leaves the canvas capture without a frame.
+
+Both canvas tests and all `ontrack` and remote track property subtests passed.
+The upstream video replacement test timed out. Transceiver stopping and
+outgoing association with multiple streams still need implementation.
+
 ## Media Source playback
 
 The first Linux release build with Media Source Extensions ran 106 targeted WPT IDs on 6 December

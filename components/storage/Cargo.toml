@@ -15,6 +15,8 @@ name = "storage"
 path = "lib.rs"
 
 [dependencies]
+http = { workspace = true }
+hyper_serde = { workspace = true }
 libc = { workspace = true }
 log = { workspace = true }
 malloc_size_of = { workspace = true }
@@ -32,12 +34,12 @@ servo-config = { workspace = true }
 servo-url = { workspace = true }
 storage_traits = { workspace = true }
 tempfile = { workspace = true }
+url = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
 profile = { workspace = true }
 servo-default-resources = { workspace = true }
-url = { workspace = true }
 
 [lints]
 workspace = true

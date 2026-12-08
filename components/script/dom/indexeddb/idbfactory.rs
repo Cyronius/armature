@@ -276,11 +276,18 @@ impl IDBFactory {
                 let connection = request.get_or_init_connection(
                     cx,
                     &self.global(),
-                    name,
+                    name.clone(),
                     version,
                     object_store_names,
                     upgraded,
                 );
+
+                // Closing from upgradeneeded still lets the upgrade commit,
+                // but the open request cannot return a closed connection.
+                if connection.is_close_pending() {
+                    self.dispatch_error(cx, name, id, Error::Abort(None));
+                    return;
+                }
 
                 // Step 2.2: Otherwise,
                 // set request’s result to result,
@@ -332,27 +339,22 @@ impl IDBFactory {
             ConnectionMsg::VersionChange {
                 name,
                 id,
+                request_id,
                 version,
                 old_version,
             } => {
                 let global = self.global();
-                let Some(request) = self.get_request(name.clone(), &id) else {
-                    return debug_assert!(
-                        false,
-                        "There should be a request to handle ConnectionMsg::VersionChange."
-                    );
-                };
-                let connection = request.connection();
+                if let Some(request) = self.get_request(name.clone(), &id) &&
+                    let Some(connection) = request.pending_connection() &&
+                    !connection.is_close_pending()
+                {
+                    connection.dispatch_versionchange(cx, old_version, version);
+                }
 
-                // Step 10.2: fire a version change event named versionchange at entry with db’s version and version.
-                connection.dispatch_versionchange(cx, old_version, Some(version));
-
-                // Step 10.3: Wait for all of the events to be fired.
-                // Note: backend is at this step; sending a message to continue algo there.
                 let operation = SyncOperation::NotifyEndOfVersionChange {
                     id,
+                    request_id,
                     name,
-                    old_version,
                     origin: global.origin().immutable().clone(),
                 };
                 if global
@@ -360,7 +362,7 @@ impl IDBFactory {
                     .send(IndexedDBThreadMsg::Sync(operation))
                     .is_err()
                 {
-                    error!("Failed to send SyncOperation::NotifyEndOfVersionChange.");
+                    error!("Failed to send IndexedDB versionchange acknowledgement.");
                 }
             },
             ConnectionMsg::Blocked {
@@ -369,15 +371,27 @@ impl IDBFactory {
                 version,
                 old_version,
             } => {
-                let Some(request) = self.get_request(name, &id) else {
-                    return debug_assert!(
-                        false,
-                        "There should be a request to handle ConnectionMsg::VersionChange."
-                    );
-                };
-
-                // Step 10.4: fire a version change event named blocked at request with db’s version and version.
-                request.dispatch_blocked(cx, old_version, Some(version));
+                if let Some(request) = self.get_request(name, &id) {
+                    request.dispatch_blocked(cx, old_version, version);
+                }
+            },
+            ConnectionMsg::DeleteResult { name, id, result } => {
+                match result {
+                    Ok(version) => {
+                        if let Some(request) = self.get_request(name.clone(), &id) {
+                            request.dispatch_delete_success(cx, version);
+                        }
+                    },
+                    Err(error) => self.dispatch_error(cx, name.clone(), id, map_backend_error_to_dom_error(error)),
+                }
+                let key = DBName(name);
+                let mut pending = self.connections.safe_borrow_mut(cx.no_gc());
+                if let Some(requests) = pending.get_mut(&key) {
+                    requests.remove(&id);
+                    if requests.is_empty() {
+                        pending.remove(&key);
+                    }
+                }
             },
             ConnectionMsg::TxnMaybeCommit { db_name, txn } => {
                 let factory = Trusted::new(self);
@@ -622,11 +636,29 @@ impl IDBFactoryMethods<crate::DomTypeHolder> for IDBFactory {
         // Step 3: Let request be a new open request
         let request = IDBOpenDBRequest::new(cx, &self.global());
 
-        // Step 4: Runs in parallel
-        if request
-            .delete_database(storage_key, String::from(name), proxy_map)
-            .is_err()
-        {
+        let db_name = String::from(name);
+        let key = DBName(db_name.clone());
+        let id = request.get_id();
+        self.connections
+            .safe_borrow_mut(cx.no_gc())
+            .entry(key.clone())
+            .or_default()
+            .insert(id, Dom::from_ref(&request));
+        let operation = SyncOperation::DeleteDatabase(
+            self.get_or_setup_callback(),
+            storage_key,
+            db_name,
+            proxy_map,
+            id,
+        );
+        if global.storage_threads().send(IndexedDBThreadMsg::Sync(operation)).is_err() {
+            let mut pending = self.connections.safe_borrow_mut(cx.no_gc());
+            if let Some(requests) = pending.get_mut(&key) {
+                requests.remove(&id);
+                if requests.is_empty() {
+                    pending.remove(&key);
+                }
+            }
             return Err(Error::Operation(None));
         }
 

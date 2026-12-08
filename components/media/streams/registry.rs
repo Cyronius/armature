@@ -33,6 +33,25 @@ impl Default for MediaStreamId {
     }
 }
 
+/// Owns a stream's registration for as long as the media or DOM needs it.
+pub struct RegisteredStream(MediaStreamId);
+
+impl RegisteredStream {
+    pub fn new(id: MediaStreamId) -> Self {
+        Self(id)
+    }
+
+    pub fn id(&self) -> MediaStreamId {
+        self.0
+    }
+}
+
+impl Drop for RegisteredStream {
+    fn drop(&mut self) {
+        unregister_stream(&self.0);
+    }
+}
+
 pub fn register_stream(stream: Arc<Mutex<dyn MediaStream>>) -> MediaStreamId {
     let id = MediaStreamId::new();
     stream.lock().unwrap().set_id(id);
@@ -41,7 +60,9 @@ pub fn register_stream(stream: Arc<Mutex<dyn MediaStream>>) -> MediaStreamId {
 }
 
 pub fn unregister_stream(stream: &MediaStreamId) {
-    MEDIA_STREAMS_REGISTRY.lock().unwrap().remove(stream);
+    let stream = MEDIA_STREAMS_REGISTRY.lock().unwrap().remove(stream);
+    // Some backend streams unregister themselves when dropped.
+    drop(stream);
 }
 
 pub fn get_stream(stream: &MediaStreamId) -> Option<Arc<Mutex<dyn MediaStream>>> {

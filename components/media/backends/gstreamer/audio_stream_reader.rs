@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, TrySendError, sync_channel};
 
 use byte_slice_cast::*;
 use gstreamer::Fraction;
@@ -17,6 +17,7 @@ use crate::media_stream::GStreamerMediaStream;
 pub struct GStreamerAudioStreamReader {
     rx: Receiver<Block>,
     pipeline: gstreamer::Pipeline,
+    quantum_size: usize,
 }
 
 impl GStreamerAudioStreamReader {
@@ -25,7 +26,7 @@ impl GStreamerAudioStreamReader {
         sample_rate: f32,
         quantum_size: usize,
     ) -> Result<Self, String> {
-        let (tx, rx) = channel();
+        let (tx, rx) = sync_channel(16);
         let stream = get_stream(&stream).unwrap();
         let mut stream = stream.lock().unwrap();
         let g_stream = stream
@@ -60,6 +61,9 @@ impl GStreamerAudioStreamReader {
             .property("strict-buffer-size", true)
             .build()
             .map_err(|error| format!("audiobuffersplit creation failed: {error:?}"))?;
+        if split.find_property("strict-buffer-size").is_some() {
+            split.set_property("strict-buffer-size", true);
+        }
         let convert = gstreamer::ElementFactory::make("audioconvert")
             .build()
             .map_err(|error| format!("audioconvert creation failed: {error:?}"))?;
@@ -116,22 +120,31 @@ impl GStreamerAudioStreamReader {
                         .as_slice_of::<f32>()
                         .map_err(|_| gstreamer::FlowError::Error)?;
 
-                    if !floatref.len().is_multiple_of(quantum_size) {
-                        return Err(gstreamer::FlowError::Error);
+                    if floatref.is_empty() || !floatref.len().is_multiple_of(quantum_size) {
+                        return Ok(gstreamer::FlowSuccess::Ok);
                     }
                     let block = Block::for_vec(quantum_size, floatref.into());
-                    tx.send(block).map_err(|_| gstreamer::FlowError::Error)?;
-                    Ok(gstreamer::FlowSuccess::Ok)
+                    match tx.try_send(block) {
+                        Ok(()) | Err(TrySendError::Full(_)) => Ok(gstreamer::FlowSuccess::Ok),
+                        Err(TrySendError::Disconnected(_)) => Err(gstreamer::FlowError::Eos),
+                    }
                 })
                 .build(),
         );
-        Ok(Self { rx, pipeline })
+        Ok(Self {
+            rx,
+            pipeline,
+            quantum_size,
+        })
     }
 }
 
 impl AudioStreamReader for GStreamerAudioStreamReader {
     fn pull(&self) -> Block {
-        self.rx.recv().unwrap()
+        // A live source can pause while Web Audio continues to render.
+        self.rx
+            .try_recv()
+            .unwrap_or_else(|_| Block::silence(self.quantum_size))
     }
 
     fn start(&self) {

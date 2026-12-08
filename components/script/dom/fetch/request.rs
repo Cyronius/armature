@@ -17,7 +17,7 @@ use js::rust::HandleObject;
 use net_traits::fetch::headers::is_forbidden_method;
 use net_traits::request::{
     CacheMode, CredentialsMode, Destination, Origin, RedirectMode, Referrer,
-    Request as NetTraitsRequest, RequestBuilder, RequestMode as NetTraitsRequestMode,
+    Request as NetTraitsRequest, RequestBody, RequestBuilder, RequestMode as NetTraitsRequestMode,
     TraversableForUserPrompts,
 };
 use net_traits::{FetchMetadata, NetworkError, ReferrerPolicy as MsgReferrerPolicy};
@@ -41,9 +41,11 @@ use crate::dom::bindings::str::{ByteString, DOMString, USVString};
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::headers::{Guard, Headers};
 use crate::dom::stream::readablestream::ReadableStream;
+use crate::dom::stream::underlyingsourcecontainer::UnderlyingSourceType;
+use crate::fetch::abort::observe_fetch_abort;
 use crate::fetch::body::{
     BodyMixin, BodyType, Extractable, body_text_stream, clone_body_stream_for_dom_body,
-    consume_body,
+    consume_body, stream_request_body,
 };
 use crate::fetch::fetch::{FetchCallState, RequestWithGlobalScope};
 use crate::url::ensure_blob_referenced_by_url_is_kept_alive;
@@ -105,6 +107,67 @@ impl Request {
         let request = Request::new(cx, global, proto, net_request.current_url(), state);
         *request.request.borrow_mut() = net_request;
         request
+    }
+
+    pub(crate) fn from_cached(
+        cx: &mut JSContext,
+        global: &GlobalScope,
+        request: NetTraitsRequest,
+    ) -> DomRoot<Self> {
+        let headers = request.headers.clone();
+        let request = Self::from_net_request(cx, global, None, request, None);
+        let reflected_headers = request.Headers(cx);
+        reflected_headers.set_headers(headers);
+        reflected_headers.set_guard(Guard::Immutable);
+        request
+    }
+
+    pub(crate) fn for_service_worker(
+        cx: &mut JSContext,
+        global: &GlobalScope,
+        mut request: NetTraitsRequest,
+    ) -> Fallible<DomRoot<Self>> {
+        request.service_workers_mode = net_traits::request::ServiceWorkersMode::None;
+        // Each navigation hop dispatches a separate FetchEvent at its destination.
+        // Keep the earlier hops on the network request, outside the worker's Request.
+        if request.mode == NetTraitsRequestMode::Navigate && request.url_list.len() > 1 {
+            request.url_list = vec![request.current_url_with_blob_claim()];
+        }
+        let abort_observer = request.service_worker_abort_observer.take();
+        let headers = request.headers.clone();
+        let body_stream = if let Some(body) = &mut request.body {
+            let stream = if let Some(bytes) = body.in_memory_bytes() {
+                let stream = ReadableStream::new_from_bytes_with_byte_reading_support(
+                    cx,
+                    global,
+                    bytes.to_vec(),
+                )?;
+                *body = RequestBody::from_bytes(bytes.clone());
+                stream
+            } else {
+                let stream = ReadableStream::new_with_external_underlying_byte_source(
+                    cx,
+                    global,
+                    UnderlyingSourceType::FetchRequest(body),
+                )?;
+                *body = stream_request_body(&stream, body.len());
+                stream
+            };
+            Some(stream)
+        } else {
+            None
+        };
+        let request = Self::from_net_request(cx, global, None, request, None);
+        request.body_stream.set(body_stream.as_deref());
+        let reflected_headers = request.Headers(cx);
+        reflected_headers.set_headers(headers);
+        reflected_headers.set_guard(Guard::Immutable);
+        let signal = AbortSignal::new_with_proto(cx, global, None);
+        if let Some(observer) = abort_observer {
+            observe_fetch_abort(observer, &signal);
+        }
+        request.signal.set(Some(&signal));
+        Ok(request)
     }
 
     /// <https://fetch.spec.whatwg.org/#dom-request>
@@ -200,26 +263,28 @@ impl Request {
         request.cache_mode = temporary_request.cache_mode;
         request.redirect_mode = temporary_request.redirect_mode;
         request.integrity_metadata = temporary_request.integrity_metadata;
+        request.keep_alive = temporary_request.keep_alive;
         // reload-navigation flag: request’s reload-navigation flag.
         request.reload_navigation = temporary_request.reload_navigation;
         // history-navigation flag: request’s history-navigation flag.
         request.history_navigation = temporary_request.history_navigation;
 
         // Step 13. If init is not empty, then:
-        if init.body.is_some() ||
-            init.cache.is_some() ||
-            init.credentials.is_some() ||
-            init.duplex.is_some() ||
-            init.integrity.is_some() ||
-            init.headers.is_some() ||
-            init.keepalive.is_some() ||
-            init.method.is_some() ||
-            init.mode.is_some() ||
-            init.redirect.is_some() ||
-            init.referrer.is_some() ||
-            init.referrerPolicy.is_some() ||
-            !init.window.get().is_undefined()
-        {
+        let init_has_members = init.body.is_some()
+            || init.cache.is_some()
+            || init.credentials.is_some()
+            || init.duplex.is_some()
+            || init.integrity.is_some()
+            || init.headers.is_some()
+            || init.keepalive.is_some()
+            || init.method.is_some()
+            || init.mode.is_some()
+            || init.redirect.is_some()
+            || init.referrer.is_some()
+            || init.referrerPolicy.is_some()
+            || init.signal.is_some()
+            || !init.window.get().is_undefined();
+        if init_has_members {
             // Step 13.1. If request’s mode is "navigate", then set it to "same-origin".
             if request.mode == NetTraitsRequestMode::Navigate {
                 request.mode = NetTraitsRequestMode::SameOrigin;
@@ -259,10 +324,10 @@ impl Request {
                 // parsedReferrer’s scheme is "about" and path is the string "client"
                 // parsedReferrer’s origin is not same origin with origin
                 if let Ok(parsed_referrer) = parsed_referrer {
-                    if (parsed_referrer.cannot_be_a_base() &&
-                        parsed_referrer.scheme() == "about" &&
-                        parsed_referrer.path() == "client") ||
-                        parsed_referrer.origin() != *origin
+                    if (parsed_referrer.cannot_be_a_base()
+                        && parsed_referrer.scheme() == "about"
+                        && parsed_referrer.path() == "client")
+                        || parsed_referrer.origin() != *origin
                     {
                         // then set request’s referrer to "client".
                         request.referrer = global.get_referrer();
@@ -307,8 +372,8 @@ impl Request {
 
         // Step 21. If request’s cache mode is "only-if-cached" and request’s mode
         // is not "same-origin", then throw a TypeError.
-        if request.cache_mode == CacheMode::OnlyIfCached &&
-            request.mode != NetTraitsRequestMode::SameOrigin
+        if request.cache_mode == CacheMode::OnlyIfCached
+            && request.mode != NetTraitsRequestMode::SameOrigin
         {
             return Err(Error::Type(
                 c"Cache is 'only-if-cached' and mode is not 'same-origin'".to_owned(),
@@ -386,14 +451,6 @@ impl Request {
             .headers
             .or_init(|| Headers::for_request(cx, &request.global()));
 
-        // Step 33. If init is not empty, then:
-        //
-        // but spec says this should only be when non-empty init?
-
-        // Step 33.3
-        // We cannot empty `r.Headers().header_list` because
-        // we would undo the Step 25 above.
-
         // Step 32. If this’s request’s mode is "no-cors", then:
         if request.request.borrow().mode == NetTraitsRequestMode::NoCors {
             let borrowed_request = request.request.borrow();
@@ -408,27 +465,19 @@ impl Request {
             request.Headers(cx).set_guard(Guard::RequestNoCors);
         }
 
-        match init.headers.as_ref() {
-            None => {
-                // Step 33.4. If headers is a Headers object, then for each header of its header list, append header to this’s headers.
-                //
-                // This is equivalent to the specification's concept of
-                // "associated headers list". If an init headers is not given,
-                // but an input with headers is given, set request's
-                // headers as the input's Headers.
-                if let RequestInfo::Request(ref input_request) = input {
-                    request
-                        .Headers(cx)
-                        .copy_from_headers(&input_request.Headers(cx))?;
-                }
-            },
-            // Step 33.5. Otherwise, fill this’s headers with headers.
-            Some(headers) => request.Headers(cx).fill(Some(headers))?,
+        let headers = request.Headers(cx);
+        if let Some(init_headers) = init.headers.as_ref() {
+            headers.fill(Some(init_headers))?;
+        } else if let RequestInfo::Request(ref input_request) = input {
+            let input_headers = input_request.Headers(cx);
+            if init_has_members {
+                headers.copy_from_headers(&input_headers)?;
+            } else {
+                headers.clone_header_list(&input_headers);
+            }
         }
 
-        // Step 33.5 depending on how we got here
-        // Copy the headers list onto the headers of net_traits::Request
-        request.request.borrow_mut().headers = request.Headers(cx).get_headers_list();
+        request.request.borrow_mut().headers = headers.get_headers_list();
 
         // Step 34. Let inputBody be input’s request’s body if input is a Request object; otherwise null.
         let input_body = if let RequestInfo::Request(ref mut input_request) = input {
@@ -525,8 +574,8 @@ impl Request {
             }
             // Step 39.2. If this’s request’s mode is neither "same-origin" nor "cors", then throw a TypeError.
             let request_mode = &request.request.borrow().mode;
-            if *request_mode != NetTraitsRequestMode::CorsMode &&
-                *request_mode != NetTraitsRequestMode::SameOrigin
+            if *request_mode != NetTraitsRequestMode::CorsMode
+                && *request_mode != NetTraitsRequestMode::SameOrigin
             {
                 return Err(Error::Type(
                     c"Request mode must be Cors or SameOrigin".to_owned(),
@@ -561,20 +610,31 @@ impl Request {
         // Step 1. Let newRequest be a copy of request, except for its body.
         let mut new_req_inner = req.clone();
         let body = new_req_inner.body.take();
+        drop(req);
 
         let r_clone = Request::new(cx, &r.global(), None, url, None /* state */);
         *r_clone.request.borrow_mut() = new_req_inner;
 
+        r_clone.Headers(cx).clone_header_list(&r.Headers(cx));
+        r_clone.Headers(cx).set_guard(headers_guard);
+        clone_body_stream_for_dom_body(cx, &r.body_stream, &r_clone.body_stream)?;
+
         // Step 2. If request’s body is non-null, set newRequest’s body
         // to the result of cloning request’s body.
         if let Some(body) = body {
-            r_clone.request.borrow_mut().body = Some(body);
+            let cloned_body = if let Some(bytes) = body.in_memory_bytes() {
+                RequestBody::from_bytes(bytes.clone())
+            } else if body.source_is_null()
+                && let (Some(original), Some(cloned)) =
+                    (r.body_stream.get(), r_clone.body_stream.get())
+            {
+                r.request.borrow_mut().body = Some(stream_request_body(&original, body.len()));
+                stream_request_body(&cloned, body.len())
+            } else {
+                body
+            };
+            r_clone.request.borrow_mut().body = Some(cloned_body);
         }
-
-        r_clone.Headers(cx).copy_from_headers(&r.Headers(cx))?;
-        r_clone.Headers(cx).set_guard(headers_guard);
-
-        clone_body_stream_for_dom_body(cx, &r.body_stream, &r_clone.body_stream)?;
 
         // Step 3. Return newRequest.
         Ok(r_clone)
@@ -585,14 +645,11 @@ impl Request {
     }
 
     /// Step 11 of <https://fetch.spec.whatwg.org/#dom-global-fetch>
-    pub(crate) fn abort_fetch(
-        &self,
-        cx: &mut JSContext,
-        abort_reason: HandleValue,
-        global: &GlobalScope,
-    ) {
+    pub(crate) fn abort_fetch(&self, cx: &mut JSContext, abort_reason: HandleValue) {
         if let Some(fetch_call_state) = &self.state {
-            fetch_call_state.abort_fetch(cx, self, abort_reason, global);
+            // A signal can be aborted from another window. The fetch controller
+            // belongs to the global that created this request.
+            fetch_call_state.abort_fetch(cx, self, abort_reason, &self.global());
         }
     }
 

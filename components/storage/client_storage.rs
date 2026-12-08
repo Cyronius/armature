@@ -7,15 +7,19 @@ use std::str::FromStr;
 use std::{fs, thread};
 
 use log::warn;
+use net_traits::pub_domains::{Site, StoragePartition};
 use rusqlite::{Connection, OptionalExtension, Transaction};
 use servo_base::generic_channel::{self, GenericReceiver, GenericSender};
 use servo_base::id::{BrowsingContextId, WebViewId};
-use servo_url::ImmutableOrigin;
+use servo_url::{ImmutableOrigin, ServoUrl};
 use storage_traits::client_storage::{
     ClientStorageErrorr, ClientStorageThreadHandle, ClientStorageThreadMessage, Mode,
     StorageIdentifier, StorageProxyMap, StorageType,
 };
+use storage_traits::service_worker::StoredServiceWorkerRegistration;
 use uuid::Uuid;
+
+use crate::cache_storage::cache_database_name;
 
 /// <https://storage.spec.whatwg.org/#storage-quota>
 /// The storage quota of a storage shelf is an implementation-defined conservative estimate of the
@@ -30,6 +34,7 @@ trait RegistryEngine {
         bottle_id: i64,
         name: String,
     ) -> Result<(PathBuf, bool), ClientStorageErrorr<Self::Error>>;
+    fn find_database(&self, bottle_id: i64, name: &str) -> Result<Option<PathBuf>, Self::Error>;
     fn delete_database(
         &mut self,
         bottle_id: i64,
@@ -49,7 +54,22 @@ trait RegistryEngine {
         origin: ImmutableOrigin,
         permission_granted: bool,
     ) -> Result<bool, String>;
-    fn estimate(&mut self, origin: ImmutableOrigin) -> Result<(u64, u64), String>;
+    fn estimate(&mut self, partition: StoragePartition) -> Result<(u64, u64), String>;
+    fn service_worker_registrations(
+        &self,
+        partition: &StoragePartition,
+    ) -> Result<Vec<StoredServiceWorkerRegistration>, String>;
+    fn has_service_worker_registrations(&self, partition: &StoragePartition) -> bool;
+    fn store_service_worker_registration(
+        &self,
+        partition: &StoragePartition,
+        registration: &StoredServiceWorkerRegistration,
+    ) -> Result<(), String>;
+    fn delete_service_worker_registration(
+        &self,
+        partition: &StoragePartition,
+        scope_url: &ServoUrl,
+    ) -> Result<(), String>;
 }
 
 struct SqliteEngine {
@@ -161,6 +181,13 @@ impl SqliteEngine {
 
         connection.execute_batch(
             r#"
+                CREATE TABLE IF NOT EXISTS service_worker_registrations_v1 (
+                    partition BLOB NOT NULL,
+                    scope TEXT NOT NULL,
+                    registration BLOB NOT NULL,
+                    PRIMARY KEY (partition, scope)
+                );
+
                 CREATE UNIQUE INDEX IF NOT EXISTS sheds_local_identity_idx
                 ON sheds(storage_type)
                 WHERE storage_type = 'local' AND browsing_context IS NULL;
@@ -361,19 +388,27 @@ fn set_bucket_mode(bucket_id: i64, mode: Mode, tx: &Transaction) -> rusqlite::Re
 ///
 /// This cannot be an exact amount as user agents might, and are encouraged to, use deduplication,
 /// compression, and other techniques that obscure exactly how much bytes a storage shelf uses.
-fn storage_usage_for_bucket(bucket_id: i64, tx: &Transaction) -> Result<u64, String> {
+fn storage_usage_for_bucket(
+    bucket_id: i64,
+    cache_name: &str,
+    tx: &Transaction,
+) -> Result<u64, String> {
     let mut stmt = tx
         .prepare(
             "SELECT directories.path
              FROM directories
              JOIN databases ON directories.database_id = databases.id
              JOIN bottles ON databases.bottle_id = bottles.id
-             WHERE bottles.bucket_id = ?1;",
+             WHERE bottles.bucket_id = ?1
+               AND (bottles.identifier <> ?2 OR databases.name = ?3);",
         )
         .map_err(|error| error.to_string())?;
 
     let rows = stmt
-        .query_map([bucket_id], |row| row.get::<_, String>(0))
+        .query_map(
+            (bucket_id, StorageIdentifier::Caches.as_str(), cache_name),
+            |row| row.get::<_, String>(0),
+        )
         .map_err(|error| error.to_string())?;
 
     let mut usage = 0_u64;
@@ -422,6 +457,74 @@ fn directory_size(path: &PathBuf) -> Result<u64, String> {
 
 impl RegistryEngine for SqliteEngine {
     type Error = rusqlite::Error;
+
+    fn has_service_worker_registrations(&self, partition: &StoragePartition) -> bool {
+        let Ok(key) = service_worker_partition_key(partition) else { return false };
+        self.connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM service_worker_registrations_v1 WHERE partition = ?1)",
+            [key],
+            |row| row.get(0),
+        ).unwrap_or_default()
+    }
+
+    fn service_worker_registrations(
+        &self,
+        partition: &StoragePartition,
+    ) -> Result<Vec<StoredServiceWorkerRegistration>, String> {
+        let key = service_worker_partition_key(partition)?;
+        let mut query = self.connection.prepare(
+            "SELECT scope, registration FROM service_worker_registrations_v1
+             WHERE partition = ?1 ORDER BY scope",
+        ).map_err(|error| error.to_string())?;
+        let mut rows = query.query([key]).map_err(|error| error.to_string())?;
+        let mut registrations = Vec::new();
+        while let Some(row) = rows.next().map_err(|error| error.to_string())? {
+            let scope: String = row.get(0).map_err(|error| error.to_string())?;
+            let bytes: Vec<u8> = row.get(1).map_err(|error| error.to_string())?;
+            let registration = match postcard::take_from_bytes::<StoredServiceWorkerRegistration>(&bytes) {
+                Ok((registration, [])) if registration.scope_url.as_str() == scope &&
+                    valid_service_worker_registration(partition, &registration) => registration,
+                _ => {
+                    warn!("Ignoring a corrupt Service Worker registration");
+                    continue;
+                },
+            };
+            registrations.push(registration);
+        }
+        Ok(registrations)
+    }
+
+    fn store_service_worker_registration(
+        &self,
+        partition: &StoragePartition,
+        registration: &StoredServiceWorkerRegistration,
+    ) -> Result<(), String> {
+        let key = service_worker_partition_key(partition)?;
+        if !valid_service_worker_registration(partition, registration) {
+            return Err("Invalid Service Worker registration".into());
+        }
+        let bytes = postcard::to_stdvec(registration).map_err(|error| error.to_string())?;
+        self.connection.execute(
+            "INSERT INTO service_worker_registrations_v1 (partition, scope, registration)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT (partition, scope) DO UPDATE SET registration = excluded.registration",
+            (key, registration.scope_url.as_str(), bytes),
+        ).map_err(|error| error.to_string())?;
+        Ok(())
+    }
+
+    fn delete_service_worker_registration(
+        &self,
+        partition: &StoragePartition,
+        scope_url: &ServoUrl,
+    ) -> Result<(), String> {
+        let key = service_worker_partition_key(partition)?;
+        self.connection.execute(
+            "DELETE FROM service_worker_registrations_v1 WHERE partition = ?1 AND scope = ?2",
+            (key, scope_url.as_str()),
+        ).map_err(|error| error.to_string())?;
+        Ok(())
+    }
 
     /// Create a database for the indexedDB endpoint.
     fn create_database(
@@ -483,6 +586,18 @@ impl RegistryEngine for SqliteEngine {
         Ok((path, true))
     }
 
+    fn find_database(&self, bottle_id: i64, name: &str) -> Result<Option<PathBuf>, Self::Error> {
+        self.connection
+            .query_row(
+                "SELECT directories.path FROM databases
+                 JOIN directories ON directories.database_id = databases.id
+                 WHERE databases.bottle_id = ?1 AND databases.name = ?2",
+                (bottle_id, name),
+                |row| row.get::<_, String>(0).map(PathBuf::from),
+            )
+            .optional()
+    }
+
     /// Delete a database for the indexedDB endpoint.
     fn delete_database(
         &mut self,
@@ -503,6 +618,13 @@ impl RegistryEngine for SqliteEngine {
             |row| row.get(0),
         )?;
 
+        // Keep the registry entry if the files could not be removed.
+        if let Err(error) = std::fs::remove_dir_all(&path)
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(ClientStorageErrorr::DirectoryDeletionFailed);
+        }
+
         tx.execute(
             "DELETE FROM databases WHERE bottle_id = ?1 AND name = ?2;",
             (bottle_id, name),
@@ -514,11 +636,6 @@ impl RegistryEngine for SqliteEngine {
         // Note: directory deleted through SQL cascade.
 
         tx.commit()?;
-
-        // Delete the directory on disk.
-        // Note: on Windows this needs to be done outside of the transaction,
-        // because the transaction holds a file lock.
-        std::fs::remove_dir_all(&path).map_err(|_| ClientStorageErrorr::DirectoryDeletionFailed)?;
 
         Ok(())
     }
@@ -601,8 +718,8 @@ impl RegistryEngine for SqliteEngine {
         // otherwise false.
         // It will be false when there’s an internal error.
         let persisted = bucket_mode(shelf.default_bucket_id, &tx)
-            .is_ok_and(|mode| mode == Mode::Persistent) &&
-            tx.commit().is_ok();
+            .is_ok_and(|mode| mode == Mode::Persistent)
+            && tx.commit().is_ok();
 
         Ok(persisted)
     }
@@ -643,7 +760,7 @@ impl RegistryEngine for SqliteEngine {
         Ok(persisted)
     }
 
-    fn estimate(&mut self, origin: ImmutableOrigin) -> Result<(u64, u64), String> {
+    fn estimate(&mut self, partition: StoragePartition) -> Result<(u64, u64), String> {
         let tx = self
             .connection
             .transaction()
@@ -652,10 +769,14 @@ impl RegistryEngine for SqliteEngine {
         // <https://storage.spec.whatwg.org/#dom-storagemanager-estimate>
         // Let shelf be the result of running obtain a local storage shelf with this’s relevant
         // settings object.
-        let shelf = obtain_a_local_storage_shelf(&origin, &tx)?;
+        let shelf = obtain_a_local_storage_shelf(&partition.origin, &tx)?;
 
         // Let usage be storage usage for shelf.
-        let usage = storage_usage_for_bucket(shelf.default_bucket_id, &tx)?;
+        let usage = storage_usage_for_bucket(
+            shelf.default_bucket_id,
+            &cache_database_name(&partition.top_level_partition),
+            &tx,
+        )?;
         // Let quota be storage quota for shelf.
         let quota = storage_quota_for_bucket(shelf.default_bucket_id, &tx)?;
 
@@ -764,6 +885,17 @@ where
                     let result = self.engine.delete_database(bottle_id, name);
                     let _ = sender.send(result.map_err(|e| format!("{:?}", e)));
                 },
+                ClientStorageThreadMessage::FindDatabase {
+                    bottle_id,
+                    name,
+                    sender,
+                } => {
+                    let _ = sender.send(
+                        self.engine
+                            .find_database(bottle_id, &name)
+                            .map_err(|error| format!("{error:?}")),
+                    );
+                },
                 ClientStorageThreadMessage::Persisted { origin, sender } => {
                     let _ = sender.send(self.engine.persisted(origin));
                 },
@@ -774,8 +906,20 @@ where
                 } => {
                     let _ = sender.send(self.engine.persist(origin, permission_granted));
                 },
-                ClientStorageThreadMessage::Estimate { origin, sender } => {
-                    let _ = sender.send(self.engine.estimate(origin));
+                ClientStorageThreadMessage::Estimate { partition, sender } => {
+                    let _ = sender.send(self.engine.estimate(partition));
+                },
+                ClientStorageThreadMessage::ListServiceWorkers { partition, sender } => {
+                    let _ = sender.send(self.engine.service_worker_registrations(&partition));
+                },
+                ClientStorageThreadMessage::HasServiceWorkers { partition, reply } => {
+                    let _ = reply.send(self.engine.has_service_worker_registrations(&partition));
+                },
+                ClientStorageThreadMessage::StoreServiceWorker { partition, registration, sender } => {
+                    let _ = sender.send(self.engine.store_service_worker_registration(&partition, &registration));
+                },
+                ClientStorageThreadMessage::DeleteServiceWorker { partition, scope_url, sender } => {
+                    let _ = sender.send(self.engine.delete_service_worker_registration(&partition, &scope_url));
                 },
                 ClientStorageThreadMessage::Exit(sender) => {
                     let _ = sender.send(());
@@ -784,4 +928,23 @@ where
             }
         }
     }
+}
+
+fn service_worker_partition_key(partition: &StoragePartition) -> Result<Vec<u8>, String> {
+    if !partition.origin.is_tuple() || matches!(partition.top_level_partition.site, Site::Opaque(_)) {
+        return Err("Service Worker registration has an opaque storage partition".into());
+    }
+    postcard::to_stdvec(partition).map_err(|error| error.to_string())
+}
+
+fn valid_service_worker_registration(
+    partition: &StoragePartition,
+    registration: &StoredServiceWorkerRegistration,
+) -> bool {
+    registration.scope_url.origin() == partition.origin &&
+        (registration.active.is_some() || registration.waiting.is_some()) &&
+        registration.active.iter().chain(&registration.waiting).all(|worker| {
+            worker.script_url.origin() == partition.origin &&
+                worker.resources.iter().any(|(url, _)| *url == worker.script_url)
+        })
 }

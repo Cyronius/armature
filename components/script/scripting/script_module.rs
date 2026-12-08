@@ -16,6 +16,7 @@ use std::sync::Arc;
 use bytes::{Bytes, BytesMut};
 use encoding_rs::UTF_8;
 use headers::{HeaderMapExt, ReferrerPolicy as ReferrerPolicyHeader};
+use http::header::{HeaderMap, HeaderValue};
 use hyper_serde::Serde;
 use js::context::JSContext;
 use js::conversions::{ToJSValConvertible, jsstr_to_string};
@@ -41,9 +42,10 @@ use net_traits::http_status::HttpStatus;
 use net_traits::mime_classifier::MimeClassifier;
 use net_traits::policy_container::PolicyContainer;
 use net_traits::request::{
-    CredentialsMode, Destination, ParserMetadata, Referrer, RequestBuilder, RequestClient,
-    RequestId, RequestMode,
+    CredentialsMode, Destination, ParserMetadata, RedirectMode, Referrer, RequestBuilder,
+    RequestClient, RequestId, RequestMode, ServiceWorkersMode,
 };
+use net_traits::ResourceTimingType;
 use net_traits::{FetchMetadata, Metadata, NetworkError, ReferrerPolicy, ResourceFetchTiming};
 use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::DomObject;
@@ -56,12 +58,14 @@ use crate::dom::bindings::codegen::Bindings::CSSStyleSheetBinding::{
 use crate::dom::bindings::codegen::UnionTypes::MediaListOrString;
 use crate::dom::bindings::error::{ErrorToJsval, throw_dom_exception};
 use crate::dom::bindings::inheritance::Castable;
+use crate::dom::bindings::refcounted::Trusted;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::str::{DOMString, USVString};
 use crate::dom::bindings::trace::RootedTraceableBox;
 use crate::dom::csp::{GlobalCspReporting, Violation};
 use crate::dom::css::cssstylesheet::CSSStyleSheet;
 use crate::dom::globalscope::GlobalScope;
+use crate::dom::serviceworkerglobalscope::ServiceWorkerGlobalScope;
 use crate::dom::html::htmlscriptelement::substitute_with_local_script;
 use crate::dom::performance::performanceresourcetiming::InitiatorType;
 use crate::dom::promisenativehandler::Callback;
@@ -227,6 +231,9 @@ impl ModuleTree {
         let mut source = transform_str_to_source_text(&module_source.source);
 
         unsafe {
+            if global.is::<ServiceWorkerGlobalScope>() {
+                (*compile_options.ptr)._base.topLevelAwait = false;
+            }
             // Step 7. Let result be ParseModule(source, settings's realm, script).
             rooted!(&in(cx) let module_script = CompileModule1(cx, compile_options.ptr, &mut source));
 
@@ -477,6 +484,16 @@ impl FetchResponseListener for ModuleContext {
 
         if !global.is::<WorkletGlobalScope>() {
             network_listener::submit_timing(cx, global, &self, &response, &timing);
+        }
+
+        if response.is_ok() && self.status.is_ok() &&
+            let Some(worker) = global.downcast::<ServiceWorkerGlobalScope>() &&
+            let Some(metadata) = self.metadata.as_ref() &&
+            !worker.record_module_response(
+                &self.module_request.0, metadata, &self.data, self.policy_container.is_some(),
+            )
+        {
+            self.status = Err(NetworkError::ConnectionFailure);
         }
 
         // Step 1. If any of the following are true: bodyBytes is null or failure; or response's
@@ -1175,7 +1192,9 @@ pub(crate) fn fetch_a_single_module_script(
     // Step 10. If destination is "worker", "sharedworker", or "serviceworker", and isTopLevel is true,
     // then set request's mode to "same-origin".
     let mode = match destination {
-        Destination::Worker | Destination::SharedWorker if is_top_level => RequestMode::SameOrigin,
+        Destination::Worker | Destination::SharedWorker | Destination::ServiceWorker if is_top_level => {
+            RequestMode::SameOrigin
+        },
         _ => RequestMode::CorsMode,
     };
 
@@ -1192,7 +1211,7 @@ pub(crate) fn fetch_a_single_module_script(
     // TODO Step 11. Set request's initiator type to "script".
 
     // Step 12. Set up the module script request given request and options.
-    let request = RequestBuilder::new(global.webview_id(), url, referrer)
+    let mut request = RequestBuilder::new(global.webview_id(), url, referrer)
         .destination(destination)
         .parser_metadata(options.parser_metadata)
         .integrity_metadata(options.integrity_metadata.clone())
@@ -1202,8 +1221,20 @@ pub(crate) fn fetch_a_single_module_script(
         .cryptographic_nonce_metadata(options.cryptographic_nonce.clone())
         .client(fetch_client)
         .pipeline_id(Some(global.pipeline_id()));
+    if let Some(worker) = global.downcast::<ServiceWorkerGlobalScope>() {
+        request = request
+            .service_workers_mode(ServiceWorkersMode::None)
+            .cache_mode(worker.script_cache_mode(is_top_level));
+        if is_top_level {
+            let mut headers = HeaderMap::new();
+            headers.insert("service-worker", HeaderValue::from_static("script"));
+            request = request.headers(headers).redirect_mode(RedirectMode::Error);
+        }
+    }
 
-    let context = ModuleContext {
+    let restored = global.downcast::<ServiceWorkerGlobalScope>()
+        .and_then(|worker| worker.restored_module_response(&module_request.0));
+    let mut context = ModuleContext {
         data: BytesMut::new(),
         metadata: None,
         module_request,
@@ -1212,6 +1243,25 @@ pub(crate) fn fetch_a_single_module_script(
         introduction_type,
         policy_container,
     };
+
+    if let Some(restored) = restored {
+        let global_ref = Trusted::new(global);
+        let id = request.id;
+        global.task_manager().networking_task_source().queue(task!(restore_module: move |cx| {
+            let global = global_ref.root();
+            let result = if let Some(script) = restored {
+                context.metadata = Some(script.response_metadata());
+                context.data.extend_from_slice(&script.bytes);
+                Ok(())
+            } else {
+                Err(NetworkError::ConnectionFailure)
+            };
+            context.process_response_eof(
+                cx, &global, id, result, ResourceFetchTiming::new(ResourceTimingType::Resource),
+            );
+        }));
+        return;
+    }
 
     let task_source = global.task_manager().networking_task_source().to_sendable();
     global.fetch(request, context, task_source);

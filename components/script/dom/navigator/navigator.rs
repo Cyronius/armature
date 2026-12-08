@@ -149,6 +149,12 @@ pub(crate) struct Navigator {
 }
 
 impl Navigator {
+    pub(crate) fn enable_service_worker_messages(&self) {
+        if let Some(container) = self.service_worker.get() {
+            container.enable_message_queue();
+        }
+    }
+
     pub(crate) fn cached_clipboard(&self) -> Option<DomRoot<Clipboard>> {
         self.clipboard.get()
     }
@@ -629,7 +635,10 @@ impl NavigatorMethods<crate::DomTypeHolder> for Navigator {
         // Step 7.2. Fetch req.
         global.fetch(
             request,
-            BeaconFetchListener { url },
+            BeaconFetchListener {
+                url,
+                initiator_type: InitiatorType::Beacon,
+            },
             global.task_manager().networking_task_source().into(),
         );
         // Step 7. Set the return value to true, return the sendBeacon() call,
@@ -696,6 +705,7 @@ impl NavigatorMethods<crate::DomTypeHolder> for Navigator {
 pub(crate) struct BeaconFetchListener {
     /// URL of this request.
     pub(crate) url: ServoUrl,
+    pub(crate) initiator_type: InitiatorType,
 }
 
 impl FetchResponseListener for BeaconFetchListener {
@@ -745,6 +755,6 @@ impl FetchResponseListener for BeaconFetchListener {
 
 impl ResourceTimingListener for BeaconFetchListener {
     fn resource_timing_information(&self) -> (InitiatorType, ServoUrl) {
-        (InitiatorType::Beacon, self.url.clone())
+        (self.initiator_type.clone(), self.url.clone())
     }
 }

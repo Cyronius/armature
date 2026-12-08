@@ -162,12 +162,14 @@ impl CachedResource {
     /// Whether this [`CachedResource`] can be used to answer the given `Request`. This
     /// is true if:
     ///
-    /// 1. The resource is not for an aborted load.
+    /// 1. The resource is not for an aborted or failed load.
     /// 2. The fields named in the `Vary` header match those of the `Request`.
     /// 3. It is not a partial (206) response or the request has a `Range` header. When the request
     ///    has a `Range` header the caller is expected to decide which part of the resource to use.
     fn can_be_used_to_answer(&self, request: &Request) -> bool {
-        if self.aborted.load(Ordering::Acquire) {
+        if self.aborted.load(Ordering::Acquire) ||
+            matches!(*self.body.lock(), ResponseBody::Failed(_))
+        {
             return false;
         }
         if !self.vary_header_matches(&request.headers) {
@@ -658,11 +660,18 @@ fn create_cached_response(
     let mut response = Response::new(cached_resource.metadata.final_url.clone(), resource_timing);
     response.headers = cached_headers.clone();
     response.body = cached_resource.body.clone();
-    if let ResponseBody::Receiving(_) = *cached_resource.body.lock() {
-        debug!("existing body is in progress");
-        let (done_sender, done_receiver) = unbounded();
-        *done_chan = Some((done_sender.clone(), done_receiver));
-        cached_resource.awaiting_body.lock().push(done_sender);
+    {
+        let mut awaiting_body = cached_resource.awaiting_body.lock();
+        match *cached_resource.body.lock() {
+            ResponseBody::Failed(_) => return None,
+            ResponseBody::Receiving(_) => {
+                debug!("existing body is in progress");
+                let (done_sender, done_receiver) = unbounded();
+                *done_chan = Some((done_sender.clone(), done_receiver));
+                awaiting_body.push(done_sender);
+            },
+            ResponseBody::Empty | ResponseBody::Done(_) => {},
+        }
     }
     response
         .location_url
@@ -756,12 +765,11 @@ fn handle_range_request(
         // whose body is in the ResponseBody::Receiving state.
         let body_len = match *complete_resource.body.lock() {
             ResponseBody::Done(ref body) => body.len(),
-            _ => 0,
+            _ => return None,
         };
         let bound = range_spec
             .satisfiable_ranges(body_len.try_into().unwrap())
-            .next()
-            .unwrap();
+            .next()?;
         match bound {
             (Bound::Included(beginning), Bound::Included(end)) => {
                 if let ResponseBody::Done(ref body) = *complete_resource.body.lock() {
@@ -975,16 +983,17 @@ pub fn refresh(
         // Otherwise, create a new dedicated channel to update the consumer.
         // The response constructed here will replace the 304 one from the network.
         let cached_resource = &mut cached_resources[cached_resource_index];
-        let in_progress_channel = match &*cached_resource.body.lock() {
-            ResponseBody::Receiving(..) => Some(unbounded()),
-            ResponseBody::Empty | ResponseBody::Done(..) => None,
-        };
-        match in_progress_channel {
-            Some((done_sender, done_receiver)) => {
-                *done_chan = Some((done_sender.clone(), done_receiver));
-                cached_resource.awaiting_body.lock().push(done_sender);
-            },
-            None => *done_chan = None,
+        {
+            let mut awaiting_body = cached_resource.awaiting_body.lock();
+            match *cached_resource.body.lock() {
+                ResponseBody::Failed(_) => return None,
+                ResponseBody::Receiving(..) => {
+                    let (done_sender, done_receiver) = unbounded();
+                    *done_chan = Some((done_sender.clone(), done_receiver));
+                    awaiting_body.push(done_sender);
+                },
+                ResponseBody::Empty | ResponseBody::Done(..) => *done_chan = None,
+            }
         }
         // Received a response with 304 status code, in response to a request that matches a cached resource.
         // 1. update the headers of the cached resource.
@@ -1058,12 +1067,15 @@ impl HttpCache {
             Some(resources) => resources,
         };
 
-        let actual_response = response.actual_response();
+        let actual_response = response.internal_response.as_deref().unwrap_or(response);
 
         // Ensure we only wake-up consumers of relevant resources,
         // ie we don't want to wake-up 200 awaiting consumers with a 206.
         let lock = cached_resources.read().await;
         let relevant_cached_resources = lock.iter().filter(|resource| {
+            if Arc::ptr_eq(&resource.body, &actual_response.body) {
+                return true;
+            }
             if actual_response.is_network_error() {
                 return *resource.body.lock() == ResponseBody::Empty;
             }
@@ -1082,8 +1094,9 @@ impl HttpCache {
                 // TODO: Wake-up only one consumer, and make it the producer on which others wait.
                 Data::Cancelled
             } else {
-                match *cached_resource.body.lock() {
+                match &*cached_resource.body.lock() {
                     ResponseBody::Done(_) | ResponseBody::Empty => Data::Done,
+                    ResponseBody::Failed(error) => Data::Error(error.clone()),
                     ResponseBody::Receiving(_) => {
                         continue;
                     },

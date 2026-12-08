@@ -45,7 +45,7 @@ use servo_media_player::{Player, PlayerEvent, StreamType};
 use servo_media_streams::capture::MediaTrackConstraintSet;
 use servo_media_streams::device_monitor::MediaDeviceMonitor;
 use servo_media_streams::registry::MediaStreamId;
-use servo_media_streams::{MediaOutput, MediaSocket, MediaStreamType};
+use servo_media_streams::{MediaOutput, MediaSocket, MediaStreamType, VideoFrameSource};
 use servo_media_traits::{BackendMsg, ClientContextId, MediaInstance};
 use servo_media_webrtc::{WebRtcBackend, WebRtcController, WebRtcSignaller};
 
@@ -267,6 +267,10 @@ impl Backend for GStreamerBackend {
     ) -> (Box<dyn MediaSocket>, MediaStreamId) {
         let (id, socket) = GStreamerMediaStream::create_proxy(ty);
         (Box::new(socket), id)
+    }
+
+    fn create_video_frame_source(&self) -> Option<(MediaStreamId, Box<dyn VideoFrameSource>)> {
+        GStreamerMediaStream::create_video_frame_source()
     }
 
     fn create_audioinput_stream(&self, set: MediaTrackConstraintSet) -> Option<MediaStreamId> {

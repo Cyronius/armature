@@ -18,6 +18,7 @@ use js::conversions::{ToJSValConvertible, jsstr_to_string};
 use js::gc::{HandleValue, MutableHandleValue};
 use js::jsapi::{Heap, JS_GetLatin1StringCharsAndLength, JSString};
 use js::jsval::StringValue;
+use js::rust::wrappers2::{JS_GetTwoByteStringCharsAndLength, JS_NewUCStringCopyN};
 use js::rust::{Runtime, Trace};
 use malloc_size_of::MallocSizeOfOps;
 use num_traits::{ToPrimitive, Zero};
@@ -137,6 +138,8 @@ impl AsRef<str> for AtomTypes {
 enum DOMStringType {
     /// A simple rust string
     Rust(String),
+    /// The original JS code units and their lossy UTF-8 representation for Rust consumers.
+    IllFormedUtf16(Vec<u16>, String),
     /// A JS String stored in mozjs.
     #[zeroize(skip)]
     JSString(Box<Heap<*mut JSString>>),
@@ -154,6 +157,9 @@ impl Clone for DOMStringType {
     fn clone(&self) -> Self {
         match self {
             Self::Rust(arg0) => Self::Rust(arg0.clone()),
+            Self::IllFormedUtf16(units, lossy) => {
+                Self::IllFormedUtf16(units.clone(), lossy.clone())
+            },
             Self::JSString(rooted_box) => Self::JSString(Heap::boxed(rooted_box.get())),
             #[cfg(test)]
             Self::Latin1Vec(arg0) => Self::Latin1Vec(arg0.clone()),
@@ -181,7 +187,7 @@ impl DOMStringType {
     /// Afterwards it can point to arbitrary memory.
     unsafe fn as_raw_bytes(&self) -> &[u8] {
         match self {
-            DOMStringType::Rust(s) => s.as_bytes(),
+            DOMStringType::Rust(s) | DOMStringType::IllFormedUtf16(_, s) => s.as_bytes(),
             DOMStringType::JSString(rooted_traceable_box) => unsafe {
                 get_latin1_string_bytes(rooted_traceable_box)
             },
@@ -195,6 +201,7 @@ impl DOMStringType {
     fn ensure_rust_string(&mut self) -> &mut String {
         let new_string = match self {
             DOMStringType::Rust(string) => return string,
+            DOMStringType::IllFormedUtf16(_, lossy) => std::mem::take(lossy),
             DOMStringType::JSString(rooted_traceable_box) => {
                 let cx = unsafe { JSContext::get_from_thread() };
                 let cx = cx.as_ref().expect("JS runtime has shut down");
@@ -286,7 +293,7 @@ unsafe impl Trace for DOMStringType {
     unsafe fn trace(&self, tracer: *mut js::jsapi::JSTracer) {
         unsafe {
             match self {
-                DOMStringType::Rust(_s) => {},
+                DOMStringType::Rust(_) | DOMStringType::IllFormedUtf16(..) => {},
                 DOMStringType::JSString(rooted_traceable_box) => rooted_traceable_box.trace(tracer),
                 #[cfg(test)]
                 DOMStringType::Latin1Vec(_s) => {},
@@ -301,6 +308,7 @@ impl malloc_size_of::MallocSizeOf for DOMStringType {
     fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
         match self {
             DOMStringType::Rust(s) => s.size_of(ops),
+            DOMStringType::IllFormedUtf16(units, s) => units.size_of(ops) + s.size_of(ops),
             DOMStringType::JSString(_rooted_traceable_box) => {
                 // Managed by JS Engine
                 0
@@ -317,6 +325,9 @@ impl std::fmt::Debug for DOMStringType {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             DOMStringType::Rust(s) => f.debug_struct("DOMString").field("rust_string", s).finish(),
+            DOMStringType::IllFormedUtf16(units, _) => {
+                f.debug_struct("DOMString").field("utf16", units).finish()
+            },
             DOMStringType::JSString(_rooted_traceable_box) => f.debug_struct("DOMString").finish(),
             #[cfg(test)]
             DOMStringType::Latin1Vec(s) => f
@@ -342,33 +353,9 @@ impl std::fmt::Debug for DOMStringType {
 /// i.e., an array of 16-bit *code units* representing UTF-16, potentially with
 /// unpaired surrogates present (also sometimes called WTF-16).
 ///
-/// However, Rust `String`s are guaranteed to be valid UTF-8, and as such have
-/// a *smaller value space* than WTF-16 (i.e., some JavaScript String values
-/// can not be represented as a Rust `String`). This introduces the question of
-/// what to do with values being passed from JavaScript to Rust that contain
-/// unpaired surrogates.
-///
-/// The hypothesis is that it does not matter much how exactly those values are
-/// transformed, because  passing unpaired surrogates into the DOM is very rare.
-/// Instead Servo will replace the unpaired surrogate by a U+FFFD replacement
-/// character.
-///
-/// Currently, the lack of crash reports about this issue provides some
-/// evidence to support the hypothesis. This evidence will hopefully be used to
-/// convince other browser vendors that it would be safe to replace unpaired
-/// surrogates at the boundary between JavaScript and native code. (This would
-/// unify the `DOMString` and `USVString` types, both in the WebIDL standard
-/// and in Servo.)
-///
-/// Note: the above appears refuted by the needs of `dom/encoding`.
-///
-/// This string class will keep either the Reference to the mozjs object alive
-/// or will have an internal rust string.
-/// We currently default to doing most of the string operation on the rust side.
-/// You should use `str()` to get the Rust string (represented by a `StringView`
-/// which you can deref to a `&str`). You should assume that this conversion is
-/// expensive. For now, you should assume that all the functions incur this
-/// conversion cost.
+/// The original code units are available through `DOMString::to_utf16` and are
+/// preserved when returning the value to JavaScript. Rust string views replace
+/// unpaired surrogates with U+FFFD because Rust strings require valid UTF-8.
 #[repr(transparent)]
 #[derive(Clone, Debug, Default, MallocSizeOf, JSTraceable)]
 #[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
@@ -410,8 +397,8 @@ impl DOMString {
         TracedDOMString::default().root()
     }
 
-    /// Creates the string from js. If the string can be encoded in latin1, just take the reference
-    /// to the JSString. Otherwise do the conversion to utf8 now.
+    /// Retain the JS string for Latin-1 input. For two-byte strings, store valid
+    /// UTF-8 when possible and preserve the original code units otherwise.
     /// <https://webidl.spec.whatwg.org/#js-DOMString>
     pub fn from_js_string(
         cx: &mut JSContext,
@@ -426,7 +413,6 @@ impl DOMString {
         // Step 2: Let x be ? ToString(V).
         // Step 3: Return the IDL DOMString value that represents the same sequence of
         // code units as the one the JavaScript String value x represents.
-        // Note: this implementation does not preserve the same sequence of code units.
         rooted!(&in(cx) let string_ptr = unsafe { js::rust::ToString(cx, value) });
         unsafe { DOMString::from_raw_js_string(cx, *string_ptr) }
     }
@@ -451,12 +437,47 @@ impl DOMString {
                 let h = Heap::boxed(string_ptr);
                 DOMStringType::JSString(h)
             } else {
-                // We need to convert the string anyway as it is not just latin1
-                DOMStringType::Rust(unsafe {
-                    jsstr_to_string(cx, NonNull::new(string_ptr).unwrap())
-                })
+                let mut length = 0;
+                let chars =
+                    unsafe { JS_GetTwoByteStringCharsAndLength(cx, string_ptr, &mut length) };
+                assert!(!chars.is_null());
+                // This slice is only used before returning to JavaScript or allocating GC data.
+                let units = unsafe { slice::from_raw_parts(chars, length) };
+                match String::from_utf16(units) {
+                    Ok(string) => DOMStringType::Rust(string),
+                    Err(_) => DOMStringType::IllFormedUtf16(
+                        units.to_vec(),
+                        String::from_utf16_lossy(units),
+                    ),
+                }
             };
             Ok(TracedDOMString(RefCell::new(inner)).root())
+        }
+    }
+
+    pub fn from_utf16(units: Vec<u16>) -> Self {
+        match String::from_utf16(&units) {
+            Ok(string) => Self::from(string),
+            Err(_) => {
+                let lossy = String::from_utf16_lossy(&units);
+                TracedDOMString(RefCell::new(DOMStringType::IllFormedUtf16(units, lossy))).root()
+            },
+        }
+    }
+
+    /// Return the original code units, including any unpaired surrogates.
+    pub fn to_utf16(&self, no_gc: &NoGC) -> Vec<u16> {
+        if let DOMStringType::IllFormedUtf16(units, _) = &*self.0.0.borrow() {
+            return units.clone();
+        }
+        match self.encoded_bytes(no_gc) {
+            EncodedBytes::Utf8(bytes) => {
+                // SAFETY: this representation contains only valid UTF-8.
+                unsafe { str::from_utf8_unchecked(&bytes.1) }
+                    .encode_utf16()
+                    .collect()
+            },
+            EncodedBytes::Latin1(bytes) => bytes.1.iter().map(|byte| u16::from(*byte)).collect(),
         }
     }
 
@@ -502,7 +523,9 @@ impl TracedDOMString {
     #[expect(unused)]
     fn debug_js(&self, cx: &JSContext) {
         match *self.0.borrow() {
-            DOMStringType::Rust(ref s) => info!("Rust String ({})", s),
+            DOMStringType::Rust(ref s) | DOMStringType::IllFormedUtf16(_, ref s) => {
+                info!("Rust String ({})", s)
+            },
             DOMStringType::JSString(ref rooted_traceable_box) => {
                 let s = unsafe {
                     jsstr_to_string(cx, NonNull::new(rooted_traceable_box.get()).unwrap())
@@ -520,9 +543,14 @@ impl TracedDOMString {
     pub fn str(&self) -> StringView<'_> {
         {
             let inner = self.0.borrow();
-            if matches!(&*inner, DOMStringType::Rust(..)) {
+            if matches!(
+                &*inner,
+                DOMStringType::Rust(..) | DOMStringType::IllFormedUtf16(..)
+            ) {
                 return StringView(Ref::map(inner, |inner| match inner {
-                    DOMStringType::Rust(string) => string.as_str(),
+                    DOMStringType::Rust(string) | DOMStringType::IllFormedUtf16(_, string) => {
+                        string.as_str()
+                    },
                     _ => unreachable!("Guaranteed by condition above"),
                 }));
             }
@@ -538,7 +566,9 @@ impl TracedDOMString {
         let inner = self.0.borrow();
         // The lifetime of the `EncodedBytes` struct is bound by the lifetime of the `NoGC` token.
         match &*inner {
-            DOMStringType::Rust(..) | DOMStringType::RustStatic(..) => EncodedBytes::Utf8((
+            DOMStringType::Rust(..)
+            | DOMStringType::IllFormedUtf16(..)
+            | DOMStringType::RustStatic(..) => EncodedBytes::Utf8((
                 no_gc,
                 Ref::map(inner, |inner| unsafe { inner.as_raw_bytes() }),
             )),
@@ -663,8 +693,8 @@ impl TracedDOMString {
 
     /// <https://html.spec.whatwg.org/multipage/#valid-floating-point-number>
     pub fn is_valid_floating_point_number_string(&self) -> bool {
-        is_valid_floating_point_number_string(self.0.borrow_mut().ensure_rust_string()) &&
-            self.parse_floating_point_number().is_some()
+        is_valid_floating_point_number_string(self.0.borrow_mut().ensure_rust_string())
+            && self.parse_floating_point_number().is_some()
     }
 
     pub fn parse<T: FromStr>(&self) -> Result<T, <T as FromStr>::Err> {
@@ -1069,6 +1099,11 @@ impl ToJSValConvertible for TracedDOMString {
         let val = self.0.borrow();
         match *val {
             DOMStringType::Rust(ref s) => s.to_jsval(cx, rval),
+            DOMStringType::IllFormedUtf16(ref units, _) => unsafe {
+                let string = JS_NewUCStringCopyN(cx, units.as_ptr(), units.len());
+                assert!(!string.is_null());
+                rval.set(StringValue(&*string));
+            },
             DOMStringType::JSString(ref rooted_traceable_box) => unsafe {
                 rval.set(StringValue(&*rooted_traceable_box.get()));
             },
@@ -1294,7 +1329,7 @@ impl From<TracedDOMString> for String {
         let inner = val.0.take();
         match inner {
             DOMStringType::Rust(s) => s,
-            DOMStringType::JSString(_) => unreachable!(),
+            DOMStringType::JSString(_) | DOMStringType::IllFormedUtf16(..) => unreachable!(),
             #[cfg(test)]
             DOMStringType::Latin1Vec(items) => String::from_utf8(items).expect("Not valid latin1"),
             DOMStringType::RustStatic(s) => s.to_owned(),
@@ -1316,7 +1351,7 @@ impl From<TracedDOMString> for Vec<u8> {
         let inner = value.0.take();
         match inner {
             DOMStringType::Rust(s) => s.into_bytes(),
-            DOMStringType::JSString(_) => unreachable!(),
+            DOMStringType::JSString(_) | DOMStringType::IllFormedUtf16(..) => unreachable!(),
             #[cfg(test)]
             DOMStringType::Latin1Vec(items) => items,
             DOMStringType::RustStatic(_) => unreachable!(),

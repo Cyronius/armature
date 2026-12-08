@@ -28,9 +28,12 @@ use js::rust::{HandleValue, MutableHandleValue, ParentRuntime};
 use mime::Mime;
 use net_traits::blob_url_store::UrlWithBlobClaim;
 use net_traits::policy_container::{EmbedderPolicy, PolicyContainer};
+use net_traits::pub_domains::TopLevelPartition;
 use net_traits::request::{
-    CredentialsMode, Destination, InsecureRequestsPolicy, ParserMetadata, RequestBuilder, RequestId,
+    CacheMode, CredentialsMode, Destination, InsecureRequestsPolicy, ParserMetadata, RequestBuilder,
+    RequestId, ServiceWorkersMode,
 };
+use net_traits::response::CacheState;
 use net_traits::{FetchMetadata, Metadata, NetworkError, ReferrerPolicy, ResourceFetchTiming};
 use profile_traits::mem::{ProcessReports, perform_memory_report};
 use script_bindings::callback::RootedCallback;
@@ -88,6 +91,7 @@ use crate::dom::promise::RootedPromise;
 use crate::dom::reporting::reportingendpoint::{ReportingEndpoint, SendReportsToEndpoints};
 use crate::dom::reporting::reportingobserver::ReportingObserver;
 use crate::dom::serviceworker::cachestorage::CacheStorage;
+use crate::dom::serviceworkerglobalscope::ServiceWorkerGlobalScope;
 use crate::dom::sharedworkerglobalscope::SharedWorkerGlobalScope;
 use crate::dom::trustedtypes::trustedscripturl::TrustedScriptURL;
 use crate::dom::trustedtypes::trustedtypepolicyfactory::TrustedTypePolicyFactory;
@@ -124,6 +128,14 @@ pub(crate) type WorkerDebuggerGlobalScope = DebuggerGlobalScope;
 #[cfg(not(feature = "devtools"))]
 pub(crate) type WorkerDebuggerGlobalScope = ();
 
+#[derive(Clone, MallocSizeOf)]
+pub(crate) struct ImportedWorkerScript {
+    pub(crate) url: ServoUrl,
+    pub(crate) bytes: Bytes,
+    pub(crate) muted_errors: bool,
+    pub(crate) cache_state: CacheState,
+}
+
 /// <https://html.spec.whatwg.org/multipage/#animation-frames>
 pub(crate) fn prepare_workerscope_init(
     global: &GlobalScope,
@@ -158,6 +170,7 @@ pub(crate) fn prepare_workerscope_init(
         animation_frame_provider_supported,
         pipeline_id: global.pipeline_id(),
         origin: global.origin().immutable().clone(),
+        top_level_partition: global.top_level_partition(),
         inherited_secure_context: Some(global.is_secure_context()),
         unminify_js: global.unminify_js(),
         #[cfg(feature = "webgl")]
@@ -393,6 +406,8 @@ pub(crate) struct WorkerGlobalScope {
 
     #[no_trace]
     origin: MutableOrigin,
+    #[no_trace]
+    top_level_partition: TopLevelPartition,
 
     /// The [`FontContext`] for this worker, used by any offscreen canvas.
     #[conditional_malloc_size_of]
@@ -481,6 +496,7 @@ impl WorkerGlobalScope {
                 Some(TaskCanceller { cancelled: closing }),
             )),
             origin: MutableOrigin::new(init.origin),
+            top_level_partition: init.top_level_partition,
             font_context,
             module_map: Default::default(),
             online: init.online.into(),
@@ -552,6 +568,10 @@ impl WorkerGlobalScope {
 
     pub(crate) fn is_execution_ready(&self) -> bool {
         self.execution_ready.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn set_execution_ready(&self) {
+        self.execution_ready.store(true, Ordering::Relaxed);
     }
 
     pub(crate) fn get_url(&self) -> Ref<'_, ServoUrl> {
@@ -724,7 +744,7 @@ impl WorkerGlobalScope {
             let cx = &mut realm.current_realm();
             define_all_exposed_interfaces(cx, self.upcast());
             // Step 9. Set inside settings's execution ready flag.
-            self.execution_ready.store(true, Ordering::Relaxed);
+            self.set_execution_ready();
             match script {
                 Script::Classic(script) => {
                     _ = self.globalscope.run_a_classic_script(
@@ -773,6 +793,10 @@ impl WorkerGlobalScope {
         ));
     }
 
+    pub(crate) fn top_level_partition(&self) -> TopLevelPartition {
+        self.top_level_partition.clone()
+    }
+
     pub(crate) fn origin(&self) -> MutableOrigin {
         self.origin.clone()
     }
@@ -791,6 +815,56 @@ impl WorkerGlobalScope {
             .networking_task_source()
             .queue_simple_event(self.globalscope.upcast::<EventTarget>(), event_name);
         true
+    }
+}
+
+impl WorkerGlobalScope {
+    /// <https://html.spec.whatwg.org/multipage/#fetch-a-classic-worker-imported-script>
+    pub(crate) fn fetch_imported_script(
+        &self,
+        cx: &mut JSContext,
+        url: &ServoUrl,
+        cache_mode: CacheMode,
+    ) -> Fallible<ImportedWorkerScript> {
+        let global = self.upcast::<GlobalScope>();
+        let mut request = RequestBuilder::new(
+            global.webview_id(),
+            UrlWithBlobClaim::from_url_without_having_claimed_blob(url.clone()),
+            global.get_referrer(),
+        )
+        .destination(Destination::Script)
+        .credentials_mode(CredentialsMode::Include)
+        .parser_metadata(ParserMetadata::NotParserInserted)
+        .use_url_credentials(true)
+        .with_global_scope(global)
+        .cache_mode(cache_mode);
+        if self.is::<ServiceWorkerGlobalScope>() {
+            request = request.service_workers_mode(ServiceWorkersMode::None);
+        }
+        let (metadata, bytes, muted_errors) = load_whole_resource(
+            request,
+            &global.resource_threads().sender(),
+            global,
+            &WorkerCspProcessor {
+                global_scope: DomRoot::from_ref(global),
+            },
+            cx,
+        )
+        .map_err(|_| Error::Network(None))?;
+        if !metadata.status.is_success() ||
+            !metadata.content_type.is_some_and(|ct| {
+                let mime: Mime = ct.into_inner().into();
+                SCRIPT_JS_MIMES.contains(&mime.essence_str())
+            })
+        {
+            return Err(Error::Network(None));
+        }
+        Ok(ImportedWorkerScript {
+            url: metadata.final_url,
+            bytes: bytes.into(),
+            muted_errors,
+            cache_state: metadata.cache_state,
+        })
     }
 }
 
@@ -862,47 +936,15 @@ impl WorkerGlobalScopeMethods<crate::DomTypeHolder> for WorkerGlobalScope {
         }
 
         for url in urls {
-            let global_scope = self.upcast::<GlobalScope>();
-            let request = RequestBuilder::new(
-                global_scope.webview_id(),
-                UrlWithBlobClaim::from_url_without_having_claimed_blob(url.clone()),
-                global_scope.get_referrer(),
-            )
-            .destination(Destination::Script)
-            .credentials_mode(CredentialsMode::Include)
-            .parser_metadata(ParserMetadata::NotParserInserted)
-            .use_url_credentials(true)
-            .with_global_scope(global_scope);
-
-            // https://html.spec.whatwg.org/multipage/#fetch-a-classic-worker-imported-script
-            let (url, bytes, muted_errors) = match load_whole_resource(
-                request,
-                &global_scope.resource_threads().sender(),
-                global_scope,
-                &WorkerCspProcessor {
-                    global_scope: DomRoot::from_ref(global_scope),
-                },
-                cx,
-            ) {
-                Err(_) => return Err(Error::Network(None)),
-                Ok((metadata, bytes, muted_errors)) => {
-                    // Step 7: Check if response status is not an ok status
-                    if !metadata.status.is_success() {
-                        return Err(Error::Network(None));
-                    }
-
-                    // Step 7: Check if the MIME type is not a JavaScript MIME type
-                    let not_a_javascript_mime_type =
-                        !metadata.content_type.clone().is_some_and(|ct| {
-                            let mime: Mime = ct.into_inner().into();
-                            SCRIPT_JS_MIMES.contains(&mime.essence_str())
-                        });
-                    if not_a_javascript_mime_type {
-                        return Err(Error::Network(None));
-                    }
-
-                    (metadata.final_url, bytes, muted_errors)
-                },
+            let ImportedWorkerScript {
+                url,
+                bytes,
+                muted_errors,
+                ..
+            } = if let Some(worker) = self.downcast::<ServiceWorkerGlobalScope>() {
+                worker.load_imported_script(cx, url)?
+            } else {
+                self.fetch_imported_script(cx, &url, CacheMode::Default)?
             };
 
             // Step 8. Let sourceText be the result of UTF-8 decoding bodyBytes.

@@ -14,8 +14,12 @@ name = "storage_traits"
 path = "lib.rs"
 
 [dependencies]
+bytes = { workspace = true }
+http = { workspace = true }
+hyper_serde = { workspace = true }
 malloc_size_of = { workspace = true }
 malloc_size_of_derive = { workspace = true }
+net_traits = { workspace = true }
 profile_traits = { workspace = true }
 serde = { workspace = true }
 servo-base = { workspace = true }

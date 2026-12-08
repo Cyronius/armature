@@ -23,11 +23,15 @@ promise_test(function(t) {
           resolve();
         }, 5000);
 
-        // If we do get a load event, though, we know something went wrong.
+        // A browser may commit an error document and fire load on the iframe.
         frame.addEventListener('load', function() {
           clearTimeout(timeout);
+          const text = frame.contentDocument?.body?.textContent.trim();
           frame.remove();
-          reject('expected bad iframe should not fire a load event!');
+          if (text === 'a simple text file')
+            reject('The bad service worker let the network response through');
+          else
+            resolve();
         });
 
         frame.src = url;
@@ -67,6 +71,7 @@ promise_test(function(t) {
       .then(function(frame) {
           assert_equals(frame.contentWindow.navigator.serviceWorker.controller.scriptURL,
                         expected_url);
+          assert_equals(frame.contentDocument.body.textContent.trim(), 'a simple text file');
           frame.remove();
         });
   }, 'Recover from a bad service worker by updating after a failed navigation.');

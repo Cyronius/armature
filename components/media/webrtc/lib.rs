@@ -10,7 +10,7 @@ use std::fmt::Display;
 use std::str::FromStr;
 
 use servo_media_streams::MediaStreamType;
-use servo_media_streams::registry::MediaStreamId;
+use servo_media_streams::registry::{MediaStreamId, RegisteredStream};
 
 pub mod datachannel;
 pub mod thread;
@@ -28,6 +28,57 @@ pub enum WebRtcError {
 pub type WebRtcResult = Result<(), WebRtcError>;
 pub type WebRtcDataChannelResult = Result<DataChannelId, WebRtcError>;
 
+pub type TransceiverId = usize;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransceiverDirection {
+    SendRecv,
+    SendOnly,
+    RecvOnly,
+    Inactive,
+}
+
+pub struct TransceiverInit {
+    pub kind: MediaStreamType,
+    pub direction: TransceiverDirection,
+    pub track: Option<MediaStreamId>,
+    pub stream_id: Option<String>,
+}
+
+pub struct TransceiverState {
+    pub id: TransceiverId,
+    pub kind: MediaStreamType,
+    pub receiver_track: std::sync::Arc<RegisteredStream>,
+    pub mid: Option<String>,
+    pub direction: TransceiverDirection,
+    pub current_direction: Option<TransceiverDirection>,
+    pub remote_sending: bool,
+    pub remote_stream_ids: Option<Vec<String>>,
+}
+
+/// A completion sent back to script even if the media thread drops the operation.
+pub struct WebRtcCallback<T>(Option<Box<dyn FnOnce(Result<T, WebRtcError>) + Send>>);
+
+impl<T> WebRtcCallback<T> {
+    pub fn new(callback: impl FnOnce(Result<T, WebRtcError>) + Send + 'static) -> Self {
+        Self(Some(Box::new(callback)))
+    }
+
+    pub fn complete(mut self, result: Result<T, WebRtcError>) {
+        if let Some(callback) = self.0.take() {
+            callback(result);
+        }
+    }
+}
+
+impl<T> Drop for WebRtcCallback<T> {
+    fn drop(&mut self) {
+        if let Some(callback) = self.0.take() {
+            callback(Err(WebRtcError::from("WebRTC operation did not complete")));
+        }
+    }
+}
+
 impl<T: Display> From<T> for WebRtcError {
     fn from(x: T) -> Self {
         WebRtcError::Backend(x.to_string())
@@ -38,26 +89,26 @@ impl<T: Display> From<T> for WebRtcError {
 /// the client. Use WebRtcController instead
 pub trait WebRtcControllerBackend: Send {
     fn configure(&mut self, stun_server: &str, policy: BundlePolicy) -> WebRtcResult;
-    fn set_remote_description(
-        &mut self,
-        _: SessionDescription,
-        cb: Box<dyn FnOnce() + Send + 'static>,
-    ) -> WebRtcResult;
-    fn set_local_description(
-        &mut self,
-        _: SessionDescription,
-        cb: Box<dyn FnOnce() + Send + 'static>,
-    ) -> WebRtcResult;
+    fn set_remote_description(&mut self, _: SessionDescription, cb: WebRtcCallback<()>);
+    fn set_local_description(&mut self, _: SessionDescription, cb: WebRtcCallback<()>);
     fn add_ice_candidate(&mut self, candidate: IceCandidate) -> WebRtcResult;
-    fn create_offer(
-        &mut self,
-        cb: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
-    ) -> WebRtcResult;
-    fn create_answer(
-        &mut self,
-        cb: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
-    ) -> WebRtcResult;
+    fn create_offer(&mut self, cb: WebRtcCallback<SessionDescription>);
+    fn create_answer(&mut self, cb: WebRtcCallback<SessionDescription>);
     fn add_stream(&mut self, stream: &MediaStreamId) -> WebRtcResult;
+    fn add_transceiver(&mut self, init: TransceiverInit) -> Result<TransceiverState, WebRtcError>;
+    fn transceiver_states(&mut self) -> Result<Vec<TransceiverState>, WebRtcError>;
+    fn set_transceiver_direction(
+        &mut self,
+        id: TransceiverId,
+        direction: TransceiverDirection,
+    ) -> WebRtcResult;
+    fn set_transceiver_track(
+        &mut self,
+        id: TransceiverId,
+        track: Option<MediaStreamId>,
+        stream_id: Option<String>,
+        direction: Option<TransceiverDirection>,
+    ) -> WebRtcResult;
 
     fn create_data_channel(&mut self, init: &DataChannelInit) -> WebRtcDataChannelResult;
     fn close_data_channel(&mut self, channel: &DataChannelId) -> WebRtcResult;
@@ -75,7 +126,7 @@ pub trait WebRtcSignaller: Send {
     fn on_ice_candidate(&self, controller: &WebRtcController, candidate: IceCandidate);
     fn on_negotiation_needed(&self, controller: &WebRtcController);
     fn close(&self);
-    fn on_add_stream(&self, stream: &MediaStreamId, ty: MediaStreamType);
+    fn on_incoming_media(&self, track: MediaStreamId);
 
     fn update_signaling_state(&self, _: SignalingState) {}
     fn update_gathering_state(&self, _: GatheringState) {}

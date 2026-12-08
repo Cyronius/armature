@@ -8,20 +8,28 @@ use dom_struct::dom_struct;
 use js::context::JSContext;
 use net_traits::request::Referrer;
 use script_bindings::cell::DomRefCell;
-use script_bindings::codegen::GenericBindings::NavigatorBinding::NavigatorMethods;
-use script_bindings::codegen::GenericBindings::WindowBinding::WindowMethods;
 use script_bindings::reflector::reflect_dom_object;
+use servo_base::generic_channel::GenericCallback;
 use servo_base::id::{ServiceWorkerRegistrationId, WorkerId};
-use servo_constellation_traits::{ScopeThings, WorkerScriptLoadOrigin};
+use servo_constellation_traits::{
+    Job, JobError, JobResult, JobResultValue, JobType, ScopeThings, ScriptToConstellationMessage,
+    ServiceWorkerAlgorithm, ServiceWorkerAlgorithmResult, ServiceWorkerScriptType, ServiceWorkerUpdateCache,
+    WorkerScriptLoadOrigin,
+};
 use servo_url::ServoUrl;
 use uuid::Uuid;
 
 use crate::dom::RootedPromise;
+use crate::dom::bindings::codegen::Bindings::ServiceWorkerBinding::{
+    ServiceWorkerMethods, ServiceWorkerState,
+};
+use crate::dom::bindings::codegen::Bindings::ServiceWorkerGlobalScopeBinding::ServiceWorkerGlobalScopeMethods;
 use crate::dom::bindings::codegen::Bindings::ServiceWorkerRegistrationBinding::{
     ServiceWorkerRegistrationMethods, ServiceWorkerUpdateViaCache,
 };
 use crate::dom::bindings::error::Error;
 use crate::dom::bindings::inheritance::Castable;
+use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{DomRoot, MutNullableDom};
 use crate::dom::bindings::str::{ByteString, USVString};
@@ -31,6 +39,7 @@ use crate::dom::globalscope::GlobalScope;
 use crate::dom::navigationpreloadmanager::NavigationPreloadManager;
 use crate::dom::promise::Promise;
 use crate::dom::serviceworker::ServiceWorker;
+use crate::dom::serviceworkerglobalscope::ServiceWorkerGlobalScope;
 use crate::dom::window::Window;
 use crate::dom::workerglobalscope::prepare_workerscope_init;
 
@@ -50,8 +59,10 @@ pub(crate) struct ServiceWorkerRegistration {
     navigation_preload_enabled: Cell<bool>,
     /// <https://w3c.github.io/ServiceWorker/#service-worker-registration-navigation-preload-header-value>
     navigation_preload_header_value: DomRefCell<ByteString>,
-    update_via_cache: ServiceWorkerUpdateViaCache,
+    update_via_cache: Cell<ServiceWorkerUpdateViaCache>,
     uninstalling: Cell<bool>,
+    revision: Cell<Option<u64>>,
+    last_update_found: Cell<Option<u64>>,
     #[no_trace]
     registration_id: ServiceWorkerRegistrationId,
 }
@@ -77,8 +88,10 @@ impl ServiceWorkerRegistration {
             // A service worker registration has an associated navigation preload header value,
             // which is a byte sequence. It is initially set to `true`.
             navigation_preload_header_value: DomRefCell::new(ByteString::new(b"true".to_vec())),
-            update_via_cache: ServiceWorkerUpdateViaCache::Imports,
+            update_via_cache: Cell::new(ServiceWorkerUpdateViaCache::Imports),
             uninstalling: Cell::new(false),
+            revision: Cell::new(None),
+            last_update_found: Cell::new(None),
             registration_id,
         }
     }
@@ -110,8 +123,45 @@ impl ServiceWorkerRegistration {
         self.active.get().is_some()
     }
 
-    pub(crate) fn set_installing(&self, worker: &ServiceWorker) {
-        self.installing.set(Some(worker));
+    pub(crate) fn accept_snapshot(&self, revision: u64) -> bool {
+        if self
+            .revision
+            .get()
+            .is_some_and(|current| current >= revision)
+        {
+            return false;
+        }
+        self.revision.set(Some(revision));
+        true
+    }
+
+    pub(crate) fn set_update_via_cache(&self, mode: ServiceWorkerUpdateCache) {
+        let mode = match mode {
+            ServiceWorkerUpdateCache::Imports => ServiceWorkerUpdateViaCache::Imports,
+            ServiceWorkerUpdateCache::All => ServiceWorkerUpdateViaCache::All,
+            ServiceWorkerUpdateCache::None => ServiceWorkerUpdateViaCache::None,
+        };
+        self.update_via_cache.set(mode);
+    }
+
+    pub(crate) fn set_workers(
+        &self,
+        installing: Option<&ServiceWorker>,
+        waiting: Option<&ServiceWorker>,
+        active: Option<&ServiceWorker>,
+    ) {
+        self.installing.set(installing);
+        self.waiting.set(waiting);
+        self.active.set(active);
+    }
+
+    pub(crate) fn notify_update_found(&self, cx: &mut JSContext, revision: u64) {
+        if self.revision.get() == Some(revision) &&
+            self.last_update_found.replace(Some(revision)) != Some(revision)
+        {
+            self.upcast::<EventTarget>()
+                .fire_event(cx, "updatefound".into());
+        }
     }
 
     pub(crate) fn get_navigation_preload_header_value(&self) -> ByteString {
@@ -166,6 +216,7 @@ impl ServiceWorkerRegistration {
             .expect("Service worker must have a WebViewId");
         ScopeThings {
             script_url,
+            script_type: ServiceWorkerScriptType::Classic,
             init,
             worker_load_origin,
             #[cfg(feature = "devtools")]
@@ -177,12 +228,82 @@ impl ServiceWorkerRegistration {
         }
     }
 
-    /// <https://w3c.github.io/ServiceWorker/#get-newest-worker-algorithm>
-    pub(crate) fn get_newest_worker(&self) -> Option<DomRoot<ServiceWorker>> {
-        self.installing
-            .get()
-            .or_else(|| self.waiting.get())
-            .or_else(|| self.active.get())
+    fn schedule_job(
+        &self,
+        cx: &mut JSContext,
+        promise: &RootedPromise,
+        job_type: JobType,
+        script_url: ServoUrl,
+        scope_things: Option<ScopeThings>,
+    ) {
+        let global = self.global();
+        let mut pending = Some(TrustedPromise::from(promise));
+        let task_source = global
+            .task_manager()
+            .dom_manipulation_task_source()
+            .to_sendable();
+        let target = Trusted::new(&*global);
+        let Ok(callback) = GenericCallback::new(move |result| {
+            let target = target.clone();
+            if let Ok(ServiceWorkerAlgorithmResult::LifecycleUpdate(update)) = result {
+                task_source.queue(task!(service_worker_registration_lifecycle: move |cx| {
+                    target.root().update_service_worker_lifecycle(cx, &update);
+                }));
+            } else if let Some(promise) = pending.take() {
+                task_source.queue(task!(service_worker_registration_job: move |cx| {
+                    let promise = promise.root(cx);
+                    match result {
+                        Ok(ServiceWorkerAlgorithmResult::Job(JobResult::ResolvePromise(
+                            JobResultValue::Unregister(removed),
+                        ))) => promise.resolve_native(cx, &removed),
+                        Ok(ServiceWorkerAlgorithmResult::Job(JobResult::ResolvePromise(
+                            JobResultValue::Register(info),
+                        ))) => {
+                            let registration = target.root().get_serviceworker_registration(cx, &info);
+                            promise.resolve_native(cx, &*registration);
+                        },
+                        Ok(ServiceWorkerAlgorithmResult::Job(JobResult::RejectPromise(error))) => {
+                            let error = match error {
+                                JobError::TypeError => Error::Type(c"Service Worker update failed".to_owned()),
+                                JobError::SecurityError => Error::Security(None),
+                            };
+                            promise.reject_error(cx, error);
+                        },
+                        _ => promise.reject_error(cx, Error::Operation(None)),
+                    }
+                }));
+            }
+        }) else {
+            promise.reject_error(cx, Error::Operation(None));
+            return;
+        };
+
+        let is_update = matches!(job_type, JobType::Update(_));
+        let job = Job::create_job(
+            job_type,
+            self.scope.clone(),
+            script_url,
+            Some(callback),
+            global.creation_url(),
+            scope_things,
+            self.scope.origin(),
+        );
+        let algorithm = if is_update {
+            ServiceWorkerAlgorithm::Update(job)
+        } else {
+            ServiceWorkerAlgorithm::Unregister(job)
+        };
+        let scheduled = if let Some(worker) = global.downcast::<ServiceWorkerGlobalScope>() {
+            worker.schedule_algorithm(algorithm)
+        } else {
+            global
+                .script_to_constellation_chan()
+                .send(ScriptToConstellationMessage::ServiceWorkerAlgorithm(algorithm))
+                .is_ok()
+        };
+        if !scheduled {
+            promise.reject_error(cx, Error::Operation(None));
+        }
     }
 }
 
@@ -204,59 +325,40 @@ pub(crate) fn longest_prefix_match(stored_scope: &ServoUrl, potential_match: &Se
 }
 
 impl ServiceWorkerRegistrationMethods<crate::DomTypeHolder> for ServiceWorkerRegistration {
+    event_handler!(updatefound, GetOnupdatefound, SetOnupdatefound);
+
     /// <https://w3c.github.io/ServiceWorker/#service-worker-registration-installing-attribute>
     fn GetInstalling(&self) -> Option<DomRoot<ServiceWorker>> {
         self.installing.get()
     }
 
+    /// <https://w3c.github.io/ServiceWorker/#dom-serviceworkerregistration-update>
+    fn Update(&self, cx: &mut JSContext) -> RootedPromise {
+        let global = self.global();
+        let promise = Promise::new(cx, &global);
+        let Some(newest) = self.installing.get().or_else(|| self.waiting.get()).or_else(|| self.active.get()) else {
+            promise.reject_error(cx, Error::InvalidState(None));
+            return promise;
+        };
+        if let Some(worker) = global.downcast::<ServiceWorkerGlobalScope>() &&
+            worker.ServiceWorker(cx).State() == ServiceWorkerState::Installing
+        {
+            promise.reject_error(cx, Error::InvalidState(None));
+            return promise;
+        }
+        let script_url = newest.get_script_url();
+        let scope_things = global.is::<Window>()
+            .then(|| Self::create_scope_things(&global, script_url.clone()));
+        self.schedule_job(
+            cx, &promise, JobType::Update(self.registration_id), script_url, scope_things,
+        );
+        promise
+    }
+
     /// <https://w3c.github.io/ServiceWorker/#dom-serviceworkerregistration-unregister>
     fn Unregister(&self, cx: &mut JSContext) -> RootedPromise {
-        // Step 1: Let registration be the service worker registration.
-        // Note: `self` is the registration.
-
-        // Step 2: Let promise be a new promise.
         let promise = Promise::new(cx, &self.global());
-
-        let Some(worker) = self.get_newest_worker() else {
-            promise.resolve_native(cx, &true);
-            return promise;
-        };
-
-        let global = self.global();
-        let Some(window) = global.downcast::<Window>() else {
-            // Worker navigator does not have a service woker container yet.
-            promise.resolve_native(cx, &false);
-            return promise;
-        };
-        let service_worker_container = window.Navigator(cx).ServiceWorker(cx);
-
-        // Step 3: Let job be the result of running Create Job with unregister,
-        // registration’s storage key, registration’s scope url, null, promise,
-        // and this’s relevant settings object.
-        // Step 4: Invoke Schedule Job with job.
-        // Note: done in the container.
-        let Some(storage_key) = global.obtain_storage_key() else {
-            promise.reject_error(
-                cx,
-                Error::Type(c"Failed to obtain a storage key".to_owned()),
-            );
-            return promise;
-        };
-        service_worker_container.create_and_schedule_unregister_job(
-            cx,
-            storage_key,
-            self.scope.clone(),
-            worker.get_script_url(),
-            &promise,
-        );
-
-        // Set all workers to none.
-        // Note: not clear where the spec does this.
-        self.installing.set(None);
-        self.waiting.set(None);
-        self.active.set(None);
-
-        // Step 5: Return promise.
+        self.schedule_job(cx, &promise, JobType::Unregister, self.scope.clone(), None);
         promise
     }
 
@@ -277,7 +379,7 @@ impl ServiceWorkerRegistrationMethods<crate::DomTypeHolder> for ServiceWorkerReg
 
     /// <https://w3c.github.io/ServiceWorker/#service-worker-registration-updateviacache>
     fn UpdateViaCache(&self) -> ServiceWorkerUpdateViaCache {
-        self.update_via_cache
+        self.update_via_cache.get()
     }
 
     /// <https://w3c.github.io/ServiceWorker/#service-worker-registration-navigationpreload>
@@ -292,5 +394,13 @@ impl ServiceWorkerRegistrationMethods<crate::DomTypeHolder> for ServiceWorkerReg
         // CookieStoreManager object.
         self.cookie_manager
             .or_init(|| CookieStoreManager::new(cx, &self.global(), self))
+    }
+}
+
+pub(crate) fn service_worker_update_cache(mode: ServiceWorkerUpdateViaCache) -> ServiceWorkerUpdateCache {
+    match mode {
+        ServiceWorkerUpdateViaCache::Imports => ServiceWorkerUpdateCache::Imports,
+        ServiceWorkerUpdateViaCache::All => ServiceWorkerUpdateCache::All,
+        ServiceWorkerUpdateViaCache::None => ServiceWorkerUpdateCache::None,
     }
 }

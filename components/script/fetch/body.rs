@@ -4,6 +4,7 @@
 
 use std::io::Cursor;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::{fs, ptr, str};
 
 use encoding_rs::{Encoding, UTF_8};
@@ -31,10 +32,11 @@ use crate::dom::RootedPromise;
 use crate::dom::bindings::buffer_source::{create_buffer_source, get_buffer_source_copy};
 use crate::dom::bindings::codegen::Bindings::BlobBinding::Blob_Binding::BlobMethods;
 use crate::dom::bindings::codegen::Bindings::FormDataBinding::FormDataMethods;
+use crate::dom::bindings::codegen::Bindings::ReadableStreamDefaultReaderBinding::ReadableStreamDefaultReaderMethods;
 use crate::dom::bindings::codegen::Bindings::XMLHttpRequestBinding::BodyInit;
 use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::inheritance::Castable;
-use crate::dom::bindings::refcounted::Trusted;
+use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{Dom, DomRoot, MutNullableDom};
 use crate::dom::bindings::str::{DOMString, USVString};
@@ -46,10 +48,13 @@ use crate::dom::formdata::FormData;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::html::htmlformelement::{encode_multipart_form_data, generate_boundary};
 use crate::dom::promise::Promise;
+use crate::dom::readablestreamdefaultreader::ReadableStreamDefaultReader;
 use crate::dom::promisenativehandler::{Callback, PromiseNativeHandler};
 use crate::dom::readablestream::{
     ReadableStream, get_read_promise_bytes, get_read_promise_done, pipe_through,
 };
+use crate::dom::serviceworkerglobalscope::ServiceWorkerEventActivity;
+use crate::dom::stream::readablebytestreamcontroller::ReadableByteStreamController;
 use crate::dom::urlsearchparams::URLSearchParams;
 use crate::fetch::mime_multipart::{Node, read_multipart_body};
 use crate::realms::enter_auto_realm;
@@ -103,6 +108,7 @@ enum SendableBody {
         stream: Trusted<ReadableStream>,
         task_source: SendableTaskSource,
         source: BodySource,
+        prepared_reader: Option<Trusted<ReadableStreamDefaultReader>>,
     },
 }
 
@@ -151,6 +157,10 @@ impl TransmitBodyConnectHandler {
                         body_handler.re_extract(receiver);
                     },
                     BodyChunkRequest::Chunk => body_handler.transmit_source(),
+                    BodyChunkRequest::Cancel => {},
+                    BodyChunkRequest::Pull(reply) => {
+                        let _ = reply.send(BodyChunkResponse::Error);
+                    },
                 }
             }),
         );
@@ -198,9 +208,11 @@ impl TransmitBodyConnectHandler {
             source: BodySource::Null,
             stream,
             task_source,
+            prepared_reader: None,
         } = &self.body
         {
             let stream = stream.clone();
+            let sender = self.bytes_sender.clone().unwrap();
             task_source.queue(task!(start_reading_request_body_stream: move |cx| {
                 // Step 1, Let body be request’s body.
                 let rooted_stream = stream.root();
@@ -208,8 +220,9 @@ impl TransmitBodyConnectHandler {
                 // TODO: Step 2, If body is null.
 
                 // Step 3, get a reader for stream.
-                rooted_stream.acquire_default_reader(cx)
-                    .expect("Couldn't acquire a reader for the body stream.");
+                if rooted_stream.acquire_default_reader(cx).is_err() {
+                    let _ = sender.send(BodyChunkResponse::Error);
+                }
 
                 // Note: this algorithm continues when the first chunk is requested by `net`.
             }));
@@ -227,10 +240,9 @@ impl TransmitBodyConnectHandler {
 
     /// Step 4 and following of <https://fetch.spec.whatwg.org/#concept-request-transmit-body>
     fn transmit_body_chunk(&mut self) {
-        let bytes_sender = self
-            .bytes_sender
-            .clone()
-            .expect("No bytes sender to transmit chunk.");
+        let Some(bytes_sender) = self.bytes_sender.clone() else {
+            return;
+        };
 
         match &mut self.body {
             SendableBody::InMemory { done: true, .. } => {
@@ -248,15 +260,25 @@ impl TransmitBodyConnectHandler {
             SendableBody::Stream {
                 stream,
                 task_source,
+                prepared_reader,
                 ..
             } => {
                 let stream = stream.clone();
+                let prepared_reader = prepared_reader.clone();
                 task_source.queue(task!(setup_native_body_promise_handler: move |cx| {
                     let rooted_stream = stream.root();
+                    let reader = prepared_reader.as_ref().map(Trusted::root);
                     let global = rooted_stream.global();
 
                     // Step 4, the result of reading a chunk from body’s stream with reader.
-                    let promise = rooted_stream.read_a_chunk(cx);
+                    let promise = match &reader {
+                        Some(reader) => reader.Read(cx),
+                        None if rooted_stream.has_default_reader() => rooted_stream.read_a_chunk(cx),
+                        None => {
+                            let _ = bytes_sender.send(BodyChunkResponse::Error);
+                            return;
+                        },
+                    };
 
                     // Step 5, the parallel steps waiting for and handling the result of the read promise,
                     // are a combination of the promise native handler here,
@@ -264,12 +286,14 @@ impl TransmitBodyConnectHandler {
                     rooted!(&in(cx) let mut promise_handler = Some(TransmitBodyPromiseHandler {
                         bytes_sender: bytes_sender.clone(),
                         stream: Dom::from_ref(&rooted_stream),
+                        reader: reader.as_deref().map(Dom::from_ref),
                     }));
 
                     rooted!(&in(cx) let mut rejection_handler =
                         Some(TransmitBodyPromiseRejectionHandler {
                             bytes_sender,
                             stream: Dom::from_ref(&rooted_stream),
+                            reader: reader.as_deref().map(Dom::from_ref),
                         })
                     );
 
@@ -287,6 +311,21 @@ impl TransmitBodyConnectHandler {
             },
         }
     }
+
+    fn cancel(&mut self) {
+        self.bytes_sender = None;
+        if let SendableBody::Stream { stream, task_source, .. } = &self.body {
+            let stream = stream.clone();
+            task_source.queue(task!(cancel_upload_stream: move |cx| {
+                let stream = stream.root();
+                if stream.has_default_reader() {
+                    let reader = stream.get_default_reader();
+                    rooted!(&in(cx) let reason = UndefinedValue());
+                    reader.Cancel(cx, reason.handle()).set_promise_is_handled(cx);
+                }
+            }));
+        }
+    }
 }
 
 /// The handler of read promises of body streams used in
@@ -297,6 +336,30 @@ struct TransmitBodyPromiseHandler {
     #[no_trace]
     bytes_sender: IpcSender<BodyChunkResponse>,
     stream: Dom<ReadableStream>,
+    reader: Option<Dom<ReadableStreamDefaultReader>>,
+}
+
+fn release_body_reader(
+    cx: &mut JSContext,
+    stream: &ReadableStream,
+    reader: Option<&ReadableStreamDefaultReader>,
+) {
+    if let Some(reader) = reader {
+        queue_response_reader_release(reader);
+    } else {
+        stream.stop_reading(cx);
+    }
+}
+
+fn queue_response_reader_release(reader: &ReadableStreamDefaultReader) {
+    // Canceling a stream can run read reactions during the source's JS cancel
+    // callback. Release the reader after that callback and its microtasks finish.
+    let task_manager = reader.global().task_manager();
+    let task_source = task_manager.networking_task_source();
+    let reader = Trusted::new(reader);
+    task_source.queue(task!(release_service_worker_response_reader: move |cx| {
+        let _ = reader.root().ReleaseLock(cx);
+    }));
 }
 
 impl js::gc::Rootable for TransmitBodyPromiseHandler {}
@@ -309,8 +372,8 @@ impl Callback for TransmitBodyPromiseHandler {
             Err(_) => {
                 // Step 5.5, the "otherwise" steps.
                 // TODO: terminate fetch.
-                let _ = self.bytes_sender.send(BodyChunkResponse::Done);
-                return self.stream.stop_reading(cx);
+                let _ = self.bytes_sender.send(BodyChunkResponse::Error);
+                return release_body_reader(cx, &self.stream, self.reader.as_deref());
             },
         };
 
@@ -318,7 +381,7 @@ impl Callback for TransmitBodyPromiseHandler {
             // Step 5.3, the "done" steps.
             // TODO: queue a fetch task on request to process request end-of-body.
             let _ = self.bytes_sender.send(BodyChunkResponse::Done);
-            return self.stream.stop_reading(cx);
+            return release_body_reader(cx, &self.stream, self.reader.as_deref());
         }
 
         let chunk = match get_read_promise_bytes(cx, &v) {
@@ -326,7 +389,7 @@ impl Callback for TransmitBodyPromiseHandler {
             Err(_) => {
                 // Step 5.5, the "otherwise" steps.
                 let _ = self.bytes_sender.send(BodyChunkResponse::Error);
-                return self.stream.stop_reading(cx);
+                return release_body_reader(cx, &self.stream, self.reader.as_deref());
             },
         };
 
@@ -349,6 +412,7 @@ struct TransmitBodyPromiseRejectionHandler {
     #[no_trace]
     bytes_sender: IpcSender<BodyChunkResponse>,
     stream: Dom<ReadableStream>,
+    reader: Option<Dom<ReadableStreamDefaultReader>>,
 }
 
 impl js::gc::Rootable for TransmitBodyPromiseRejectionHandler {}
@@ -358,8 +422,146 @@ impl Callback for TransmitBodyPromiseRejectionHandler {
     fn callback(&self, cx: &mut CurrentRealm, _v: HandleValue) {
         // Step 5.4, the "rejection" steps.
         let _ = self.bytes_sender.send(BodyChunkResponse::Error);
-        self.stream.stop_reading(cx);
+        release_body_reader(cx, &self.stream, self.reader.as_deref());
     }
+}
+
+pub(crate) fn stream_service_worker_response(
+    cx: &mut JSContext,
+    stream: &ReadableStream,
+    activity: Option<Arc<ServiceWorkerEventActivity>>,
+) -> Fallible<RequestBody> {
+    let (chunk_request_sender, chunk_request_receiver) = ipc::channel()
+        .map_err(|_| Error::Operation(None))?;
+    let reader = stream.acquire_default_reader(cx)?;
+    let reader = Trusted::new(&*reader);
+    let task_source: SendableTaskSource =
+        stream.global().task_manager().networking_task_source().into();
+    let mut body_handler = TransmitBodyConnectHandler::new(SendableBody::Stream {
+        stream: Trusted::new(stream),
+        task_source: task_source.clone(),
+        source: BodySource::Null,
+        prepared_reader: Some(reader.clone()),
+    });
+    ROUTER.add_typed_route(
+        chunk_request_receiver,
+        Box::new(move |message| match message {
+            Ok(BodyChunkRequest::Connect(sender)) => body_handler.start_reading(sender),
+            Ok(BodyChunkRequest::Chunk) => body_handler.transmit_body_chunk(),
+            Ok(BodyChunkRequest::Cancel) => {
+                let reader = reader.clone();
+                let activity = activity.clone();
+                task_source.queue(task!(cancel_service_worker_response_stream: move |cx| {
+                    let reader = reader.root();
+                    rooted!(&in(cx) let reason = UndefinedValue());
+                    reader.Cancel(cx, reason.handle()).set_promise_is_handled(cx);
+                    queue_response_reader_release(&reader);
+                    drop(activity);
+                }));
+            },
+            _ => {},
+        }),
+    );
+    Ok(RequestBody::new(chunk_request_sender, NetBodySource::Null, None))
+}
+
+struct PendingUploadPull {
+    task_source: SendableTaskSource,
+    completion: Option<(Trusted<ReadableStream>, TrustedPromise)>,
+}
+
+impl PendingUploadPull {
+    fn finish(&mut self, response: BodyChunkResponse) {
+        let Some((stream, promise)) = self.completion.take() else {
+            return;
+        };
+        self.task_source.queue(task!(receive_worker_upload_chunk: move |cx| {
+            let stream = stream.root();
+            let global = stream.global();
+            let mut realm = enter_auto_realm(cx, &*global);
+            let cx = &mut realm.current_realm();
+            let promise = promise.root(cx);
+            if stream.is_readable() {
+                match response {
+                    BodyChunkResponse::Chunk(bytes) => stream.enqueue_native(cx, bytes.to_vec()),
+                    BodyChunkResponse::Done => stream.controller_close_native(cx),
+                    BodyChunkResponse::Error => {
+                        promise.reject_error(cx, Error::Type(c"Could not read upload body".to_owned()));
+                        return;
+                    },
+                }
+            }
+            promise.resolve_native(cx, &());
+        }));
+    }
+}
+
+impl Drop for PendingUploadPull {
+    fn drop(&mut self) {
+        self.finish(BodyChunkResponse::Error);
+    }
+}
+
+pub(crate) fn pull_worker_upload(
+    cx: &mut JSContext,
+    body: &RequestBody,
+    controller: &ReadableByteStreamController,
+) -> Fallible<RootedPromise> {
+    let (reply, response) = ipc::channel().map_err(|_| Error::Network(None))?;
+    let stream = controller.controlled_stream();
+    let global = stream.global();
+    let promise = Promise::new(cx, &global);
+    let Some(source) = body.clone_stream().lock().clone() else {
+        return Err(Error::Network(None));
+    };
+    source.send(BodyChunkRequest::Pull(reply)).map_err(|_| Error::Network(None))?;
+    let mut pull = PendingUploadPull {
+        task_source: global.task_manager().networking_task_source().into(),
+        completion: Some((Trusted::new(&*stream), TrustedPromise::new(&promise))),
+    };
+    ROUTER.add_typed_one_shot_route(
+        response,
+        Box::new(move |response| pull.finish(response.unwrap_or(BodyChunkResponse::Error))),
+    );
+    Ok(promise)
+}
+
+pub(crate) fn cancel_worker_upload(body: &RequestBody) {
+    if let Some(source) = body.clone_stream().lock().take() {
+        let _ = source.send(BodyChunkRequest::Cancel);
+    }
+}
+
+fn send_request_body(body: SendableBody, source: NetBodySource, length: Option<usize>) -> RequestBody {
+    let (sender, receiver) = ipc::channel().unwrap();
+    let mut body_handler = TransmitBodyConnectHandler::new(body);
+    ROUTER.add_typed_route(
+        receiver,
+        Box::new(move |message| match message {
+            Ok(BodyChunkRequest::Connect(reply)) => body_handler.start_reading(reply),
+            Ok(BodyChunkRequest::Extract(receiver)) => body_handler.re_extract(receiver),
+            Ok(BodyChunkRequest::Chunk) => body_handler.transmit_body_chunk(),
+            Ok(BodyChunkRequest::Cancel) => body_handler.cancel(),
+            Ok(BodyChunkRequest::Pull(reply)) => {
+                let _ = reply.send(BodyChunkResponse::Error);
+            },
+            Err(_) => body_handler.cancel(),
+        }),
+    );
+    RequestBody::new(sender, source, length)
+}
+
+pub(crate) fn stream_request_body(stream: &ReadableStream, length: Option<usize>) -> RequestBody {
+    send_request_body(
+        SendableBody::Stream {
+            stream: Trusted::new(stream),
+            task_source: stream.global().task_manager().networking_task_source().into(),
+            source: BodySource::Null,
+            prepared_reader: None,
+        },
+        NetBodySource::Null,
+        length,
+    )
 }
 
 /// <https://fetch.spec.whatwg.org/#body-with-type>
@@ -397,10 +599,6 @@ impl ExtractedBody {
             source,
         } = self;
 
-        // First, setup some infra to be used to transmit body
-        //  from `components::script` to `components::net`.
-        let (chunk_request_sender, chunk_request_receiver) = ipc::channel().unwrap();
-
         // In case of the data being in-memory, send everything in one chunk, by-passing SM.
         // Empty extracted bodies are always representable as an in-memory empty payload.
         let in_memory = stream.get_in_memory_bytes(cx).or_else(|| {
@@ -416,6 +614,10 @@ impl ExtractedBody {
             BodySource::Object => NetBodySource::Object,
         };
 
+        if let (BodySource::Object, Some(bytes)) = (&source, in_memory.as_ref()) {
+            return (RequestBody::from_bytes(bytes.clone()), stream);
+        }
+
         let body = match in_memory {
             Some(data) => SendableBody::InMemory { data, done: false },
             None => {
@@ -426,27 +628,14 @@ impl ExtractedBody {
                     stream: Trusted::new(&*stream),
                     task_source,
                     source,
+                    prepared_reader: None,
                 }
             },
         };
 
-        let mut body_handler = TransmitBodyConnectHandler::new(body);
-        ROUTER.add_typed_route(
-            chunk_request_receiver,
-            Box::new(move |message| match message.unwrap() {
-                BodyChunkRequest::Connect(sender) => {
-                    body_handler.start_reading(sender);
-                },
-                BodyChunkRequest::Extract(receiver) => {
-                    body_handler.re_extract(receiver);
-                },
-                BodyChunkRequest::Chunk => body_handler.transmit_body_chunk(),
-            }),
-        );
-
         // Return `components::net` view into this request body,
         // which can be used by `net` to transmit it over the network.
-        let request_body = RequestBody::new(chunk_request_sender, net_source, total_bytes);
+        let request_body = send_request_body(body, net_source, total_bytes);
 
         // Also return the stream for this body, which can be used by script to consume it.
         (request_body, stream)

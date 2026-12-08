@@ -64,7 +64,7 @@ use metrics::MAX_TASK_NS;
 use net_traits::blob_url_store::UrlWithBlobClaim;
 use net_traits::fetch::fetch_controller::FetchController;
 use net_traits::image_cache::{ImageCacheFactory, ImageCacheResponseMessage};
-use net_traits::pub_domains::is_same_site;
+use net_traits::pub_domains::{TopLevelPartition, is_same_site};
 use net_traits::request::{Referrer, RequestId};
 use net_traits::response::ResponseInit;
 use net_traits::{
@@ -86,8 +86,8 @@ use servo_arc::Arc as ServoArc;
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::generic_channel::GenericSender;
 use servo_base::id::{
-    BrowsingContextId, HistoryStateId, PipelineId, PipelineNamespace, ScriptEventLoopId,
-    ServiceWorkerId, WebViewId, WorkerId,
+    BrowsingContextId, HistoryStateId, PipelineId, PipelineNamespace, ScriptEventLoopId, WebViewId,
+    WorkerId,
 };
 use servo_base::threadboost::{BoostAffinity, ThreadPriority};
 use servo_base::{Epoch, generic_channel};
@@ -98,9 +98,8 @@ use servo_config::{pref, prefs};
 use servo_constellation_traits::{
     HistoryTraversalSource, LoadData, LoadOrigin, NavigationHistoryBehavior, PaintMetricEvent,
     RemoteFocusOperation, ScreenshotReadinessResponse, ScriptToConstellationChan,
-    ScriptToConstellationMessage, ScrollStateUpdate, ServiceWorkerState,
-    SessionHistoryTraversalRequest, StructuredSerializedData, TargetSnapshotParams,
-    TraversalDirection, WindowSizeType,
+    ScriptToConstellationMessage, ScrollStateUpdate, SessionHistoryTraversalRequest,
+    StructuredSerializedData, TargetSnapshotParams, TraversalDirection, WindowSizeType,
 };
 use servo_url::{ImmutableOrigin, MutableOrigin, OriginSnapshot, ServoUrl};
 use smallvec::SmallVec;
@@ -1783,42 +1782,38 @@ impl ScriptThread {
         value
     }
 
-    /// <https://w3c.github.io/ServiceWorker/#update-state-algorithm>
-    fn handle_update_service_worker_state(
-        &self,
-        pipeline_id: PipelineId,
-        state: ServiceWorkerState,
-        worker_id: ServiceWorkerId,
-    ) {
-        let Some(global) = self.documents.borrow().find_global(pipeline_id) else {
-            log::warn!(
-                "Received update sw worker state for unknown pipeline: {:?}",
-                pipeline_id
-            );
-            return;
-        };
-
-        let trusted_global = Trusted::new(&*global);
-
-        // Step 4: For each settingsObject of settingsObjects queue a task on settingsObject’s responsible event loop
-        // in the DOM manipulation task source to run the following steps.
-        let task = task!(update_sw_state: move |cx| {
-            trusted_global.root().update_service_worker_state(cx, state, worker_id);
-        });
-        global
-            .task_manager()
-            .dom_manipulation_task_source()
-            .queue(task);
-    }
-
     fn handle_msg_from_constellation(&self, cx: &mut JSContext, msg: ScriptThreadMessage) {
         match msg {
-            ScriptThreadMessage::UpdateServiceWorkerState {
+            ScriptThreadMessage::UpdateServiceWorkerLifecycle {
                 pipeline_id,
-                state,
-                worker_id,
+                update,
             } => {
-                self.handle_update_service_worker_state(pipeline_id, state, worker_id);
+                if let Some(global) = self.documents.borrow().find_global(pipeline_id) {
+                    let trusted_global = Trusted::new(&*global);
+                    global.task_manager().dom_manipulation_task_source().queue(
+                        task!(update_sw_registration: move |cx| {
+                            trusted_global.root().update_service_worker_lifecycle(cx, &update);
+                        }),
+                    );
+                }
+            },
+            ScriptThreadMessage::ServiceWorkerClientMessage { pipeline_id, message } => {
+                if let Some(global) = self.documents.borrow().find_global(pipeline_id) {
+                    global.as_window().Navigator(cx).ServiceWorker(cx)
+                        .receive_worker_message(*message);
+                }
+            },
+            ScriptThreadMessage::ReplaceServiceWorkerController { pipeline_id, controller, state } => {
+                if let Some(global) = self.documents.borrow().find_global(pipeline_id) {
+                    let trusted_global = Trusted::new(&*global);
+                    global.task_manager().dom_manipulation_task_source().queue(
+                        task!(replace_service_worker_controller: move |cx| {
+                            let global = trusted_global.root();
+                            let mut realm = enter_auto_realm(cx, &*global);
+                            global.replace_service_worker_controller(&mut realm.current_realm(), &controller, state);
+                        }),
+                    );
+                }
             },
             ScriptThreadMessage::StopDelayingLoadEventsMode(pipeline_id) => {
                 self.handle_stop_delaying_load_events_mode(pipeline_id)
@@ -3714,6 +3709,34 @@ impl ScriptThread {
         let mut realm = enter_auto_realm(cx, &*window);
         let cx = &mut realm;
 
+        let controller = if matches!(final_url.scheme(), "http" | "https") &&
+            incomplete.load_data.js_eval_result.is_none()
+        {
+            metadata
+                .service_worker_controller
+                .as_ref()
+                .filter(|controller| {
+                    &controller.script_url.origin() == origin.immutable() &&
+                        final_url
+                            .as_str()
+                            .starts_with(controller.scope_url.as_str())
+                })
+                .cloned()
+        } else {
+            incomplete
+                .load_data
+                .creator_pipeline_id
+                .and_then(ScriptThread::find_document)
+                .filter(|creator| creator.origin().immutable() == origin.immutable())
+                .and_then(|creator| {
+                    creator
+                        .window()
+                        .upcast::<GlobalScope>()
+                        .service_worker_controller()
+                })
+                .map(|controller| controller.controller_info())
+        };
+
         // https://html.spec.whatwg.org/multipage/#resource-metadata-management
         // > The Document's source file's last modification date and time must be derived from
         // > relevant features of the networking protocols used, e.g.
@@ -3821,6 +3844,29 @@ impl ScriptThread {
 
         // Step 10. Set window's associated Document to document.
         window.init_document(&document);
+        let global = window.upcast::<GlobalScope>();
+        let partition = match &incomplete.load_data.top_level_partition {
+            Some(parent) => parent.for_descendant(document.origin().immutable()),
+            None => TopLevelPartition::for_top_level(document.origin().immutable()),
+        };
+        global.set_document_partition(partition.clone());
+        let controller = controller.as_ref().filter(|controller| {
+            global.is_secure_context() && controller.top_level_partition == partition
+        });
+        global.set_navigation_service_worker_controller(cx, controller);
+        let _ = global.script_to_constellation_chan().send(
+            ScriptToConstellationMessage::SetServiceWorkerController(
+                controller.cloned(),
+                global.is_secure_context().then(|| {
+                    servo_constellation_traits::ServiceWorkerClientEnvironment {
+                        origin: document.origin().immutable().clone(),
+                        top_level_partition: global.top_level_partition(),
+                        creation_url: document.url(),
+                        created_at: CrossProcessInstant::now(),
+                    }
+                }),
+            ),
+        );
 
         let iframe = incomplete.parent_info.and_then(|parent_id| {
             self.documents

@@ -115,6 +115,7 @@ pub struct FetchContext {
 #[derive(Default)]
 pub struct CancellationListener {
     cancelled: AtomicBool,
+    cancellation: tokio::sync::Notify,
 }
 
 impl CancellationListener {
@@ -123,7 +124,15 @@ impl CancellationListener {
     }
 
     pub(crate) fn cancel(&self) {
-        self.cancelled.store(true, Ordering::Relaxed)
+        self.cancelled.store(true, Ordering::Relaxed);
+        self.cancellation.notify_waiters();
+    }
+
+    pub(crate) async fn wait_for_cancellation(&self) {
+        let notification = self.cancellation.notified();
+        if !self.cancelled() {
+            notification.await;
+        }
     }
 }
 
@@ -704,9 +713,9 @@ pub async fn main_fetch(
         // Tests for steps 17 and 18, before step 15 for borrowing concerns.
         let response_is_network_error = response.is_network_error();
         let should_replace_with_nosniff_error = !response_is_network_error &&
-            should_be_blocked_due_to_nosniff(request.destination, &response.headers);
+            should_be_blocked_due_to_nosniff(request.destination, &response.actual_response().headers);
         let should_replace_with_mime_type_error = !response_is_network_error &&
-            should_be_blocked_due_to_mime_type(request.destination, &response.headers);
+            should_be_blocked_due_to_mime_type(request.destination, &response.actual_response().headers);
         let should_replace_with_mixed_content = !response_is_network_error &&
             should_response_be_blocked_as_mixed_content(request, &response, &context.protocols);
         let should_replace_with_csp_error = csp_request.is_some_and(|csp_request| {
@@ -834,7 +843,8 @@ pub async fn main_fetch(
 
         // Step 19.2.
         let integrity_metadata = &request.integrity_metadata;
-        if response.termination_reason.is_none() &&
+        if !response.is_network_error() &&
+            response.termination_reason.is_none() &&
             !is_response_integrity_valid(integrity_metadata, &response)
         {
             Response::network_error(NetworkError::SubresourceIntegrity)
@@ -855,6 +865,11 @@ pub async fn main_fetch(
         }
         // overloaded similarly to process_response
         target.process_response_eof(request, &response);
+        context
+            .state
+            .http_cache
+            .update_awaiting_consumers(request, &response)
+            .await;
         return response;
     }
 
@@ -943,7 +958,8 @@ async fn wait_for_response(
             }
         }
     } else {
-        match *response.actual_response().body.lock() {
+        let body = response.actual_response().body.lock();
+        match *body {
             ResponseBody::Done(ref vec) if !vec.is_empty() => {
                 // in case there was no channel to wait for, the body was
                 // obtained synchronously via scheme_fetch for data/file/about/etc
@@ -957,6 +973,11 @@ async fn wait_for_response(
                 }
             },
             ResponseBody::Done(_) | ResponseBody::Empty => {},
+            ResponseBody::Failed(ref error) => {
+                let error = error.clone();
+                drop(body);
+                response.set_network_error(error);
+            },
             _ => unreachable!(),
         }
     }

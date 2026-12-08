@@ -3,12 +3,16 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::collections::VecDeque;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use malloc_size_of::MallocSizeOf;
 use malloc_size_of_derive::MallocSizeOf;
 use storage_traits::indexeddb::{
-    AsyncOperation, CreateObjectResult, IndexedDBIndex, IndexedDBTxnMode, KeyPath,
+    AsyncOperation, IndexedDBIndex, IndexedDBTxnMode, KeyPath,
 };
+#[cfg(test)]
+use storage_traits::indexeddb::CreateObjectResult;
 
 pub use self::sqlite::SqliteEngine;
 
@@ -22,6 +26,9 @@ pub struct KvsOperation {
 
 #[derive(MallocSizeOf)]
 pub struct KvsTransaction {
+    pub serial: u64,
+    #[ignore_malloc_size_of = "Shared cancellation flag"]
+    pub cancelled: Arc<AtomicBool>,
     // Mode could be used by a more optimal implementation of transactions
     // that has different allocated threadpools for reading and writing
     pub mode: IndexedDBTxnMode,
@@ -31,6 +38,11 @@ pub struct KvsTransaction {
 pub trait KvsEngine: MallocSizeOf {
     type Error: std::error::Error;
 
+    fn begin_write(&self, transaction: u64, new_version: Option<u64>) -> Result<(), Self::Error>;
+    fn commit_write(&self, transaction: u64) -> Result<(), Self::Error>;
+    fn rollback_write(&self, transaction: u64) -> Result<(), Self::Error>;
+
+    #[cfg(test)]
     fn create_store(
         &self,
         store_name: &str,
@@ -38,6 +50,7 @@ pub trait KvsEngine: MallocSizeOf {
         auto_increment: bool,
     ) -> Result<CreateObjectResult, Self::Error>;
 
+    #[cfg(test)]
     fn delete_store(&self, store_name: &str) -> Result<(), Self::Error>;
 
     #[expect(dead_code)]
@@ -50,24 +63,9 @@ pub trait KvsEngine: MallocSizeOf {
     );
 
     fn key_generator_current_number(&self, store_name: &str) -> Option<i64>;
-    fn set_key_generator_current_number(
-        &self,
-        store_name: &str,
-        current_number: i64,
-    ) -> Result<(), Self::Error>;
     fn key_path(&self, store_name: &str) -> Option<KeyPath>;
     fn object_store_names(&self) -> Result<Vec<String>, Self::Error>;
     fn indexes(&self, store_name: &str) -> Result<Vec<IndexedDBIndex>, Self::Error>;
-
-    fn create_index(
-        &self,
-        store_name: &str,
-        index_name: String,
-        key_path: KeyPath,
-        unique: bool,
-        multi_entry: bool,
-    ) -> Result<CreateObjectResult, Self::Error>;
-    fn delete_index(&self, store_name: &str, index_name: String) -> Result<(), Self::Error>;
 
     fn version(&self) -> Result<u64, Self::Error>;
     fn set_version(&self, version: u64) -> Result<(), Self::Error>;

@@ -9,14 +9,14 @@ interface RTCPeerConnection : EventTarget {
     [Throws] constructor(optional RTCConfiguration configuration = {});
     Promise<RTCSessionDescriptionInit> createOffer(optional RTCOfferOptions options = {});
     Promise<RTCSessionDescriptionInit> createAnswer(optional RTCAnswerOptions options = {});
-    Promise<undefined>                      setLocalDescription(RTCSessionDescriptionInit description);
+    Promise<undefined> setLocalDescription(optional RTCLocalSessionDescriptionInit description = {});
     readonly attribute RTCSessionDescription? localDescription;
-    // readonly attribute RTCSessionDescription? currentLocalDescription;
-    // readonly attribute RTCSessionDescription? pendingLocalDescription;
+    readonly attribute RTCSessionDescription? currentLocalDescription;
+    readonly attribute RTCSessionDescription? pendingLocalDescription;
     Promise<undefined>                      setRemoteDescription(RTCSessionDescriptionInit description);
     readonly attribute RTCSessionDescription? remoteDescription;
-    // readonly attribute RTCSessionDescription? currentRemoteDescription;
-    // readonly attribute RTCSessionDescription? pendingRemoteDescription;
+    readonly attribute RTCSessionDescription? currentRemoteDescription;
+    readonly attribute RTCSessionDescription? pendingRemoteDescription;
     Promise<undefined>                      addIceCandidate(optional RTCIceCandidateInit candidate = {});
     readonly attribute RTCSignalingState      signalingState;
     readonly attribute RTCIceGatheringState   iceGatheringState;
@@ -132,13 +132,17 @@ dictionary RTCRtpTransceiverInit {
 };
 
 partial interface RTCPeerConnection {
-    // sequence<RTCRtpSender>      getSenders();
-    // sequence<RTCRtpReceiver>    getReceivers();
-    // sequence<RTCRtpTransceiver> getTransceivers();
-    // RTCRtpSender                addTrack(MediaStreamTrack track,
-    //                                      MediaStream... streams);
-    // void                        removeTrack(RTCRtpSender sender);
     [Pref="dom_webrtc_transceiver_enabled"]
+    sequence<RTCRtpSender>      getSenders();
+    [Pref="dom_webrtc_transceiver_enabled"]
+    sequence<RTCRtpReceiver>     getReceivers();
+    [Pref="dom_webrtc_transceiver_enabled"]
+    sequence<RTCRtpTransceiver> getTransceivers();
+    [Throws, Pref="dom_webrtc_transceiver_enabled"]
+    RTCRtpSender                addTrack(MediaStreamTrack track, MediaStream... streams);
+    [Throws, Pref="dom_webrtc_transceiver_enabled"]
+    undefined                   removeTrack(RTCRtpSender sender);
+    [Throws, Pref="dom_webrtc_transceiver_enabled"]
     RTCRtpTransceiver           addTransceiver((MediaStreamTrack or DOMString) trackOrKind,
                                                optional RTCRtpTransceiverInit init = {});
     attribute EventHandler ontrack;
@@ -147,7 +151,7 @@ partial interface RTCPeerConnection {
 // https://www.w3.org/TR/webrtc/#rtcpeerconnection-interface-extensions-0
 partial interface RTCPeerConnection {
   // readonly attribute RTCSctpTransport? sctp;
-  RTCDataChannel createDataChannel(USVString label,
-                                   optional RTCDataChannelInit dataChannelDict = {});
+  [Throws] RTCDataChannel createDataChannel(USVString label,
+                                            optional RTCDataChannelInit dataChannelDict = {});
   attribute EventHandler ondatachannel;
 };

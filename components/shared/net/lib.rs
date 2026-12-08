@@ -35,8 +35,8 @@ use servo_base::generic_channel::{
     self, CallbackSetter, GenericCallback, GenericOneshotSender, GenericSend, GenericSender,
     SendResult,
 };
-use servo_base::id::{CookieStoreId, HistoryStateId, PipelineId};
-use servo_url::{ImmutableOrigin, ServoUrl};
+use servo_base::id::{CookieStoreId, HistoryStateId, PipelineId, ServiceWorkerId};
+use servo_url::ServoUrl;
 use uuid::Uuid;
 
 /// Identifies a pending asynchronous cookie operation initiated by the embedder.
@@ -47,8 +47,9 @@ use crate::fetch::headers::determine_nosniff;
 use crate::filemanager_thread::FileManagerThreadMsg;
 use crate::http_status::HttpStatus;
 use crate::mime_classifier::{ApacheBugFlag, MimeClassifier};
+use crate::pub_domains::{StoragePartition, TopLevelPartition};
 use crate::request::{Request, RequestBuilder};
-use crate::response::{Response, ResponseInit};
+use crate::response::{CacheState, Response, ResponseInit};
 
 pub mod blob_url_store;
 pub mod fetch;
@@ -115,10 +116,56 @@ impl CustomResponse {
     }
 }
 
+/// Identifies the active service worker selected for a document navigation.
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
-pub struct CustomResponseMediator {
-    pub response_chan: GenericCallback<Option<CustomResponse>>,
-    pub load_url: ServoUrl,
+pub struct ServiceWorkerController {
+    pub worker_id: ServiceWorkerId,
+    pub script_url: ServoUrl,
+    pub scope_url: ServoUrl,
+    pub top_level_partition: TopLevelPartition,
+}
+
+impl ServiceWorkerController {
+    pub fn partition(&self) -> StoragePartition {
+        StoragePartition {
+            origin: self.scope_url.origin(),
+            top_level_partition: self.top_level_partition.clone(),
+        }
+    }
+}
+
+/// Gives the origin's Service Worker manager a chance to handle a fetch.
+#[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
+pub struct ServiceWorkerFetchRequest {
+    pub response_chan: GenericCallback<ServiceWorkerFetchResult>,
+    pub request: Request,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct ServiceWorkerNavigationLookup {
+    pub partition: StoragePartition,
+    pub pipeline_id: PipelineId,
+    pub reply: GenericCallback<Option<GenericSender<ServiceWorkerFetchRequest>>>,
+}
+
+#[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
+pub struct ServiceWorkerFetchResult {
+    pub controller: Option<ServiceWorkerController>,
+    pub response: Result<Option<ServiceWorkerResponse>, NetworkError>,
+}
+
+#[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
+pub struct ServiceWorkerResponse {
+    pub status: HttpStatus,
+    #[serde(
+        deserialize_with = "::hyper_serde::deserialize",
+        serialize_with = "::hyper_serde::serialize"
+    )]
+    pub headers: HeaderMap,
+    pub response_type: response::ResponseType,
+    pub range_requested: bool,
+    pub url_list: Vec<ServoUrl>,
+    pub body: Option<request::RequestBody>,
 }
 
 /// [Policies](https://w3c.github.io/webappsec-referrer-policy/#referrer-policy-states)
@@ -315,6 +362,7 @@ pub trait FetchTaskTarget {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct ExposedMetadata {
     pub final_url: ServoUrl,
+    pub url_list: Vec<ServoUrl>,
     pub headers: Serde<HeaderMap>,
     pub status: HttpStatus,
     pub redirected: bool,
@@ -324,6 +372,7 @@ impl From<Metadata> for ExposedMetadata {
     fn from(value: Metadata) -> Self {
         ExposedMetadata {
             final_url: value.final_url,
+            url_list: value.url_list,
             headers: value.headers.unwrap_or_else(|| Serde(HeaderMap::new())),
             status: value.status,
             redirected: value.redirected,
@@ -857,8 +906,11 @@ pub enum CoreResourceMsg {
     GetCacheEntries(GenericSender<Vec<CacheEntryDescriptor>>),
     /// Clear the network cache.
     ClearCache(Option<GenericSender<()>>),
-    /// Send the service worker network mediator for an origin to CoreResourceThread
-    NetworkMediator(GenericSender<CustomResponseMediator>, ImmutableOrigin),
+    /// Register the service worker manager that selects controllers for a storage partition.
+    ServiceWorkerFetches(
+        GenericSender<ServiceWorkerFetchRequest>,
+        StoragePartition,
+    ),
     /// Message forwarded to file manager's handler
     ToFileManager(FileManagerThreadMsg),
     TotalSizeOfInFlightKeepAliveRecords(PipelineId, GenericSender<u64>),
@@ -1133,6 +1185,16 @@ pub struct ResourceCorsData {
 pub struct Metadata {
     /// Final URL after redirects.
     pub final_url: ServoUrl,
+    /// The URLs in this response's redirect chain.
+    pub url_list: Vec<ServoUrl>,
+    /// Whether the request that produced this response asked for a byte range.
+    pub range_requested: bool,
+
+    /// Whether the response was served from or validated against the HTTP cache.
+    pub cache_state: CacheState,
+
+    /// Controller selected for the document created by this response.
+    pub service_worker_controller: Option<ServiceWorkerController>,
 
     /// Location URL from the response headers.
     pub location_url: Option<Result<ServoUrl, String>>,
@@ -1167,6 +1229,10 @@ impl Metadata {
     pub fn default(url: ServoUrl) -> Self {
         Metadata {
             final_url: url,
+            url_list: Vec::new(),
+            range_requested: false,
+            cache_state: CacheState::None,
+            service_worker_controller: None,
             location_url: None,
             content_type: None,
             charset: None,

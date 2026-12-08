@@ -1813,6 +1813,18 @@ impl HTMLMediaElement {
                             self.fetch_request(cx, None, None);
                         },
                         SrcObject::MediaStream(stream) => {
+                            // A live stream can wait for its first frame indefinitely.
+                            let this = Trusted::new(self);
+                            let generation_id = self.generation_id.get();
+                            self.owner_global()
+                                .task_manager()
+                                .media_element_task_source()
+                                .queue(task!(release_live_media_load_blocker: move |cx| {
+                                    let this = this.root();
+                                    if generation_id == this.generation_id.get() {
+                                        this.delay_load_event(cx, false);
+                                    }
+                                }));
                             let tracks = &*stream.get_tracks();
                             for (pos, track) in tracks.iter().enumerate() {
                                 if self

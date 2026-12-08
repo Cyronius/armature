@@ -96,6 +96,21 @@ Each points column uses the Armature results for the test IDs covered by that co
 The targeted Windows clipboard run on 24 November passed all 61 tests and 247 subtests.
 [Clipboard measurement notes](docs/armature/measurement-notes.md#targeted-html-and-clipboard-runs)
 
+The targeted Service Worker fetch-event test passed 33 of 43 subtests after
+adding upload interception and preserving the Fetch keepalive flag. Focused
+window Clients tests passed for lookup, controlled-window ordering, and
+targeted MessagePort delivery. Replacement workers were verified to wait for
+the last client or switch controllers through `skipWaiting()` while preserving
+in-flight responses.
+[Service Worker measurement notes](docs/armature/measurement-notes.md)
+
+| Focused conformance run | Tests | Firefox 161.0 | Armature | vs. Firefox (points) |
+| --- | --: | --: | --: | --: |
+| [Service Worker registration and navigation](docs/armature/measurement-notes.md#7-december-2026-service-worker-registration-storage) | 23 | 88.85% | 90.56% | +1.71 |
+| [WebRTC transceivers, senders, and data channels](docs/armature/measurement-notes.md#7-december-2026-webrtc-rtp-senders) | 10 | 98.33% | 55.31% | -43.02 |
+| [WebRTC receivers and track events](docs/armature/measurement-notes.md#7-december-2026-webrtc-receivers-and-track-events) | 10 | 96.67% | 59.39% | -37.27 |
+| [Canvas video capture and WebRTC](docs/armature/measurement-notes.md#7-december-2026-canvas-video-capture-and-webrtc) | 9 | 100.00% | 94.79% | -5.21 |
+
 In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
 89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)
 

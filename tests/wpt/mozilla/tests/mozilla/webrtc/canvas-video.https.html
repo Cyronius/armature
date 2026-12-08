@@ -1,0 +1,157 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>Canvas video frames over WebRTC</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/webrtc/RTCPeerConnection-helper.js"></script>
+<script>
+const wait = (t, milliseconds) => new Promise(resolve => t.step_timeout(resolve, milliseconds));
+
+promise_test(async t => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const context = canvas.getContext('2d');
+  const draw = color => {
+    context.fillStyle = color;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  };
+  assert_throws_dom('NotSupportedError', () => canvas.captureStream(-1));
+  draw('red');
+  const stream = canvas.captureStream(0);
+  const [track] = stream.getVideoTracks();
+  t.add_cleanup(() => track.stop());
+  assert_true(track instanceof CanvasCaptureMediaStreamTrack);
+  assert_equals(track.canvas, canvas);
+  assert_equals(track.getSettings().width, 64);
+  assert_equals(track.getSettings().height, 64);
+  const clone = track.clone();
+  t.add_cleanup(() => clone.stop());
+  assert_true(clone instanceof CanvasCaptureMediaStreamTrack);
+  assert_equals(clone.canvas, canvas);
+  assert_not_equals(clone.id, track.id);
+
+  const caller = new RTCPeerConnection();
+  const callee = new RTCPeerConnection();
+  t.add_cleanup(() => caller.close());
+  t.add_cleanup(() => callee.close());
+  const sender = caller.addTrack(track, stream);
+  const incoming = waitUntilEvent(callee, 'track');
+  exchangeIceCandidates(caller, callee);
+  await exchangeOfferAnswer(caller, callee);
+  const {track: remote} = await incoming;
+  assert_equals(remote.kind, 'video');
+  const video = document.createElement('video');
+  video.autoplay = true;
+  video.muted = true;
+  video.srcObject = new MediaStream([remote]);
+  document.body.append(video);
+  t.add_cleanup(() => {
+    video.pause();
+    video.srcObject = null;
+    video.remove();
+  });
+
+  const probe = document.createElement('canvas');
+  probe.width = probe.height = 1;
+  const sampler = probe.getContext('2d', {willReadFrequently: true});
+  function containsColor(channel) {
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth) return false;
+    sampler.drawImage(video, 0, 0, 1, 1);
+    const rgba = sampler.getImageData(0, 0, 1, 1).data;
+    return rgba[channel] > 160 && rgba[(channel + 1) % 3] < 85 && rgba[(channel + 2) % 3] < 85;
+  }
+
+  // Wait for transport and playback while continuing to submit red frames.
+  await t.step_wait(() => {
+    if (containsColor(0)) return true;
+    draw('red');
+    track.requestFrame();
+    return false;
+  }, 'The receiving peer displays the red canvas', 12000, 100);
+  assert_equals(video.videoWidth, 64);
+  assert_equals(video.videoHeight, 64);
+
+  draw('#00ff00');
+  await wait(t, 350);
+  assert_true(containsColor(0), 'Manual capture pauses until requestFrame()');
+  track.requestFrame();
+  await t.step_wait(() => containsColor(1), 'Manual capture delivers the green frame', 8000, 50);
+
+  track.stop();
+  assert_equals(track.readyState, 'ended');
+  assert_equals(clone.readyState, 'live');
+  draw('blue');
+  track.requestFrame();
+  await wait(t, 350);
+  assert_true(containsColor(1), 'Stopping this track ends its capture');
+
+  const replacement = document.createElement('canvas');
+  replacement.width = replacement.height = 64;
+  const replacementContext = replacement.getContext('2d');
+  replacementContext.fillStyle = 'blue';
+  const [replacementTrack] = replacement.captureStream().getVideoTracks();
+  t.add_cleanup(() => replacementTrack.stop());
+  await sender.replaceTrack(replacementTrack);
+  await t.step_wait(() => {
+    if (containsColor(2)) return true;
+    replacementContext.fillRect(0, 0, replacement.width, replacement.height);
+    return false;
+  }, 'The existing receiver displays pixels from the replacement canvas', 8000, 50);
+  assert_equals(callee.getReceivers()[0].track, remote);
+}, 'A peer displays requested canvas frames and switches to a replacement when the original stops');
+
+promise_test(async t => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 48;
+  canvas.height = 32;
+  const context = canvas.getContext('2d');
+  context.fillStyle = 'blue';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const stream = canvas.captureStream(0);
+  t.add_cleanup(() => stream.getVideoTracks()[0].stop());
+  await wait(t, 350);
+
+  const video = document.createElement('video');
+  video.autoplay = true;
+  video.muted = true;
+  video.srcObject = stream;
+  document.body.append(video);
+  t.add_cleanup(() => {
+    video.pause();
+    video.srcObject = null;
+    video.remove();
+  });
+  await t.step_wait(() => video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA,
+    'The video element displays the frame drawn before playback', 8000, 50);
+  assert_equals(video.videoWidth, 48);
+  assert_equals(video.videoHeight, 32);
+  const probe = document.createElement('canvas').getContext('2d');
+  probe.drawImage(video, 0, 0, 1, 1);
+  const pixel = probe.getImageData(0, 0, 1, 1).data;
+  assert_greater_than(pixel[2], 160);
+  assert_less_than(pixel[0], 85);
+  assert_less_than(pixel[1], 85);
+}, 'A late consumer plays the initial static canvas frame without another draw');
+
+promise_test(async t => {
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  const [track] = canvas.captureStream().getVideoTracks();
+  t.add_cleanup(() => track.stop());
+  const image = new Image();
+  image.src = get_host_info().HTTPS_REMOTE_ORIGIN + '/images/green.png';
+  await image.decode();
+  const muted = waitUntilEvent(track, 'mute');
+  context.drawImage(image, 0, 0);
+  assert_throws_dom('SecurityError', () => canvas.captureStream());
+  await muted;
+  assert_true(track.muted);
+  const unmuted = waitUntilEvent(track, 'unmute');
+  canvas.width = canvas.width;
+  context.fillRect(0, 0, 10, 10);
+  await unmuted;
+  assert_false(track.muted);
+}, 'Tainted pixels are excluded from ongoing capture and clearing the canvas resumes it');
+</script>

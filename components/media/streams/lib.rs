@@ -7,6 +7,7 @@ pub mod device_monitor;
 pub mod registry;
 
 use std::any::Any;
+use std::sync::Arc;
 
 use malloc_size_of_derive::MallocSizeOf;
 pub use registry::*;
@@ -22,6 +23,11 @@ pub trait MediaStream: Any + Send {
 /// yet-to-be-connected source side of a MediaStream
 pub trait MediaSocket: Any + Send {
     fn as_any(&self) -> &dyn Any;
+}
+
+/// An application-provided live video source with tightly packed RGBA frames.
+pub trait VideoFrameSource: Send {
+    fn push_frame(&self, width: u32, height: u32, rgba: Arc<[u8]>) -> bool;
 }
 
 /// This isn't part of the webrtc spec; it's a leaky abstaction while media streams

@@ -541,6 +541,12 @@ pub(crate) struct Window {
 }
 
 impl Window {
+    pub(crate) fn enable_service_worker_messages(&self) {
+        if let Some(navigator) = self.navigator.get() {
+            navigator.enable_service_worker_messages();
+        }
+    }
+
     pub(crate) fn cached_clipboard(&self) -> Option<DomRoot<crate::dom::clipboard::Clipboard>> {
         self.navigator.get()?.cached_clipboard()
     }

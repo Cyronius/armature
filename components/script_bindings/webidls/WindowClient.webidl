@@ -6,8 +6,8 @@
 
 [Pref="dom_serviceworker_enabled", Exposed=ServiceWorker]
 interface WindowClient : Client {
-  // readonly attribute VisibilityState visibilityState;
-  // readonly attribute boolean focused;
+  readonly attribute DocumentVisibilityState visibilityState;
+  readonly attribute boolean focused;
   // [SameObject] readonly attribute FrozenArray<USVString> any ancestorOrigins;
   [NewObject] Promise<WindowClient> focus();
   [NewObject] Promise<WindowClient?> navigate(USVString url);

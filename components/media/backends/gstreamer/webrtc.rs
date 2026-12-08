@@ -15,14 +15,14 @@ use gstreamer_sdp;
 use gstreamer_webrtc;
 use log::warn;
 use servo_media_streams::MediaStreamType;
-use servo_media_streams::registry::{MediaStreamId, get_stream};
+use servo_media_streams::registry::{MediaStreamId, RegisteredStream, get_stream};
 use servo_media_webrtc::datachannel::DataChannelId;
 use servo_media_webrtc::thread::InternalEvent;
 use servo_media_webrtc::{WebRtcController as WebRtcThread, *};
 
 use super::BACKEND_BASE_TIME;
 use crate::datachannel::GStreamerWebRtcDataChannel;
-use crate::media_stream::GStreamerMediaStream;
+use crate::media_stream::{GStreamerMediaStream, GstreamerMediaSocket, RtpBranch, RtpOutput};
 
 // TODO:
 // - figure out purpose of glib loop
@@ -33,8 +33,6 @@ pub struct MLineInfo {
     caps: gstreamer::Caps,
     /// Whether or not this sink pad has already been connected
     is_used: bool,
-    /// The payload value of the given m-line
-    payload: i32,
 }
 
 enum DataChannelEventTarget {
@@ -87,6 +85,93 @@ pub struct GStreamerWebRtcController {
     _main_loop: glib::MainLoop,
     data_channels: Arc<Mutex<HashMap<DataChannelId, DataChannelEventTarget>>>,
     next_data_channel_id: Arc<AtomicUsize>,
+    transceivers: Vec<NativeTransceiver>,
+    discovered_transceivers: Arc<Mutex<Vec<NativeRtpTransceiver>>>,
+    receivers: NativeReceivers,
+}
+
+type NativeRtpTransceiver = gstreamer_webrtc::WebRTCRTPTransceiver;
+type NativeReceivers =
+    Arc<Mutex<HashMap<NativeRtpTransceiver, (Arc<RegisteredStream>, GstreamerMediaSocket)>>>;
+
+struct NativeTransceiver {
+    object: NativeRtpTransceiver,
+    kind: MediaStreamType,
+    caps: gstreamer::Caps,
+    payload: i32,
+    sink: Option<gstreamer::Pad>,
+    branch: Option<RtpBranch>,
+    output: Option<RtpOutput>,
+}
+
+fn native_direction(
+    direction: TransceiverDirection,
+) -> gstreamer_webrtc::WebRTCRTPTransceiverDirection {
+    use gstreamer_webrtc::WebRTCRTPTransceiverDirection as Native;
+    match direction {
+        TransceiverDirection::SendRecv => Native::Sendrecv,
+        TransceiverDirection::SendOnly => Native::Sendonly,
+        TransceiverDirection::RecvOnly => Native::Recvonly,
+        TransceiverDirection::Inactive => Native::Inactive,
+    }
+}
+
+fn transceiver_direction(
+    direction: gstreamer_webrtc::WebRTCRTPTransceiverDirection,
+) -> Option<TransceiverDirection> {
+    use gstreamer_webrtc::WebRTCRTPTransceiverDirection as Native;
+    match direction {
+        Native::Sendrecv => Some(TransceiverDirection::SendRecv),
+        Native::Sendonly => Some(TransceiverDirection::SendOnly),
+        Native::Recvonly => Some(TransceiverDirection::RecvOnly),
+        Native::Inactive => Some(TransceiverDirection::Inactive),
+        _ => None,
+    }
+}
+
+fn rtp_caps(kind: MediaStreamType, payload: i32) -> gstreamer::Caps {
+    let caps = gstreamer::Caps::builder("application/x-rtp").field("payload", payload);
+    match kind {
+        MediaStreamType::Audio => caps
+            .field("media", "audio")
+            .field("encoding-name", "OPUS")
+            .field("clock-rate", 48000i32)
+            .field("encoding-params", "2")
+            .build(),
+        MediaStreamType::Video => caps
+            .field("media", "video")
+            .field("encoding-name", "VP8")
+            .field("clock-rate", 90000i32)
+            .build(),
+    }
+}
+
+fn transceiver_mid(object: &NativeRtpTransceiver) -> Option<String> {
+    object
+        .find_property("mid")
+        .and_then(|_| object.property("mid"))
+}
+
+fn remote_media<'a>(
+    description: Option<&'a gstreamer_sdp::SDPMessageRef>,
+    mid: &str,
+) -> Option<&'a gstreamer_sdp::SDPMediaRef> {
+    description?
+        .medias()
+        .find(|media| media.attribute_val("mid") == Some(mid))
+}
+
+fn receiver_stream(
+    receivers: &NativeReceivers,
+    transceiver: &NativeRtpTransceiver,
+    kind: MediaStreamType,
+) -> (Arc<RegisteredStream>, gstreamer::Element) {
+    let mut receivers = receivers.lock().unwrap();
+    let (track, socket) = receivers.entry(transceiver.clone()).or_insert_with(|| {
+        let (track, socket) = GStreamerMediaStream::create_proxy(kind);
+        (Arc::new(RegisteredStream::new(track)), socket)
+    });
+    (track.clone(), socket.proxy_sink().clone())
 }
 
 impl WebRtcControllerBackend for GStreamerWebRtcController {
@@ -98,50 +183,38 @@ impl WebRtcControllerBackend for GStreamerWebRtcController {
         Ok(())
     }
 
-    fn set_remote_description(
-        &mut self,
-        desc: SessionDescription,
-        cb: Box<dyn FnOnce() + Send + 'static>,
-    ) -> WebRtcResult {
-        self.set_description(desc, DescriptionType::Remote, cb)
+    fn set_remote_description(&mut self, desc: SessionDescription, cb: WebRtcCallback<()>) {
+        self.set_description(desc, DescriptionType::Remote, cb);
     }
 
-    fn set_local_description(
-        &mut self,
-        desc: SessionDescription,
-        cb: Box<dyn FnOnce() + Send + 'static>,
-    ) -> WebRtcResult {
-        self.set_description(desc, DescriptionType::Local, cb)
+    fn set_local_description(&mut self, desc: SessionDescription, cb: WebRtcCallback<()>) {
+        self.set_description(desc, DescriptionType::Local, cb);
     }
 
-    fn create_offer(
-        &mut self,
-        cb: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
-    ) -> WebRtcResult {
-        self.flush_pending_streams(true)?;
-        self.pipeline.set_state(gstreamer::State::Playing)?;
-        let promise = gstreamer::Promise::with_change_func(move |res| {
-            res.map(|s| on_offer_or_answer_created(SdpType::Offer, s.unwrap(), cb))
-                .unwrap();
+    fn create_offer(&mut self, cb: WebRtcCallback<SessionDescription>) {
+        if let Err(error) = self.flush_pending_streams(true) {
+            cb.complete(Err(error));
+            return;
+        }
+        if let Err(error) = self.pipeline.set_state(gstreamer::State::Playing) {
+            cb.complete(Err(error.into()));
+            return;
+        }
+        let promise = gstreamer::Promise::with_change_func(move |reply| {
+            cb.complete(read_created_description(SdpType::Offer, reply));
         });
 
         self.webrtc
             .emit_by_name::<()>("create-offer", &[&None::<gstreamer::Structure>, &promise]);
-        Ok(())
     }
 
-    fn create_answer(
-        &mut self,
-        cb: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
-    ) -> WebRtcResult {
-        let promise = gstreamer::Promise::with_change_func(move |res| {
-            res.map(|s| on_offer_or_answer_created(SdpType::Answer, s.unwrap(), cb))
-                .unwrap();
+    fn create_answer(&mut self, cb: WebRtcCallback<SessionDescription>) {
+        let promise = gstreamer::Promise::with_change_func(move |reply| {
+            cb.complete(read_created_description(SdpType::Answer, reply));
         });
 
         self.webrtc
             .emit_by_name::<()>("create-answer", &[&None::<gstreamer::Structure>, &promise]);
-        Ok(())
     }
 
     fn add_stream(&mut self, stream_id: &MediaStreamId) -> WebRtcResult {
@@ -156,6 +229,140 @@ impl WebRtcControllerBackend for GStreamerWebRtcController {
         if self.delayed_negotiation && (self.streams.len() > 1 || self.pending_streams.len() > 1) {
             self.delayed_negotiation = false;
             self.signaller.on_negotiation_needed(&self.thread);
+        }
+        Ok(())
+    }
+
+    fn add_transceiver(&mut self, init: TransceiverInit) -> Result<TransceiverState, WebRtcError> {
+        let payload = match init.kind {
+            MediaStreamType::Audio => 111,
+            MediaStreamType::Video => 96,
+        };
+        let caps = rtp_caps(init.kind, payload);
+        let direction = native_direction(init.direction);
+        let object = self
+            .webrtc
+            .emit_by_name::<Option<gstreamer_webrtc::WebRTCRTPTransceiver>>(
+                "add-transceiver",
+                &[&direction, &caps],
+            )
+            .ok_or("GStreamer could not create an RTP transceiver")?;
+        let id = self.transceivers.len();
+        self.transceivers.push(NativeTransceiver {
+            object,
+            kind: init.kind,
+            caps,
+            payload,
+            sink: None,
+            branch: None,
+            output: None,
+        });
+        if let Some(track) = init.track {
+            if let Err(error) = self.attach_rtp_branch(id, &track, init.stream_id.as_deref()) {
+                let transceiver = self.transceivers.pop().unwrap();
+                self.discovered_transceivers
+                    .lock()
+                    .unwrap()
+                    .retain(|object| *object != transceiver.object);
+                transceiver
+                    .object
+                    .set_direction(native_direction(TransceiverDirection::Inactive));
+                return Err(error);
+            }
+        }
+        if std::mem::take(&mut self.delayed_negotiation) {
+            self.signaller.on_negotiation_needed(&self.thread);
+        }
+        Ok(self.snapshot_transceiver(id, None))
+    }
+
+    fn transceiver_states(&mut self) -> Result<Vec<TransceiverState>, WebRtcError> {
+        let remote = self
+            .webrtc
+            .property::<Option<gstreamer_webrtc::WebRTCSessionDescription>>("remote-description");
+        let remote = remote.as_ref().map(|description| description.sdp());
+        let native = self.discovered_transceivers.lock().unwrap().clone();
+        for object in native {
+            if self
+                .transceivers
+                .iter()
+                .any(|transceiver| transceiver.object == object)
+            {
+                continue;
+            }
+            let Some(mid) = transceiver_mid(&object) else {
+                continue;
+            };
+            let Some(media) = remote_media(remote.as_deref(), &mid) else {
+                continue;
+            };
+            let kind = match media.media() {
+                Some("audio") => MediaStreamType::Audio,
+                Some("video") => MediaStreamType::Video,
+                _ => continue,
+            };
+            let encoding = match kind {
+                MediaStreamType::Audio => "OPUS",
+                MediaStreamType::Video => "VP8",
+            };
+            let payload = media
+                .formats()
+                .filter_map(|format| format.parse::<i32>().ok())
+                .find(|payload| {
+                    media
+                        .caps_from_media(*payload)
+                        .and_then(|caps| {
+                            caps.structure(0)
+                                .and_then(|structure| structure.get::<String>("encoding-name").ok())
+                        })
+                        .is_some_and(|name| name.eq_ignore_ascii_case(encoding))
+                });
+            let caps = payload.map_or_else(
+                || gstreamer::Caps::new_empty(),
+                |payload| rtp_caps(kind, payload),
+            );
+            self.transceivers.push(NativeTransceiver {
+                object,
+                kind,
+                caps,
+                payload: payload.unwrap_or_default(),
+                sink: None,
+                branch: None,
+                output: None,
+            });
+        }
+        Ok((0..self.transceivers.len())
+            .map(|id| self.snapshot_transceiver(id, remote.as_deref()))
+            .collect())
+    }
+
+    fn set_transceiver_direction(
+        &mut self,
+        id: TransceiverId,
+        direction: TransceiverDirection,
+    ) -> WebRtcResult {
+        let transceiver = self.transceivers.get(id).ok_or("Unknown RTP transceiver")?;
+        transceiver
+            .object
+            .set_direction(native_direction(direction));
+        Ok(())
+    }
+
+    fn set_transceiver_track(
+        &mut self,
+        id: TransceiverId,
+        track: Option<MediaStreamId>,
+        stream_id: Option<String>,
+        direction: Option<TransceiverDirection>,
+    ) -> WebRtcResult {
+        self.transceivers.get(id).ok_or("Unknown RTP transceiver")?;
+        if let Some(track) = track {
+            self.attach_rtp_branch(id, &track, stream_id.as_deref())?;
+        } else {
+            self.transceivers[id].branch.take();
+        }
+        if let Some(direction) = direction {
+            self.set_transceiver_direction(id, direction)?;
         }
         Ok(())
     }
@@ -192,14 +399,19 @@ impl WebRtcControllerBackend for GStreamerWebRtcController {
         id: &DataChannelId,
         message: &DataChannelMessage,
     ) -> WebRtcResult {
-        match self.data_channels.lock().unwrap().get(id) {
-            Some(ref channel) => match channel {
-                DataChannelEventTarget::Created(channel) => {
-                    channel.send(message);
-                    Ok(())
-                },
-                _ => Ok(()),
+        match self.data_channels.lock().unwrap().get_mut(id) {
+            Some(DataChannelEventTarget::Created(channel)) => {
+                channel.send(message);
+                if let Some(drained_bytes) = channel.update_drained_bytes() {
+                    self.signaller.on_data_channel_event(
+                        *id,
+                        DataChannelEvent::DrainedBytes(drained_bytes),
+                        &self.thread,
+                    );
+                }
+                Ok(())
             },
+            Some(DataChannelEventTarget::Buffered(_)) => Ok(()),
             None => Err(WebRtcError::Backend("Unknown data channel".to_owned())),
         }
     }
@@ -215,7 +427,11 @@ impl WebRtcControllerBackend for GStreamerWebRtcController {
     fn internal_event(&mut self, e: thread::InternalEvent) -> WebRtcResult {
         match e {
             InternalEvent::OnNegotiationNeeded => {
-                if self.streams.is_empty() && self.pending_streams.is_empty() {
+                if self.streams.is_empty()
+                    && self.pending_streams.is_empty()
+                    && self.transceivers.is_empty()
+                    && self.data_channels.lock().unwrap().is_empty()
+                {
                     // we have no streams
 
                     // If the pipeline starts playing and on-negotiation-needed is present before there are any
@@ -228,9 +444,8 @@ impl WebRtcControllerBackend for GStreamerWebRtcController {
             InternalEvent::OnIceCandidate(candidate) => {
                 self.signaller.on_ice_candidate(&self.thread, candidate);
             },
-            InternalEvent::OnAddStream(stream, ty) => {
-                self.pipeline.set_state(gstreamer::State::Playing)?;
-                self.signaller.on_add_stream(&stream, ty);
+            InternalEvent::OnIncomingMedia(track) => {
+                self.signaller.on_incoming_media(track);
             },
             InternalEvent::OnDataChannelEvent(channel_id, event) => {
                 let mut data_channels = self.data_channels.lock().unwrap();
@@ -254,20 +469,39 @@ impl WebRtcControllerBackend for GStreamerWebRtcController {
                     },
                 }
             },
+            InternalEvent::DataChannelBufferChanged(id) => {
+                let mut channels = self.data_channels.lock().unwrap();
+                if let Some(DataChannelEventTarget::Created(channel)) = channels.get_mut(&id)
+                    && let Some(drained_bytes) = channel.update_drained_bytes()
+                {
+                    self.signaller.on_data_channel_event(
+                        id,
+                        DataChannelEvent::DrainedBytes(drained_bytes),
+                        &self.thread,
+                    );
+                }
+            },
             InternalEvent::DescriptionAdded(cb, description_type, ty, remote_offer_generation) => {
-                if description_type == DescriptionType::Remote &&
-                    ty == SdpType::Offer &&
-                    remote_offer_generation == self.remote_offer_generation
+                if description_type == DescriptionType::Remote
+                    && ty == SdpType::Offer
+                    && remote_offer_generation == self.remote_offer_generation
                 {
                     mem::swap(
                         &mut self.pending_remote_mline_info,
                         &mut self.remote_mline_info,
                     );
                     self.pending_remote_mline_info.clear();
-                    self.flush_pending_streams(false)?;
+                    if let Err(error) = self.flush_pending_streams(false) {
+                        cb.complete(Err(error));
+                        return Ok(());
+                    }
                 }
-                self.pipeline.set_state(gstreamer::State::Playing)?;
-                cb();
+                cb.complete(
+                    self.pipeline
+                        .set_state(gstreamer::State::Playing)
+                        .map(|_| ())
+                        .map_err(WebRtcError::from),
+                );
             },
             InternalEvent::UpdateSignalingState => {
                 use gstreamer_webrtc::WebRTCSignalingState::*;
@@ -337,17 +571,191 @@ impl WebRtcControllerBackend for GStreamerWebRtcController {
     fn quit(&mut self) {
         self.signaller.close();
 
-        self.pipeline.set_state(gstreamer::State::Null).unwrap();
+        if let Err(error) = self.pipeline.set_state(gstreamer::State::Null) {
+            warn!("Failed to stop the WebRTC pipeline: {error}");
+        }
     }
 }
 
 impl GStreamerWebRtcController {
+    fn snapshot_transceiver(
+        &self,
+        id: TransceiverId,
+        remote: Option<&gstreamer_sdp::SDPMessageRef>,
+    ) -> TransceiverState {
+        let transceiver = &self.transceivers[id];
+        let object = &transceiver.object;
+        let mid = transceiver_mid(object);
+        let media = mid.as_deref().and_then(|mid| remote_media(remote, mid));
+        let remote_sending = media.is_some_and(|media| {
+            (media.port() != 0 || media.attributes().any(|attr| attr.key() == "bundle-only"))
+                && !media
+                    .attributes()
+                    .any(|attr| matches!(attr.key(), "inactive" | "recvonly"))
+        });
+        let mut remote_stream_ids: Option<Vec<String>> = None;
+        if let Some(media) = media.filter(|_| remote_sending) {
+            // RFC 8830 media-level MSIDs take priority over GStreamer's SSRC attributes.
+            let has_msid = media.attributes().any(|attr| attr.key() == "msid");
+            for attr in media.attributes() {
+                let value = match attr.key() {
+                    "msid" => attr.value(),
+                    "ssrc" if !has_msid => attr
+                        .value()
+                        .and_then(|value| value.split_once(' '))
+                        .and_then(|(_, value)| value.strip_prefix("msid:")),
+                    _ => None,
+                };
+                if let Some(stream_id) =
+                    value.and_then(|value| value.split_ascii_whitespace().next())
+                {
+                    let ids = remote_stream_ids.get_or_insert_with(Vec::new);
+                    if stream_id != "-" && !ids.iter().any(|item| item == stream_id) {
+                        ids.push(stream_id.to_owned());
+                    }
+                }
+            }
+        }
+        TransceiverState {
+            id,
+            kind: transceiver.kind,
+            receiver_track: receiver_stream(&self.receivers, object, transceiver.kind).0,
+            mid,
+            direction: transceiver_direction(object.direction())
+                .unwrap_or(TransceiverDirection::Inactive),
+            current_direction: object
+                .find_property("current-direction")
+                .and_then(|_| transceiver_direction(object.property("current-direction"))),
+            remote_sending,
+            remote_stream_ids,
+        }
+    }
+
+    fn create_rtp_branch(
+        track: &MediaStreamId,
+        kind: MediaStreamType,
+        output: &RtpOutput,
+    ) -> Result<RtpBranch, WebRtcError> {
+        let stream = get_stream(track).ok_or("Unknown media track")?;
+        let mut stream = stream
+            .lock()
+            .map_err(|_| WebRtcError::from("Media track lock failed"))?;
+        if stream.ty() != kind {
+            return Err(WebRtcError::from("Media track has the wrong kind"));
+        }
+        stream
+            .as_mut_any()
+            .downcast_mut::<GStreamerMediaStream>()
+            .ok_or_else(|| WebRtcError::from("Cannot send a non-GStreamer media track"))?
+            .rtp_branch(output)
+    }
+
+    fn attach_rtp_branch(
+        &mut self,
+        id: TransceiverId,
+        track: &MediaStreamId,
+        stream_id: Option<&str>,
+    ) -> WebRtcResult {
+        use gstreamer_webrtc::WebRTCRTPTransceiverDirection as Native;
+        let transceiver = &self.transceivers[id];
+        if transceiver.caps.is_empty() {
+            return Err(WebRtcError::from("No compatible RTP sender codec"));
+        }
+        if let Some(output) = &transceiver.output {
+            let branch = Self::create_rtp_branch(track, transceiver.kind, output)?;
+            branch.select();
+            if let Some(stream_id) = stream_id
+                && let Some(sink) = &transceiver.sink
+                && sink.find_property("msid").is_some()
+            {
+                sink.set_property("msid", stream_id);
+            }
+            self.transceivers[id].branch = Some(branch);
+            return Ok(());
+        }
+        let ssrc = glib::random_int().min(u32::MAX - 1);
+        let mut caps = transceiver.caps.clone();
+        caps.make_mut().set("ssrc", ssrc);
+        let output = RtpOutput::new(
+            &self.pipeline,
+            transceiver.kind,
+            &caps,
+            transceiver.payload,
+            ssrc,
+        )?;
+        let sink = {
+            let template = self
+                .webrtc
+                .pad_template("sink_%u")
+                .ok_or("No RTP sink template")?;
+            let direction = transceiver.object.direction();
+            let mline = transceiver.object.mlineindex();
+            let name = (mline != u32::MAX).then(|| format!("sink_{mline}"));
+            let mut other_directions = Vec::new();
+            if name.is_none() {
+                // Before SDP assigns a MID, GStreamer matches a free sending
+                // transceiver by its kind and caps. Temporarily exclude its siblings.
+                for (other_id, other) in self.transceivers.iter().enumerate() {
+                    if other_id != id && other.kind == transceiver.kind && other.sink.is_none() {
+                        let direction = other.object.direction();
+                        if matches!(direction, Native::Sendrecv | Native::Sendonly) {
+                            other.object.set_direction(Native::Inactive);
+                            other_directions.push((&other.object, direction));
+                        }
+                    }
+                }
+            }
+            if matches!(direction, Native::Recvonly | Native::Inactive) {
+                transceiver.object.set_direction(Native::Sendrecv);
+            }
+            let sink = self
+                .webrtc
+                .request_pad(&template, name.as_deref(), Some(&transceiver.caps));
+            transceiver.object.set_direction(direction);
+            for (object, direction) in other_directions {
+                object.set_direction(direction);
+            }
+            let sink = sink.ok_or("Cannot request the transceiver's RTP sink")?;
+            if sink.property::<gstreamer_webrtc::WebRTCRTPTransceiver>("transceiver")
+                != transceiver.object
+            {
+                self.webrtc.release_request_pad(&sink);
+                return Err(WebRtcError::from(
+                    "GStreamer selected a different RTP transceiver",
+                ));
+            }
+            sink
+        };
+        if let Some(stream_id) = stream_id
+            && sink.find_property("msid").is_some()
+        {
+            sink.set_property("msid", stream_id);
+        }
+        let branch = (|| {
+            output.source_pad().link(&sink)?;
+            output.start()?;
+            Self::create_rtp_branch(track, transceiver.kind, &output)
+        })();
+        let branch = match branch {
+            Ok(branch) => branch,
+            Err(error) => {
+                self.webrtc.release_request_pad(&sink);
+                return Err(error);
+            },
+        };
+        branch.select();
+        self.transceivers[id].sink = Some(sink);
+        self.transceivers[id].branch = Some(branch);
+        self.transceivers[id].output = Some(output);
+        Ok(())
+    }
+
     fn set_description(
         &mut self,
         desc: SessionDescription,
         description_type: DescriptionType,
-        cb: Box<dyn FnOnce() + Send + 'static>,
-    ) -> WebRtcResult {
+        cb: WebRtcCallback<()>,
+    ) {
         let ty = match desc.type_ {
             SdpType::Answer => gstreamer_webrtc::WebRTCSDPType::Answer,
             SdpType::Offer => gstreamer_webrtc::WebRTCSDPType::Offer,
@@ -360,7 +768,13 @@ impl GStreamerWebRtcController {
             DescriptionType::Remote => "set-remote-description",
         };
 
-        let sdp = gstreamer_sdp::SDPMessage::parse_buffer(desc.sdp.as_bytes()).unwrap();
+        let sdp = match gstreamer_sdp::SDPMessage::parse_buffer(desc.sdp.as_bytes()) {
+            Ok(sdp) => sdp,
+            Err(error) => {
+                cb.complete(Err(error.into()));
+                return;
+            },
+        };
         if description_type == DescriptionType::Remote {
             self.remote_offer_generation += 1;
             self.store_remote_mline_info(&sdp);
@@ -368,7 +782,11 @@ impl GStreamerWebRtcController {
         let answer = gstreamer_webrtc::WebRTCSessionDescription::new(ty, sdp);
         let thread = self.thread.clone();
         let remote_offer_generation = self.remote_offer_generation;
-        let promise = gstreamer::Promise::with_change_func(move |_promise| {
+        let promise = gstreamer::Promise::with_change_func(move |reply| {
+            if let Err(error) = check_promise_reply(reply) {
+                cb.complete(Err(error));
+                return;
+            }
             // remote_offer_generation here ensures that DescriptionAdded doesn't
             // flush pending_remote_mline_info for stale remote offer callbacks
             thread.internal_event(InternalEvent::DescriptionAdded(
@@ -379,7 +797,6 @@ impl GStreamerWebRtcController {
             ));
         });
         self.webrtc.emit_by_name::<()>(kind, &[&answer, &promise]);
-        Ok(())
     }
 
     fn store_remote_mline_info(&mut self, sdp: &gstreamer_sdp::SDPMessage) {
@@ -387,18 +804,17 @@ impl GStreamerWebRtcController {
         for media in sdp.medias() {
             let mut caps = gstreamer::Caps::new_empty();
             let caps_mut = caps.get_mut().expect("Fresh caps should be uniquely owned");
-            for format in media.formats() {
-                if format == "webrtc-datachannel" {
-                    return;
-                }
-                let pt = format
-                    .parse()
-                    .expect("Gstreamer provided noninteger format");
-                caps_mut.append(
-                    media
-                        .caps_from_media(pt)
-                        .expect("get_format() did not return a format from the SDP"),
-                );
+            for pt in media
+                .formats()
+                .filter_map(|format| format.parse::<i32>().ok())
+            {
+                let Some(format_caps) = media
+                    .caps_from_media(pt)
+                    .filter(|_| (0..=127).contains(&pt))
+                else {
+                    continue;
+                };
+                caps_mut.append(format_caps);
                 self.pt_counter = cmp::max(self.pt_counter, pt + 1);
             }
             for s in caps_mut.iter_mut() {
@@ -416,14 +832,6 @@ impl GStreamerWebRtcController {
                 // XXXManishearth in the (yet unsupported) case of dynamic stream addition and renegotiation
                 // this will need to be checked against the current set of streams
                 is_used: false,
-                // XXXManishearth ideally, we keep track of all payloads and have the capability of picking
-                // the appropriate decoder. For this, a bunch of the streams code will have to be moved into
-                // a webrtc-specific abstraction.
-                payload: media
-                    .format(0)
-                    .expect("Gstreamer reported incorrect formats_len()")
-                    .parse()
-                    .expect("Gstreamer provided noninteger format"),
             });
         }
     }
@@ -452,9 +860,15 @@ impl GStreamerWebRtcController {
             .iter()
             .enumerate()
             .filter(|(_, x)| !x.is_used)
-            .find(|(_, x)| x.caps.can_intersect(caps))
-            .map(|x| x.0);
-        if let Some(idx) = idx {
+            .find_map(|(idx, mline)| {
+                mline
+                    .caps
+                    .intersect(caps)
+                    .iter()
+                    .find_map(|caps| caps.get::<i32>("payload").ok())
+                    .map(|payload| (idx, payload))
+            });
+        if let Some((idx, payload)) = idx {
             if idx >= self.request_pad_counter {
                 for i in self.request_pad_counter..=idx {
                     // webrtcbin needs you to request pads (or use element.link(webrtcbin))
@@ -476,7 +890,7 @@ impl GStreamerWebRtcController {
                 WebRtcError::Backend(String::from("Failed to attach encoding adapters to stream"))
             })?;
             self.remote_mline_info[idx].is_used = true;
-            let caps = stream.caps_with_payload(self.remote_mline_info[idx].payload);
+            let caps = stream.caps_with_payload(payload);
             element.set_property("caps", &caps);
             let src = element.static_pad("src").ok_or("Cannot request src pad")?;
             let sink = self
@@ -541,14 +955,24 @@ impl GStreamerWebRtcController {
         let thread = Arc::new(Mutex::new(self.thread.clone()));
         self.webrtc.connect_pad_added({
             let pipeline_weak = self.pipeline.downgrade();
+            let receivers = self.receivers.clone();
             move |_element, pad| {
                 let Some(pipe) = pipeline_weak.upgrade() else {
                     warn!("Pipeline already deallocated");
                     return;
                 };
-                process_new_stream(pad, &pipe, thread.clone());
+                process_new_stream(pad, &pipe, thread.clone(), &receivers);
             }
         });
+
+        let discovered = self.discovered_transceivers.clone();
+        self.webrtc
+            .connect("on-new-transceiver", false, move |values| {
+                if let Ok(transceiver) = values[1].get::<NativeRtpTransceiver>() {
+                    discovered.lock().unwrap().push(transceiver);
+                }
+                None
+            });
 
         // gstreamer needs Sync on these callbacks for some reason
         // https://github.com/sdroege/gstreamer-rs/issues/154
@@ -606,7 +1030,7 @@ impl GStreamerWebRtcController {
                         {
                             thread_.internal_event(InternalEvent::OnDataChannelEvent(
                                 id,
-                                DataChannelEvent::NewChannel,
+                                DataChannelEvent::NewChannel(channel.configuration()),
                             ));
 
                             let mut data_channels = data_channels.lock().unwrap();
@@ -630,8 +1054,8 @@ impl GStreamerWebRtcController {
                             }
                             data_channels.remove(&id);
                         }
-                        if !closed_channel &&
-                            register_data_channel(data_channels.clone(), id, channel).is_err()
+                        if !closed_channel
+                            && register_data_channel(data_channels.clone(), id, channel).is_err()
                         {
                             warn!("Could not register data channel {:?}", id);
                             return None;
@@ -662,6 +1086,33 @@ pub fn construct(
         .name("sendrecv")
         .build()
         .map_err(|error| format!("webrtcbin element not found: {error:?}"))?;
+    if let Some(bin) = webrtc.downcast_ref::<gstreamer::Bin>() {
+        bin.connect_element_added(|_, element| {
+            if element
+                .factory()
+                .is_none_or(|factory| factory.name() != "sctpenc")
+            {
+                return;
+            }
+            element.connect_pad_added(|_, pad| {
+                if pad.direction() != gstreamer::PadDirection::Sink {
+                    return;
+                }
+                pad.add_probe(gstreamer::PadProbeType::BUFFER, |_, info| {
+                    if let Some(gstreamer::PadProbeData::Buffer(buffer)) = &mut info.data
+                        && buffer.size() == 0
+                    {
+                        // GStreamer assigns the empty message PPID but emits a zero-length buffer.
+                        // Add RFC 8831's wire byte after the channel's bufferedAmount accounting.
+                        buffer
+                            .make_mut()
+                            .append_memory(gstreamer::Memory::from_slice([0u8]));
+                    }
+                    gstreamer::PadProbeReturn::Ok
+                });
+            });
+        });
+    }
     let mut controller = GStreamerWebRtcController {
         webrtc,
         pipeline,
@@ -678,117 +1129,123 @@ pub fn construct(
         _main_loop: main_loop,
         data_channels: Arc::new(Mutex::new(HashMap::new())),
         next_data_channel_id: Arc::new(AtomicUsize::new(0)),
+        transceivers: Vec::new(),
+        discovered_transceivers: Default::default(),
+        receivers: Default::default(),
     };
     controller.start_pipeline()?;
     Ok(controller)
 }
 
-fn on_offer_or_answer_created(
+fn check_promise_reply(
+    reply: Result<Option<&gstreamer::StructureRef>, gstreamer::PromiseError>,
+) -> Result<Option<&gstreamer::StructureRef>, WebRtcError> {
+    let reply =
+        reply.map_err(|error| WebRtcError::from(format!("GStreamer promise failed: {error:?}")))?;
+    if let Some(reply) = reply
+        && let Ok(error) = reply.get::<glib::Error>("error")
+    {
+        return Err(error.into());
+    }
+    Ok(reply)
+}
+
+fn read_created_description(
     ty: SdpType,
-    reply: &gstreamer::StructureRef,
-    cb: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
-) {
-    debug_assert!(ty == SdpType::Offer || ty == SdpType::Answer);
-    let reply = reply
-        .value(ty.as_str())
-        .unwrap()
-        .get::<gstreamer_webrtc::WebRTCSessionDescription>()
-        .expect("Invalid argument");
+    reply: Result<Option<&gstreamer::StructureRef>, gstreamer::PromiseError>,
+) -> Result<SessionDescription, WebRtcError> {
+    let reply = check_promise_reply(reply)?
+        .ok_or_else(|| WebRtcError::from("GStreamer returned no session description"))?
+        .get::<gstreamer_webrtc::WebRTCSessionDescription>(ty.as_str())?;
 
-    let type_ = match reply.type_() {
-        gstreamer_webrtc::WebRTCSDPType::Answer => SdpType::Answer,
-        gstreamer_webrtc::WebRTCSDPType::Offer => SdpType::Offer,
-        gstreamer_webrtc::WebRTCSDPType::Pranswer => SdpType::Pranswer,
-        gstreamer_webrtc::WebRTCSDPType::Rollback => SdpType::Rollback,
-        _ => panic!("unknown sdp response"),
-    };
-
-    let desc = SessionDescription {
-        sdp: reply.sdp().as_text().unwrap(),
-        type_,
-    };
-
-    cb(desc);
+    Ok(SessionDescription {
+        sdp: reply.sdp().as_text()?,
+        type_: ty,
+    })
 }
 
 fn on_incoming_stream(
     pipe: &gstreamer::Pipeline,
     thread: Arc<Mutex<WebRtcThread>>,
     pad: &gstreamer::Pad,
-) {
-    let decodebin = gstreamer::ElementFactory::make("decodebin")
-        .build()
-        .unwrap();
-    let caps = pad.query_caps(None);
-    let name = caps
-        .structure(0)
-        .unwrap()
-        .get::<String>("media")
-        .expect("Invalid 'media' field");
-    let decodebin2 = decodebin.clone();
+    receivers: &NativeReceivers,
+) -> WebRtcResult {
+    let transceiver = pad
+        .property::<Option<NativeRtpTransceiver>>("transceiver")
+        .ok_or("No transceiver for the incoming RTP pad")?;
+    let decodebin = gstreamer::ElementFactory::make("decodebin").build()?;
     decodebin.connect_pad_added({
         let pipeline_weak = pipe.downgrade();
+        let receivers = receivers.clone();
         move |_element, pad| {
             let Some(pipe) = pipeline_weak.upgrade() else {
-                warn!("Pipeline already deallocated");
                 return;
             };
-            on_incoming_decodebin_stream(pad, &pipe, thread.clone(), &name);
+            let caps = pad.current_caps().unwrap_or_else(|| pad.query_caps(None));
+            let kind = match caps.structure(0).map(|structure| structure.name().as_str()) {
+                Some("video/x-raw") => MediaStreamType::Video,
+                Some("audio/x-raw") => MediaStreamType::Audio,
+                _ => return,
+            };
+            let (track, sink) = receiver_stream(&receivers, &transceiver, kind);
+            if sink.parent().is_some() {
+                if let Some(input) = sink.static_pad("sink")
+                    && !input.is_linked()
+                {
+                    if let Err(error) = pad.link(&input) {
+                        warn!("Could not reconnect decoded WebRTC media: {error:?}");
+                        return;
+                    }
+                } else {
+                    return;
+                }
+            } else if let Err(error) = connect_incoming_element(pad, &pipe, &sink) {
+                warn!("Could not connect decoded WebRTC media: {error:?}");
+                return;
+            }
+            thread
+                .lock()
+                .unwrap()
+                .internal_event(InternalEvent::OnIncomingMedia(track.id()));
         }
     });
-    pipe.add(&decodebin).unwrap();
-
-    let decodepad = decodebin.static_pad("sink").unwrap();
-    pad.link(&decodepad).unwrap();
-    decodebin2.sync_state_with_parent().unwrap();
+    connect_incoming_element(pad, pipe, &decodebin)
 }
 
-fn on_incoming_decodebin_stream(
-    pad: &gstreamer::Pad,
-    pipe: &gstreamer::Pipeline,
-    thread: Arc<Mutex<WebRtcThread>>,
-    name: &str,
-) {
-    let proxy_sink = gstreamer::ElementFactory::make("proxysink")
-        .build()
-        .unwrap();
-    let proxy_src = gstreamer::ElementFactory::make("proxysrc")
-        .property("proxysink", &proxy_sink)
-        .build()
-        .unwrap();
-    pipe.add(&proxy_sink).unwrap();
-    let sinkpad = proxy_sink.static_pad("sink").unwrap();
-
-    pad.link(&sinkpad).unwrap();
-    proxy_sink.sync_state_with_parent().unwrap();
-
-    let (stream, ty) = if name == "video" {
-        (
-            GStreamerMediaStream::create_video_from(proxy_src),
-            MediaStreamType::Video,
-        )
-    } else {
-        (
-            GStreamerMediaStream::create_audio_from(proxy_src),
-            MediaStreamType::Audio,
-        )
-    };
-    thread
-        .lock()
-        .unwrap()
-        .internal_event(InternalEvent::OnAddStream(stream, ty));
+fn connect_incoming_element(
+    source: &gstreamer::Pad,
+    pipeline: &gstreamer::Pipeline,
+    element: &gstreamer::Element,
+) -> WebRtcResult {
+    let sink = element
+        .static_pad("sink")
+        .ok_or("No incoming media sink pad")?;
+    pipeline.add(element)?;
+    let result = (|| {
+        source.link(&sink)?;
+        element.sync_state_with_parent()?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = element.set_state(gstreamer::State::Null);
+        let _ = pipeline.remove(element);
+    }
+    result
 }
 
 fn process_new_stream(
     pad: &gstreamer::Pad,
     pipe: &gstreamer::Pipeline,
     thread: Arc<Mutex<WebRtcThread>>,
+    receivers: &NativeReceivers,
 ) {
     if pad.direction() != gstreamer::PadDirection::Src {
         // Ignore outgoing pad notifications.
         return;
     }
-    on_incoming_stream(pipe, thread, pad)
+    if let Err(error) = on_incoming_stream(pipe, thread, pad, receivers) {
+        warn!("Could not connect incoming WebRTC RTP: {error:?}");
+    }
 }
 
 fn candidate(values: &[glib::Value]) -> IceCandidate {

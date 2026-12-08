@@ -535,6 +535,7 @@ pub struct Preferences {
     pub dom_storage_manager_api_enabled: bool,
     // feature: ServiceWorker | #36538 | Web/API/Service_Worker_API
     pub dom_serviceworker_enabled: bool,
+    pub dom_serviceworker_test_update_over_one_day: bool,
     pub dom_serviceworker_timeout_seconds: i64,
     // feature: SharedWorker | #7458 | Web/API/SharedWorker
     pub dom_sharedworker_enabled: bool,
@@ -898,6 +899,7 @@ impl Preferences {
             dom_script_asynch: false,
             dom_storage_manager_api_enabled: false,
             dom_serviceworker_enabled: false,
+            dom_serviceworker_test_update_over_one_day: false,
             dom_serviceworker_timeout_seconds: 60,
             dom_sharedworker_enabled: true,
             dom_servo_helpers_enabled: false,

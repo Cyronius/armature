@@ -536,9 +536,8 @@ fn fetch_a_classic_script(
 
 /// A `script` element in the HTML or the SVG namespace. Both are processed by HTML's script
 /// processing model. SVG `script` elements take their URL from `href` (or the deprecated
-/// `xlink:href`) instead of `src`, and do not have the attributes that only HTML defines for
-/// `script` elements (`async`, `defer`, `nomodule`, `charset`, `integrity`, `blocking`, `event`,
-/// `for` and `language`).
+/// `xlink:href`) instead of `src`. Attributes such as `nomodule`, `charset`, `integrity`,
+/// `blocking`, `event`, `for` and `language` apply only to HTML scripts.
 ///
 /// <https://svgwg.org/svg2-draft/interact.html#ScriptElement>
 pub(crate) trait ScriptElement {
@@ -547,6 +546,27 @@ pub(crate) trait ScriptElement {
     fn script_state(&self) -> &ScriptElementState;
 
     fn has_render_blocking_attribute(&self) -> bool;
+
+    fn is_async(&self) -> bool {
+        self.script_state().non_blocking.get() ||
+            self.element().has_attribute(&local_name!("async"))
+    }
+
+    fn set_async(&self, cx: &mut JSContext, value: bool) {
+        self.script_state().non_blocking.set(false);
+        self.element()
+            .set_bool_attribute(cx, &local_name!("async"), value);
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#script-processing-model:concept-element-attributes-change-ext>
+    fn update_force_async(&self, attr: AttrRef<'_>, mutation: AttributeMutation<'_>) {
+        if *attr.local_name() == local_name!("async") &&
+            *attr.namespace() == ns!() &&
+            matches!(mutation, AttributeMutation::Set(None))
+        {
+            self.script_state().non_blocking.set(false);
+        }
+    }
 
     fn is_html(&self) -> bool {
         *self.element().namespace() == ns!(html)
@@ -603,11 +623,11 @@ pub(crate) trait ScriptElement {
     fn get_script_kind(&self, script_type: ScriptType) -> ExternalScriptKind {
         let state = self.script_state();
 
-        if self.has_html_only_attribute(&local_name!("async")) || state.non_blocking.get() {
+        if self.is_async() {
             ExternalScriptKind::Asap
         } else if !state.parser_inserted.get() {
             ExternalScriptKind::AsapInOrder
-        } else if self.has_html_only_attribute(&local_name!("defer")) ||
+        } else if self.element().has_attribute(&local_name!("defer")) ||
             script_type == ScriptType::Module
         {
             ExternalScriptKind::Deferred
@@ -735,7 +755,7 @@ pub(crate) trait ScriptElement {
         // Step 4.
         // If parser document is non-null and el does not have an async attribute, then set el's force async to true.
         let element = self.element();
-        let asynch = self.has_html_only_attribute(&local_name!("async"));
+        let asynch = element.has_attribute(&local_name!("async"));
         // Note: confusingly, this is done if the element does *not* have an "async" attribute.
         if was_parser_inserted && !asynch {
             state.non_blocking.set(true);
@@ -1388,6 +1408,7 @@ impl VirtualMethods for HTMLScriptElement {
         self.super_type()
             .unwrap()
             .attribute_mutated(cx, attr, mutation);
+        self.update_force_async(attr, mutation);
         if *attr.local_name() == local_name!("src") {
             self.source_attribute_mutated(cx, mutation);
         } else if *attr.local_name() == local_name!("blocking") &&
@@ -1469,16 +1490,12 @@ impl HTMLScriptElementMethods<crate::DomTypeHolder> for HTMLScriptElement {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-script-async>
     fn Async(&self) -> bool {
-        self.script_state.non_blocking.get() ||
-            self.upcast::<Element>()
-                .has_attribute(&local_name!("async"))
+        self.is_async()
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-script-async>
     fn SetAsync(&self, cx: &mut JSContext, value: bool) {
-        self.script_state.non_blocking.set(false);
-        self.upcast::<Element>()
-            .set_bool_attribute(cx, &local_name!("async"), value);
+        self.set_async(cx, value);
     }
 
     // https://html.spec.whatwg.org/multipage/#dom-script-defer

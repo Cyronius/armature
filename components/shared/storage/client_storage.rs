@@ -6,12 +6,15 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use malloc_size_of_derive::MallocSizeOf;
+use net_traits::pub_domains::{StoragePartition, TopLevelPartition};
 use serde::{Deserialize, Serialize};
 use servo_base::generic_channel::{
     self, GenericCallback, GenericReceiver, GenericSender, SendResult,
 };
 use servo_base::id::WebViewId;
-use servo_url::ImmutableOrigin;
+use servo_url::{ImmutableOrigin, ServoUrl};
+
+use crate::service_worker::StoredServiceWorkerRegistration;
 
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
 pub struct ClientStorageThreadHandle {
@@ -38,7 +41,7 @@ impl ClientStorageThreadHandle {
             origin,
             sender,
         };
-        self.sender.send(message).unwrap();
+        let _ = self.sender.send(message);
         receiver
     }
 
@@ -53,7 +56,22 @@ impl ClientStorageThreadHandle {
             name,
             sender,
         };
-        self.sender.send(message).unwrap();
+        let _ = self.sender.send(message);
+        receiver
+    }
+
+    pub fn find_database(
+        &self,
+        bottle_id: i64,
+        name: String,
+    ) -> GenericReceiver<Result<Option<PathBuf>, String>> {
+        let (sender, receiver) = generic_channel::channel().unwrap();
+        let message = ClientStorageThreadMessage::FindDatabase {
+            bottle_id,
+            name,
+            sender,
+        };
+        let _ = self.sender.send(message);
         receiver
     }
 
@@ -69,6 +87,54 @@ impl ClientStorageThreadHandle {
             sender,
         };
         self.sender.send(message).unwrap();
+        receiver
+    }
+
+    pub fn service_worker_registrations(
+        &self,
+        partition: StoragePartition,
+    ) -> GenericReceiver<Result<Vec<StoredServiceWorkerRegistration>, String>> {
+        let (sender, receiver) = generic_channel::channel().unwrap();
+        let _ = self.sender.send(ClientStorageThreadMessage::ListServiceWorkers {
+            partition,
+            sender,
+        });
+        receiver
+    }
+
+    pub fn has_service_worker_registrations(
+        &self,
+        partition: StoragePartition,
+        reply: GenericCallback<bool>,
+    ) -> SendResult {
+        self.sender.send(ClientStorageThreadMessage::HasServiceWorkers { partition, reply })
+    }
+
+    pub fn store_service_worker_registration(
+        &self,
+        partition: StoragePartition,
+        registration: StoredServiceWorkerRegistration,
+    ) -> GenericReceiver<Result<(), String>> {
+        let (sender, receiver) = generic_channel::channel().unwrap();
+        let _ = self.sender.send(ClientStorageThreadMessage::StoreServiceWorker {
+            partition,
+            registration: Box::new(registration),
+            sender,
+        });
+        receiver
+    }
+
+    pub fn delete_service_worker_registration(
+        &self,
+        partition: StoragePartition,
+        scope_url: ServoUrl,
+    ) -> GenericReceiver<Result<(), String>> {
+        let (sender, receiver) = generic_channel::channel().unwrap();
+        let _ = self.sender.send(ClientStorageThreadMessage::DeleteServiceWorker {
+            partition,
+            scope_url,
+            sender,
+        });
         receiver
     }
 
@@ -99,8 +165,12 @@ impl ClientStorageThreadHandle {
         origin: ImmutableOrigin,
         sender: GenericCallback<Result<(u64, u64), String>>,
     ) -> SendResult {
+        let partition = StoragePartition {
+            top_level_partition: TopLevelPartition::for_top_level(&origin),
+            origin,
+        };
         self.sender
-            .send(ClientStorageThreadMessage::Estimate { origin, sender })
+            .send(ClientStorageThreadMessage::Estimate { partition, sender })
     }
 }
 
@@ -251,6 +321,11 @@ pub enum ClientStorageThreadMessage {
         /// Boolean stands for "created".
         sender: GenericSender<Result<(PathBuf, bool), String>>,
     },
+    FindDatabase {
+        bottle_id: i64,
+        name: String,
+        sender: GenericSender<Result<Option<PathBuf>, String>>,
+    },
     DeleteDatabase {
         bottle_id: i64,
         name: String,
@@ -266,8 +341,26 @@ pub enum ClientStorageThreadMessage {
         sender: GenericCallback<Result<bool, String>>,
     },
     Estimate {
-        origin: ImmutableOrigin,
+        partition: StoragePartition,
         sender: GenericCallback<Result<(u64, u64), String>>,
+    },
+    ListServiceWorkers {
+        partition: StoragePartition,
+        sender: GenericSender<Result<Vec<StoredServiceWorkerRegistration>, String>>,
+    },
+    HasServiceWorkers {
+        partition: StoragePartition,
+        reply: GenericCallback<bool>,
+    },
+    StoreServiceWorker {
+        partition: StoragePartition,
+        registration: Box<StoredServiceWorkerRegistration>,
+        sender: GenericSender<Result<(), String>>,
+    },
+    DeleteServiceWorker {
+        partition: StoragePartition,
+        scope_url: ServoUrl,
+        sender: GenericSender<Result<(), String>>,
     },
     Exit(GenericSender<()>),
 }

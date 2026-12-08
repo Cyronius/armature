@@ -47,7 +47,7 @@ use net_traits::CookieSource::NonHTTP;
 use net_traits::CoreResourceMsg::{GetCookieStringForUrl, SetCookiesForUrl};
 use net_traits::image_cache::ImageCache;
 use net_traits::policy_container::PolicyContainer;
-use net_traits::pub_domains::{Site, is_pub_domain};
+use net_traits::pub_domains::{TopLevelPartition, is_pub_domain};
 use net_traits::request::{
     InsecureRequestsPolicy, PreloadId, PreloadKey, PreloadedResources, RequestBuilder,
 };
@@ -347,8 +347,8 @@ impl RefreshRedirectDue {
         // automatic features browsing context flag set,
         // then navigate document's node navigable to urlRecord using document,
         // with historyHandling set to "replace".
-        if self.from_meta_element &&
-            window.Document().has_active_sandboxing_flag(
+        if self.from_meta_element
+            && window.Document().has_active_sandboxing_flag(
                 SandboxingFlagSet::SANDBOXED_AUTOMATIC_FEATURES_BROWSING_CONTEXT_FLAG,
             )
         {
@@ -1181,10 +1181,10 @@ impl Document {
     }
 
     pub(crate) fn can_execute_copy_command(&self) -> bool {
-        self.is_fully_active() &&
-            self.HasFocus() &&
-            self.window.has_transient_activation() &&
-            !self.executing_copy_command.get()
+        self.is_fully_active()
+            && self.HasFocus()
+            && self.window.has_transient_activation()
+            && !self.executing_copy_command.get()
     }
 
     pub(crate) fn execute_copy_command(&self, cx: &mut JSContext) -> bool {
@@ -1215,8 +1215,8 @@ impl Document {
         // > A Document d is said to be fully active when d is the active document of a
         // > navigable navigable, and either navigable is a top-level traversable or
         // > navigable's container document is fully active.
-        self.is_active() &&
-            (self.window.is_top_level() || self.activity.get() == DocumentActivity::FullyActive)
+        self.is_active()
+            && (self.window.is_top_level() || self.activity.get() == DocumentActivity::FullyActive)
     }
 
     /// <https://html.spec.whatwg.org/multipage/#nav-document>
@@ -1230,8 +1230,8 @@ impl Document {
             proxy
                 .frame_element()
                 .is_none_or(|frame| frame.upcast::<Node>().is_connected())
-        }) && !self.window_detached() &&
-            self.activity.get() != DocumentActivity::Inactive
+        }) && !self.window_detached()
+            && self.activity.get() != DocumentActivity::Inactive
     }
 
     #[inline]
@@ -1381,8 +1381,8 @@ impl Document {
 
         // Step 2: If document's URL matches about:blank and document's about base URL is
         // non-null, then return document's about base URL.
-        if document_url.matches_about_blank() &&
-            let Some(about_base_url) = self.about_base_url()
+        if document_url.matches_about_blank()
+            && let Some(about_base_url) = self.about_base_url()
         {
             return about_base_url;
         }
@@ -1422,8 +1422,8 @@ impl Document {
         // FIXME: This should check the dirty bit on the document,
         // not the document element. Needs some layout changes to make
         // that workable.
-        if let Some(root) = self.get_document_element_unrooted(no_gc) &&
-            root.has_dirty_descendants()
+        if let Some(root) = self.get_document_element_unrooted(no_gc)
+            && root.has_dirty_descendants()
         {
             condition.insert(RestyleReason::DOMChanged);
         }
@@ -1685,10 +1685,10 @@ impl Document {
             .filter(|ancestor| {
                 ancestor
                     .get_attribute_string_value(&local_name!("hidden"))
-                    .is_some_and(|value| value.eq_ignore_ascii_case("until-found")) ||
-                    (ancestor.is::<HTMLDetailsElement>() &&
-                        **ancestor != *target &&
-                        !ancestor.has_attribute(&local_name!("open")))
+                    .is_some_and(|value| value.eq_ignore_ascii_case("until-found"))
+                    || (ancestor.is::<HTMLDetailsElement>()
+                        && **ancestor != *target
+                        && !ancestor.has_attribute(&local_name!("open")))
             })
             .collect();
         // Step 3. For each ancestor of ancestorsToReveal:
@@ -2194,8 +2194,8 @@ impl Document {
             .iter()
             .filter(|link| {
                 link.expected_element_id().is_some_and(|expected| {
-                    (!id.is_empty() && *id.str() == *expected) ||
-                        (!name.is_empty() && *name.str() == *expected)
+                    (!id.is_empty() && *id.str() == *expected)
+                        || (!name.is_empty() && *name.str() == *expected)
                 })
             })
             .map(|link| link.as_rooted())
@@ -2502,8 +2502,8 @@ impl Document {
         // to fire an event named hashchange at document's relevant global object, using HashChangeEvent,
         // with the oldURL attribute initialized to the serialization of oldURL
         // and the newURL attribute initialized to the serialization of entry's URL.
-        if old_url.as_url()[Position::BeforeFragment..] !=
-            new_url.as_url()[Position::BeforeFragment..]
+        if old_url.as_url()[Position::BeforeFragment..]
+            != new_url.as_url()[Position::BeforeFragment..]
         {
             let window = Trusted::new(self.owner_window().deref());
             let old_url = old_url.to_string();
@@ -3102,7 +3102,7 @@ impl Document {
                 update_with_current_instant(&document.navigation_timing.dom_content_loaded_event_end);
                 // Step 6.4. Enable the client message queue of the ServiceWorkerContainer object
                 // whose associated service worker client is the Document object's relevant settings object.
-                // TODO
+                document.window().enable_service_worker_messages();
 
                 // Step 6.5. Invoke WebDriver BiDi DOM content loaded with the Document's browsing context,
                 // and a new WebDriver BiDi navigation status whose id is the Document object's during-loading
@@ -3124,8 +3124,8 @@ impl Document {
 
     /// Step 7 of <https://html.spec.whatwg.org/multipage/#the-end>
     fn wait_until_asap_scripts_have_executed(&self) {
-        if self.current_the_end_loading_phase.get() !=
-            TheEndLoadingPhase::ProcessingAsSoonAsPossibleScripts
+        if self.current_the_end_loading_phase.get()
+            != TheEndLoadingPhase::ProcessingAsSoonAsPossibleScripts
         {
             return;
         }
@@ -3158,8 +3158,8 @@ impl Document {
 
     /// Step 8 of <https://html.spec.whatwg.org/multipage/#the-end>
     pub(crate) fn wait_until_load_blockers_have_resolved(&self, cx: &mut JSContext) {
-        if self.current_the_end_loading_phase.get() !=
-            TheEndLoadingPhase::WaitingForLoadEventBlockers
+        if self.current_the_end_loading_phase.get()
+            != TheEndLoadingPhase::WaitingForLoadEventBlockers
         {
             return;
         }
@@ -3172,8 +3172,8 @@ impl Document {
                 .navigation_timing
                 .top_level_dom_complete
                 .get()
-                .is_none() &&
-                loader.is_only_blocked_by_iframes()
+                .is_none()
+                && loader.is_only_blocked_by_iframes()
             {
                 update_with_current_instant(&self.navigation_timing.top_level_dom_complete);
             }
@@ -3556,15 +3556,20 @@ impl Document {
         );
     }
 
-    pub(crate) fn mark_canvas_as_dirty(&self, canvas: &Dom<HTMLCanvasElement>) {
+    pub(crate) fn mark_canvas_as_dirty(&self, canvas: &HTMLCanvasElement) {
+        canvas.note_canvas_change();
+        self.queue_canvas_update(canvas);
+    }
+
+    pub(crate) fn queue_canvas_update(&self, canvas: &HTMLCanvasElement) {
         let mut dirty_canvases = self.dirty_canvases.borrow_mut();
         if dirty_canvases
             .iter()
-            .any(|dirty_canvas| dirty_canvas == canvas)
+            .any(|dirty_canvas| std::ptr::eq(&**dirty_canvas, canvas))
         {
             return;
         }
-        dirty_canvases.push(canvas.clone());
+        dirty_canvases.push(Dom::from_ref(canvas));
     }
 
     /// Whether or not this [`Document`] needs a rendering update, due to changed
@@ -3574,10 +3579,10 @@ impl Document {
         if !self.is_fully_active() {
             return false;
         }
-        if !self.window().layout_blocked() &&
-            (!self.restyle_reason(no_gc).is_empty() ||
-                self.window().layout().needs_new_display_list() ||
-                self.window().layout().needs_accessibility_update())
+        if !self.window().layout_blocked()
+            && (!self.restyle_reason(no_gc).is_empty()
+                || self.window().layout().needs_new_display_list()
+                || self.window().layout().needs_accessibility_update())
         {
             return true;
         }
@@ -3652,11 +3657,18 @@ impl Document {
         let current_rendering_epoch = self.current_rendering_epoch.get();
 
         // All dirty canvases are flushed before updating the rendering.
-        let image_keys: Vec<_> = self
+        let dirty_canvases: Vec<_> = self
             .dirty_canvases
             .borrow_mut()
             .drain(..)
-            .filter_map(|canvas| canvas.update_rendering(current_rendering_epoch))
+            .map(|canvas| DomRoot::from_ref(&*canvas))
+            .collect();
+        let image_keys: Vec<_> = dirty_canvases
+            .iter()
+            .filter_map(|canvas| {
+                canvas.capture_frame(cx);
+                canvas.update_rendering(current_rendering_epoch)
+            })
             .collect();
 
         // The renderer should wait to display the frame until all canvas images are
@@ -3890,9 +3902,9 @@ impl Document {
     }
 
     pub(crate) fn fire_pending_clipboard_change(&self, cx: &mut JSContext) {
-        if self.pending_clipboard_change.borrow().is_none() ||
-            !self.HasFocus() ||
-            matches!(
+        if self.pending_clipboard_change.borrow().is_none()
+            || !self.HasFocus()
+            || matches!(
                 &*self.focus_handler().focused_area(),
                 FocusableArea::IFrameViewport { iframe_element, .. }
                     if iframe_element.browsing_context_id().is_some()
@@ -4239,8 +4251,8 @@ impl Document {
             _ => {
                 // Step 9.1: If document's unload counter is greater than 0 or
                 // document's ignore-destructive-writes counter is greater than 0, then return.
-                if self.is_prompting_or_unloading() ||
-                    self.ignore_destructive_writes_counter.get() > 0
+                if self.is_prompting_or_unloading()
+                    || self.ignore_destructive_writes_counter.get() > 0
                 {
                     return Ok(());
                 }
@@ -4752,8 +4764,8 @@ impl Document {
     pub(crate) fn insecure_requests_policy(&self) -> InsecureRequestsPolicy {
         if let Some(csp_list) = self.get_csp_list().as_ref() {
             for policy in &csp_list.0 {
-                if policy.contains_a_directive_whose_name_is("upgrade-insecure-requests") &&
-                    policy.disposition == PolicyDisposition::Enforce
+                if policy.contains_a_directive_whose_name_is("upgrade-insecure-requests")
+                    && policy.disposition == PolicyDisposition::Enforce
                 {
                     return InsecureRequestsPolicy::Upgrade;
                 }
@@ -5176,8 +5188,8 @@ impl Document {
             entry.hint.insert(RestyleHint::RESTYLE_STYLE_ATTRIBUTE);
         }
 
-        if vtable_for(el.upcast()).attribute_affects_presentational_hints(attr) ||
-            el.check_style_on_self_or_eager_pseudos(|style| {
+        if vtable_for(el.upcast()).attribute_affects_presentational_hints(attr)
+            || el.check_style_on_self_or_eager_pseudos(|style| {
                 if let Some(ref attribute_references) = style.attribute_references {
                     return attribute_references.contains_key(attr.local_name());
                 }
@@ -5521,8 +5533,8 @@ impl Document {
         let mut matching: Vec<_> = animations
             .into_iter()
             .filter(|animation| {
-                animation.passes_conditional_processing() &&
-                    animation
+                animation.passes_conditional_processing()
+                    && animation
                         .target_element(cx)
                         .is_some_and(|candidate| std::ptr::eq(&*candidate, target))
             })
@@ -5530,12 +5542,12 @@ impl Document {
         // The registry holds connected animations. Detached elements can still expose
         // animated DOM values from their child animations.
         for child in target.upcast::<Node>().child_elements() {
-            if let Some(animation) = child.downcast::<SVGAnimationElement>() &&
-                animation.passes_conditional_processing() &&
-                animation
+            if let Some(animation) = child.downcast::<SVGAnimationElement>()
+                && animation.passes_conditional_processing()
+                && animation
                     .target_element(cx)
-                    .is_some_and(|candidate| std::ptr::eq(&*candidate, target)) &&
-                !matching.iter().any(|existing| **existing == *animation)
+                    .is_some_and(|candidate| std::ptr::eq(&*candidate, target))
+                && !matching.iter().any(|existing| **existing == *animation)
             {
                 matching.push(DomRoot::from_ref(animation));
             }
@@ -5565,8 +5577,9 @@ impl Document {
     }
 
     pub(crate) fn has_continuous_smil_visual_effect(&self) -> bool {
-        self.completely_loaded() &&
-            self.smil_animation_elements
+        self.completely_loaded()
+            && self
+                .smil_animation_elements
                 .borrow()
                 .iter()
                 .any(|animation| animation.has_continuous_visual_effect())
@@ -5673,8 +5686,9 @@ impl Document {
             .iter()
             .map(Dom::as_rooted)
             .filter(|animation| {
-                animation.passes_conditional_processing() &&
-                    root.upcast::<Node>()
+                animation.passes_conditional_processing()
+                    && root
+                        .upcast::<Node>()
                         .is_inclusive_ancestor_of(animation.upcast::<Node>())
             })
             .collect();
@@ -5690,8 +5704,8 @@ impl Document {
                     candidate
                         .0
                         .total_cmp(&current.0)
-                        .then_with(|| candidate.1.order().cmp(&current.1.order())) ==
-                        std::cmp::Ordering::Less
+                        .then_with(|| candidate.1.order().cmp(&current.1.order()))
+                        == std::cmp::Ordering::Less
                 }) {
                     next = Some((boundary, kind, animation));
                 }
@@ -5710,8 +5724,9 @@ impl Document {
             .iter()
             .map(Dom::as_rooted)
             .filter(|animation| {
-                animation.passes_conditional_processing() &&
-                    root.upcast::<Node>()
+                animation.passes_conditional_processing()
+                    && root
+                        .upcast::<Node>()
                         .is_inclusive_ancestor_of(animation.upcast::<Node>())
             })
             .collect();
@@ -5764,8 +5779,8 @@ impl Document {
                     candidate
                         .0
                         .total_cmp(&current.0)
-                        .then_with(|| candidate.1.order().cmp(&current.1.order())) ==
-                        std::cmp::Ordering::Less
+                        .then_with(|| candidate.1.order().cmp(&current.1.order()))
+                        == std::cmp::Ordering::Less
                 }) {
                     next = Some((boundary, kind, animation));
                 }
@@ -5921,12 +5936,13 @@ impl Document {
         // fragment is not empty, then: empty candidates and set the flag.
         let focus_handler = self.focus_handler();
         let viewport_is_focused = matches!(*focus_handler.focused_area(), FocusableArea::Viewport);
-        if !self.window().is_top_level() ||
-            !viewport_is_focused ||
-            self.url()
+        if !self.window().is_top_level()
+            || !viewport_is_focused
+            || self
+                .url()
                 .fragment()
-                .is_some_and(|fragment| !fragment.is_empty()) ||
-            self.has_active_sandboxing_flag(
+                .is_some_and(|fragment| !fragment.is_empty())
+            || self.has_active_sandboxing_flag(
                 SandboxingFlagSet::SANDBOXED_AUTOMATIC_FEATURES_BROWSING_CONTEXT_FLAG,
             )
         {
@@ -5948,9 +5964,9 @@ impl Document {
             // Step 5.2. If element's node document is not fully active, then remove element from
             // candidates, and continue.
             // Step 5.4. If element is not connected, then remove it and continue.
-            if &*candidate.owner_document() != self ||
-                !candidate.owner_document().is_fully_active() ||
-                !candidate.upcast::<Node>().is_connected()
+            if &*candidate.owner_document() != self
+                || !candidate.owner_document().is_fully_active()
+                || !candidate.upcast::<Node>().is_connected()
             {
                 self.autofocus_candidates.borrow_mut().remove(0);
                 continue;
@@ -6159,48 +6175,13 @@ impl Document {
     }
 
     pub(crate) fn has_trustworthy_ancestor_or_current_origin(&self) -> bool {
-        self.has_trustworthy_ancestor_origin.get() ||
-            self.origin().immutable().is_potentially_trustworthy()
+        self.has_trustworthy_ancestor_origin.get()
+            || self.origin().immutable().is_potentially_trustworthy()
     }
 
     /// <https://fetch.spec.whatwg.org/#determine-the-network-partition-key>
-    pub(crate) fn determine_the_network_partition_key(&self) -> Option<Site> {
-        // Step 1. Let topLevelOrigin be environment’s top-level origin.
-        // https://html.spec.whatwg.org/multipage/#concept-environment-top-level-origin
-        let top_level_origin = if self.window().is_top_level() {
-            Some(self.origin().immutable().clone())
-        } else if let Some(top_level_document) = self.window().top_level_document_if_local() {
-            Some(top_level_document.origin().immutable().clone())
-        } else if let Ok(ancestor_origins) = self.internal_ancestor_origin_objects_list.try_borrow()
-        {
-            ancestor_origins
-                .as_ref()
-                .and_then(|ancestors| ancestors.last().cloned())
-        } else {
-            None
-        };
-
-        // Step 2. If topLevelOrigin is null, then set topLevelOrigin to environment’s
-        // top-level creation URL’s origin.
-        let top_level_origin = top_level_origin.or_else(|| {
-            self.window()
-                .as_global_scope()
-                .top_level_creation_url()
-                .map(|url| url.origin())
-        });
-
-        // Step 3. Assert: topLevelOrigin is an origin.
-        let top_level_origin = top_level_origin.expect("topLevelOrigin must be an origin");
-
-        // Step 4. Let topLevelSite be the result of obtaining a site, given topLevelOrigin.
-        let top_level_site = Site::from_origin(&top_level_origin);
-
-        // Step 5. Let secondKey be null or an implementation-defined value.
-        //
-        // We choose to do nothing here
-
-        // Step 6. Return (topLevelSite, secondKey).
-        Some(top_level_site)
+    pub(crate) fn determine_the_network_partition_key(&self) -> Option<TopLevelPartition> {
+        Some(self.window().as_global_scope().top_level_partition())
     }
 
     pub(crate) fn highlight_dom_node(&self, node: Option<&Node>) {
@@ -7484,8 +7465,8 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
 
         let node = new_body.upcast::<Node>();
         match node.type_id() {
-            NodeTypeId::Element(ElementTypeId::HTMLElement(HTMLElementTypeId::HTMLBodyElement)) |
-            NodeTypeId::Element(ElementTypeId::HTMLElement(
+            NodeTypeId::Element(ElementTypeId::HTMLElement(HTMLElementTypeId::HTMLBodyElement))
+            | NodeTypeId::Element(ElementTypeId::HTMLElement(
                 HTMLElementTypeId::HTMLFrameSetElement,
             )) => {},
             _ => {
@@ -7556,8 +7537,8 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
     fn Links(&self, cx: &mut JSContext) -> DomRoot<HTMLCollection> {
         self.links.or_init(|| {
             HTMLCollection::new_with_filter_fn(cx, &self.window, self.upcast(), |element, _| {
-                (element.is::<HTMLAnchorElement>() || element.is::<HTMLAreaElement>()) &&
-                    element.has_attribute(&local_name!("href"))
+                (element.is::<HTMLAnchorElement>() || element.is::<HTMLAreaElement>())
+                    && element.has_attribute(&local_name!("href"))
             })
         })
     }
@@ -7834,16 +7815,16 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
                         elem.get_name().as_ref() == Some(&self.name)
                     },
                     HTMLElementTypeId::HTMLImageElement => elem.get_name().is_some_and(|name| {
-                        name == *self.name ||
-                            !name.is_empty() && elem.get_id().as_ref() == Some(&self.name)
+                        name == *self.name
+                            || !name.is_empty() && elem.get_id().as_ref() == Some(&self.name)
                     }),
                     HTMLElementTypeId::HTMLEmbedElement => {
                         is_exposed(elem) && elem.get_name().as_ref() == Some(&self.name)
                     },
                     HTMLElementTypeId::HTMLObjectElement => {
-                        is_exposed(elem) &&
-                            (elem.get_name().as_ref() == Some(&self.name) ||
-                                elem.get_id().as_ref() == Some(&self.name))
+                        is_exposed(elem)
+                            && (elem.get_name().as_ref() == Some(&self.name)
+                                || elem.get_id().as_ref() == Some(&self.name))
                     },
                     _ => false,
                 }
@@ -8545,9 +8526,9 @@ fn is_named_element_with_name_attribute(elem: &Element) -> bool {
         _ => return false,
     };
     match type_ {
-        HTMLElementTypeId::HTMLFormElement |
-        HTMLElementTypeId::HTMLIFrameElement |
-        HTMLElementTypeId::HTMLImageElement => true,
+        HTMLElementTypeId::HTMLFormElement
+        | HTMLElementTypeId::HTMLIFrameElement
+        | HTMLElementTypeId::HTMLImageElement => true,
         HTMLElementTypeId::HTMLEmbedElement | HTMLElementTypeId::HTMLObjectElement => {
             is_exposed(elem)
         },
