@@ -8,8 +8,8 @@ mod accelerated_gl_media;
 pub(crate) mod app;
 pub(crate) mod chrome;
 pub(crate) mod cli;
-pub(crate) mod dialog;
 pub(crate) mod event_loop;
+mod file_chooser;
 #[cfg(feature = "gamepad")]
 pub(crate) mod gamepad;
 pub mod geometry;
@@ -17,12 +17,11 @@ mod gui;
 pub(crate) mod headed_window;
 mod headless_window;
 mod keyutils;
-mod passkey_dialog;
 mod passkey_flow;
 mod passkeys;
-mod protocols;
 #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 mod profile;
+mod protocols;
 pub(crate) mod session;
 mod tracing;
 #[cfg(feature = "webxr")]

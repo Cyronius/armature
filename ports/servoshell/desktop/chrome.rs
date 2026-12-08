@@ -810,11 +810,10 @@ impl Chrome {
     }
 
     /// The page withdrew a dialog, for example by navigating away.
-    pub(crate) fn hide_dialog(&self, control: EmbedderControlId) -> bool {
-        let mut dialogs = self.dialogs.borrow_mut();
-        let before = dialogs.len();
-        dialogs.retain(|(_, _, dialog)| dialog.control_id() != Some(control));
-        dialogs.len() != before
+    pub(crate) fn hide_dialog(&self, control: EmbedderControlId) {
+        self.dialogs
+            .borrow_mut()
+            .retain(|(_, _, dialog)| dialog.control_id() != Some(control));
     }
 
     pub(crate) fn dismiss_dialogs_for(&self, webview: WebViewId) {

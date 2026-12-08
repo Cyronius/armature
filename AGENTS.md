@@ -86,8 +86,7 @@ Everything goes through `./mach` (Python, run via `uv`).
   web technologies. Everything Armature draws itself belongs in the web chrome, including UI that pages trigger
   (HTTP login, `<select>` popups, color pickers, context menus, passkey choosers). Only dialogs the OS owns stay
   native (the file chooser portal, polkit and keyring prompts, OS user verification); the shell reaches them through
-  the API. Don't build new UI in egui or another native toolkit. The egui dialogs in `desktop/dialog.rs` are legacy:
-  move them to the web chrome rather than extending them.
+  the API. Don't build new UI in egui or another native toolkit; egui is left only compositing the window.
 - Anything the shell needs beyond the web platform (saved logins and other profile data, the OS keyring, downloads,
   window control) is exposed to it by servoshell as an API: the JSON `op` requests handled in
   `chrome.rs::handle_request`. Document each API so any frontend can use it.

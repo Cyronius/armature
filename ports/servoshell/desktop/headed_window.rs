@@ -47,8 +47,8 @@ use super::geometry::{winit_position_to_euclid_point, winit_size_to_euclid_size}
 use super::keyutils::{CMD_OR_ALT, keyboard_event_from_winit};
 use crate::desktop::accelerated_gl_media::setup_gl_accelerated_media;
 use crate::desktop::chrome::{Chrome, PageDialog};
-use crate::desktop::dialog::Dialog;
 use crate::desktop::event_loop::{AppEvent, RepaintEventLoopWaker};
+use crate::desktop::file_chooser::FileChooser;
 use crate::desktop::gui::Gui;
 use crate::desktop::keyutils::CMD_OR_CONTROL;
 use crate::desktop::passkey_flow::PasskeyFlow;
@@ -106,8 +106,8 @@ pub struct HeadedWindow {
     /// The last title set on this window. We need to store this value here, as `winit::Window::title`
     /// is not supported very many platforms.
     last_title: RefCell<String>,
-    /// The current set of open dialogs.
-    dialogs: RefCell<HashMap<WebViewId, Vec<Dialog>>>,
+    /// The system file choosers open for pages.
+    file_choosers: RefCell<HashMap<WebViewId, Vec<FileChooser>>>,
     /// The [`EmbedderControlId`] of the currently showing [`InputMethod`] interfaces,
     /// if one is showing.
     visible_input_method: Cell<Option<EmbedderControlId>>,
@@ -229,7 +229,7 @@ impl HeadedWindow {
             pending_keyboard_events: Default::default(),
             rendering_context,
             last_title: RefCell::new(String::from(INITIAL_WINDOW_TITLE)),
-            dialogs: Default::default(),
+            file_choosers: Default::default(),
             visible_input_method: Default::default(),
             last_mouse_position: Default::default(),
         })
@@ -762,50 +762,17 @@ impl HeadedWindow {
         );
     }
 
-    pub(crate) fn for_each_active_dialog(
-        &self,
-        window: &ServoShellWindow,
-        callback: impl Fn(&mut Dialog) -> bool,
-    ) {
-        let Some(active_webview) = self.focused_webview(window) else {
-            return;
-        };
-        let mut dialogs = self.dialogs.borrow_mut();
-        let Some(dialogs) = dialogs.get_mut(&active_webview.id()) else {
-            return;
-        };
-        if dialogs.is_empty() {
-            return;
+    /// Answers each page whose file chooser has closed.
+    pub(crate) fn poll_file_choosers(&self) {
+        let mut file_choosers = self.file_choosers.borrow_mut();
+        for choosers in file_choosers.values_mut() {
+            choosers.retain_mut(FileChooser::poll);
         }
-
-        // If a dialog is open, clear any Servo cursor. TODO: This should restore the
-        // cursor too, when all dialogs close. In general, we need a better cursor
-        // management strategy.
-        self.set_cursor(Cursor::Default);
-        dialogs.retain_mut(callback);
+        file_choosers.retain(|_, choosers| !choosers.is_empty());
     }
 
-    fn add_dialog(&self, webview_id: WebViewId, dialog: Dialog) {
-        self.dialogs
-            .borrow_mut()
-            .entry(webview_id)
-            .or_default()
-            .push(dialog)
-    }
-
-    fn remove_dialog(&self, webview_id: WebViewId, embedder_control_id: EmbedderControlId) {
-        let mut dialogs = self.dialogs.borrow_mut();
-        if let Some(dialogs) = dialogs.get_mut(&webview_id) {
-            dialogs.retain(|dialog| dialog.embedder_control_id() != Some(embedder_control_id));
-        }
-        dialogs.retain(|_, dialogs| !dialogs.is_empty());
-    }
-
-    fn has_active_dialog_for_webview(&self, webview_id: WebViewId) -> bool {
-        // First lazily clean up any empty dialog vectors.
-        let mut dialogs = self.dialogs.borrow_mut();
-        dialogs.retain(|_, dialogs| !dialogs.is_empty());
-        dialogs.contains_key(&webview_id)
+    fn has_file_chooser(&self, webview_id: WebViewId) -> bool {
+        self.file_choosers.borrow().contains_key(&webview_id)
     }
 
     pub(crate) fn handle_winit_window_event(
@@ -847,15 +814,10 @@ impl HeadedWindow {
                 .get()
                 .is_some_and(|point| self.chrome_contains(point))
         });
+        // The page takes no pointer input while its file chooser is open.
         let should_forward_mouse_event_to_egui = || {
-            // If a dialog is showing, it always captures all mouse events.
-            if self
-                .focused_webview(&window)
-                .is_some_and(|webview| self.has_active_dialog_for_webview(webview.id()))
-            {
-                return true;
-            }
-            false
+            self.focused_webview(&window)
+                .is_some_and(|webview| self.has_file_chooser(webview.id()))
         };
 
         // Handle the event
@@ -1448,88 +1410,60 @@ impl PlatformWindow for HeadedWindow {
         self.winit_window.has_focus()
     }
 
+    // Without the web chrome (it is created just after the window) a request is dropped, which
+    // answers it the way headless runs do.
     fn show_embedder_control(&self, webview_id: WebViewId, embedder_control: EmbedderControl) {
         let control_id = embedder_control.id();
-        match embedder_control {
-            EmbedderControl::SelectElement(prompt) => {
-                let offset = self.view_offset(webview_id);
-                if let Some(chrome) = self.chrome.borrow().as_ref() {
-                    let rect = prompt.position().to_f32() / self.hidpi_scale_factor();
-                    let rect = rect.translate(offset).to_untyped();
-                    chrome.show_dialog(webview_id, PageDialog::Select(prompt, rect));
-                    return;
-                }
-                self.add_dialog(
-                    webview_id,
-                    Dialog::new_select_element_dialog(prompt, offset),
-                );
-            },
-            EmbedderControl::ColorPicker(color_picker) => {
-                let offset = self.view_offset(webview_id);
-                if let Some(chrome) = self.chrome.borrow().as_ref() {
-                    let rect = color_picker.position().to_f32() / self.hidpi_scale_factor();
-                    let rect = rect.translate(offset).to_untyped();
-                    chrome.show_dialog(webview_id, PageDialog::Color(color_picker, rect));
-                    return;
-                }
-                self.add_dialog(
-                    webview_id,
-                    Dialog::new_color_picker_dialog(color_picker, offset),
-                );
-            },
+        let chrome = self.chrome.borrow();
+        let dialog = match embedder_control {
             EmbedderControl::InputMethod(input_method_control) => {
                 self.show_ime(webview_id, control_id, input_method_control);
+                return;
             },
             EmbedderControl::FilePicker(file_picker) => {
                 let waker = RepaintEventLoopWaker::new(self.event_loop_proxy.clone(), self.id());
-                self.add_dialog(
-                    webview_id,
-                    Dialog::new_file_dialog(file_picker, &self.winit_window, waker),
-                );
+                self.file_choosers
+                    .borrow_mut()
+                    .entry(webview_id)
+                    .or_default()
+                    .push(FileChooser::open(file_picker, &self.winit_window, waker));
+                return;
             },
-            EmbedderControl::SimpleDialog(simple_dialog) => {
-                if let Some(chrome) = self.chrome.borrow().as_ref() {
-                    chrome.show_dialog(webview_id, PageDialog::Simple(simple_dialog));
-                } else {
-                    self.add_dialog(webview_id, Dialog::new_simple_dialog(simple_dialog));
-                }
+            EmbedderControl::SelectElement(prompt) => {
+                let rect = prompt.position().to_f32() / self.hidpi_scale_factor();
+                let rect = rect.translate(self.view_offset(webview_id)).to_untyped();
+                PageDialog::Select(prompt, rect)
             },
+            EmbedderControl::ColorPicker(color_picker) => {
+                let rect = color_picker.position().to_f32() / self.hidpi_scale_factor();
+                let rect = rect.translate(self.view_offset(webview_id)).to_untyped();
+                PageDialog::Color(color_picker, rect)
+            },
+            EmbedderControl::SimpleDialog(simple_dialog) => PageDialog::Simple(simple_dialog),
             EmbedderControl::ContextMenu(prompt) => {
-                let offset = self.view_offset(webview_id);
-                if let Some(chrome) = self.chrome.borrow().as_ref() {
-                    let corner =
-                        prompt.position().min.to_f32() / self.hidpi_scale_factor() + offset;
-                    chrome.show_dialog(
-                        webview_id,
-                        PageDialog::ContextMenu(prompt, (corner.x, corner.y)),
-                    );
-                } else {
-                    self.add_dialog(webview_id, Dialog::new_context_menu(prompt, offset));
-                }
+                let corner = prompt.position().min.to_f32() / self.hidpi_scale_factor() +
+                    self.view_offset(webview_id);
+                PageDialog::ContextMenu(prompt, (corner.x, corner.y))
             },
             EmbedderControl::WebAuthn(prompt) => {
-                if let Some(chrome) = self.chrome.borrow().as_ref() {
-                    let flow = PasskeyFlow::for_profile(prompt.request());
-                    chrome.show_dialog(webview_id, PageDialog::Passkey(prompt, Box::new(flow)));
-                    return;
-                }
-                self.add_dialog(webview_id, Dialog::new_passkey_dialog(prompt));
+                let flow = PasskeyFlow::for_profile(prompt.request());
+                PageDialog::Passkey(prompt, Box::new(flow))
             },
+        };
+        if let Some(chrome) = chrome.as_ref() {
+            chrome.show_dialog(webview_id, dialog);
         }
     }
 
-    fn hide_embedder_control(&self, webview_id: WebViewId, embedder_control_id: EmbedderControlId) {
+    fn hide_embedder_control(&self, _: WebViewId, embedder_control_id: EmbedderControlId) {
         if self.visible_input_method.get() == Some(embedder_control_id) {
             self.visible_input_method.set(None);
             self.winit_window.set_ime_allowed(false);
             return;
         }
-        if let Some(chrome) = self.chrome.borrow().as_ref() &&
-            chrome.hide_dialog(embedder_control_id)
-        {
-            return;
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.hide_dialog(embedder_control_id);
         }
-        self.remove_dialog(webview_id, embedder_control_id);
     }
 
     fn show_bluetooth_device_dialog(
@@ -1539,20 +1473,13 @@ impl PlatformWindow for HeadedWindow {
     ) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             chrome.show_dialog(webview_id, PageDialog::Device(request));
-            return;
         }
-        self.add_dialog(webview_id, Dialog::new_device_selection_dialog(request));
     }
 
     fn show_permission_dialog(&self, webview_id: WebViewId, permission_request: PermissionRequest) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             chrome.show_dialog(webview_id, PageDialog::Permission(permission_request));
-            return;
         }
-        self.add_dialog(
-            webview_id,
-            Dialog::new_permission_request_dialog(permission_request),
-        );
     }
 
     fn show_http_authentication_dialog(
@@ -1562,16 +1489,11 @@ impl PlatformWindow for HeadedWindow {
     ) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             chrome.show_dialog(webview_id, PageDialog::Login(authentication_request));
-            return;
         }
-        self.add_dialog(
-            webview_id,
-            Dialog::new_authentication_dialog(authentication_request),
-        );
     }
 
     fn dismiss_embedder_controls_for_webview(&self, webview_id: WebViewId) {
-        self.dialogs.borrow_mut().remove(&webview_id);
+        self.file_choosers.borrow_mut().remove(&webview_id);
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             chrome.dismiss_dialogs_for(webview_id);
         }
