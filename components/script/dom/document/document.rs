@@ -74,7 +74,7 @@ use servo_base::id::{ContainerTimingID, LCPCandidateID, PipelineId, WebViewId};
 use servo_base::{Epoch, generic_channel};
 use servo_config::pref;
 use servo_constellation_traits::{
-    ClipboardFeature, ClipboardPolicy, NavigationHistoryBehavior, PaintMetricEvent,
+    PolicyFeature, PermissionsPolicy, NavigationHistoryBehavior, PaintMetricEvent,
     ScriptToConstellationMessage,
 };
 use servo_media::{ClientContextId, ServoMedia};
@@ -808,7 +808,7 @@ pub(crate) struct Document {
 
     executing_copy_command: Cell<bool>,
     #[no_trace]
-    clipboard_policy: RefCell<ClipboardPolicy>,
+    permissions_policy: RefCell<PermissionsPolicy>,
     #[no_trace]
     pending_clipboard_change: RefCell<Option<embedder_traits::ClipboardChange>>,
 
@@ -3862,11 +3862,16 @@ impl Document {
         // feature, document, and document's origin is "Enabled", then return true.
         // Step 4. Return false.
         let feature = match feature {
-            PermissionName::Clipboard_read => ClipboardFeature::Read,
-            PermissionName::Clipboard_write => ClipboardFeature::Write,
+            PermissionName::Clipboard_read => PolicyFeature::ClipboardRead,
+            PermissionName::Clipboard_write => PolicyFeature::ClipboardWrite,
+            PermissionName::Microphone => PolicyFeature::Microphone,
             _ => return true,
         };
-        self.clipboard_policy
+        self.allows_permissions_policy_feature(feature)
+    }
+
+    pub(crate) fn allows_permissions_policy_feature(&self, feature: PolicyFeature) -> bool {
+        self.permissions_policy
             .borrow()
             .allows(feature, self.origin().immutable())
     }
@@ -3901,12 +3906,12 @@ impl Document {
         }
     }
 
-    pub(crate) fn set_clipboard_policy(&self, policy: ClipboardPolicy) {
-        self.clipboard_policy.replace(policy);
+    pub(crate) fn set_permissions_policy(&self, policy: PermissionsPolicy) {
+        self.permissions_policy.replace(policy);
     }
 
-    pub(crate) fn clipboard_policy(&self) -> ClipboardPolicy {
-        self.clipboard_policy.borrow().clone()
+    pub(crate) fn permissions_policy(&self) -> PermissionsPolicy {
+        self.permissions_policy.borrow().clone()
     }
 
     /// Add an [`IntersectionObserver`] to the [`Document`], to be processed in the [`Document`]'s event loop.
@@ -4707,7 +4712,7 @@ impl Document {
             protocol_handler_automation_mode: Default::default(),
             layout_animations_test_enabled: pref!(layout_animations_test_enabled),
             executing_copy_command: Cell::new(false),
-            clipboard_policy: Default::default(),
+            permissions_policy: Default::default(),
             pending_clipboard_change: Default::default(),
             state_override: Default::default(),
             value_override: Default::default(),

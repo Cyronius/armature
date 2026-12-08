@@ -1009,12 +1009,12 @@ where
             return;
         }
 
-        if parent_pipeline_id.is_some() && load_data.clipboard_container_policy.is_none() {
-            load_data.clipboard_container_policy = self
+        if parent_pipeline_id.is_some() && load_data.container_permissions_policy.is_none() {
+            load_data.container_permissions_policy = self
                 .browsing_contexts
                 .get(&browsing_context_id)
                 .and_then(|context| self.pipelines.get(&context.pipeline_id))
-                .and_then(|pipeline| pipeline.load_data.clipboard_container_policy.clone());
+                .and_then(|pipeline| pipeline.load_data.container_permissions_policy.clone());
         }
 
         debug!("Creating new pipeline ({new_pipeline_id:?}) in {browsing_context_id}");

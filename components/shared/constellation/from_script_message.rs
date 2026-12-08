@@ -47,7 +47,7 @@ use webgpu_traits::{WebGPU, WebGPUAdapterResponse};
 
 use crate::structured_data::{BroadcastChannelMsg, StructuredSerializedData};
 use crate::{
-    ClipboardContainerPolicy, LogEntry, MessagePortMsg, PortMessageTask, PortTransferInfo,
+    ContainerPermissionsPolicy, LogEntry, MessagePortMsg, PortMessageTask, PortTransferInfo,
     SessionHistoryTraversalRequest, WindowSizeType,
 };
 
@@ -180,7 +180,7 @@ pub struct LoadData {
     /// If this request is for the initial about:blank document.
     pub is_initial_about_blank: bool,
     /// Clipboard Permissions Policy inherited from the iframe container, when present.
-    pub clipboard_container_policy: Option<ClipboardContainerPolicy>,
+    pub container_permissions_policy: Option<ContainerPermissionsPolicy>,
 }
 
 impl LoadData {
@@ -221,7 +221,7 @@ impl LoadData {
             creation_sandboxing_flag_set,
             container_document_encoding: None,
             is_initial_about_blank: false,
-            clipboard_container_policy: None,
+            container_permissions_policy: None,
         }
     }
 

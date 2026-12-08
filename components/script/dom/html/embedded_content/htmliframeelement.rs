@@ -20,7 +20,7 @@ use script_bindings::cell::DomRefCell;
 use script_traits::{NewPipelineInfo, UpdatePipelineIdReason};
 use servo_base::id::{BrowsingContextId, PipelineId, WebViewId};
 use servo_constellation_traits::{
-    ClipboardContainerPolicy, IFrameLoadInfo, IFrameLoadInfoWithData, LoadData, LoadOrigin,
+    ContainerPermissionsPolicy, IFrameLoadInfo, IFrameLoadInfoWithData, LoadData, LoadOrigin,
     NavigationHistoryBehavior, ScriptToConstellationMessage, TargetSnapshotParams,
 };
 use servo_url::ServoUrl;
@@ -193,8 +193,8 @@ impl HTMLIFrameElement {
             "about:blank" | "about:srcdoc" => parent_origin.clone(),
             _ => declared_url.origin(),
         };
-        load_data.clipboard_container_policy = Some(ClipboardContainerPolicy::new(
-            document.clipboard_policy(),
+        load_data.container_permissions_policy = Some(ContainerPermissionsPolicy::new(
+            document.permissions_policy(),
             parent_origin,
             &source_origin,
             &self.Allow().str(),

@@ -83,6 +83,7 @@ webcrypto = []
 webgpu = []
 webgl = []
 webnn = []
+webspeech = []
 webxr = ["gamepad", "webgl", "webxr-api"]
 
 [lints]

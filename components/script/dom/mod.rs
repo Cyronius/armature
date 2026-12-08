@@ -361,6 +361,10 @@ pub(crate) mod gpucanvascontext;
 pub(crate) mod webnn;
 #[cfg(feature = "webnn")]
 pub(crate) use self::webnn::*;
+#[cfg(feature = "webspeech")]
+pub(crate) mod speech;
+#[cfg(feature = "webspeech")]
+pub(crate) use self::speech::*;
 #[cfg(feature = "webcrypto")]
 pub(crate) mod webcrypto;
 #[cfg(feature = "webcrypto")]

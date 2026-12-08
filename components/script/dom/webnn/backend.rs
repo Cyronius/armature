@@ -87,9 +87,6 @@ pub(crate) enum Request {
     },
 }
 
-/// The most threads ONNX Runtime may use for one operation, shared by all graphs.
-const MAX_RUNTIME_THREADS: usize = 4;
-
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Allocate an id for a backend object. Ids are allocated on the script side so that requests
@@ -121,8 +118,6 @@ pub(crate) fn send(request: Request) {
 
 #[derive(Default)]
 struct Backend {
-    /// Whether the ONNX Runtime library has been loaded, or why loading it failed.
-    runtime: Option<Result<(), String>>,
     contexts: HashMap<BackendId, MLContext<'static>>,
     graphs: HashMap<BackendId, MLGraph<'static>>,
     tensors: HashMap<BackendId, MLTensor>,
@@ -147,41 +142,6 @@ fn guarded<T>(f: impl FnOnce() -> Result<T, BackendError>) -> Result<T, BackendE
 }
 
 impl Backend {
-    /// Load ONNX Runtime, once. `ort` panics if the library cannot be found when it is first
-    /// used, so check for it explicitly and report a missing library as `NotSupportedError`.
-    fn ensure_runtime(&mut self) -> Result<(), BackendError> {
-        let runtime = self.runtime.get_or_insert_with(|| {
-            let path = std::env::var("ORT_DYLIB_PATH")
-                .ok()
-                .filter(|path| !path.is_empty())
-                .unwrap_or_else(|| default_runtime_library().to_owned());
-            let environment = ort::init_from(&path).map_err(|error| {
-                format!(
-                    "WebNN needs ONNX Runtime, which could not be loaded from {path:?}: {error}"
-                )
-            })?;
-            // By default every ONNX Runtime session gets a thread pool as large as the machine,
-            // and a page can create many graphs. Share one small pool instead. Environment
-            // settings are first-come, so committing here also takes precedence over rustnn's
-            // own initialization.
-            let threads = thread::available_parallelism()
-                .map_or(1, |threads| threads.get())
-                .min(MAX_RUNTIME_THREADS);
-            let thread_pool = ort::environment::GlobalThreadPoolOptions::default()
-                .with_intra_threads(threads)
-                .and_then(|options| options.with_inter_threads(1))
-                .and_then(|options| options.with_spin_control(false))
-                .map_err(|error| format!("Could not configure ONNX Runtime: {error}"))?;
-            environment
-                .with_name("WebNN")
-                .with_telemetry(false)
-                .with_global_thread_pool(thread_pool)
-                .commit();
-            Ok(())
-        });
-        runtime.clone().map_err(BackendError::NotSupported)
-    }
-
     fn handle(&mut self, request: Request) {
         match request {
             Request::CreateContext {
@@ -190,16 +150,18 @@ impl Backend {
                 accelerated,
                 reply,
             } => {
-                let result = self.ensure_runtime().and_then(|_| {
-                    guarded(|| {
-                        let options = MLContextOptions::new(power_preference, accelerated);
-                        let context = MLContext::create(&options)
-                            .map_err(|error| BackendError::NotSupported(error.to_string()))?;
-                        let accelerated = context.accelerated();
-                        self.contexts.insert(id, context);
-                        Ok(accelerated)
-                    })
-                });
+                let result = crate::onnx::ensure_runtime()
+                    .map_err(BackendError::NotSupported)
+                    .and_then(|_| {
+                        guarded(|| {
+                            let options = MLContextOptions::new(power_preference, accelerated);
+                            let context = MLContext::create(&options)
+                                .map_err(|error| BackendError::NotSupported(error.to_string()))?;
+                            let accelerated = context.accelerated();
+                            self.contexts.insert(id, context);
+                            Ok(accelerated)
+                        })
+                    });
                 reply(result);
             },
             Request::DestroyContext { id } => {
@@ -328,14 +290,4 @@ fn named_tensors<'a>(
 
 fn missing() -> BackendError {
     BackendError::Operation("The WebNN object has been destroyed".to_owned())
-}
-
-fn default_runtime_library() -> &'static str {
-    if cfg!(target_os = "windows") {
-        "onnxruntime.dll"
-    } else if cfg!(target_os = "macos") {
-        "libonnxruntime.dylib"
-    } else {
-        "libonnxruntime.so"
-    }
 }

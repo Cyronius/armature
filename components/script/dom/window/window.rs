@@ -185,6 +185,10 @@ use crate::dom::selection::Selection;
 use crate::dom::selection_range::RootedSelectionBoundary;
 use crate::dom::serviceworker::cachestorage::CacheStorage;
 use crate::dom::shadowroot::shadowroot::ShadowRoot;
+#[cfg(feature = "webspeech")]
+use crate::dom::speech::audio::CaptureControl;
+#[cfg(feature = "webspeech")]
+use crate::dom::speech::speechsynthesis::SpeechSynthesis;
 use crate::dom::storage::Storage;
 use crate::dom::svg::svgelement::SVGElement;
 use crate::dom::svg::svggeometry;
@@ -305,6 +309,12 @@ pub(crate) struct Window {
     #[ignore_malloc_size_of = "TODO: Add MallocSizeOf support to layout"]
     layout: RefCell<Box<dyn Layout>>,
     navigator: MutNullableDom<Navigator>,
+    #[cfg(feature = "webspeech")]
+    speech_synthesis: MutNullableDom<SpeechSynthesis>,
+    #[cfg(feature = "webspeech")]
+    #[no_trace]
+    #[ignore_malloc_size_of = "Native speech capture handles"]
+    speech_captures: std::cell::RefCell<Vec<std::sync::Weak<CaptureControl>>>,
     #[cfg(feature = "webcrypto")]
     crypto: MutNullableDom<crate::dom::crypto::Crypto>,
     #[no_trace]
@@ -579,6 +589,8 @@ impl Window {
     }
 
     fn clear_js_runtime_common(&self) {
+        #[cfg(feature = "webspeech")]
+        self.stop_speech();
         self.stop_geolocation_watches();
         self.as_global_scope()
             .remove_web_messaging_and_dedicated_workers_infra();
@@ -625,6 +637,30 @@ impl Window {
         self.as_global_scope()
             .task_manager()
             .cancel_all_tasks_and_ignore_future_tasks();
+    }
+
+    #[cfg(feature = "webspeech")]
+    pub(crate) fn track_speech_capture(&self, control: &Arc<CaptureControl>) {
+        let mut captures = self.speech_captures.borrow_mut();
+        captures.retain(|capture| capture.strong_count() > 0);
+        captures.push(Arc::downgrade(control));
+    }
+
+    #[cfg(feature = "webspeech")]
+    fn stop_speech(&self) {
+        if let Some(synthesis) = self.speech_synthesis.get() {
+            synthesis.shutdown();
+        }
+        for control in self
+            .speech_captures
+            .take()
+            .into_iter()
+            .filter_map(|capture| capture.upgrade())
+        {
+            control
+                .abort
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
     }
 
     /// Get a sender to the time profiler thread.
@@ -1770,6 +1806,12 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
     /// <https://html.spec.whatwg.org/multipage/#dom-navigator>
     fn Navigator(&self, cx: &mut JSContext) -> DomRoot<Navigator> {
         self.navigator.or_init(|| Navigator::new(cx, self))
+    }
+
+    #[cfg(feature = "webspeech")]
+    fn SpeechSynthesis(&self, cx: &mut JSContext) -> DomRoot<SpeechSynthesis> {
+        self.speech_synthesis
+            .or_init(|| SpeechSynthesis::new(cx, self))
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-clientinformation>
@@ -3807,6 +3849,9 @@ impl Window {
     }
 
     pub(crate) fn suspend(&self, cx: &mut JSContext) {
+        #[cfg(feature = "webspeech")]
+        self.stop_speech();
+
         // Suspend timer events.
         self.as_global_scope().suspend();
 
@@ -4367,6 +4412,10 @@ impl Window {
             layout: RefCell::new(layout),
             image_cache_sender,
             navigator: Default::default(),
+            #[cfg(feature = "webspeech")]
+            speech_synthesis: Default::default(),
+            #[cfg(feature = "webspeech")]
+            speech_captures: Default::default(),
             #[cfg(feature = "webcrypto")]
             crypto: Default::default(),
             location: Default::default(),

@@ -3809,9 +3809,9 @@ impl ScriptThread {
             .and_then(|h| h.typed_get::<ReferrerPolicyHeader>())
             .into();
         document.set_referrer_policy(referrer_policy);
-        document.set_clipboard_policy(servo_constellation_traits::ClipboardPolicy::from_response(
+        document.set_permissions_policy(servo_constellation_traits::PermissionsPolicy::from_response(
             document.origin().immutable(),
-            incomplete.load_data.clipboard_container_policy.as_ref(),
+            incomplete.load_data.container_permissions_policy.as_ref(),
             metadata.headers.as_ref().map(|headers| &**headers),
         ));
 

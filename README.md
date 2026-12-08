@@ -87,6 +87,12 @@ Each points column uses the Armature results for the test IDs covered by that co
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% | +1.2 | -9.22 |
 | **Total** | **62,223** | **83.99% (57,419/62,223)** | **66.5%** | **79.72%** | **+13.1** | **-3.99** |
 
+| Opt-in preview | Tests | Firefox 161.0 | Servo (fork point) | Armature, 6 Dec | vs. Servo (points) | vs. Firefox (points) |
+|---|--:|--:|--:|--:|--:|--:|
+| Web Speech, targeted | 10 | — | — | 90.00% | — | — |
+
+[Web Speech measurement notes](docs/armature/measurement-notes.md#web-speech-preview)
+
 The targeted Windows clipboard run on 24 November passed all 61 tests and 247 subtests.
 [Clipboard measurement notes](docs/armature/measurement-notes.md#targeted-html-and-clipboard-runs)
 
@@ -182,6 +188,13 @@ state-change promises and dispatch `statechange` notifications in request order.
 
 Shared memory messaging, playback statistics, and visibility-based audio interruptions still need work.
 [Web Audio test results](docs/armature/measurement-notes.md#web-audio-rerun)
+
+### Local Web Speech
+
+Armature offers an opt-in Linux preview of `speechSynthesis` and push-to-talk
+`SpeechRecognition`. Both run in English on the CPU through ONNX Runtime.
+The preview includes a local Lessac voice and a permissioned microphone flow
+that produces a final transcript. [Setup, test page, and timings](docs/armature/web-speech.md)
 
 ### Clipboard
 

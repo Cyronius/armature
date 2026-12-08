@@ -2,6 +2,19 @@
 
 Notes on the table in the [README](../../README.md).
 
+## Web Speech preview
+
+On 6 December 2026, the Linux release build with `webspeech` and
+`dom_webspeech_enabled` scored 90.00% across ten targeted `speech-api/`
+test files, with 38 of 39 subtests passing. All files completed. The run
+used one headless worker, the installed English models, a virtual audio
+device, and a network namespace with isolated test ports.
+
+The [tentative pause and resume test](../../tests/wpt/tests/speech-api/SpeechSynthesis-pause-resume.tentative.html)
+expects `paused` to change asynchronously during an utterance. Armature
+updates it during the call. The offline browser smoke test verified the
+playback controls and their events. [Setup, results, and CPU timings](web-speech.md)
+
 ## 30 November 2026 full run
 
 The Armature build at `a8ec884e70b` ran the default `tests/wpt/include.ini` selection on x86-64 Linux with

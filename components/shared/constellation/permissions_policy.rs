@@ -7,20 +7,29 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::{Deserialize, Serialize};
 use servo_url::{Host, ImmutableOrigin, ServoUrl};
 
-/// Clipboard read and write are separately delegated policy-controlled features.
+/// Features enforced by the document and its embedding container.
 #[derive(Clone, Copy)]
-pub enum ClipboardFeature {
-    Read,
-    Write,
+pub enum PolicyFeature {
+    ClipboardRead,
+    ClipboardWrite,
+    Microphone,
+    OnDeviceSpeechRecognition,
 }
 
-impl ClipboardFeature {
-    const ALL: [Self; 2] = [Self::Read, Self::Write];
+impl PolicyFeature {
+    const ALL: [Self; 4] = [
+        Self::ClipboardRead,
+        Self::ClipboardWrite,
+        Self::Microphone,
+        Self::OnDeviceSpeechRecognition,
+    ];
 
     fn name(self) -> &'static str {
         match self {
-            Self::Read => "clipboard-read",
-            Self::Write => "clipboard-write",
+            Self::ClipboardRead => "clipboard-read",
+            Self::ClipboardWrite => "clipboard-write",
+            Self::Microphone => "microphone",
+            Self::OnDeviceSpeechRecognition => "on-device-speech-recognition",
         }
     }
 }
@@ -39,9 +48,9 @@ impl OriginMatch {
                 Self::Subdomain(ImmutableOrigin::Tuple(scheme, Host::Domain(host), port)),
                 ImmutableOrigin::Tuple(origin_scheme, Host::Domain(origin_host), origin_port),
             ) => {
-                scheme == origin_scheme &&
-                    port == origin_port &&
-                    origin_host
+                scheme == origin_scheme
+                    && port == origin_port
+                    && origin_host
                         .strip_suffix(host)
                         .is_some_and(|prefix| prefix.ends_with('.'))
             },
@@ -82,12 +91,12 @@ impl AllowList {
                         Some((scheme, host)) => (format!("{scheme}://{host}"), true),
                         None => (value.to_owned(), false),
                     };
-                    if let Ok(url) = ServoUrl::parse(&value) &&
-                        url.username().is_empty() &&
-                        url.password().is_none() &&
-                        url.path() == "/" &&
-                        url.query().is_none() &&
-                        url.fragment().is_none()
+                    if let Ok(url) = ServoUrl::parse(&value)
+                        && url.username().is_empty()
+                        && url.password().is_none()
+                        && url.path() == "/"
+                        && url.query().is_none()
+                        && url.fragment().is_none()
                     {
                         let origin = url.origin();
                         if !matches!(origin, ImmutableOrigin::Tuple(..)) {
@@ -107,28 +116,28 @@ impl AllowList {
 }
 
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
-pub struct ClipboardPolicy {
-    inherited: [bool; 2],
-    declared: [Option<AllowList>; 2],
+pub struct PermissionsPolicy {
+    inherited: [bool; PolicyFeature::ALL.len()],
+    declared: [Option<AllowList>; PolicyFeature::ALL.len()],
 }
 
-impl Default for ClipboardPolicy {
+impl Default for PermissionsPolicy {
     fn default() -> Self {
         Self {
-            inherited: [true; 2],
-            declared: [None, None],
+            inherited: [true; PolicyFeature::ALL.len()],
+            declared: std::array::from_fn(|_| None),
         }
     }
 }
 
-impl ClipboardPolicy {
+impl PermissionsPolicy {
     pub fn from_response(
         origin: &ImmutableOrigin,
-        container: Option<&ClipboardContainerPolicy>,
+        container: Option<&ContainerPermissionsPolicy>,
         headers: Option<&HeaderMap>,
     ) -> Self {
         let mut policy = Self::default();
-        for feature in ClipboardFeature::ALL {
+        for feature in PolicyFeature::ALL {
             let index = feature as usize;
             policy.inherited[index] =
                 container.is_none_or(|container| container.allows(feature, origin));
@@ -152,34 +161,34 @@ impl ClipboardPolicy {
         policy
     }
 
-    pub fn allows(&self, feature: ClipboardFeature, origin: &ImmutableOrigin) -> bool {
+    pub fn allows(&self, feature: PolicyFeature, origin: &ImmutableOrigin) -> bool {
         let index = feature as usize;
-        self.inherited[index] &&
-            self.declared[index]
+        self.inherited[index]
+            && self.declared[index]
                 .as_ref()
                 .is_none_or(|declaration| declaration.matches(origin))
     }
 }
 
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
-pub struct ClipboardContainerPolicy {
-    parent_policy: ClipboardPolicy,
+pub struct ContainerPermissionsPolicy {
+    parent_policy: PermissionsPolicy,
     parent_origin: ImmutableOrigin,
-    declared: [Option<AllowList>; 2],
+    declared: [Option<AllowList>; PolicyFeature::ALL.len()],
 }
 
-impl ClipboardContainerPolicy {
+impl ContainerPermissionsPolicy {
     pub fn new(
-        parent_policy: ClipboardPolicy,
+        parent_policy: PermissionsPolicy,
         parent_origin: ImmutableOrigin,
         source_origin: &ImmutableOrigin,
         allow: &str,
     ) -> Self {
-        let mut declared = [None, None];
+        let mut declared = std::array::from_fn(|_| None);
         for directive in allow.split(';') {
             let mut tokens = directive.split_ascii_whitespace();
             let Some(name) = tokens.next() else { continue };
-            let Some(feature) = ClipboardFeature::ALL
+            let Some(feature) = PolicyFeature::ALL
                 .into_iter()
                 .find(|feature| feature.name() == name)
             else {
@@ -201,9 +210,9 @@ impl ClipboardContainerPolicy {
         }
     }
 
-    fn allows(&self, feature: ClipboardFeature, origin: &ImmutableOrigin) -> bool {
-        if !self.parent_policy.allows(feature, &self.parent_origin) ||
-            !self.parent_policy.allows(feature, origin)
+    fn allows(&self, feature: PolicyFeature, origin: &ImmutableOrigin) -> bool {
+        if !self.parent_policy.allows(feature, &self.parent_origin)
+            || !self.parent_policy.allows(feature, origin)
         {
             return false;
         }

@@ -8,7 +8,7 @@
 //! embedding/rendering layer all the way to script, thus it should have very minimal dependencies
 //! on other parts of Servo.
 
-mod clipboard_policy;
+mod permissions_policy;
 mod from_script_message;
 mod structured_data;
 
@@ -16,7 +16,7 @@ use std::collections::VecDeque;
 use std::fmt;
 
 use accesskit::ActionRequest;
-pub use clipboard_policy::{ClipboardContainerPolicy, ClipboardFeature, ClipboardPolicy};
+pub use permissions_policy::{ContainerPermissionsPolicy, PolicyFeature, PermissionsPolicy};
 use embedder_traits::user_contents::{
     UserContentManagerId, UserScript, UserScriptId, UserStyleSheet, UserStyleSheetId,
 };

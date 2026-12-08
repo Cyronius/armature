@@ -114,6 +114,7 @@ webgpu = [
     "servo-constellation-traits/webgpu",
 ]
 webnn = ["script/webnn"]
+webspeech = ["script/webspeech"]
 webxr = [
     "webgl",
     "gamepad",
