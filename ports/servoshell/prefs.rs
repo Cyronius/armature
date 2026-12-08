@@ -141,6 +141,7 @@ pub(crate) static EXPERIMENTAL_PREFS: &[&str] = &[
 static WEB_CHROME_PREFS: &[&str] = &[
     "dom_adoptedstylesheet_enabled",
     "dom_intersection_observer_enabled",
+    "dom_popover_enabled",
 ];
 
 #[cfg_attr(any(target_os = "android", target_env = "ohos"), expect(dead_code))]
@@ -1083,6 +1084,17 @@ fn test_profiling_args() {
 fn test_privacy_mode_arg() {
     assert!(!test_parse("").2.privacy_mode);
     assert!(test_parse("--privacy-mode").2.privacy_mode);
+}
+
+#[cfg(not(any(target_os = "android", target_env = "ohos")))]
+#[test]
+fn test_web_chrome_enables_popovers_by_default() {
+    assert!(test_parse("--web-chrome").1.dom_popover_enabled);
+    assert!(
+        !test_parse("--web-chrome --pref=dom_popover_enabled=false")
+            .1
+            .dom_popover_enabled
+    );
 }
 
 #[test]

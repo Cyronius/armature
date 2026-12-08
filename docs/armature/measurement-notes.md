@@ -2,6 +2,22 @@
 
 Notes on the table in the [README](../../README.md).
 
+## 8 December 2026 desktop popovers
+
+The Armature desktop browser enables the Popover API by default. Harvest's browser
+warning checks for the `popover` property on HTML elements. A local replay of the
+warning script passed with the preference enabled and Armature's default user agent.
+The desktop preference test covered the default and the explicit off switch.
+
+The WPT run selected `html/semantics/popovers` on a Linux release build with eight
+headless workers and llvmpipe. WPT already enables popovers through its experimental
+preferences. Armature passed 3,897 of 3,922 subtests and scored 92.25% across 126
+test IDs in 30.4 seconds. Firefox 161.0 scored 92.29% on the same IDs.
+[Firefox 161.0 WPT report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz)
+
+Four unexpected failures in `popover-hide-inactive-document.html` also reproduced
+on the parent build at `470f4e30a68`.
+
 ## Web Speech preview
 
 On 6 December 2026, the Linux release build with `webspeech` and
