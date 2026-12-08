@@ -326,10 +326,19 @@ impl HeadedWindow {
         if let Some(chrome) = self.visible_chrome_view() {
             chrome.set_focused(focused && self.winit_window.has_focus());
         }
-        window
-            .webview_collection
-            .borrow_mut()
-            .set_focused(!focused && self.winit_window.has_focus());
+        // A page closes its `<select>` list when it loses focus, so its popups leave focus alone.
+        let popup = window.active_webview().is_some_and(|view| {
+            self.chrome
+                .borrow()
+                .as_ref()
+                .is_some_and(|chrome| chrome.has_popup(view.id()))
+        });
+        if !popup {
+            window
+                .webview_collection
+                .borrow_mut()
+                .set_focused(!focused && self.winit_window.has_focus());
+        }
     }
 
     pub(crate) fn focus_new_tab_address(&self, window: &ServoShellWindow) {

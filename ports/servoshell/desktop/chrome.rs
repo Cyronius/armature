@@ -830,6 +830,14 @@ impl Chrome {
             .any(|(_, view, dialog)| *view == webview && dialog.is_modal())
     }
 
+    /// Whether the tab has a popup open, such as a `<select>` list.
+    pub(crate) fn has_popup(&self, webview: WebViewId) -> bool {
+        self.dialogs
+            .borrow()
+            .iter()
+            .any(|(_, view, dialog)| *view == webview && dialog.is_popup())
+    }
+
     /// Whether the interface is showing something for a page that needs the keyboard. A
     /// permission request does not take it from the page.
     pub(crate) fn has_dialog(&self, webview: WebViewId) -> bool {
