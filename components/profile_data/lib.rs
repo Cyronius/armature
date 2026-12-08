@@ -307,7 +307,11 @@ impl Stores {
         Ok(self.logins.add(entry).map_err(invalid_or_store)?.id)
     }
 
-    pub fn update_login(&self, id: &str, login: LoginInput) -> Result<()> {
+    /// Changes a saved login; an empty password keeps the saved one.
+    pub fn update_login(&self, id: &str, mut login: LoginInput) -> Result<()> {
+        if login.password.is_empty() {
+            login.password = self.reveal_password(id)?;
+        }
         let entry = login.into_entry()?;
         self.logins.update(id, entry).map_err(invalid_or_store)?;
         Ok(())
@@ -388,7 +392,11 @@ impl Stores {
             .guid)
     }
 
-    pub fn update_card(&self, id: &str, card: CardInput) -> Result<()> {
+    /// Changes a saved card; an empty number keeps the saved one.
+    pub fn update_card(&self, id: &str, mut card: CardInput) -> Result<()> {
+        if card.number.is_empty() {
+            card.number = self.reveal_card_number(id)?;
+        }
         self.autofill
             .update_credit_card(id.into(), card.fields()?)
             .map_err(store_error)

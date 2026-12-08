@@ -73,6 +73,19 @@ fn logins_are_checked_updated_and_deleted() {
         "two"
     );
     let same = id.clone();
+    data.call(move |stores| stores.update_login(&same, login("https://example.com", "grace", "")))
+        .unwrap();
+    let same = id.clone();
+    assert_eq!(
+        data.call(move |stores| stores.reveal_password(&same))
+            .unwrap(),
+        "two"
+    );
+    assert_eq!(
+        data.call(|stores| stores.list_logins()).unwrap()[0].username,
+        "grace"
+    );
+    let same = id.clone();
     data.call(move |stores| stores.delete_login(&same)).unwrap();
     assert_eq!(
         data.call(move |stores| stores.delete_login(&id)),
@@ -121,6 +134,29 @@ fn cards_keep_no_security_code_and_list_without_numbers() {
         data.call(move |stores| stores.reveal_card_number(&same))
             .unwrap(),
         "4111111111111111"
+    );
+    let same = id.clone();
+    data.call(move |stores| {
+        stores.update_card(
+            &same,
+            CardInput {
+                name: "A. Lovelace".into(),
+                exp_month: 1,
+                exp_year: 2031,
+                ..Default::default()
+            },
+        )
+    })
+    .unwrap();
+    let same = id.clone();
+    assert_eq!(
+        data.call(move |stores| stores.reveal_card_number(&same))
+            .unwrap(),
+        "4111111111111111"
+    );
+    assert_eq!(
+        data.call(|stores| stores.list_cards()).unwrap()[0].exp_year,
+        2031
     );
     let cvv = data
         .call(move |stores| {
