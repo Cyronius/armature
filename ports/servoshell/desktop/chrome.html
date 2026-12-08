@@ -1927,6 +1927,8 @@
   };
   window.openBrowserPanel = name => openBar(VIEWS[name] ? name : "root");
   window.focusAddress = () => openBar("root", {address: addressOf(active())});
+  // Focus can scroll the body while the view is narrower than its new surface; undo that.
+  document.body.addEventListener("scroll", () => document.body.scrollTo(0, 0));
   send("ready");
 </script>
 </html>
