@@ -19,7 +19,7 @@ The chrome WebView is hidden from devtools and WebDriver.
 | Function | Argument | When |
 |---|---|---|
 | `updateChrome(tabs)` | Array of tabs, in window order: `{id, active, url, title, loading, back, forward, opener, icon, dialog}` | A tab changed. `icon` is a data URL or null. `dialog` is the tab's oldest open page dialog or null (see below). |
-| `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, bookmarks, history, downloads, closed, canReopen, canRestore, ...}` | Browser-wide state changed. |
+| `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, bookmarks, history, downloads, closed, canReopen, canRestore, profileData, ...}` | Browser-wide state changed. `profileData` says whether this run keeps saved passwords, cards and addresses (see below). |
 | `chromeEvent(event)` | `{type}`: `summon` (lone Alt), `dismiss` (press on the page), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture | Input the shell saw outside the interface. |
 | `finishChromeRequest(reply)` | `{id, result}` or `{id, error}` | Answer to a request that carried an `id`. |
 | `openBrowserPanel(name)` | Panel name | A shell shortcut asked for a panel. |
@@ -98,4 +98,36 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `savePage` | — | Save the active page as HTML. |
 | `find` | `{text, backward}` | Find in the active page. |
 | `dialogResponse` | `{id, accept, value, index, selected}`, or `{id, action, ...}` for a passkey prompt | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login, `color` a colour picker. |
+| `profile.*` | `{id, ...}` | Saved passwords, cards and addresses; see below. |
 | `queryDOM`, `mutateDOM`, `evaluateScript` | `{id, target, ...}` | Scripting access to a tab, answered through `finishChromeRequest`. |
+
+## Saved passwords, cards and addresses
+
+When `updateBrowser`'s `profileData` is true, the shell keeps an encrypted store of saved logins, cards and addresses
+(Firefox's own stores; see `docs/armature/profile-data.md`). Every request carries an `id` and is answered through
+`finishChromeRequest` with `result` or `error`; an `error` is a sentence that can be shown to the user. `entry` names
+a saved item by the `id` its list gave.
+
+| `op` | Parameters | Result |
+|---|---|---|
+| `profile.logins.list` | — | `[{id, origin, formActionOrigin, httpRealm, username, timeCreated, timeLastUsed, timePasswordChanged, timesUsed}]`, sorted by site |
+| `profile.logins.add` | `{login: {origin, username, password, formActionOrigin?, httpRealm?, usernameField?, passwordField?}}` | The new item's id |
+| `profile.logins.update` | `{entry, login}` | — An empty `password` keeps the saved one. |
+| `profile.logins.delete` | `{entry}` | — |
+| `profile.logins.reveal` | `{entry}` | The password |
+| `profile.cards.list` | — | `[{id, name, lastFour, expMonth, expYear, cardType}]` |
+| `profile.cards.add` | `{card: {name, number, expMonth, expYear}}` | The new item's id |
+| `profile.cards.update` | `{entry, card}` | — An empty `number` keeps the saved one. |
+| `profile.cards.delete` | `{entry}` | — |
+| `profile.cards.reveal` | `{entry}` | The card number |
+| `profile.addresses.list` | — | `[{id, name, organization, streetAddress, addressLevel3, addressLevel2, addressLevel1, postalCode, country, tel, email}]` (the `autocomplete` tokens the fields fill) |
+| `profile.addresses.add` | `{address: {...the same fields}}` | The new item's id |
+| `profile.addresses.update` | `{entry, address}` | — |
+| `profile.addresses.delete` | `{entry}` | — |
+
+- List results never carry a password or a card number. Only `reveal` gives one, and only after the system has
+  confirmed it is the user (polkit action `org.armature.Browser.reveal-secret`, which asks for the login password and
+  then trusts the session for a few minutes). Allow a long timeout for `reveal`, as the user is typing a password.
+- No card security code is stored or accepted.
+- A website is saved as its origin (`https://example.com`). A login with neither `formActionOrigin` nor `httpRealm`
+  belongs to its site's forms.

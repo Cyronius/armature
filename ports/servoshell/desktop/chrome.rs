@@ -742,6 +742,9 @@ pub(crate) struct Chrome {
     transfers: RefCell<Vec<Value>>,
     transfer_events: Receiver<(usize, String, bool)>,
     transfer_sender: Sender<(usize, String, bool)>,
+    /// Answers to `profile.*` requests, which arrive from the profile data thread.
+    profile_replies: Receiver<Value>,
+    profile_sender: Sender<Value>,
     proxy: EventLoopProxy<AppEvent>,
     /// Dialogs pages have open, oldest first, each with the number the interface answers it by.
     dialogs: RefCell<Vec<(u64, WebViewId, PageDialog)>>,
@@ -773,6 +776,7 @@ impl Chrome {
             .build();
         view.show();
         let (transfer_sender, transfer_events) = mpsc::channel();
+        let (profile_sender, profile_replies) = mpsc::channel();
         Self {
             view,
             context,
@@ -791,6 +795,8 @@ impl Chrome {
             transfers: RefCell::new(Vec::new()),
             transfer_events,
             transfer_sender,
+            profile_replies,
+            profile_sender,
             proxy,
             dialogs: RefCell::new(Vec::new()),
             next_dialog: Cell::new(1),
@@ -915,6 +921,9 @@ impl Chrome {
         for reply in self.messages.replies.take() {
             self.deliver("finishChromeRequest", &reply);
         }
+        for reply in self.profile_replies.try_iter() {
+            self.deliver("finishChromeRequest", &reply);
+        }
     }
 
     fn deliver(&self, receiver: &'static str, message: &Value) {
@@ -930,10 +939,10 @@ impl Chrome {
     }
 
     fn update_browser(&self, window: &ServoShellWindow, state: &RunningAppState, tabs: &Value) {
-        #[cfg(target_os = "linux")]
-        let saved_info = super::saved_info::profile_directory().is_some();
-        #[cfg(not(target_os = "linux"))]
-        let saved_info = false;
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+        let profile_data = super::profile::available();
+        #[cfg(not(all(target_os = "linux", not(target_env = "ohos"))))]
+        let profile_data = false;
 
         let mut data = state.browser_data.borrow_mut();
         let mut visits = self.visits.borrow_mut();
@@ -971,7 +980,7 @@ impl Chrome {
             "scheme":url.as_ref().map(Url::scheme),
             "bookmarked":url.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
             "downloads":*self.transfers.borrow(),
-            "savedInfo":saved_info,
+            "profileData":profile_data,
             "canRestore":!data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty(),
             "window":[self.window_size.get().0.round(), self.window_size.get().1.round()],
             "drawer":{"width":data.drawer_width, "pinned":data.drawer_pinned},
@@ -1184,14 +1193,23 @@ impl Chrome {
     ) {
         match request["op"].as_str() {
             Some("ready") => self.ready.set(true),
-            #[cfg(target_os = "linux")]
-            Some("savedInfo") => {
-                if let Some(view) = window.active_webview() &&
-                    let Some(headed) = window.platform_window().as_headed_window()
-                {
-                    headed.show_saved_info(view.id());
-                    window.set_needs_repaint();
-                }
+            #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+            Some(op) if op.starts_with("profile.") => {
+                let id = request["id"].clone();
+                let sender = self.profile_sender.clone();
+                let proxy = self.proxy.clone();
+                super::profile::handle(
+                    op,
+                    &request,
+                    Box::new(move |result| {
+                        let reply = match result {
+                            Ok(value) => json!({ "id": id, "result": value }),
+                            Err(error) => json!({ "id": id, "error": error }),
+                        };
+                        let _ = sender.send(reply);
+                        let _ = proxy.send_event(AppEvent::Waker(None));
+                    }),
+                );
             },
             Some("navigate") => {
                 if let Some(url) = request["url"].as_str() {

@@ -21,8 +21,8 @@ mod passkey_dialog;
 mod passkey_flow;
 mod passkeys;
 mod protocols;
-#[cfg(target_os = "linux")]
-mod saved_info;
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+mod profile;
 pub(crate) mod session;
 mod tracing;
 #[cfg(feature = "webxr")]

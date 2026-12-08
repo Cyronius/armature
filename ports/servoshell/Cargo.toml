@@ -167,8 +167,7 @@ zxcvbn = { version = "3.1.2", default-features = false }
 signal-hook-registry = { workspace = true }
 
 [target.'cfg(all(target_os = "linux", not(target_env = "ohos")))'.dependencies]
-secret-service = { version = "5.2.0", features = ["rt-async-io-crypto-rust"] }
-uuid = { workspace = true }
+servo-profile-data = { path = "../../components/profile_data" }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 servo = { workspace = true, features = ["no-wgl"] }
