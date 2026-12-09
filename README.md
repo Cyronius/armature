@@ -46,50 +46,48 @@ On the 57,419 test IDs with a result in the Firefox 161.0 Ubuntu 22.04 report, A
 **80.00%**, **3.99 percentage points** behind Firefox at **83.99%**. Parentheses in the Firefox column
 show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 
-Each points column uses the Armature results for the test IDs covered by that comparison.
-
 [firefox-161-wpt]: https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz
 
-| Area | Tests | Firefox 161.0 | Servo (fork point) | Armature, 30 Nov | vs. Servo (points) | vs. Firefox (points) |
-|---|--:|--:|--:|--:|--:|--:|
-| CSS | 34,847 | 84.50% (28,822/29,211) | 67.0% | 92.66% | +25.7 | +8.16 |
-| HTML | 10,601 | 81.10% (10,214/10,253) | 66.7% | 95.89% | +29.2 | +14.79 |
-| WebGL conformance | 2,939 | — | 40.5% | 98.16% | +57.7 | — |
-| Referrer Policy | 1,483 | 93.54% | 86.3% | 94.20% | +7.9 | +0.66 |
-| SVG | 1,422 | 89.73% (1,401/1,422) | 24.9% | 97.96% | +73.1 | +8.23 |
-| Encoding | 1,345 | 99.33% | 98.3% | 100.00% | +1.7 | +0.67 |
-| Servo-specific tests | 1,248 | — | 75.6% | 75.87% | -0.1 | — |
-| Fetch | 957 | 84.96% | 66.6% | 98.22% | +31.6 | +13.26 |
-| Content Security Policy | 942 | 87.99% | 79.5% | 95.12% | +15.6 | +7.13 |
-| Editing | 860 | 89.96% | 49.8% | 99.42% | +49.6 | +9.46 |
-| DOM | 845 | 85.86% | 76.3% | 98.46% | +22.2 | +12.60 |
-| IndexedDB | 820 | 99.30% | 57.4% | 99.88% | +42.5 | +0.58 |
-| WebSockets | 799 | 86.11% | 68.1% | 99.75% | +31.7 | +13.64 |
-| MathML | 624 | 84.41% | 45.6% | 96.15% | +50.6 | +11.74 |
-| WebAssembly | 615 | 85.43% (537/615) | 65.3% | 99.35% | +34.1 | +13.92 |
-| XMLHttpRequest | 440 | 97.54% | 92.1% | 99.77% | +7.7 | +2.23 |
-| Mixed Content | 388 | 96.12% | 87.6% | 93.04% | +5.4 | -3.08 |
-| Shadow DOM | 366 | 82.45% (328/366) | 67.3% | 98.91% | +31.6 | +16.46 |
-| Web Audio | 355 | 72.65% | 58.9% | 79.76% | +20.9 | +7.12 |
-| Workers | 336 | 95.38% | 91.8% | 99.11% | +7.3 | +3.73 |
-| Web Crypto | 334 | 66.89% | 97.5% | 100.00% | +2.5 | +33.11 |
-| Streams | 317 | 93.36% | 91.6% | 100.00% | +8.4 | +6.64 |
-| Trusted Types | 249 | 99.42% | 86.7% | 94.78% | +8.1 | -4.64 |
-| Web Animations | 207 | 91.90% | 27.6% | 97.10% | +69.5 | +5.20 |
-| Custom Elements | 203 | 95.11% (202/203) | 76.1% | 98.52% | +22.4 | +3.41 |
-| Upgrade Insecure Requests | 197 | 51.52% (194/197) | 73.6% | 97.46% | +23.9 | +45.94 |
-| DOM Parsing | 94 | 78.69% (58/94) | 43.5% | 93.62% | +50.1 | +14.93 |
-| Compression Streams | 78 | 94.87% | 70.2% | 100.00% | +29.8 | +5.13 |
-| Clipboard | 61 | 71.50% | 25.8% | 91.80% | +66.0 | +20.30 |
-| Focus | 43 | 90.70% | 60.9% | 98.84% | +37.9 | +8.14 |
-| Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% | +78.4 | +0.00 |
-| WebNN | 598 | 0.43% | — | 1.84% | — | +1.41 |
-| Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% | +1.2 | -9.22 |
-| **Total** | **62,223** | **83.99% (57,419/62,223)** | **66.5%** | **79.72%** | **+13.1** | **-3.99** |
+| Area | Tests | Firefox 161.0 | Servo (fork point) | Armature, 30 Nov |
+|---|--:|--:|--:|--:|
+| CSS | 34,847 | 84.50% (28,822/29,211) | 67.0% | 92.66% |
+| HTML | 10,601 | 81.10% (10,214/10,253) | 66.7% | 95.89% |
+| WebGL conformance | 2,939 | — | 40.5% | 98.16% |
+| Referrer Policy | 1,483 | 93.54% | 86.3% | 94.20% |
+| SVG | 1,422 | 89.73% (1,401/1,422) | 24.9% | 97.96% |
+| Encoding | 1,345 | 99.33% | 98.3% | 100.00% |
+| Servo-specific tests | 1,248 | — | 75.6% | 75.87% |
+| Fetch | 957 | 84.96% | 66.6% | 98.22% |
+| Content Security Policy | 942 | 87.99% | 79.5% | 95.12% |
+| Editing | 860 | 89.96% | 49.8% | 99.42% |
+| DOM | 845 | 85.86% | 76.3% | 98.46% |
+| IndexedDB | 820 | 99.30% | 57.4% | 99.88% |
+| WebSockets | 799 | 86.11% | 68.1% | 99.75% |
+| MathML | 624 | 84.41% | 45.6% | 96.15% |
+| WebAssembly | 615 | 85.43% (537/615) | 65.3% | 99.35% |
+| XMLHttpRequest | 440 | 97.54% | 92.1% | 99.77% |
+| Mixed Content | 388 | 96.12% | 87.6% | 93.04% |
+| Shadow DOM | 366 | 82.45% (328/366) | 67.3% | 98.91% |
+| Web Audio | 355 | 72.65% | 58.9% | 79.76% |
+| Workers | 336 | 95.38% | 91.8% | 99.11% |
+| Web Crypto | 334 | 66.89% | 97.5% | 100.00% |
+| Streams | 317 | 93.36% | 91.6% | 100.00% |
+| Trusted Types | 249 | 99.42% | 86.7% | 94.78% |
+| Web Animations | 207 | 91.90% | 27.6% | 97.10% |
+| Custom Elements | 203 | 95.11% (202/203) | 76.1% | 98.52% |
+| Upgrade Insecure Requests | 197 | 51.52% (194/197) | 73.6% | 97.46% |
+| DOM Parsing | 94 | 78.69% (58/94) | 43.5% | 93.62% |
+| Compression Streams | 78 | 94.87% | 70.2% | 100.00% |
+| Clipboard | 61 | 71.50% | 25.8% | 91.80% |
+| Focus | 43 | 90.70% | 60.9% | 98.84% |
+| Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% |
+| WebNN | 598 | 0.43% | — | 1.84% |
+| Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% |
+| **Total** | **62,223** | **83.99% (57,419/62,223)** | **66.5%** | **79.72%** |
 
-| Opt-in preview | Tests | Firefox 161.0 | Servo (fork point) | Armature, 6 Dec | vs. Servo (points) | vs. Firefox (points) |
-|---|--:|--:|--:|--:|--:|--:|
-| Web Speech, targeted | 10 | — | — | 90.00% | — | — |
+| Opt-in preview | Tests | Firefox 161.0 | Servo (fork point) | Armature, 6 Dec |
+|---|--:|--:|--:|--:|
+| Web Speech, targeted | 10 | — | — | 90.00% |
 
 [Web Speech measurement notes](docs/armature/measurement-notes.md#web-speech-preview)
 
@@ -104,13 +102,13 @@ the last client or switch controllers through `skipWaiting()` while preserving
 in-flight responses.
 [Service Worker measurement notes](docs/armature/measurement-notes.md)
 
-| Focused conformance run | Tests | Firefox 161.0 | Armature | vs. Firefox (points) |
-| --- | --: | --: | --: | --: |
-| [Service Worker registration and navigation](docs/armature/measurement-notes.md#7-december-2026-service-worker-registration-storage) | 23 | 88.85% | 90.56% | +1.71 |
-| [WebRTC transceivers, senders, and data channels](docs/armature/measurement-notes.md#7-december-2026-webrtc-rtp-senders) | 10 | 98.33% | 55.31% | -43.02 |
-| [WebRTC receivers and track events](docs/armature/measurement-notes.md#7-december-2026-webrtc-receivers-and-track-events) | 10 | 96.67% | 59.39% | -37.27 |
-| [Canvas video capture and WebRTC](docs/armature/measurement-notes.md#7-december-2026-canvas-video-capture-and-webrtc) | 9 | 100.00% | 94.79% | -5.21 |
-| [HTML popovers](docs/armature/measurement-notes.md#8-december-2026-desktop-popovers) | 126 | 92.29% | 92.25% | -0.04 |
+| Focused conformance run | Tests | Firefox 161.0 | Armature |
+| --- | --: | --: | --: |
+| [Service Worker registration and navigation](docs/armature/measurement-notes.md#7-december-2026-service-worker-registration-storage) | 23 | 88.85% | 90.56% |
+| [WebRTC transceivers, senders, and data channels](docs/armature/measurement-notes.md#7-december-2026-webrtc-rtp-senders) | 10 | 98.33% | 55.31% |
+| [WebRTC receivers and track events](docs/armature/measurement-notes.md#7-december-2026-webrtc-receivers-and-track-events) | 10 | 96.67% | 59.39% |
+| [Canvas video capture and WebRTC](docs/armature/measurement-notes.md#7-december-2026-canvas-video-capture-and-webrtc) | 9 | 100.00% | 94.79% |
+| [HTML popovers](docs/armature/measurement-notes.md#8-december-2026-desktop-popovers) | 126 | 92.29% | 92.25% |
 
 In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
 89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)
