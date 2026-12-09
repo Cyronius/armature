@@ -39,6 +39,7 @@ use malloc_size_of::{MallocSizeOf, MallocSizeOfOps};
 use net_traits::blob_url_store::UrlWithBlobClaim;
 use net_traits::fetch::headers::get_value_from_header_list;
 use net_traits::http_status::HttpStatus;
+use net_traits::mime_classifier::minimize_mime_type;
 use net_traits::policy_container::{RequestPolicyContainer, cross_origin_resource_policy_allows};
 use net_traits::pub_domains::{StoragePartition, TopLevelPartition, is_same_site};
 use net_traits::request::{
@@ -1161,10 +1162,49 @@ pub(crate) async fn http_fetch(
         }
 
         // Step 4.5. If the TAO check for request and response returns failure,
-        // then set request’s timing allow failed flag.
+        // then set request's timing allow failed flag.
         if let Err(()) = tao_check(&fetch_params.request, &fetch_result) {
             fetch_params.timing_info.inner().mark_timing_check_failed();
         }
+
+        // Record the response status, content type and content encoding that
+        // Resource Timing exposes for this hop of the fetch. CORS requests
+        // and same-origin requests expose them; a cross-origin no-cors
+        // response is an opaque filtered response, so its status is zero and
+        // its content type and encoding are empty. The whole redirect chain
+        // counts: a fetch whose URL list contains a cross-origin hop (as
+        // manual navigation redirects accumulate into it) is masked, and a
+        // masked hop stays masked for the whole entry.
+        // https://w3c.github.io/resource-timing/#sec-performanceresourcetiming
+        {
+            let request = &fetch_params.request;
+            let actual = fetch_result.actual_response();
+            let same_origin = match &request.origin {
+                Origin::Origin(origin) => {
+                    request.url_list.iter().all(|url| url.url().origin() == *origin)
+                },
+                Origin::Client => false,
+            };
+            let mut timing = fetch_params.timing_info.inner();
+            if request.mode == RequestMode::CorsMode || same_origin {
+                timing.record_response_status(actual.status.try_code().map(|code| code.as_u16()).unwrap_or(0));
+                if let Some(content_type) = actual
+                    .headers
+                    .get(http::header::CONTENT_TYPE)
+                    .and_then(|value| value.to_str().ok())
+                {
+                    timing.record_content_type(minimize_mime_type(content_type));
+                }
+                if let Some(encoding) = content_encoding_from_headers(&actual.headers) {
+                    timing.record_content_encoding(encoding);
+                }
+            } else {
+                timing.record_response_status(0);
+                timing.record_content_type(String::new());
+                timing.record_content_encoding(String::new());
+            }
+        }
+
         fetch_result.return_internal = false;
         response = Some(fetch_result);
     }
@@ -1307,19 +1347,59 @@ fn tao_check(request: &Request, response: &Response) -> Result<(), ()> {
         return Ok(());
     }
 
-    // Step 6. If request’s mode is "navigate" and request’s current URL’s origin is not same origin
-    // with request’s origin, then return failure.
+    // Step 6. If request's mode is "navigate" and request's current URL's origin is not same origin
+    // with request's origin, then return failure.
     if request.mode == RequestMode::Navigate && request.current_url().origin() != *request_origin {
         return Err(());
     }
 
-    // Step 7. If request’s response tainting is "basic", then return success.
+    // Step 7. If request's response tainting is "basic", then return success.
     if request.response_tainting == ResponseTainting::Basic {
         return Ok(());
     }
 
     // Step 8. Return failure.
     Err(())
+}
+
+/// The content encoding that Resource Timing exposes: the coding itself for
+/// a single recognized coding, "@unknown" for a single unrecognized coding
+/// or for "identity", and "multiple" when several codings are listed.
+/// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-contentencoding>
+fn content_encoding_from_headers(headers: &HeaderMap) -> Option<String> {
+    let mut codings = Vec::new();
+    for value in headers.get_all(http::header::CONTENT_ENCODING) {
+        if let Ok(string) = value.to_str() {
+            codings.extend(string.split(',').map(|coding| coding.trim().to_ascii_lowercase()));
+        }
+    }
+    if codings.is_empty() {
+        return None;
+    }
+    codings.retain(|coding| coding != "identity");
+    Some(match codings.len() {
+        0 => "@unknown".to_owned(),
+        1 => {
+            let coding = &codings[0];
+            if matches!(
+                coding.as_str(),
+                "compress" |
+                    "deflate" |
+                    "gzip" |
+                    "br" |
+                    "exp" |
+                    "sdch" |
+                    "zstd" |
+                    "dcb" |
+                    "dcz"
+            ) {
+                coding.clone()
+            } else {
+                "@unknown".to_owned()
+            }
+        },
+        _ => "multiple".to_owned(),
+    })
 }
 
 // Convenience struct that implements Drop, for setting redirectEnd on function return

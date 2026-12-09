@@ -5,6 +5,7 @@
 use std::cell::Cell;
 use std::cmp::Ordering;
 use std::collections::VecDeque;
+use std::sync::LazyLock;
 
 use dom_struct::dom_struct;
 use js::context::JSContext;
@@ -18,7 +19,7 @@ use script_bindings::codegen::GenericBindings::WindowBinding::WindowMethods;
 use script_bindings::codegen::GenericUnionTypes::StringOrPerformanceMeasureOptions;
 use script_bindings::reflector::reflect_dom_object;
 use servo_base::cross_process_instant::CrossProcessInstant;
-use time::Duration;
+use time::{Duration, OffsetDateTime};
 
 use super::performanceentry::{EntryType, PerformanceEntry};
 use super::performancemark::PerformanceMark;
@@ -550,7 +551,7 @@ impl PerformanceMethods<crate::DomTypeHolder> for Performance {
 
     /// <https://www.w3.org/TR/hr-time-2/#dom-performance-timeorigin>
     fn TimeOrigin(&self) -> DOMHighResTimeStamp {
-        (self.time_origin - CrossProcessInstant::epoch()).to_dom_high_res_time_stamp()
+        time_since_unix_epoch(self.time_origin).to_dom_high_res_time_stamp()
     }
 
     /// <https://www.w3.org/TR/performance-timeline-2/#dom-performance-getentries>
@@ -807,6 +808,15 @@ impl PerformanceMethods<crate::DomTypeHolder> for Performance {
         GetOnresourcetimingbufferfull,
         SetOnresourcetimingbufferfull
     );
+}
+
+/// Project monotonic timestamps onto the Unix clock using a single clock sample.
+pub(super) fn time_since_unix_epoch(instant: CrossProcessInstant) -> Duration {
+    static REFERENCE: LazyLock<(CrossProcessInstant, OffsetDateTime)> =
+        LazyLock::new(|| (CrossProcessInstant::now(), OffsetDateTime::now_utc()));
+
+    let (monotonic, wall) = *REFERENCE;
+    (wall - OffsetDateTime::UNIX_EPOCH) + (instant - monotonic)
 }
 
 pub(crate) trait ToDOMHighResTimeStamp {

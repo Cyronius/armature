@@ -14,7 +14,9 @@ use xml5ever::LocalName;
 
 use super::performanceentry::{EntryType, PerformanceEntry};
 use crate::dom::bindings::codegen::Bindings::PerformanceBinding::DOMHighResTimeStamp;
-use crate::dom::bindings::codegen::Bindings::PerformanceResourceTimingBinding::PerformanceResourceTimingMethods;
+use crate::dom::bindings::codegen::Bindings::PerformanceResourceTimingBinding::{
+    PerformanceResourceTimingMethods, RenderBlockingStatusType,
+};
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::str::DOMString;
@@ -45,6 +47,9 @@ pub(crate) struct PerformanceResourceTiming {
     entry: PerformanceEntry,
     initiator_type: InitiatorType,
     next_hop: Option<TracedDOMString>,
+    response_status: u16,
+    content_type: String,
+    content_encoding: String,
     #[no_trace]
     worker_start: Option<CrossProcessInstant>,
     #[no_trace]
@@ -97,6 +102,9 @@ impl PerformanceResourceTiming {
             ),
             initiator_type,
             next_hop: None,
+            response_status: resource_timing.response_status.unwrap_or(0),
+            content_type: resource_timing.content_type.clone().unwrap_or_default(),
+            content_encoding: resource_timing.content_encoding.clone().unwrap_or_default(),
             worker_start: None,
             redirect_start: resource_timing.redirect_start,
             redirect_end: resource_timing.redirect_end,
@@ -242,5 +250,71 @@ impl PerformanceResourceTimingMethods<crate::DomTypeHolder> for PerformanceResou
     /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-responseend>
     fn ResponseEnd(&self, cx: &mut JSContext) -> DOMHighResTimeStamp {
         self.to_dom_high_res_time_stamp(cx, self.response_end)
+    }
+
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-deliverytype>
+    /// TODO: report "cache" for responses served from the HTTP cache.
+    fn DeliveryType(&self) -> DOMString {
+        DOMString::new()
+    }
+
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-workerstart>
+    /// TODO(#21264): convert the final service worker start time.
+    fn WorkerStart(&self) -> DOMHighResTimeStamp {
+        DOMHighResTimeStamp::default()
+    }
+
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-finalresponseheadersstart>
+    fn FinalResponseHeadersStart(&self, cx: &mut JSContext) -> DOMHighResTimeStamp {
+        self.to_dom_high_res_time_stamp(cx, self.response_start)
+    }
+
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-firstinterimresponsestart>
+    /// Early hints are not supported yet, so there is no interim response.
+    fn FirstInterimResponseStart(&self) -> DOMHighResTimeStamp {
+        DOMHighResTimeStamp::default()
+    }
+
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-workerrouterevaluationstart>
+    /// TODO: report service worker router evaluation start.
+    fn WorkerRouterEvaluationStart(&self) -> DOMHighResTimeStamp {
+        DOMHighResTimeStamp::default()
+    }
+
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-workercachelookupstart>
+    /// TODO: report service worker cache lookup start.
+    fn WorkerCacheLookupStart(&self) -> DOMHighResTimeStamp {
+        DOMHighResTimeStamp::default()
+    }
+
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-workermatchedroutersource>
+    fn WorkerMatchedRouterSource(&self) -> DOMString {
+        DOMString::new()
+    }
+
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-workerfinalroutersource>
+    fn WorkerFinalRouterSource(&self) -> DOMString {
+        DOMString::new()
+    }
+
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-responsestatus>
+    fn ResponseStatus(&self) -> u16 {
+        self.response_status
+    }
+
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-renderblockingstatus>
+    /// TODO: report "blocking" for resources that block rendering.
+    fn RenderBlockingStatus(&self) -> RenderBlockingStatusType {
+        RenderBlockingStatusType::Non_blocking
+    }
+
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-contenttype>
+    fn ContentType(&self) -> DOMString {
+        DOMString::from(self.content_type.as_str())
+    }
+
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-contentencoding>
+    fn ContentEncoding(&self) -> DOMString {
+        DOMString::from(self.content_encoding.as_str())
     }
 }

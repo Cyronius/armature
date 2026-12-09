@@ -109,6 +109,9 @@ in-flight responses.
 | [WebRTC receivers and track events](docs/armature/measurement-notes.md#7-december-2026-webrtc-receivers-and-track-events) | 10 | 96.67% | 59.39% |
 | [Canvas video capture and WebRTC](docs/armature/measurement-notes.md#7-december-2026-canvas-video-capture-and-webrtc) | 9 | 100.00% | 94.79% |
 | [HTML popovers](docs/armature/measurement-notes.md#8-december-2026-desktop-popovers) | 126 | 92.29% | 92.25% |
+| [High Resolution Time](docs/armature/measurement-notes.md#8-december-2026-navigation-and-resource-timing) | 18 | 93.73% | 87.78% |
+| [Navigation Timing](docs/armature/measurement-notes.md#8-december-2026-navigation-and-resource-timing) | 58 | 89.19% | 59.19% |
+| [Resource Timing](docs/armature/measurement-notes.md#8-december-2026-navigation-and-resource-timing) | 170 | 61.05% | 34.66% |
 
 In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
 89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)

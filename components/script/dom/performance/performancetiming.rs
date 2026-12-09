@@ -7,12 +7,14 @@ use std::rc::Rc;
 
 use dom_struct::dom_struct;
 use js::context::JSContext;
+use net_traits::ResourceFetchTiming;
 use script_bindings::codegen::GenericBindings::WindowBinding::WindowMethods;
 use script_bindings::inheritance::Castable;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 use script_bindings::root::DomRoot;
 use servo_base::cross_process_instant::CrossProcessInstant;
 
+use super::performance::time_since_unix_epoch;
 use crate::dom::bindings::codegen::Bindings::PerformanceTimingBinding::PerformanceTimingMethods;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::document::document::NavigationTiming;
@@ -38,12 +40,6 @@ pub(crate) struct PerformanceTiming {
     connect_end: Cell<u64>,
     /// <https://www.w3.org/TR/navigation-timing/#dom-performancetiming-secureconnectstart>
     secure_connection_start: Cell<u64>,
-    /// <https://www.w3.org/TR/navigation-timing/#dom-performancetiming-requeststart>
-    request_start: Cell<u64>,
-    /// <https://www.w3.org/TR/navigation-timing/#dom-performancetiming-responsestart>
-    response_start: Cell<u64>,
-    /// <https://www.w3.org/TR/navigation-timing/#dom-performancetiming-responseend>
-    response_end: Cell<u64>,
 }
 
 impl PerformanceTiming {
@@ -58,9 +54,6 @@ impl PerformanceTiming {
             connect_start: Default::default(),
             connect_end: Default::default(),
             secure_connection_start: Default::default(),
-            request_start: Default::default(),
-            response_start: Default::default(),
-            response_end: Default::default(),
         }
     }
 
@@ -71,15 +64,31 @@ impl PerformanceTiming {
     fn instant_to_millis(instant: Option<CrossProcessInstant>) -> u64 {
         // From <https://www.w3.org/TR/navigation-timing/#terminology>:
         // Throughout this work, time is measured in milliseconds since midnight of January 1, 1970 (UTC).
-        let instant = instant.unwrap_or(CrossProcessInstant::epoch());
-        let epoch = CrossProcessInstant::epoch();
-        (instant - epoch).whole_milliseconds() as u64
+        instant.map_or(0, |instant| {
+            time_since_unix_epoch(instant)
+                .whole_milliseconds()
+                .try_into()
+                .unwrap_or_default()
+        })
     }
 
     fn navigation_timing(&self) -> Option<Rc<NavigationTiming>> {
         self.global()
             .downcast::<Window>()
             .map(|window| window.Document().navigation_timing())
+    }
+
+    fn fetch_timestamp(
+        &self,
+        timestamp: impl FnOnce(&ResourceFetchTiming) -> Option<CrossProcessInstant>,
+    ) -> u64 {
+        Self::instant_to_millis(self.global().downcast::<Window>().and_then(|window| {
+            window
+                .Document()
+                .resource_fetch_timing()
+                .as_ref()
+                .and_then(timestamp)
+        }))
     }
 }
 
@@ -150,17 +159,17 @@ impl PerformanceTimingMethods<crate::DomTypeHolder> for PerformanceTiming {
 
     /// <https://w3c.github.io/navigation-timing/#dom-performancetiming-requeststart>
     fn RequestStart(&self) -> u64 {
-        self.request_start.get()
+        self.fetch_timestamp(|timing| timing.request_start.or(timing.fetch_start))
     }
 
     /// <https://w3c.github.io/navigation-timing/#dom-performancetiming-responsestart>
     fn ResponseStart(&self) -> u64 {
-        self.response_start.get()
+        self.fetch_timestamp(|timing| timing.response_start)
     }
 
     /// <https://w3c.github.io/navigation-timing/#dom-performancetiming-responseend>
     fn ResponseEnd(&self) -> u64 {
-        self.response_end.get()
+        self.fetch_timestamp(|timing| timing.response_end)
     }
 
     /// <https://w3c.github.io/navigation-timing/#dom-performancetiming-domloading>

@@ -2,6 +2,38 @@
 
 Notes on the table in the [README](../../README.md).
 
+## 8 December 2026 navigation and resource timing
+
+Harvest's timesheet uses the page's server timestamp and `performance.timing.responseEnd`
+to estimate clock skew. A local HTTP reproduction applied that correction to a two-second
+timer. The installed Armature build returned zero for `responseEnd` and produced a duration
+of about 499,000 hours. The rebuilt browser returned Unix timestamps for the request and
+response and produced exactly 2.000 seconds. A second response with `Timing-Allow-Origin`
+also verified the ordering of request start, response start and response end.
+
+Armature now implements the `responseStatus`, `contentType` and `contentEncoding` attributes
+of Resource Timing 2, along with the rest of the interface (`deliveryType`, `workerStart`,
+`finalResponseHeadersStart`, `firstInterimResponseStart`, the service worker timing
+attributes and `renderBlockingStatus`). The status, content type and content encoding are
+exposed for same-origin requests and CORS requests, and are zero or empty for cross-origin
+no-cors responses, including across redirect chains that contain a cross-origin hop.
+`contentType` is minimized following MIME Sniffing.
+
+The targeted run covered `hr-time`, `navigation-timing` and `resource-timing` using
+12 headless Linux workers with llvmpipe and the repository's WPT manifest. It reported
+246 test IDs in 208.4 seconds. High Resolution Time passed 143 of 146 subtests,
+Navigation Timing passed 380 of 448, and Resource Timing passed 627 of 1,175, up from
+265 of 1,175 before the Resource Timing 2 work. Scores use the full-run scoring formula
+and compare Firefox 161.0 on all 246 matching IDs.
+[Firefox 161.0 WPT report][timing-firefox-report]
+
+The font loader still does not settle `document.fonts.ready` when a font response fails,
+which times out the font subtests of the response status tests. The tentative
+`initiatorUrl` tests, the body sizes, `nextHopProtocol` and the early-hint timestamps
+remain unimplemented.
+
+[timing-firefox-report]: https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz
+
 ## 8 December 2026 desktop popovers
 
 The Armature desktop browser enables the Popover API by default. Harvest's browser
