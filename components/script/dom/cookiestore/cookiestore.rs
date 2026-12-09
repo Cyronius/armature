@@ -266,6 +266,67 @@ impl CookieStore {
                 .fire(cx, self.upcast::<EventTarget>());
         }
     }
+
+    /// <https://cookiestore.spec.whatwg.org/#delete-a-cookie>
+    ///
+    /// Deleting a cookie is implemented as setting it with an empty value and
+    /// `maxAge` 0, so that the storage model's validation and HttpOnly rules apply.
+    fn delete_cookie(
+        &self,
+        cx: &mut JSContext,
+        name: USVString,
+        domain: Option<USVString>,
+        path: USVString,
+        partitioned: bool,
+    ) -> RootedPromise {
+        // 1. Let settings be this's relevant settings object.
+        let global = self.global();
+
+        // 2. Let origin be settings's origin.
+        let origin = global.origin();
+
+        // 5. Let p be a new promise.
+        let p = Promise::new(cx, &global);
+
+        // 3. If origin is an opaque origin, then return a promise rejected with a "SecurityError" DOMException.
+        if !origin.is_tuple() {
+            p.reject_error(cx, Error::Security(None));
+            return p;
+        }
+
+        // 4. Let url be settings's creation URL.
+        let creation_url = global.creation_url();
+
+        // 6.1. Let r be the result of running delete a cookie with url, name,
+        // domain, path, and partitioned.
+        let Some(cookie) =
+            CookieStore::delete_a_cookie(&creation_url, &name, &domain, &path, partitioned)
+        else {
+            p.reject_error(cx, Error::Type(c"Invalid cookie".to_owned()));
+            return p;
+        };
+
+        // 6. Run the following steps in parallel:
+        let res = self
+            .global()
+            .resource_threads()
+            .send(CoreResourceMsg::SetCookieForUrlAsync(
+                self.droppable.store_id,
+                creation_url.clone(),
+                Serde(cookie.into_owned()),
+                NonHTTP,
+            ));
+        if res.is_err() {
+            error!("Failed to send cookiestore message to resource threads");
+        } else {
+            self.in_flight
+                .safe_borrow_mut(cx.no_gc())
+                .push_back(p.to_traced());
+        }
+
+        // 7. Return p.
+        p
+    }
 }
 
 /// <https://cookiestore.spec.whatwg.org/#create-a-cookielistitem>
@@ -632,78 +693,19 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
 
     /// <https://cookiestore.spec.whatwg.org/#dom-cookiestore-delete>
     fn Delete(&self, cx: &mut JSContext, name: USVString) -> RootedPromise {
-        // 1. Let settings be this’s relevant settings object.
-        let global = self.global();
-
-        // 2. Let origin be settings’s origin.
-        let origin = global.origin();
-
-        // 5. Let p be a new promise.
-        let p = Promise::new(cx, &global);
-
-        // 3. If origin is an opaque origin, then return a promise rejected with a "SecurityError" DOMException.
-        if !origin.is_tuple() {
-            p.reject_error(cx, Error::Security(None));
-            return p;
-        }
-
-        // 6. Run the following steps in parallel:
-        // TODO: the spec passes additional parameters to _delete a cookie_ that we don't handle yet
-        let res = global
-            .resource_threads()
-            .send(CoreResourceMsg::DeleteCookieAsync(
-                self.droppable.store_id,
-                global.creation_url(),
-                name.0,
-            ));
-        if res.is_err() {
-            error!("Failed to send cookiestore message to resource threads");
-        } else {
-            self.in_flight
-                .safe_borrow_mut(cx.no_gc())
-                .push_back(p.to_traced());
-        }
-
-        // 7. Return p.
-        p
+        // > Let r be the result of running delete a cookie with url, name, null, "/", and true.
+        self.delete_cookie(cx, name, None, USVString(String::from("/")), true)
     }
 
     /// <https://cookiestore.spec.whatwg.org/#dom-cookiestore-delete-options>
     fn Delete_(&self, cx: &mut JSContext, options: &CookieStoreDeleteOptions) -> RootedPromise {
-        // 1. Let settings be this’s relevant settings object.
-        let global = self.global();
-
-        // 2. Let origin be settings’s origin.
-        let origin = global.origin();
-
-        // 5. Let p be a new promise.
-        let p = Promise::new(cx, &global);
-
-        // 3. If origin is an opaque origin, then return a promise rejected with a "SecurityError" DOMException.
-        if !origin.is_tuple() {
-            p.reject_error(cx, Error::Security(None));
-            return p;
-        }
-
-        // 6. Run the following steps in parallel:
-        // TODO: the spec passes additional parameters to _delete a cookie_ that we don't handle yet
-        let res = global
-            .resource_threads()
-            .send(CoreResourceMsg::DeleteCookieAsync(
-                self.droppable.store_id,
-                global.creation_url(),
-                options.name.to_string(),
-            ));
-        if res.is_err() {
-            error!("Failed to send cookiestore message to resource threads");
-        } else {
-            self.in_flight
-                .safe_borrow_mut(cx.no_gc())
-                .push_back(p.to_traced());
-        }
-
-        // 7. Return p.
-        p
+        self.delete_cookie(
+            cx,
+            options.name.clone(),
+            options.domain.clone(),
+            options.path.clone(),
+            options.partitioned,
+        )
     }
 
     event_handler!(change, GetOnchange, SetOnchange);
@@ -861,6 +863,41 @@ impl CookieStore {
         cookie.inner_mut().set_path(path);
 
         Some(cookie.build())
+    }
+
+    /// <https://cookiestore.spec.whatwg.org/#delete-a-cookie>
+    fn delete_a_cookie(
+        url: &ServoUrl,
+        name: &USVString,
+        domain: &Option<USVString>,
+        path: &USVString,
+        partitioned: bool,
+    ) -> Option<Cookie<'static>> {
+        // 1. Normalize name.
+        let name = CookieStore::normalize(name);
+
+        // 2. Let value be the empty string.
+        // 3. If name’s length is 0, then set value to any non-empty implementation-defined string.
+        let value = if name.is_empty() {
+            // An implementation-defined non-empty value, without U+003D or control characters.
+            String::from("deleted")
+        } else {
+            String::new()
+        };
+
+        // 4. Return the results of running set a cookie with url, name, value,
+        // null, domain, path, "strict", partitioned, and 0.
+        let properties = CookieInit {
+            name: USVString(name),
+            value: USVString(value),
+            expires: None,
+            domain: domain.clone(),
+            path: path.clone(),
+            sameSite: CookieSameSite::Strict,
+            partitioned,
+            maxAge: Some(0),
+        };
+        CookieStore::set_a_cookie(url, &properties).map(Cookie::into_owned)
     }
 
     /// <https://cookiestore.spec.whatwg.org/#set-cookie-algorithm>

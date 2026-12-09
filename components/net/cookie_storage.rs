@@ -158,10 +158,13 @@ impl CookieStorage {
         }
 
         // Step 11.1
+        // The host-only flag is part of the identity: a host-only cookie and a
+        // cookie explicitly given the request host as its domain are distinct.
         let position = cookies.iter().position(|c| {
             c.cookie.domain() == cookie.cookie.domain() &&
                 c.cookie.path() == cookie.cookie.path() &&
-                c.cookie.name() == cookie.cookie.name()
+                c.cookie.name() == cookie.cookie.name() &&
+                c.host_only == cookie.host_only
         });
 
         if let Some(ind) = position {
