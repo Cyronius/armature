@@ -20,7 +20,7 @@ use servo_base::generic_channel::{GenericCallback, GenericSend, GenericSender};
 use servo_base::id::CookieStoreId;
 use servo_url::ServoUrl;
 use style::str::starts_with_ignore_ascii_case;
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 
 use crate::dom::bindings::codegen::Bindings::CookieStoreBinding::{
     CookieInit, CookieListItem, CookieStoreDeleteOptions, CookieStoreGetOptions, CookieStoreMethods,
@@ -448,6 +448,7 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
             path: USVString(String::from("/")),
             sameSite: CookieSameSite::Strict,
             partitioned: false,
+            maxAge: None,
         };
         let creation_url = global.creation_url();
         let Some(cookie) = CookieStore::set_a_cookie(&creation_url, &properties) else {
@@ -602,6 +603,8 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
         // 7. Return p.
         p
     }
+
+    event_handler!(change, GetOnchange, SetOnchange);
 }
 
 impl CookieStore {
@@ -702,12 +705,19 @@ impl CookieStore {
 
         // 13. If expires is non-null:
         if let Some(expiry) = properties.expires {
-            // TODO: update cookiestore to take new maxAge parameter
+            // 13.1 If maxAge is non-null, then return failure.
+            if properties.maxAge.is_some() {
+                return None;
+            }
             // 13.2 Append (`Expires`, expires (date serialized)) to attributes.
             cookie.inner_mut().set_expires(
                 OffsetDateTime::from_unix_timestamp((*expiry / 1000.0) as i64)
                     .expect("cookie expiry out of range"),
             );
+        }
+        // 14. Otherwise, if maxAge is non-null, then append (`Max-Age`, ToString(maxAge)) to attributes.
+        else if let Some(max_age) = properties.maxAge {
+            cookie.inner_mut().set_max_age(Duration::seconds(max_age));
         }
 
         // 15. If path is the empty string, then set path to the serialized cookie default path of url.

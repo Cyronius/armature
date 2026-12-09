@@ -65,6 +65,7 @@ use crate::dom::bindings::trace::CustomTraceable;
 use crate::dom::bindings::utils::define_all_exposed_interfaces;
 use crate::dom::client::Client;
 use crate::dom::clients::Clients;
+use crate::dom::cookiestore::CookieStore;
 use crate::dom::promise::{Promise, RootedPromise, TracedPromise};
 use crate::dom::csp::Violation;
 #[cfg(feature = "devtools")]
@@ -251,6 +252,7 @@ pub(crate) struct ServiceWorkerGlobalScope {
     extendable_events: DomRefCell<Vec<Dom<ExtendableEvent>>>,
     clients: MutNullableDom<Clients>,
     registration: MutNullableDom<ServiceWorkerRegistration>,
+    cookie_store: MutNullableDom<CookieStore>,
     skip_waiting_requests: DomRefCell<FxHashMap<u64, TracedPromise>>,
     next_skip_waiting_request: Cell<u64>,
 }
@@ -358,6 +360,7 @@ impl ServiceWorkerGlobalScope {
             extendable_events: DomRefCell::new(Vec::new()),
             clients: MutNullableDom::new(None),
             registration: MutNullableDom::new(None),
+            cookie_store: MutNullableDom::new(None),
             skip_waiting_requests: DomRefCell::new(FxHashMap::default()),
             next_skip_waiting_request: Cell::new(0),
         }
@@ -1142,6 +1145,14 @@ impl ServiceWorkerGlobalScopeMethods<crate::DomTypeHolder> for ServiceWorkerGlob
 
     // https://w3c.github.io/ServiceWorker/#dom-serviceworkerglobalscope-onmessageerror
     event_handler!(messageerror, GetOnmessageerror, SetOnmessageerror);
+
+    /// <https://cookiestore.spec.whatwg.org/#serviceworkerglobalscope>
+    fn CookieStore(&self, cx: &mut JSContext) -> DomRoot<CookieStore> {
+        self.cookie_store
+            .or_init(|| CookieStore::new(cx, self.upcast::<GlobalScope>()))
+    }
+
+    event_handler!(cookiechange, GetOncookiechange, SetOncookiechange);
 }
 
 impl HasOrigin for ServiceWorkerGlobalScope {

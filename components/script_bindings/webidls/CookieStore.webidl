@@ -20,8 +20,8 @@ interface CookieStore : EventTarget {
   Promise<undefined> delete(USVString name);
   Promise<undefined> delete(CookieStoreDeleteOptions options);
 
-  // [Exposed=Window]
-  // attribute EventHandler onchange;
+  [Exposed=Window]
+  attribute EventHandler onchange;
 };
 
 dictionary CookieStoreGetOptions {
@@ -43,6 +43,7 @@ dictionary CookieInit {
   USVString path = "/";
   CookieSameSite sameSite = "strict";
   boolean partitioned = false;
+  long long? maxAge = null;
 };
 
 dictionary CookieStoreDeleteOptions {
@@ -59,7 +60,45 @@ dictionary CookieListItem {
 
 typedef sequence<CookieListItem> CookieList;
 
+// https://cookiestore.spec.whatwg.org/#cookiechangeevent
+// The spec declares the changed and deleted attributes as FrozenArray,
+// which the bindings do not generate yet; `any` + CachedFrozenArray
+// produces the same observable behavior for these readonly attributes.
+[Exposed=Window]
+interface CookieChangeEvent : Event {
+  constructor(DOMString type, optional CookieChangeEventInit eventInitDict = {});
+  readonly attribute /* FrozenArray<CookieListItem> */ any changed;
+  readonly attribute /* FrozenArray<CookieListItem> */ any deleted;
+};
+
+dictionary CookieChangeEventInit : EventInit {
+  CookieList changed;
+  CookieList deleted;
+};
+
+// https://cookiestore.spec.whatwg.org/#extendablecookiechangeevent
+// Pref matches ExtendableEvent's, which the bindings require for subclasses
+// of conditionally exposed interfaces.
+[Exposed=ServiceWorker,
+ Pref="dom_serviceworker_enabled"]
+interface ExtendableCookieChangeEvent : ExtendableEvent {
+  constructor(DOMString type, optional ExtendableCookieChangeEventInit eventInitDict = {});
+  readonly attribute /* FrozenArray<CookieListItem> */ any changed;
+  readonly attribute /* FrozenArray<CookieListItem> */ any deleted;
+};
+
+dictionary ExtendableCookieChangeEventInit : ExtendableEventInit {
+  CookieList changed;
+  CookieList deleted;
+};
+
 [SecureContext]
 partial interface Window {
   [SameObject, Pref="dom_cookiestore_enabled"] readonly attribute CookieStore cookieStore;
+};
+
+// https://cookiestore.spec.whatwg.org/#service-worker-global-scope
+partial interface ServiceWorkerGlobalScope {
+  [SameObject, Pref="dom_cookiestore_enabled"] readonly attribute CookieStore cookieStore;
+  attribute EventHandler oncookiechange;
 };

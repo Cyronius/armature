@@ -23,9 +23,22 @@ fn parse_pixel_or_percent(
         Token::Dimension {
             value, ref unit, ..
         } => {
-            match_ignore_ascii_case! { unit,
-                "px" => Ok(LengthPercentage::new_length(Length::new(value))),
-                _ => Err(()),
+            // Per https://w3c.github.io/IntersectionObserver/#parse-a-margin,
+            // an absolute length dimension token is replaced with an equivalent
+            // pixel length (1in == 96px), truncated toward zero.
+            let pixels = match_ignore_ascii_case! { unit,
+                "px" => Some(value),
+                "in" => Some(value * 96.0),
+                "pc" => Some(value * 16.0),
+                "pt" => Some(value * 96.0 / 72.0),
+                "cm" => Some(value * 96.0 / 2.54),
+                "mm" => Some(value * 9.6 / 2.54),
+                "q" => Some(value * 96.0 / 2.54 / 40.0),
+                _ => None,
+            };
+            match pixels {
+                Some(px) => Ok(LengthPercentage::new_length(Length::new(px.trunc()))),
+                None => Err(()),
             }
         },
         Token::Percentage { unit_value, .. } => Ok(LengthPercentage::new_percent(
@@ -38,7 +51,7 @@ fn parse_pixel_or_percent(
 
 /// The value of an IntersectionObserver's (root or scroll) margin property.
 ///
-/// Only bare px or percentage values are allowed. Other length units and
+/// Pixels, absolute lengths (converted to pixels) and percentages are allowed.
 /// calc() values are not allowed.
 ///
 /// <https://w3c.github.io/IntersectionObserver/#parse-a-margin>
