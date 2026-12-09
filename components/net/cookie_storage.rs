@@ -12,12 +12,16 @@ use std::net::IpAddr;
 use std::time::SystemTime;
 
 use cookie::Cookie;
+use hyper_serde::Serde;
 use itertools::Itertools;
-use log::info;
+use log::{info, warn};
 use malloc_size_of_derive::MallocSizeOf;
 use net_traits::pub_domains::reg_suffix;
-use net_traits::{CookieSource, SiteDescriptor};
+use net_traits::{CookieAsyncResponse, CookieChange, CookieData, CookieSource, SiteDescriptor};
+use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
+use servo_base::generic_channel::GenericCallback;
+use servo_base::id::CookieStoreId;
 use servo_url::ServoUrl;
 
 use crate::cookie::ServoCookie;
@@ -33,6 +37,84 @@ pub struct CookieStorage {
 pub enum RemoveCookieError {
     Overlapping,
     NonHTTP,
+}
+
+/// A registered cookie change listener. Each `CookieStore` DOM object registers one,
+/// keyed by its [`CookieStoreId`], together with the creation URL used to filter
+/// which changes are observable from it.
+pub struct CookieStoreListener {
+    pub callback: GenericCallback<CookieAsyncResponse>,
+    pub url: ServoUrl,
+}
+
+/// The observable result of a [`CookieStorage::push`] or
+/// [`CookieStorage::delete_cookie_with_name`] operation, per
+/// <https://cookiestore.spec.whatwg.org/#cookie-change>.
+#[derive(Default)]
+pub struct PushOutcome {
+    /// Cookies newly stored that are observable as changes.
+    pub changed: Vec<ServoCookie>,
+    /// Cookies removed that are observable as deletions.
+    pub deleted: Vec<ServoCookie>,
+}
+
+impl PushOutcome {
+    pub fn is_empty(&self) -> bool {
+        self.changed.is_empty() && self.deleted.is_empty()
+    }
+}
+
+/// Notify all registered listeners about a cookie change, filtered to the cookies
+/// observable from each listener's URL. "Observable changes for url" uses the
+/// non-HTTP retrieval rules, i.e. HttpOnly cookies are never observable:
+/// <https://cookiestore.spec.whatwg.org/#observable-changes-for-url>.
+pub fn broadcast_cookie_change(
+    listeners: &FxHashMap<CookieStoreId, CookieStoreListener>,
+    outcome: &PushOutcome,
+) {
+    if outcome.is_empty() {
+        return;
+    }
+    for listener in listeners.values() {
+        let changed: Vec<Serde<Cookie<'static>>> = outcome
+            .changed
+            .iter()
+            .filter(|cookie| cookie.appropriate_for_url(&listener.url, CookieSource::NonHTTP))
+            .map(|cookie| Serde(cookie.cookie.clone()))
+            .collect();
+        let deleted: Vec<Serde<Cookie<'static>>> = outcome
+            .deleted
+            .iter()
+            .filter(|cookie| cookie.appropriate_for_url(&listener.url, CookieSource::NonHTTP))
+            .map(|cookie| Serde(cookie.cookie.clone()))
+            .collect();
+        if changed.is_empty() && deleted.is_empty() {
+            continue;
+        }
+        if listener
+            .callback
+            .send(CookieAsyncResponse {
+                data: CookieData::Change(CookieChange { changed, deleted }),
+            })
+            .is_err()
+        {
+            warn!("Unable to send cookie change notification to script thread");
+        }
+    }
+}
+
+/// Whether re-storing `old` as `new` is an observable cookie change. A cookie whose
+/// value and attributes are all unchanged is not observable, while changing only an
+/// attribute (expiry, SameSite, Secure, ...) is:
+/// <https://github.com/httpwg/http-extensions/issues/3501>.
+fn is_observable_change(old: &ServoCookie, new: &ServoCookie) -> bool {
+    old.cookie.value() != new.cookie.value() ||
+        old.cookie.secure() != new.cookie.secure() ||
+        old.cookie.http_only() != new.cookie.http_only() ||
+        old.cookie.same_site() != new.cookie.same_site() ||
+        old.cookie.partitioned() != new.cookie.partitioned() ||
+        old.host_only != new.host_only ||
+        old.expiry_time != new.expiry_time
 }
 
 impl CookieStorage {
@@ -139,32 +221,55 @@ impl CookieStorage {
         }
     }
 
-    pub fn delete_cookie_with_name(&mut self, url: &ServoUrl, name: String) {
+    pub fn delete_cookie_with_name(
+        &mut self,
+        url: &ServoUrl,
+        name: String,
+        respect_http_only: bool,
+    ) -> Option<ServoCookie> {
         let domain = reg_host(url.host_str().unwrap_or(""));
+        let mut deleted = None;
         if let Some(cookies) = self.cookies_map.get_mut(&domain) {
             for cookie in cookies.iter_mut() {
                 if cookie.cookie.name() == name {
+                    // A non-HTTP API cannot delete HttpOnly cookies.
+                    if respect_http_only && cookie.cookie.http_only().unwrap_or(false) {
+                        continue;
+                    }
+                    // An already-expired cookie is effectively gone; only a live
+                    // cookie's removal is an observable change.
+                    if !is_cookie_expired(cookie) && deleted.is_none() {
+                        deleted = Some(cookie.clone());
+                    }
                     cookie.set_expiry_time_in_past();
                 }
             }
         }
+        deleted
     }
 
     // http://tools.ietf.org/html/rfc6265#section-5.3
-    pub fn push(&mut self, mut cookie: ServoCookie, url: &ServoUrl, source: CookieSource) {
+    pub fn push(
+        &mut self,
+        mut cookie: ServoCookie,
+        url: &ServoUrl,
+        source: CookieSource,
+    ) -> PushOutcome {
         // https://www.ietf.org/id/draft-ietf-httpbis-cookie-alone-01.txt Step 1
         if cookie.cookie.secure().unwrap_or(false) && !url.is_secure_scheme() {
-            return;
+            return PushOutcome::default();
         }
 
-        let old_cookie = self.remove(&cookie, url, source);
-        if old_cookie.is_err() {
-            // This new cookie is not allowed to overwrite an existing one.
-            return;
-        }
+        let old_cookie = match self.remove(&cookie, url, source) {
+            Ok(old_cookie) => old_cookie,
+            Err(_) => {
+                // This new cookie is not allowed to overwrite an existing one.
+                return PushOutcome::default();
+            },
+        };
 
         // Step 11
-        if let Some(old_cookie) = old_cookie.unwrap() {
+        if let Some(old_cookie) = &old_cookie {
             // Step 11.3
             cookie.creation_time = old_cookie.creation_time;
         }
@@ -182,10 +287,44 @@ impl CookieStorage {
             if new_len == old_len &&
                 !evict_one_cookie(cookie.cookie.secure().unwrap_or(false), cookies)
             {
-                return;
+                return PushOutcome::default();
             }
         }
+
+        // Classify the observable cookie change before storing the new cookie:
+        // a cookie removed due to an insertion of another cookie with the same
+        // name, domain, and path is ignored; a deletion cookie (max-age=0 or an
+        // expiry in the past) is not itself observable, but the live cookie it
+        // removes is considered deleted; any other newly-created cookie is
+        // considered changed, unless it is identical to the cookie it replaces.
+        // <https://cookiestore.spec.whatwg.org/#cookie-change>
+        let outcome = if is_cookie_expired(&cookie) {
+            match &old_cookie {
+                Some(old) if !is_cookie_expired(old) => {
+                    PushOutcome {
+                        changed: vec![],
+                        deleted: vec![old.clone()],
+                    }
+                },
+                _ => PushOutcome::default(),
+            }
+        } else {
+            let is_change = match &old_cookie {
+                Some(old) => is_observable_change(old, &cookie),
+                None => true,
+            };
+            if is_change {
+                PushOutcome {
+                    changed: vec![cookie.clone()],
+                    deleted: vec![],
+                }
+            } else {
+                PushOutcome::default()
+            }
+        };
+
         cookies.push(cookie);
+        outcome
     }
 
     pub fn cookie_comparator(a: &ServoCookie, b: &ServoCookie) -> Ordering {

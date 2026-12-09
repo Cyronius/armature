@@ -65,7 +65,7 @@ use profile_traits::trace_span;
 use rustc_hash::FxHashMap;
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::generic_channel::{GenericCallback, GenericSender, GenericSharedMemory};
-use servo_base::id::HistoryStateId;
+use servo_base::id::{CookieStoreId, HistoryStateId};
 use servo_config::pref;
 use servo_url::{ImmutableOrigin, ServoUrl};
 use tokio::sync::mpsc::{
@@ -82,7 +82,7 @@ use crate::connector::{
     CertificateErrorOverrideManager, ServoClient, TlsHandshakeInfo, create_tls_config,
 };
 use crate::cookie::ServoCookie;
-use crate::cookie_storage::CookieStorage;
+use crate::cookie_storage::{CookieStorage, CookieStoreListener, broadcast_cookie_change};
 use crate::decoder::Decoder;
 #[cfg(feature = "devtools")]
 use crate::devtools::{
@@ -125,6 +125,10 @@ pub enum HttpCacheEntryState {
 pub struct HttpState {
     pub hsts_list: RwLock<HstsList>,
     pub cookie_jar: RwLock<CookieStorage>,
+    /// Cookie change listeners, one per `CookieStore` DOM object, keyed by store id.
+    /// Cookie mutations broadcast [`net_traits::CookieData::Change`] notifications to
+    /// the listeners whose creation URL can observe the change.
+    pub cookie_listeners: RwLock<FxHashMap<CookieStoreId, CookieStoreListener>>,
     pub http_cache: HttpCache,
     pub auth_cache: RwLock<AuthCache>,
     pub cors_cache: RwLock<CorsCache>,
@@ -354,27 +358,28 @@ fn set_request_cookies(
     }
 }
 
-fn set_cookie_for_url(cookie_jar: &RwLock<CookieStorage>, request: &ServoUrl, cookie_val: &str) {
-    let mut cookie_jar = cookie_jar.write();
+fn set_cookie_for_url(state: &HttpState, request: &ServoUrl, cookie_val: &str) {
     let source = CookieSource::HTTP;
 
-    if let Some(cookie) = ServoCookie::from_cookie_string(cookie_val, request, source) {
-        cookie_jar.push(cookie, request, source);
+    let outcome = if let Some(cookie) = ServoCookie::from_cookie_string(cookie_val, request, source)
+    {
+        state.cookie_jar.write().push(cookie, request, source)
+    } else {
+        Default::default()
+    };
+    if !outcome.is_empty() {
+        broadcast_cookie_change(&state.cookie_listeners.read(), &outcome);
     }
 }
 
-fn set_cookies_from_headers(
-    url: &ServoUrl,
-    headers: &HeaderMap,
-    cookie_jar: &RwLock<CookieStorage>,
-) {
+fn set_cookies_from_headers(url: &ServoUrl, headers: &HeaderMap, state: &HttpState) {
     for cookie in headers.get_all(header::SET_COOKIE) {
         let cookie_bytes = cookie.as_bytes();
         if !ServoCookie::is_valid_name_or_value(cookie_bytes) {
             continue;
         }
         if let Ok(cookie_str) = std::str::from_utf8(cookie_bytes) {
-            set_cookie_for_url(cookie_jar, url, cookie_str);
+            set_cookie_for_url(state, url, cookie_str);
         }
     }
 }
@@ -2623,7 +2628,7 @@ async fn http_network_fetch(
     // TODO this step isn't possible yet
     // Step 15
     if credentials_flag {
-        set_cookies_from_headers(&url, &response.headers, &context.state.cookie_jar);
+        set_cookies_from_headers(&url, &response.headers, &context.state);
     }
     context
         .state

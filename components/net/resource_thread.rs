@@ -41,8 +41,8 @@ use rustls_pki_types::CertificateDer;
 use rustls_pki_types::pem::PemObject;
 use serde::{Deserialize, Serialize};
 use servo_base::generic_channel::{
-    self, CallbackSetter, GenericCallback, GenericReceiver, GenericReceiverSet,
-    GenericSelectionResult, GenericSender,
+    self, CallbackSetter, GenericReceiver, GenericReceiverSet, GenericSelectionResult,
+    GenericSender,
 };
 use servo_base::id::CookieStoreId;
 use servo_url::ServoUrl;
@@ -53,7 +53,9 @@ use crate::connector::{
     CACertificates, CertificateErrorOverrideManager, create_http_client, create_tls_config,
 };
 use crate::cookie::ServoCookie;
-use crate::cookie_storage::CookieStorage;
+use crate::cookie_storage::{
+    CookieStorage, CookieStoreListener, PushOutcome, broadcast_cookie_change,
+};
 use crate::embedder::NetToEmbedderMsg;
 use crate::fetch::cors_cache::CorsCache;
 use crate::fetch::fetch_params::{FetchParams, SharedPreloadedResources};
@@ -166,7 +168,6 @@ pub fn new_core_resource_thread(
                 ca_certificates,
                 ignore_certificate_errors,
                 cancellation_listeners: Default::default(),
-                cookie_listeners: Default::default(),
             };
 
             mem_profiler_chan.run_with_memory_reporting(
@@ -197,7 +198,6 @@ struct ResourceChannelManager {
     ca_certificates: CACertificates<'static>,
     ignore_certificate_errors: bool,
     cancellation_listeners: FxHashMap<RequestId, Weak<CancellationListener>>,
-    cookie_listeners: FxHashMap<CookieStoreId, GenericCallback<CookieAsyncResponse>>,
 }
 
 /// This returns a tuple HttpState and a private HttpState.
@@ -221,6 +221,7 @@ fn create_http_states(
     let http_state = HttpState {
         hsts_list: RwLock::new(hsts_list),
         cookie_jar: RwLock::new(cookie_jar),
+        cookie_listeners: RwLock::new(FxHashMap::default()),
         auth_cache: RwLock::new(auth_cache),
         cors_cache: RwLock::new(CorsCache::default()),
         history_states: RwLock::new(FxHashMap::default()),
@@ -240,6 +241,7 @@ fn create_http_states(
     let private_http_state = HttpState {
         hsts_list: RwLock::new(HstsList::default()),
         cookie_jar: RwLock::new(CookieStorage::new(150)),
+        cookie_listeners: RwLock::new(FxHashMap::default()),
         auth_cache: RwLock::new(AuthCache::default()),
         cors_cache: RwLock::new(CorsCache::default()),
         history_states: RwLock::new(FxHashMap::default()),
@@ -397,8 +399,18 @@ impl ResourceChannelManager {
         cancellation_listener
     }
 
-    fn send_cookie_response(&self, store_id: CookieStoreId, data: CookieData) {
-        let Some(sender) = self.cookie_listeners.get(&store_id) else {
+    fn send_cookie_response(
+        &self,
+        http_state: &Arc<HttpState>,
+        store_id: CookieStoreId,
+        data: CookieData,
+    ) {
+        let Some(sender) = http_state
+            .cookie_listeners
+            .read()
+            .get(&store_id)
+            .map(|listener| listener.callback.clone())
+        else {
             warn!(
                 "Async cookie request made for store id that is non-existent {:?}",
                 store_id
@@ -487,18 +499,40 @@ impl ResourceChannelManager {
                 return true;
             },
             CoreResourceMsg::DeleteCookie(request, name) => {
-                http_state
+                let deleted = http_state
                     .cookie_jar
                     .write()
-                    .delete_cookie_with_name(&request, name);
+                    .delete_cookie_with_name(&request, name, false);
+                if let Some(cookie) = deleted {
+                    broadcast_cookie_change(
+                        &http_state.cookie_listeners.read(),
+                        &PushOutcome {
+                            changed: vec![],
+                            deleted: vec![cookie],
+                        },
+                    );
+                }
                 return true;
             },
             CoreResourceMsg::DeleteCookieAsync(cookie_store_id, url, name) => {
-                http_state
+                let deleted = http_state
                     .cookie_jar
                     .write()
-                    .delete_cookie_with_name(&url, name);
-                self.send_cookie_response(cookie_store_id, CookieData::Delete(Ok(())));
+                    .delete_cookie_with_name(&url, name, true);
+                if let Some(cookie) = deleted {
+                    broadcast_cookie_change(
+                        &http_state.cookie_listeners.read(),
+                        &PushOutcome {
+                            changed: vec![],
+                            deleted: vec![cookie],
+                        },
+                    );
+                }
+                self.send_cookie_response(
+                    http_state,
+                    cookie_store_id,
+                    CookieData::Delete(Ok(())),
+                );
             },
             CoreResourceMsg::FetchRedirect(request_builder, res_init, sender) => {
                 let cancellation_listener =
@@ -540,7 +574,7 @@ impl ResourceChannelManager {
                     source,
                     http_state,
                 );
-                self.send_cookie_response(cookie_store_id, CookieData::Set(Ok(())));
+                self.send_cookie_response(http_state, cookie_store_id, CookieData::Set(Ok(())));
             },
             CoreResourceMsg::GetCookieStringForUrl(url, consumer, source) => {
                 let mut cookie_jar = http_state.cookie_jar.write();
@@ -564,7 +598,7 @@ impl ResourceChannelManager {
                     .into_iter()
                     .map(Serde)
                     .next();
-                self.send_cookie_response(cookie_store_id, CookieData::Get(cookie));
+                self.send_cookie_response(http_state, cookie_store_id, CookieData::Get(cookie));
             },
             CoreResourceMsg::GetAllCookieDataForUrlAsync(cookie_store_id, url, name) => {
                 let mut cookie_jar = http_state.cookie_jar.write();
@@ -574,7 +608,11 @@ impl ResourceChannelManager {
                     .into_iter()
                     .map(Serde)
                     .collect();
-                self.send_cookie_response(cookie_store_id, CookieData::GetAll(cookies));
+                self.send_cookie_response(
+                    http_state,
+                    cookie_store_id,
+                    CookieData::GetAll(cookies),
+                );
             },
             CoreResourceMsg::EmbedderGetCookiesForUrl(operation_id, url, source) => {
                 let mut cookie_jar = http_state.cookie_jar.write();
@@ -617,12 +655,14 @@ impl ResourceChannelManager {
                         operation_id,
                     ));
             },
-            CoreResourceMsg::NewCookieListener(cookie_store_id, callback, _url) => {
-                // TODO: Use the URL for setting up the actual monitoring
-                self.cookie_listeners.insert(cookie_store_id, callback);
+            CoreResourceMsg::NewCookieListener(cookie_store_id, callback, url) => {
+                http_state.cookie_listeners.write().insert(
+                    cookie_store_id,
+                    CookieStoreListener { callback, url },
+                );
             },
             CoreResourceMsg::RemoveCookieListener(cookie_store_id) => {
-                self.cookie_listeners.remove(&cookie_store_id);
+                http_state.cookie_listeners.write().remove(&cookie_store_id);
             },
             CoreResourceMsg::ServiceWorkerFetches(sender, partition) => {
                 http_state
@@ -790,8 +830,10 @@ impl CoreResourceManager {
         http_state: &Arc<HttpState>,
     ) {
         if let Some(cookie) = ServoCookie::new_wrapped(cookie, request, source) {
-            let mut cookie_jar = http_state.cookie_jar.write();
-            cookie_jar.push(cookie, request, source)
+            let outcome = http_state.cookie_jar.write().push(cookie, request, source);
+            if !outcome.is_empty() {
+                broadcast_cookie_change(&http_state.cookie_listeners.read(), &outcome);
+            }
         }
     }
 

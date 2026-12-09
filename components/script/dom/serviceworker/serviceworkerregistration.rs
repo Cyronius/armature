@@ -118,6 +118,15 @@ impl ServiceWorkerRegistration {
         &self.scope
     }
 
+    /// The cookie change subscriptions of this registration's associated
+    /// CookieStoreManager, as (name, url) pairs.
+    pub(crate) fn cookie_change_subscriptions(&self) -> Vec<(Option<String>, Option<String>)> {
+        self.cookie_manager
+            .get()
+            .map(|manager| manager.subscriptions_snapshot())
+            .unwrap_or_default()
+    }
+
     /// Does this registration have an active worker?
     pub(crate) fn is_active(&self) -> bool {
         self.active.get().is_some()

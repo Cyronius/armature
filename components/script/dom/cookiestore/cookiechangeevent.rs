@@ -48,7 +48,7 @@ impl CookieChangeEvent {
     }
 
     #[expect(clippy::too_many_arguments)]
-    fn new_with_proto(
+    pub(crate) fn new_with_proto(
         cx: &mut JSContext,
         window: &Window,
         proto: Option<HandleObject>,

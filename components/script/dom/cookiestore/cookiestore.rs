@@ -12,13 +12,14 @@ use itertools::Itertools;
 use js::context::JSContext;
 use js::jsval::NullValue;
 use net_traits::CookieSource::NonHTTP;
-use net_traits::{CookieAsyncResponse, CookieData, CoreResourceMsg};
+use net_traits::{CookieAsyncResponse, CookieChange, CookieData, CoreResourceMsg};
 use script_bindings::cell::DomRefCell;
 use script_bindings::codegen::GenericBindings::CookieStoreBinding::CookieSameSite;
 use script_bindings::reflector::reflect_dom_object;
 use servo_base::generic_channel::{GenericCallback, GenericSend, GenericSender};
 use servo_base::id::CookieStoreId;
 use servo_url::ServoUrl;
+use stylo_atoms::Atom;
 use style::str::starts_with_ignore_ascii_case;
 use time::{Duration, OffsetDateTime};
 
@@ -26,16 +27,23 @@ use crate::dom::bindings::codegen::Bindings::CookieStoreBinding::{
     CookieInit, CookieListItem, CookieStoreDeleteOptions, CookieStoreGetOptions, CookieStoreMethods,
 };
 use crate::dom::bindings::error::Error;
+use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::Trusted;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::str::USVString;
+use crate::dom::cookiechangeevent::CookieChangeEvent;
 use crate::dom::document::get_registrable_domain_suffix_of_or_is_equal_to;
+use crate::dom::event::Event;
 use crate::dom::eventtarget::EventTarget;
+use crate::dom::extendableevent::ExtendableEvent;
+use crate::dom::extendablecookiechangeevent::ExtendableCookieChangeEvent;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::promise::Promise;
+use crate::dom::serviceworkerglobalscope::ServiceWorkerGlobalScope;
 use crate::dom::window::Window;
 use crate::dom::{RootedPromise, TracedPromise};
+use crate::realms::enter_auto_realm;
 use crate::tasks::task_source::SendableTaskSource;
 
 #[derive(JSTraceable, MallocSizeOf)]
@@ -79,33 +87,45 @@ impl CookieListener {
     pub(crate) fn handle(&self, message: CookieAsyncResponse) {
         let context = self.context.clone();
         self.task_source.queue(task!(cookie_message: move |cx| {
-            let Some(promise) = context.root().in_flight.safe_borrow_mut(cx.no_gc()).pop_front().map(|promise| promise.root(cx)) else {
-                warn!("No promise exists for cookie store response");
-                return;
-            };
+            let store = context.root();
             match message.data {
-                CookieData::Get(cookie) => {
-                    // If list is failure, then reject p with a TypeError and abort these steps.
-                    // (There is currently no way for list to result in failure)
-                    if let Some(cookie) = cookie {
-                        // Otherwise, resolve p with the first item of list.
-                        promise.resolve_native(cx, &cookie_to_list_item(cookie.into_inner()));
-                    } else {
-                        // If list is empty, then resolve p with null.
-                        promise.resolve_native(cx, &NullValue());
+                // Cookie changes are not responses to an in-flight promise; they are
+                // dispatched as events, per
+                // <https://cookiestore.spec.whatwg.org/#process-changes>.
+                CookieData::Change(change) => {
+                    store.dispatch_cookie_change(cx, change);
+                },
+                data => {
+                    let Some(promise) = store.in_flight.safe_borrow_mut(cx.no_gc()).pop_front().map(|promise| promise.root(cx)) else {
+                        warn!("No promise exists for cookie store response");
+                        return;
+                    };
+                    match data {
+                        CookieData::Get(cookie) => {
+                            // If list is failure, then reject p with a TypeError and abort these steps.
+                            // (There is currently no way for list to result in failure)
+                            if let Some(cookie) = cookie {
+                                // Otherwise, resolve p with the first item of list.
+                                promise.resolve_native(cx, &cookie_to_list_item(cookie.into_inner()));
+                            } else {
+                                // If list is empty, then resolve p with null.
+                                promise.resolve_native(cx, &NullValue());
+                            }
+                        },
+                        CookieData::GetAll(cookies) => {
+                            // If list is failure, then reject p with a TypeError and abort these steps.
+                            promise.resolve_native(cx,
+                                &cookies
+                                .into_iter()
+                                .map(|cookie| cookie_to_list_item(cookie.0))
+                                .collect_vec(),);
+                        },
+                        CookieData::Delete(_) | CookieData::Set(_) => {
+                            promise.resolve_native(cx, &());
+                        },
+                        CookieData::Change(_) => {},
                     }
                 },
-                CookieData::GetAll(cookies) => {
-                    // If list is failure, then reject p with a TypeError and abort these steps.
-                    promise.resolve_native(cx,
-                        &cookies
-                        .into_iter()
-                        .map(|cookie| cookie_to_list_item(cookie.0))
-                        .collect_vec(),);
-                },
-                CookieData::Delete(_) | CookieData::Change(_) | CookieData::Set(_) => {
-                    promise.resolve_native(cx, &());
-                }
             }
         }));
     }
@@ -162,6 +182,88 @@ impl CookieStore {
             ));
         if res.is_err() {
             error!("Failed to send cookiestore message to resource threads");
+        }
+    }
+
+    /// <https://cookiestore.spec.whatwg.org/#process-changes>
+    ///
+    /// Fire a "change" event at this CookieStore in window contexts, or a
+    /// "cookiechange" event at the service worker global scope in service worker
+    /// contexts, where the change matches the registration's cookie change
+    /// subscription list.
+    fn dispatch_cookie_change(&self, cx: &mut JSContext, change: CookieChange) {
+        let global = self.global();
+        let changed: Vec<CookieListItem> = change
+            .changed
+            .iter()
+            .map(|cookie| CookieListItem {
+                name: Some(cookie.0.name().to_string().into()),
+                value: Some(cookie.0.value().to_string().into()),
+            })
+            .collect();
+        let deleted: Vec<CookieListItem> = change
+            .deleted
+            .iter()
+            .map(|cookie| CookieListItem {
+                name: Some(cookie.0.name().to_string().into()),
+                // Per spec, deleted items carry no value:
+                // "Set item["value"] to undefined."
+                value: None,
+            })
+            .collect();
+
+        if let Some(worker) = global.downcast::<ServiceWorkerGlobalScope>() {
+            // In service workers, cookiechange events are only dispatched for changes
+            // matching the registration's cookie change subscription list. URL
+            // visibility was already filtered by the resource thread against this
+            // worker's creation URL.
+            let subscriptions = worker.cookie_change_subscriptions();
+            let matches_subscription = |item: &CookieListItem| {
+                subscriptions.iter().any(|subscription| {
+                    subscription
+                        .0
+                        .as_ref()
+                        .is_none_or(|name| item.name.as_ref().is_none_or(|n| &n.0 == name))
+                })
+            };
+            let matched_changed: Vec<CookieListItem> =
+                changed.into_iter().filter(|item| matches_subscription(item)).collect();
+            let matched_deleted: Vec<CookieListItem> =
+                deleted.into_iter().filter(|item| matches_subscription(item)).collect();
+            if matched_changed.is_empty() && matched_deleted.is_empty() {
+                return;
+            }
+            let mut realm = enter_auto_realm(cx, worker);
+            let cx = &mut realm.current_realm();
+            let event = ExtendableCookieChangeEvent::new_with_proto(
+                cx,
+                worker.upcast::<GlobalScope>(),
+                None,
+                Atom::from("cookiechange"),
+                false,
+                false,
+                matched_changed,
+                matched_deleted,
+            );
+            event
+                .upcast::<ExtendableEvent>()
+                .fire_with_lifetime(cx, worker.upcast::<EventTarget>(), worker.event_completion());
+        } else if let Some(window) = global.downcast::<Window>() {
+            let mut realm = enter_auto_realm(cx, window);
+            let cx = &mut realm.current_realm();
+            let event = CookieChangeEvent::new_with_proto(
+                cx,
+                window,
+                None,
+                Atom::from("change"),
+                false,
+                false,
+                changed,
+                deleted,
+            );
+            event
+                .upcast::<Event>()
+                .fire(cx, self.upcast::<EventTarget>());
         }
     }
 }

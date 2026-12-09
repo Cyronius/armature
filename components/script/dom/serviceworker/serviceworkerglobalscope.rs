@@ -754,6 +754,16 @@ impl ServiceWorkerGlobalScope {
         )
     }
 
+    /// The cookie change subscriptions of this worker's registration, as
+    /// (name, url) pairs, for matching against cookie changes when dispatching
+    /// "cookiechange" events.
+    pub(crate) fn cookie_change_subscriptions(&self) -> Vec<(Option<String>, Option<String>)> {
+        self.registration
+            .get()
+            .map(|registration| registration.cookie_change_subscriptions())
+            .unwrap_or_default()
+    }
+
     pub(crate) fn add_extendable_event(&self, event: &ExtendableEvent) {
         self.extendable_events
             .borrow_mut()
