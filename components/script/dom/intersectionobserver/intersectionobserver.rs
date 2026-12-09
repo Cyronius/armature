@@ -8,7 +8,7 @@ use std::time::Duration;
 use app_units::Au;
 use cssparser::Parser;
 use dom_struct::dom_struct;
-use euclid::{Rect, SideOffsets2D, Size2D, Vector2D};
+use euclid::{Point2D, Rect, SideOffsets2D, Size2D, Vector2D};
 use js::context::{JSContext, NoGC};
 use js::rust::{HandleObject, MutableHandleValue};
 use script_bindings::callback::{RootedCallback, TracedCallback};
@@ -598,7 +598,32 @@ impl IntersectionObserver {
 
         // Step 7
         // > Set targetRect to the DOMRectReadOnly obtained by getting the bounding box for target.
-        let maybe_target_rect = target.upcast::<Node>().border_box_without_reflow();
+        let mut maybe_target_rect = target.upcast::<Node>().border_box_without_reflow();
+        // Elements without a CSS border box in the fragment tree — the outer `svg`
+        // (a single replaced box) and the SVG graphics elements inside it — have
+        // no box-area rect. Fall back to their SVG geometry, mirroring
+        // Element::GetBoundingClientRect.
+        if let Some(svg_rect) = target
+            .svg_client_rect(cx)
+            .map(|svg_rect| {
+                Rect::new(
+                    Point2D::new(
+                        Au::from_f64_px(svg_rect.x0),
+                        Au::from_f64_px(svg_rect.y0),
+                    ),
+                    Size2D::new(
+                        Au::from_f64_px(svg_rect.width()),
+                        Au::from_f64_px(svg_rect.height()),
+                    ),
+                )
+            })
+        {
+            if maybe_target_rect.is_none_or(|rect| {
+                rect.size.width == Au::new(0) && rect.size.height == Au::new(0)
+            }) {
+                maybe_target_rect = Some(svg_rect);
+            }
+        }
 
         // Following the implementation of Gecko, we will skip further processing if these
         // information not available. This would also handle display none element.
