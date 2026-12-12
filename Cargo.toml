@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = [
+    "components/media/backends/ffmpeg",
+    "components/media/backends/rust",
     "components/media/examples",
     "components/svg",
     "components/xpath",
@@ -130,6 +132,11 @@ gstreamer-sys = "0.25"
 gstreamer-video = "0.25"
 gstreamer-webrtc = { version = "0.25", features = ["v1_18"] }
 webrtc = { version = "=0.21.3" }
+symphonia = { version = "0.6.1", features = ["all"] }
+mp4parse = "0.17"
+rav1d = { version = "=1.1.0", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
+cpal = "0.18"
+ffmpeg-the-third = "6.0.0"
 half = "2"
 harfbuzz-sys = { version = "0.8", default-features = false }
 hashlink = "0.11"
@@ -385,6 +392,8 @@ servo-media-streams = { version = "=0.7.0", path = "components/media/streams" }
 servo-media-traits = { version = "=0.7.0", path = "components/media/traits" }
 servo-media-webrtc = { version = "=0.7.0", path = "components/media/webrtc" }
 servo-media-webrtc-rs = { version = "=0.7.0", path = "components/media/backends/webrtc-rs" }
+servo-media-rust = { version = "=0.7.0", path = "components/media/backends/rust" }
+servo-media-ffmpeg = { version = "=0.7.0", path = "components/media/backends/ffmpeg" }
 servo-tracing = { version = "=0.7.0", path = "components/servo_tracing" }
 servo-url = { version = "=0.7.0", path = "components/url" }
 servo-wakelock = { version = "=0.7.0", path = "components/wakelock" }

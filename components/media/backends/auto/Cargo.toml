@@ -13,10 +13,18 @@ description.workspace = true
 name = "servo_media_auto"
 path = "lib.rs"
 
+[features]
+media-ffmpeg = ["dep:servo-media-ffmpeg"]
+media-rust = ["dep:servo-media-rust"]
+
+[dependencies]
+servo-media-ffmpeg = { workspace = true, optional = true }
+servo-media-rust = { workspace = true, optional = true }
+
 [target.'cfg(any(all(target_os = "android", any(target_arch = "arm", target_arch = "aarch64")), target_arch = "x86_64",target_arch = "aarch64"))'.dependencies]
 servo-media-gstreamer = { workspace = true }
 
-[target.'cfg(not(any(all(target_os = "android", any(target_arch = "arm", target_arch = "aarch64")), target_arch = "x86_64", target_arch = "aarch64")))'.dependencies]
+[target.'cfg(not(any(all(target_os = "android", any(target_arch = "arm", target_arch = "aarch64")), target_arch = "x86_64",target_arch = "aarch64")))'.dependencies]
 servo-media-dummy = { workspace = true, features = ["webrtc-pure-rust"] }
 
 [lints]

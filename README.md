@@ -155,6 +155,13 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
   `bufferedamountlow` events), and ICE candidates (`addIceCandidate()` resolving `sdpMid`, updating the stored remote
   SDP, validating the username fragment, and queueing candidates that arrive while a `setRemoteDescription()` is in
   flight). Servo-to-Chromium data-channel interop (including empty messages) has been smoke-tested.
+- **Selectable media backends**: besides the default GStreamer backend (still available behind `media-gstreamer`),
+  builds can select a pure-Rust backend (`media-rust`: Symphonia audio decode, cpal output, mp4parse demux and rav1d
+  AV1 software decode, with the pure-Rust WebRTC transport) or an FFmpeg backend (`media-ffmpeg`, via
+  `ffmpeg-the-third`) for formats the pure-Rust stack does not cover yet (WebM/WebCodecs). Both new backends are
+  whole-buffer players today: they decode on end-of-stream and play audio (and software-decoded video frames) without
+  streaming, seeking is limited to decoded media, and capture is not implemented; hardware decode is not yet wired up
+  (Vulkan Video is the planned cross-platform path).
 - **`ProcessingInstruction` attributes** (`getAttribute()`, `setAttribute()` and friends), behind the
   `dom_processing_instruction_attributes_enabled` preference: all 140 focused subtests pass. An
   `xml-stylesheet` processing instruction now updates its style sheet when inserting or removing the document

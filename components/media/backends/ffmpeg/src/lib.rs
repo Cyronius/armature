@@ -1,0 +1,528 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+//! FFmpeg-backed media backend (selectable alternative to the GStreamer
+//! backend), covering formats/codecs the pure-Rust backend does not yet
+//! handle — notably WebM (VP8/VP9 + Opus) for media elements and WebAudio
+//! `decodeAudioData`. Decoding is whole-buffer via the safe
+//! `ffmpeg-the-third` API over a temporary file (its safe API has no
+//! in-memory input); playback and audio output reuse the pure-Rust
+//! backend's player and cpal sink.
+
+use std::io::Write;
+use std::sync::{Arc, Mutex};
+
+use ffmpeg_the_third as ffmpeg;
+use servo_base::generic_channel::GenericCallback;
+use servo_media::streams::capture::MediaTrackConstraintSet;
+use servo_media::streams::device_monitor::{MediaDeviceInfo, MediaDeviceMonitor};
+use servo_media::streams::registry::MediaStreamId;
+use servo_media::streams::{MediaOutput, MediaSocket, MediaStreamType};
+use servo_media::traits::ClientContextId;
+use servo_media::webrtc::{WebRtcBackend, WebRtcController, WebRtcSignaller};
+use servo_media::{Backend, BackendInit, SupportsMediaType};
+use servo_media_audio::block::Block;
+use servo_media_audio::context::AudioContextOptions;
+use servo_media_audio::decoder::{
+    AudioDecoder, AudioDecoderCallbacks, AudioDecoderError, AudioDecoderOptions,
+};
+use servo_media_audio::sink::AudioSinkError;
+use servo_media_audio::{AudioBackend, AudioStreamReader};
+use servo_media_player::audio::AudioRenderer;
+use servo_media_player::context::PlayerGLContext;
+use servo_media_player::video::VideoFrameRenderer;
+use servo_media_player::{Player, PlayerEvent, StreamType};
+use servo_media_rust::decode::DecodedMedia;
+use servo_media_rust::player::RustPlayer;
+use servo_media_rust::sink::CpalSink;
+use servo_media_rust::video::DecodedFrame;
+
+pub struct FfmpegBackend;
+
+struct TempFile {
+    path: std::path::PathBuf,
+}
+
+impl TempFile {
+    fn write(data: &[u8]) -> Result<Self, String> {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let mut path = std::env::temp_dir();
+        path.push(format!("servo-media-ffmpeg-{}-{n}", std::process::id()));
+        let mut f = std::fs::File::create(&path).map_err(|e| format!("temp file: {e}"))?;
+        f.write_all(data).map_err(|e| format!("write temp: {e}"))?;
+        Ok(Self { path })
+    }
+}
+
+impl Drop for TempFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+fn ffmpeg_init() {
+    use std::sync::Once;
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        let _ = ffmpeg::init();
+    });
+}
+
+fn convert_audio_frame(frame: &ffmpeg::frame::Audio, channels: usize) -> Vec<f32> {
+    let frames = frame.samples();
+    let ch = channels.max(1);
+    let mut out = vec![0.0f32; frames * ch];
+    let read_f32 = |bytes: &[u8], i: usize| -> f32 {
+        let b = i * 4;
+        if b + 4 <= bytes.len() {
+            f32::from_le_bytes(bytes[b..b + 4].try_into().unwrap())
+        } else {
+            0.0
+        }
+    };
+    match frame.format() {
+        ffmpeg::format::Sample::F32(ffmpeg::util::format::sample::Type::Packed) => {
+            for i in 0..frames * ch {
+                out[i] = read_f32(frame.data(0), i);
+            }
+        },
+        ffmpeg::format::Sample::F32(ffmpeg::util::format::sample::Type::Planar) => {
+            for c in 0..ch {
+                let plane = if c < frame.planes() {
+                    frame.data(c)
+                } else {
+                    &[][..]
+                };
+                for f in 0..frames {
+                    out[f * ch + c] = read_f32(plane, f);
+                }
+            }
+        },
+        ffmpeg::format::Sample::I16(ffmpeg::util::format::sample::Type::Packed) => {
+            let data = frame.data(0);
+            for i in 0..frames * ch {
+                let b = i * 2;
+                if b + 2 <= data.len() {
+                    out[i] =
+                        i16::from_le_bytes(data[b..b + 2].try_into().unwrap()) as f32 / 32768.0;
+                }
+            }
+        },
+        ffmpeg::format::Sample::I16(ffmpeg::util::format::sample::Type::Planar) => {
+            for c in 0..ch {
+                let plane = if c < frame.planes() {
+                    frame.data(c)
+                } else {
+                    &[][..]
+                };
+                for f in 0..frames {
+                    let b = f * 2;
+                    if b + 2 <= plane.len() {
+                        out[f * ch + c] = i16::from_le_bytes(plane[b..b + 2].try_into().unwrap())
+                            as f32 /
+                            32768.0;
+                    }
+                }
+            }
+        },
+        ffmpeg::format::Sample::U8(ffmpeg::util::format::sample::Type::Packed) => {
+            let data = frame.data(0);
+            for i in 0..frames * ch {
+                out[i] = data
+                    .get(i)
+                    .map(|v| (*v as f32 - 128.0) / 128.0)
+                    .unwrap_or(0.0);
+            }
+        },
+        ffmpeg::format::Sample::U8(ffmpeg::util::format::sample::Type::Planar) => {
+            for c in 0..ch {
+                let plane = if c < frame.planes() {
+                    frame.data(c)
+                } else {
+                    &[][..]
+                };
+                for f in 0..frames {
+                    out[f * ch + c] = plane
+                        .get(f)
+                        .map(|v| (*v as f32 - 128.0) / 128.0)
+                        .unwrap_or(0.0);
+                }
+            }
+        },
+        _ => {
+            // Other sample formats (I32/F64/...) are left as silence in
+            // this first cut; decoders normally normalize to one of the
+            // formats above when configured via swresample, which is a
+            // follow-up.
+        },
+    }
+    out
+}
+
+/// Decode a whole buffer with FFmpeg: first audio stream to interleaved
+/// f32 at native rate, first video stream to RGBA frames.
+pub fn decode_ffmpeg(data: &[u8]) -> Result<DecodedMedia, String> {
+    ffmpeg_init();
+    let tmp = TempFile::write(data)?;
+    let mut ictx =
+        ffmpeg::format::input(&tmp.path).map_err(|e| format!("ffmpeg open failed: {e}"))?;
+
+    let mut duration = ictx.duration() as f64 / 1_000_000.0;
+    if duration < 0.0 {
+        duration = 0.0;
+    }
+    let format = ictx.format().name().to_string();
+
+    let audio_index = ictx
+        .streams()
+        .best(ffmpeg::media::Type::Audio)
+        .map(|s| s.index());
+    let video_index = ictx
+        .streams()
+        .best(ffmpeg::media::Type::Video)
+        .map(|s| s.index());
+
+    let mut audio_out: Option<(Vec<f32>, u32, u8)> = None;
+    let mut frames: Vec<(f64, DecodedFrame)> = Vec::new();
+    let mut width = 0u32;
+    let mut height = 0u32;
+
+    if let Some(ai) = audio_index {
+        let (channels, rate, samples) = {
+            let stream = ictx.stream(ai).ok_or("audio stream missing")?;
+            let params = stream.parameters();
+            let codec = ffmpeg::codec::decoder::find(params.id()).ok_or("audio codec not found")?;
+            let mut ctx = ffmpeg::codec::Context::new_with_codec(codec);
+            ctx.set_parameters(params)
+                .map_err(|e| format!("audio context params: {e}"))?;
+            let opened = ctx
+                .decoder()
+                .open()
+                .map_err(|e| format!("audio decoder open: {e}"))?;
+            let mut decoder = opened
+                .audio()
+                .map_err(|e| format!("audio decoder type: {e}"))?;
+            let channels = decoder.ch_layout().channels() as usize;
+            let rate = decoder.rate();
+            let mut samples: Vec<f32> = Vec::new();
+            let mut frame = ffmpeg::frame::Audio::empty();
+            for item in ictx.packets() {
+                let Ok((s, packet)) = item else { continue };
+                if s.index() != ai {
+                    continue;
+                }
+                if decoder.send_packet(&packet).is_err() {
+                    continue;
+                }
+                while decoder.receive_frame(&mut frame).is_ok() {
+                    samples.extend_from_slice(&convert_audio_frame(&frame, channels));
+                }
+            }
+            let _ = decoder.send_eof();
+            while decoder.receive_frame(&mut frame).is_ok() {
+                samples.extend_from_slice(&convert_audio_frame(&frame, channels));
+            }
+            (channels, rate, samples)
+        };
+        audio_out = if samples.is_empty() {
+            None
+        } else {
+            Some((samples, rate, channels as u8))
+        };
+    }
+
+    if let Some(vi) = video_index {
+        let mut ictx2 =
+            ffmpeg::format::input(&tmp.path).map_err(|e| format!("ffmpeg reopen failed: {e}"))?;
+        let (time_base, mut decoder) = {
+            let stream = ictx2.stream(vi).ok_or("video stream missing")?;
+            let time_base = stream.time_base();
+            let params = stream.parameters();
+            let codec = ffmpeg::codec::decoder::find(params.id()).ok_or("video codec not found")?;
+            let mut ctx = ffmpeg::codec::Context::new_with_codec(codec);
+            ctx.set_parameters(params)
+                .map_err(|e| format!("video context params: {e}"))?;
+            let opened = ctx
+                .decoder()
+                .open()
+                .map_err(|e| format!("video decoder open: {e}"))?;
+            let decoder = opened
+                .video()
+                .map_err(|e| format!("video decoder type: {e}"))?;
+            (time_base, decoder)
+        };
+        width = decoder.width();
+        height = decoder.height();
+        let mut scaler = ffmpeg::software::scaling::Context::get(
+            decoder.format(),
+            decoder.width(),
+            decoder.height(),
+            ffmpeg::format::Pixel::RGBA,
+            decoder.width(),
+            decoder.height(),
+            ffmpeg::software::scaling::flag::Flags::BILINEAR,
+        )
+        .map_err(|e| format!("scaler: {e}"))?;
+        let mut frame = ffmpeg::frame::Video::empty();
+        let mut rgba_frame = ffmpeg::frame::Video::empty();
+        let tb = f64::from(time_base);
+        let drain_frame = |frame: &ffmpeg::frame::Video,
+                           rgba_frame: &mut ffmpeg::frame::Video,
+                           scaler: &mut ffmpeg::software::scaling::Context,
+                           frames: &mut Vec<(f64, DecodedFrame)>,
+                           pts: f64|
+         -> Result<(), String> {
+            scaler
+                .run(frame, rgba_frame)
+                .map_err(|e| format!("scale: {e}"))?;
+            let (w, h) = (rgba_frame.width() as usize, rgba_frame.height() as usize);
+            let stride = rgba_frame.stride(0);
+            let plane = rgba_frame.data(0);
+            let mut rgba = vec![0u8; w * h * 4];
+            for y in 0..h {
+                let row = &plane[y * stride..(y + 1) * stride];
+                rgba[y * w * 4..(y + 1) * w * 4].copy_from_slice(&row[..w * 4]);
+            }
+            frames.push((
+                pts,
+                DecodedFrame {
+                    width: w as u32,
+                    height: h as u32,
+                    rgba,
+                },
+            ));
+            Ok(())
+        };
+        for item in ictx2.packets() {
+            let Ok((s, packet)) = item else { continue };
+            if s.index() != vi {
+                continue;
+            }
+            let pts = packet.pts().unwrap_or(0) as f64 * tb;
+            if decoder.send_packet(&packet).is_err() {
+                continue;
+            }
+            while decoder.receive_frame(&mut frame).is_ok() {
+                drain_frame(&frame, &mut rgba_frame, &mut scaler, &mut frames, pts)?;
+            }
+        }
+        let _ = decoder.send_eof();
+        while decoder.receive_frame(&mut frame).is_ok() {
+            drain_frame(&frame, &mut rgba_frame, &mut scaler, &mut frames, duration)?;
+        }
+        if duration == 0.0 &&
+            let Some((pts, _)) = frames.last()
+        {
+            duration = *pts;
+        }
+    }
+
+    Ok(DecodedMedia {
+        audio: audio_out,
+        frames,
+        duration,
+        width,
+        height,
+        format,
+    })
+}
+
+struct FfmpegAudioDecoder;
+
+impl AudioDecoder for FfmpegAudioDecoder {
+    fn decode(
+        &self,
+        data: Vec<u8>,
+        callbacks: AudioDecoderCallbacks,
+        options: Option<AudioDecoderOptions>,
+    ) {
+        let target_rate = options.map(|o| o.sample_rate).unwrap_or(44100.0) as u32;
+        match decode_ffmpeg(&data) {
+            Ok(media) => match media.audio {
+                Some((samples, rate, channels)) => {
+                    let resampled = if rate != target_rate && target_rate > 0 {
+                        servo_media_rust::decode::resample_interleaved(
+                            &samples,
+                            channels as usize,
+                            rate,
+                            target_rate,
+                        )
+                    } else {
+                        samples
+                    };
+                    callbacks.ready(channels as u32);
+                    let ch_count = channels as usize;
+                    let frames = resampled.len() / ch_count.max(1);
+                    for ch in 0..ch_count {
+                        let mut planar = vec![0.0f32; frames];
+                        for f in 0..frames {
+                            planar[f] = resampled[f * ch_count + ch];
+                        }
+                        callbacks.progress(Box::new(planar) as Box<dyn AsRef<[f32]>>, ch as u32);
+                    }
+                    callbacks.eos();
+                },
+                None => callbacks.error(AudioDecoderError::InvalidMediaFormat),
+            },
+            Err(e) => callbacks.error(AudioDecoderError::Backend(e)),
+        }
+    }
+}
+
+struct SilenceStreamReader;
+impl AudioStreamReader for SilenceStreamReader {
+    fn pull(&self) -> Block {
+        Block::silence(0)
+    }
+    fn start(&self) {}
+    fn stop(&self) {}
+}
+
+struct EmptyDeviceMonitor;
+impl MediaDeviceMonitor for EmptyDeviceMonitor {
+    fn enumerate_devices(&self) -> Option<Vec<MediaDeviceInfo>> {
+        Some(vec![])
+    }
+}
+
+impl BackendInit for FfmpegBackend {
+    fn init() -> Box<dyn Backend> {
+        Box::new(FfmpegBackend)
+    }
+}
+
+impl Backend for FfmpegBackend {
+    fn create_player(
+        &self,
+        id: &ClientContextId,
+        _stream_type: StreamType,
+        sender: GenericCallback<PlayerEvent>,
+        video_renderer: Option<Arc<Mutex<dyn VideoFrameRenderer>>>,
+        audio_renderer: Option<Arc<Mutex<dyn AudioRenderer>>>,
+        gl_context: Box<dyn PlayerGLContext>,
+    ) -> Arc<Mutex<dyn Player>> {
+        RustPlayer::new(
+            *id,
+            sender,
+            video_renderer,
+            audio_renderer,
+            gl_context,
+            Arc::new(decode_ffmpeg),
+        )
+    }
+
+    fn create_audiostream(&self) -> MediaStreamId {
+        servo_media_rust::register_quiet_stream(MediaStreamType::Audio)
+    }
+
+    fn create_videostream(&self) -> MediaStreamId {
+        servo_media_rust::register_quiet_stream(MediaStreamType::Video)
+    }
+
+    fn create_stream_output(&self) -> Box<dyn MediaOutput> {
+        servo_media_rust::dummy_output()
+    }
+
+    fn create_stream_and_socket(
+        &self,
+        ty: MediaStreamType,
+    ) -> (Box<dyn MediaSocket>, MediaStreamId) {
+        (
+            servo_media_rust::dummy_socket(),
+            servo_media_rust::register_quiet_stream(ty),
+        )
+    }
+
+    fn create_audioinput_stream(&self, _set: MediaTrackConstraintSet) -> Option<MediaStreamId> {
+        None
+    }
+
+    fn create_videoinput_stream(&self, _set: MediaTrackConstraintSet) -> Option<MediaStreamId> {
+        None
+    }
+
+    fn create_audio_context(
+        &self,
+        _id: &ClientContextId,
+        options: AudioContextOptions,
+    ) -> Result<Arc<Mutex<servo_media_audio::context::AudioContext>>, AudioSinkError> {
+        let (sender, _) = std::sync::mpsc::channel();
+        let sender = Arc::new(Mutex::new(sender));
+        Ok(Arc::new(Mutex::new(
+            servo_media_audio::context::AudioContext::new::<Self>(
+                0,
+                &ClientContextId::build(1, 1),
+                sender,
+                options,
+            )?,
+        )))
+    }
+
+    fn create_webrtc(&self, signaller: Box<dyn WebRtcSignaller>) -> WebRtcController {
+        WebRtcController::new::<Self>(signaller)
+    }
+
+    fn can_play_type(&self, media_type: &str) -> SupportsMediaType {
+        let mt = media_type.split(';').next().unwrap_or("").trim();
+        if mt.starts_with("audio/") || mt.starts_with("video/") {
+            SupportsMediaType::Maybe
+        } else {
+            SupportsMediaType::No
+        }
+    }
+
+    fn get_device_monitor(&self) -> Box<dyn MediaDeviceMonitor> {
+        Box::new(EmptyDeviceMonitor)
+    }
+}
+
+impl AudioBackend for FfmpegBackend {
+    type Sink = CpalSink;
+
+    fn make_decoder() -> Box<dyn AudioDecoder> {
+        Box::new(FfmpegAudioDecoder)
+    }
+
+    fn make_sink() -> Result<Self::Sink, AudioSinkError> {
+        CpalSink::new()
+    }
+
+    fn make_streamreader(
+        _id: MediaStreamId,
+        _sample_rate: f32,
+        _quantum_size: usize,
+    ) -> Result<Box<dyn AudioStreamReader + Send>, AudioSinkError> {
+        Ok(Box::new(SilenceStreamReader))
+    }
+}
+
+impl WebRtcBackend for FfmpegBackend {
+    type Controller = servo_media_webrtc_rs::Controller;
+
+    fn construct_webrtc_controller(
+        signaller: Box<dyn WebRtcSignaller>,
+        thread: WebRtcController,
+    ) -> Self::Controller {
+        servo_media_webrtc_rs::PureRustBackend::construct_webrtc_controller(signaller, thread)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decodes_webm_audio_and_video() {
+        let data = include_bytes!("../tests/fixtures/test.webm");
+        let media = decode_ffmpeg(data).unwrap();
+        assert!(media.audio.is_some(), "expected decoded audio");
+        let (samples, rate, _ch) = media.audio.unwrap();
+        assert_eq!(rate, 48000);
+        assert!(samples.len() > 10000, "samples={}", samples.len());
+        assert!(!media.frames.is_empty(), "expected video frames");
+        assert_eq!(media.width, 64);
+    }
+}

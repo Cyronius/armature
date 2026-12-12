@@ -55,7 +55,9 @@ use script::JSEngineSetup;
 use script::ServiceWorkerManager;
 #[cfg(feature = "multiprocess")]
 use servo_background_hang_monitor::HangMonitorRegister;
-use servo_base::generic_channel::{GenericCallback, GenericReceiver, GenericSender, RoutedReceiver, SendError};
+use servo_base::generic_channel::{
+    GenericCallback, GenericReceiver, GenericSender, RoutedReceiver, SendError,
+};
 pub use servo_base::id::WebViewId;
 use servo_base::id::{EMBEDDER_PIPELINE_NAMESPACE_ID, PipelineId, PipelineNamespace};
 #[cfg(feature = "bluetooth")]
@@ -158,6 +160,35 @@ mod media_platform {
     }
 }
 
+#[cfg(all(
+    feature = "media-ffmpeg",
+    not(feature = "media-gstreamer"),
+    not(any(target_os = "android", target_env = "ohos"))
+))]
+mod media_platform {
+    use servo_media_ffmpeg::FfmpegBackend;
+
+    use super::ServoMedia;
+    pub fn init() {
+        ServoMedia::init::<FfmpegBackend>();
+    }
+}
+
+#[cfg(all(
+    feature = "media-rust",
+    not(feature = "media-gstreamer"),
+    not(feature = "media-ffmpeg"),
+    not(any(target_os = "android", target_env = "ohos"))
+))]
+mod media_platform {
+    use servo_media_rust::RustBackend;
+
+    use super::ServoMedia;
+    pub fn init() {
+        ServoMedia::init::<RustBackend>();
+    }
+}
+
 #[cfg(target_env = "ohos")]
 mod media_platform {
     use servo_media_ohos::OhosBackend;
@@ -170,7 +201,16 @@ mod media_platform {
 
 #[cfg(all(
     not(target_env = "ohos"),
-    not(all(feature = "media-gstreamer", not(target_os = "android")))
+    not(all(feature = "media-gstreamer", not(target_os = "android"))),
+    not(all(
+        feature = "media-ffmpeg",
+        not(any(target_os = "android", target_env = "ohos"))
+    )),
+    not(all(
+        feature = "media-rust",
+        not(feature = "media-ffmpeg"),
+        not(any(target_os = "android", target_env = "ohos"))
+    ))
 ))]
 mod media_platform {
     use super::ServoMedia;
@@ -1249,7 +1289,8 @@ impl Servo {
 
         let protocols = Arc::new(protocols);
         let (service_worker_lookup_sender, service_worker_lookup_receiver) =
-            servo_base::generic_channel::channel().expect("Service Worker navigation lookup channel");
+            servo_base::generic_channel::channel()
+                .expect("Service Worker navigation lookup channel");
         let (public_resource_threads, private_resource_threads, async_runtime) =
             new_resource_threads(
                 devtools_sender.clone(),

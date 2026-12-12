@@ -2,26 +2,47 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-#[cfg(any(
-    all(
-        target_os = "android",
-        any(target_arch = "arm", target_arch = "aarch64")
-    ),
-    target_arch = "x86_64",
-    target_arch = "aarch64",
+// Selectable media backends, in priority order: FFmpeg, pure-Rust,
+// GStreamer (on the usual desktop targets), then the dummy backend.
+
+#[cfg(feature = "media-ffmpeg")]
+mod platform {
+    pub use servo_media_ffmpeg::FfmpegBackend as Backend;
+}
+
+#[cfg(all(feature = "media-rust", not(feature = "media-ffmpeg")))]
+mod platform {
+    pub use servo_media_rust::RustBackend as Backend;
+}
+
+#[cfg(all(
+    not(feature = "media-ffmpeg"),
+    not(feature = "media-rust"),
+    any(
+        all(
+            target_os = "android",
+            any(target_arch = "arm", target_arch = "aarch64")
+        ),
+        target_arch = "x86_64",
+        target_arch = "aarch64",
+    )
 ))]
 mod platform {
     pub use servo_media_gstreamer::GStreamerBackend as Backend;
 }
 
-#[cfg(not(any(
-    all(
-        target_os = "android",
-        any(target_arch = "arm", target_arch = "aarch64")
-    ),
-    target_arch = "x86_64",
-    target_arch = "aarch64",
-)))]
+#[cfg(all(
+    not(feature = "media-ffmpeg"),
+    not(feature = "media-rust"),
+    not(any(
+        all(
+            target_os = "android",
+            any(target_arch = "arm", target_arch = "aarch64")
+        ),
+        target_arch = "x86_64",
+        target_arch = "aarch64",
+    ))
+))]
 mod platform {
     pub use servo_media_dummy::DummyBackend as Backend;
 }
