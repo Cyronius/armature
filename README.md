@@ -155,10 +155,11 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
   `bufferedamountlow` events), and ICE candidates (`addIceCandidate()` resolving `sdpMid`, updating the stored remote
   SDP, validating the username fragment, and queueing candidates that arrive while a `setRemoteDescription()` is in
   flight). Servo-to-Chromium data-channel interop (including empty messages) has been smoke-tested.
-- **Selectable media backends**: besides the default GStreamer backend (still available behind `media-gstreamer`),
-  builds can select a pure-Rust backend (`media-rust`: Symphonia audio decode, cpal output, mp4parse demux and rav1d
-  AV1 software decode, with the pure-Rust WebRTC transport) or an FFmpeg backend (`media-ffmpeg`, via
-  `ffmpeg-the-third`) for formats the pure-Rust stack does not cover yet (WebM/WebCodecs). Both new backends are
+- **Selectable media backends**: the default servoshell build uses the pure-Rust backend (`media-rust`: Symphonia
+  audio decode, cpal output, mp4parse demux and rav1d AV1 software decode, with the pure-Rust WebRTC transport).
+  The GStreamer backend remains available behind `media-gstreamer`, and an FFmpeg backend (`media-ffmpeg`, via
+  `ffmpeg-the-third`) covers formats the pure-Rust stack does not cover yet (WebM/WebCodecs). The alternative
+  backends are
   whole-buffer players today: they decode on end-of-stream and play audio (and software-decoded video frames) without
   streaming, seeking is limited to decoded media, capture is not implemented, and hardware decode is not yet wired up
   (Vulkan Video is the planned cross-platform path). Basic MediaSource Extensions playback (appended buffers decoded
