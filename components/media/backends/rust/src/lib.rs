@@ -10,6 +10,7 @@
 
 pub mod decode;
 pub mod decoder;
+pub mod mse;
 pub mod player;
 pub mod sink;
 pub mod video;
@@ -223,6 +224,18 @@ impl Backend for RustBackendWithDecode {
         }
     }
 
+    fn supports_media_source(&self) -> bool {
+        true
+    }
+
+    fn supports_media_source_type(&self, media_type: &str) -> bool {
+        media_type.contains("mp4") || media_type.contains("webm")
+    }
+
+    fn create_media_source(&self) -> Option<Box<dyn servo_media_player::mse::MediaSource>> {
+        Some(Box::new(crate::mse::RustMediaSource::new()))
+    }
+
     fn get_device_monitor(&self) -> Box<dyn MediaDeviceMonitor> {
         Box::new(EmptyDeviceMonitor)
     }
@@ -332,6 +345,21 @@ impl Backend for RustBackend {
             decode: Arc::new(crate::decode::decode_rust),
         }
         .can_play_type(media_type)
+    }
+
+    fn supports_media_source(&self) -> bool {
+        true
+    }
+
+    fn supports_media_source_type(&self, media_type: &str) -> bool {
+        RustBackendWithDecode {
+            decode: Arc::new(crate::decode::decode_rust),
+        }
+        .supports_media_source_type(media_type)
+    }
+
+    fn create_media_source(&self) -> Option<Box<dyn servo_media_player::mse::MediaSource>> {
+        Some(Box::new(crate::mse::RustMediaSource::new()))
     }
 
     fn get_device_monitor(&self) -> Box<dyn MediaDeviceMonitor> {

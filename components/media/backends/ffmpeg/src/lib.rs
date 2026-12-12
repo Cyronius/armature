@@ -474,6 +474,18 @@ impl Backend for FfmpegBackend {
         }
     }
 
+    fn supports_media_source(&self) -> bool {
+        true
+    }
+
+    fn supports_media_source_type(&self, media_type: &str) -> bool {
+        media_type.contains("mp4") || media_type.contains("webm")
+    }
+
+    fn create_media_source(&self) -> Option<Box<dyn servo_media_player::mse::MediaSource>> {
+        Some(Box::new(servo_media_rust::mse::RustMediaSource::new()))
+    }
+
     fn get_device_monitor(&self) -> Box<dyn MediaDeviceMonitor> {
         Box::new(EmptyDeviceMonitor)
     }

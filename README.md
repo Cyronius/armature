@@ -160,8 +160,9 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
   AV1 software decode, with the pure-Rust WebRTC transport) or an FFmpeg backend (`media-ffmpeg`, via
   `ffmpeg-the-third`) for formats the pure-Rust stack does not cover yet (WebM/WebCodecs). Both new backends are
   whole-buffer players today: they decode on end-of-stream and play audio (and software-decoded video frames) without
-  streaming, seeking is limited to decoded media, and capture is not implemented; hardware decode is not yet wired up
-  (Vulkan Video is the planned cross-platform path).
+  streaming, seeking is limited to decoded media, capture is not implemented, and hardware decode is not yet wired up
+  (Vulkan Video is the planned cross-platform path). Basic MediaSource Extensions playback (appended buffers decoded
+  whole) works on the new backends.
 - **`ProcessingInstruction` attributes** (`getAttribute()`, `setAttribute()` and friends), behind the
   `dom_processing_instruction_attributes_enabled` preference: all 140 focused subtests pass. An
   `xml-stylesheet` processing instruction now updates its style sheet when inserting or removing the document

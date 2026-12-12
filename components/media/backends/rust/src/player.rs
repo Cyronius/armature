@@ -57,6 +57,7 @@ struct Inner {
     playback_rate: f64,
     pending_seek: Option<f64>,
     stream: Option<cpal::Stream>,
+    mse_source: Option<crate::mse::RustMediaSource>,
 }
 
 pub struct RustPlayer {
@@ -93,6 +94,7 @@ impl RustPlayer {
                 playback_rate: 1.0,
                 pending_seek: None,
                 stream: None,
+                mse_source: None,
             })),
             playback: Arc::new(Mutex::new(Playback {
                 samples: Vec::new(),
@@ -348,6 +350,116 @@ impl RustPlayer {
         });
     }
 
+    fn on_decoded(&self, media: DecodedMedia) {
+        let duration = media.duration;
+        let metadata = Metadata {
+            duration: if duration > 0.0 {
+                Some(Duration::from_secs_f64(duration))
+            } else {
+                None
+            },
+            width: media.width,
+            height: media.height,
+            format: media.format.clone(),
+            is_seekable: true,
+            video_tracks: if media.width > 0 {
+                vec!["video".to_string()]
+            } else {
+                Vec::new()
+            },
+            audio_tracks: if media.audio.is_some() {
+                vec!["audio".to_string()]
+            } else {
+                Vec::new()
+            },
+            is_live: false,
+            title: None,
+        };
+        self.notify(PlayerEvent::MetadataUpdated(metadata));
+        self.notify(PlayerEvent::DurationChanged(if duration > 0.0 {
+            Some(Duration::from_secs_f64(duration))
+        } else {
+            None
+        }));
+        let want_playing = {
+            let mut inner = self.inner.lock().unwrap();
+            inner.media = Some(media);
+            inner.decoding = false;
+            // Report the decoded duration on MSE source buffers so their
+            // `buffered()` ranges reflect the media.
+            if let Some(source) = &inner.mse_source {
+                for state in source.buffer_states() {
+                    state.lock().unwrap().duration = duration;
+                }
+            }
+            inner.want_playing
+        };
+        if want_playing {
+            self.start_playback();
+        }
+    }
+
+    /// (Re-)decode everything appended to the attached MSE source
+    /// buffers. Each buffer is decoded independently and the results are
+    /// merged (first audio track wins, frames concatenated by buffer).
+    fn decode_mse(&self) {
+        let buffers = {
+            let inner = self.inner.lock().unwrap();
+            if inner.decoding {
+                return;
+            }
+            match &inner.mse_source {
+                Some(source) => source.buffer_data(),
+                None => return,
+            }
+        };
+        if buffers.is_empty() {
+            return;
+        }
+        self.inner.lock().unwrap().decoding = true;
+        let decode = self.decode.clone();
+        let weak_self = self.weak_self.lock().unwrap().clone();
+        thread::spawn(move || {
+            let mut merged = DecodedMedia {
+                audio: None,
+                frames: Vec::new(),
+                duration: 0.0,
+                width: 0,
+                height: 0,
+                format: String::new(),
+            };
+            let mut last_err = None;
+            for (_mime, data) in &buffers {
+                match decode(data) {
+                    Ok(decoded) => {
+                        if merged.audio.is_none() {
+                            merged.audio = decoded.audio;
+                        }
+                        if merged.width == 0 && decoded.width > 0 {
+                            merged.width = decoded.width;
+                            merged.height = decoded.height;
+                            merged.format = decoded.format.clone();
+                        }
+                        merged.frames.extend(decoded.frames);
+                        merged.duration = merged.duration.max(decoded.duration);
+                    },
+                    Err(e) => last_err = Some(e),
+                }
+            }
+            if let Some(player) = weak_self {
+                let player = player.lock().unwrap();
+                if merged.audio.is_some() || !merged.frames.is_empty() {
+                    player.on_decoded(merged);
+                } else {
+                    player.inner.lock().unwrap().decoding = false;
+                    if let Some(e) = last_err {
+                        player.notify(PlayerEvent::Error(e));
+                    }
+                }
+            }
+        });
+    }
+
     fn pause_stream(&self) {
         if let Some(stream) = &self.inner.lock().unwrap().stream {
             let _ = stream.pause();
@@ -504,52 +616,10 @@ impl Player for RustPlayer {
         let weak_self = self.weak_self.lock().unwrap().clone();
         thread::spawn(move || {
             let data = inner.lock().unwrap().data.clone();
-            let result = decode(&data);
-            match result {
+            match decode(&data) {
                 Ok(media) => {
-                    let duration = media.duration;
-                    let metadata = Metadata {
-                        duration: if duration > 0.0 {
-                            Some(Duration::from_secs_f64(duration))
-                        } else {
-                            None
-                        },
-                        width: media.width,
-                        height: media.height,
-                        format: media.format.clone(),
-                        is_seekable: true,
-                        video_tracks: if media.width > 0 {
-                            vec!["video".to_string()]
-                        } else {
-                            Vec::new()
-                        },
-                        audio_tracks: if media.audio.is_some() {
-                            vec!["audio".to_string()]
-                        } else {
-                            Vec::new()
-                        },
-                        is_live: false,
-                        title: None,
-                    };
-                    let _ = observer
-                        .lock()
-                        .unwrap()
-                        .send(PlayerEvent::MetadataUpdated(metadata));
-                    let _ = observer.lock().unwrap().send(PlayerEvent::DurationChanged(
-                        if duration > 0.0 {
-                            Some(Duration::from_secs_f64(duration))
-                        } else {
-                            None
-                        },
-                    ));
-                    let want_playing = {
-                        let mut inner = inner.lock().unwrap();
-                        inner.media = Some(media);
-                        inner.decoding = false;
-                        inner.want_playing
-                    };
-                    if want_playing && let Some(player) = weak_self {
-                        player.lock().unwrap().start_playback();
+                    if let Some(player) = weak_self {
+                        player.lock().unwrap().on_decoded(media);
                     }
                 },
                 Err(e) => {
@@ -558,6 +628,27 @@ impl Player for RustPlayer {
                 },
             }
         });
+        Ok(())
+    }
+
+    fn set_media_source(
+        &self,
+        source: &dyn servo_media_player::mse::MediaSource,
+    ) -> Result<(), PlayerError> {
+        let Some(source) = source
+            .as_any()
+            .downcast_ref::<crate::mse::RustMediaSource>()
+        else {
+            return Err(PlayerError::SetStreamFailed);
+        };
+        self.inner.lock().unwrap().mse_source = Some(source.clone());
+        let weak_self = self.weak_self.lock().unwrap().clone();
+        source.set_on_append(Box::new(move || {
+            if let Some(player) = &weak_self {
+                player.lock().unwrap().decode_mse();
+            }
+        }));
+        self.decode_mse();
         Ok(())
     }
 
@@ -583,5 +674,90 @@ impl Player for RustPlayer {
 
     fn set_video_track(&self, _stream_index: i32, _enabled: bool) -> Result<(), PlayerError> {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    use servo_media_player::PlayerEvent;
+    use servo_media_player::context::{GlApi, GlContext, NativeDisplay, PlayerGLContext};
+    use servo_media_player::mse::MediaSource;
+
+    use super::*;
+
+    struct StubGl;
+    impl PlayerGLContext for StubGl {
+        fn get_gl_context(&self) -> GlContext {
+            GlContext::Unknown
+        }
+        fn get_native_display(&self) -> NativeDisplay {
+            NativeDisplay::Headless
+        }
+        fn get_gl_api(&self) -> GlApi {
+            GlApi::None
+        }
+    }
+
+    #[test]
+    fn mse_append_decodes_and_reports_metadata() {
+        let events: Arc<Mutex<Vec<PlayerEvent>>> = Arc::new(Mutex::new(Vec::new()));
+        let sink = events.clone();
+        let callback = servo_base::generic_channel::GenericCallback::new(move |res| {
+            if let Ok(event) = res {
+                sink.lock().unwrap().push(event);
+            }
+        })
+        .unwrap();
+        let player = RustPlayer::new(
+            ClientContextId::build(1, 1),
+            callback,
+            None,
+            None,
+            Box::new(StubGl),
+            Arc::new(crate::decode::decode_rust),
+        );
+
+        let source = crate::mse::RustMediaSource::new();
+        let buffer = source
+            .add_source_buffer("video/mp4; codecs=\"av01.0.05M.08,mp4a.40.2\"")
+            .expect("add_source_buffer");
+        {
+            let player = player.lock().unwrap();
+            player
+                .set_media_source(&source as &dyn servo_media_player::mse::MediaSource)
+                .expect("set_media_source");
+        }
+        let data = include_bytes!("../tests/fixtures/test.mp4");
+        buffer.append(data.to_vec()).expect("append");
+
+        // Decode runs on a background thread triggered by append.
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        let mut saw_metadata = false;
+        while std::time::Instant::now() < deadline {
+            {
+                let evts = events.lock().unwrap();
+                for e in evts.iter() {
+                    if let PlayerEvent::MetadataUpdated(m) = e {
+                        assert_eq!(m.width, 64);
+                        assert_eq!(m.height, 64);
+                        assert!(m.duration.is_some_and(|d| d.as_secs_f64() > 0.0));
+                        saw_metadata = true;
+                    }
+                }
+            }
+            if saw_metadata {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(saw_metadata, "expected MetadataUpdated event");
+        let buffered = buffer.buffered().expect("buffered");
+        assert!(
+            !buffered.is_empty() && buffered[0].end > 0.0,
+            "{buffered:?}"
+        );
     }
 }
