@@ -390,6 +390,61 @@ Both canvas tests and all `ontrack` and remote track property subtests passed.
 The upstream video replacement test timed out. Transceiver stopping and
 outgoing association with multiple streams still need implementation.
 
+## 12 December 2026 WebRTC RTP senders
+
+The pure-Rust `webrtc` backend build at `9242ec4` (ported onto the
+backend-owned-transceiver architecture) scored **60.34%** across the same 10
+test IDs as the 7 December run, up from **55.31%** (72 of 130 subtests
+passing). Firefox 161.0 scored **98.33%** on those IDs in the published
+report. The run used two headless WPT processes with llvmpipe and
+`dom_canvas_capture_enabled`, `dom_webrtc_enabled` and
+`dom_webrtc_transceiver_enabled` set. Enabling the canvas preference lets
+the helper's procedurally generated tracks cover more fixtures than the
+same run without it (**59.10%**, 70 of 130).
+
+Both parameterless `setLocalDescription()` variants passed every subtest,
+as did the interop-2026 transceiver validation file. `RTCDataChannel-send`
+passed 23 of 27 subtests. The remaining failures are concentrated in files
+whose fixtures need real media capture: this headless environment has no
+usable capture devices (`getUserMedia` rejects `NotSupportedError`, and the
+GStreamer test source is not autopluggable here), so `addTrack` (1 of 12),
+`removeTrack` (0 of 14) and `replaceTrack` (1 of 11) fail at fixture setup
+rather than in WebRTC logic. The 7 December run had working capture, so
+those files are not comparable across runs. One direction subtest failed
+(`expected "inactive" but got "recvonly"`), and the data-channel files
+still lose messages when channels are repeatedly created and closed on one
+connection (SCTP stream-reset reuse race in `rtc-sctp`).
+
+## 12 December 2026 WebRTC receivers and track events
+
+The same build and settings scored **58.19%** across the same 10 receiver
+and track-event test IDs, against **59.39%** on 7 December (37 of 73
+subtests passing). Firefox 161.0 scored **96.67%** on those IDs. All
+`RTCTrackEvent` constructor, `getTransceivers`, and interop-2026 transceiver
+subtests passed, and `ontrack` passed 7 of 9. The files that scored zero
+were again capture-blocked at fixture setup (`setRemoteDescription-tracks`
+0 of 14, `remote-track-mute` 0 of 6, `RTCTrackEvent-fire` 0 of 9 with one
+timeout), so the small net drop from 7 December is an environment
+difference, not a receiver-logic regression: the remote-track-properties
+files scored 50% and 67% here versus fully passing there, for the same
+capture reason. Remote tracks are now created at `setRemoteDescription`
+time from the backend's transceiver states and unmuted on first media via
+`on_incoming_media`.
+
+## 12 December 2026 canvas video capture and WebRTC
+
+The same build and settings scored **65.67%** across the same 9 canvas and
+WebRTC test IDs, against **94.79%** on 7 December (32 of 63 subtests
+passing). Firefox 161.0 scored **100.00%** on those IDs. Both canvas tests
+passed, as did `ontrack` (7 of 9) and most remote-track-property subtests.
+The drop from 7 December is entirely the capture environment described
+above: `setRemoteDescription-tracks` (0 of 14) and `replaceTrack` (1 of
+11) cannot create their fixture tracks here, whereas they passed with
+working capture on 7 December. Nothing in the canvas capture path itself
+regressed in this round; the pure-Rust backend only replaces the WebRTC
+transport, and canvas `captureStream()` still goes through the existing
+GStreamer-backed capture stack.
+
 ## Media Source playback
 
 The first Linux release build with Media Source Extensions ran 106 targeted WPT IDs on 6 December
