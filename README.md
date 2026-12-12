@@ -1080,8 +1080,10 @@ numbers above were measured.
   `setCodecPreferences()` is not forwarded to the backend; changing ICE servers does not reconfigure an existing backend;
   DOM transceivers created by kind only get a backend track when their direction allows sending. With the pure-Rust
   `webrtc` backend, a few `restartIce()` ufrag expectations in the perfect-negotiation and partial-restart variants still
-  fail (core restart timing), and repeatedly creating and closing data channels on one connection can lose messages
-  after a few iterations (SCTP stream-reset reuse race in `rtc-sctp`). Real media cannot be exchanged yet (there is no
+  fail (core restart timing), repeatedly creating and closing data channels on one connection can lose messages
+  after a few iterations (SCTP stream-reset reuse race in `rtc-sctp`), the remote end of a channel whose peer
+  connection was closed does not receive an `error` event (the core does not distinguish abort from graceful reset),
+  and closing a negotiated channel can hang. Real media cannot be exchanged yet (there is no
   capture source). The `webrtc` WPT directory is not enabled because it needs a much more complete peer connection
   implementation.
 - Conformance outside the directories above has not been measured or improved, and other missing features have not
