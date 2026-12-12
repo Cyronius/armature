@@ -11,8 +11,9 @@ use malloc_size_of_derive::MallocSizeOf;
 use crate::datachannel::{DataChannelEvent, DataChannelId, DataChannelInit, DataChannelMessage};
 use crate::{
     BundlePolicy, DescriptionType, IceCandidate, MediaStreamId, SdpType, SessionDescription,
-    TransceiverDirection, TransceiverId, TransceiverInit, TransceiverState, WebRtcBackend,
-    WebRtcCallback, WebRtcControllerBackend, WebRtcError, WebRtcResult, WebRtcSignaller,
+    StatsEntry, TransceiverDirection, TransceiverId, TransceiverInit, TransceiverState,
+    WebRtcBackend, WebRtcCallback, WebRtcControllerBackend, WebRtcError, WebRtcResult,
+    WebRtcSignaller,
 };
 
 #[derive(Clone, MallocSizeOf)]
@@ -67,6 +68,14 @@ impl WebRtcController {
     pub fn add_stream(&self, stream: &MediaStreamId) {
         let _ = self.sender.send(RtcThreadEvent::AddStream(*stream));
     }
+    pub fn restart_ice(&self) {
+        let _ = self.sender.send(RtcThreadEvent::RestartIce);
+    }
+    pub fn get_stats(&self) -> Vec<StatsEntry> {
+        let (sender, receiver) = channel();
+        let _ = self.sender.send(RtcThreadEvent::GetStats(sender));
+        receiver.recv().unwrap_or_default()
+    }
     fn transceiver_operation<T>(
         &self,
         event: impl FnOnce(Sender<Result<T, WebRtcError>>) -> RtcThreadEvent,
@@ -110,6 +119,14 @@ impl WebRtcController {
         })
     }
 
+    pub fn data_channel_outstanding(&self, id: &DataChannelId) -> u32 {
+        let (sender, receiver) = channel();
+        let _ = self
+            .sender
+            .send(RtcThreadEvent::DataChannelOutstanding(*id, sender));
+        receiver.recv().unwrap_or(u32::MAX)
+    }
+
     pub fn create_data_channel(&self, init: DataChannelInit) -> Option<DataChannelId> {
         let (sender, receiver) = channel();
         self.sender
@@ -148,6 +165,8 @@ pub enum RtcThreadEvent {
     CreateOffer(WebRtcCallback<SessionDescription>),
     CreateAnswer(WebRtcCallback<SessionDescription>),
     AddStream(MediaStreamId),
+    RestartIce,
+    GetStats(Sender<Vec<StatsEntry>>),
     AddTransceiver(
         TransceiverInit,
         Sender<Result<TransceiverState, WebRtcError>>,
@@ -161,6 +180,7 @@ pub enum RtcThreadEvent {
         Option<TransceiverDirection>,
         Sender<WebRtcResult>,
     ),
+    DataChannelOutstanding(DataChannelId, Sender<u32>),
     CreateDataChannel(DataChannelInit, Sender<Option<DataChannelId>>),
     CloseDataChannel(DataChannelId),
     SendDataChannelMessage(DataChannelId, DataChannelMessage),
@@ -176,6 +196,13 @@ pub enum RtcThreadEvent {
 pub enum InternalEvent {
     OnNegotiationNeeded,
     OnIceCandidate(IceCandidate),
+    OnIceCandidateError {
+        address: String,
+        port: u16,
+        url: String,
+        error_code: u16,
+        error_text: String,
+    },
     OnIncomingMedia(MediaStreamId),
     OnDataChannelEvent(DataChannelId, DataChannelEvent),
     DataChannelBufferChanged(DataChannelId),
@@ -214,6 +241,11 @@ pub fn handle_rtc_event(
             Ok(())
         },
         RtcThreadEvent::AddStream(media) => controller.add_stream(&media),
+        RtcThreadEvent::RestartIce => controller.restart_ice(),
+        RtcThreadEvent::GetStats(sender) => {
+            let _ = sender.send(controller.get_stats());
+            Ok(())
+        },
         RtcThreadEvent::AddTransceiver(init, reply) => {
             let _ = reply.send(controller.add_transceiver(init));
             Ok(())
@@ -228,6 +260,10 @@ pub fn handle_rtc_event(
         },
         RtcThreadEvent::SetTransceiverTrack(id, track, stream_id, direction, reply) => {
             let _ = reply.send(controller.set_transceiver_track(id, track, stream_id, direction));
+            Ok(())
+        },
+        RtcThreadEvent::DataChannelOutstanding(id, sender) => {
+            let _ = sender.send(controller.data_channel_outstanding(&id));
             Ok(())
         },
         RtcThreadEvent::CreateDataChannel(init, sender) => controller

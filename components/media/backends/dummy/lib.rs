@@ -242,12 +242,24 @@ impl Player for DummyPlayer {
 }
 
 impl WebRtcBackend for DummyBackend {
+    #[cfg(feature = "webrtc-pure-rust")]
+    type Controller = servo_media_webrtc_rs::Controller;
+    #[cfg(not(feature = "webrtc-pure-rust"))]
     type Controller = DummyWebRtcController;
+
     fn construct_webrtc_controller(
-        _: Box<dyn WebRtcSignaller>,
-        _: WebRtcController,
+        signaller: Box<dyn WebRtcSignaller>,
+        thread: WebRtcController,
     ) -> Self::Controller {
-        DummyWebRtcController
+        #[cfg(feature = "webrtc-pure-rust")]
+        {
+            servo_media_webrtc_rs::PureRustBackend::construct_webrtc_controller(signaller, thread)
+        }
+        #[cfg(not(feature = "webrtc-pure-rust"))]
+        {
+            let _ = (signaller, thread);
+            DummyWebRtcController
+        }
     }
 }
 

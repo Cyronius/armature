@@ -372,13 +372,23 @@ impl AudioBackend for GStreamerBackend {
 }
 
 impl WebRtcBackend for GStreamerBackend {
+    #[cfg(feature = "webrtc-pure-rust")]
+    type Controller = servo_media_webrtc_rs::Controller;
+    #[cfg(not(feature = "webrtc-pure-rust"))]
     type Controller = webrtc::GStreamerWebRtcController;
 
     fn construct_webrtc_controller(
         signaller: Box<dyn WebRtcSignaller>,
         thread: WebRtcController,
     ) -> Self::Controller {
-        webrtc::construct(signaller, thread).expect("WebRTC creation failed")
+        #[cfg(feature = "webrtc-pure-rust")]
+        {
+            servo_media_webrtc_rs::PureRustBackend::construct_webrtc_controller(signaller, thread)
+        }
+        #[cfg(not(feature = "webrtc-pure-rust"))]
+        {
+            webrtc::construct(signaller, thread).expect("WebRTC creation failed")
+        }
     }
 }
 

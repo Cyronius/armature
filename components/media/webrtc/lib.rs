@@ -95,6 +95,15 @@ pub trait WebRtcControllerBackend: Send {
     fn create_offer(&mut self, cb: WebRtcCallback<SessionDescription>);
     fn create_answer(&mut self, cb: WebRtcCallback<SessionDescription>);
     fn add_stream(&mut self, stream: &MediaStreamId) -> WebRtcResult;
+    /// Request an ICE restart on the next offer. Default: no-op (backends
+    /// without ICE restart support).
+    fn restart_ice(&mut self) -> WebRtcResult {
+        Ok(())
+    }
+    /// Gather stats entries (id/type/timestamp). Default: none.
+    fn get_stats(&mut self) -> Vec<StatsEntry> {
+        Vec::new()
+    }
     fn add_transceiver(&mut self, init: TransceiverInit) -> Result<TransceiverState, WebRtcError>;
     fn transceiver_states(&mut self) -> Result<Vec<TransceiverState>, WebRtcError>;
     fn set_transceiver_direction(
@@ -109,6 +118,13 @@ pub trait WebRtcControllerBackend: Send {
         stream_id: Option<String>,
         direction: Option<TransceiverDirection>,
     ) -> WebRtcResult;
+
+    /// Bytes handed to `send` that the backend has not yet released
+    /// (acknowledged or abandoned). Default: `u32::MAX` (unknown), so
+    /// callers fall back to event-driven accounting.
+    fn data_channel_outstanding(&mut self, _: &DataChannelId) -> u32 {
+        u32::MAX
+    }
 
     fn create_data_channel(&mut self, init: &DataChannelInit) -> WebRtcDataChannelResult;
     fn close_data_channel(&mut self, channel: &DataChannelId) -> WebRtcResult;
@@ -133,6 +149,18 @@ pub trait WebRtcSignaller: Send {
     fn update_ice_connection_state(&self, _: IceConnectionState) {}
 
     fn on_data_channel_event(&self, _: DataChannelId, _: DataChannelEvent, _: &WebRtcController) {}
+
+    #[allow(clippy::too_many_arguments)]
+    fn on_ice_candidate_error(
+        &self,
+        _: &WebRtcController,
+        _: String,
+        _: u16,
+        _: String,
+        _: u16,
+        _: String,
+    ) {
+    }
 }
 
 pub trait WebRtcBackend {
@@ -142,6 +170,15 @@ pub trait WebRtcBackend {
         signaller: Box<dyn WebRtcSignaller>,
         thread: WebRtcController,
     ) -> Self::Controller;
+}
+
+/// A single stats report entry as exposed to script: the W3C
+/// `RTCStats` base members (`type`, `id`, `timestamp`).
+#[derive(Clone, Debug)]
+pub struct StatsEntry {
+    pub id: String,
+    pub type_: String,
+    pub timestamp: f64,
 }
 
 /// <https://www.w3.org/TR/webrtc/#rtcsdptype>

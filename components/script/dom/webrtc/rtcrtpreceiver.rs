@@ -10,15 +10,21 @@ use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 
 use crate::dom::bindings::codegen::Bindings::RTCRtpReceiverBinding::RTCRtpReceiverMethods;
-use crate::dom::bindings::root::{Dom, DomRoot};
+use crate::dom::bindings::codegen::Bindings::RTCRtpSenderBinding::RTCRtpCapabilities;
+use crate::dom::bindings::root::{Dom, DomRoot, MutNullableDom};
+use crate::dom::bindings::str::DOMString;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::mediastream::MediaStream;
 use crate::dom::mediastreamtrack::MediaStreamTrack;
+use crate::dom::rtcdtlstransport::RTCDtlsTransport;
+use crate::dom::rtcrtpsender::rtp_capabilities;
+use crate::dom::window::Window;
 
 #[dom_struct]
 pub(crate) struct RTCRtpReceiver {
     reflector_: Reflector,
     track: Dom<MediaStreamTrack>,
+    transport: MutNullableDom<RTCDtlsTransport>,
     associated_streams: DomRefCell<Vec<Dom<MediaStream>>>,
     receiving: Cell<bool>,
 }
@@ -40,6 +46,7 @@ impl RTCRtpReceiver {
             Box::new(Self {
                 reflector_: Reflector::new(),
                 track: Dom::from_ref(track),
+                transport: Default::default(),
                 associated_streams: Default::default(),
                 receiving: Cell::new(false),
             }),
@@ -53,6 +60,10 @@ impl RTCRtpReceiver {
 
     pub(crate) fn receiving(&self) -> bool {
         self.receiving.get()
+    }
+
+    pub(crate) fn set_transport(&self, transport: &RTCDtlsTransport) {
+        self.transport.set(Some(transport));
     }
 
     pub(crate) fn update_streams(
@@ -104,5 +115,15 @@ impl RTCRtpReceiver {
 impl RTCRtpReceiverMethods<crate::DomTypeHolder> for RTCRtpReceiver {
     fn Track(&self) -> DomRoot<MediaStreamTrack> {
         DomRoot::from_ref(self.track())
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcrtpreceiver-transport>
+    fn GetTransport(&self) -> Option<DomRoot<RTCDtlsTransport>> {
+        self.transport.get()
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcrtpreceiver-getcapabilities>
+    fn GetCapabilities(_: &Window, kind: DOMString) -> Option<RTCRtpCapabilities> {
+        rtp_capabilities(&*kind.str())
     }
 }

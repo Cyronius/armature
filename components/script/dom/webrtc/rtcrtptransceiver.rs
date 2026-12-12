@@ -36,6 +36,7 @@ pub(crate) struct RTCRtpTransceiver {
     mid: DomRefCell<Option<DOMString>>,
     current_direction: Cell<Option<RTCRtpTransceiverDirection>>,
     has_sent: Cell<bool>,
+    stopped: Cell<bool>,
 }
 
 impl RTCRtpTransceiver {
@@ -50,6 +51,10 @@ impl RTCRtpTransceiver {
         let receiver_track =
             MediaStreamTrack::new_remote(cx, &global, state.receiver_track.clone(), state.kind);
         let receiver = RTCRtpReceiver::new(cx, &global, &receiver_track);
+        if let Some(dtls) = connection.dtls_transport() {
+            sender.set_transport(&dtls);
+            receiver.set_transport(&dtls);
+        }
         reflect_dom_object(
             cx,
             Box::new(Self {
@@ -63,6 +68,7 @@ impl RTCRtpTransceiver {
                 mid: DomRefCell::new(None),
                 current_direction: Cell::new(None),
                 has_sent: Cell::new(false),
+                stopped: Cell::new(false),
             }),
             &*connection.global(),
         )
@@ -138,10 +144,28 @@ impl RTCRtpTransceiverMethods<crate::DomTypeHolder> for RTCRtpTransceiver {
 
     /// <https://w3c.github.io/webrtc-pc/#dom-rtcrtptransceiver-currentdirection>
     fn GetCurrentDirection(&self) -> Option<RTCRtpTransceiverDirection> {
-        if self.connection.is_closed() {
+        if self.stopped.get() || self.connection.is_closed() {
             return Some(RTCRtpTransceiverDirection::Stopped);
         }
         self.current_direction.get()
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcrtptransceiver-stopped>
+    fn Stopped(&self) -> bool {
+        self.stopped.get()
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcrtptransceiver-stop>
+    fn Stop(&self) {
+        if self.stopped.get() {
+            return;
+        }
+        self.stopped.set(true);
+        self.direction.set(RTCRtpTransceiverDirection::Stopped);
+        if let Some(controller) = self.connection.media_controller() {
+            let _ = controller.set_transceiver_direction(self.id, TransceiverDirection::Inactive);
+        }
+        self.sender.set_track(None);
     }
 
     /// <https://w3c.github.io/webrtc-pc/#dom-rtcrtptransceiver-direction>

@@ -34,14 +34,30 @@ dictionary RTCRtpSendParameters : RTCRtpParameters {
   required sequence<RTCRtpEncodingParameters> encodings;
 };
 
+dictionary RTCRtpCodec {
+  required DOMString mimeType;
+  required unsigned long clockRate;
+  unsigned short channels;
+  DOMString sdpFmtpLine;
+};
+
+dictionary RTCRtpHeaderExtensionCapability {
+  required DOMString uri;
+};
+
+dictionary RTCRtpCapabilities {
+  required sequence<RTCRtpCodec> codecs;
+  required sequence<RTCRtpHeaderExtensionCapability> headerExtensions;
+};
+
 [Exposed=Window, Pref="dom_webrtc_transceiver_enabled"]
 interface RTCRtpSender {
   readonly attribute MediaStreamTrack? track;
-  //readonly attribute RTCDtlsTransport? transport;
-  //static RTCRtpCapabilities? getCapabilities(DOMString kind);
+  readonly attribute RTCDtlsTransport? transport;
+  static RTCRtpCapabilities? getCapabilities(DOMString kind);
   Promise<undefined> setParameters(RTCRtpSendParameters parameters);
   RTCRtpSendParameters getParameters();
   Promise<undefined> replaceTrack(MediaStreamTrack? withTrack);
-  //void setStreams(MediaStream... streams);
+  undefined setStreams(MediaStream... streams);
   //Promise<RTCStatsReport> getStats();
 };

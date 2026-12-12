@@ -21,19 +21,21 @@ interface RTCPeerConnection : EventTarget {
     readonly attribute RTCSignalingState      signalingState;
     readonly attribute RTCIceGatheringState   iceGatheringState;
     readonly attribute RTCIceConnectionState  iceConnectionState;
-    // readonly attribute RTCPeerConnectionState connectionState;
-    // readonly attribute boolean?               canTrickleIceCandidates;
-    // static sequence<RTCIceServer>      getDefaultIceServers();
-    // RTCConfiguration                   getConfiguration();
-    // void                               setConfiguration(RTCConfiguration configuration);
+    readonly attribute RTCPeerConnectionState connectionState;
+    readonly attribute boolean?               canTrickleIceCandidates;
+    static sequence<RTCIceServer>             getDefaultIceServers();
+    [Throws] RTCConfiguration                       getConfiguration();
+    [Throws] undefined                              setConfiguration(optional RTCConfiguration configuration = {});
     undefined                               close();
+    undefined                               restartIce();
+    Promise<RTCStatsReport>                 getStats(optional (RTCRtpSender or RTCRtpReceiver or MediaStreamTrack)? selector = null);
              attribute EventHandler           onnegotiationneeded;
              attribute EventHandler           onicecandidate;
-    //          attribute EventHandler           onicecandidateerror;
+             attribute EventHandler           onicecandidateerror;
              attribute EventHandler           onsignalingstatechange;
              attribute EventHandler           oniceconnectionstatechange;
              attribute EventHandler           onicegatheringstatechange;
-    //          attribute EventHandler           onconnectionstatechange;
+             attribute EventHandler           onconnectionstatechange;
 
     // removed from spec, but still shipped by browsers
     undefined addStream (MediaStream stream);
@@ -45,7 +47,7 @@ dictionary RTCConfiguration {
     RTCBundlePolicy          bundlePolicy = "balanced";
     RTCRtcpMuxPolicy         rtcpMuxPolicy = "require";
     DOMString                peerIdentity;
-    // sequence<RTCCertificate> certificates;
+    sequence<RTCCertificate> certificates = [];
     [EnforceRange]
     octet                    iceCandidatePoolSize = 0;
 };
@@ -106,6 +108,15 @@ enum RTCIceConnectionState {
     "closed"
 };
 
+enum RTCPeerConnectionState {
+    "new",
+    "connecting",
+    "connected",
+    "disconnected",
+    "failed",
+    "closed"
+};
+
 enum RTCSignalingState {
     "stable",
     "have-local-offer",
@@ -150,7 +161,7 @@ partial interface RTCPeerConnection {
 
 // https://www.w3.org/TR/webrtc/#rtcpeerconnection-interface-extensions-0
 partial interface RTCPeerConnection {
-  // readonly attribute RTCSctpTransport? sctp;
+  readonly attribute RTCSctpTransport? sctp;
   [Throws] RTCDataChannel createDataChannel(USVString label,
                                             optional RTCDataChannelInit dataChannelDict = {});
   attribute EventHandler ondatachannel;

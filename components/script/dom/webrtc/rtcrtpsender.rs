@@ -4,19 +4,24 @@
 
 use dom_struct::dom_struct;
 use js::context::JSContext;
+use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 use servo_media::streams::MediaStreamType;
 use servo_media::webrtc::TransceiverId;
 
 use crate::dom::bindings::codegen::Bindings::RTCRtpSenderBinding::{
-    RTCRtcpParameters, RTCRtpParameters, RTCRtpSendParameters, RTCRtpSenderMethods,
+    RTCRtcpParameters, RTCRtpCapabilities, RTCRtpCodec, RTCRtpHeaderExtensionCapability,
+    RTCRtpParameters, RTCRtpSendParameters, RTCRtpSenderMethods,
 };
 use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{Dom, DomRoot, MutNullableDom};
 use crate::dom::bindings::str::DOMString;
+use crate::dom::mediastream::MediaStream;
 use crate::dom::mediastreamtrack::MediaStreamTrack;
+use crate::dom::rtcdtlstransport::RTCDtlsTransport;
 use crate::dom::rtcpeerconnection::RTCPeerConnection;
+use crate::dom::window::Window;
 use crate::dom::{Promise, RootedPromise};
 
 #[dom_struct]
@@ -24,9 +29,40 @@ pub(crate) struct RTCRtpSender {
     reflector_: Reflector,
     connection: Dom<RTCPeerConnection>,
     track: MutNullableDom<MediaStreamTrack>,
+    transport: MutNullableDom<RTCDtlsTransport>,
+    streams: DomRefCell<Vec<Dom<MediaStream>>>,
     id: usize,
     #[no_trace]
     kind: MediaStreamType,
+}
+
+/// The codecs the backend is known to support. `None` means that the kind
+/// is not a valid media kind.
+pub(crate) fn rtp_capabilities(kind: &str) -> Option<RTCRtpCapabilities> {
+    let codec = |mime_type: &str, clock_rate: u32, channels| RTCRtpCodec {
+        mimeType: DOMString::from(mime_type),
+        clockRate: clock_rate,
+        channels,
+        sdpFmtpLine: None,
+    };
+    let codecs = match kind {
+        "audio" => vec![
+            codec("audio/opus", 48_000, Some(2)),
+            codec("audio/PCMU", 8_000, Some(1)),
+            codec("audio/PCMA", 8_000, Some(1)),
+        ],
+        "video" => vec![
+            codec("video/VP8", 90_000, None),
+            codec("video/VP9", 90_000, None),
+            codec("video/H264", 90_000, None),
+            codec("video/AV1", 90_000, None),
+        ],
+        _ => return None,
+    };
+    Some(RTCRtpCapabilities {
+        codecs,
+        headerExtensions: vec![] as Vec<RTCRtpHeaderExtensionCapability>,
+    })
 }
 
 impl RTCRtpSender {
@@ -43,6 +79,8 @@ impl RTCRtpSender {
                 reflector_: Reflector::new(),
                 connection: Dom::from_ref(connection),
                 track: MutNullableDom::new(track),
+                transport: Default::default(),
+                streams: DomRefCell::new(vec![]),
                 id,
                 kind,
             }),
@@ -57,12 +95,52 @@ impl RTCRtpSender {
     pub(crate) fn set_track(&self, track: Option<&MediaStreamTrack>) {
         self.track.set(track);
     }
+
+    pub(crate) fn set_transport(&self, transport: &RTCDtlsTransport) {
+        self.transport.set(Some(transport));
+    }
+
+    /// Replace the associated streams; returns whether the stream set
+    /// changed (duplicates and order do not by themselves), which is what
+    /// the negotiation-needed check compares against the applied SDP.
+    pub(crate) fn set_streams(&self, streams: &[&MediaStream]) -> bool {
+        let mut deduped: Vec<Dom<MediaStream>> = Vec::new();
+        for s in streams {
+            if !deduped.iter().any(|d| std::ptr::eq(&**d, *s)) {
+                deduped.push(Dom::from_ref(*s));
+            }
+        }
+        let mut current = self.streams.borrow_mut();
+        let changed = current.len() != deduped.len()
+            || deduped
+                .iter()
+                .any(|d| !current.iter().any(|c| std::ptr::eq(&**c, &**d)));
+        *current = deduped;
+        changed
+    }
 }
 
 impl RTCRtpSenderMethods<crate::DomTypeHolder> for RTCRtpSender {
     /// <https://w3c.github.io/webrtc-pc/#dom-rtcrtpsender-track>
     fn GetTrack(&self) -> Option<DomRoot<MediaStreamTrack>> {
         self.track()
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcrtpsender-transport>
+    fn GetTransport(&self) -> Option<DomRoot<RTCDtlsTransport>> {
+        self.transport.get()
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcrtpsender-getcapabilities>
+    fn GetCapabilities(_: &Window, kind: DOMString) -> Option<RTCRtpCapabilities> {
+        rtp_capabilities(&*kind.str())
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcrtpsender-setstreams>
+    fn SetStreams(&self, streams: &[&MediaStream]) {
+        if self.set_streams(streams) {
+            self.connection.queue_negotiation_needed();
+        }
     }
 
     /// <https://w3c.github.io/webrtc-pc/#dom-rtcrtpsender-replacetrack>

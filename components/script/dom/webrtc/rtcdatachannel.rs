@@ -189,7 +189,7 @@ impl RTCDataChannel {
         let global = self.global();
         let window = global.as_window();
         let init = RTCErrorInit {
-            errorDetail: RTCErrorDetailType::Data_channel_failure,
+            errorDetail: RTCErrorDetailType::Sctp_failure,
             httpRequestStatusCode: None,
             receivedAlert: None,
             sctpCauseCode: None,
@@ -276,17 +276,18 @@ impl RTCDataChannel {
     }
 
     pub(crate) fn on_drained_bytes(&self, cx: &mut JSContext, total_drained: u64) {
-        if self.ready_state.get() == RTCDataChannelState::Closed ||
-            total_drained <= self.drained_bytes.get()
+        if self.ready_state.get() == RTCDataChannelState::Closed
+            || total_drained <= self.drained_bytes.get()
         {
             return;
         }
         // Backend totals exclude send calls still waiting on the controller thread.
-        let before = self.BufferedAmount();
+        let before = self.queued_bytes.get() - self.drained_bytes.get();
         self.drained_bytes
             .set(total_drained.min(self.queued_bytes.get()));
-        let threshold = self.buffered_amount_low_threshold.get();
-        if before > threshold && self.BufferedAmount() <= threshold {
+        let after = self.queued_bytes.get() - self.drained_bytes.get();
+        let threshold = self.buffered_amount_low_threshold.get() as u64;
+        if before > threshold && after <= threshold {
             self.upcast::<EventTarget>()
                 .fire_event(cx, "bufferedamountlow".into());
         }
@@ -394,6 +395,27 @@ impl RTCDataChannelMethods<crate::DomTypeHolder> for RTCDataChannel {
 
     /// <https://w3c.github.io/webrtc-pc/#dom-rtcdatachannel-bufferedamount>
     fn BufferedAmount(&self) -> u32 {
+        // Pull the backend's live outstanding count so the value reflects
+        // acknowledgements that have been processed but whose drained
+        // event has not been delivered to this task yet.
+        if self.ready_state.get() == RTCDataChannelState::Open
+            && let Some(controller) = self
+                .peer_connection
+                .get_webrtc_controller()
+                .borrow()
+                .as_ref()
+        {
+            let outstanding = controller.data_channel_outstanding(&self.get_servo_media_id());
+            if outstanding != u32::MAX {
+                let drained_now = self
+                    .queued_bytes
+                    .get()
+                    .saturating_sub(u64::from(outstanding));
+                if drained_now > self.drained_bytes.get() {
+                    self.drained_bytes.set(drained_now);
+                }
+            }
+        }
         (self.queued_bytes.get() - self.drained_bytes.get()) as u32
     }
 

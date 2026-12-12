@@ -6,4 +6,6 @@
 [Exposed=Window, Pref="dom_webrtc_transceiver_enabled"]
 interface RTCRtpReceiver {
   [SameObject] readonly attribute MediaStreamTrack track;
+  readonly attribute RTCDtlsTransport? transport;
+  static RTCRtpCapabilities? getCapabilities(DOMString kind);
 };

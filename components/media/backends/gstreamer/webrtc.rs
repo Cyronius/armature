@@ -444,6 +444,22 @@ impl WebRtcControllerBackend for GStreamerWebRtcController {
             InternalEvent::OnIceCandidate(candidate) => {
                 self.signaller.on_ice_candidate(&self.thread, candidate);
             },
+            InternalEvent::OnIceCandidateError {
+                address,
+                port,
+                url,
+                error_code,
+                error_text,
+            } => {
+                self.signaller.on_ice_candidate_error(
+                    &self.thread,
+                    address,
+                    port,
+                    url,
+                    error_code,
+                    error_text,
+                );
+            },
             InternalEvent::OnIncomingMedia(track) => {
                 self.signaller.on_incoming_media(track);
             },

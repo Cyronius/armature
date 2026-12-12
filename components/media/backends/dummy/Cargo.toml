@@ -13,6 +13,9 @@ description.workspace = true
 name = "servo_media_dummy"
 path = "lib.rs"
 
+[features]
+webrtc-pure-rust = ["dep:servo-media-webrtc-rs"]
+
 [dependencies]
 servo-base = { workspace = true }
 servo-media = { workspace = true }
@@ -21,6 +24,7 @@ servo-media-player = { workspace = true }
 servo-media-streams = { workspace = true }
 servo-media-traits = { workspace = true }
 servo-media-webrtc = { workspace = true }
+servo-media-webrtc-rs = { workspace = true, optional = true }
 
 [lints]
 workspace = true

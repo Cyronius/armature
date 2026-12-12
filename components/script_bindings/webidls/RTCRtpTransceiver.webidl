@@ -11,7 +11,8 @@ interface RTCRtpTransceiver {
   [SameObject] readonly attribute RTCRtpReceiver receiver;
   [SetterThrows] attribute RTCRtpTransceiverDirection direction;
   readonly attribute RTCRtpTransceiverDirection? currentDirection;
-  //void stop();
+  readonly attribute boolean stopped;
+  undefined stop();
   //void setCodecPreferences(sequence<RTCRtpCodecCapability> codecs);
 };
 
