@@ -34,10 +34,10 @@ ProductName = "ServoShell"
 
 [features]
 # Don't add new features to `default` directly. Add to `default_base` instead.
-default = ["default_base", "media-rust"]
+default = ["default_base", "media-ffmpeg"]
 # Feature groups:
 # Base default features, without any media backend (the `default` feature
-# group above selects the pure-Rust backend).
+# group above selects the FFmpeg backend).
 default_base = [
     "bundled",
     "default_web_features",

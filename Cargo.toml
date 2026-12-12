@@ -135,6 +135,7 @@ webrtc = { version = "=0.21.3" }
 symphonia = { version = "0.6.1", features = ["all"] }
 mp4parse = "0.17"
 rav1d = { version = "=1.1.0", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
+shiguredo_video_device = "2026.2.0"
 cpal = "0.18"
 ffmpeg-the-third = "6.0.0"
 half = "2"

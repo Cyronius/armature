@@ -12,20 +12,26 @@ use servo_media::streams::capture::{Constrain, ConstrainRange, MediaTrackConstra
 
 use crate::conversions::Convert;
 use crate::dom::bindings::codegen::Bindings::MediaDevicesBinding::{
-    MediaDevicesMethods, MediaStreamConstraints,
+    MediaDevicesMethods, MediaStreamConstraints, MediaTrackSupportedConstraints,
 };
 use crate::dom::bindings::codegen::UnionTypes::{
     BooleanOrMediaTrackConstraints, ClampedUnsignedLongOrConstrainULongRange as ConstrainULong,
     DoubleOrConstrainDoubleRange as ConstrainDouble,
 };
+use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
+use crate::dom::inputdeviceinfo::InputDeviceInfo;
 use crate::dom::media::mediadeviceinfo::MediaDeviceInfo;
 use crate::dom::media::mediastream::MediaStream;
 use crate::dom::media::mediastreamtrack::MediaStreamTrack;
 use crate::dom::promise::{Promise, RootedPromise};
+
+/// Whether any `getUserMedia()` call has succeeded yet (device ids and
+/// labels are only exposed after permission is granted, per spec).
+static CAPTURE_GRANTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 #[dom_struct]
 pub(crate) struct MediaDevices {
@@ -67,8 +73,58 @@ impl MediaDevicesMethods<crate::DomTypeHolder> for MediaDevices {
             stream.add_track(&track);
         }
 
+        if !stream.get_tracks().is_empty() {
+            CAPTURE_GRANTED.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        // If a kind was requested but no matching track could be created
+        // (no device), reject with NotFoundError per spec.
+        let want_audio = convert_constraints(&constraints.audio).is_some();
+        let want_video = convert_constraints(&constraints.video).is_some();
+        let have_audio = stream
+            .get_tracks()
+            .iter()
+            .any(|t| t.ty() == MediaStreamType::Audio);
+        let have_video = stream
+            .get_tracks()
+            .iter()
+            .any(|t| t.ty() == MediaStreamType::Video);
+        if (want_audio && !have_audio) || (want_video && !have_video) {
+            p.reject_error(
+                cx,
+                crate::dom::bindings::error::Error::NotFound(Some(
+                    "Requested device not found".to_owned(),
+                )),
+            );
+            return p;
+        }
         p.resolve_native(cx, &stream);
         p
+    }
+
+    /// <https://w3c.github.io/mediacapture-main/#dom-mediadevices-getsupportedconstraints>
+    fn GetSupportedConstraints(&self) -> MediaTrackSupportedConstraints {
+        // Report support for the full constraint surface, matching
+        // shipping browsers; constraints we do not actively honor are
+        // accepted and ignored.
+        MediaTrackSupportedConstraints {
+            width: true,
+            height: true,
+            aspectRatio: true,
+            frameRate: true,
+            facingMode: true,
+            resizeMode: true,
+            volume: true,
+            sampleRate: true,
+            sampleSize: true,
+            echoCancellation: true,
+            autoGainControl: true,
+            noiseSuppression: true,
+            latency: true,
+            channelCount: true,
+            deviceId: true,
+            groupId: true,
+            voiceIsolation: true,
+        }
     }
 
     /// <https://w3c.github.io/mediacapture-main/#dom-mediadevices-enumeratedevices>
@@ -84,21 +140,44 @@ impl MediaDevicesMethods<crate::DomTypeHolder> for MediaDevices {
         // Step 2.5
         let media = ServoMedia::get();
         let device_monitor = media.get_device_monitor();
+        let granted = CAPTURE_GRANTED.load(std::sync::atomic::Ordering::SeqCst);
         let result_list = device_monitor
             .enumerate_devices()
             .map(|devices| {
                 devices
                     .iter()
                     .map(|device| {
+                        // Before permission is granted, deviceIds and
+                        // labels must be empty strings.
+                        let (id, label) = if granted {
+                            (device.device_id.as_str(), device.label.as_str())
+                        } else {
+                            ("", "")
+                        };
                         // XXX The media backend has no way to group devices yet.
-                        MediaDeviceInfo::new(
-                            cx,
-                            &self.global(),
-                            &device.device_id,
-                            device.kind.convert(),
-                            &device.label,
-                            "",
-                        )
+                        match device.kind {
+                            servo_media::streams::device_monitor::MediaDeviceKind::AudioOutput => {
+                                MediaDeviceInfo::new(
+                                    cx,
+                                    &self.global(),
+                                    id,
+                                    device.kind.convert(),
+                                    label,
+                                    "",
+                                )
+                            },
+                            _ => {
+                                let input = InputDeviceInfo::new(
+                                    cx,
+                                    &self.global(),
+                                    id,
+                                    device.kind,
+                                    label,
+                                    "",
+                                );
+                                DomRoot::from_ref(input.upcast::<MediaDeviceInfo>())
+                            },
+                        }
                     })
                     .collect::<Vec<_>>()
             })

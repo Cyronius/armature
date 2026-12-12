@@ -26,7 +26,7 @@ pub(crate) struct MediaDeviceInfo {
 }
 
 impl MediaDeviceInfo {
-    fn new_inherited(
+    pub(crate) fn new_inherited(
         device_id: &str,
         kind: MediaDeviceKind,
         label: &str,

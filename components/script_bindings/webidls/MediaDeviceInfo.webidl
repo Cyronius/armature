@@ -14,6 +14,11 @@ interface MediaDeviceInfo {
   [Default] object toJSON();
 };
 
+[Exposed=Window,
+SecureContext, Pref="dom_webrtc_enabled"]
+interface InputDeviceInfo : MediaDeviceInfo {
+};
+
 enum MediaDeviceKind {
   "audioinput",
   "audiooutput",

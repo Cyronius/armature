@@ -17,8 +17,28 @@ partial interface Navigator {
 };
 
 partial interface MediaDevices {
-    // MediaTrackSupportedConstraints getSupportedConstraints();
+    MediaTrackSupportedConstraints getSupportedConstraints();
     Promise<MediaStream> getUserMedia(optional MediaStreamConstraints constraints = {});
+};
+
+dictionary MediaTrackSupportedConstraints {
+             boolean width = false;
+             boolean height = false;
+             boolean aspectRatio = false;
+             boolean frameRate = false;
+             boolean facingMode = false;
+             boolean resizeMode = false;
+             boolean volume = false;
+             boolean sampleRate = false;
+             boolean sampleSize = false;
+             boolean echoCancellation = false;
+             boolean autoGainControl = false;
+             boolean noiseSuppression = false;
+             boolean latency = false;
+             boolean channelCount = false;
+             boolean deviceId = false;
+             boolean groupId = false;
+             boolean voiceIsolation = false;
 };
 
 

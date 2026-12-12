@@ -372,22 +372,6 @@ impl AudioDecoder for FfmpegAudioDecoder {
     }
 }
 
-struct SilenceStreamReader;
-impl AudioStreamReader for SilenceStreamReader {
-    fn pull(&self) -> Block {
-        Block::silence(0)
-    }
-    fn start(&self) {}
-    fn stop(&self) {}
-}
-
-struct EmptyDeviceMonitor;
-impl MediaDeviceMonitor for EmptyDeviceMonitor {
-    fn enumerate_devices(&self) -> Option<Vec<MediaDeviceInfo>> {
-        Some(vec![])
-    }
-}
-
 impl BackendInit for FfmpegBackend {
     fn init() -> Box<dyn Backend> {
         Box::new(FfmpegBackend)
@@ -436,12 +420,12 @@ impl Backend for FfmpegBackend {
         )
     }
 
-    fn create_audioinput_stream(&self, _set: MediaTrackConstraintSet) -> Option<MediaStreamId> {
-        None
+    fn create_audioinput_stream(&self, set: MediaTrackConstraintSet) -> Option<MediaStreamId> {
+        servo_media_rust::capture::create_audioinput_stream(set)
     }
 
-    fn create_videoinput_stream(&self, _set: MediaTrackConstraintSet) -> Option<MediaStreamId> {
-        None
+    fn create_videoinput_stream(&self, set: MediaTrackConstraintSet) -> Option<MediaStreamId> {
+        servo_media_rust::capture::create_videoinput_stream(set)
     }
 
     fn create_audio_context(
@@ -487,7 +471,7 @@ impl Backend for FfmpegBackend {
     }
 
     fn get_device_monitor(&self) -> Box<dyn MediaDeviceMonitor> {
-        Box::new(EmptyDeviceMonitor)
+        Box::new(servo_media_rust::capture::CaptureDeviceMonitor)
     }
 }
 
@@ -507,7 +491,7 @@ impl AudioBackend for FfmpegBackend {
         _sample_rate: f32,
         _quantum_size: usize,
     ) -> Result<Box<dyn AudioStreamReader + Send>, AudioSinkError> {
-        Ok(Box::new(SilenceStreamReader))
+        servo_media_rust::capture::make_capture_reader(_id, _sample_rate, _quantum_size)
     }
 }
 
