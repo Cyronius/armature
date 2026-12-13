@@ -390,6 +390,20 @@ Both canvas tests and all `ontrack` and remote track property subtests passed.
 The upstream video replacement test timed out. Transceiver stopping and
 outgoing association with multiple streams still need implementation.
 
+## 12 December 2026 MIME type parsing
+
+A Windows release build ran the three `mimesniff/mime-types` test IDs with `--log-raw` and the repository's
+WPT manifest. Both `parsing.any` variants passed 1,896 of 1,898 subtests (99.89%), and
+`charset-parameter.window.html` passed 35 of 41 (85.37%). The weighted score across the three IDs was
+**95.05%**, up from **73.91%** before the change, against **69.55%** for Firefox 161.0 on the same IDs.
+The gain comes from implementing the MIME Sniffing parse and serialize algorithms for the `type` dictionary
+member of `Blob` and `File`, which previously only lowercased printable input. The 955 inputs in the local
+`mime-types.json` and `generated-mime-types.json` fixtures all serialize to the expected output.
+
+The remaining failures are header-value handling, not MIME parsing: four Request/Response subtests with commas
+in `Content-Type` (extracting a MIME type stops at the first comma-separated value), and six control-byte cases
+in `charset-parameter` where the HTTP library cannot store the bytes Fetch permits in DOM headers.
+
 ## 12 December 2026 WebRTC RTP senders
 
 The pure-Rust `webrtc` backend build at `9242ec4` (ported onto the

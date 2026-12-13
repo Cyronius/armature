@@ -171,11 +171,13 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
   element changes whether the instruction is in the prolog.
 - **Events**: `DragEvent`, `DeviceMotionEvent` and `DeviceOrientationEvent` and their `createEvent()` aliases; the
   `<body>`/`<frameset>` window event-handler attributes now forward `onblur` and the frameset handlers.
-- **MIME types**: Request and Response `blob()` preserve MIME parameter values, including their case and non-ASCII
-  characters, and navigation quotes parameters it re-parses (so `charset` is no longer lost). DOM `Headers` keeps
-  the control bytes permitted by Fetch even when the HTTP library cannot store them; this makes 186 more MIME parsing
-  subtests and nine header normalization subtests pass. `mimesniff/mime-types/parsing` went from 1,916 failing
-  subtests to 1,208.
+- **MIME types**: `Blob`/`File` types now parse and serialize as MIME types per the MIME Sniffing standard, so
+  `new Blob([], {type})` keeps parameter-value case, quotes values that need it, and rejects invalid types.
+  Request and Response `blob()` preserve MIME parameter values, including their case and non-ASCII characters,
+  and navigation quotes parameters it re-parses (so `charset` is no longer lost). DOM `Headers` keeps the control
+  bytes permitted by Fetch even when the HTTP library cannot store them; this makes 186 more MIME parsing subtests
+  and nine header normalization subtests pass. `mimesniff/mime-types/parsing` went from 1,916 failing subtests to
+  1,208, then to 4.
 - **[Popover API](https://html.spec.whatwg.org/multipage/popover.html)**, behind the `dom_popover_enabled`
   preference (off by default; enabled for the tests): the `popover` attribute (`auto`, `manual` and `hint`),
   `showPopover()`/`hidePopover()`/`togglePopover()`, `beforetoggle`/`toggle` events, `popovertarget` on buttons and
@@ -1028,9 +1030,8 @@ numbers above were measured.
   contains `"` is quoted with `'`, and an attribute keeps its own prefix when the element does not declare that
   prefix itself (an open web-platform-tests change updates the tests). One more expects a redundant `xmlns=""` to be
   kept, which the spec drops.
-- About 1,200 `mimesniff` Blob/File subtests expect `new Blob([], {type})` to parse and re-serialise the type, which
-  Servo does not do. Four Request/Response cases involving commas in `Content-Type` still fail. The network HTTP
-  library cannot send control bytes that Fetch accepts in DOM headers, so the header-value round-trip tests still fail.
+- Four `mimesniff` Request/Response cases involving commas in `Content-Type` still fail. The network HTTP library
+  cannot send control bytes that Fetch accepts in DOM headers, so the header-value round-trip tests still fail.
   One `response-consume` subtest expects the generated `URLSearchParams` charset to be `utf-8`, while Fetch specifies
   `UTF-8` and MIME serialization preserves parameter case.
 - 25 popover subtests still fail in the latest run: layout has no real top layer or `::backdrop` (open popovers are
