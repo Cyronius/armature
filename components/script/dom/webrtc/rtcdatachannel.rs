@@ -276,8 +276,8 @@ impl RTCDataChannel {
     }
 
     pub(crate) fn on_drained_bytes(&self, cx: &mut JSContext, total_drained: u64) {
-        if self.ready_state.get() == RTCDataChannelState::Closed
-            || total_drained <= self.drained_bytes.get()
+        if self.ready_state.get() == RTCDataChannelState::Closed ||
+            total_drained <= self.drained_bytes.get()
         {
             return;
         }
@@ -398,8 +398,8 @@ impl RTCDataChannelMethods<crate::DomTypeHolder> for RTCDataChannel {
         // Pull the backend's live outstanding count so the value reflects
         // acknowledgements that have been processed but whose drained
         // event has not been delivered to this task yet.
-        if self.ready_state.get() == RTCDataChannelState::Open
-            && let Some(controller) = self
+        if self.ready_state.get() == RTCDataChannelState::Open &&
+            let Some(controller) = self
                 .peer_connection
                 .get_webrtc_controller()
                 .borrow()
@@ -425,6 +425,15 @@ impl RTCDataChannelMethods<crate::DomTypeHolder> for RTCDataChannel {
 
     fn SetBufferedAmountLowThreshold(&self, value: u32) {
         self.buffered_amount_low_threshold.set(value);
+        if let Some(controller) = self
+            .peer_connection
+            .get_webrtc_controller()
+            .borrow()
+            .as_ref()
+        {
+            controller
+                .set_data_channel_buffered_amount_low_threshold(&self.get_servo_media_id(), value);
+        }
     }
 
     /// <https://www.w3.org/TR/webrtc/#dom-rtcdatachannel-close>

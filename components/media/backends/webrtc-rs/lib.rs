@@ -3,18 +3,17 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::any::Any;
-use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use bytes::BytesMut;
 use log::warn;
-use servo_media_streams::MediaStream;
-use servo_media_streams::MediaStreamType;
 use servo_media_streams::registry::{
     MediaStreamId, RegisteredStream, get_stream, register_stream, unregister_stream,
 };
+use servo_media_streams::{LiveVideoFrame, MediaStream, MediaStreamType};
 use servo_media_webrtc::datachannel::{
     DataChannelEvent, DataChannelId, DataChannelInit, DataChannelMessage, DataChannelState,
 };
@@ -29,14 +28,14 @@ use webrtc::data_channel::{DataChannel, DataChannelEvent as DcEvent};
 use webrtc::media_stream::MediaStreamTrack;
 use webrtc::media_stream::track_local::TrackLocal;
 use webrtc::media_stream::track_local::static_sample::TrackLocalStaticSample;
-use webrtc::media_stream::track_remote::TrackRemote;
+use webrtc::media_stream::track_remote::{TrackRemote, TrackRemoteEvent};
 use webrtc::peer_connection::{
     MediaEngine, PeerConnection, PeerConnectionBuilder, PeerConnectionEventHandler,
-    RTCBundlePolicy, RTCConfigurationBuilder, RTCIceServer, RTCPeerConnectionIceErrorEvent,
-    RTCPeerConnectionIceEvent, RTCSdpType, RTCSessionDescription, Registry, StatsSelector,
+    RTCBundlePolicy, RTCConfigurationBuilder, RTCIceConnectionState, RTCIceGatheringState,
+    RTCIceServer, RTCPeerConnectionIceErrorEvent, RTCPeerConnectionIceEvent, RTCSdpType,
+    RTCSessionDescription, RTCSignalingState, Registry, StatsSelector,
     register_default_interceptors,
 };
-use webrtc::peer_connection::{RTCIceConnectionState, RTCIceGatheringState, RTCSignalingState};
 use webrtc::rtp_transceiver::RtpTransceiver;
 
 pub struct PureRustBackend;
@@ -162,6 +161,7 @@ fn stats_type_name(t: rtc::statistics::stats::RTCStatsType) -> String {
 /// One parsed media section of a remote description.
 #[derive(Clone, Default)]
 struct RemoteSection {
+    ice_ufrag: Option<String>,
     mid: Option<String>,
     kind: Option<MediaStreamType>,
     direction: String,
@@ -188,7 +188,9 @@ fn parse_remote_sections(sdp: &str) -> Vec<RemoteSection> {
                 ..Default::default()
             });
         } else if let Some(cur) = out.last_mut() {
-            if let Some(rest) = line.strip_prefix("a=mid:") {
+            if let Some(rest) = line.strip_prefix("a=ice-ufrag:") {
+                cur.ice_ufrag = Some(rest.trim().to_owned());
+            } else if let Some(rest) = line.strip_prefix("a=mid:") {
                 cur.mid = Some(rest.trim().to_owned());
             } else if let Some(rest) = line.strip_prefix("a=msid:") {
                 let mut parts = rest.split_whitespace();
@@ -226,10 +228,21 @@ fn parse_remote_sections(sdp: &str) -> Vec<RemoteSection> {
     out.into_iter().filter(|s| s.kind.is_some()).collect()
 }
 
-/// A registered stream backing a remote (receiver) track.
+#[derive(Default)]
+struct ReceiverState {
+    latest_rgba: Option<(u32, u32, Vec<u8>)>,
+    frame_count: u64,
+    /// Interleaved stereo f32 at 48 kHz from decoded Opus.
+    audio: VecDeque<f32>,
+}
+
+/// A registered stream backing a remote (receiver) track. Decoded
+/// samples/frames are kept as the latest media for DOM consumption
+/// through the `MediaStream` live-pull methods.
 struct ReceiverStream {
     id: MediaStreamId,
     ty: MediaStreamType,
+    state: Arc<Mutex<ReceiverState>>,
 }
 
 impl MediaStream for ReceiverStream {
@@ -245,6 +258,45 @@ impl MediaStream for ReceiverStream {
     fn ty(&self) -> MediaStreamType {
         self.ty
     }
+    fn latest_video_frame(&self) -> Option<LiveVideoFrame> {
+        let st = self.state.lock().unwrap();
+        let (width, height, rgba) = st.latest_rgba.as_ref()?;
+        Some(LiveVideoFrame {
+            width: *width,
+            height: *height,
+            rgba: Arc::from(rgba.as_slice()),
+            sequence: st.frame_count,
+        })
+    }
+    fn pull_live_audio(&self, frames: usize, _sample_rate: f32) -> Option<Vec<f32>> {
+        // Receiver audio is kept at its native 48 kHz stereo; callers
+        // pull using `capture_settings`, which reports exactly that.
+        let mut st = self.state.lock().unwrap();
+        let mut out = vec![0.0f32; frames * 2];
+        for slot in out.iter_mut() {
+            *slot = st.audio.pop_front().unwrap_or(0.0);
+        }
+        Some(out)
+    }
+    fn capture_settings(&self) -> servo_media_streams::capture::CaptureSettings {
+        match self.ty {
+            MediaStreamType::Audio => servo_media_streams::capture::CaptureSettings {
+                sample_rate: 48_000,
+                channel_count: 2,
+                ..Default::default()
+            },
+            MediaStreamType::Video => {
+                let st = self.state.lock().unwrap();
+                let (width, height) = st.latest_rgba.as_ref().map_or((0, 0), |(w, h, _)| (*w, *h));
+                servo_media_streams::capture::CaptureSettings {
+                    width,
+                    height,
+                    frame_rate: 30.0,
+                    ..Default::default()
+                }
+            },
+        }
+    }
 }
 
 impl Drop for ReceiverStream {
@@ -257,24 +309,154 @@ fn register_receiver(kind: MediaStreamType) -> Arc<RegisteredStream> {
     let id = register_stream(Arc::new(Mutex::new(ReceiverStream {
         id: MediaStreamId::new(),
         ty: kind,
+        state: Arc::new(Mutex::new(ReceiverState::default())),
     })));
     Arc::new(RegisteredStream::new(id))
+}
+
+fn receiver_state(id: &MediaStreamId) -> Option<Arc<Mutex<ReceiverState>>> {
+    let stream = get_stream(id)?;
+    let locked = stream.lock().unwrap();
+    locked
+        .as_any()
+        .downcast_ref::<ReceiverStream>()
+        .map(|r| r.state.clone())
+}
+
+/// RGBA (tightly packed) -> I420 for the VP8 encoder.
+fn rgba_to_i420(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
+    let (w, h) = (width as usize, height as usize);
+    let mut out = vec![0u8; w * h + 2 * w.div_ceil(2) * h.div_ceil(2)];
+    let (y_plane, rest) = out.split_at_mut(w * h);
+    let (u_plane, v_plane) = rest.split_at_mut(w.div_ceil(2) * h.div_ceil(2));
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) * 4;
+            if i + 2 >= rgba.len() {
+                continue;
+            }
+            let r = rgba[i] as f32 / 255.0;
+            let g = rgba[i + 1] as f32 / 255.0;
+            let b = rgba[i + 2] as f32 / 255.0;
+            y_plane[y * w + x] = (16.0 + 65.481 * r + 128.553 * g + 24.966 * b) as u8;
+            if x % 2 == 0 && y % 2 == 0 {
+                let ci = (y / 2) * w.div_ceil(2) + x / 2;
+                u_plane[ci] = (128.0 - 37.797 * r - 74.203 * g + 112.0 * b) as u8;
+                v_plane[ci] = (128.0 + 112.0 * r - 93.786 * g - 18.214 * b) as u8;
+            }
+        }
+    }
+    out
+}
+
+/// I420 planes (with strides) -> RGBA for DOM tracks.
+fn i420_picture_to_rgba(picture: &vp8_decoder::Picture<'_>) -> (u32, u32, Vec<u8>) {
+    let (w, h) = (picture.width as usize, picture.height as usize);
+    let mut rgba = vec![0u8; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            let yy = picture.y[y * picture.y_stride + x] as f32 / 255.0;
+            let uv_idx = (y / 2) * picture.uv_stride + x / 2;
+            let uu = picture.u[uv_idx] as f32 / 255.0;
+            let vv = picture.v[uv_idx] as f32 / 255.0;
+            let c = yy - 16.0 / 255.0;
+            let d = uu - 128.0 / 255.0;
+            let e = vv - 128.0 / 255.0;
+            let i = (y * w + x) * 4;
+            rgba[i] = ((c * 1.164 + e * 1.596).clamp(0.0, 1.0) * 255.0) as u8;
+            rgba[i + 1] = ((c * 1.164 - d * 0.392 - e * 0.813).clamp(0.0, 1.0) * 255.0) as u8;
+            rgba[i + 2] = ((c * 1.164 + d * 2.017).clamp(0.0, 1.0) * 255.0) as u8;
+            rgba[i + 3] = 255;
+        }
+    }
+    (picture.width, picture.height, rgba)
+}
+
+fn spawn_receiver_pump(
+    track: Arc<dyn TrackRemote>,
+    ty: MediaStreamType,
+    state: Arc<Mutex<ReceiverState>>,
+    handle: tokio::runtime::Handle,
+) {
+    handle.spawn(async move {
+        let mut opus_decoder = opus_pure::OpusDecoder::new(48_000, 2).ok();
+        let mut vp8_decoder = vp8_decoder::Decoder::new();
+        let mut vp8_frame: Vec<u8> = Vec::new();
+        while let Some(ev) = track.poll().await {
+            match ev {
+                TrackRemoteEvent::OnRtpPacket(pkt) => match ty {
+                    MediaStreamType::Audio => {
+                        if let Some(dec) = opus_decoder.as_mut() {
+                            let mut out = vec![0.0f32; 960 * 2];
+                            if let Ok(n) = dec.decode(&pkt.payload, 960, &mut out) {
+                                let mut st = state.lock().unwrap();
+                                let cap = 48_000 * 2 * 5;
+                                for s in &out[..n * 2] {
+                                    if st.audio.len() < cap {
+                                        st.audio.push_back(*s);
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    MediaStreamType::Video => {
+                        use rtp::packetizer::Depacketizer;
+                        let mut dep = rtp::codecs::vp8::Vp8Packet::default();
+                        if let Ok(payload) = dep.depacketize(&pkt.payload) {
+                            vp8_frame.extend_from_slice(&payload);
+                        }
+                        if pkt.header.marker && !vp8_frame.is_empty() {
+                            if let Ok(Some(picture)) = vp8_decoder.decode(&vp8_frame) {
+                                let rgba_pic = i420_picture_to_rgba(&picture);
+                                let mut st = state.lock().unwrap();
+                                st.latest_rgba = Some(rgba_pic);
+                                st.frame_count += 1;
+                            }
+                            vp8_frame.clear();
+                        }
+                    },
+                },
+                TrackRemoteEvent::OnEnded | TrackRemoteEvent::OnEnding => break,
+                _ => {},
+            }
+        }
+    });
 }
 
 #[derive(Default)]
 struct SentState {
     sent: u64,
     drained: u64,
+    low_threshold: u32,
 }
 
 type SentMap = Arc<Mutex<HashMap<DataChannelId, SentState>>>;
+
+/// Per-channel lifecycle shared between the pump thread, the
+/// controller (close/quit paths) and script-facing state. Decides
+/// which pump events are synthesized vs suppressed so close/error
+/// ordering is deterministic despite the core's unit `OnError`.
+#[derive(Default)]
+struct DcLifecycleState {
+    local_close: AtomicBool,
+    error_sent: AtomicBool,
+    closing_sent: AtomicBool,
+    closed: AtomicBool,
+    negotiated: AtomicBool,
+}
+
+type DcLifecycleMap = Arc<Mutex<HashMap<DataChannelId, Arc<DcLifecycleState>>>>;
 
 fn spawn_dc_pump(
     dc: Arc<dyn DataChannel>,
     id: DataChannelId,
     thread: WebRtcThread,
     handle: tokio::runtime::Handle,
+    lifecycle: Arc<DcLifecycleState>,
+    seen_dc_channels: Arc<Mutex<HashSet<usize>>>,
+    states: Arc<Mutex<States>>,
 ) {
+    let dc_stream_id = dc.id();
     handle.spawn(async move {
         while let Some(ev) = dc.poll().await {
             match ev {
@@ -285,16 +467,65 @@ fn spawn_dc_pump(
                     ));
                 },
                 DcEvent::OnClosing => {
-                    thread.internal_event(InternalEvent::OnDataChannelEvent(
-                        id,
-                        DataChannelEvent::StateChange(DataChannelState::Closing),
-                    ));
+                    if !lifecycle.closing_sent.swap(true, Ordering::SeqCst) {
+                        thread.internal_event(InternalEvent::OnDataChannelEvent(
+                            id,
+                            DataChannelEvent::StateChange(DataChannelState::Closing),
+                        ));
+                    }
                 },
                 DcEvent::OnClose => {
-                    thread.internal_event(InternalEvent::OnDataChannelEvent(
-                        id,
-                        DataChannelEvent::StateChange(DataChannelState::Closing),
-                    ));
+                    if lifecycle.closed.swap(true, Ordering::SeqCst) {
+                        break;
+                    }
+                    if !lifecycle.closing_sent.swap(true, Ordering::SeqCst) {
+                        thread.internal_event(InternalEvent::OnDataChannelEvent(
+                            id,
+                            DataChannelEvent::StateChange(DataChannelState::Closing),
+                        ));
+                    }
+                },
+                DcEvent::OnClose => {
+                    if lifecycle.closed.swap(true, Ordering::SeqCst) {
+                        break;
+                    }
+                    // A channel that dies because the peer PC aborted
+                    // (DTLS transport closed) gets error then close;
+                    // a graceful peer reset gets close only. The core
+                    // emits the same OnClose for both, but transport
+                    // closure is observable via connection/ICE state,
+                    // which may be delivered just after OnClose: poll
+                    // briefly for it before deciding.
+                    if !lifecycle.local_close.load(Ordering::SeqCst) &&
+                        !lifecycle.error_sent.load(Ordering::SeqCst)
+                    {
+                        let mut aborted = states.lock().unwrap().transport_closed;
+                        if !aborted {
+                            for _ in 0..20 {
+                                tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+                                if states.lock().unwrap().transport_closed {
+                                    aborted = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if aborted && !lifecycle.error_sent.swap(true, Ordering::SeqCst) {
+                            thread.internal_event(InternalEvent::OnDataChannelEvent(
+                                id,
+                                DataChannelEvent::Error(be("data channel error")),
+                            ));
+                        }
+                    }
+                    // The SCTP stream id is free for reuse once the
+                    // channel is gone; forget it so a later channel
+                    // reusing the id is treated as new.
+                    seen_dc_channels.lock().unwrap().remove(&dc_stream_id);
+                    if !lifecycle.closing_sent.swap(true, Ordering::SeqCst) {
+                        thread.internal_event(InternalEvent::OnDataChannelEvent(
+                            id,
+                            DataChannelEvent::StateChange(DataChannelState::Closing),
+                        ));
+                    }
                     thread.internal_event(InternalEvent::OnDataChannelEvent(
                         id,
                         DataChannelEvent::Close,
@@ -302,10 +533,17 @@ fn spawn_dc_pump(
                     break;
                 },
                 DcEvent::OnError => {
-                    thread.internal_event(InternalEvent::OnDataChannelEvent(
-                        id,
-                        DataChannelEvent::Error(be("data channel error")),
-                    ));
+                    // Suppress errors for locally initiated closes and
+                    // duplicate errors; PC-close synthesis in `quit`
+                    // guarantees exactly one error before close there.
+                    if !lifecycle.local_close.load(Ordering::SeqCst) &&
+                        !lifecycle.error_sent.swap(true, Ordering::SeqCst)
+                    {
+                        thread.internal_event(InternalEvent::OnDataChannelEvent(
+                            id,
+                            DataChannelEvent::Error(be("data channel error")),
+                        ));
+                    }
                 },
                 DcEvent::OnBufferedAmountLow => {
                     thread.internal_event(InternalEvent::DataChannelBufferChanged(id));
@@ -332,6 +570,9 @@ struct States {
     signaling: Option<SignalingState>,
     gathering: GatheringState,
     ice_connection: IceConnectionState,
+    /// PC connection or ICE state reached Closed (transport aborted),
+    /// as opposed to a graceful per-channel reset.
+    transport_closed: bool,
 }
 
 impl Default for States {
@@ -340,6 +581,7 @@ impl Default for States {
             signaling: None,
             gathering: GatheringState::New,
             ice_connection: IceConnectionState::New,
+            transport_closed: false,
         }
     }
 }
@@ -364,6 +606,7 @@ struct Handler {
     next_id: Arc<AtomicUsize>,
     states: Arc<Mutex<States>>,
     seen_dc_channels: Arc<Mutex<HashSet<usize>>>,
+    dc_lifecycle: DcLifecycleMap,
     remote_tracks: RemoteTrackMap,
     handle: tokio::runtime::Handle,
 }
@@ -402,6 +645,15 @@ impl PeerConnectionEventHandler for Handler {
             .internal_event(InternalEvent::UpdateSignalingState);
     }
 
+    async fn on_connection_state_change(
+        &self,
+        state: webrtc::peer_connection::RTCPeerConnectionState,
+    ) {
+        if state == webrtc::peer_connection::RTCPeerConnectionState::Closed {
+            self.states.lock().unwrap().transport_closed = true;
+        }
+    }
+
     async fn on_ice_gathering_state_change(&self, state: RTCIceGatheringState) {
         self.states.lock().unwrap().gathering = map_gathering(state);
         self.thread
@@ -409,7 +661,13 @@ impl PeerConnectionEventHandler for Handler {
     }
 
     async fn on_ice_connection_state_change(&self, state: RTCIceConnectionState) {
-        self.states.lock().unwrap().ice_connection = map_ice_conn(state);
+        {
+            let mut states = self.states.lock().unwrap();
+            states.ice_connection = map_ice_conn(state);
+            if state == RTCIceConnectionState::Closed {
+                states.transport_closed = true;
+            }
+        }
         self.thread
             .internal_event(InternalEvent::UpdateIceConnectionState);
     }
@@ -434,7 +692,21 @@ impl PeerConnectionEventHandler for Handler {
         let _ = dc.set_buffered_amount_low_threshold(0).await;
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         self.channels.lock().unwrap().insert(id, dc.clone());
-        spawn_dc_pump(dc, id, self.thread.clone(), self.handle.clone());
+        let lifecycle = Arc::new(DcLifecycleState::default());
+        lifecycle.negotiated.store(negotiated, Ordering::SeqCst);
+        self.dc_lifecycle
+            .lock()
+            .unwrap()
+            .insert(id, lifecycle.clone());
+        spawn_dc_pump(
+            dc,
+            id,
+            self.thread.clone(),
+            self.handle.clone(),
+            lifecycle,
+            self.seen_dc_channels.clone(),
+            self.states.clone(),
+        );
         self.thread
             .internal_event(InternalEvent::OnDataChannelEvent(
                 id,
@@ -466,6 +738,9 @@ impl PeerConnectionEventHandler for Handler {
                 stream_id
             }
         };
+        if let Some(state) = receiver_state(&stream_id) {
+            spawn_receiver_pump(track, ty, state, self.handle.clone());
+        }
         self.thread
             .internal_event(InternalEvent::OnIncomingMedia(stream_id));
     }
@@ -475,7 +750,8 @@ struct BackendTransceiver {
     kind: MediaStreamType,
     receiver_track: Arc<RegisteredStream>,
     transceiver: Option<Arc<dyn RtpTransceiver>>,
-    local_track: Option<Arc<dyn TrackLocal>>,
+    local_track: Option<Arc<TrackLocalStaticSample>>,
+    pump_abort: Option<tokio::task::AbortHandle>,
     direction: TransceiverDirection,
     remote_track_id: Option<String>,
     mid: Option<String>,
@@ -493,13 +769,16 @@ pub struct Controller {
     next_ssrc: Arc<AtomicU32>,
     channels: DcMap,
     sent: SentMap,
+    seen_dc_channels: Arc<Mutex<HashSet<usize>>>,
+    dc_lifecycle: DcLifecycleMap,
     states: Arc<Mutex<States>>,
     remote_tracks: RemoteTrackMap,
     transceivers: Vec<BackendTransceiver>,
+    local_pumps: HashMap<MediaStreamId, tokio::task::AbortHandle>,
     remote_sections: Vec<RemoteSection>,
     restart_pending: bool,
     restart_staged: bool,
-    last_remote_ufrag: Option<String>,
+    last_remote_ufrags: Vec<Option<String>>,
     closed: bool,
 }
 
@@ -525,13 +804,16 @@ impl WebRtcBackend for PureRustBackend {
             next_ssrc: Arc::new(AtomicU32::new(1000)),
             channels: Arc::new(Mutex::new(HashMap::new())),
             sent: Arc::new(Mutex::new(HashMap::new())),
+            seen_dc_channels: Arc::new(Mutex::new(HashSet::new())),
+            dc_lifecycle: Arc::new(Mutex::new(HashMap::new())),
             states: Arc::new(Mutex::new(States::default())),
             remote_tracks: Arc::new(Mutex::new(RemoteTracks::default())),
             transceivers: Vec::new(),
+            local_pumps: HashMap::new(),
             remote_sections: Vec::new(),
             restart_pending: false,
             restart_staged: false,
-            last_remote_ufrag: None,
+            last_remote_ufrags: Vec::new(),
             closed: false,
         }
     }
@@ -567,7 +849,8 @@ impl Controller {
             channels: self.channels.clone(),
             next_id: self.next_id.clone(),
             states: self.states.clone(),
-            seen_dc_channels: Arc::new(Mutex::new(HashSet::new())),
+            seen_dc_channels: self.seen_dc_channels.clone(),
+            dc_lifecycle: self.dc_lifecycle.clone(),
             remote_tracks: self.remote_tracks.clone(),
             handle: self.runtime.handle().clone(),
         });
@@ -606,13 +889,23 @@ impl Controller {
         rtc::rtp_transceiver::rtp_sender::RtpCodecKind,
         rtc::rtp_transceiver::rtp_sender::RTCRtpCodec,
     ) {
+        Self::codec_for_channels(ty, 2)
+    }
+
+    fn codec_for_channels(
+        ty: MediaStreamType,
+        channels: u16,
+    ) -> (
+        rtc::rtp_transceiver::rtp_sender::RtpCodecKind,
+        rtc::rtp_transceiver::rtp_sender::RTCRtpCodec,
+    ) {
         match ty {
             MediaStreamType::Audio => (
                 rtc::rtp_transceiver::rtp_sender::RtpCodecKind::Audio,
                 rtc::rtp_transceiver::rtp_sender::RTCRtpCodec {
                     mime_type: "audio/opus".to_owned(),
                     clock_rate: 48_000,
-                    channels: 2,
+                    channels,
                     sdp_fmtp_line: "minptime=10;useinbandfec=1".to_owned(),
                     rtcp_feedback: vec![],
                 },
@@ -635,10 +928,23 @@ impl Controller {
         stream_id: &MediaStreamId,
         msid_stream: Option<&str>,
         ty: MediaStreamType,
-    ) -> Result<Arc<dyn TrackLocal>, WebRtcError> {
+    ) -> Result<(Arc<TrackLocalStaticSample>, u32), WebRtcError> {
         let track_id = stream_id.id().to_string();
         let ssrc = self.next_ssrc.fetch_add(1, Ordering::Relaxed);
-        let (kind, codec) = Self::codec_for(ty);
+        let channels = if ty == MediaStreamType::Audio {
+            get_stream(stream_id)
+                .map(|st| {
+                    st.lock()
+                        .unwrap()
+                        .capture_settings()
+                        .channel_count
+                        .clamp(1, 2) as u16
+                })
+                .unwrap_or(2)
+        } else {
+            2
+        };
+        let (kind, codec) = Self::codec_for_channels(ty, channels);
         let stream_label = match msid_stream {
             Some(s) if s != "-" && !s.is_empty() => s.to_owned(),
             _ => track_id.clone(),
@@ -658,14 +964,159 @@ impl Controller {
             }],
         );
         let local = Arc::new(TrackLocalStaticSample::new(Instant::now(), track).map_err(be)?);
-        Ok(local as Arc<dyn TrackLocal>)
+        Ok((local, ssrc))
     }
 
-    fn silent_track(&mut self, ty: MediaStreamType) -> Result<Arc<dyn TrackLocal>, WebRtcError> {
+    fn silent_track(
+        &mut self,
+        ty: MediaStreamType,
+    ) -> Result<Arc<TrackLocalStaticSample>, WebRtcError> {
         // A placeholder local track used when a sender's track is removed;
         // the transceiver direction (also updated) stops actual sending.
         let id = MediaStreamId::new();
-        self.build_local_track(&id, None, ty)
+        Ok(self.build_local_track(&id, None, ty)?.0)
+    }
+
+    /// Pump encoded samples from a live source stream into a local
+    /// track: Opus for audio, VP8 for video. The pump resolves the
+    /// negotiated payload type from the sender each iteration and
+    /// tolerates pre-negotiation write errors.
+    fn spawn_local_pump(
+        &mut self,
+        stream_id: &MediaStreamId,
+        local: Arc<TrackLocalStaticSample>,
+        sender: Arc<dyn webrtc::rtp_transceiver::RtpSender>,
+        ty: MediaStreamType,
+        ssrc: u32,
+    ) -> tokio::task::AbortHandle {
+        let stream_id = stream_id.clone();
+        self.runtime
+            .handle()
+            .spawn(async move {
+                let mut opus_encoder: Option<opus_pure::OpusEncoder> = None;
+                let mut opus_channels = 0usize;
+                let mut vp8_encoder: Option<vp8_encoder::Encoder> = None;
+                let mut vp8_size = (0u32, 0u32);
+                let mut last_seq = 0u64;
+                loop {
+                    let payload_type = match sender.get_parameters().await {
+                        Ok(params) => params.rtp_parameters.codecs.first().map(|c| c.payload_type),
+                        Err(_) => None,
+                    };
+                    let Some(payload_type) = payload_type else {
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                        continue;
+                    };
+                    let Some(registered) = get_stream(&stream_id) else {
+                        break;
+                    };
+                    let sample: Option<(Vec<u8>, std::time::Duration)> = match ty {
+                        MediaStreamType::Audio => {
+                            let samples = {
+                                let st = registered.lock().unwrap();
+                                st.pull_live_audio(960, 48_000.0).unwrap_or_default()
+                            };
+                            let in_ch = (samples.len() / 960).clamp(1, 2);
+                            if in_ch == 0 {
+                                None
+                            } else {
+                                if opus_encoder.is_none() || opus_channels != in_ch {
+                                    match opus_pure::OpusEncoder::new(
+                                        48_000,
+                                        in_ch,
+                                        opus_pure::Application::Voip,
+                                    ) {
+                                        Ok(enc) => {
+                                            opus_encoder = Some(enc);
+                                            opus_channels = in_ch;
+                                        },
+                                        Err(_) => {
+                                            break;
+                                        },
+                                    }
+                                }
+                                let mut out = vec![0u8; 4000];
+                                match opus_encoder
+                                    .as_mut()
+                                    .unwrap()
+                                    .encode(&samples, 960, &mut out)
+                                {
+                                    Ok(n) => {
+                                        out.truncate(n);
+                                        Some((out, std::time::Duration::from_millis(20)))
+                                    },
+                                    Err(_) => None,
+                                }
+                            }
+                        },
+                        MediaStreamType::Video => {
+                            let frame = {
+                                let st = registered.lock().unwrap();
+                                st.latest_video_frame()
+                            };
+                            match frame {
+                                Some(f) if f.sequence != last_seq && f.sequence > 0 => {
+                                    last_seq = f.sequence;
+                                    let settings = registered.lock().unwrap().capture_settings();
+                                    let fps = if settings.frame_rate > 0.0 {
+                                        settings.frame_rate.round().clamp(1.0, 120.0) as u32
+                                    } else {
+                                        30
+                                    };
+                                    if vp8_encoder.is_none() || vp8_size != (f.width, f.height) {
+                                        let bitrate =
+                                            ((f.width as u64 * f.height as u64 * fps as u64 * 2)
+                                                .clamp(300_000, 8_000_000))
+                                                as u32;
+                                        let cfg = vp8_encoder::EncoderConfig::new(
+                                            f.width, f.height, fps, bitrate,
+                                        )
+                                        .with_keyframe_interval(Some(120));
+                                        match vp8_encoder::Encoder::new(cfg) {
+                                            Ok(enc) => {
+                                                vp8_encoder = Some(enc);
+                                                vp8_size = (f.width, f.height);
+                                            },
+                                            Err(_) => {
+                                                continue;
+                                            },
+                                        }
+                                    }
+                                    let i420 = rgba_to_i420(&f.rgba, f.width, f.height);
+                                    let duration =
+                                        std::time::Duration::from_secs_f64(1.0 / fps as f64);
+                                    match vp8_decoder::Picture::from_i420(&i420, f.width, f.height)
+                                    {
+                                        Some(picture) => match vp8_encoder
+                                            .as_mut()
+                                            .unwrap()
+                                            .encode(&picture, false)
+                                        {
+                                            Ok(Some(encoded)) => Some((encoded.data, duration)),
+                                            _ => None,
+                                        },
+                                        None => None,
+                                    }
+                                },
+                                _ => None,
+                            }
+                        },
+                    };
+                    if let Some((data, duration)) = sample {
+                        let sample = rtc::media::Sample {
+                            data: BytesMut::from(&data[..]).freeze(),
+                            duration,
+                            ..rtc::media::Sample::new(Instant::now())
+                        };
+                        let _ = local
+                            .sample_writer(ssrc, payload_type)
+                            .write_sample(&sample)
+                            .await;
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                }
+            })
+            .abort_handle()
     }
 
     fn stream_kind(&self, stream_id: &MediaStreamId) -> Result<MediaStreamType, WebRtcError> {
@@ -692,6 +1143,7 @@ impl Controller {
                 receiver_track: p.receiver_track,
                 transceiver: None,
                 local_track: None,
+                pump_abort: None,
                 direction: TransceiverDirection::RecvOnly,
                 remote_track_id: Some(p.track_id),
                 mid: None,
@@ -736,6 +1188,7 @@ impl Controller {
                 receiver_track,
                 transceiver: None,
                 local_track: None,
+                pump_abort: None,
                 direction: TransceiverDirection::RecvOnly,
                 remote_track_id: section.track_id.clone(),
                 mid: section.mid.clone(),
@@ -746,15 +1199,15 @@ impl Controller {
     fn snapshot_transceiver(&mut self, id: usize) -> TransceiverState {
         // Lazily attach the core transceiver object by mid, and refresh
         // the cached mid from the core when available.
-        if self.transceivers[id].transceiver.is_none()
-            && let Some(pc) = self.pc.clone()
+        if self.transceivers[id].transceiver.is_none() &&
+            let Some(pc) = self.pc.clone()
         {
             let wanted_mid = self.transceivers[id].mid.clone();
             let core_txs = self.runtime.block_on(pc.get_transceivers());
             let found = core_txs.into_iter().find(|tx| {
                 if let Some(wanted) = &wanted_mid {
-                    self.runtime.block_on(tx.mid()).ok().flatten().as_deref()
-                        == Some(wanted.as_str())
+                    self.runtime.block_on(tx.mid()).ok().flatten().as_deref() ==
+                        Some(wanted.as_str())
                 } else {
                     false
                 }
@@ -855,20 +1308,32 @@ impl WebRtcControllerBackend for Controller {
     fn set_remote_description(&mut self, desc: SessionDescription, cb: WebRtcCallback<()>) {
         let result = (|| {
             let pc = self.ensure_pc()?;
-            // A changed remote ICE ufrag is a remote ICE restart, which
-            // satisfies any unresolved local restart (see `restart_ice`).
-            let remote_ufrag = desc
-                .sdp
-                .lines()
-                .find_map(|l| l.strip_prefix("a=ice-ufrag:"))
-                .map(|s| s.trim().to_owned());
-            if let (Some(old), Some(new)) = (&self.last_remote_ufrag, &remote_ufrag)
-                && old != new
-            {
-                self.restart_pending = false;
+            // A remote ICE restart satisfies an unresolved local restart
+            // only when the ufrag changed in every section that carries
+            // one: a partial restart (some sections keep their ufrag)
+            // must not consume a full local restart. See `restart_ice`.
+            let remote_sections_now = parse_remote_sections(&desc.sdp);
+            let remote_ufrags: Vec<Option<String>> = remote_sections_now
+                .iter()
+                .map(|s| s.ice_ufrag.clone())
+                .collect();
+            if !self.last_remote_ufrags.is_empty() {
+                let mut any_present = false;
+                let mut all_changed = true;
+                for (old, new) in self.last_remote_ufrags.iter().zip(remote_ufrags.iter()) {
+                    if let (Some(old), Some(new)) = (old, new) {
+                        any_present = true;
+                        if old == new {
+                            all_changed = false;
+                        }
+                    }
+                }
+                if any_present && all_changed {
+                    self.restart_pending = false;
+                }
             }
-            if remote_ufrag.is_some() {
-                self.last_remote_ufrag = remote_ufrag;
+            if remote_ufrags.iter().any(|u| u.is_some()) {
+                self.last_remote_ufrags = remote_ufrags;
             }
             let sdp = desc.sdp.clone();
             let converted = to_webrtc_desc(&desc)?;
@@ -932,7 +1397,7 @@ impl WebRtcControllerBackend for Controller {
             let pc = self.ensure_pc()?;
             // Creating an offer stages any pending restart in the core:
             // arm it now if still unresolved (see `restart_ice`).
-            if self.restart_pending {
+            if self.restart_pending && !self.restart_staged {
                 self.runtime.block_on(pc.restart_ice()).map_err(be)?;
             }
             let desc = self.runtime.block_on(pc.create_offer(None)).map_err(be)?;
@@ -1013,8 +1478,16 @@ impl WebRtcControllerBackend for Controller {
     fn add_stream(&mut self, stream_id: &MediaStreamId) -> WebRtcResult {
         let ty = self.stream_kind(stream_id)?;
         let pc = self.ensure_pc()?;
-        let local = self.build_local_track(stream_id, None, ty)?;
-        self.runtime.block_on(pc.add_track(local)).map_err(be)?;
+        let (local, ssrc) = self.build_local_track(stream_id, None, ty)?;
+        let sender = self
+            .runtime
+            .block_on(pc.add_track(local.clone()))
+            .map_err(be)?;
+        if let Some(old) = self.local_pumps.remove(stream_id) {
+            old.abort();
+        }
+        let abort = self.spawn_local_pump(stream_id, local, sender, ty, ssrc);
+        self.local_pumps.insert(stream_id.clone(), abort);
         self.wake_driver(&pc);
         Ok(())
     }
@@ -1058,12 +1531,17 @@ impl WebRtcControllerBackend for Controller {
             .block_on(pc.add_transceiver_from_kind(kind, Some(rtc_init)))
             .map_err(be)?;
         let mut local_track = None;
-        if let Some(track_id) = init.track {
-            let local = self.build_local_track(&track_id, init.stream_id.as_deref(), init.kind)?;
+        let mut pump_abort = None;
+        if let Some(track_id) = init.track.clone() {
+            let (local, ssrc) =
+                self.build_local_track(&track_id, init.stream_id.as_deref(), init.kind)?;
             if let Ok(Some(sender)) = self.runtime.block_on(tx.sender()) {
                 self.runtime
                     .block_on(sender.replace_track(local.clone()))
                     .map_err(be)?;
+                let abort =
+                    self.spawn_local_pump(&track_id, local.clone(), sender, init.kind, ssrc);
+                pump_abort = Some(abort);
             }
             local_track = Some(local);
         }
@@ -1077,6 +1555,7 @@ impl WebRtcControllerBackend for Controller {
             kind: init.kind,
             receiver_track,
             transceiver,
+            pump_abort,
             local_track,
             direction: init.direction,
             remote_track_id: None,
@@ -1127,24 +1606,33 @@ impl WebRtcControllerBackend for Controller {
             .ok_or_else(|| be("unknown transceiver"))?;
         let kind = entry.kind;
         let tx = entry.transceiver.clone();
-        let new_local = match track {
-            Some(track_id) => {
-                Some(self.build_local_track(&track_id, stream_id.as_deref(), kind)?)
-            },
+        let new_local = match &track {
+            Some(track_id) => Some(self.build_local_track(track_id, stream_id.as_deref(), kind)?),
             None => None,
         };
-        if let Some(tx) = tx
-            && let Ok(Some(sender)) = self.runtime.block_on(tx.sender())
+        let mut new_pump = None;
+        if let Some(tx) = tx &&
+            let Ok(Some(sender)) = self.runtime.block_on(tx.sender())
         {
-            let replacement = match &new_local {
-                Some(local) => local.clone(),
+            let replacement: Arc<dyn TrackLocal> = match &new_local {
+                Some((local, _)) => local.clone(),
                 None => self.silent_track(kind)?,
             };
             self.runtime
                 .block_on(sender.replace_track(replacement))
                 .map_err(be)?;
+            if let (Some((local, ssrc)), Some(track_id)) = (&new_local, &track) {
+                new_pump =
+                    Some(self.spawn_local_pump(track_id, local.clone(), sender, kind, *ssrc));
+            }
         }
-        if let Some(local) = new_local {
+        if let Some(old) = self.transceivers[id].pump_abort.take() {
+            old.abort();
+        }
+        if new_pump.is_some() {
+            self.transceivers[id].pump_abort = new_pump;
+        }
+        if let Some((local, _)) = new_local {
             self.transceivers[id].local_track = Some(local);
         }
         if let Some(direction) = direction {
@@ -1189,14 +1677,77 @@ impl WebRtcControllerBackend for Controller {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         self.channels.lock().unwrap().insert(id, dc.clone());
         self.sent.lock().unwrap().insert(id, SentState::default());
-        spawn_dc_pump(dc, id, self.thread.clone(), self.runtime.handle().clone());
+        let lifecycle = Arc::new(DcLifecycleState::default());
+        lifecycle
+            .negotiated
+            .store(init.negotiated, Ordering::SeqCst);
+        self.dc_lifecycle
+            .lock()
+            .unwrap()
+            .insert(id, lifecycle.clone());
+        spawn_dc_pump(
+            dc,
+            id,
+            self.thread.clone(),
+            self.runtime.handle().clone(),
+            lifecycle,
+            self.seen_dc_channels.clone(),
+            self.states.clone(),
+        );
         Ok(id)
+    }
+
+    fn set_data_channel_buffered_amount_low_threshold(
+        &mut self,
+        id: &DataChannelId,
+        threshold: u32,
+    ) -> WebRtcResult {
+        let dc = self.channels.lock().unwrap().get(id).cloned();
+        if let Some(dc) = dc {
+            self.runtime
+                .block_on(dc.set_buffered_amount_low_threshold(threshold))
+                .map_err(be)?;
+        }
+        self.sent
+            .lock()
+            .unwrap()
+            .entry(*id)
+            .or_default()
+            .low_threshold = threshold;
+        Ok(())
     }
 
     fn close_data_channel(&mut self, id: &DataChannelId) -> WebRtcResult {
         let dc = self.channels.lock().unwrap().get(id).cloned();
+        let lifecycle = self.dc_lifecycle.lock().unwrap().get(id).cloned();
+        let negotiated = lifecycle
+            .as_ref()
+            .is_some_and(|l| l.negotiated.load(Ordering::SeqCst));
+        if let Some(l) = &lifecycle {
+            l.local_close.store(true, Ordering::SeqCst);
+        }
         if let Some(dc) = dc {
-            let _ = self.runtime.block_on(dc.close());
+            if let Err(e) = self.runtime.block_on(dc.close()) {
+                warn!("pure-rust webrtc close_data_channel {id}: {e}");
+            }
+        }
+        if negotiated && let Some(l) = &lifecycle {
+            // Negotiated channels have no DCEP handshake; the core may
+            // never emit OnClosing/OnClose for them (no reset is driven
+            // for a channel that never opened), so synthesize the local
+            // closing/close sequence deterministically. The pump's
+            // closed flag suppresses a duplicate if it does fire.
+            if !l.closed.swap(true, Ordering::SeqCst) {
+                self.signaller.on_data_channel_event(
+                    *id,
+                    DataChannelEvent::StateChange(DataChannelState::Closing),
+                    &self.thread,
+                );
+                self.signaller
+                    .on_data_channel_event(*id, DataChannelEvent::Close, &self.thread);
+                self.channels.lock().unwrap().remove(id);
+                self.sent.lock().unwrap().remove(id);
+            }
         }
         Ok(())
     }
@@ -1221,7 +1772,20 @@ impl WebRtcControllerBackend for Controller {
             let mut sent = self.sent.lock().unwrap();
             sent.entry(*id).or_default().sent += message.byte_len();
         }
-        self.post_drained(*id);
+        // The core's buffered-amount-low event can race ahead of the
+        // `sent` increment above (the message may drain before this
+        // thread records it), in which case `post_drained` sees no new
+        // drained total and no further low event will fire. Schedule a
+        // deferred re-check; `post_drained` only emits on a monotonic
+        // increase, so back-to-back sends still produce one crossing.
+        // (An immediate synchronous echo here made every message look
+        // like a drain-to-watermark crossing in script.)
+        let thread = self.thread.clone();
+        let channel_id = *id;
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(15));
+            thread.internal_event(InternalEvent::DataChannelBufferChanged(channel_id));
+        });
         Ok(())
     }
 
@@ -1258,6 +1822,7 @@ impl WebRtcControllerBackend for Controller {
                     if let DataChannelEvent::Close = event {
                         self.channels.lock().unwrap().remove(&channel_id);
                         self.sent.lock().unwrap().remove(&channel_id);
+                        self.dc_lifecycle.lock().unwrap().remove(&channel_id);
                     }
                     self.signaller
                         .on_data_channel_event(channel_id, event, &self.thread);
@@ -1282,11 +1847,10 @@ impl WebRtcControllerBackend for Controller {
                     // Deferred restartIce negotiation-needed synthesis: see
                     // `restart_ice`. Fires on each return to stable while a
                     // restart remains unresolved.
-                    if state == SignalingState::Stable
-                        && self.restart_pending
-                        && let Some(pc) = self.pc.clone()
-                        && self
-                            .runtime
+                    if state == SignalingState::Stable &&
+                        self.restart_pending &&
+                        let Some(pc) = self.pc.clone() &&
+                        self.runtime
                             .block_on(pc.current_local_description())
                             .is_some()
                     {
@@ -1309,6 +1873,50 @@ impl WebRtcControllerBackend for Controller {
     fn quit(&mut self) {
         if !self.closed {
             self.closed = true;
+            for (_, abort) in self.local_pumps.drain() {
+                abort.abort();
+            }
+            for entry in &mut self.transceivers {
+                if let Some(abort) = entry.pump_abort.take() {
+                    abort.abort();
+                }
+            }
+            // Deterministic receiver-side sequence: for every channel
+            // that is not already closed (and was not locally closed),
+            // emit error then closing then close before tearing the
+            // connection down, regardless of which poll events the core
+            // happens to produce for the abort. Channels are removed
+            // from the map first so late pump events are dropped by
+            // `internal_event`'s presence check.
+            let ids: Vec<DataChannelId> = self.channels.lock().unwrap().keys().cloned().collect();
+            for id in &ids {
+                let lifecycle = self.dc_lifecycle.lock().unwrap().get(id).cloned();
+                self.channels.lock().unwrap().remove(id);
+                self.sent.lock().unwrap().remove(id);
+                let Some(l) = lifecycle else { continue };
+                if l.closed.load(Ordering::SeqCst) {
+                    continue;
+                }
+                l.closed.store(true, Ordering::SeqCst);
+                if !l.local_close.load(Ordering::SeqCst) &&
+                    !l.error_sent.swap(true, Ordering::SeqCst)
+                {
+                    self.signaller.on_data_channel_event(
+                        *id,
+                        DataChannelEvent::Error(be("data channel error")),
+                        &self.thread,
+                    );
+                }
+                if !l.closing_sent.swap(true, Ordering::SeqCst) {
+                    self.signaller.on_data_channel_event(
+                        *id,
+                        DataChannelEvent::StateChange(DataChannelState::Closing),
+                        &self.thread,
+                    );
+                }
+                self.signaller
+                    .on_data_channel_event(*id, DataChannelEvent::Close, &self.thread);
+            }
             if let Some(pc) = self.pc.take() {
                 let _ = self.runtime.block_on(pc.close());
             }

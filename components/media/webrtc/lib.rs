@@ -126,6 +126,17 @@ pub trait WebRtcControllerBackend: Send {
         u32::MAX
     }
 
+    /// Forward a script `bufferedAmountLowThreshold` change to the
+    /// backend so its low-water events fire at the user's watermark.
+    /// Default: no-op.
+    fn set_data_channel_buffered_amount_low_threshold(
+        &mut self,
+        _: &DataChannelId,
+        _: u32,
+    ) -> WebRtcResult {
+        Ok(())
+    }
+
     fn create_data_channel(&mut self, init: &DataChannelInit) -> WebRtcDataChannelResult;
     fn close_data_channel(&mut self, channel: &DataChannelId) -> WebRtcResult;
     fn send_data_channel_message(

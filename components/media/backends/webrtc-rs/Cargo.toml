@@ -17,7 +17,11 @@ path = "lib.rs"
 async-trait = "0.1"
 bytes = { workspace = true }
 log = { workspace = true }
+opus-pure = { workspace = true }
+rtp = { workspace = true }
 rtc = "=0.21.3"
+vp8-decoder = { workspace = true }
+vp8-encoder = { workspace = true }
 servo-media-streams = { workspace = true }
 servo-media-webrtc = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread"] }

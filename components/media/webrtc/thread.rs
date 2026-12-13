@@ -146,6 +146,17 @@ impl WebRtcController {
     pub fn close_data_channel(&self, id: &DataChannelId) {
         let _ = self.sender.send(RtcThreadEvent::CloseDataChannel(*id));
     }
+    pub fn set_data_channel_buffered_amount_low_threshold(
+        &self,
+        id: &DataChannelId,
+        threshold: u32,
+    ) {
+        let _ = self
+            .sender
+            .send(RtcThreadEvent::SetDataChannelBufferedAmountLowThreshold(
+                *id, threshold,
+            ));
+    }
 
     /// This should not be invoked by clients
     pub fn internal_event(&self, event: InternalEvent) {
@@ -183,6 +194,7 @@ pub enum RtcThreadEvent {
     DataChannelOutstanding(DataChannelId, Sender<u32>),
     CreateDataChannel(DataChannelInit, Sender<Option<DataChannelId>>),
     CloseDataChannel(DataChannelId),
+    SetDataChannelBufferedAmountLowThreshold(DataChannelId, u32),
     SendDataChannelMessage(DataChannelId, DataChannelMessage),
     InternalEvent(InternalEvent),
     Quit,
@@ -275,6 +287,9 @@ pub fn handle_rtc_event(
                 let _ = sender.send(None);
             }),
         RtcThreadEvent::CloseDataChannel(id) => controller.close_data_channel(&id),
+        RtcThreadEvent::SetDataChannelBufferedAmountLowThreshold(id, threshold) => {
+            controller.set_data_channel_buffered_amount_low_threshold(&id, threshold)
+        },
         RtcThreadEvent::SendDataChannelMessage(id, message) => {
             controller.send_data_channel_message(&id, &message)
         },

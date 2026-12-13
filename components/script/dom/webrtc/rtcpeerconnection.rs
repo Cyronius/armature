@@ -227,9 +227,9 @@ fn validate_ice_server_uri(uri: &str) -> Fallible<bool> {
     };
 
     if let Some(port) = port {
-        if port.is_empty()
-            || !port.bytes().all(|byte| byte.is_ascii_digit())
-            || !matches!(port.parse::<u16>(), Ok(port) if port > 0)
+        if port.is_empty() ||
+            !port.bytes().all(|byte| byte.is_ascii_digit()) ||
+            !matches!(port.parse::<u16>(), Ok(port) if port > 0)
         {
             return Err(syntax_error());
         }
@@ -466,8 +466,8 @@ fn derive_connection_state(
     signaling_state: RTCSignalingState,
     ice_connection_state: RTCIceConnectionState,
 ) -> RTCPeerConnectionState {
-    if signaling_state == RTCSignalingState::Closed
-        || ice_connection_state == RTCIceConnectionState::Closed
+    if signaling_state == RTCSignalingState::Closed ||
+        ice_connection_state == RTCIceConnectionState::Closed
     {
         return RTCPeerConnectionState::Closed;
     }
@@ -940,9 +940,9 @@ impl RTCPeerConnection {
             if side == DescriptionType::Local && kind == SdpType::Offer {
                 continue;
             }
-            let receives = state.remote_sending
-                && (side == DescriptionType::Remote
-                    || matches!(
+            let receives = state.remote_sending &&
+                (side == DescriptionType::Remote ||
+                    matches!(
                         state.current_direction,
                         Some(TransceiverDirection::RecvOnly | TransceiverDirection::SendRecv)
                     ));
@@ -1219,8 +1219,8 @@ impl RTCPeerConnection {
         side: DescriptionType,
         description: SessionDescription,
     ) {
-        if side == DescriptionType::Remote
-            || matches!(description.type_, SdpType::Answer | SdpType::Rollback)
+        if side == DescriptionType::Remote ||
+            matches!(description.type_, SdpType::Answer | SdpType::Rollback)
         {
             self.invalidate_generated_descriptions();
         }
@@ -1264,15 +1264,15 @@ impl RTCPeerConnection {
             other_current.set(other_pending.get().as_deref());
             pending.set(None);
             other_pending.set(None);
-            // A completed negotiation resolves a staged restart.
-            if side == DescriptionType::Remote {
-                self.restart_staged.set(false);
-            }
+            // A completed negotiation resolves a staged restart,
+            // whichever side applied the answer (perfect negotiation
+            // applies answers locally).
+            self.restart_staged.set(false);
         } else {
             pending.set(Some(&desc));
-            if side == DescriptionType::Local
-                && kind == SdpType::Offer
-                && self.pending_restart.get()
+            if side == DescriptionType::Local &&
+                kind == SdpType::Offer &&
+                self.pending_restart.get()
             {
                 self.restart_staged.set(true);
                 self.pending_restart.set(false);
@@ -1481,10 +1481,10 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
         // `setRemoteDescription()` task runs, even though the call was
         // already made. Queue those and apply them once the remote
         // description lands (in the SRD task) instead of rejecting.
-        if self.remote_description_pending.get()
-            && !self.closed.get()
-            && self.pending_remote_description.get().is_none()
-            && self.current_remote_description.get().is_none()
+        if self.remote_description_pending.get() &&
+            !self.closed.get() &&
+            self.pending_remote_description.get().is_none() &&
+            self.current_remote_description.get().is_none()
         {
             self.pending_ice_candidates
                 .borrow_mut()
@@ -1748,9 +1748,9 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
         let type_ = desc
             .type_
             .unwrap_or_else(|| match self.signaling_state.get() {
-                RTCSignalingState::Stable
-                | RTCSignalingState::Have_local_offer
-                | RTCSignalingState::Have_remote_pranswer => RTCSdpType::Offer,
+                RTCSignalingState::Stable |
+                RTCSignalingState::Have_local_offer |
+                RTCSignalingState::Have_remote_pranswer => RTCSdpType::Offer,
                 _ => RTCSdpType::Answer,
             });
         let mut desc: SessionDescription = (&RTCSessionDescriptionInit {
@@ -1766,8 +1766,9 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
             };
             // A reused offer predates any pending ICE restart, so it
             // must not be applied as-is; create a fresh one instead.
-            if let Some(sdp) = previously_generated
-                && !(desc.type_ == SdpType::Offer && self.pending_restart.get())
+            if let Some(sdp) = previously_generated &&
+                !(desc.type_ == SdpType::Offer &&
+                    (self.pending_restart.get() || self.restart_staged.get()))
             {
                 desc.sdp = sdp;
             }
@@ -1957,8 +1958,8 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
                 "bundlePolicy cannot be changed after the RTCPeerConnection is created",
             ))));
         }
-        if configuration.iceCandidatePoolSize != previous.ice_candidate_pool_size
-            && self.gathering_state.get() != RTCIceGatheringState::New
+        if configuration.iceCandidatePoolSize != previous.ice_candidate_pool_size &&
+            self.gathering_state.get() != RTCIceGatheringState::New
         {
             return Err(Error::InvalidModification(Some(String::from(
                 "iceCandidatePoolSize cannot change after ICE gathering has started",
@@ -2155,20 +2156,19 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
         for encoding in &init.sendEncodings {
             if let Some(rid) = &encoding.parent.rid {
                 let rid = rid.str();
-                if rid.is_empty()
-                    || rid.len() > 16
-                    || !rid
-                        .bytes()
-                        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
-                    || !rids.insert(rid.to_string())
+                if rid.is_empty() ||
+                    rid.len() > 16 ||
+                    !rid.bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')) ||
+                    !rids.insert(rid.to_string())
                 {
                     return Err(Error::Type(
                         c"Invalid or duplicate RTP stream identifier".to_owned(),
                     ));
                 }
             }
-            if kind == MediaStreamType::Video
-                && encoding
+            if kind == MediaStreamType::Video &&
+                encoding
                     .scaleResolutionDownBy
                     .is_some_and(|scale| *scale < 1.0)
             {
