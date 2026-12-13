@@ -155,15 +155,16 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
   `bufferedamountlow` events), and ICE candidates (`addIceCandidate()` resolving `sdpMid`, updating the stored remote
   SDP, validating the username fragment, and queueing candidates that arrive while a `setRemoteDescription()` is in
   flight). Servo-to-Chromium data-channel interop (including empty messages) has been smoke-tested.
-- **Selectable media backends**: the default servoshell build uses the pure-Rust backend (`media-rust`: Symphonia
-  audio decode, cpal output, mp4parse demux and rav1d AV1 software decode, with the pure-Rust WebRTC transport).
-  The GStreamer backend remains available behind `media-gstreamer`, and an FFmpeg backend (`media-ffmpeg`, via
-  `ffmpeg-the-third`) covers formats the pure-Rust stack does not cover yet (WebM/WebCodecs). The alternative
-  backends are
-  whole-buffer players today: they decode on end-of-stream and play audio (and software-decoded video frames) without
-  streaming, seeking is limited to decoded media, capture is not implemented, and hardware decode is not yet wired up
-  (Vulkan Video is the planned cross-platform path). Basic MediaSource Extensions playback (appended buffers decoded
-  whole) works on the new backends.
+- **Selectable media backends**: the default servoshell build uses the FFmpeg backend (`media-ffmpeg`, via
+  `ffmpeg-the-third`), which covers WebM/WebCodecs today. The pure-Rust backend (`media-rust`: Symphonia audio
+  decode including Opus, cpal output, mp4parse demux and rav1d AV1 software decode) and the GStreamer backend
+  (`media-gstreamer`) remain available behind their features; the pure-Rust WebRTC transport is used with the
+  new backends. The new backends decode incrementally on a decode thread (playback starts before
+  end-of-stream), support live `getUserMedia` capture (cpal audio input, `shiguredo-video-device` camera
+  capture feeding `<video>`, canvas capture and WebRTC senders; decoded Opus/VP8 received over WebRTC is
+  played through the same track plumbing), and MSE playback decodes appended buffers incrementally.
+  Hardware decode is not yet wired up (Vulkan Video is the planned cross-platform path, to be validated on
+  a machine whose GPU exposes `VK_KHR_video_decode_queue`).
 - **`ProcessingInstruction` attributes** (`getAttribute()`, `setAttribute()` and friends), behind the
   `dom_processing_instruction_attributes_enabled` preference: all 140 focused subtests pass. An
   `xml-stylesheet` processing instruction now updates its style sheet when inserting or removing the document
@@ -1088,13 +1089,14 @@ numbers above were measured.
   `RTCRtpSender` and the receiver's parameters are missing. Codec capabilities are a static list and
   `setCodecPreferences()` is not forwarded to the backend; changing ICE servers does not reconfigure an existing backend;
   DOM transceivers created by kind only get a backend track when their direction allows sending. With the pure-Rust
-  `webrtc` backend, a few `restartIce()` ufrag expectations in the perfect-negotiation and partial-restart variants still
-  fail (core restart timing), repeatedly creating and closing data channels on one connection can lose messages
-  after a few iterations (SCTP stream-reset reuse race in `rtc-sctp`), the remote end of a channel whose peer
-  connection was closed does not receive an `error` event (the core does not distinguish abort from graceful reset),
-  and closing a negotiated channel can hang. Real media cannot be exchanged yet (there is no
-  capture source). The `webrtc` WPT directory is not enabled because it needs a much more complete peer connection
-  implementation.
+  `webrtc` backend, local capture and canvas tracks are encoded (Opus/VP8) and sent, and remote Opus/VP8 is
+  decoded into `<video>`/WebAudio tracks; H.264 and other codecs are not decoded. Remaining core limitations:
+  a partial ICE restart cannot be adopted per-section in answers (the core tracks one credential pair, so
+  the `restartIce()` partial-restart ufrag expectations fail), the remote end of a channel whose peer
+  connection was closed does not receive an `error` event (the core emits the same close event for abort
+  and graceful reset), closing a negotiated channel does not reach the remote end, and the rebundled-mid
+  unordered-send and step-by-step ICE-restart data-flow scenarios time out. The `webrtc` WPT directory is
+  not enabled because it needs a much more complete peer connection implementation.
 - Conformance outside the directories above has not been measured or improved, and other missing features have not
   been implemented.
 - Nothing here has been reviewed by the upstream Servo maintainers.

@@ -908,3 +908,32 @@ interpolation tests throughout `css/` use, and whose `CSSAnimation` and `CSSTran
 | `css-multicol` | 171 | 88.7% | 95.8% | +7.0 | +554 |
 | `css-lists` | 225 | 55.2% | 59.5% | +4.3 | +511 |
 | `css-scroll-snap` | 28 | 25.0% | 92.9% | +67.9 | +350 |
+
+## 13-december-2026-capture-streaming-and-webrtc-close
+
+Targeted reruns on the new backends (default `media-ffmpeg` servoshell build, pure-Rust WebRTC transport),
+run with `--pref dom_webrtc_enabled --pref dom_webrtc_transceiver_enabled`:
+
+- `mediacapture-streams` smoke set (`MediaDevices-enumerateDevices`, `MediaDevices-getUserMedia`,
+  `MediaDevices-getSupportedConstraints`, `MediaStreamTrack-getSettings`): per-file scores 17/17, 3/4, 2/8
+  and 8/18 subtests (61.11% mean per-file fraction). This machine has a working audio input but no camera
+  (`/dev/video*` absent), so every video-device subtest fails with a spec-correct `NotFoundError`; all
+  audio-path subtests pass except none outstanding. On a machine with a camera the video subtests exercise
+  the same code paths (device selection by exact `deviceId`, `getSettings()` width/height/frameRate/
+  deviceId/groupId/facingMode/resizeMode, frame delivery to `<video>`).
+- `webrtc/RTCDataChannel-close.html`,
+  `webrtc/RTCDataChannel-bufferedAmount.html`,
+  `webrtc/RTCPeerConnection-restartIce.https.html`,
+  `webrtc/RTCPeerConnection-restartIce-onnegotiationneeded.https.html`,
+  `webrtc/RTCDataChannel-iceRestart.html`,
+  `webrtc/RTCDataChannel-send.html`: data-channel create/close cycling, PC-close sender-side
+  error+close sequencing, `bufferedAmountLowThreshold` forwarding and most restartIce subtests pass.
+  Remaining failures: partial-restart ufrag adoption in answers (the `rtc` core tracks a single
+  credential pair, so a per-section partial restart cannot be adopted section-by-section), receiver-side
+  `error` on peer-PC abort (the core emits the same close event for abort and graceful reset), negotiated
+  channel close not reaching the remote end (the core does not deliver a reset for negotiated streams),
+  the rebundled-mid unordered-send scenario in `RTCDataChannel-send.html`, and ICE-restart step-by-step
+  data flow in `RTCDataChannel-iceRestart.html`. These directories are not in `tests/wpt/include.ini`,
+  so no expectation files were recorded for them.
+- Unit tests: `servo-media-rust` 12 passed (including chunked-push streaming-before-EOS, live
+  video-stream BGRA delivery and Opus-ogg decode), `servo-media-ffmpeg` 1 passed.
