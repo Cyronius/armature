@@ -181,6 +181,15 @@ impl Backend for RustBackendWithDecode {
         crate::capture::create_videoinput_stream(set)
     }
 
+    fn create_video_frame_source(
+        &self,
+    ) -> Option<(
+        MediaStreamId,
+        Box<dyn servo_media_streams::VideoFrameSource>,
+    )> {
+        Some(crate::capture::create_video_frame_source())
+    }
+
     fn create_audio_context(
         &self,
         _id: &ClientContextId,
@@ -308,6 +317,15 @@ impl Backend for RustBackend {
 
     fn create_videoinput_stream(&self, set: MediaTrackConstraintSet) -> Option<MediaStreamId> {
         crate::capture::create_videoinput_stream(set)
+    }
+
+    fn create_video_frame_source(
+        &self,
+    ) -> Option<(
+        MediaStreamId,
+        Box<dyn servo_media_streams::VideoFrameSource>,
+    )> {
+        Some(crate::capture::create_video_frame_source())
     }
 
     fn create_audio_context(

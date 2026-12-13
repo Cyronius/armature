@@ -28,6 +28,8 @@ pub struct DecodedMedia {
     pub width: u32,
     pub height: u32,
     pub format: String,
+    /// True once the decoder has consumed the input to end-of-stream.
+    pub eos: bool,
 }
 
 pub type DecodeFn = Arc<dyn Fn(&[u8]) -> Result<DecodedMedia, String> + Send + Sync>;
@@ -85,7 +87,14 @@ pub fn decode_audio_track(data: &[u8]) -> Result<(Vec<f32>, u32, u8), String> {
         .ok_or("no audio codec parameters")?
         .clone();
     let track_id = track.id;
-    let mut decoder = symphonia::default::get_codecs()
+    // Default codecs plus Opus (the symphonia facade has no opus
+    // feature; `symphonia-opus` registers a decoder at fallback tier).
+    let mut codecs = symphonia::core::codecs::registry::CodecRegistry::new();
+    symphonia::default::register_enabled_codecs(&mut codecs);
+    codecs.register_audio_decoder_at_tier::<symphonia_opus::OpusDecoder>(
+        symphonia::core::common::Tier::Fallback,
+    );
+    let mut decoder = codecs
         .make_audio_decoder(&codec_params, &AudioDecoderOptions::default())
         .map_err(|e| format!("decoder creation failed: {e}"))?;
 
@@ -166,7 +175,216 @@ pub fn decode_rust(data: &[u8]) -> Result<DecodedMedia, String> {
         width,
         height,
         format,
+        eos: true,
     })
+}
+
+/// Growable byte buffer fed by `push_data`/MSE appends and drained by a
+/// streaming decoder on the player's decode thread.
+pub struct AppendingBuffer {
+    inner: std::sync::Mutex<AppendingInner>,
+}
+
+struct AppendingInner {
+    data: Vec<u8>,
+    eos: bool,
+}
+
+impl Default for AppendingBuffer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl AppendingBuffer {
+    pub fn new() -> Self {
+        Self {
+            inner: std::sync::Mutex::new(AppendingInner {
+                data: Vec::new(),
+                eos: false,
+            }),
+        }
+    }
+
+    pub fn push(&self, bytes: &[u8]) {
+        self.inner.lock().unwrap().data.extend_from_slice(bytes);
+    }
+
+    pub fn set_eos(&self) {
+        self.inner.lock().unwrap().eos = true;
+    }
+
+    pub fn clear(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        inner.data.clear();
+        inner.eos = false;
+    }
+
+    pub fn len(&self) -> usize {
+        self.inner.lock().unwrap().data.len()
+    }
+
+    pub fn is_eos(&self) -> bool {
+        self.inner.lock().unwrap().eos
+    }
+
+    pub fn snapshot(&self) -> (Vec<u8>, bool) {
+        let inner = self.inner.lock().unwrap();
+        (inner.data.clone(), inner.eos)
+    }
+}
+
+/// One increment of decoded media from a `StreamingDecoder`.
+pub enum DecodedChunk {
+    Info {
+        duration: f64,
+        width: u32,
+        height: u32,
+        format: String,
+    },
+    /// Interleaved f32 samples at native rate.
+    Audio {
+        samples: Vec<f32>,
+        rate: u32,
+        channels: u8,
+    },
+    Video {
+        pts: f64,
+        frame: DecodedFrame,
+    },
+}
+
+#[derive(PartialEq)]
+pub enum PollStatus {
+    /// More may follow (waiting for data or working).
+    Working,
+    /// EOS reached and everything emitted.
+    Done,
+}
+
+/// Incremental decoder fed from an `AppendingBuffer`. Implementations
+/// emit chunks as enough input has arrived, before end-of-stream.
+pub trait StreamingDecoder: Send {
+    fn poll(
+        &mut self,
+        buffer: &AppendingBuffer,
+        out: &mut Vec<DecodedChunk>,
+    ) -> Result<PollStatus, String>;
+}
+
+pub type StreamingFactory = Arc<dyn Fn() -> Box<dyn StreamingDecoder> + Send + Sync>;
+
+/// Streaming adapter over a whole-buffer `DecodeFn`: each poll decodes
+/// the current snapshot and emits only the audio samples / video frames
+/// not emitted by previous polls. This makes playback start before EOS
+/// and bounds decoded output to what the player consumes, at the cost
+/// of re-decoding the prefix on each poll (polls are gated on new data
+/// in the player). A demuxer-level incremental decoder can replace this
+/// per backend without changing the player.
+pub struct PrefixDecoder {
+    decode: DecodeFn,
+    last_len: usize,
+    audio_emitted: usize,
+    frames_emitted: usize,
+    info_sent: bool,
+    done: bool,
+    errored: bool,
+}
+
+impl PrefixDecoder {
+    pub fn new(decode: DecodeFn) -> Self {
+        Self {
+            decode,
+            last_len: 0,
+            audio_emitted: 0,
+            frames_emitted: 0,
+            info_sent: false,
+            done: false,
+            errored: false,
+        }
+    }
+}
+
+impl StreamingDecoder for PrefixDecoder {
+    fn poll(
+        &mut self,
+        buffer: &AppendingBuffer,
+        out: &mut Vec<DecodedChunk>,
+    ) -> Result<PollStatus, String> {
+        if self.done {
+            return Ok(PollStatus::Done);
+        }
+        let (data, eos) = buffer.snapshot();
+        if data.len() == self.last_len && !eos {
+            return Ok(PollStatus::Working);
+        }
+        if data.is_empty() {
+            if eos {
+                self.done = true;
+                return Ok(PollStatus::Done);
+            }
+            return Ok(PollStatus::Working);
+        }
+        self.last_len = data.len();
+        match (self.decode)(&data) {
+            Ok(media) => {
+                if !self.info_sent && (media.width > 0 || media.audio.is_some() || eos) {
+                    out.push(DecodedChunk::Info {
+                        duration: media.duration,
+                        width: media.width,
+                        height: media.height,
+                        format: media.format.clone(),
+                    });
+                    self.info_sent = true;
+                }
+                if let Some((samples, rate, channels)) = &media.audio {
+                    if samples.len() > self.audio_emitted && rate > &0 && *channels > 0 {
+                        // Decoders are deterministic over a growing
+                        // prefix for complete packets; emit the tail.
+                        if self.audio_emitted == 0 || samples.len() >= self.audio_emitted {
+                            out.push(DecodedChunk::Audio {
+                                samples: samples[self.audio_emitted..].to_vec(),
+                                rate: *rate,
+                                channels: *channels,
+                            });
+                            self.audio_emitted = samples.len();
+                        }
+                    }
+                }
+                if media.frames.len() > self.frames_emitted {
+                    for (pts, frame) in media.frames[self.frames_emitted..].iter() {
+                        out.push(DecodedChunk::Video {
+                            pts: *pts,
+                            frame: frame.clone(),
+                        });
+                    }
+                    self.frames_emitted = media.frames.len();
+                }
+                if eos {
+                    self.done = true;
+                    return Ok(PollStatus::Done);
+                }
+                Ok(PollStatus::Working)
+            },
+            Err(e) => {
+                if eos && !self.errored && self.audio_emitted == 0 && self.frames_emitted == 0 {
+                    self.errored = true;
+                    Err(e)
+                } else if eos {
+                    self.done = true;
+                    Ok(PollStatus::Done)
+                } else {
+                    // Incomplete prefix (e.g. moov not arrived yet); retry
+                    // when more data lands.
+                    Ok(PollStatus::Working)
+                }
+            },
+        }
+    }
+}
+
+pub fn prefix_factory(decode: DecodeFn) -> StreamingFactory {
+    Arc::new(move || Box::new(PrefixDecoder::new(decode.clone())) as Box<dyn StreamingDecoder>)
 }
 
 #[cfg(test)]
@@ -182,6 +400,17 @@ mod tests {
         assert!(samples.len() > 20000, "samples={}", samples.len());
         let max = samples.iter().fold(0f32, |a, s| a.max(s.abs()));
         assert!(max > 0.2 && max < 0.5, "max={max}");
+    }
+
+    #[test]
+    fn decodes_opus_ogg() {
+        let data = include_bytes!("../tests/fixtures/sine.opus.ogg");
+        let (samples, rate, channels) = decode_audio_track(data).unwrap();
+        assert_eq!(rate, 48000);
+        assert!(channels >= 1);
+        assert!(samples.len() > 20000, "samples={}", samples.len());
+        let max = samples.iter().fold(0f32, |a, s| a.max(s.abs()));
+        assert!(max > 0.1, "max={max}");
     }
 
     #[test]

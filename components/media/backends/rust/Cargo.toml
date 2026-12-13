@@ -28,6 +28,7 @@ servo-media-webrtc = { workspace = true }
 servo-media-webrtc-rs = { workspace = true }
 shiguredo_video_device = { workspace = true }
 symphonia = { workspace = true }
+symphonia-opus = { workspace = true }
 
 [lints]
 workspace = true

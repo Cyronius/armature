@@ -14,6 +14,7 @@ pub struct MediaDeviceInfo {
     pub device_id: String,
     pub kind: MediaDeviceKind,
     pub label: String,
+    pub group_id: String,
 }
 
 pub trait MediaDeviceMonitor {

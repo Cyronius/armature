@@ -17,6 +17,7 @@ use rav1d::src::lib::{
 };
 
 /// One decoded frame in RGBA8 (tightly packed, row-major).
+#[derive(Clone)]
 pub struct DecodedFrame {
     pub width: u32,
     pub height: u32,

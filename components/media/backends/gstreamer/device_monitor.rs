@@ -43,6 +43,7 @@ impl GStreamerDeviceMonitor {
                         _ => return None,
                     },
                     label: display_name,
+                    group_id: String::new(),
                 })
             })
             .collect();

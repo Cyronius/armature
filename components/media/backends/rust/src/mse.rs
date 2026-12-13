@@ -2,12 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-//! Minimal MediaSource Extensions support for the whole-buffer player:
-//! source buffers accumulate appended bytes, and the player (re-)decodes
-//! the accumulated media whenever new data arrives. This is not a
-//! streaming pipeline — there is no segment-level timestamp mapping, no
-//! removal of subranges (only whole-buffer clear), and `buffered()` is
-//! reported from the last successful decode.
+//! Minimal MediaSource Extensions support for the streaming player:
+//! source buffers accumulate appended bytes in an `AppendingBuffer`, and
+//! the player's decode thread incrementally decodes them as appends
+//! arrive. There is no segment-level timestamp mapping beyond
+//! `timestampOffset` applied at chunk level, no removal of subranges
+//! (only whole-buffer clear), and `buffered()` is reported from the
+//! last decoded duration per buffer.
 
 use std::any::Any;
 use std::ops::Range;
@@ -21,7 +22,7 @@ use servo_media_player::mse::{
 };
 
 pub(crate) struct SourceBufferState {
-    pub data: Vec<u8>,
+    pub buffer: Arc<crate::decode::AppendingBuffer>,
     pub mime: String,
     pub duration: f64,
     pub mode: AppendMode,
@@ -87,7 +88,7 @@ impl SourceBuffer for RustSourceBuffer {
         if self.source.detached.load(Ordering::SeqCst) {
             return Err(MediaSourceError::InvalidState);
         }
-        self.state.lock().unwrap().data.extend_from_slice(&data);
+        self.state.lock().unwrap().buffer.push(&data);
         self.fire_async(vec![
             SourceBufferEvent::UpdateStart,
             SourceBufferEvent::Update,
@@ -104,14 +105,14 @@ impl SourceBuffer for RustSourceBuffer {
         // the full buffered range clears the accumulated data.
         let mut st = self.state.lock().unwrap();
         if range.start <= 0.0 && range.end >= st.duration {
-            st.data.clear();
+            st.buffer.clear();
             st.duration = 0.0;
         }
         Ok(())
     }
 
     fn abort(&self) -> Result<(), MediaSourceError> {
-        self.state.lock().unwrap().data.clear();
+        self.state.lock().unwrap().buffer.clear();
         Ok(())
     }
 
@@ -187,10 +188,23 @@ impl RustMediaSource {
             .iter()
             .map(|b| {
                 let st = b.lock().unwrap();
-                (st.mime.clone(), st.data.clone())
+                (st.mime.clone(), st.buffer.snapshot().0)
             })
             .filter(|(_, data)| !data.is_empty())
             .collect()
+    }
+
+    /// The state of the source buffer at `index`, if any.
+    pub fn buffer_state(&self, index: usize) -> Option<Arc<Mutex<SourceBufferState>>> {
+        self.inner.buffers.lock().unwrap().get(index).cloned()
+    }
+
+    pub fn buffer_count(&self) -> usize {
+        self.inner.buffers.lock().unwrap().len()
+    }
+
+    pub fn is_ended(&self) -> bool {
+        self.inner.ended.lock().unwrap().is_some()
     }
 
     pub fn buffer_states(&self) -> Vec<Arc<Mutex<SourceBufferState>>> {
@@ -207,7 +221,7 @@ impl MediaSource for RustMediaSource {
             return Err(MediaSourceError::Type);
         }
         let state = Arc::new(Mutex::new(SourceBufferState {
-            data: Vec::new(),
+            buffer: Arc::new(crate::decode::AppendingBuffer::new()),
             mime: mime.to_string(),
             duration: 0.0,
             mode: AppendMode::Segments,
@@ -251,6 +265,12 @@ impl MediaSource for RustMediaSource {
 
     fn end_of_stream(&self, error: EndOfStreamError) -> Result<(), MediaSourceError> {
         *self.inner.ended.lock().unwrap() = Some(error);
+        for b in self.inner.buffers.lock().unwrap().iter() {
+            b.lock().unwrap().buffer.set_eos();
+        }
+        if let Some(hook) = self.inner.on_append.lock().unwrap().as_ref() {
+            hook();
+        }
         Ok(())
     }
 

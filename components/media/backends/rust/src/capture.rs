@@ -6,8 +6,10 @@
 //! via `shiguredo_video_device` (V4L2 on Linux, AVFoundation on macOS,
 //! Media Foundation on Windows). Captured audio samples accumulate in a
 //! shared buffer drained by `AudioStreamReader`s (WebAudio media-stream
-//! sources). Video frames are converted to RGBA and kept as the latest
-//! frame; delivering them to DOM tracks is not wired up yet.
+//! sources) and by the player's live-audio pull. Video frames are
+//! converted to RGBA and kept as the latest frame, delivered to DOM
+//! tracks and canvas capture through `MediaStream::latest_video_frame`
+//! and the `VideoFrameSource` returned by `create_video_frame_source`.
 
 use std::any::Any;
 use std::collections::VecDeque;
@@ -17,12 +19,12 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use servo_media_audio::AudioStreamReader;
 use servo_media_audio::block::Block;
 use servo_media_audio::sink::AudioSinkError;
-use servo_media_streams::capture::{Constrain, MediaTrackConstraintSet};
+use servo_media_streams::capture::{CaptureSettings, Constrain, MediaTrackConstraintSet};
 use servo_media_streams::device_monitor::{MediaDeviceInfo, MediaDeviceKind, MediaDeviceMonitor};
 use servo_media_streams::registry::{
     MediaStreamId, get_stream, register_stream, unregister_stream,
 };
-use servo_media_streams::{MediaStream, MediaStreamType};
+use servo_media_streams::{LiveVideoFrame, MediaStream, MediaStreamType, VideoFrameSource};
 use shiguredo_video_device::{
     PixelFormat, VideoCapture, VideoCaptureConfig, VideoDeviceList, VideoFrame,
 };
@@ -51,6 +53,7 @@ pub struct CaptureStream {
     ty: MediaStreamType,
     pub(crate) state: Arc<Mutex<CaptureState>>,
     pub(crate) video: Arc<Mutex<VideoCaptureState>>,
+    pub(crate) settings: CaptureSettings,
 }
 
 impl MediaStream for CaptureStream {
@@ -66,6 +69,77 @@ impl MediaStream for CaptureStream {
     fn ty(&self) -> MediaStreamType {
         self.ty
     }
+    fn latest_video_frame(&self) -> Option<LiveVideoFrame> {
+        let st = self.video.lock().unwrap();
+        let (width, height, rgba) = st.latest_rgba.as_ref()?;
+        Some(LiveVideoFrame {
+            width: *width,
+            height: *height,
+            rgba: Arc::from(rgba.as_slice()),
+            sequence: st.frame_count,
+        })
+    }
+    fn pull_live_audio(&self, frames: usize, sample_rate: f32) -> Option<Vec<f32>> {
+        let channels = self.state.lock().unwrap().channels.max(1) as usize;
+        let reader =
+            CaptureStreamReader::from_state(self.state.clone(), sample_rate, frames.max(1));
+        use servo_media_audio::AudioStreamReader as _;
+        let block = reader.pull();
+        let mut out = Vec::with_capacity(block.frames() * channels);
+        for f in 0..block.frames() {
+            for ch in 0..channels {
+                out.push(block.data_chan(ch as u8)[f]);
+            }
+        }
+        Some(out)
+    }
+    fn capture_settings(&self) -> CaptureSettings {
+        let mut settings = self.settings.clone();
+        if self.ty == MediaStreamType::Audio {
+            let st = self.state.lock().unwrap();
+            settings.sample_rate = st.rate;
+            settings.channel_count = st.channels.max(1) as u32;
+        }
+        settings
+    }
+}
+
+/// `VideoFrameSource` for canvas capture: frames pushed by script become
+/// the latest frame of a registered video stream.
+pub struct RustVideoFrameSource {
+    video: Arc<Mutex<VideoCaptureState>>,
+}
+
+impl VideoFrameSource for RustVideoFrameSource {
+    fn push_frame(&self, width: u32, height: u32, rgba: Arc<[u8]>) -> bool {
+        if (width * height * 4) as usize != rgba.len() {
+            return false;
+        }
+        if let Ok(mut st) = self.video.try_lock() {
+            st.latest_rgba = Some((width, height, rgba.to_vec()));
+            st.frame_count += 1;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/// Create a video stream fed by `push_frame` (canvas `captureStream`).
+pub fn create_video_frame_source() -> (MediaStreamId, Box<dyn VideoFrameSource>) {
+    let video = Arc::new(Mutex::new(VideoCaptureState::default()));
+    let source = RustVideoFrameSource {
+        video: video.clone(),
+    };
+    let stream = CaptureStream {
+        id: MediaStreamId::new(),
+        ty: MediaStreamType::Video,
+        state: Arc::new(Mutex::new(CaptureState::default())),
+        video,
+        settings: CaptureSettings::default(),
+    };
+    let id = register_stream(Arc::new(Mutex::new(stream)));
+    (id, Box::new(source))
 }
 
 impl Drop for CaptureStream {
@@ -139,14 +213,34 @@ where
 
 /// Create an audio capture stream, or `None` when no input device is
 /// available (matching the script side's NotSupported behavior).
-pub fn create_audioinput_stream(_constraints: MediaTrackConstraintSet) -> Option<MediaStreamId> {
+pub fn create_audioinput_stream(constraints: MediaTrackConstraintSet) -> Option<MediaStreamId> {
+    // Only the default input device is supported; an exact deviceId for
+    // anything else cannot be satisfied.
+    if let Some(Constrain::Value(id)) = &constraints.device_id &&
+        !id.is_empty() &&
+        id != "default-audio-input"
+    {
+        return None;
+    }
     let state = Arc::new(Mutex::new(CaptureState::default()));
     start_audio_capture(state.clone()).ok()?;
+    let (sample_rate, channel_count) = {
+        let st = state.lock().unwrap();
+        (st.rate, st.channels.max(1) as u32)
+    };
+    let settings = CaptureSettings {
+        device_id: "default-audio-input".to_string(),
+        group_id: "default-audio-input".to_string(),
+        sample_rate,
+        channel_count,
+        ..Default::default()
+    };
     let stream = CaptureStream {
         id: MediaStreamId::new(),
         ty: MediaStreamType::Audio,
         state,
         video: Arc::new(Mutex::new(VideoCaptureState::default())),
+        settings,
     };
     Some(register_stream(Arc::new(Mutex::new(stream))))
 }
@@ -168,7 +262,17 @@ fn constraint_f64(value: &Option<Constrain<f64>>, default: f64) -> f64 {
 /// Create a video capture stream, or `None` when no camera is present.
 pub fn create_videoinput_stream(constraints: MediaTrackConstraintSet) -> Option<MediaStreamId> {
     let devices = VideoDeviceList::enumerate().ok()?;
-    let device = devices.as_slice().first()?;
+    let wanted: Option<String> = match &constraints.device_id {
+        Some(Constrain::Value(id)) if !id.is_empty() => Some(id.clone()),
+        _ => None,
+    };
+    let device = match &wanted {
+        Some(id) => devices
+            .as_slice()
+            .iter()
+            .find(|d| d.unique_id().unwrap_or_default() == *id)?,
+        None => devices.as_slice().first()?,
+    };
     let device_id = device.unique_id().unwrap_or_default();
     let width = constraint_u32(&constraints.width, 640) as i32;
     let height = constraint_u32(&constraints.height, 480) as i32;
@@ -178,7 +282,7 @@ pub fn create_videoinput_stream(constraints: MediaTrackConstraintSet) -> Option<
     let video_cb = video.clone();
     let mut capture = VideoCapture::new(
         VideoCaptureConfig {
-            device_id: Some(device_id),
+            device_id: Some(device_id.clone()),
             width,
             height,
             fps,
@@ -195,11 +299,20 @@ pub fn create_videoinput_stream(constraints: MediaTrackConstraintSet) -> Option<
     capture.start().ok()?;
     video.lock().unwrap().capture = Some(capture);
 
+    let settings = CaptureSettings {
+        device_id: device_id.clone(),
+        group_id: device_id,
+        width: width.max(0) as u32,
+        height: height.max(0) as u32,
+        frame_rate: fps.max(0) as f64,
+        ..Default::default()
+    };
     let stream = CaptureStream {
         id: MediaStreamId::new(),
         ty: MediaStreamType::Video,
         state: Arc::new(Mutex::new(CaptureState::default())),
         video,
+        settings,
     };
     Some(register_stream(Arc::new(Mutex::new(stream))))
 }
@@ -271,6 +384,7 @@ pub fn enumerate_capture_devices() -> Vec<MediaDeviceInfo> {
             device_id: "default-audio-input".to_string(),
             kind: MediaDeviceKind::AudioInput,
             label: "Default audio input".to_string(),
+            group_id: "default-audio-input".to_string(),
         });
     }
     if let Ok(list) = VideoDeviceList::enumerate() {
@@ -278,9 +392,10 @@ pub fn enumerate_capture_devices() -> Vec<MediaDeviceInfo> {
             let name = device.name().unwrap_or_else(|_| "Camera".to_string());
             let id = device.unique_id().unwrap_or_else(|_| name.clone());
             devices.push(MediaDeviceInfo {
-                device_id: id,
+                device_id: id.clone(),
                 kind: MediaDeviceKind::VideoInput,
                 label: name,
+                group_id: id,
             });
         }
     }

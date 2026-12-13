@@ -327,6 +327,7 @@ pub fn decode_ffmpeg(data: &[u8]) -> Result<DecodedMedia, String> {
         width,
         height,
         format,
+        eos: true,
     })
 }
 
@@ -426,6 +427,15 @@ impl Backend for FfmpegBackend {
 
     fn create_videoinput_stream(&self, set: MediaTrackConstraintSet) -> Option<MediaStreamId> {
         servo_media_rust::capture::create_videoinput_stream(set)
+    }
+
+    fn create_video_frame_source(
+        &self,
+    ) -> Option<(
+        MediaStreamId,
+        Box<dyn servo_media_streams::VideoFrameSource>,
+    )> {
+        Some(servo_media_rust::capture::create_video_frame_source())
     }
 
     fn create_audio_context(
