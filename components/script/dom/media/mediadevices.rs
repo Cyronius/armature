@@ -16,7 +16,8 @@ use crate::dom::bindings::codegen::Bindings::MediaDevicesBinding::{
 };
 use crate::dom::bindings::codegen::UnionTypes::{
     BooleanOrMediaTrackConstraints, ClampedUnsignedLongOrConstrainULongRange as ConstrainULong,
-    DoubleOrConstrainDoubleRange as ConstrainDouble,
+    DoubleOrConstrainDoubleRange as ConstrainDouble, StringOrStringSequence,
+    StringOrStringSequenceOrConstrainDOMStringParameters as ConstrainDOMString,
 };
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::reflector::DomGlobal;
@@ -58,16 +59,36 @@ impl MediaDevicesMethods<crate::DomTypeHolder> for MediaDevices {
         constraints: &MediaStreamConstraints,
     ) -> RootedPromise {
         let p = Promise::new_in_realm(cx);
+        // Validate exact resizeMode values before device selection: an
+        // unknown exact value is an OverconstrainedError.
+        if let BooleanOrMediaTrackConstraints::MediaTrackConstraints(video) = &constraints.video &&
+            let Some(Constrain::Value(mode)) =
+                video.parent.resizeMode.as_ref().and_then(convert_cstring) &&
+            mode != "none" &&
+            mode != "crop-and-scale"
+        {
+            p.reject_error(
+                cx,
+                crate::dom::bindings::error::Error::Overconstrained {
+                    message: Some(format!("resizeMode {mode} is not supported")),
+                    constraint: Some("resizeMode".to_owned()),
+                },
+            );
+            return p;
+        }
         let media = ServoMedia::get();
         let stream = MediaStream::new(cx, &self.global());
-        if let Some(constraints) = convert_constraints(&constraints.audio) &&
-            let Some(audio) = media.create_audioinput_stream(constraints)
+        let audio_constraints = convert_constraints(&constraints.audio);
+        let video_constraints = convert_constraints(&constraints.video);
+        let exact_device = |c: &Option<MediaTrackConstraintSet>| matches!(c, Some(set) if matches!(set.device_id, Some(Constrain::Value(_))));
+        if let Some(c) = &audio_constraints &&
+            let Some(audio) = media.create_audioinput_stream(clone_constraints(c))
         {
             let track = MediaStreamTrack::new(cx, &self.global(), audio, MediaStreamType::Audio);
             stream.add_track(&track);
         }
-        if let Some(constraints) = convert_constraints(&constraints.video) &&
-            let Some(video) = media.create_videoinput_stream(constraints)
+        if let Some(c) = &video_constraints &&
+            let Some(video) = media.create_videoinput_stream(clone_constraints(c))
         {
             let track = MediaStreamTrack::new(cx, &self.global(), video, MediaStreamType::Video);
             stream.add_track(&track);
@@ -76,10 +97,11 @@ impl MediaDevicesMethods<crate::DomTypeHolder> for MediaDevices {
         if !stream.get_tracks().is_empty() {
             CAPTURE_GRANTED.store(true, std::sync::atomic::Ordering::SeqCst);
         }
-        // If a kind was requested but no matching track could be created
-        // (no device), reject with NotFoundError per spec.
-        let want_audio = convert_constraints(&constraints.audio).is_some();
-        let want_video = convert_constraints(&constraints.video).is_some();
+        // If a kind was requested but no matching track could be created,
+        // reject: OverconstrainedError when an exact deviceId was given,
+        // NotFoundError when no device of that kind exists.
+        let want_audio = audio_constraints.is_some();
+        let want_video = video_constraints.is_some();
         let have_audio = stream
             .get_tracks()
             .iter()
@@ -89,12 +111,19 @@ impl MediaDevicesMethods<crate::DomTypeHolder> for MediaDevices {
             .iter()
             .any(|t| t.ty() == MediaStreamType::Video);
         if (want_audio && !have_audio) || (want_video && !have_video) {
-            p.reject_error(
-                cx,
+            let error = if (want_audio && !have_audio && exact_device(&audio_constraints)) ||
+                (want_video && !have_video && exact_device(&video_constraints))
+            {
+                crate::dom::bindings::error::Error::Overconstrained {
+                    message: Some("deviceId could not be satisfied".to_owned()),
+                    constraint: Some("deviceId".to_owned()),
+                }
+            } else {
                 crate::dom::bindings::error::Error::NotFound(Some(
                     "Requested device not found".to_owned(),
-                )),
-            );
+                ))
+            };
+            p.reject_error(cx, error);
             return p;
         }
         p.resolve_native(cx, &stream);
@@ -147,14 +176,17 @@ impl MediaDevicesMethods<crate::DomTypeHolder> for MediaDevices {
                 devices
                     .iter()
                     .map(|device| {
-                        // Before permission is granted, deviceIds and
-                        // labels must be empty strings.
-                        let (id, label) = if granted {
-                            (device.device_id.as_str(), device.label.as_str())
+                        // Before permission is granted, deviceIds,
+                        // labels and groupIds must be empty strings.
+                        let (id, label, group_id) = if granted {
+                            (
+                                device.device_id.as_str(),
+                                device.label.as_str(),
+                                device.group_id.as_str(),
+                            )
                         } else {
-                            ("", "")
+                            ("", "", "")
                         };
-                        // XXX The media backend has no way to group devices yet.
                         match device.kind {
                             servo_media::streams::device_monitor::MediaDeviceKind::AudioOutput => {
                                 MediaDeviceInfo::new(
@@ -163,7 +195,7 @@ impl MediaDevicesMethods<crate::DomTypeHolder> for MediaDevices {
                                     id,
                                     device.kind.convert(),
                                     label,
-                                    "",
+                                    group_id,
                                 )
                             },
                             _ => {
@@ -173,7 +205,7 @@ impl MediaDevicesMethods<crate::DomTypeHolder> for MediaDevices {
                                     id,
                                     device.kind,
                                     label,
-                                    "",
+                                    group_id,
                                 );
                                 DomRoot::from_ref(input.upcast::<MediaDeviceInfo>())
                             },
@@ -190,6 +222,29 @@ impl MediaDevicesMethods<crate::DomTypeHolder> for MediaDevices {
     }
 }
 
+fn clone_constrain<T: Clone>(value: &Option<Constrain<T>>) -> Option<Constrain<T>> {
+    value.as_ref().map(|c| match c {
+        Constrain::Value(v) => Constrain::Value(v.clone()),
+        Constrain::Range(r) => Constrain::Range(ConstrainRange {
+            min: r.min.clone(),
+            max: r.max.clone(),
+            ideal: r.ideal.clone(),
+        }),
+    })
+}
+
+fn clone_constraints(c: &MediaTrackConstraintSet) -> MediaTrackConstraintSet {
+    MediaTrackConstraintSet {
+        width: clone_constrain(&c.width),
+        height: clone_constrain(&c.height),
+        aspect: clone_constrain(&c.aspect),
+        frame_rate: clone_constrain(&c.frame_rate),
+        sample_rate: clone_constrain(&c.sample_rate),
+        device_id: clone_constrain(&c.device_id),
+        group_id: clone_constrain(&c.group_id),
+    }
+}
+
 fn convert_constraints(js: &BooleanOrMediaTrackConstraints) -> Option<MediaTrackConstraintSet> {
     match js {
         BooleanOrMediaTrackConstraints::Boolean(false) => None,
@@ -200,6 +255,9 @@ fn convert_constraints(js: &BooleanOrMediaTrackConstraints) -> Option<MediaTrack
             aspect: c.parent.aspectRatio.as_ref().and_then(convert_cdouble),
             frame_rate: c.parent.frameRate.as_ref().and_then(convert_cdouble),
             sample_rate: c.parent.sampleRate.as_ref().and_then(convert_culong),
+            device_id: c.parent.deviceId.as_ref().and_then(convert_cstring),
+            group_id: c.parent.groupId.as_ref().and_then(convert_cstring),
+            ..Default::default()
         }),
     }
 }
@@ -216,6 +274,37 @@ fn convert_culong(js: &ConstrainULong) -> Option<Constrain<u32>> {
                 }))
             } else {
                 range.exact.map(Constrain::Value)
+            }
+        },
+    }
+}
+
+fn first_string(js: &StringOrStringSequence) -> Option<String> {
+    match js {
+        StringOrStringSequence::String(s) => Some(s.to_string()),
+        StringOrStringSequence::StringSequence(seq) => seq.first().map(|s| s.to_string()),
+    }
+}
+
+fn convert_cstring(js: &ConstrainDOMString) -> Option<Constrain<String>> {
+    match js {
+        ConstrainDOMString::String(s) => Some(Constrain::Value(s.to_string())),
+        ConstrainDOMString::StringSequence(seq) => {
+            seq.first().map(|s| Constrain::Value(s.to_string()))
+        },
+        ConstrainDOMString::ConstrainDOMStringParameters(params) => {
+            if let Some(exact) = &params.exact {
+                first_string(exact).map(Constrain::Value)
+            } else if let Some(ideal) = &params.ideal {
+                first_string(ideal).map(|value| {
+                    Constrain::Range(ConstrainRange {
+                        min: None,
+                        max: None,
+                        ideal: Some(value),
+                    })
+                })
+            } else {
+                None
             }
         },
     }

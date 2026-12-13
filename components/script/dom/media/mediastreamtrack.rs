@@ -150,8 +150,8 @@ impl MediaStreamTrackMethods<crate::DomTypeHolder> for MediaStreamTrack {
 
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastreamtrack-clone>
     fn Clone(&self, cx: &mut js::context::JSContext) -> DomRoot<MediaStreamTrack> {
-        if let Some(canvas_track) = self.downcast::<CanvasCaptureMediaStreamTrack>()
-            && let Some(track) = canvas_track.clone_track(cx)
+        if let Some(canvas_track) = self.downcast::<CanvasCaptureMediaStreamTrack>() &&
+            let Some(track) = canvas_track.clone_track(cx)
         {
             return DomRoot::from_ref(track.upcast::<Self>());
         }
@@ -169,10 +169,45 @@ impl MediaStreamTrackMethods<crate::DomTypeHolder> for MediaStreamTrack {
     }
 
     fn GetSettings(&self) -> MediaTrackSettings {
-        self.downcast::<CanvasCaptureMediaStreamTrack>()
-            .map_or_else(
-                MediaTrackSettings::default,
-                CanvasCaptureMediaStreamTrack::settings,
-            )
+        if let Some(canvas) = self.downcast::<CanvasCaptureMediaStreamTrack>() {
+            return CanvasCaptureMediaStreamTrack::settings(canvas);
+        }
+        // Capture and remote-receive tracks report their backend stream's
+        // settings (device, dimensions, audio format).
+        if let Some(stream) = servo_media::streams::registry::get_stream(&self.id) {
+            let s = stream.lock().unwrap().capture_settings();
+            let mut settings = MediaTrackSettings {
+                width: (s.width > 0).then_some(s.width as i32),
+                height: (s.height > 0).then_some(s.height as i32),
+                aspectRatio: (s.width > 0 && s.height > 0)
+                    .then(|| script_bindings::num::Finite::wrap(s.width as f64 / s.height as f64)),
+                frameRate: (s.frame_rate > 0.0)
+                    .then(|| script_bindings::num::Finite::wrap(s.frame_rate)),
+                sampleRate: (s.sample_rate > 0).then_some(s.sample_rate as i32),
+                channelCount: (s.channel_count > 0).then_some(s.channel_count as i32),
+                deviceId: (!s.device_id.is_empty()).then(|| DOMString::from(s.device_id.as_str())),
+                groupId: (!s.group_id.is_empty()).then(|| DOMString::from(s.group_id.as_str())),
+                ..Default::default()
+            };
+            match self.ty {
+                MediaStreamType::Audio => {
+                    // No echo cancellation / AGC / noise suppression is
+                    // applied by the capture backends; report the
+                    // fixed processing state honestly.
+                    settings.sampleSize = Some(16);
+                    settings.echoCancellation = Some(false);
+                    settings.autoGainControl = Some(false);
+                    settings.noiseSuppression = Some(false);
+                    settings.voiceIsolation = Some(false);
+                    settings.latency = Some(script_bindings::num::Finite::wrap(0.0));
+                },
+                MediaStreamType::Video => {
+                    settings.facingMode = Some(DOMString::from(""));
+                    settings.resizeMode = Some(DOMString::from("none"));
+                },
+            }
+            return settings;
+        }
+        MediaTrackSettings::default()
     }
 }

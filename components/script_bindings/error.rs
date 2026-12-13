@@ -78,6 +78,11 @@ pub enum Error {
     Encoding(Option<String>),
     /// ConstraintError DOMException
     Constraint(Option<String>),
+    /// OverconstrainedError DOMException (mediacapture-main)
+    Overconstrained {
+        message: Option<String>,
+        constraint: Option<String>,
+    },
 
     /// TypeError JavaScript Error
     Type(CString),

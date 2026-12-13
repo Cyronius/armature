@@ -17,13 +17,14 @@ use js::conversions::{ToJSValConvertible, jsstr_to_string};
 use js::error::{throw_range_error, throw_type_error};
 use js::gc::{HandleObject, HandleValue, MutableHandleValue, RootedGuard};
 use js::glue::JS_GetReservedSlot;
-use js::jsapi::{ExceptionStack, ExceptionStackBehavior, IsSavedFrame, JSObject};
 #[cfg(feature = "js_backtrace")]
 use js::jsapi::StackFormat as JSStackFormat;
+use js::jsapi::{ExceptionStack, ExceptionStackBehavior, IsSavedFrame, JSObject};
 use js::jsval::UndefinedValue;
 use js::realm::CurrentRealm;
 use js::rust::wrappers2::{
-    GetPendingExceptionStack, JS_ClearPendingException, JS_ErrorFromException, JS_GetPendingException,
+    GetPendingExceptionStack, JS_ClearPendingException, JS_ErrorFromException,
+    JS_GetPendingException,
 };
 use js::rust::{describe_scripted_caller, error_info_from_exception_stack};
 use libc::c_uint;
@@ -243,6 +244,20 @@ pub(crate) fn create_dom_exception(
             return new_custom_exception(DOMErrorName::ConstraintError, custom_message);
         },
         Error::Constraint(None) => DOMErrorName::ConstraintError,
+        Error::Overconstrained {
+            message,
+            constraint,
+        } => {
+            let exception = crate::dom::overconstrainederror::OverconstrainedError::new(
+                cx,
+                global,
+                message.unwrap_or_else(|| {
+                    "The constraints could not be satisfied by any available device.".to_owned()
+                }),
+                constraint.as_deref().unwrap_or(""),
+            );
+            return Ok(DomRoot::from_ref(exception.upcast::<DOMException>()));
+        },
         Error::Type(message) => return Err(JsEngineError::Type(message)),
         Error::Range(message) => return Err(JsEngineError::Range(message)),
         Error::JSFailed => return Err(JsEngineError::JSFailed),

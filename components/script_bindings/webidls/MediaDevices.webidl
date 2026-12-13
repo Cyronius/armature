@@ -72,10 +72,10 @@ dictionary ConstrainULongRange : ULongRange {
 //              boolean ideal;
 // };
 
-// dictionary ConstrainDOMStringParameters {
-//              (DOMString or sequence<DOMString>) exact;
-//              (DOMString or sequence<DOMString>) ideal;
-// };
+dictionary ConstrainDOMStringParameters {
+             (DOMString or sequence<DOMString>) exact;
+             (DOMString or sequence<DOMString>) ideal;
+};
 
 dictionary MediaTrackConstraints : MediaTrackConstraintSet {
              sequence<MediaTrackConstraintSet> advanced;
@@ -84,15 +84,15 @@ dictionary MediaTrackConstraints : MediaTrackConstraintSet {
 typedef ([Clamp] unsigned long or ConstrainULongRange) ConstrainULong;
 typedef (double or ConstrainDoubleRange) ConstrainDouble;
 // typedef (boolean or ConstrainBooleanParameters) ConstrainBoolean;
-// typedef (DOMString or sequence<DOMString> or ConstrainDOMStringParameters) ConstrainDOMString;
+typedef (DOMString or sequence<DOMString> or ConstrainDOMStringParameters) ConstrainDOMString;
 
 dictionary MediaTrackConstraintSet {
              ConstrainULong width;
              ConstrainULong height;
              ConstrainDouble aspectRatio;
              ConstrainDouble frameRate;
-             // ConstrainDOMString facingMode;
-             // ConstrainDOMString resizeMode;
+             ConstrainDOMString facingMode;
+             ConstrainDOMString resizeMode;
              // ConstrainDouble volume;
              ConstrainULong sampleRate;
              // ConstrainULong sampleSize;
@@ -101,6 +101,6 @@ dictionary MediaTrackConstraintSet {
              // ConstrainBoolean noiseSuppression;
              // ConstrainDouble latency;
              // ConstrainULong channelCount;
-             // ConstrainDOMString deviceId;
-             // ConstrainDOMString groupId;
+             ConstrainDOMString deviceId;
+             ConstrainDOMString groupId;
 };

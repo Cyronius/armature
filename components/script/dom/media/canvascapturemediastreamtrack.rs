@@ -84,18 +84,19 @@ impl CanvasCaptureMediaStreamTrack {
                 .interval
                 .filter(|interval| !interval.is_zero())
                 .and_then(|interval| Finite::new(1.0 / interval.as_secs_f64())),
+            ..Default::default()
         }
     }
 
     pub(crate) fn capture_due(&self, now: Instant, generation: u64) -> bool {
-        if self.track.is_ended()
-            || generation == 0
-            || self.last_generation.get() == Some(generation)
+        if self.track.is_ended() ||
+            generation == 0 ||
+            self.last_generation.get() == Some(generation)
         {
             return false;
         }
-        self.requested.get()
-            || match self.interval {
+        self.requested.get() ||
+            match self.interval {
                 None => true,
                 Some(Duration::ZERO) => false,
                 Some(interval) => self

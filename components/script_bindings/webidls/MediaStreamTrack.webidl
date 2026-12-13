@@ -30,4 +30,17 @@ dictionary MediaTrackSettings {
     long height;
     double aspectRatio;
     double frameRate;
+    DOMString facingMode;
+    DOMString resizeMode;
+    double volume;
+    long sampleRate;
+    long sampleSize;
+    boolean echoCancellation;
+    boolean autoGainControl;
+    boolean noiseSuppression;
+    boolean voiceIsolation;
+    double latency;
+    long channelCount;
+    DOMString deviceId;
+    DOMString groupId;
 };
