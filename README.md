@@ -133,18 +133,42 @@ Run `./target/release/servoshell` after a release build to open the Armature des
 to open the previous desktop interface. Headless, WebDriver and remote DevTools launches use their existing modes.
 The Armature shell enables `dom_adoptedstylesheet_enabled` and `dom_intersection_observer_enabled` for sites such
 as GitHub. Use `--pref name=false` to turn either off.
-A fresh desktop session, a new tab and a new window open the board: a page of tiles under the Command Bar's
-field. The tiles are Tabs, Bookmarks, History, Previous windows, Recently closed and Downloads. "Arrange tiles",
-at the top right, lets you drag a tile by its grip to move it, drag its corner to resize it, and add or remove
-tiles from a tray; the arrangement is remembered. The grip and the corner also take the arrow keys, Tab moves
-through the tiles and their rows, and Escape ends arranging. A tile is as tall as what it holds until you size it.
-The board is CSS masonry (`display: grid-lanes`) when experimental features are on and a dense grid otherwise.
+
+The shell has two layouts, chosen in Settings under Appearance. **Classic** is the default.
+
+Classic keeps a tab strip and a toolbar at the top of the window: Back, Forward, Reload, one field for addresses and
+searches, Downloads, the sidebar button and the menu. Tapping Alt on its own opens the menu.
+
+- **Tabs** scroll with the wheel when there are more than fit. A right-click on a tab offers Reload, Close, Close
+  other tabs and Move to a new group. Tab groups show a name and a coloured mark in the strip.
+- **The address field** selects the address on Ctrl/Cmd+L or a click. Typing searches tabs, bookmarks, history and
+  commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter in a new tab). The
+  star bookmarks the page.
+- **The bookmarks toolbar** (Ctrl/Cmd+Shift+B) shows bookmarks under the toolbar.
+- **The sidebar** holds Tabs, Bookmarks and History panels (Ctrl/Cmd+B and Ctrl/Cmd+H). Drag its edge to resize it.
+- **A new tab** opens a home page: a search box, shortcut tiles for bookmarks and most-visited sites, and recently
+  closed tabs, downloads and history.
+- **Settings** is a page of its own: General, Appearance (layout, theme, toolbars and sidebar), Search (the default
+  search engine) and Privacy and saved data (passwords, cards and addresses).
+
+There are twelve themes: Daylight, Linen, Meadow and Wisteria (light), Overcast, Clay, Lagoon and Heather (midtone),
+and Slate, Ember, Pine and Nightshade (dark). Automatic, the default, follows the system between Daylight and Slate.
+`node support/armature/check-chrome-themes.mjs` checks every theme against WCAG AA contrast.
+
 With a persistent profile, launching without a URL reopens the previous windows, tabs, and selected tab in each
 window. Back and Forward reload saved URLs on demand (up to 50 entries in each direction per tab). Session
 restore saves HTTP(S) addresses, blank pages, and new tabs. It does not save form contents or resubmit POST bodies.
-Passing a URL opens that page directly. Previous windows can then be restored from the Command Bar.
+Passing a URL opens that page directly. Previous windows can then be restored from the menu or the Command Bar.
 
-The shell shows nothing at rest: the page has the whole window. Two surfaces are drawn over the page when called.
+**Chromeless** shows nothing at rest: the page has the whole window. There, a fresh desktop session, a new tab and a
+new window open the board: a page of tiles under the Command Bar's field. The tiles are Tabs, Bookmarks, History,
+Previous windows, Recently closed and Downloads. "Arrange tiles", at the top right, lets you drag a tile by its grip
+to move it, drag its corner to resize it, and add or remove tiles from a tray; the arrangement is remembered. The
+grip and the corner also take the arrow keys, Tab moves through the tiles and their rows, and Escape ends arranging.
+A tile is as tall as what it holds until you size it. The board is CSS masonry (`display: grid-lanes`) when
+experimental features are on and a dense grid otherwise.
+
+In Chromeless two surfaces are drawn over the page when called.
 
 - **The Command Bar** is the address field, the tab switcher and the menu in one. Ctrl/Cmd+L opens it with the
   address selected, Ctrl/Cmd+T for a new tab, Ctrl/Cmd+F to find in the page, and Ctrl/Cmd+Shift+A to switch tabs.
@@ -156,11 +180,11 @@ The shell shows nothing at rest: the page has the whole window. Two surfaces are
   drawer button keeps it open, with the page laid out beside it. New tab, History, Bookmarks, Downloads, Settings
   and "All commands" stay at its foot, and the star on the site's row bookmarks the page.
 
-Tabs are grouped into lines. A tab opened from a page becomes a branch of the tab that opened it, a tab opened with
-Ctrl/Cmd+T joins the line of the tab you were on, and "New line" starts a group. Lines can be folded, renamed and
-closed whole. Dragging a tab onto a line's name moves it there with the tabs opened from it, and dragging it onto
-"New line" gives it a line of its own. The arrangement is saved with the session. A site with an open tab shows
-its own icon; other rows show a letter.
+Tabs are grouped into lines (Classic calls them tab groups). A tab opened from a page becomes a branch of the tab
+that opened it, a tab opened with Ctrl/Cmd+T joins the line of the tab you were on, and "New line" starts a group.
+Lines can be folded, renamed and closed whole. Dragging a tab onto a line's name moves it there with the tabs opened
+from it, and dragging it onto "New line" gives it a line of its own. The arrangement is saved with the session. A
+site with an open tab shows its own icon; other rows show a letter.
 
 Escape, or a click on the page, puts either surface away. The site's name appears in the top-left corner for three
 seconds when the site changes and while a page loads. F11 toggles browser fullscreen, where both surfaces stay
