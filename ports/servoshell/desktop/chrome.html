@@ -347,7 +347,7 @@
   .home-glyph img { width: 24px; height: 24px; border-radius: 4px; }
   .home-tile .title { flex: none; align-self: stretch; text-align: center; }
   .home-tile .title::after { width: 14px; }
-  .home-tile .hint { margin-top: -6px; font-size: 12px; color: var(--dim); text-align: center; }
+  .home-tile .hint { margin: -6px 0 0; font-size: 12px; color: var(--dim); text-align: center; }
   .home-activity { display: grid; grid-template-columns: repeat(var(--home-groups, 1), minmax(0, 1fr)); gap: 28px 32px; align-items: start; margin-top: 36px; }
   .home-activity.three { grid-template-rows: auto 1fr; }
   .home-activity.three > :first-child, .home-activity.three > :nth-child(2) { grid-column: 1; }
@@ -374,7 +374,7 @@
   .set-body h2 { margin: 32px 0 6px; font-size: 15px; font-weight: 600; line-height: 22px; }
   .set-body > h2:first-child, .set-head:first-child h2 { margin-top: 0; }
   .set-body h3 { margin: 18px 0 8px; font-size: 12px; font-weight: 600; color: var(--dim); }
-  .set-body p { max-width: 64ch; margin: 0 0 10px; color: var(--dim); }
+  .set-body p { max-width: 64ch; margin: 0 0 10px; line-height: 18px; color: var(--dim); }
   .set-body p.set-small { font-size: 12px; }
   .set-body p.set-error { color: var(--attention); }
   .set-body p.set-about { max-width: none; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; }
@@ -3190,6 +3190,7 @@
       const failed = setRow(`Saved data could not be loaded: ${page.error}`, "", setButton("Try again", "retry", () => loadSettingsSaved()));
       failed.firstChild.setAttribute("role", "alert");
       body.append(failed);
+      return;
     } else if (!page.lists) {
       body.append(make("p", "set-small", "Loading saved data…"));
     }
@@ -3243,7 +3244,7 @@
   function renderSettingsPage() {
     const host = byId("settings"), page = settingsPage;
     if (page.section === "privacy" && (page.stale || !page.loadedAt) && !editing) loadSettingsSaved();
-    const narrow = (windowWidth || innerWidth) - sideWidth() < 720;
+    const narrow = (windowWidth || innerWidth) - sideWidth() < 840;
     const drawn = JSON.stringify([page.section, narrow, themeId, {...settings, sidebarWidth: 0}, classic, browser.canRestore, browser.previous, browser.canReopen, browser.profileData, page.listsKey, page.error]);
     if (drawn === page.drawn) return;
     page.drawn = drawn;
@@ -3313,6 +3314,11 @@
     if (shown && shown !== homeTab) send("focusChrome");
     if (wasSettings && !settingsTab && !home && surface !== "bar") send("focusPage");
     homeTab = shown;
+    // A focused, untouched address field follows the page when it navigates.
+    if (classic && surface === "bar" && view === "root" && pristine && addressOf(active()) && input.value === opened && opened !== addressOf(active())) {
+      input.value = opened = addressOf(active());
+      input.select();
+    }
     if (surface === "bar" || boardHome()) render(); else updateTag();
     renderBoard();
     renderClassic();
