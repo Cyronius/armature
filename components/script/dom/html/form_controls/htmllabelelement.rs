@@ -102,7 +102,8 @@ impl Activatable for HTMLLabelElement {
                 .take_while(|node| &**node != label)
                 .any(|node| {
                     &*node == control.upcast::<Node>() ||
-                        node.downcast::<Element>().is_some_and(is_interactive_content)
+                        node.downcast::<Element>()
+                            .is_some_and(is_interactive_content)
                 });
             if on_interactive_content {
                 return;

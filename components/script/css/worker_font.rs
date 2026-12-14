@@ -165,7 +165,8 @@ impl WorkerFontResolver {
         parent_style: Option<&ComputedValues>,
         declarations: PropertyDeclarationBlock,
     ) -> ServoArc<ComputedValues> {
-        let parent_style = parent_style.unwrap_or_else(|| self.stylist.device().default_computed_values());
+        let parent_style =
+            parent_style.unwrap_or_else(|| self.stylist.device().default_computed_values());
         let guard = self.lock.read();
         self.stylist
             .compute_for_declarations::<ServoDangerousStyleElement<'static>>(

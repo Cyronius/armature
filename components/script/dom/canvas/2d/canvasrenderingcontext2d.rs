@@ -16,8 +16,9 @@ use super::canvas_state::CanvasState;
 use crate::canvas_context::{CanvasContext, CanvasHelpers, HTMLCanvasElementOrOffscreenCanvas};
 use crate::dom::bindings::codegen::Bindings::CanvasRenderingContext2DBinding::{
     CanvasColorType, CanvasDirection, CanvasFillRule, CanvasFontKerning, CanvasFontStretch,
-    CanvasFontVariantCaps, CanvasImageSource, CanvasLayerAttributes, CanvasLineCap, CanvasLineJoin, CanvasRenderingContext2DMethods,
-    CanvasRenderingContext2DSettings, CanvasTextAlign, CanvasTextBaseline, CanvasTextRendering, PredefinedColorSpace,
+    CanvasFontVariantCaps, CanvasImageSource, CanvasLayerAttributes, CanvasLineCap, CanvasLineJoin,
+    CanvasRenderingContext2DMethods, CanvasRenderingContext2DSettings, CanvasTextAlign,
+    CanvasTextBaseline, CanvasTextRendering, PredefinedColorSpace,
 };
 use crate::dom::bindings::codegen::Bindings::DOMMatrixBinding::DOMMatrix2DInit;
 use crate::dom::bindings::codegen::UnionTypes::{

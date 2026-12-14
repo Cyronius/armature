@@ -13,7 +13,6 @@ use layout_api::{
     LayoutDataTrait, LayoutElement, LayoutNode, LayoutNodeType, PseudoElementChain, StyleData,
 };
 use servo_arc::Arc;
-use stylo_dom::ElementState;
 use style::attr::AttrValue;
 use style::context::SharedStyleContext;
 use style::data::{ElementDataMut, ElementDataRef};
@@ -21,6 +20,7 @@ use style::properties::{ComputedValues, LonghandId, PropertyDeclarationId};
 use style::rule_tree::ShadowCascadeOrder;
 use style::selector_parser::{PseudoElement, PseudoElementCascadeType};
 use style::stylist::{CascadeData, RuleInclusion};
+use stylo_dom::ElementState;
 
 use crate::dom::bindings::root::LayoutDom;
 use crate::dom::element::Element;

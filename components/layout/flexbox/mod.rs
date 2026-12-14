@@ -2,21 +2,21 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use geom::{FlexAxis, MainStartCrossStart};
 use app_units::Au;
+use geom::{FlexAxis, MainStartCrossStart};
 use malloc_size_of_derive::MallocSizeOf;
 use script::layout_dom::ServoLayoutNode;
 use servo_arc::Arc as ServoArc;
 use style::context::SharedStyleContext;
 use style::logical_geometry::WritingMode;
 use style::properties::ComputedValues;
-use style::properties::longhands::align_items::computed_value::T as AlignItems;
 use style::properties::longhands::_moz_box_orient::computed_value::T as BoxOrient;
+use style::properties::longhands::align_items::computed_value::T as AlignItems;
 use style::properties::longhands::flex_direction::computed_value::T as FlexDirection;
-use style::values::specified::box_::DisplayInside as StyloDisplayInside;
 use style::properties::longhands::flex_wrap::computed_value::T as FlexWrap;
 use style::values::computed::ContentDistribution;
 use style::values::specified::align::AlignFlags;
+use style::values::specified::box_::DisplayInside as StyloDisplayInside;
 
 use crate::PropagatedBoxTreeData;
 use crate::cell::ArcRefCell;

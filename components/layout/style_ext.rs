@@ -779,7 +779,9 @@ impl ComputedValuesExt for ComputedValues {
     /// <https://drafts.csswg.org/css-contain-2/#containment-layout>
     fn has_layout_or_paint_containment(&self, fragment_flags: FragmentFlags) -> bool {
         let box_style = self.get_box();
-        if !box_style.contain.intersects(Contain::LAYOUT | Contain::PAINT) &&
+        if !box_style
+            .contain
+            .intersects(Contain::LAYOUT | Contain::PAINT) &&
             box_style.content_visibility != ContentVisibility::Hidden
         {
             return false;

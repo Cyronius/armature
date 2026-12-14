@@ -13,8 +13,8 @@ use crate::canvas_context::{CanvasContext, HTMLCanvasElementOrOffscreenCanvas};
 use crate::dom::bindings::codegen::Bindings::CanvasRenderingContext2DBinding::{
     CanvasDirection, CanvasFillRule, CanvasFontKerning, CanvasFontStretch, CanvasFontVariantCaps,
     CanvasImageSource, CanvasLayerAttributes, CanvasLineCap, CanvasLineJoin,
-    CanvasRenderingContext2DMethods, CanvasRenderingContext2DSettings,
-    CanvasTextAlign, CanvasTextBaseline, CanvasTextRendering,
+    CanvasRenderingContext2DMethods, CanvasRenderingContext2DSettings, CanvasTextAlign,
+    CanvasTextBaseline, CanvasTextRendering,
 };
 use crate::dom::bindings::codegen::Bindings::DOMMatrixBinding::DOMMatrix2DInit;
 use crate::dom::bindings::codegen::Bindings::OffscreenCanvasRenderingContext2DBinding::OffscreenCanvasRenderingContext2DMethods;

@@ -373,13 +373,13 @@ impl<DrawTarget: GenericDrawTarget> CanvasData<DrawTarget> {
                 .abs()
                 .max(shadow.offset_y.abs())
                 .ceil()
-                .min(2048.0) as u32
-                + blur_margin(shadow.blur);
+                .min(2048.0) as u32 +
+                blur_margin(shadow.blur);
         }
         // Keep the layer to a size we can allocate.
-        while margin > 0
-            && (size.width as u64 + 2 * margin as u64) * (size.height as u64 + 2 * margin as u64)
-                > MAX_LAYER_AREA
+        while margin > 0 &&
+            (size.width as u64 + 2 * margin as u64) * (size.height as u64 + 2 * margin as u64) >
+                MAX_LAYER_AREA
         {
             margin /= 2;
         }
@@ -673,9 +673,9 @@ const UNSHADOWED_COMPOSITION: CompositionOptions = CompositionOptions {
 fn stroked_bounds(bounds: &Rect<f64>, line_options: &LineOptions) -> Rect<f64> {
     // Miter joins reach `miter_limit` times the line width away from the corner, square caps
     // `sqrt(2)` half widths.
-    let reach = line_options.width.max(0.0) / 2.0
-        * line_options.miter_limit.max(std::f64::consts::SQRT_2)
-        + 1.0;
+    let reach = line_options.width.max(0.0) / 2.0 *
+        line_options.miter_limit.max(std::f64::consts::SQRT_2) +
+        1.0;
     bounds.inflate(reach, reach)
 }
 

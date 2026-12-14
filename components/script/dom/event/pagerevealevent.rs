@@ -45,7 +45,9 @@ impl PageRevealEvent {
             window,
             proto,
         );
-        event.upcast::<Event>().init_event(type_, bubbles, cancelable);
+        event
+            .upcast::<Event>()
+            .init_event(type_, bubbles, cancelable);
         event
     }
 }

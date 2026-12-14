@@ -8,9 +8,9 @@ use style::logical_geometry::LogicalAxis;
 use style::properties::ComputedValues;
 use style::values::computed::length_percentage::{CalcLengthPercentage, LengthPercentage};
 use style::values::computed::{CSSPixelLength, GridLanesDirection};
-use style::values::generics::position::GenericFlowTolerance;
 use style::values::generics::grid::{TrackBreadth, TrackListValue, TrackSize};
 use style::values::generics::length::LengthPercentageOrNormal;
+use style::values::generics::position::GenericFlowTolerance;
 use style::values::specified::GenericGridTemplateComponent;
 use style::values::specified::align::AlignFlags;
 use style::values::specified::box_::DisplayInside;
@@ -625,21 +625,21 @@ impl TaffyContainer {
                         GenericGridTemplateComponent::Subgrid(_)
                     )
                 });
-                let definite_rows = row_lanes
-                    && !matches!(
+                let definite_rows = row_lanes &&
+                    !matches!(
                         container_style.get_position().height,
                         style::values::computed::Size::Auto
                     );
-                let preserve_legacy_placement = subgrid
-                    || auto_repeat
-                    || has_subgrid_item
-                    || (definite_rows && repeated_tracks);
+                let preserve_legacy_placement = subgrid ||
+                    auto_repeat ||
+                    has_subgrid_item ||
+                    (definite_rows && repeated_tracks);
                 // Taffy's two-dimensional auto-placement creates a new implicit
                 // track for items that grid lanes should pack into existing lanes.
                 // Keep only tracks needed by the template, definite placements,
                 // and the widest auto-placed item.
-                let mut lane_count = (usize::from(track_info.negative_implicit_tracks)
-                    + usize::from(track_info.explicit_tracks))
+                let mut lane_count = (usize::from(track_info.negative_implicit_tracks) +
+                    usize::from(track_info.explicit_tracks))
                 .max(1);
                 let mut placement_index = 0;
                 for child in &self.children {
@@ -662,8 +662,8 @@ impl TaffyContainer {
                     } else {
                         (&position.grid_column_start, &position.grid_column_end)
                     };
-                    let explicit = (!grid_start.is_auto() && !grid_start.is_span)
-                        || (!grid_end.is_auto() && !grid_end.is_span);
+                    let explicit = (!grid_start.is_auto() && !grid_start.is_span) ||
+                        (!grid_end.is_auto() && !grid_end.is_span);
                     if explicit {
                         lane_count = lane_count.max(usize::from(end_line - 1));
                     } else {
@@ -747,8 +747,8 @@ impl TaffyContainer {
                     } else {
                         (&position.grid_column_start, &position.grid_column_end)
                     };
-                    let explicit = (!grid_start.is_auto() && !grid_start.is_span)
-                        || (!grid_end.is_auto() && !grid_end.is_span);
+                    let explicit = (!grid_start.is_auto() && !grid_start.is_span) ||
+                        (!grid_end.is_auto() && !grid_end.is_span);
                     let first_lane = if explicit {
                         usize::from(start_line - 1)
                     } else {
@@ -873,8 +873,7 @@ impl TaffyContainer {
                             for lane_holes in &mut holes[lane..lane + span] {
                                 let mut split = Vec::with_capacity(lane_holes.len() + 1);
                                 for &(start, end) in lane_holes.iter() {
-                                    if start <= position + 0.001 &&
-                                        position + needed <= end + 0.001
+                                    if start <= position + 0.001 && position + needed <= end + 0.001
                                     {
                                         if position - start > 0.001 {
                                             split.push((start, position));
@@ -888,8 +887,7 @@ impl TaffyContainer {
                                 }
                                 *lane_holes = split;
                             }
-                            let original_track =
-                                &track_info.positions[usize::from(start_line - 1)];
+                            let original_track = &track_info.positions[usize::from(start_line - 1)];
                             let offset = tracks[lane].start - original_track.start;
                             let layout = &mut child.taffy_layout;
                             if row_lanes {
@@ -955,11 +953,11 @@ impl TaffyContainer {
                         GenericGridTemplateComponent::Subgrid(_)
                     );
                     let layout = &mut child.taffy_layout;
-                    if row_lanes
-                        && stretch
-                        && auto_grid_size
-                        && !preserve_legacy_placement
-                        && !child_is_subgrid
+                    if row_lanes &&
+                        stretch &&
+                        auto_grid_size &&
+                        !preserve_legacy_placement &&
+                        !child_is_subgrid
                     {
                         layout.size.height = layout
                             .size
@@ -1008,9 +1006,9 @@ impl TaffyContainer {
                                 .iter()
                                 .all(|last| *last == Some(index))
                         };
-                        if let Some(previous) = previous.filter(|&index| {
-                            single_lane_item[index] || is_last_in_its_lanes(index)
-                        }) {
+                        if let Some(previous) = previous
+                            .filter(|&index| single_lane_item[index] || is_last_in_its_lanes(index))
+                        {
                             let free_space = longest_lane - lane_ends[lane];
                             if free_space > 0.0 {
                                 alignment_gaps[previous] =
@@ -1052,9 +1050,7 @@ impl TaffyContainer {
                         AlignFlags::START | AlignFlags::SELF_START if fill_reverse => {
                             AlignFlags::END
                         },
-                        AlignFlags::END | AlignFlags::SELF_END if fill_reverse => {
-                            AlignFlags::START
-                        },
+                        AlignFlags::END | AlignFlags::SELF_END if fill_reverse => AlignFlags::START,
                         AlignFlags::FLOW_END | AlignFlags::FLEX_END => AlignFlags::END,
                         value => value,
                     };
@@ -1076,8 +1072,11 @@ impl TaffyContainer {
                             stacking_alignment_space[child_index] =
                                 (free_space / 2.0, free_space / 2.0);
                         },
-                        AlignFlags::START | AlignFlags::SELF_START | AlignFlags::FLOW_START |
-                        AlignFlags::FLEX_START | AlignFlags::BASELINE |
+                        AlignFlags::START |
+                        AlignFlags::SELF_START |
+                        AlignFlags::FLOW_START |
+                        AlignFlags::FLEX_START |
+                        AlignFlags::BASELINE |
                         AlignFlags::LAST_BASELINE => {
                             stacking_alignment_space[child_index] = (0.0, free_space);
                         },
@@ -1130,15 +1129,15 @@ impl TaffyContainer {
 
                 if !row_lanes && content_box_size_override.size.block.to_definite().is_none() {
                     let end = lane_ends.into_iter().fold(content_start, f32::max);
-                    output.size.height = end - (if placement_index == 0 { 0.0 } else { gap })
-                        + (pbm.padding.block_end + pbm.border.block_end).to_f32_px();
-                } else if row_lanes
-                    && !preserve_legacy_placement
-                    && !percentage_tracks
-                    && content_box_size_override.size.block.to_definite().is_none()
+                    output.size.height = end - (if placement_index == 0 { 0.0 } else { gap }) +
+                        (pbm.padding.block_end + pbm.border.block_end).to_f32_px();
+                } else if row_lanes &&
+                    !preserve_legacy_placement &&
+                    !percentage_tracks &&
+                    content_box_size_override.size.block.to_definite().is_none()
                 {
-                    output.size.height = tracks.last().map_or(content_start, |track| track.end)
-                        + (pbm.padding.block_end + pbm.border.block_end).to_f32_px();
+                    output.size.height = tracks.last().map_or(content_start, |track| track.end) +
+                        (pbm.padding.block_end + pbm.border.block_end).to_f32_px();
                 }
             }
         }

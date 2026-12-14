@@ -381,9 +381,14 @@ impl IndependentFormattingContext {
     ) -> InlineContentSizesResult {
         if self.is_block_container() &&
             self.style().get_box().display.outside() != StyloDisplayOutside::Inline &&
-            self.style().writing_mode.is_vertical() != containing_block.style.writing_mode.is_vertical()
+            self.style().writing_mode.is_vertical() !=
+                containing_block.style.writing_mode.is_vertical()
         {
-            let viewport = layout_context.style_context.stylist.device().au_viewport_size();
+            let viewport = layout_context
+                .style_context
+                .stylist
+                .device()
+                .au_viewport_size();
             let fallback_inline_size = if self.style().writing_mode.is_vertical() {
                 viewport.height
             } else {

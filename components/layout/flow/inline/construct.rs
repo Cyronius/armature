@@ -156,10 +156,10 @@ impl InlineFormattingContextBuilder {
             first_line_style: (should_process_first_letter &&
                 info.pseudo_element_chain().is_empty())
             .then(|| {
-                    info.with_pseudo_element(context, style::selector_parser::PseudoElement::FirstLine)
-                })
-                .flatten()
-                .map(|info| info.style),
+                info.with_pseudo_element(context, style::selector_parser::PseudoElement::FirstLine)
+            })
+            .flatten()
+            .map(|info| info.style),
             ..Default::default()
         }
     }

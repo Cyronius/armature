@@ -145,12 +145,12 @@ use crate::dom::html::htmlfontelement::HTMLFontElement;
 use crate::dom::html::htmlformelement::FormControlElementHelpers;
 use crate::dom::html::htmlhrelement::{HTMLHRElement, SizePresentationalHint};
 use crate::dom::html::htmliframeelement::HTMLIFrameElement;
-use crate::dom::html::htmlmediaelement::HTMLMediaElement;
 use crate::dom::html::htmlimageelement::HTMLImageElement;
 use crate::dom::html::htmllabelelement::HTMLLabelElement;
 use crate::dom::html::htmllegendelement::HTMLLegendElement;
 use crate::dom::html::htmllielement::HTMLLIElement;
 use crate::dom::html::htmlmarqueeelement::HTMLMarqueeElement;
+use crate::dom::html::htmlmediaelement::HTMLMediaElement;
 use crate::dom::html::htmlobjectelement::HTMLObjectElement;
 use crate::dom::html::htmlolistelement::HTMLOListElement;
 use crate::dom::html::htmloutputelement::HTMLOutputElement;
@@ -5782,7 +5782,11 @@ impl VirtualMethods for Element {
         let in_relative_selector_search = flags.intersects(relative_selector_search) ||
             self.upcast::<Node>()
                 .children_unrooted(cx.no_gc())
-                .filter_map(|child| child.downcast::<Element>().map(|element| element.get_selector_flags()))
+                .filter_map(|child| {
+                    child
+                        .downcast::<Element>()
+                        .map(|element| element.get_selector_flags())
+                })
                 .any(|child_flags| child_flags.intersects(relative_selector_search));
         if in_relative_selector_search &&
             let Some(root) = self.owner_document().GetDocumentElement()

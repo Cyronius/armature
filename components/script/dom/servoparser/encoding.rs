@@ -1000,7 +1000,8 @@ impl TokenSink for MetaScanSink {
             Token::CharacterTokens(text) => {
                 if state.raw_text_element.is_none() &&
                     state.template_depth == 0 &&
-                    text.chars().any(|character| !character.is_ascii_whitespace())
+                    text.chars()
+                        .any(|character| !character.is_ascii_whitespace())
                 {
                     state.left_head = true;
                 }

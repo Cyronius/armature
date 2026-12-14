@@ -33,8 +33,8 @@ pub(crate) fn margin(operations: &[FilterOperation]) -> u32 {
                     .abs()
                     .max(offset_y.abs())
                     .ceil()
-                    .min(MAX_MARGIN as f64) as u32
-                    + blur_margin(2.0 * std_deviation)
+                    .min(MAX_MARGIN as f64) as u32 +
+                    blur_margin(2.0 * std_deviation)
             },
             _ => 0,
         })

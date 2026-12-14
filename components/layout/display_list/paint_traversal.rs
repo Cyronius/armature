@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use app_units::Au;
 use servo_base::id::ScrollTreeNodeId;
-use style::values::computed::text::TextDecorationInset;
 use style::values::computed::TextDecorationLine;
+use style::values::computed::text::TextDecorationInset;
 
 use crate::display_list::{
     ClipId, ContainerTimingRootChain, ContainerTimingRoots, FragmentTextDecoration,

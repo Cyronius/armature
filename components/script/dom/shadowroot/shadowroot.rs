@@ -26,9 +26,9 @@ use stylo_atoms::Atom;
 
 use crate::conversions::Convert;
 use crate::css::stylesheet_set::StylesheetSetRef;
-use crate::dom::bindings::codegen::Bindings::NodeBinding::NodeMethods;
 use crate::dom::bindings::codegen::Bindings::ElementBinding::GetHTMLOptions;
 use crate::dom::bindings::codegen::Bindings::HTMLSlotElementBinding::HTMLSlotElement_Binding::HTMLSlotElementMethods;
+use crate::dom::bindings::codegen::Bindings::NodeBinding::NodeMethods;
 use crate::dom::bindings::codegen::Bindings::SanitizerBinding::{
     SetHTMLOptions, SetHTMLUnsafeOptions,
 };
@@ -612,13 +612,9 @@ impl ShadowRootMethods<crate::DomTypeHolder> for ShadowRoot {
             value,
             "ShadowRoot appendHTMLUnsafe",
         )?;
-        if let Some(fragment) = Sanitizer::parse_and_filter_html(
-            cx,
-            &self.Host(),
-            compliant_html,
-            options,
-            false,
-        )? {
+        if let Some(fragment) =
+            Sanitizer::parse_and_filter_html(cx, &self.Host(), compliant_html, options, false)?
+        {
             self.upcast::<Node>().AppendChild(cx, &fragment)?;
         }
         Ok(())
@@ -637,13 +633,9 @@ impl ShadowRootMethods<crate::DomTypeHolder> for ShadowRoot {
             value,
             "ShadowRoot prependHTMLUnsafe",
         )?;
-        if let Some(fragment) = Sanitizer::parse_and_filter_html(
-            cx,
-            &self.Host(),
-            compliant_html,
-            options,
-            false,
-        )? {
+        if let Some(fragment) =
+            Sanitizer::parse_and_filter_html(cx, &self.Host(), compliant_html, options, false)?
+        {
             let node = self.upcast::<Node>();
             let first_child = node.GetFirstChild();
             node.InsertBefore(cx, &fragment, first_child.as_deref())?;

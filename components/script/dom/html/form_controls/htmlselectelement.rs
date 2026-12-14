@@ -555,7 +555,9 @@ impl HTMLSelectElement {
         // While the picker is open, the keys move through the picker instead.
         if self.Multiple() ||
             self.display_size() != 1 ||
-            self.upcast::<Element>().state().contains(ElementState::OPEN)
+            self.upcast::<Element>()
+                .state()
+                .contains(ElementState::OPEN)
         {
             return false;
         }

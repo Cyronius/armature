@@ -90,8 +90,22 @@ pub fn structured_field_token(value: &str) -> Option<&str> {
         character.is_ascii_alphanumeric() ||
             matches!(
                 character,
-                ':' | '/' | '!' | '#' | '$' | '%' | '&' | '\'' | '*' | '+' | '-' | '.' | '^' | '_' |
-                    '`' | '|' | '~'
+                ':' | '/' |
+                    '!' |
+                    '#' |
+                    '$' |
+                    '%' |
+                    '&' |
+                    '\'' |
+                    '*' |
+                    '+' |
+                    '-' |
+                    '.' |
+                    '^' |
+                    '_' |
+                    '`' |
+                    '|' |
+                    '~'
             )
     });
     if !valid_start || !valid_rest {

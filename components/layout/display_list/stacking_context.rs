@@ -941,7 +941,9 @@ impl BoxFragment {
             .clip_store
             .add_for_mask(
                 spatial_id.unwrap_or(containing_block.scroll_node_id),
-                polygon_clip_id.or(clip_id).unwrap_or(containing_block.clip_id),
+                polygon_clip_id
+                    .or(clip_id)
+                    .unwrap_or(containing_block.clip_id),
                 with_style,
                 containing_block.rect.origin,
             )

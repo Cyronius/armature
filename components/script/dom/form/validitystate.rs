@@ -22,8 +22,8 @@ use crate::dom::bindings::root::{Dom, DomRoot};
 use crate::dom::bindings::str::DOMString;
 use crate::dom::element::Element;
 use crate::dom::html::htmlfieldsetelement::HTMLFieldSetElement;
-use crate::dom::html::htmlinputelement::HTMLInputElement;
 use crate::dom::html::htmlformelement::FormControlElementHelpers;
+use crate::dom::html::htmlinputelement::HTMLInputElement;
 use crate::dom::node::Node;
 use crate::dom::window::Window;
 
@@ -170,9 +170,10 @@ impl ValidityState {
         if let Some(input) = self.element.downcast::<HTMLInputElement>() {
             let has_range_limitations = self.element.is_instance_validatable(cx.no_gc()) &&
                 (input.minimum().is_some() || input.maximum().is_some());
-            let out_of_range = self.invalid_flags.get().intersects(
-                ValidationFlags::RANGE_UNDERFLOW | ValidationFlags::RANGE_OVERFLOW,
-            );
+            let out_of_range = self
+                .invalid_flags
+                .get()
+                .intersects(ValidationFlags::RANGE_UNDERFLOW | ValidationFlags::RANGE_OVERFLOW);
             self.element.set_state(
                 cx.no_gc(),
                 ElementState::INRANGE,

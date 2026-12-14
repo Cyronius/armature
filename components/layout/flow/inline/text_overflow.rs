@@ -17,15 +17,15 @@ use style::computed_values::overflow_x::T as Overflow;
 use style::properties::ComputedValues;
 use style::values::specified::text::TextOverflowSide;
 
-use crate::context::LayoutContext;
-use crate::geom::{PhysicalPoint, PhysicalRect, PhysicalSize};
-use crate::style_ext::ComputedValuesExt;
 use crate::cell::ArcRefCell;
+use crate::context::LayoutContext;
 use crate::flow::inline::SharedInlineStyles;
 use crate::flow::inline::text_run::{FontAndScriptInfo, SharedTextRunData};
 use crate::fragment_tree::{
     BaseFragment, BaseFragmentInfo, BoxFragment, Fragment, PositioningFragment, TextFragment,
 };
+use crate::geom::{PhysicalPoint, PhysicalRect, PhysicalSize};
+use crate::style_ext::ComputedValuesExt;
 
 /// Shape the string used to mark elided content.
 fn shape_marker(font: &FontRef, text: &str) -> Option<Arc<ShapedTextSlice>> {
@@ -156,7 +156,9 @@ impl Elider {
                         is_empty_for_text_cursor: text.is_empty_for_text_cursor,
                     })));
                 },
-                Fragment::Box(box_fragment) if box_fragment.style().is_inline_box(box_fragment.base.flags) => {
+                Fragment::Box(box_fragment)
+                    if box_fragment.style().is_inline_box(box_fragment.base.flags) =>
+                {
                     if self.done {
                         continue;
                     }
@@ -230,7 +232,10 @@ pub(super) fn apply_text_overflow(
     }
     // Scroll containers would need the marker to follow the scroll position; only
     // clipping containers are handled.
-    if !matches!(style.get_box().overflow_x, Overflow::Hidden | Overflow::Clip) {
+    if !matches!(
+        style.get_box().overflow_x,
+        Overflow::Hidden | Overflow::Clip
+    ) {
         return;
     }
     let marker = match &style.get_text().text_overflow.second {
@@ -294,7 +299,6 @@ pub(super) fn apply_text_overflow(
         ));
     }
 }
-
 
 /// Place a block ellipsis (`marker`) at the end of the content of `line`, eliding the
 /// content that it would otherwise overlap. Returns `None` when `line` has no text

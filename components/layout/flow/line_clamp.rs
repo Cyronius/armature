@@ -12,18 +12,18 @@
 
 use app_units::Au;
 use style::Zero;
-use style::values::generics::length::GenericSize;
 use style::computed_values::position::T as Position;
 use style::properties::ComputedValues;
 use style::values::generics::box_::BlockEllipsis;
+use style::values::generics::length::GenericSize;
 use style::values::specified::box_::DisplayInside as StyloDisplayInside;
 
+use crate::ContainingBlock;
 use crate::context::LayoutContext;
 use crate::flow::inline::place_block_ellipsis;
 use crate::flow::inline::text_run::get_font_for_first_font_for_style;
 use crate::fragment_tree::{BaseFragmentInfo, BoxFragment, Fragment, PositioningFragment};
 use crate::style_ext::{ComputedValuesExt, LayoutStyle};
-use crate::ContainingBlock;
 
 /// A line box found in the block formatting context, by its path of child indices.
 struct LineBox {
@@ -83,9 +83,7 @@ fn collect_lines(
 }
 
 fn is_inline_box(box_fragment: &BoxFragment) -> bool {
-    box_fragment
-        .style()
-        .is_inline_box(box_fragment.base.flags)
+    box_fragment.style().is_inline_box(box_fragment.base.flags)
 }
 
 /// Whether the inline content `fragments` contains a block-level box, which then splits
@@ -109,14 +107,20 @@ pub(crate) fn floats_block_end(fragments: &[Fragment], offset: Au) -> Au {
             Fragment::Float(float) => end = end.max(offset + float.margin_rect().max_y()),
             Fragment::Positioning(positioning) => {
                 let rect = positioning.base.rect();
-                end = end.max(floats_block_end(&positioning.children, offset + rect.origin.y));
+                end = end.max(floats_block_end(
+                    &positioning.children,
+                    offset + rect.origin.y,
+                ));
             },
             Fragment::Box(box_fragment)
                 if is_same_formatting_context_block(box_fragment) ||
                     is_inline_box(box_fragment) =>
             {
                 let rect = box_fragment.base.rect();
-                end = end.max(floats_block_end(&box_fragment.children, offset + rect.origin.y));
+                end = end.max(floats_block_end(
+                    &box_fragment.children,
+                    offset + rect.origin.y,
+                ));
             },
             _ => {},
         }
@@ -193,7 +197,10 @@ fn truncate_after(
                 children,
                 is_line_box,
             ));
-            (rect.origin.y + child_end.max(rect.size.height), child_margin)
+            (
+                rect.origin.y + child_end.max(rect.size.height),
+                child_margin,
+            )
         },
         Fragment::Box(box_fragment) => {
             let mut children = box_fragment.children.clone();
@@ -204,8 +211,8 @@ fn truncate_after(
             let inline_box = is_inline_box(box_fragment);
             // Without block-end padding and border, the block-end margin of the last
             // child collapses through this box.
-            let margins_collapse = !inline_box &&
-                (box_fragment.padding.bottom + box_fragment.border.bottom).is_zero();
+            let margins_collapse =
+                !inline_box && (box_fragment.padding.bottom + box_fragment.border.bottom).is_zero();
             let mut margin = box_fragment.margin;
             if margins_collapse {
                 margin.bottom = margin.bottom.max(child_margin);
@@ -306,9 +313,9 @@ pub(crate) fn clamp_block_formatting_context(
                 .position(|line| line.block_end > max_block_size) &&
             first_overflowing > 0
         {
-            clamp_after = Some(
-                clamp_after.map_or(first_overflowing - 1, |index| index.min(first_overflowing - 1)),
-            );
+            clamp_after = Some(clamp_after.map_or(first_overflowing - 1, |index| {
+                index.min(first_overflowing - 1)
+            }));
         }
     }
     let Some(clamp_after) = clamp_after else {
@@ -321,7 +328,11 @@ pub(crate) fn clamp_block_formatting_context(
         BlockEllipsis::NoEllipsis => None,
     }
     .filter(|text| !text.is_empty());
-    let (block_end, margin) =
-        truncate_after(fragments, &lines[clamp_after].path, ellipsis, layout_context);
+    let (block_end, margin) = truncate_after(
+        fragments,
+        &lines[clamp_after].path,
+        ellipsis,
+        layout_context,
+    );
     *content_block_size = block_end + margin;
 }

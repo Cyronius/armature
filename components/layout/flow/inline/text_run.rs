@@ -294,8 +294,14 @@ impl TextRunSegment {
             .run_data
             .text_content
             .get()
-            .and_then(|text| text.get(self.byte_range.start.0 as usize..self.byte_range.end.0 as usize))
-            .map(|text| text.chars().map(|character| character == '\u{AD}').collect())
+            .and_then(|text| {
+                text.get(self.byte_range.start.0 as usize..self.byte_range.end.0 as usize)
+            })
+            .map(|text| {
+                text.chars()
+                    .map(|character| character == '\u{AD}')
+                    .collect()
+            })
             .unwrap_or_default();
         for (run_index, run) in self.runs.iter().enumerate() {
             let new_character_range_end = character_range_start + run.character_count();

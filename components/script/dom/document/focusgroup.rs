@@ -7,20 +7,19 @@
 //! <https://open-ui.org/components/scoped-focusgroup.explainer/>
 
 use html5ever::LocalName;
-use js::context::JSContext;
-use js::context::NoGC;
+use js::context::{JSContext, NoGC};
 use keyboard_types::NamedKey;
 
 use crate::dom::bindings::codegen::Bindings::CSSStyleDeclarationBinding::CSSStyleDeclarationMethods;
+use crate::dom::bindings::codegen::Bindings::HTMLInputElementBinding::HTMLInputElementMethods;
 use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::str::DOMString;
-use crate::dom::node::focus::FocusTrigger;
 use crate::dom::element::Element;
 use crate::dom::iterators::ShadowIncluding;
+use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::{Node, NodeTraits};
-use crate::dom::bindings::codegen::Bindings::HTMLInputElementBinding::HTMLInputElementMethods;
 use crate::dom::window::Window;
 
 const BEHAVIOR_TOKENS: [&str; 7] = [
@@ -150,16 +149,18 @@ pub(crate) fn is_skipped_by_sequential_navigation(no_gc: &NoGC, element: &Elemen
     // The arrow keys cannot leave an item that uses them itself, so it and the items next to it
     // can be reached with the Tab key too.
     if let Some(position) = in_segment.iter().position(|item| ***item == *element) {
-        let uses = |index: usize| in_segment.get(index).is_some_and(|item| uses_arrow_keys(item));
-        if uses(position) ||
-            position.checked_sub(1).is_some_and(uses) ||
-            uses(position + 1)
-        {
+        let uses = |index: usize| {
+            in_segment
+                .get(index)
+                .is_some_and(|item| uses_arrow_keys(item))
+        };
+        if uses(position) || position.checked_sub(1).is_some_and(uses) || uses(position + 1) {
             return false;
         }
     }
 
-    let has_memory = !tokens(&owner).is_some_and(|tokens| tokens.iter().any(|token| token == "nomemory"));
+    let has_memory =
+        !tokens(&owner).is_some_and(|tokens| tokens.iter().any(|token| token == "nomemory"));
     let document = owner.owner_document();
     let remembered = has_memory
         .then(|| document.focusgroup_memory(&owner))
@@ -241,7 +242,8 @@ pub(crate) fn handle_directional_key(
             let writing_mode = style.GetPropertyValue(DOMString::from("writing-mode"));
             let rtl = *direction.str() == *"rtl";
             let writing_mode = writing_mode.str().to_string();
-            let vertical = writing_mode.starts_with("vertical") || writing_mode.starts_with("sideways");
+            let vertical =
+                writing_mode.starts_with("vertical") || writing_mode.starts_with("sideways");
             let vertical_rl = writing_mode == "vertical-rl" || writing_mode == "sideways-rl";
 
             // The physical axis and direction of the key.
@@ -360,7 +362,10 @@ fn table_grid(table: &Element) -> (Vec<GridCell>, Vec<Vec<Option<usize>>>) {
                 continue;
             }
             // Skip the columns that are covered from rows above.
-            while occupancy[row_index].get(column).is_some_and(Option::is_some) {
+            while occupancy[row_index]
+                .get(column)
+                .is_some_and(Option::is_some)
+            {
                 column += 1;
             }
             let index = cells.len();
@@ -371,7 +376,12 @@ fn table_grid(table: &Element) -> (Vec<GridCell>, Vec<Vec<Option<usize>>>) {
             });
             for row_offset in 0..span(cell, "rowspan") {
                 for column_offset in 0..span(cell, "colspan") {
-                    occupy(&mut occupancy, row_index + row_offset, column + column_offset, index);
+                    occupy(
+                        &mut occupancy,
+                        row_index + row_offset,
+                        column + column_offset,
+                        index,
+                    );
                 }
             }
             column += span(cell, "colspan");

@@ -11,7 +11,6 @@ use net_traits::request::Referrer;
 use servo_constellation_traits::{LoadData, LoadOrigin, NavigationHistoryBehavior};
 use servo_url::ServoUrl;
 use style::str::HTML_SPACE_CHARACTERS;
-use crate::fetch::fetch::RequestWithGlobalScope;
 
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::Trusted;
@@ -24,6 +23,7 @@ use crate::dom::html::htmllinkelement::HTMLLinkElement;
 use crate::dom::node::NodeTraits;
 use crate::dom::svg::svgaelement::SVGAElement;
 use crate::dom::types::Element;
+use crate::fetch::fetch::RequestWithGlobalScope;
 use crate::navigation::navigate;
 
 bitflags::bitflags! {

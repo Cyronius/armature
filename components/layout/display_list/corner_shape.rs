@@ -364,7 +364,13 @@ impl Insets {
 impl CornerShapedBox {
     /// A mask of the border box inset by `insets` with shaped corners, drawn into a
     /// pixmap of `size` whose origin is at `origin` in border box coordinates.
-    fn contour_mask(&self, insets: Insets, offset: (f64, f64), origin: (f64, f64), size: (u32, u32)) -> Option<Mask> {
+    fn contour_mask(
+        &self,
+        insets: Insets,
+        offset: (f64, f64),
+        origin: (f64, f64),
+        size: (u32, u32),
+    ) -> Option<Mask> {
         let target_left = insets.left;
         let target_top = insets.top;
         let target_right = self.width - insets.right;
@@ -384,10 +390,8 @@ impl CornerShapedBox {
         let bottom_left_inset = adjusted_inset(bottom_left, insets.left, insets.bottom);
         let top_left_inset = adjusted_inset(top_left, insets.left, insets.top);
 
-        let transform = Transform::from_translate(
-            (offset.0 - origin.0) as f32,
-            (offset.1 - origin.1) as f32,
-        );
+        let transform =
+            Transform::from_translate((offset.0 - origin.0) as f32, (offset.1 - origin.1) as f32);
         let rect = Rect::from_ltrb(
             target_left as f32,
             target_top as f32,
@@ -485,7 +489,10 @@ impl CornerShapedBox {
         let width = self.width - insets.left.min(0.) - insets.right.min(0.) + 2.;
         let height = self.height - insets.top.min(0.) - insets.bottom.min(0.) + 2.;
         let scale = scale as f64;
-        let size = ((width * scale).ceil() as u32, (height * scale).ceil() as u32);
+        let size = (
+            (width * scale).ceil() as u32,
+            (height * scale).ceil() as u32,
+        );
         if size.0 == 0 || size.1 == 0 || size.0 > 8192 || size.1 > 8192 {
             return None;
         }
@@ -506,11 +513,7 @@ impl CornerShapedBox {
             (origin.0 * scale, origin.1 * scale),
             size,
         )?;
-        let pixels = mask
-            .data()
-            .iter()
-            .flat_map(|alpha| [*alpha; 4])
-            .collect();
+        let pixels = mask.data().iter().flat_map(|alpha| [*alpha; 4]).collect();
         Some((pixels, size, origin))
     }
 }
@@ -563,7 +566,8 @@ impl CornerShapedDecorations {
     pub(crate) fn rasterize(&self, scale: f32) -> Option<RasterizedDecorations> {
         let mut extent = 1f64;
         for shadow in self.shadows.iter().filter(|shadow| !shadow.inset) {
-            extent = extent.max(shadow.spread + shadow.offset.0.abs().max(shadow.offset.1.abs()) + 1.);
+            extent =
+                extent.max(shadow.spread + shadow.offset.0.abs().max(shadow.offset.1.abs()) + 1.);
         }
         let origin = (-extent, -extent);
         let width = ((self.shape.width + 2. * extent) * scale as f64).ceil() as u32;
@@ -584,7 +588,10 @@ impl CornerShapedDecorations {
         let shape = CornerShapedBox {
             width: self.shape.width * scale as f64,
             height: self.shape.height * scale as f64,
-            radii: self.shape.radii.map(|r| [r[0] * scale as f64, r[1] * scale as f64]),
+            radii: self
+                .shape
+                .radii
+                .map(|r| [r[0] * scale as f64, r[1] * scale as f64]),
             shapes: self.shape.shapes,
         };
         let mask = |insets: Insets, offset: (f64, f64)| {
@@ -606,7 +613,12 @@ impl CornerShapedDecorations {
                     inverted.invert();
                     combine_masks(&mut shadow_mask, &inverted);
                 }
-                pixmap.fill_rect(full, &paint_for(shadow.color), Transform::identity(), Some(&shadow_mask));
+                pixmap.fill_rect(
+                    full,
+                    &paint_for(shadow.color),
+                    Transform::identity(),
+                    Some(&shadow_mask),
+                );
             }
         }
 
@@ -636,7 +648,12 @@ impl CornerShapedDecorations {
                 hole.invert();
                 combine_masks(&mut padding_mask, &hole);
             }
-            pixmap.fill_rect(full, &paint_for(shadow.color), Transform::identity(), Some(&padding_mask));
+            pixmap.fill_rect(
+                full,
+                &paint_for(shadow.color),
+                Transform::identity(),
+                Some(&padding_mask),
+            );
         }
 
         if let Some(border_color) = self.border_color {
@@ -645,7 +662,12 @@ impl CornerShapedDecorations {
                     inner.invert();
                     combine_masks(&mut border_mask, &inner);
                 }
-                pixmap.fill_rect(full, &paint_for(border_color), Transform::identity(), Some(&border_mask));
+                pixmap.fill_rect(
+                    full,
+                    &paint_for(border_color),
+                    Transform::identity(),
+                    Some(&border_mask),
+                );
             }
         }
 

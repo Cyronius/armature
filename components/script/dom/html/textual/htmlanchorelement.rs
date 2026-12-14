@@ -20,8 +20,6 @@ use crate::dom::bindings::codegen::Bindings::HTMLAnchorElementBinding::HTMLAncho
 use crate::dom::bindings::codegen::Bindings::MouseEventBinding::MouseEventMethods;
 use crate::dom::bindings::codegen::Bindings::NodeBinding::NodeMethods;
 use crate::dom::bindings::inheritance::Castable;
-use crate::dom::node::NodeTraits;
-use crate::fetch::fetch::RequestWithGlobalScope;
 use crate::dom::bindings::root::{DomRoot, MutNullableDom};
 use crate::dom::bindings::str::{DOMString, USVString};
 use crate::dom::document::Document;
@@ -37,8 +35,9 @@ use crate::dom::html::links::htmlhyperlinkelementutils::{
 };
 use crate::dom::html::links::relations::{LinkRelations, follow_hyperlink};
 use crate::dom::mouseevent::MouseEvent;
-use crate::dom::node::Node;
 use crate::dom::node::virtualmethods::VirtualMethods;
+use crate::dom::node::{Node, NodeTraits};
+use crate::fetch::fetch::RequestWithGlobalScope;
 
 #[dom_struct]
 pub(crate) struct HTMLAnchorElement {

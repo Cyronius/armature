@@ -35,12 +35,12 @@ use crate::dom::node::virtualmethods::VirtualMethods;
 use crate::dom::node::{BindContext, Node, NodeTraits};
 use crate::dom::performance::performanceresourcetiming::InitiatorType;
 use crate::dom::promise::Promise;
-use crate::dom::{RootedPromise, TracedPromise};
 use crate::dom::svg::svggraphicselement::SVGGraphicsElement;
 use crate::dom::svg::svgtypes::{
     SVGLengthValue, svg_animated_length, svg_preserve_aspect_ratio, svg_uri_reference,
 };
 use crate::dom::window::layout_image::fetch_image_into_cache;
+use crate::dom::{RootedPromise, TracedPromise};
 use crate::event_loop::document_loader::{LoadBlocker, LoadType};
 use crate::fetch::fetch::{RequestWithGlobalScope, create_a_potential_cors_request};
 
@@ -461,10 +461,8 @@ impl SVGImageElementMethods<crate::DomTypeHolder> for SVGImageElement {
             Ok(false) => {
                 // Without a URL there is nothing that could ever be decoded.
                 if self.image_href().is_none_or(|href| href.is_empty()) {
-                    promise.reject_error(
-                        cx,
-                        Error::Encoding(Some("The image has no source".into())),
-                    );
+                    promise
+                        .reject_error(cx, Error::Encoding(Some("The image has no source".into())));
                 } else {
                     self.decode_promises
                         .safe_borrow_mut(cx.no_gc())

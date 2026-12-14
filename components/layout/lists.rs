@@ -215,9 +215,9 @@ fn generate_counter_representation_with_depth(
                 System::Additive => value >= 0,
                 _ => true,
             };
-            if !in_range
-                || (descriptors.range.as_ref().is_none_or(|r| r.0.is_empty())
-                    && !in_automatic_range)
+            if !in_range ||
+                (descriptors.range.as_ref().is_none_or(|r| r.0.is_empty()) &&
+                    !in_automatic_range)
             {
                 return descriptors.fallback.as_ref().map_or_else(
                     || value.to_string(),
@@ -245,9 +245,9 @@ fn generate_counter_representation_with_depth(
                     let base_style = CounterStyle::Name(base.clone());
                     let algorithm_style =
                         extended_algorithm_style(context, node, property, &base_style, depth + 1);
-                    let has_override = descriptors.negative.is_some()
-                        || descriptors.pad.is_some()
-                        || descriptors
+                    let has_override = descriptors.negative.is_some() ||
+                        descriptors.pad.is_some() ||
+                        descriptors
                             .range
                             .as_ref()
                             .is_some_and(|ranges| !ranges.0.is_empty());
@@ -277,8 +277,8 @@ fn generate_counter_representation_with_depth(
                     };
                     let add_default_negative = matches!(&algorithm_style,
                         CounterStyle::Name(name) if has_override &&
-                            matches!(name.0, atom!("upper-roman") | atom!("lower-roman")))
-                        || descriptors.pad.is_some();
+                            matches!(name.0, atom!("upper-roman") | atom!("lower-roman"))) ||
+                        descriptors.pad.is_some();
                     (representation, add_default_negative)
                 },
                 System::Additive => (
@@ -330,8 +330,8 @@ fn generate_counter_representation_with_depth(
                     let width = pad.0.resolve().unwrap_or(0).max(0) as usize;
                     let negative_width = if value < 0 && uses_negative {
                         descriptors.negative.as_ref().map_or(1, |negative| {
-                            grapheme_count(symbol_to_string(&negative.0))
-                                + negative
+                            grapheme_count(symbol_to_string(&negative.0)) +
+                                negative
                                     .1
                                     .as_ref()
                                     .map_or(0, |end| grapheme_count(symbol_to_string(end)))

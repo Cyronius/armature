@@ -5552,7 +5552,10 @@ impl TexPixels {
             let slice_y = origin.y.checked_add(slice.checked_mul(image_height)?)?;
             let top = match self.y_axis_treatment {
                 YAxisTreatment::AsIs => slice_y,
-                YAxisTreatment::Flipped => self.size.height.checked_sub(slice_y.checked_add(size.height)?)?,
+                YAxisTreatment::Flipped => self
+                    .size
+                    .height
+                    .checked_sub(slice_y.checked_add(size.height)?)?,
             };
             if top.checked_add(size.height)? > self.size.height {
                 return None;
