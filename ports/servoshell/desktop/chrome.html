@@ -16,9 +16,9 @@
     color-scheme: dark;
     --ground: #161a23; --raised: #232937; --active: #3b4661; --hover: #2b3345; --line: #414a60;
     --field: #10141b; --text: #f3f4f9; --dim: #aab3c7; --faint: #8a94a9; --accent: #93b8ff;
-    --frame: #10141b; --toolbar: #1c212c; --line-strong: #4a546b; --disabled: #5a6379; --text-on-active: #c6cddd;
-    --accent-fill: #3d568a; --accent-fill-hover: #4a66a0; --on-accent: #f3f4f9; --attention: #f0b95a;
-    --danger-fill: #8a3d3d; --on-danger: #f3f4f9; --selection: #3d568a; --shadow: rgba(5, 7, 12, .5); --on-tint: #10141b;
+    --frame: #10141b; --toolbar: #232937; --line-strong: #67728a; --disabled: #5a6379; --text-on-active: #c6cddd;
+    --accent-fill: #5171b3; --accent-fill-hover: #4a66a0; --on-accent: #ffffff; --attention: #f0b95a;
+    --danger-fill: #8a3d3d; --on-danger: #ffffff; --selection: #3d568a; --shadow: rgba(0, 0, 0, 0.5); --on-tint: #ffffff;
     --top: 0px; --side-width: 280px; --side-inset: 0px;
     --bar-width: 640px; --home-bar-width: 640px; --bar-height: 520px; --drawer-width: 280px;
     font: 13px/1.25 system-ui, sans-serif; color: var(--text); background: var(--ground);
@@ -304,6 +304,11 @@
   .side-tab { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; min-width: 32px; padding: 0 8px; border-radius: 6px; color: var(--dim); white-space: nowrap; }
   .side-tab span { display: none; }
   #sidebar.wide .side-tab span, .side-tab[aria-selected="true"] span { display: inline; }
+  #sidebar.mid .side-tab span { display: inline; }
+  #sidebar.mid .side-tab:not([aria-selected="true"]) svg { display: none; }
+  #sidebar .side-list .row:not(:hover):not([aria-current="true"]):not(:focus-visible):not(:focus-within) .close { visibility: hidden; }
+  .tile::after { content: ""; position: absolute; right: 0; bottom: 0; left: 0; height: 10px; background: linear-gradient(to bottom, transparent, var(--raised)); pointer-events: none; }
+  #sidebar[data-panel="history"]:not(.wide) .side-list .key { display: none; }
   .side-tab:hover { background: var(--hover); color: var(--text); }
   .side-tab[aria-selected="true"] { background: var(--active); color: var(--text); font-weight: 600; }
   .side-filter { position: relative; display: flex; align-items: center; height: 30px; flex: none; margin: 8px 8px 4px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); }
@@ -322,7 +327,7 @@
   #sidebar .row[aria-current="true"] .close, #sidebar .row[aria-current="true"] .count { color: var(--text-on-active); }
   #sidebar .empty { padding: 10px; line-height: 1.45; }
   .side-edge { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; cursor: col-resize; }
-  .side-edge:hover, .side-edge.dragging { background: var(--accent); }
+  .side-edge.hot, .side-edge.dragging { box-shadow: inset -2px 0 0 var(--accent); }
   /* ==== end sidebar ==== */
   /* ==== home page (classic) ==== */
   .home-column { box-sizing: border-box; display: flex; flex-direction: column; max-width: 760px; min-height: 100%; margin: 0 auto; padding: max(20px, min(12vh, 104px)) 24px 20px; }
@@ -647,7 +652,7 @@
     let sum = 0;
     for (const letter of host) sum = (sum * 31 + letter.charCodeAt(0)) % 9973;
     const icon = make("span", "icon", host[0].toUpperCase());
-    icon.style.background = theme.colors.tints[sum % theme.colors.tints.length];
+    icon.style.background = `var(--tint-${sum % theme.colors.tints.length + 1})`;
     icon.setAttribute("aria-hidden", "true");
     return icon;
   }
@@ -1089,7 +1094,7 @@
   const matches = (query, ...fields) => fields.some(field => (field || "").toLowerCase().includes(query));
   const commandRow = command => ({icon: command.icon, title: labelOf(command), key: command.key, more: command.more, run: command.run});
   const tabRow = tab => ({
-    site: tab.url || "", loading: tab.loading, title: titleOf(tab), sub: hostOf(tab.url),
+    site: tab.url === SETTINGS_URL ? undefined : tab.url || "", icon: tab.url === SETTINGS_URL ? "settings" : undefined, loading: tab.loading, title: titleOf(tab), sub: hostOf(tab.url),
     key: tab.active ? "You are here" : "Switch to tab", close: tab.id, current: tab.active, kind: "station",
     run: () => { closeBar(false); send("selectTab", {tab: tab.id}); },
   });
@@ -1101,10 +1106,11 @@
   // Every line with its tabs, as rows: the list the drawer and the Tabs tile both show.
   function lineRows() {
     const list = [];
+    const lone = classic && groups.length === 1 && !groups[0].name;
     for (const group of groups) {
       const line = members(group);
-      list.push({kind: "head", group: group.id, rail: plateRail(routeOf(group), !group.folded && line.length), title: groupName(group, line), count: line.length,
-        more: group.folded ? "right" : "down", closeLine: group, current: group.folded && line.some(({tab}) => tab.active),
+      list.push({kind: "head", group: group.id, rail: plateRail(routeOf(group), !group.folded && line.length), title: lone ? "All tabs" : groupName(group, line), count: line.length,
+        more: group.folded ? "right" : "down", closeLine: lone ? null : group, current: group.folded && line.some(({tab}) => tab.active),
         run: () => { group.folded = !group.folded; saveLines(); render(); renderBoard(); }});
       if (group.folded) continue;
       line.forEach(({tab}, at) => list.push({...tabRow(tab), rail: stationRail(line, at, routeOf(group), tab.active)}));
@@ -1116,7 +1122,7 @@
     const failed = transfer.url && !transfer.active && status.startsWith("Failed:");
     // Where a file went is too long for a row, so the row says it is saved and its tip says where.
     const saved = status.startsWith("Saved to ");
-    return {icon: "download", title: transfer.name, key: failed ? "Retry" : saved ? "Saved" : status, hint: status,
+    return {icon: failed ? "reload" : "download", title: transfer.name, key: failed ? "Failed · Retry" : saved ? "Saved" : status, hint: status,
       loading: transfer.active, run: failed ? () => send("download", {url: transfer.url}) : () => {}};
   });
 
@@ -2575,12 +2581,14 @@
     style.setProperty("--side-width", sideDragWidth + "px");
     style.setProperty("--side-inset", sideDragWidth + "px");
     byId("sidebar").classList.toggle("wide", sideDragWidth >= 300);
+    byId("sidebar").classList.toggle("mid", sideDragWidth >= 260 && sideDragWidth < 300);
     report();
   }
   function endSidebarDrag() {
     if (!sideDragging) return;
     sideDragging = false;
-    sidePart(".side-edge")?.classList.remove("dragging");
+    // A drag can end over the page, where this view is never told the pointer has left.
+    sidePart(".side-edge")?.classList.remove("dragging", "hot");
     if (sideDragWidth) setSettings({sidebarWidth: sideDragWidth});
     sideDragWidth = 0;
   }
@@ -2729,6 +2737,8 @@
     edge.setAttribute("role", "separator");
     edge.setAttribute("aria-orientation", "vertical");
     edge.setAttribute("aria-label", "Resize the sidebar");
+    edge.onmouseenter = () => edge.classList.add("hot");
+    edge.onmouseleave = () => edge.classList.remove("hot");
     edge.onmousedown = event => {
       if (event.button) return;
       event.preventDefault();
@@ -2772,8 +2782,9 @@
     if (!classic || !settings.sidebar || lineDrag?.active) return;
     const side = byId("sidebar");
     if (!side.firstChild) buildSidebar(side);
-    if (!sideDragging) side.classList.toggle("wide", sideWidth() >= 300);
+    if (!sideDragging) { side.classList.toggle("wide", sideWidth() >= 300); side.classList.toggle("mid", sideWidth() >= 260 && sideWidth() < 300); }
     const panel = sidePanel(), filtered = panel !== "tabs";
+    side.dataset.panel = panel;
     const query = filtered ? sideFilter[panel].trim().toLowerCase() : "";
     const filter = sidePart(".side-filter");
     filter.classList.toggle("filled", Boolean(filtered && sideFilter[panel]));
