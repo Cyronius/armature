@@ -733,6 +733,7 @@ pub struct OffscreenRenderingContext {
 }
 
 type RenderToParentCallback = Box<dyn Fn(&glow::Context, Rect<i32>) + Send + Sync>;
+type RenderRegionToParentCallback = Box<dyn Fn(&glow::Context, Rect<i32>, Rect<i32>) + Send + Sync>;
 
 impl OffscreenRenderingContext {
     fn new(parent_context: Rc<WindowRenderingContext>, size: PhysicalSize<u32>) -> Self {
@@ -764,6 +765,22 @@ impl OffscreenRenderingContext {
             Self::blit_framebuffer(
                 gl,
                 Rect::new(Point2D::origin(), size.to_i32()),
+                front_framebuffer_id,
+                target_rect,
+                parent_context_framebuffer_id,
+            );
+        }))
+    }
+
+    /// Like [`Self::render_to_parent_callback`], but copies only the source rectangle given.
+    pub fn render_region_to_parent_callback(&self) -> Option<RenderRegionToParentCallback> {
+        let front_framebuffer_id =
+            NonZeroU32::new(self.framebuffer.borrow().framebuffer_id).map(NativeFramebuffer)?;
+        let parent_context_framebuffer_id = self.parent_context.surfman_context.framebuffer();
+        Some(Box::new(move |gl, source_rect, target_rect| {
+            Self::blit_framebuffer(
+                gl,
+                source_rect,
                 front_framebuffer_id,
                 target_rect,
                 parent_context_framebuffer_id,
