@@ -1468,19 +1468,20 @@ impl PlatformWindow for HeadedWindow {
                 return;
             },
             EmbedderControl::SelectElement(prompt) => {
-                let rect = prompt.position().to_f32() / self.hidpi_scale_factor();
+                // Script reports these rectangles in CSS pixels, whatever their type says.
+                let rect = prompt.position().to_f32().cast_unit();
                 let rect = rect.translate(self.view_offset(webview_id)).to_untyped();
                 PageDialog::Select(prompt, rect)
             },
             EmbedderControl::ColorPicker(color_picker) => {
-                let rect = color_picker.position().to_f32() / self.hidpi_scale_factor();
+                let rect = color_picker.position().to_f32().cast_unit();
                 let rect = rect.translate(self.view_offset(webview_id)).to_untyped();
                 PageDialog::Color(color_picker, rect)
             },
             EmbedderControl::SimpleDialog(simple_dialog) => PageDialog::Simple(simple_dialog),
             EmbedderControl::ContextMenu(prompt) => {
-                let corner = prompt.position().min.to_f32() / self.hidpi_scale_factor() +
-                    self.view_offset(webview_id);
+                let corner =
+                    prompt.position().min.to_f32().cast_unit() + self.view_offset(webview_id);
                 PageDialog::ContextMenu(prompt, (corner.x, corner.y))
             },
             EmbedderControl::WebAuthn(prompt) => {
