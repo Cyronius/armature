@@ -2253,7 +2253,8 @@
     // Replacing the icon under a press would lose its click.
     if (pressed) return;
     for (const root of [byId("classic"), byId("homepage"), byId("settings")]) {
-      if (!root.hidden) for (const icon of root.querySelectorAll("svg")) icon.replaceWith(icon.cloneNode(true));
+      // The engine never un-hovers a button whose icon is replaced under the pointer.
+      if (!root.hidden) for (const icon of root.querySelectorAll("svg")) if (!icon.parentElement.matches(":hover")) icon.replaceWith(icon.cloneNode(true));
     }
   }
   function reportClassic() {
@@ -2507,7 +2508,7 @@
     const others = tabs.filter(other => other.id !== tab.id);
     return [
       {icon: "reload", title: "Reload tab", run: () => send("reload", {tab: tab.id})},
-      group && members(group).length > 1 && {icon: "right", title: "Move to a new group", run: () => moveTab(tab.id, 0)},
+      group && members(group).length > 1 && {icon: "route", title: "Move to a new group", run: () => moveTab(tab.id, 0)},
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
       {icon: "close", title: "Close tab", key: "Ctrl+W", run: () => send("closeTab", {tab: tab.id})},
       others.length > 0 && {icon: "close", title: "Close other tabs", run: () => { for (const other of others) send("closeTab", {tab: other.id}); }},
