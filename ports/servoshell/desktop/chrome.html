@@ -965,8 +965,10 @@
 
   // `address` opens the bar on the page's address, selected. `dock` opens it as the drawer; left
   // out, the bar stays where it is, and a pinned drawer always stays docked.
-  function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, mark = true} = {}) {
+  let listTabs = false;   // the tab switcher lists the open tabs before anything is typed
+  function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, mark = true, tabs = false} = {}) {
     view = name;
+    listTabs = tabs;
     pristine = Boolean(address);
     selected = 0;
     input.value = opened = address || value;
@@ -1133,7 +1135,7 @@
     const list = [];
     const section = (label, items) => { if (items.length) list.push({label}, ...items); };
     // On a new tab the board already shows everything, so the resting field lists nothing.
-    if ((home || classic) && !docked && view === "root" && !query) return list;
+    if ((home || classic) && !docked && view === "root" && !query && !listTabs) return list;
     if (view === "rename") {
       const group = currentGroup();
       if (group) list.push({icon: "pencil", title: text ? `Name this ${classic ? "tab group" : "line"} ${text}` : `Type a name for this ${classic ? "tab group" : "line"}`, key: "Enter",
@@ -2066,7 +2068,7 @@
         if (permission) return;
         send("focusChrome");
         if (dialog.kind === "passkey") drawPasskey(dialog, true);
-        else if (dialog.kind === "prompt") { field.focus(); field.select(); }
+        else if (dialog.kind === "prompt") { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
         else if (login) byId("dialog-user").focus();
         else byId("dialog-ok").focus();
       }
@@ -3304,8 +3306,13 @@
   }
 
   // ---- messages from the shell
+  let shownTab = null;
   window.updateChrome = next => {
     tabs = Object.freeze(next.map(tab => Object.freeze(tab)));
+    // An untouched address field belongs to the tab it was opened on.
+    const moved = shownTab !== (active()?.id ?? null);
+    shownTab = active()?.id ?? null;
+    if (moved && classic && surface === "bar" && view === "root" && input.value === opened) closeBar(false);
     iconOf.clear();
     for (const tab of tabs) if (tab.icon && hostOf(tab.url)) iconOf.set(hostOf(tab.url), tab.icon);
     syncLines();
@@ -3402,7 +3409,7 @@
     if (name === "bookmarksBar") { if (classic) setSettings({bookmarksBar: !settings.bookmarksBar}); }
     else if (name === "settings") openSettings();
     else if (classic && (name === "history" || name === "bookmarks")) setSettings({sidebar: !(settings.sidebar && settings.sidebarPanel === name), sidebarPanel: name});
-    else openBar(VIEWS[name] ? name : "root");
+    else openBar(VIEWS[name] ? name : "root", {tabs: classic && name === "switcher"});
   };
   window.focusAddress = () => openBar("root", {address: addressOf(active())});
   // Focus can scroll the body while the view is narrower than its new surface; undo that.
