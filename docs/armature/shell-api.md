@@ -19,10 +19,10 @@ The chrome WebView is hidden from devtools and WebDriver.
 | Function | Argument | When |
 |---|---|---|
 | `updateChrome(tabs)` | Array of tabs, in window order: `{id, active, url, title, loading, back, forward, opener, icon, dialog}` | A tab changed. `icon` is a data URL or null. `dialog` is the tab's oldest open page dialog or null (see below). |
-| `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, bookmarks, history, downloads, closed, canReopen, canRestore, profileData, ...}` | Browser-wide state changed. `profileData` says whether this run keeps saved passwords, cards and addresses (see below). |
+| `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, settings, systemTheme, bookmarks, history, downloads, closed, canReopen, canRestore, profileData, ...}` | Browser-wide state changed. `settings` is what the `settings` op last stored, or null. `systemTheme` is `"light"` or `"dark"`, and the state is sent again when the system changes it. `profileData` says whether this run keeps saved passwords, cards and addresses (see below). |
 | `chromeEvent(event)` | `{type}`: `summon` (lone Alt), `dismiss` (press on the page), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture | Input the shell saw outside the interface. |
 | `finishChromeRequest(reply)` | `{id, result}` or `{id, error}` | Answer to a request that carried an `id`. |
-| `openBrowserPanel(name)` | Panel name | A shell shortcut asked for a panel. |
+| `openBrowserPanel(name)` | `find` (Ctrl+F), `switcher` (Ctrl+Shift+A), `bookmarks` (Ctrl+B), `history` (Ctrl+H) or `bookmarksBar` (Ctrl+Shift+B) | A shell shortcut asked for a panel, or to show or hide the bookmarks toolbar. |
 | `focusAddress()` | — | Ctrl+L. |
 
 ### Page dialogs
@@ -83,7 +83,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `op` | Parameters | Effect |
 |---|---|---|
 | `ready` | — | The interface is loaded and can receive messages. |
-| `surface` | `{anchor: "left" \| "center" \| "at", x, y, width, height: number \| "full", reserve}` | The rectangle the interface draws in, at the top of the window, or with `anchor: "at"` at `x`, `y` (moved back inside the window near an edge). Opaque. `reserve` lays the page out beside it. Width 0 draws nothing. |
+| `surface` | `{anchor: "left" \| "center" \| "at", x, y, width, height: number \| "full", reserve, regions, inset}` | The rectangle the interface draws in, at the top of the window, or with `anchor: "at"` at `x`, `y` (moved back inside the window near an edge). Opaque. `reserve` lays the page out beside it. Width 0 draws nothing. `regions` and `inset` are optional; see below. |
 | `capture` / `release` | — | Start or stop receiving `pointer` events while dragging outside the surface. |
 | `focusChrome` / `focusPage` | — | Move keyboard focus to the interface or back to the page. |
 | `navigate` | `{url}` | Load in the active tab. |
@@ -94,12 +94,35 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `bookmark` | — | Toggle a bookmark for the active tab. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
 | `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |
+| `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. |
 | `download` | `{url}` | Download to the user's downloads folder. |
 | `savePage` | — | Save the active page as HTML. |
 | `find` | `{text, backward}` | Find in the active page. |
 | `dialogResponse` | `{id, accept, value, index, selected}`, or `{id, action, ...}` for a passkey prompt | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login, `color` a colour picker. |
 | `profile.*` | `{id, ...}` | Saved passwords, cards and addresses; see below. |
 | `queryDOM`, `mutateDOM`, `evaluateScript` | `{id, target, ...}` | Scripting access to a tab, answered through `finishChromeRequest`. |
+
+### Surface regions and insets
+
+A standing layout, such as a toolbar across the top with a sidebar below it and popups over the page, is not one
+rectangle. For it, ask for a surface the size of the window and say which parts of it are drawn:
+
+```js
+{op: "surface", anchor: "left", width: windowWidth, height: "full",
+ regions: [{x: 0, y: 0, width: windowWidth, height: 40}, {x: 0, y: 40, width: 240, height: windowHeight - 40}],
+ inset: {top: 40, left: 240}}
+```
+
+- `regions`: up to 8 rectangles `{x, y, width, height}` in CSS pixels from the surface's top-left corner, clipped to
+  the surface. Only they are drawn and take the pointer. The page shows, and gets the pointer, everywhere else. The
+  interface is still laid out at the surface's full size, so a region shows what the document has at that place.
+  Without `regions`, or with an empty list, the whole surface is drawn.
+- `inset`: `{top, left}` in CSS pixels, each 0 when left out. The page is laid out in the window without that much
+  of its top and left. `reserve: true` is a left inset of the surface's width. Insets do not depend on the regions:
+  cover the inset space with regions, and add regions for popups that lie over the page.
+
+Positions the shell gives the interface (`x`, `y`, `top` of a page dialog, `pointer` events) are in window
+coordinates whatever the insets are.
 
 ## Saved passwords, cards and addresses
 

@@ -10827,6 +10827,7 @@ dependencies = [
  "winit",
  "winresource",
  "xcomponent-sys",
+ "zbus",
  "zeroize",
  "zxcvbn",
 ]

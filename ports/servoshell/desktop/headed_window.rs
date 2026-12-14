@@ -357,8 +357,7 @@ impl HeadedWindow {
         {
             self.gui.borrow().chrome_origin()
         } else {
-            let gui = self.gui.borrow();
-            euclid::Vector2D::new(gui.sidebar_width().get(), 0.0)
+            self.gui.borrow().page_origin()
         }
     }
 
@@ -613,6 +612,36 @@ impl HeadedWindow {
                 || {
                     if let Some(chrome) = self.chrome.borrow().as_ref() {
                         chrome.reopen_tab(window, &state);
+                    }
+                },
+            )
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                CMD_OR_CONTROL | Modifiers::SHIFT,
+                'B',
+                || {
+                    if let Some(chrome) = self.chrome.borrow().as_ref() {
+                        chrome.open_panel("bookmarksBar");
+                    }
+                },
+            )
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                CMD_OR_CONTROL,
+                'B',
+                || {
+                    if let Some(chrome) = self.chrome.borrow().as_ref() {
+                        chrome.open_panel("bookmarks");
+                    }
+                },
+            )
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                CMD_OR_CONTROL,
+                'H',
+                || {
+                    if let Some(chrome) = self.chrome.borrow().as_ref() {
+                        chrome.open_panel("history");
                     }
                 },
             )

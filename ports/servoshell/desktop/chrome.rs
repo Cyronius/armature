@@ -9,6 +9,9 @@ use std::io::Write as _;
 use std::mem;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+use std::sync::Once;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use serde_json::{Value, json};
@@ -39,6 +42,9 @@ const DRAWER_WIDTH: f32 = 280.0;
 /// The drawer cannot be dragged narrower than this.
 const DRAWER_MIN_WIDTH: f64 = 220.0;
 
+/// A surface draws at most this many regions.
+pub(crate) const MAX_REGIONS: usize = 8;
+
 /// The rectangle the interface wants to be drawn in. The interface draws nothing at rest, so
 /// the default surface is empty and the page has the whole window.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,6 +58,10 @@ pub(crate) struct Surface {
     pub(crate) height: Option<f32>,
     /// Lay the page out beside the surface instead of drawing the surface over the page.
     pub(crate) reserve: bool,
+    /// The parts of the surface that are drawn, as `(x, y, width, height)` from its corner.
+    pub(crate) regions: [Option<(f32, f32, f32, f32)>; MAX_REGIONS],
+    /// Space the page stays clear of at the top and left of the window, as `(top, left)`.
+    pub(crate) inset: (f32, f32),
 }
 
 impl Default for Surface {
@@ -63,6 +73,8 @@ impl Default for Surface {
             width: 0.0,
             height: Some(0.0),
             reserve: false,
+            regions: [None; MAX_REGIONS],
+            inset: (0.0, 0.0),
         }
     }
 }
@@ -77,6 +89,14 @@ impl Surface {
         let at = (request["anchor"] == "at")
             .then(|| Some((length(&request["x"])?, length(&request["y"])?)))
             .flatten();
+        let mut regions = [None; MAX_REGIONS];
+        if let Some(list) = request["regions"].as_array() {
+            for (slot, region) in regions.iter_mut().zip(list) {
+                let side = |name: &str| length(&region[name]).unwrap_or_default();
+                *slot = Some((side("x"), side("y"), side("width"), side("height")));
+            }
+        }
+        let inset = &request["inset"];
         Self {
             centered: request["anchor"] == "center",
             at,
@@ -87,6 +107,11 @@ impl Surface {
                 Some(length(&request["height"]).unwrap_or_default())
             },
             reserve: request["reserve"] == true,
+            regions,
+            inset: (
+                length(&inset["top"]).unwrap_or_default(),
+                length(&inset["left"]).unwrap_or_default(),
+            ),
         }
     }
 
@@ -111,6 +136,45 @@ impl Surface {
             0.0
         };
         (x, 0.0, width, height)
+    }
+
+    /// The rectangles of the window this surface draws in and takes the pointer in.
+    pub(crate) fn regions_in(
+        &self,
+        window_width: f32,
+        window_height: f32,
+    ) -> Vec<(f32, f32, f32, f32)> {
+        let (x, y, width, height) = self.rect_in(window_width, window_height);
+        if width <= 0.0 || height <= 0.0 {
+            return Vec::new();
+        }
+        if self.regions[0].is_none() {
+            return vec![(x, y, width, height)];
+        }
+        self.regions
+            .iter()
+            .flatten()
+            .filter_map(|&(left, top, region_width, region_height)| {
+                let right = (left + region_width).min(width);
+                let bottom = (top + region_height).min(height);
+                (right > left && bottom > top)
+                    .then(|| (x + left, y + top, right - left, bottom - top))
+            })
+            .collect()
+    }
+
+    /// Where the page's top-left corner is in a window of the given size, as `(x, y)`.
+    pub(crate) fn page_origin_in(&self, window_width: f32, window_height: f32) -> (f32, f32) {
+        let (_, _, width, height) = self.rect_in(window_width, window_height);
+        let reserved = if self.reserve && height > 0.0 {
+            width
+        } else {
+            0.0
+        };
+        (
+            self.inset.1.max(reserved).min(window_width),
+            self.inset.0.min(window_height),
+        )
     }
 }
 
@@ -533,6 +597,8 @@ pub(crate) struct BrowserData {
     drawer_pinned: bool,
     /// The tiles the user put on the new tab board, as the interface gave them.
     board: Value,
+    /// The interface's own settings, as the interface gave them.
+    settings: Value,
     writer: Option<std::thread::JoinHandle<()>>,
     persist: Option<Sender<Value>>,
 }
@@ -585,6 +651,7 @@ impl BrowserData {
                 }),
             drawer_pinned: saved["drawer"]["pinned"] == true,
             board: saved["board"].clone(),
+            settings: saved["settings"].clone(),
             writer,
             persist,
         }
@@ -595,7 +662,7 @@ impl BrowserData {
             let _ = sender.send(
                 json!({"history":self.history,"bookmarks":self.bookmarks,"session":self.sessions,
                     "drawer":{"width":self.drawer_width,"pinned":self.drawer_pinned},
-                    "board":self.board}),
+                    "board":self.board,"settings":self.settings}),
             );
         }
     }
@@ -657,6 +724,75 @@ impl BrowserData {
             let _ = writer.join();
         }
     }
+}
+
+/// The desktop's colour scheme from the settings portal: 1 dark, 2 light, 0 not known.
+static PORTAL_SCHEME: AtomicU32 = AtomicU32::new(0);
+
+/// The theme the system asks for, which winit cannot tell on Wayland or X11.
+fn system_theme(window: &ServoShellWindow) -> &'static str {
+    match PORTAL_SCHEME.load(Ordering::Relaxed) {
+        1 => "dark",
+        2 => "light",
+        _ => match window.platform_window().theme() {
+            servo::Theme::Dark => "dark",
+            servo::Theme::Light => "light",
+        },
+    }
+}
+
+/// Follow `org.freedesktop.appearance` `color-scheme` on a thread, waking the shell on a change.
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+fn watch_portal_scheme(proxy: EventLoopProxy<AppEvent>) {
+    use zbus::zvariant::{OwnedValue, Value as Variant};
+
+    const NAMESPACE: &str = "org.freedesktop.appearance";
+    const KEY: &str = "color-scheme";
+    static STARTED: Once = Once::new();
+
+    // `Read` wraps its answer in a second variant, and `SettingChanged` does not.
+    fn scheme(value: &Variant) -> u32 {
+        match value {
+            Variant::U32(scheme) => *scheme,
+            Variant::Value(inner) => scheme(inner),
+            _ => 0,
+        }
+    }
+
+    STARTED.call_once(|| {
+        let watch = move || -> zbus::Result<()> {
+            let connection = zbus::blocking::Connection::session()?;
+            let settings = zbus::blocking::Proxy::new(
+                &connection,
+                "org.freedesktop.portal.Desktop",
+                "/org/freedesktop/portal/desktop",
+                "org.freedesktop.portal.Settings",
+            )?;
+            let changes = settings.receive_signal("SettingChanged")?;
+            let current: OwnedValue = settings.call("Read", &(NAMESPACE, KEY))?;
+            PORTAL_SCHEME.store(scheme(&current), Ordering::Relaxed);
+            let _ = proxy.send_event(AppEvent::Waker(None));
+            for change in changes {
+                let body = change.body();
+                let Ok((namespace, key, value)) =
+                    body.deserialize::<(String, String, OwnedValue)>()
+                else {
+                    continue;
+                };
+                if namespace == NAMESPACE && key == KEY {
+                    PORTAL_SCHEME.store(scheme(&value), Ordering::Relaxed);
+                    let _ = proxy.send_event(AppEvent::Waker(None));
+                }
+            }
+            Ok(())
+        };
+        let thread = std::thread::Builder::new().name("Armature theme".into());
+        let _ = thread.spawn(move || {
+            if let Err(error) = watch() {
+                log::debug!("Could not read the system colour scheme: {error}");
+            }
+        });
+    });
 }
 
 /// Standard base64, for the `data:` URLs site icons are handed to the interface in.
@@ -777,6 +913,8 @@ impl Chrome {
         view.show();
         let (transfer_sender, transfer_events) = mpsc::channel();
         let (profile_sender, profile_replies) = mpsc::channel();
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+        watch_portal_scheme(proxy.clone());
         Self {
             view,
             context,
@@ -993,6 +1131,8 @@ impl Chrome {
             "drawer":{"width":data.drawer_width, "pinned":data.drawer_pinned},
             "lines":*self.lines.borrow(),
             "board":data.board,
+            "settings":data.settings,
+            "systemTheme":system_theme(window),
             "closed":self.recently_closed.borrow().iter().rev().map(Url::as_str).collect::<Vec<_>>(),
             "previous":{"windows":data.previous.len(),
                 "tabs":data.previous.iter().map(|window| window.tabs.len()).sum::<usize>()},
@@ -1240,6 +1380,11 @@ impl Chrome {
             Some("board") => {
                 let mut data = state.browser_data.borrow_mut();
                 data.board = request["data"].clone();
+                data.save();
+            },
+            Some("settings") => {
+                let mut data = state.browser_data.borrow_mut();
+                data.settings = request["data"].clone();
                 data.save();
             },
             Some("capture") => self.capture.set(true),

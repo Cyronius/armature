@@ -331,7 +331,7 @@ fn search_terms_stay_in_one_query_parameter() {
 mod web_chrome {
     use serde_json::json;
 
-    use crate::desktop::chrome::{AltTap, Surface, base64, parse_hex_color};
+    use crate::desktop::chrome::{AltTap, MAX_REGIONS, Surface, base64, parse_hex_color};
     use crate::prefs::{ArgumentParsingResult, parse_command_line_arguments};
 
     fn chrome_and_web_features(arguments: &[&str]) -> (bool, bool, bool) {
@@ -444,7 +444,7 @@ mod web_chrome {
                 at: None,
                 width: 640.0,
                 height: Some(473.0),
-                reserve: false
+                ..Surface::default()
             }
         );
 
@@ -457,7 +457,8 @@ mod web_chrome {
                 at: None,
                 width: 280.0,
                 height: None,
-                reserve: true
+                reserve: true,
+                ..Surface::default()
             }
         );
 
@@ -466,6 +467,90 @@ mod web_chrome {
         let hostile = Surface::from_request(&json!({"width": -5, "height": 1e12}));
         assert_eq!(hostile.width, 0.0);
         assert_eq!(hostile.height, Some(8192.0));
+
+        let classic = Surface::from_request(&json!({
+            "width": 1280, "height": "full",
+            "regions": [{"x": 0, "y": 0, "width": 1280, "height": 40}, {"x": -3, "width": "wide"}],
+            "inset": {"top": 40, "left": 1e12},
+        }));
+        assert_eq!(classic.regions[0], Some((0.0, 0.0, 1280.0, 40.0)));
+        assert_eq!(classic.regions[1], Some((0.0, 0.0, 0.0, 0.0)));
+        assert_eq!(classic.regions[2], None);
+        assert_eq!(classic.inset, (40.0, 8192.0));
+
+        let many: Vec<_> = (0..20)
+            .map(|x| json!({"x": x, "width": 1, "height": 1}))
+            .collect();
+        let many = Surface::from_request(&json!({"width": 100, "height": 100, "regions": many}));
+        assert_eq!(many.regions.len(), MAX_REGIONS);
+        assert_eq!(many.regions[MAX_REGIONS - 1], Some((7.0, 0.0, 1.0, 1.0)));
+        for nonsense in [json!("all"), json!([]), json!({"x": 1})] {
+            let surface = Surface::from_request(&json!({"width": 100, "regions": nonsense}));
+            assert_eq!(surface.regions, Surface::default().regions);
+        }
+    }
+
+    #[test]
+    fn regions_are_clipped_to_their_surface() {
+        let whole =
+            Surface::from_request(&json!({"anchor": "center", "width": 640, "height": 400}));
+        assert_eq!(
+            whole.regions_in(1280.0, 800.0),
+            [(320.0, 0.0, 640.0, 400.0)]
+        );
+        assert!(Surface::default().regions_in(1280.0, 800.0).is_empty());
+
+        let classic = Surface::from_request(&json!({
+            "width": 1280, "height": "full",
+            "regions": [
+                {"x": 0, "y": 0, "width": 1280, "height": 40},
+                {"x": 0, "y": 40, "width": 240, "height": 2000},
+                {"x": 1200, "y": 700, "width": 200, "height": 200},
+                {"x": 1300, "y": 0, "width": 50, "height": 50},
+                {"x": 10, "y": 10, "width": 0, "height": 50},
+            ],
+        }));
+        assert_eq!(classic.rect_in(1280.0, 800.0), (0.0, 0.0, 1280.0, 800.0));
+        assert_eq!(
+            classic.regions_in(1280.0, 800.0),
+            [
+                (0.0, 0.0, 1280.0, 40.0),
+                (0.0, 40.0, 240.0, 760.0),
+                (1200.0, 700.0, 80.0, 100.0),
+            ]
+        );
+
+        // Regions that all fall outside the surface draw nothing, not the whole surface.
+        let outside = Surface::from_request(&json!({
+            "width": 100, "height": 100, "regions": [{"x": 200, "y": 0, "width": 5, "height": 5}],
+        }));
+        assert!(outside.regions_in(1280.0, 800.0).is_empty());
+
+        // Regions move with a surface that is not at the window's corner.
+        let popup = Surface::from_request(&json!({
+            "anchor": "at", "x": 100, "y": 50, "width": 200, "height": 280,
+            "regions": [{"x": 10, "y": 20, "width": 30, "height": 40}],
+        }));
+        assert_eq!(popup.regions_in(1280.0, 800.0), [(110.0, 70.0, 30.0, 40.0)]);
+    }
+
+    #[test]
+    fn the_page_starts_past_the_insets() {
+        assert_eq!(Surface::default().page_origin_in(1280.0, 800.0), (0.0, 0.0));
+        let overlay = Surface::from_request(&json!({"width": 280, "height": "full"}));
+        assert_eq!(overlay.page_origin_in(1280.0, 800.0), (0.0, 0.0));
+        let drawer =
+            Surface::from_request(&json!({"width": 280, "height": "full", "reserve": true}));
+        assert_eq!(drawer.page_origin_in(1280.0, 800.0), (280.0, 0.0));
+        assert_eq!(drawer.page_origin_in(200.0, 800.0), (200.0, 0.0));
+
+        let classic = Surface::from_request(&json!({
+            "width": 1280, "height": "full", "inset": {"top": 40, "left": 240},
+        }));
+        assert_eq!(classic.page_origin_in(1280.0, 800.0), (240.0, 40.0));
+        assert_eq!(classic.page_origin_in(100.0, 30.0), (100.0, 30.0));
+        let toolbar = Surface::from_request(&json!({"inset": {"top": 40}}));
+        assert_eq!(toolbar.page_origin_in(1280.0, 800.0), (0.0, 40.0));
     }
 
     #[test]
@@ -475,7 +560,7 @@ mod web_chrome {
             at: None,
             width: 640.0,
             height: Some(473.0),
-            reserve: false,
+            ..Surface::default()
         };
         assert_eq!(bar.rect_in(1280.0, 800.0), (320.0, 0.0, 640.0, 473.0));
         // A window narrower and shorter than the bar clips it to the window.
@@ -487,6 +572,7 @@ mod web_chrome {
             width: 280.0,
             height: None,
             reserve: true,
+            ..Surface::default()
         };
         assert_eq!(drawer.rect_in(1280.0, 800.0), (0.0, 0.0, 280.0, 800.0));
 

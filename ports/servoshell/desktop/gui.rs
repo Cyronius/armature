@@ -31,7 +31,7 @@ use egui::{FontData, FontFamily};
 use egui::{FontDefinitions, Id, LayerId, PaintCallback, Panel, pos2};
 use egui_glow::{CallbackFn, EguiGlow};
 use egui_winit::EventResponse;
-use euclid::{Length, Point2D, Rect, Scale, Size2D};
+use euclid::{Point2D, Rect, Scale, Size2D, Vector2D};
 #[cfg(any(
     target_os = "windows",
     target_os = "linux",
@@ -53,9 +53,12 @@ use crate::window::ServoShellWindow;
 pub struct Gui {
     rendering_context: Rc<OffscreenRenderingContext>,
     context: EguiGlow,
-    sidebar_width: Length<f32, DeviceIndependentPixel>,
+    /// Where the page's top-left corner is in the window, past what the web chrome reserves.
+    page_origin: Vector2D<f32, DeviceIndependentPixel>,
     /// The rectangle the web chrome is drawn in, or `Rect::NOTHING` while it shows nothing.
     chrome_rect: egui::Rect,
+    /// The parts of `chrome_rect` that are drawn over the window and take the pointer.
+    chrome_regions: Vec<egui::Rect>,
 
     /// AccessKit tree updates pending the next egui tick.
     /// This allows us to ensure that graft nodes are sent before the subtrees they graft.
@@ -211,8 +214,9 @@ impl Gui {
         Self {
             rendering_context,
             context,
-            sidebar_width: Default::default(),
+            page_origin: Vector2D::zero(),
             chrome_rect: egui::Rect::NOTHING,
+            chrome_regions: Vec::new(),
             pending_accesskit_updates: vec![],
         }
     }
@@ -239,23 +243,25 @@ impl Gui {
         self.context.on_window_event(winit_window, event)
     }
 
-    /// The width the web chrome reserves on the left, ie the distance from the left of the window
-    /// to the position of the `WebView`.
-    pub(crate) fn sidebar_width(&self) -> Length<f32, DeviceIndependentPixel> {
-        self.sidebar_width
+    /// The position of the page `WebView` in the window, past what the web chrome reserves.
+    pub(crate) fn page_origin(&self) -> Vector2D<f32, DeviceIndependentPixel> {
+        self.page_origin
     }
 
-    /// Whether the given position is over the surface the web chrome is currently drawing.
+    /// Whether the given position is over something the web chrome is currently drawing.
     pub(crate) fn chrome_contains(&self, position: Point2D<f32, DeviceIndependentPixel>) -> bool {
-        self.chrome_rect.is_positive() && self.chrome_rect.contains(pos2(position.x, position.y))
+        let position = pos2(position.x, position.y);
+        self.chrome_regions
+            .iter()
+            .any(|region| region.contains(position))
     }
 
     /// The top-left corner of the surface the web chrome is currently drawing.
-    pub(crate) fn chrome_origin(&self) -> euclid::Vector2D<f32, DeviceIndependentPixel> {
+    pub(crate) fn chrome_origin(&self) -> Vector2D<f32, DeviceIndependentPixel> {
         if self.chrome_rect.is_positive() {
-            euclid::Vector2D::new(self.chrome_rect.min.x, self.chrome_rect.min.y)
+            Vector2D::new(self.chrome_rect.min.x, self.chrome_rect.min.y)
         } else {
-            euclid::Vector2D::zero()
+            Vector2D::zero()
         }
     }
 
@@ -271,15 +277,16 @@ impl Gui {
         let Self {
             rendering_context,
             context,
-            sidebar_width,
+            page_origin,
             chrome_rect: chrome_surface_rect,
+            chrome_regions,
             ..
         } = self;
 
         let winit_window = headed_window.winit_window();
         context.run(winit_window, |ctx| {
-            *sidebar_width = Length::default();
             *chrome_surface_rect = egui::Rect::NOTHING;
+            chrome_regions.clear();
 
             if let Some(chrome) = headed_window.chrome().as_ref() &&
                 !headed_window.is_chrome_hidden()
@@ -296,14 +303,19 @@ impl Gui {
                     pos2(available.min.x + x, available.min.y + y),
                     egui::vec2(width, height),
                 );
-                if surface.reserve && chrome_rect.is_positive() {
-                    let shelf = Panel::left("web-chrome-shelf")
-                        .exact_size(width)
+                let (left, top) = surface.page_origin_in(available.width(), available.height());
+                if top > 0.0 {
+                    Panel::top("web-chrome-strip")
+                        .exact_size(top)
                         .frame(egui::Frame::NONE)
-                        .show_inside(ctx, |_| {})
-                        .response
-                        .rect;
-                    *sidebar_width = Length::new(shelf.max.x);
+                        .show_separator_line(false)
+                        .show_inside(ctx, |_| {});
+                }
+                if left > 0.0 {
+                    Panel::left("web-chrome-shelf")
+                        .exact_size(left)
+                        .frame(egui::Frame::NONE)
+                        .show_inside(ctx, |_| {});
                 }
                 let scale = ctx.pixels_per_point();
                 if chrome_rect.is_positive() {
@@ -324,6 +336,17 @@ impl Gui {
                     chrome.view.paint();
                     chrome.context.present();
                     *chrome_surface_rect = chrome_rect;
+                    chrome_regions.extend(
+                        surface
+                            .regions_in(available.width(), available.height())
+                            .into_iter()
+                            .map(|(x, y, width, height)| {
+                                egui::Rect::from_min_size(
+                                    pos2(available.min.x + x, available.min.y + y),
+                                    egui::vec2(width, height),
+                                )
+                            }),
+                    );
                 } else {
                     *chrome_surface_rect = egui::Rect::NOTHING;
                 }
@@ -351,6 +374,7 @@ impl Gui {
             // If the top parts of the GUI changed size, then update the size of the WebView and also
             // the size of its RenderingContext.
             let available_rect = ctx.available_rect_before_wrap();
+            *page_origin = Vector2D::new(available_rect.min.x, available_rect.min.y);
 
             // Build a graft node for each WebView.
             let affine = {
@@ -395,7 +419,13 @@ impl Gui {
             if chrome_surface_rect.is_positive() &&
                 let Some(chrome) = headed_window.chrome().as_ref()
             {
-                paint_webview(ctx, *chrome_surface_rect, &chrome.context);
+                for region in chrome_regions.iter() {
+                    if *region == *chrome_surface_rect {
+                        paint_webview(ctx, *region, &chrome.context);
+                    } else {
+                        paint_webview_region(ctx, *chrome_surface_rect, *region, &chrome.context);
+                    }
+                }
             }
         });
 
@@ -476,4 +506,39 @@ fn paint_webview(ctx: &egui::Ui, rect: egui::Rect, rendering_context: &Offscreen
             })),
         });
     }
+}
+
+/// Paint only `region` of an offscreen context drawn at `rect`, leaving the rest of `rect` alone.
+fn paint_webview_region(
+    ctx: &egui::Ui,
+    rect: egui::Rect,
+    region: egui::Rect,
+    rendering_context: &OffscreenRenderingContext,
+) {
+    let Some(render_to_parent) = rendering_context.render_region_to_parent_callback() else {
+        return;
+    };
+    let source_height = rendering_context.size().height as i32;
+    ctx.layer_painter(LayerId::background()).add(PaintCallback {
+        rect: region,
+        callback: Arc::new(CallbackFn::new(move |info, painter| {
+            let clip = info.viewport_in_pixels();
+            let whole = egui::epaint::ViewportInPixels::from_points(
+                &rect,
+                info.pixels_per_point,
+                info.screen_size_px,
+            );
+            let size = Size2D::new(clip.width_px, clip.height_px);
+            // The framebuffer's rows count from the bottom, and the region's from the top.
+            let source = Rect::new(
+                Point2D::new(
+                    clip.left_px - whole.left_px,
+                    source_height - (clip.top_px - whole.top_px) - clip.height_px,
+                ),
+                size,
+            );
+            let target = Rect::new(Point2D::new(clip.left_px, clip.from_bottom_px), size);
+            render_to_parent(painter.gl(), source, target);
+        })),
+    });
 }
