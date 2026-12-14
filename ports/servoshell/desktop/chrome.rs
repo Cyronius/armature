@@ -872,9 +872,9 @@ pub(crate) struct Chrome {
     /// The interface is dragging something and wants to be told where the pointer is until the
     /// button comes up, because the pointer leaves its view as it drags.
     pub(crate) capture: Cell<bool>,
-    /// Each tab's site icon as the interface is given it. An entry is dropped when the icon
+    /// Each tab's site, and its icon as the interface is given it. An entry is dropped when the icon
     /// changes, and made again the next time the tabs are described.
-    icons: RefCell<HashMap<servo::WebViewId, Option<String>>>,
+    icons: RefCell<HashMap<servo::WebViewId, (Option<String>, Option<String>)>>,
     transfers: RefCell<Vec<Value>>,
     transfer_events: Receiver<(usize, String, bool)>,
     transfer_sender: Sender<(usize, String, bool)>,
@@ -1024,6 +1024,17 @@ impl Chrome {
         self.dialogs.borrow_mut().splice(0..0, open);
         let dialogs = self.dialogs.borrow();
         let tabs: Vec<_> = window.webviews().into_iter().map(|(id, view)| {
+            let host = view.url().and_then(|url| url.host_str().map(str::to_owned));
+            let mut icons = self.icons.borrow_mut();
+            let icon = icons.entry(id).or_insert_with(|| {
+                (host.clone(), view.favicon().and_then(|icon| icon_data_url(&icon)))
+            });
+            // The engine keeps the last site's icon after a move to a site without one.
+            if icon.0 != host {
+                *icon = (host, None);
+            }
+            let icon = icon.1.clone();
+            drop(icons);
             let dialog = dialogs.iter().find(|(_, view, _)| *view == id).map(|(number, _, dialog)| {
                 let mut description = dialog.describe();
                 description["id"] = json!(number);
@@ -1039,9 +1050,7 @@ impl Chrome {
                 "back": view.can_go_back(),
                 "forward": view.can_go_forward(),
                 "opener": openers.get(&id).map(|opener| opener.to_string()),
-                "icon": self.icons.borrow_mut().entry(id).or_insert_with(|| {
-                    view.favicon().and_then(|icon| icon_data_url(&icon))
-                }).clone(),
+                "icon": icon,
             })
         }).collect();
         drop(dialogs);
