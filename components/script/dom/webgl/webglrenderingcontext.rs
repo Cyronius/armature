@@ -886,7 +886,9 @@ impl WebGLRenderingContext {
             },
             TexImageSource::OffscreenCanvas(canvas) => {
                 if !canvas.origin_is_clean() {
-                    return Err(Error::Security(None));
+                    return Err(Error::Security(Some(
+                        "The offscreen canvas is not origin-clean".into(),
+                    )));
                 }
 
                 let Some(snapshot) = canvas.get_image_data() else {

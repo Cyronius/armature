@@ -1652,7 +1652,9 @@ impl CanvasState {
         let mut saved_states = self.saved_states.borrow_mut();
         // Layers are closed by `endLayer()`.
         if saved_states.last().is_some_and(|saved| saved.is_layer) {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "restore() cannot close a layer, use endLayer()".into(),
+            )));
         }
         if let Some(saved) = saved_states.pop() {
             let clips_to_pop = self.state.borrow().clips_pushed;
@@ -1716,7 +1718,9 @@ impl CanvasState {
     pub(super) fn end_layer(&self) -> ErrorResult {
         let mut saved_states = self.saved_states.borrow_mut();
         if !saved_states.last().is_some_and(|saved| saved.is_layer) {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "endLayer() has no open layer to close".into(),
+            )));
         }
         let saved = saved_states.pop().expect("Checked above");
         drop(saved_states);
@@ -2318,7 +2322,9 @@ impl CanvasState {
     ) -> Fallible<DomRoot<ImageData>> {
         // The bitmap is not up to date while there are layers.
         if self.has_open_layers() {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "The canvas has open layers".into(),
+            )));
         }
 
         // FIXME(nox): There are many arithmetic operations here that can
