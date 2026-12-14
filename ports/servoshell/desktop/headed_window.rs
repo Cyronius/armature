@@ -315,6 +315,12 @@ impl HeadedWindow {
         window.active_webview()
     }
 
+    fn open_chrome_panel(&self, panel: &str) {
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.open_panel(panel);
+        }
+    }
+
     pub(crate) fn chrome_has_focus(&self) -> bool {
         self.chrome_focused.get() && !self.is_chrome_hidden()
     }
@@ -443,6 +449,15 @@ impl HeadedWindow {
             WindowEvent::Focused(false) => {
                 chrome.capture.set(false);
                 chrome.pointer("pointerUp", point.x, point.y);
+                // The interface saw none of the moves, so it still thinks the pointer is on it.
+                if !self.chrome_contains(point) {
+                    chrome
+                        .view
+                        .notify_input_event(InputEvent::MouseLeftViewport(
+                            MouseLeftViewportEvent::default(),
+                        ));
+                    self.hovered_webview.set(None);
+                }
                 false
             },
             _ => false,
@@ -616,7 +631,7 @@ impl HeadedWindow {
                 },
             )
             .optional_shortcut(
-                self.visible_chrome_view().is_some(),
+                self.visible_chrome_view().is_some() && self.chrome_has_focus(),
                 CMD_OR_CONTROL | Modifiers::SHIFT,
                 'B',
                 || {
@@ -626,7 +641,7 @@ impl HeadedWindow {
                 },
             )
             .optional_shortcut(
-                self.visible_chrome_view().is_some(),
+                self.visible_chrome_view().is_some() && self.chrome_has_focus(),
                 CMD_OR_CONTROL,
                 'B',
                 || {
@@ -636,7 +651,7 @@ impl HeadedWindow {
                 },
             )
             .optional_shortcut(
-                self.visible_chrome_view().is_some(),
+                self.visible_chrome_view().is_some() && self.chrome_has_focus(),
                 CMD_OR_CONTROL,
                 'H',
                 || {
@@ -1029,6 +1044,14 @@ impl HeadedWindow {
                         z: 0.0,
                         mode,
                     };
+                    // The page can move under a still pointer when a toolbar or the sidebar changes.
+                    if self.chrome.borrow().is_some() &&
+                        let Some(point) = self.last_mouse_position.get()
+                    {
+                        let mut point = point * self.hidpi_scale_factor();
+                        point -= self.view_offset(webview.id()) * self.hidpi_scale_factor();
+                        self.webview_relative_mouse_point.set(point);
+                    }
                     let point = self.webview_relative_mouse_point.get();
                     webview.notify_input_event(InputEvent::Wheel(WheelEvent::new(
                         delta,
@@ -1441,7 +1464,26 @@ impl PlatformWindow for HeadedWindow {
             .shortcut(CMD_OR_CONTROL, 'R', || webview.reload())
             .shortcut(Modifiers::empty(), Key::Named(NamedKey::F5), || {
                 webview.reload()
-            });
+            })
+            // A page may use these keys itself (bold, for one), so they open panels only if it does not.
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                CMD_OR_CONTROL | Modifiers::SHIFT,
+                'B',
+                || self.open_chrome_panel("bookmarksBar"),
+            )
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                CMD_OR_CONTROL,
+                'B',
+                || self.open_chrome_panel("bookmarks"),
+            )
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                CMD_OR_CONTROL,
+                'H',
+                || self.open_chrome_panel("history"),
+            );
     }
 
     fn has_platform_focus(&self) -> bool {

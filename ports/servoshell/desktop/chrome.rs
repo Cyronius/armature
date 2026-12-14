@@ -1384,8 +1384,10 @@ impl Chrome {
             },
             Some("settings") => {
                 let mut data = state.browser_data.borrow_mut();
-                data.settings = request["data"].clone();
-                data.save();
+                if data.settings != request["data"] && request["data"].to_string().len() <= 65536 {
+                    data.settings = request["data"].clone();
+                    data.save();
+                }
             },
             Some("capture") => self.capture.set(true),
             Some("release") => self.capture.set(false),

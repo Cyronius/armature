@@ -2250,6 +2250,8 @@
   const iconNode = name => { const holder = make("span"); holder.innerHTML = svg(name); return holder.firstChild; };
   // The engine can lose a standing icon's picture when other icons are drawn, so they are made again.
   function refreshIcons() {
+    // Replacing the icon under a press would lose its click.
+    if (pressed) return;
     for (const root of [byId("classic"), byId("homepage"), byId("settings")]) {
       if (!root.hidden) for (const icon of root.querySelectorAll("svg")) icon.replaceWith(icon.cloneNode(true));
     }
@@ -2317,7 +2319,7 @@
     const field = event.target;
     if (field instanceof HTMLInputElement && field.selectionStart !== field.selectionEnd) field.setSelectionRange(field.selectionEnd, field.selectionEnd);
   }, true);
-  document.addEventListener("mouseup", () => { pressed = false; }, true);
+  document.addEventListener("mouseup", () => { pressed = false; if (classic) setTimeout(refreshIcons); }, true);
   input.addEventListener("focus", () => {
     if (!classic || surface === "bar") return;
     selectOnRelease = true;
@@ -2343,12 +2345,15 @@
     if (surface === "bar" && !inside("bar") && !inside("urlbar")) closeBar(false);
   }, true);
   document.addEventListener("keydown", event => {
-    if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "b") {
+    if (classic && event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "b") {
       event.preventDefault();
       setSettings({bookmarksBar: !settings.bookmarksBar});
     }
   });
 
+  document.addEventListener("focusin", event => {
+    if (classic && surface === "bar" && event.target !== input && !byId("bar").contains(event.target)) closeBar(false);
+  });
   let stripDrawn = "";
   function tabElement(tab, colour, narrow) {
     const element = make("div", "tab" + (narrow ? " narrow" : ""));
@@ -2674,7 +2679,7 @@
   }
   // Cheap to compute, and it changes whenever what the panel shows would.
   function sideKey(panel, query) {
-    const head = [panel, query, themeId, browser.origin, browser.bookmarked].join("\u0001");
+    const head = [panel, query, themeId, browser.origin, browser.bookmarked, [...iconOf].map(([host, icon]) => host + icon.length).join()].join("\u0001");
     if (panel === "tabs") return head + JSON.stringify(lineRows(), (name, value) => name === "closeLine" ? undefined : value);
     if (panel === "bookmarks") return head + JSON.stringify(browser.bookmarks || []);
     const history = browser.history || [];
@@ -3305,6 +3310,7 @@
     // On a new tab this view is the page, so the keyboard belongs here.
     const shown = home || settingsTab ? active().id : null;
     if (shown && shown !== homeTab) send("focusChrome");
+    if (wasSettings && !settingsTab && !home && surface !== "bar") send("focusPage");
     homeTab = shown;
     if (surface === "bar" || boardHome()) render(); else updateTag();
     renderBoard();

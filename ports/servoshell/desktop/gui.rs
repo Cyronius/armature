@@ -398,7 +398,12 @@ impl Gui {
                     });
                 }
             }
-            let size = Size2D::new(available_rect.width(), available_rect.height()) * scale;
+            // Each edge is rounded as egui rounds it, so the page is as large as the space it is drawn into.
+            let edge = |points: f32| (points * scale.get()).round();
+            let size = Size2D::<f32, DevicePixel>::new(
+                edge(available_rect.max.x) - edge(available_rect.min.x),
+                edge(available_rect.max.y) - edge(available_rect.min.y),
+            );
             if let Some(webview) = window.active_webview() &&
                 size != webview.size()
             {
