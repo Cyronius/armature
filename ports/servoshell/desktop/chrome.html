@@ -1570,6 +1570,8 @@
     if (surface !== "bar" || onBoard) return;
     if (view === "edit") {
       if (event.key === "Escape") { event.preventDefault(); leaveEditor(); }
+      // The engine does not submit a form on Enter by itself.
+      if (event.key === "Enter" && event.target instanceof HTMLInputElement && byId("editor").contains(event.target)) { event.preventDefault(); byId("editor").requestSubmit(); }
       return;
     }
     const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
@@ -1625,7 +1627,10 @@
     VIEWS.edit = [(entry ? "Edit " : "New ") + KINDS[kind].one, KINDS[kind].icon];
     openBar("edit", {focus: false});
     drawEditor();
-    byId("editor").querySelector("input")?.focus();
+    const focusFirst = () => { if (view === "edit" && !byId("editor").contains(document.activeElement)) byId("editor").querySelector("input")?.focus(); };
+    focusFirst();
+    // The engine drops this focus when the click that opened the form finishes, so ask again.
+    for (const wait of [0, 150]) setTimeout(focusFirst, wait);
   }
   function forgetEditor() {
     editing = null;
