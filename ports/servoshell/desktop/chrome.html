@@ -378,7 +378,8 @@
   .set-body p.set-small { font-size: 12px; }
   .set-body p.set-error { color: var(--attention); }
   .set-body p.set-about { max-width: none; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; }
-  .set-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  /* Four cards to a band: four across, or two when four will not fit, never three and one. */
+  .set-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(25% - 7.5px, min(50% - 5px, (630px - 100%) * 999)), 1fr)); gap: 10px; }
   .set-layouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 10px; }
   .set-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 5px 5px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); text-align: left; }
   .set-card:hover { border-color: var(--line-strong); }
@@ -2186,16 +2187,19 @@
     style.setProperty("color-scheme", theme.scheme);
     return true;
   }
+  let settingsSent = 0;
   function setSettings(patch) {
     settings = {...settings, ...patch};
     settingsSaved = JSON.stringify(settings);
+    settingsSent = Date.now();
     send("settings", {data: settings});
     applySettings();
   }
   function adoptSettings(saved) {
     const next = {...DEFAULTS, ...(saved && typeof saved === "object" ? saved : {})};
     const encoded = JSON.stringify(next);
-    if (encoded !== settingsSaved) {
+    // State sent just before a change here still carries the old settings.
+    if (encoded !== settingsSaved && Date.now() - settingsSent > 500) {
       settingsSaved = encoded;
       settings = next;
       applySettings();
