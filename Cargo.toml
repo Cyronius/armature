@@ -55,6 +55,7 @@ async-compression = { version = "0.4.12", default-features = false }
 async-recursion = "1.1"
 async-tungstenite = { version = "0.35", features = ["tokio-rustls-webpki-roots"] }
 atomic_refcell = "0.1.14"
+autofill = { path = "third_party/application-services/components/autofill" }
 aws-lc-rs = { version = "1.17", default-features = false, features = ["aws-lc-sys"] }
 backtrace = "0.3"
 base64 = "0.23.0"
@@ -85,6 +86,7 @@ cssparser = { version = "0.38", features = ["serde"] }
 ctr = { version = "0.10", features = ["zeroize"] }
 ctutils = "0.4"
 data-url = "0.3"
+db-crypto = { path = "third_party/application-services/components/support/db-crypto" }
 dirs = "7.0"
 dpi = "0.1"
 dwrote = "0.11.5"
@@ -162,6 +164,7 @@ keyboard-types = { version = "0.8.3", features = ["serde", "webdriver"] }
 kurbo = { version = "0.13.1", features = ["euclid"] }
 libc = "0.2"
 log = "0.4.32"
+logins = { path = "third_party/application-services/components/logins" }
 mach2 = "0.7"
 malloc_size_of_derive = "0.1"
 markup5ever = { path = "third_party/markup5ever" }
@@ -176,6 +179,7 @@ napi-ohos = "1.2.0"
 nix = "0.30"
 nom = "8.0.0"
 nom-rfc8288 = "0.4.0"
+nss = { package = "nss-as", path = "third_party/application-services/components/support/rc_crypto/nss" }
 num-complex = "0.4.6"
 num-derive = "0.4.2"
 num-traits = "0.2"
@@ -214,6 +218,7 @@ phf = { version = "0.14", features = ["macros"] }
 phf_codegen = "0.14"
 phf_shared = "0.14"
 pkcs8 = "0.11"
+places = { path = "third_party/application-services/components/places" }
 pollster = "1.0"
 postcard = { version = "1.1.3", default-features = false, features = ["use-std"] }
 prettyplease = "0.2.32"
@@ -268,6 +273,7 @@ surfman = "0.14.0"
 svgtypes = "0.16"
 swapper = "0.1"
 syn = { version = "2", default-features = false, features = ["clone-impls", "derive", "parsing"] }
+sync-guid = { path = "third_party/application-services/components/support/guid" }
 synstructure = "0.13"
 sys-locale = "0.3"
 taffy = { version = "0.15.1", default-features = false, features = ["calc", "grid", "std"] }
@@ -349,6 +355,7 @@ paint = { package = "servo-paint", version = "=0.7.0", path = "components/paint"
 paint_api = { package = "servo-paint-api", version = "=0.7.0", path = "components/shared/paint" }
 pixels = { package = "servo-pixels", version = "=0.7.0", path = "components/pixels" }
 profile = { package = "servo-profile", version = "=0.7.0", path = "components/profile" }
+profile_data = { package = "servo-profile-data", version = "=0.7.0", path = "components/profile_data" }
 profile_traits = { package = "servo-profile-traits", version = "=0.7.0", path = "components/shared/profile" }
 script = { package = "servo-script", version = "=0.7.0", path = "components/script" }
 script_bindings = { package = "servo-script-bindings", version = "=0.7.0", path = "components/script_bindings" }

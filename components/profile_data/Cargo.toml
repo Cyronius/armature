@@ -13,15 +13,18 @@ description = "Armature's saved logins, cards, addresses, bookmarks and history,
 name = "profile_data"
 path = "lib.rs"
 
+[lints]
+workspace = true
+
 [dependencies]
-autofill = { path = "../../third_party/application-services/components/autofill" }
-db-crypto = { path = "../../third_party/application-services/components/support/db-crypto" }
+autofill = { workspace = true }
+db-crypto = { workspace = true }
 log = { workspace = true }
-logins = { path = "../../third_party/application-services/components/logins" }
-nss = { package = "nss-as", path = "../../third_party/application-services/components/support/rc_crypto/nss" }
-places = { path = "../../third_party/application-services/components/places" }
+logins = { workspace = true }
+nss = { workspace = true }
+places = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
-sync-guid = { path = "../../third_party/application-services/components/support/guid" }
+sync-guid = { workspace = true }
 url = { workspace = true }
 zeroize = { workspace = true }
 
