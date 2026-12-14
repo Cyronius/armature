@@ -1282,8 +1282,9 @@
     crumb.hidden = view === "root";
     if (view !== "root") {
       crumb.innerHTML = svg("close");
-      crumb.prepend(VIEWS[view][0]);
-      crumb.setAttribute("aria-label", "Leave " + VIEWS[view][0]);
+      const label = classic && view === "rename" ? "Rename tab group" : VIEWS[view][0];
+      crumb.prepend(label);
+      crumb.setAttribute("aria-label", "Leave " + label);
     }
     byId("ghost").textContent = classic && view === "root" ? "Search or enter address" : PLACEHOLDER[view];
     byId("ghost").hidden = Boolean(input.value);
