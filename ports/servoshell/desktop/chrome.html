@@ -45,7 +45,8 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 
-  #bar { position: relative; z-index: 3; display: flex; flex-direction: column; width: var(--bar-width); max-height: var(--bar-height); border: 1px solid var(--line); border-top: 0; }
+  #bar { position: relative; z-index: 3; display: flex; flex-direction: column; width: var(--bar-width); max-height: var(--bar-height); border: 1px solid var(--line); border-top: 0; background: var(--ground); }
+  #dialog, #tag, #corner { background-color: var(--ground); }
   /* Docked, the same bar is the drawer: against the left edge, as tall as the window, as wide as the
      user left it. */
   #bar.docked { width: var(--drawer-width); height: 100vh; max-height: none; border: 0; border-right: 1px solid var(--line); }
@@ -255,7 +256,7 @@
   #classic { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
   #strip { position: absolute; top: 0; right: 0; left: 0; display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 6px; background: var(--frame); }
   #tabs { display: flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; height: 100%; overflow: hidden; }
-  .tab { --row: var(--frame); position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 200px; min-width: 40px; height: 32px; padding: 0 6px 0 10px; border-radius: 8px; background: var(--row); color: var(--dim); cursor: default; }
+  .tab { --row: var(--frame); position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 200px; width: 200px; min-width: 40px; height: 32px; padding: 0 6px 0 10px; border-radius: 8px; background: var(--row); color: var(--dim); cursor: default; }
   .tab:hover { --row: var(--hover); color: var(--text); }
   .tab[aria-selected="true"] { --row: var(--toolbar); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
   .tab .close { display: none; margin-left: -4px; }
@@ -958,7 +959,7 @@
 
   // `address` opens the bar on the page's address, selected. `dock` opens it as the drawer; left
   // out, the bar stays where it is, and a pinned drawer always stays docked.
-  function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, select = true} = {}) {
+  function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, mark = true} = {}) {
     view = name;
     pristine = Boolean(address);
     selected = 0;
@@ -973,7 +974,7 @@
     if (current > 0) select(current);
     if (!focus) return;
     input.focus();
-    if (address && select) input.select();
+    if (address && mark) input.select();
   }
   function applyDock() {
     byId("bar").classList.toggle("docked", docked);
@@ -1074,9 +1075,9 @@
     {label: "Browser preferences", icon: "settings", run: () => go("servo:preferences")},
     {label: "Passwords, cards and addresses", icon: "key", when: () => browser.profileData, run: () => { openBar("saved"); loadSaved(); }},
     {get label() { return classic ? "New tab group" : "New line"; }, icon: "plus", run: newLine},
-    {label: "Rename this line", icon: "pencil", when: currentGroup, run: () => openBar("rename", {value: currentGroup().name})},
+    {get label() { return classic ? "Rename this tab group" : "Rename this line"; }, icon: "pencil", when: currentGroup, run: () => openBar("rename", {value: currentGroup().name})},
     {get label() { return classic ? "Move this tab to a new group" : "Move this tab to a new line"; }, icon: "right", when: () => currentGroup() && members(currentGroup()).length > 1, run: () => { moveToNewLine(); openBar("root"); }},
-    {label: "Close this line", icon: "close", when: currentGroup, run: () => { const group = currentGroup(); closeBar(); closeLine(group); }},
+    {get label() { return classic ? "Close this tab group" : "Close this line"; }, icon: "close", when: currentGroup, run: () => { const group = currentGroup(); closeBar(); closeLine(group); }},
     {label: () => pinned ? "Unpin the drawer" : "Keep the drawer open", icon: "drawer", when: () => !classic, run: () => setPinned(!pinned)},
     {label: () => settings.bookmarksBar ? "Hide the bookmarks toolbar" : "Show the bookmarks toolbar", key: "Ctrl+Shift+B", icon: "bookmark", when: () => classic, run: () => { closeBar(); setSettings({bookmarksBar: !settings.bookmarksBar}); }},
     {label: () => settings.sidebar ? "Hide the sidebar" : "Show the sidebar", icon: "drawer", when: () => classic, run: () => { closeBar(); setSettings({sidebar: !settings.sidebar}); }},
@@ -1128,7 +1129,7 @@
     if ((home || classic) && !docked && view === "root" && !query) return list;
     if (view === "rename") {
       const group = currentGroup();
-      if (group) list.push({icon: "pencil", title: text ? "Name this line " + text : "Type a name for this line", key: "Enter",
+      if (group) list.push({icon: "pencil", title: text ? `Name this ${classic ? "tab group" : "line"} ${text}` : `Type a name for this ${classic ? "tab group" : "line"}`, key: "Enter",
         run: () => { group.name = text.slice(0, 60); saveLines(); openBar("root"); }});
     } else if (view === "find") {
       list.push({icon: "search", title: "Next match", key: "Enter", run: () => send("find", {text: input.value, backward: false})},
@@ -2241,9 +2242,16 @@
   // ---- the classic layout: tab strip, toolbar, bookmarks toolbar, menu
   PATHS.menu = '<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>';
   const iconNode = name => { const holder = make("span"); holder.innerHTML = svg(name); return holder.firstChild; };
+  // The engine can lose a standing icon's picture when other icons are drawn, so they are made again.
+  function refreshIcons() {
+    for (const root of [byId("classic"), byId("homepage"), byId("settings")]) {
+      if (!root.hidden) for (const icon of root.querySelectorAll("svg")) icon.replaceWith(icon.cloneNode(true));
+    }
+  }
   function reportClassic() {
     const width = windowWidth, height = windowHeight;
     if (!width || !height) return;
+    refreshIcons();
     placeClassic(width, height);
     const top = topHeight(), left = sideWidth();
     let regions = [{x: 0, y: 0, width, height}];
@@ -2307,7 +2315,7 @@
   input.addEventListener("focus", () => {
     if (!classic || surface === "bar") return;
     selectOnRelease = true;
-    openBar("root", {address: addressOf(active()), select: false});
+    openBar("root", {address: addressOf(active()), mark: false});
     // Focus from the keyboard selects at once; a press waits for its release, below.
     setTimeout(() => {
       if (pressed || !selectOnRelease || document.activeElement !== input) return;
