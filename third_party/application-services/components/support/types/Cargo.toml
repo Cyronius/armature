@@ -8,8 +8,8 @@ license = "MPL-2.0"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-# Armature (AA-001): Servo's SQLite version; two libsqlite3-sys versions cannot be linked together.
-rusqlite = { version = "0.38.0", features = ["functions", "bundled"] }
+# Armature (AA-001, AA-003): Servo's SQLite version; two libsqlite3-sys versions cannot be linked together.
+rusqlite = { version = ">=0.38, <0.42", features = ["functions", "bundled"] }
 serde = "1"
 serde_derive = "1"
 serde_json = "1"

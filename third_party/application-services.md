@@ -76,3 +76,11 @@ Each entry has this form (the check reads the `### AA-NNN` headings and the `Fil
   `NSS_DIR` the build script now asks `pkg-config` for the system NSS's library and header directories and links it
   dynamically. Servo's build then needs no extra setup on Linux.
 - Upstream: Armature-only; upstream wants its pinned NSS on every platform.
+
+### AA-003: Accept rusqlite 0.41
+- Files: `components/autofill/Cargo.toml`, `components/logins/Cargo.toml`, `components/places/Cargo.toml`, `components/support/guid/Cargo.toml`, `components/support/interrupt/Cargo.toml`, `components/support/rc_crypto/nss/nss_sys/Cargo.toml`, `components/support/sql/Cargo.toml`, `components/support/sql/src/debug_tools.rs`, `components/support/types/Cargo.toml`, `components/tabs/Cargo.toml`, `components/viaduct/Cargo.toml`
+- Why: `libsqlite3-sys` before 0.39 bundles a SQLite with CVE-2026-119375 (RUSTSEC-2026-0459), and the fix comes with
+  rusqlite 0.41. The manifests accept rusqlite 0.38 to 0.41 (`libsqlite3-sys` 0.36 to 0.39), so the copy builds with
+  whichever one Servo uses. rusqlite 0.41 turns a `ValueRef` into a `Value` only fallibly, so `sql-support`'s `dbg()`
+  reads its argument with `Context::get`, which works with both.
+- Upstream: Would go upstream with their next rusqlite bump.

@@ -70,7 +70,8 @@ fn dbg(ctx: &Context<'_>) -> rusqlite::Result<Value> {
     Ok(if ctx.is_empty() {
         Value::Null
     } else {
-        ctx.get_raw(ctx.len() - 1).into()
+        // Armature (AA-003): rusqlite 0.41 converts a ValueRef to a Value only fallibly.
+        ctx.get(ctx.len() - 1)?
     })
 }
 

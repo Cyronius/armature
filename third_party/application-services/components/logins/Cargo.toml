@@ -48,8 +48,8 @@ nss-as = { path = "../support/rc_crypto/nss", default-features = false }
 interrupt-support = { path = "../support/interrupt" }
 error-support = { path = "../support/error" }
 metrics-support = { path = "../support/metrics" }
-# Armature (AA-001): Servo's SQLite version; two libsqlite3-sys versions cannot be linked together.
-rusqlite = { version = "0.38.0", features = ["limits", "unlock_notify"] }
+# Armature (AA-001, AA-003): Servo's SQLite version; two libsqlite3-sys versions cannot be linked together.
+rusqlite = { version = ">=0.38, <0.42", features = ["limits", "unlock_notify"] }
 sync-guid = { path = "../support/guid", features = ["rusqlite_support", "random"] }
 thiserror = "2"
 anyhow = "1.0"
