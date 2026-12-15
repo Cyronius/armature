@@ -296,6 +296,10 @@
   #appmenu { position: absolute; z-index: 6; width: 300px; max-height: calc(100vh - 100px); overflow-y: auto; padding: 4px; border: 1px solid var(--line-strong); background: var(--ground); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   #appmenu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
   #appmenu:focus { outline: none; }
+  #menu-button svg { width: 18px; height: 18px; }
+  /* While the menu is open its button joins it like a tab, so the menu reads as hanging from it. */
+  #toolbar #menu-button[aria-expanded="true"] { position: relative; z-index: 7; border: 1px solid var(--line-strong); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--ground); color: var(--text); }
+  #toolbar #menu-button[aria-expanded="true"]::after { content: ""; position: absolute; top: 100%; right: -1px; left: -1px; height: 6px; border: 1px solid var(--line-strong); border-top: 0; border-bottom: 0; background: var(--ground); }
   #sidebar { position: absolute; top: var(--top); bottom: 0; left: 0; display: flex; flex-direction: column; width: var(--side-width); border-right: 1px solid var(--line); background: var(--ground); }
   #homepage, #settings { position: fixed; z-index: 2; top: var(--top); right: 0; bottom: 0; left: var(--side-inset); overflow-y: auto; background: var(--ground); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   /* ==== sidebar (classic) ==== */
@@ -2263,7 +2267,6 @@
   }
 
   // ---- the classic layout: tab strip, toolbar, bookmarks toolbar, menu
-  PATHS.menu = '<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>';
   const iconNode = name => { const holder = make("span"); holder.innerHTML = svg(name); return holder.firstChild; };
   // The engine can lose a standing icon's picture when other icons are drawn, so they are made again.
   function refreshIcons() {
@@ -2318,7 +2321,8 @@
     const menu = byId("appmenu");
     if (!menu.hidden) {
       const rect = menu.getBoundingClientRect();
-      menu.style.left = Math.max(0, Math.min(width - rect.width, menuAt ? menuAt.x : width - rect.width - 6)) + "px";
+      const right = Math.round(byId("menu-button").getBoundingClientRect().right) || width - 6;
+      menu.style.left = Math.max(0, Math.min(width - rect.width, menuAt ? menuAt.x : right - rect.width)) + "px";
       menu.style.top = Math.max(0, Math.min(height - rect.height, menuAt ? menuAt.y : under)) + "px";
     }
   }
@@ -2501,7 +2505,7 @@
   };
   byId("sidebar-button").innerHTML = svg("drawer");
   byId("sidebar-button").onclick = () => setSettings({sidebar: !settings.sidebar});
-  byId("menu-button").innerHTML = svg("menu");
+  byId("menu-button").innerHTML = MARK;
   byId("menu-button").onclick = () => toggleMenu(byKeyboard);
 
   // The menu holds what the toolbar does not: one place for history, bookmarks, downloads and settings.

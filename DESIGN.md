@@ -636,7 +636,8 @@ regions, each opaque, so the page shows everywhere else.
 - **Page:** inset by 82px at the top (112px with the bookmarks toolbar) and by the sidebar's width at the left.
 - **Popups:** hang 81px from the top, overlapping the toolbar's bottom edge by a pixel. Suggestions are as wide as
   the address field, at least 480px, centred on it and never wider than the window; at most 520px tall and never
-  taller than the window less 100px. The menu is 300px wide, 6px from the right edge. A page's dialog is 440px
+  taller than the window less 100px. The menu is 300px wide, its right edge on the menu button's (6px from the window's), and while it is open that
+  button, which shows the mark, is drawn on Ground with a Strong Edge and no bottom edge, joined to the menu like a tab. A page's dialog is 440px
   wide, centred over the page. A context menu or a `<select>` list opens where the page asked. None leaves the
   window.
 - **Home page:** covers the page area. One column up to 760px wide, 24px at the sides: the mark at 40px with the
