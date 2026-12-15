@@ -582,3 +582,11 @@ Each entry has this form (the check reads the `### AS-NNN` headings and the `Fil
   Gecko does, matching the topmost modal element state. The user agent style sheet uses it to keep
   the topmost modal dialog from being inert while the rest of the document is.
 - Upstream: Could go upstream, but Servo's AI policy currently prevents sending it.
+
+### AS-541: Draw color-scheme: normal in the light scheme
+- Files: `style/device/servo.rs`
+- Why: An element whose `color-scheme` names no scheme is not aware of color schemes and gets the
+  browser's default, light, scheme, as in Gecko and Blink. Servo gave it the preferred scheme, so
+  with a dark preference a page that sets only a light background drew its default text in a light
+  color. Pages that declare both `light` and `dark` still follow the preference.
+- Upstream: Could go upstream, but Servo's AI policy currently prevents sending it.
