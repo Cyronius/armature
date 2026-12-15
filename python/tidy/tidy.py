@@ -868,6 +868,7 @@ def parse_vendored_log(copy: VendoredCopy) -> dict[str, tuple[int, set[str]]]:
     entries: dict[str, tuple[int, set[str]]] = {}
     current = None
     in_code_block = False
+    in_files = False
     with open(os.path.join(TOPDIR, copy.log), encoding="utf-8") as log:
         for line_number, line in enumerate(log, start=1):
             if line.startswith("```"):
@@ -878,8 +879,15 @@ def parse_vendored_log(copy: VendoredCopy) -> dict[str, tuple[int, set[str]]]:
             if match := copy.entry.match(line):
                 current = match.group(1)
                 entries[current] = (line_number, set())
+                in_files = False
             elif current and (match := VENDORED_FILES.match(line)):
                 entries[current][1].update(re.findall(r"`([^`]+)`", match.group(1)))
+                in_files = True
+            elif current and in_files and line.startswith("  "):
+                # A long `- Files:` list wraps onto indented lines.
+                entries[current][1].update(re.findall(r"`([^`]+)`", line))
+            else:
+                in_files = False
     return entries
 
 
