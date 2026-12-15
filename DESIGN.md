@@ -1,0 +1,868 @@
+---
+name: Armature
+description: A desktop browser with a familiar tab strip and toolbar, twelve colour themes, and an optional layout that draws nothing until it is called.
+colors:
+  frame: "#10141b"
+  toolbar: "#232937"
+  ground: "#161a23"
+  raised: "#232937"
+  hover: "#2b3345"
+  active: "#3b4661"
+  field: "#10141b"
+  line: "#414a60"
+  line-strong: "#67728a"
+  text: "#f3f4f9"
+  dim: "#aab3c7"
+  faint: "#8a94a9"
+  disabled: "#5a6379"
+  text-on-active: "#c6cddd"
+  accent: "#93b8ff"
+  accent-fill: "#5171b3"
+  accent-fill-hover: "#4a66a0"
+  on-accent: "#ffffff"
+  attention: "#f0b95a"
+  danger-fill: "#8a3d3d"
+  on-danger: "#ffffff"
+  selection: "#3d568a"
+  shadow: "rgba(0, 0, 0, 0.5)"
+  route-1: "#ed8c85"
+  route-2: "#db9d4f"
+  route-3: "#79bf7b"
+  route-4: "#25c2c9"
+  route-5: "#81abf7"
+  route-6: "#d290d5"
+  tint-1: "#934951"
+  tint-2: "#8c541f"
+  tint-3: "#497032"
+  tint-4: "#017272"
+  tint-5: "#39659b"
+  tint-6: "#79508a"
+  on-tint: "#ffffff"
+  daylight-frame: "#dee1e6"
+  daylight-toolbar: "#f5f7f8"
+  daylight-ground: "#f1f2f4"
+  daylight-raised: "#fcfcfd"
+  daylight-hover: "#e6e8eb"
+  daylight-active: "#d8dce0"
+  daylight-field: "#fefeff"
+  daylight-line: "#d5d7da"
+  daylight-line-strong: "#878c93"
+  daylight-text: "#1f2225"
+  daylight-dim: "#4b5159"
+  daylight-faint: "#5c646e"
+  daylight-disabled: "#a0a6ae"
+  daylight-text-on-active: "#43484e"
+  daylight-accent: "#286ac8"
+  daylight-accent-fill: "#2365c2"
+  daylight-accent-fill-hover: "#0e54af"
+  daylight-on-accent: "#ffffff"
+  daylight-attention: "#a15e11"
+  daylight-danger-fill: "#b63032"
+  daylight-on-danger: "#ffffff"
+  daylight-selection: "#c0d9fd"
+  daylight-shadow: "rgba(24, 28, 40, 0.16)"
+  daylight-route-1: "#d05b55"
+  daylight-route-2: "#b17107"
+  daylight-route-3: "#35923e"
+  daylight-route-4: "#048d93"
+  daylight-route-5: "#4d7eda"
+  daylight-route-6: "#b162b6"
+  daylight-tint-1: "#b75a64"
+  daylight-tint-2: "#ab6520"
+  daylight-tint-3: "#538235"
+  daylight-tint-4: "#0b8484"
+  daylight-tint-5: "#4278bc"
+  daylight-tint-6: "#9563ab"
+  daylight-on-tint: "#ffffff"
+typography:
+  heading:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "20px"
+    fontWeight: 600
+    lineHeight: 1.25
+  section:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 600
+    lineHeight: 1.45
+  field:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.25
+  address:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.25
+  body:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 400
+    lineHeight: 1.25
+  title:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 600
+    lineHeight: 1.25
+  label:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "12px"
+    fontWeight: 400
+    lineHeight: 1.25
+  label-strong:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "12px"
+    fontWeight: 600
+    lineHeight: 1.25
+  key:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "11px"
+    fontWeight: 400
+    lineHeight: 1.25
+  glyph-letter:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "18px"
+    fontWeight: 600
+    lineHeight: 1
+  icon-letter:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "10px"
+    fontWeight: 700
+    lineHeight: 1
+rounded:
+  none: "0"
+  icon: "4px"
+  inset: "5px"
+  control: "6px"
+  frame: "8px"
+  surface: "10px"
+  search: "12px"
+spacing:
+  hair: "2px"
+  tight: "6px"
+  row: "10px"
+  tile: "12px"
+  bar: "16px"
+  board: "24px"
+components:
+  tab-strip:
+    backgroundColor: "{colors.frame}"
+    height: "40px"
+    padding: "0 6px"
+  tab:
+    backgroundColor: "{colors.frame}"
+    textColor: "{colors.dim}"
+    typography: "{typography.body}"
+    rounded: "{rounded.frame}"
+    height: "32px"
+    width: "200px"
+    padding: "0 6px 0 10px"
+  tab-hover:
+    backgroundColor: "{colors.hover}"
+    textColor: "{colors.text}"
+  tab-selected:
+    backgroundColor: "{colors.toolbar}"
+    textColor: "{colors.text}"
+  tab-narrow:
+    width: "40px"
+    padding: "0 6px"
+  tab-group-chip:
+    textColor: "{colors.dim}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    height: "24px"
+    padding: "0 8px"
+  tab-group-chip-hover:
+    backgroundColor: "{colors.hover}"
+    textColor: "{colors.text}"
+  toolbar:
+    backgroundColor: "{colors.toolbar}"
+    height: "42px"
+    padding: "0 6px"
+  toolbar-button:
+    textColor: "{colors.dim}"
+    rounded: "{rounded.frame}"
+    size: "32px"
+  toolbar-button-hover:
+    backgroundColor: "{colors.hover}"
+    textColor: "{colors.text}"
+  strip-button:
+    textColor: "{colors.dim}"
+    rounded: "{rounded.frame}"
+    size: "30px"
+  address-field:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.text}"
+    typography: "{typography.address}"
+    rounded: "{rounded.frame}"
+    height: "32px"
+    width: "760px"
+    padding: "0 3px"
+  suggestions:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.none}"
+    width: "480px"
+  bookmarks-toolbar:
+    backgroundColor: "{colors.toolbar}"
+    typography: "{typography.label}"
+    height: "30px"
+    padding: "2px 6px 0"
+  bookmark-chip:
+    backgroundColor: "{colors.toolbar}"
+    textColor: "{colors.dim}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    height: "24px"
+    padding: "0 0 0 8px"
+  bookmark-chip-hover:
+    backgroundColor: "{colors.hover}"
+    textColor: "{colors.text}"
+  menu:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.none}"
+    width: "300px"
+    padding: "4px"
+  sidebar:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.none}"
+    width: "280px"
+  sidebar-switch-tab:
+    textColor: "{colors.dim}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    height: "28px"
+    padding: "0 8px"
+  sidebar-switch-tab-selected:
+    backgroundColor: "{colors.active}"
+    textColor: "{colors.text}"
+    typography: "{typography.title}"
+  sidebar-filter:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    height: "30px"
+  home-search:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.faint}"
+    typography: "{typography.field}"
+    rounded: "{rounded.search}"
+    height: "46px"
+    padding: "0 16px"
+  home-tile:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.frame}"
+    padding: "14px 8px 12px"
+  home-tile-hover:
+    backgroundColor: "{colors.hover}"
+  home-glyph:
+    backgroundColor: "{colors.tint-1}"
+    textColor: "{colors.on-tint}"
+    typography: "{typography.glyph-letter}"
+    rounded: "{rounded.surface}"
+    size: "40px"
+  settings-nav-item:
+    textColor: "{colors.dim}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    height: "32px"
+    padding: "0 12px 0 10px"
+  settings-nav-item-current:
+    backgroundColor: "{colors.active}"
+    textColor: "{colors.text-on-active}"
+    typography: "{typography.title}"
+  theme-card:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.text}"
+    typography: "{typography.title}"
+    rounded: "{rounded.frame}"
+    padding: "5px 5px 7px"
+  switch:
+    backgroundColor: "{colors.field}"
+    rounded: "{rounded.surface}"
+    width: "34px"
+    height: "20px"
+  switch-on:
+    backgroundColor: "{colors.accent-fill}"
+    textColor: "{colors.on-accent}"
+  segmented:
+    backgroundColor: "{colors.field}"
+    rounded: "{rounded.frame}"
+    padding: "2px"
+  segmented-choice:
+    rounded: "{rounded.inset}"
+    height: "24px"
+    padding: "0 12px"
+  segmented-choice-on:
+    backgroundColor: "{colors.active}"
+    textColor: "{colors.text-on-active}"
+  settings-button:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    height: "30px"
+    padding: "0 14px"
+  button-primary:
+    backgroundColor: "{colors.accent-fill}"
+    textColor: "{colors.on-accent}"
+    rounded: "{rounded.control}"
+    height: "28px"
+    padding: "0 14px"
+  button-primary-hover:
+    backgroundColor: "{colors.accent-fill-hover}"
+  site-tag:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.text}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    height: "26px"
+    padding: "0 12px 0 10px"
+  corner-mark:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.none}"
+    size: "40px"
+  corner-mark-hover:
+    backgroundColor: "{colors.hover}"
+  command-bar:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.none}"
+    width: "640px"
+  command-bar-board:
+    backgroundColor: "{colors.ground}"
+    rounded: "{rounded.surface}"
+  drawer:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.none}"
+    width: "280px"
+  field-bar:
+    textColor: "{colors.text}"
+    typography: "{typography.field}"
+    height: "30px"
+    padding: "0 4px"
+  field-drawer:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    height: "30px"
+    padding: "0 8px"
+  tool:
+    textColor: "{colors.dim}"
+    rounded: "{rounded.control}"
+    size: "28px"
+  tool-hover:
+    backgroundColor: "{colors.hover}"
+    textColor: "{colors.text}"
+  tool-pressed:
+    backgroundColor: "{colors.active}"
+    textColor: "{colors.text}"
+  tool-disabled:
+    textColor: "{colors.disabled}"
+  row:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    height: "30px"
+    padding: "0 10px"
+  row-hover:
+    backgroundColor: "{colors.hover}"
+  row-selected:
+    backgroundColor: "{colors.active}"
+  row-line-head:
+    typography: "{typography.title}"
+  row-close:
+    textColor: "{colors.faint}"
+    rounded: "{rounded.inset}"
+    size: "22px"
+  crumb:
+    backgroundColor: "{colors.active}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    height: "26px"
+    padding: "0 6px 0 9px"
+  key-cap:
+    textColor: "{colors.dim}"
+    typography: "{typography.key}"
+    rounded: "{rounded.icon}"
+    padding: "1px 5px"
+  site-icon:
+    textColor: "{colors.on-tint}"
+    typography: "{typography.icon-letter}"
+    rounded: "{rounded.icon}"
+    size: "16px"
+  tile:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.surface}"
+  tile-head:
+    textColor: "{colors.faint}"
+    typography: "{typography.label}"
+    height: "34px"
+    padding: "0 12px"
+  tile-row:
+    backgroundColor: "{colors.raised}"
+  tile-row-hover:
+    backgroundColor: "{colors.active}"
+  tray:
+    backgroundColor: "{colors.field}"
+    padding: "10px 24px"
+  tray-choice:
+    textColor: "{colors.dim}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    height: "28px"
+    padding: "0 10px"
+  tray-choice-on:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.text}"
+  tray-choice-later:
+    textColor: "{colors.faint}"
+  foot:
+    textColor: "{colors.faint}"
+    typography: "{typography.label}"
+    height: "30px"
+    padding: "0 16px"
+---
+
+# Design System: Armature
+
+## Overview
+
+**Creative North Star: "The Browser You Know, Drawn by Its Own Engine"**
+
+Armature's interface is an HTML document rendered by the engine it runs on. By default it is the browser people
+already know: tabs on top, one toolbar, one menu, and the page under them. It is dense and quiet, built from 30px
+rows and 16px line icons, with the system font at 13px and almost no ornament. The person chooses the colour; a
+theme changes colour only, never layout or behaviour.
+
+On 2026-12-13 the default was reversed. Until then the interface drew nothing at rest and came in one dark palette.
+Now a standing layout, **Classic**, is the default, and colour comes from twelve themes plus Automatic. What stayed:
+the earlier layout, now called **Chromeless**, is a choice in Settings and everything recorded for it here still
+holds; the dark palette is the Slate theme; the system font, the 30px row, the line icons, the route map and the
+rule that nothing moves are shared by both layouts.
+
+**Classic** stands two rows over the page: a 40px tab strip and a 42px toolbar, with an optional 30px bookmarks
+toolbar and an optional sidebar on the left (Tabs, Bookmarks, History). Popups hang under the toolbar. A new tab
+shows a home page, and Settings is a page of its own.
+
+**Chromeless** draws nothing at rest: the page has the whole window. One key (Alt tapped alone) or the top-left
+corner brings back exactly one surface, and it leaves when its job is done. Its surfaces are the site tag and the
+corner mark in the top-left corner, the Command Bar hung from the top edge, the drawer (the same bar docked to the
+left edge, with the tabs drawn as lines on a route map), and the board, a grid of tiles that a new tab shows.
+
+In both layouts, anything drawn over a page is an opaque rectangle, so it is square-cornered and flat, with a 1px
+edge. Only pages the interface draws itself (the home page, Settings, the board) round their surfaces and cast a
+shadow.
+
+Nothing moves. Surfaces appear and leave in one step, with no easing and no transitions on hover, focus or state.
+The loading spinner is the single moving thing in the system.
+
+**Key Characteristics:**
+
+- Classic by default: tab strip, toolbar, then the page. Chromeless as a choice: nothing at rest.
+- Twelve themes in three bands, plus Automatic. Every one passes WCAG AA, checked by a script.
+- Components name colour roles; none holds a hex.
+- The system font at 13px, with one weight step for rank.
+- 16px line icons drawn at 1.5px, inline.
+- Tabs as a route map: a coloured stroke per group, a ringed station per tab, 45 degree branches. Classic calls the
+  group a "tab group"; Chromeless calls it a "line".
+- Square, flat and opaque over a page; rounded and shadowed only on pages the interface owns.
+- No motion except the spinner.
+
+## Colors
+
+Colour is a set of roles. Each theme gives every role a value, `applyTheme()` writes them to CSS custom properties
+on the root, and components use only those properties. The frontmatter records the two themes Automatic chooses
+between: the plain keys are Slate, the `daylight-` keys are Daylight.
+
+### Primary
+
+- **Accent** (`accent`): focus rings, the caret, a focused field's border, the spinner's moving arc, a pressed
+  bookmark star, the chosen theme card's border, a chosen radio dot, the dot on the downloads button while a
+  transfer runs, the resize edge of the sidebar or drawer while hovered or dragged, and the outline of a lifted
+  tile or a drop target. It marks where the user is and what is in progress.
+- **Accent Fill** (`accent-fill`, `accent-fill-hover`) with **On Accent** (`on-accent`): the one filled button of a
+  dialog or editor (Save, OK), a switch that is on, the tick badge on the chosen theme, and the spinner's track.
+- **Selection** (`selection`): selected text.
+
+### Secondary
+
+- **Attention** (`attention`): attention only. The open padlock when the page is plain HTTP, and the text of a
+  warning or an error in a dialog, the editor and Settings.
+- **Danger Fill** (`danger-fill`) with **On Danger** (`on-danger`): a Delete button once it is armed.
+
+### Tertiary
+
+- **Routes** (`route-1` to `route-6`): one per tab group, taken in order by the first group that does not already
+  have it. They colour the group's stroke, plate and station rings in the route map, the 2px mark under a grouped
+  tab in the strip, and the 8px square on a tab-group chip. Nothing else.
+- **Tints** (`tint-1` to `tint-6`) with **On Tint** (`on-tint`): the grounds a site's letter sits on when the
+  shell has no icon for it, at 16px in rows and tabs and at 40px on the home page. The tint is picked from the
+  site's name, so a site keeps its place in the set.
+
+### Neutral
+
+- **Frame** (`frame`): the tab strip and the window behind it. The outermost step.
+- **Toolbar** (`toolbar`): the toolbar, the bookmarks toolbar and the selected tab, which reads as part of it.
+- **Ground** (`ground`): the sidebar, every popup, the home page, Settings, the board, and the inside of a station.
+- **Raised** (`raised`): theme and layout cards, Settings buttons, board tiles, a tray choice that is on the board.
+- **Hover** (`hover`): a row, tab, tool, chip or home tile under the pointer.
+- **Active** (`active`): the selected row, a pressed tool, the crumb, the chosen sidebar panel, Settings section
+  and segment, and plain dialog buttons.
+- **Field** (`field`): where text is typed or a value is set: the address field, the sidebar's filter, the home
+  search box, dialog inputs, the track of a switch and of a segmented control, and the Chromeless tray.
+- **Edge** (`line`): dividers between regions (under the toolbar, beside the sidebar), the address field's border,
+  the ring around the selected tab, card borders, scrollbar thumbs, and the edge of a Chromeless surface.
+- **Strong Edge** (`line-strong`): the edge that has to be seen. Every Classic popup's border, the borders of the
+  sidebar filter, the home search box, switches, segmented controls and Settings buttons, key caps, and the dashed
+  outlines of arranging mode.
+- **Text** (`text`), **Dim** (`dim`) for icons, unselected tabs and secondary controls, **Faint** (`faint`) for
+  labels, hints, counts, shortcuts and a field's prompt, **Disabled** (`disabled`) for a control that cannot act.
+- **Text on Active** (`text-on-active`): what faint text becomes on a hovered or selected row, and the label of the
+  chosen Settings section or segment.
+- **Shadow** (`shadow`): the colour of every shadow, so a theme sets its strength.
+
+### Themes
+
+Twelve themes in three bands of four. The band is set by the ground's lightness (L*): light is 88 or more, dark is
+22 or less, midtone sits between 34 and 48 or between 64 and 78. A midtone theme may carry dark text (Overcast,
+Clay) or light text (Lagoon, Heather). Daylight and Slate are in the frontmatter in full; the other ten:
+
+| Theme | Band | Character | Frame | Ground | Text | Accent |
+| --- | --- | --- | --- | --- | --- | --- |
+| `linen` | light | Warm cream paper, ink-blue accent | `#f2dec3` | `#faf1e5` | `#282016` | `#0877a0` |
+| `meadow` | light | Pale green, leafy accent | `#cfeacf` | `#eaf6ea` | `#1b251b` | `#167f43` |
+| `wisteria` | light | Soft lilac, violet accent | `#e5dbfb` | `#f4effe` | `#231f2b` | `#814ebd` |
+| `overcast` | midtone | Even mid-grey, dark text; the default midtone | `#a8acb0` | `#bbbec2` | `#131619` | `#06458a` |
+| `clay` | midtone | Terracotta, dark text, deep teal accent | `#d1a081` | `#ddb79e` | `#1e130c` | `#01514f` |
+| `lagoon` | midtone | Dim sea-teal, light text, aqua accent | `#204d52` | `#305d62` | `#e8fdff` | `#76efe5` |
+| `heather` | midtone | Dusty mauve, light text, rose accent | `#573b50` | `#664a60` | `#fef5fb` | `#fec6df` |
+| `ember` | dark | Charcoal brown, orange accent | `#1e1009` | `#28170f` | `#fef1eb` | `#ffa166` |
+| `pine` | dark | Forest green, mint accent | `#07180f` | `#0d2016` | `#e9f8ef` | `#66d59f` |
+| `nightshade` | dark | Plum-violet, orchid accent | `#170f21` | `#20162b` | `#f6f1fe` | `#d8a3f8` |
+
+Their full values live in the `THEMES` array in `ports/servoshell/desktop/chrome.html`, which is the source.
+
+### Named Rules
+
+**The Token Rule.** A component names a role (`var(--hover)`), never a hex. A new colour need is a new role given a
+value in all twelve themes, or it is not added.
+
+**The Automatic Rule.** Automatic is the default. It follows the system: Slate when the system is dark, Daylight
+otherwise. Slate is the earlier brand palette.
+
+**The AA Gate.** Every theme passes `node support/armature/check-chrome-themes.mjs`, which must end with
+"12 themes, 0 failures". It requires 4.5:1 for Text, Dim and Faint on the grounds they sit on, Text on Active on
+Active, On Accent on both fills, On Danger, On Tint on every tint, Attention on Ground and Toolbar, and Accent on
+Ground, Toolbar, Raised and Field. It requires 3:1 for Strong Edge on Toolbar, Ground, Field and Raised, for every
+route on Ground, Frame and Toolbar, and for Accent on Frame, Hover and Active. A theme is changed only with the
+gate run after it.
+
+**The Held Attention Rule.** Attention means "look at this" and nothing else. It is given to no tab group, no tint
+and no decoration, so that when it appears it is read.
+
+**The One Accent Rule.** Accent marks focus, progress and "this is on". Accent Fill is for the single filled button
+and the on state of a switch. Neither fills a surface or a row, and neither is a brand colour: it changes with the
+theme.
+
+**The Row Colour Rule.** A row, a tab, a chip and a home tile each carry their background in one variable, and the
+fade at the end of the title runs to that same variable. A new ground or state sets the variable; it never paints
+over it.
+
+## Typography
+
+**Display Font:** none. The interface has no display type.
+**Body Font:** the system font (`system-ui`, with `sans-serif`)
+**Label/Mono Font:** the same family. Numbers that change or line up use tabular figures.
+
+**Character:** The user's own system font, small and plain, so the interface reads as part of the desktop and not
+as a page competing with the one behind it. The content security policy allows inline style and script only, so no
+font is ever loaded.
+
+### Hierarchy
+
+- **Heading** (600, 20px): the name beside the mark on the home page, and "Settings" at the top of its page.
+- **Section** (600, 15px, 22px line): a section's heading in Settings.
+- **Field** (400, 15px, 1.25): text typed into the Chromeless Command Bar and its prompt; the home search box.
+- **Address** (400, 14px): the address field in the toolbar and its prompt.
+- **Body** (400, 13px, 1.25): rows, tabs, commands, menus, filters, empty states.
+- **Title** (600, 13px, 1.25): the name of a tab group, the chosen sidebar panel and Settings section, a theme's
+  name on its card. The only bold in a list.
+- **Label** (400, 12px, 1.25): section labels, bookmark chips, tab-group chips, descriptions under a setting, the
+  site tag, key hints. Sentence case, never uppercase, never letterspaced.
+- **Label Strong** (600, 12px): a tile's name, a group heading on the home page and in Settings.
+- **Key** (400, 11px): a shortcut in a key cap.
+- **Glyph Letter** (600, 18px, 1): the capital on a 40px tint on the home page.
+- **Icon Letter** (700, 10px, 1): the capital on a 16px tint.
+
+### Named Rules
+
+**The One Step Rule.** Rank is one step of weight, 400 to 600, at the same size. Size separates roles (20, 15, 14,
+13, 12, 11), not importance within a role. The 700 belongs only to the 10px letter on a tint, where 600 would not
+hold.
+
+**The Fade Rule.** A title that does not fit stays on one line and fades out into the row's own colour: over its
+last 28px in a row, 14px on a home tile, 10px on a bookmark chip. The engine draws no ellipsis, so never design for
+one.
+
+## Layout
+
+### Classic
+
+The interface's view is as large as the window. It tells the shell two things: the insets the page is laid out
+inside (top and left), and the rectangles of the interface that are to be drawn. The shell draws only those named
+regions, each opaque, so the page shows everywhere else.
+
+- **Tab strip:** 40px high on Frame, 6px at the sides, 2px between tabs. A tab is 200px wide, 32px high, and
+  shrinks to 40px, where it drops its title and shows only its icon; the selected tab then keeps 64px so its close
+  button stays. A new-tab button (30px) follows the tabs.
+- **Toolbar:** 42px high on Toolbar, directly under the strip, with a 1px Edge beneath. Back, forward and reload at
+  the left; the address field in the middle, up to 760px wide and never under 120px; downloads (once there has been
+  one), the sidebar toggle and the menu at the right. The two sides take equal room so the field stays centred.
+- **Bookmarks toolbar:** optional (Ctrl+Shift+B), 30px high on Toolbar, at 82px from the top. One row of chips;
+  those that do not fit are clipped whole.
+- **Sidebar:** optional, on the left under the rows, as tall as the rest of the window. 280px at first; the user
+  drags its right edge (a 6px handle) between 200px and half the window, and it keeps that width. From 300px its
+  panel switch shows all three names.
+- **Page:** inset by 82px at the top (112px with the bookmarks toolbar) and by the sidebar's width at the left.
+- **Popups:** hang 81px from the top, overlapping the toolbar's bottom edge by a pixel. Suggestions are as wide as
+  the address field, at least 480px, centred on it and never wider than the window; at most 520px tall and never
+  taller than the window less 100px. The menu is 300px wide, 6px from the right edge. A page's dialog is 440px
+  wide, centred over the page. A context menu or a `<select>` list opens where the page asked. None leaves the
+  window.
+- **Home page:** covers the page area. One column up to 760px wide, 24px at the sides: the mark at 40px with the
+  name, the search box 28px below, shortcut tiles 32px below that, then recent activity. Tiles are four across
+  from 640px of room, three from 440px, otherwise two. Activity is two columns from 720px.
+- **Settings:** covers the page area. A 200px section list and a body up to 680px, 40px apart, 984px at most,
+  32px padding. Under 840px of room the list becomes a wrapping row above the body.
+
+### Chromeless
+
+Every surface is laid out from the top-left corner and takes its own size; the shell is then asked for one
+rectangle of exactly that size.
+
+- **Site tag:** 26px high, in the top-left corner, with an edge on its right and bottom only. It shows for three
+  seconds when the site changes.
+- **Corner mark:** a 40px square in the same corner, holding the mark at 20px.
+- **Command Bar:** 640px wide (never wider than the window), centred, hung from the top edge with no top edge of
+  its own. At most 520px tall, and never taller than the window less 80px (160px at least). It stacks an entry
+  strip (44px), results (30px rows, scrolling), and a foot of key hints (30px).
+- **Drawer:** the same bar against the left edge, as tall as the window, 280px wide at first. The user drags its
+  right edge (a 6px handle) between 220px and two thirds of the window, and it keeps that width. Its entry strip
+  wraps to two rows: the mark, back, forward, reload and the pin, then the site crumb and the field. What it
+  always offers (New tab, History, Bookmarks, Downloads, Settings, All commands) stays fixed above the foot.
+- **Board:** covers the window. 24px at the sides and 84px above and below, 12px between tiles. Four columns when
+  there is 1200px of room, three from 860px, two from 560px, otherwise one; a pinned drawer's width is taken out of
+  the room first. Tiles are sized in columns and in units of 44px (a tile of `h` units is `44h - 12` px tall). The
+  field sits 16px from the top, centred. The mark sits at the top left and "Arrange tiles" at the top right, both
+  20px in and 36px high. The tray runs along the bottom edge while arranging.
+
+Spacing has few steps: 2px between tools and tabs, 6px for the inset of a list and of the strip, 8px between the
+toolbar's parts, 10px inside a row, 12px between board tiles, 16px in the foot, 24px at a page's sides. Rows are
+30px everywhere, which is also the height of one row of the route map.
+
+## Elevation & Depth
+
+Over a page there is no shadow and no transparency, in either layout. Depth there is tonal (Frame, Toolbar, Ground,
+then Hover and Active), and a surface is separated from the page by its edge: 1px of Strong Edge around a Classic
+popup, 1px of Edge under the toolbar, beside the sidebar and around a Chromeless surface. Shadows exist only on
+pages the interface owns, and all take their colour from `shadow`.
+
+### Shadow Vocabulary
+
+- **Home search box** (`box-shadow: 0 6px 20px var(--shadow)`): the one lifted thing on the Classic home page.
+- **Open bar on the board** (`box-shadow: 0 14px 36px var(--shadow)`): the board's field once it has opened its
+  results over the tiles, and a page's dialog shown over the board.
+- **Drawer on the board** (`box-shadow: 14px 0 36px var(--shadow)`): the drawer when it stands over the board.
+- **Lifted tile** (`box-shadow: 0 16px 36px var(--shadow)`): a tile picked up in arranging mode, with a 2px Accent
+  outline.
+
+A 1px ring drawn with `box-shadow` (`0 0 0 1px`) is an edge, not a shadow: Edge around the selected tab, Accent
+around a focused address field or filter.
+
+### Named Rules
+
+**The Opaque Rectangle Rule.** Over a page a surface is an opaque rectangle: square outer corners, no shadow, no
+transparency, no dimming of the page behind it. This is what the shell can draw, not a taste. Controls inside the
+rectangle may round their own corners. In Classic a popup takes Strong Edge, because on a light theme Edge alone
+does not separate it from a light page.
+
+**The Owned Page Exception.** Rounded surfaces and shadows exist only where the interface is the page: the home
+page, Settings and the board. A shadow never marks hover or rank; it marks something floating.
+
+## Shapes
+
+Square (0) for the outer edge of anything drawn over a page, for the sidebar and for the drawer. 12px for the home
+search box. 10px for the board's tiles and field and for the 40px home glyph. 8px for the Classic frame's parts:
+tabs, toolbar and strip buttons, the address field, home tiles, theme cards, the segmented control. 6px for
+controls: rows, tools, chips, the crumb, filters, sidebar and Settings items, buttons. 5px for a button nested in a
+6px or 8px control (close, remove, a segment, a menu item). 4px for key caps and the letter icon. A switch is a
+34px by 20px pill.
+
+Edges are 1px and solid. A dashed 1px edge means "provisional": a tile while it is being arranged, and a tile in
+the tray that is not built yet. Focus is a 2px Accent outline drawn inside the element (offset -2px), so it is
+never clipped by a surface's rectangle; a theme card and a segment draw it 2px outside in Text, because their
+chosen state already uses Accent.
+
+Icons are line drawings on a 16px grid: 1.5px strokes, round caps and joins, no fill, coloured by the text around
+them. They are drawn at 16px in rows, tabs and tools and at 12px in the tag, the crumb, close buttons and tray
+choices. A filled icon means "on" (the bookmark star). The Armature mark is the one heavier drawing, at 18px to
+20px, and 40px on the home page.
+
+The route map is the system's own geometry: a 2.5px round-capped stroke in the group's colour, a 12px rounded
+square as its plate, a ring of 4px radius per tab and a larger white-filled ring (5px radius, 3px stroke) for the
+current tab. A tab opened from another steps 16px to the right along a diagonal that crosses half a row. In the
+strip the same colour is a 2px bar under each grouped tab, inset 10px.
+
+## Components
+
+Controls are plain and close-set: no borders on buttons, state shown by a tonal step, never by movement.
+
+### Buttons
+
+- **Toolbar button:** a 32px square with a 16px icon, 8px corners, no ground at rest, icon in Dim. Hover: Hover
+  and Text. Pressed: Active and Text. Disabled: Disabled, no ground. In the strip it is 30px; inside the address
+  field 26px with 6px corners. The downloads button carries a 7px Accent dot while a transfer runs.
+- **Tool (Chromeless):** the same button at 28px with 6px corners, in the bar's entry strip.
+- **Row buttons (close, remove):** 22px, 5px corners, a 12px icon in Faint. Hover: Ground behind (Active on a
+  tab), Text.
+- **Dialog buttons:** 28px, 6px corners, 14px side padding, Active; hover Hover. The confirming one is Accent Fill
+  with On Accent. An armed Delete is Danger Fill with On Danger.
+- **Settings button:** 30px, 6px corners, Raised with a 1px Strong Edge. Hover: Hover. Pressed: Active.
+- **Arrange tiles (Chromeless):** 36px high, icon and label in Dim; hover and pressed take Active. The label shows
+  only from 960px of window.
+
+### Chips
+
+- **Tab-group chip:** stands in the strip before its group's tabs. 24px, 6px corners, 12px type in Dim, at most
+  140px wide, led by an 8px square (2px corners) in the group's route colour. Hover: Hover and Text.
+- **Bookmarks toolbar chip:** 24px, 6px corners, 12px type in Dim on Toolbar, at most 170px wide: a site icon and
+  a title that fades over 10px. Hover: Hover and Text.
+- **Crumb:** the current view or site inside a field. 26px (24px in the address field), Active, 6px corners.
+- **Key cap:** 11px in Dim inside a 1px Strong Edge, 4px corners.
+- **Tray choice (Chromeless):** 28px, 12px type, 6px corners. On the board: Raised with an Accent tick. Can be
+  added: a solid 1px Edge, Dim text, a plus. Not built yet: a dashed Strong Edge, Faint text, not a control.
+
+### Cards / Containers
+
+- **Menu:** a Classic popup, 300px wide, Ground, 4px padding, a 1px Strong Edge, square. Built from rows, with 1px
+  Edge rules between groups. It scrolls when taller than the window less 100px.
+- **Page menus and dialogs:** a context menu or `<select>` list is 200px to 360px wide (480px for a list), with
+  28px items at 5px corners that take Active when hovered or selected; the chosen option is in Accent. A dialog is
+  440px wide with 16px padding.
+- **Theme card:** Raised, a 1px Edge, 8px corners, 5px padding, in a grid four across, or two across under
+  630px of room, so a band of four never breaks three and one. It holds
+  a 96px drawing of the frame in that theme's own colours and a 13px name in 600. Hover: Strong Edge. Chosen: a
+  2px Accent border and an 18px Accent Fill badge with a tick. The Automatic card is wide and shows Daylight and
+  Slate split down the middle. A layout card is the same card with a 116px by 76px diagram.
+- **Tile (Chromeless board):** Raised, 10px corners, no border, no shadow. A 34px head with the tile's name (Label
+  Strong, Dim) and an optional note pushed right; then a scrolling body of rows inset 6px. Rows in a tile hover to
+  Active. An empty tile says so in one 12px Faint sentence. While arranging, every tile takes a dashed Strong Edge
+  outline, a grip, a remove button and a sizing corner; a lifted tile takes the Lifted tile shadow.
+- **Tray (Chromeless):** a Field strip along the bottom edge with a 1px Edge on top.
+
+### Inputs / Fields
+
+- **Address field:** 32px, Field, a 1px Edge, 8px corners, 14px text. Site information at its start and the
+  bookmark star at its end, as 26px buttons, each shown only when it applies. Focus: the border turns Accent and
+  gains a 1px Accent ring.
+- **Suggestions dropdown:** the Command Bar's results under the address field, with no entry strip of its own.
+  Ground, a 1px Strong Edge on all sides, square, no shadow. Rows, section labels and the foot of key hints are
+  the same as everywhere.
+- **Sidebar filter:** 30px, Field, a 1px Strong Edge, 6px corners, a search icon in Faint, a clear button once
+  filled. Focus as the address field.
+- **Home search box:** 46px, Field, a 1px Strong Edge, 12px corners, 15px prompt in Faint, the Home search box
+  shadow. It is a button: it hands focus to the address field. Hover: the border goes Dim. Pressed: Accent.
+- **Switch:** a 34px by 20px pill, Field with a 1px Strong Edge and a 12px Dim knob. On: Accent Fill, the knob in
+  On Accent at the right. Disabled: no ground, an Edge border, a Disabled knob. The whole setting row (44px at
+  least, 6px corners) is the control and takes Hover.
+- **Segmented control:** Field with a 1px Strong Edge, 8px corners, 2px padding; segments 24px high with 5px
+  corners. Hover: Hover. Chosen: Active with Text on Active.
+- **Radio:** a 14px ring, 1.5px in Dim; chosen, a 4px Accent ring. Drawn, because the engine's own barely shows.
+- **Chromeless fields:** in the bar, no box at all, 15px text on the bar's ground with an Esc key cap at the far
+  end. In the drawer, 30px, Field, a 1px Edge, 6px corners, 13px text. On the board the bar is the box: 10px
+  corners and a 1px Edge. Focus turns the edge Accent.
+- **The prompt:** a label drawn over the field in Faint, never a native placeholder, which this engine paints as if
+  selected.
+
+### Navigation
+
+- **Tab:** 32px high, 200px wide down to 40px, 8px corners, 8px between a 16px site icon (or the spinner), a title
+  that fades, and a close button. At rest: Frame ground, Dim text, no close button. Hover: Hover, Text, the close
+  button appears. Selected: Toolbar ground, Text, a 1px Edge ring, the close button stays. A grouped tab carries a
+  2px route-coloured bar along its bottom.
+- **Row:** the unit of every list in both layouts. 30px high, 6px corners, 10px padding and 10px between parts: an
+  icon or site icon, a title that takes the room and fades, then Faint trailing text (a host, a count, a shortcut)
+  and any row buttons. Hover: Hover. Selected or current: Active. In both, trailing text lifts to Text on Active.
+  Dragged: half opacity. Drop target: a 2px Accent outline.
+- **Sidebar header switch:** a 40px head with a 1px Edge beneath, holding three panel buttons (Tabs, Bookmarks,
+  History): 28px, 6px corners, icon in Dim. Only the chosen one shows its name until the sidebar is 300px wide.
+  Hover: Hover and Text. Chosen: Active, Text, 600. Under it the filter, then a scrolling list of rows, then a
+  foot of fixed rows above a 1px Edge. The Tabs panel draws the route map; hosts and shortcuts are left out.
+- **Home tile:** a column of a 40px glyph and a centred 13px title, 8px corners, no ground at rest. Hover: Hover.
+  Pressed: Active. The glyph is the site's icon at 24px on Raised with a 1px Edge, or a letter in On Tint on one
+  of the six tints, with 10px corners.
+- **Settings nav:** a 200px column that stays in place while the body scrolls. Items 32px, 6px corners, icon and
+  label in Dim. Hover: Hover and Text. Current: Active, Text on Active, 600.
+- **Section label:** 12px Faint, sentence case, above a group of rows.
+- **Foot:** one 30px line of key hints in 12px Faint, above a 1px Edge.
+- **Site icon:** the site's own icon at 16px when the shell supplies one, otherwise a 16px tint with the first
+  letter of the site's name in On Tint.
+
+### Tab groups and lines (signature)
+
+A group of tabs is drawn as a route. Classic's labels call it a tab group and Chromeless's call it a line; the
+drawing is the same. Its head row carries the plate, the group's name in Title weight, a count, a fold control and
+a close button. Each tab below is a row whose first element is a slice of the map: the stroke passing through, the
+tab's station, and a diagonal when the tab was opened from the one above. The map is drawn a row at a time, so it
+scrolls, folds and reorders with the list. Dragging a tab onto a group's name moves it there with the tabs opened
+from it. The map appears in the Classic sidebar's Tabs panel and in the Chromeless drawer; in the Classic strip it
+is reduced to the chip and the bar under each tab.
+
+### Spinner
+
+A 12px ring, 2px thick, Accent Fill with an Accent arc, turning once every 0.8s at constant speed. It replaces a
+tab's or row's icon while that tab loads. With reduced motion it stands still.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** keep Classic to its rows: a 40px strip, a 42px toolbar, an optional 30px bookmarks toolbar. In Chromeless,
+  draw nothing at rest and show one surface at a time.
+- **Do** keep the outer edge of anything drawn over a page square, flat and opaque, with a 1px edge: Strong Edge
+  on a Classic popup.
+- **Do** take every colour from a token, give a new role a value in all twelve themes, and run the AA gate.
+- **Do** build every list from the 30px row and let state be a tonal step: Hover, then Active.
+- **Do** set a row's, tab's or chip's background through its one variable so the title's fade matches it.
+- **Do** draw icons inline as 16px line drawings with 1.5px round strokes, coloured by the text around them.
+- **Do** keep Accent for focus, progress and "on", and draw focus as a 2px outline inside the element.
+- **Do** give every function a pointer path and a keyboard path.
+- **Do** say "tab group" in Classic and "line" in Chromeless, in sentence case.
+- **Do** use the system font, and tabular figures for counts, sizes and shortcuts.
+- **Do** keep a control hidden until it matters: downloads after the first transfer, the star on a page that can
+  be bookmarked.
+
+### Don't:
+
+- **Don't** write a hex, an `rgb()` or a named colour in a component. A theme changes colour only; it never
+  changes a size, a radius or a behaviour.
+- **Don't** give Attention to a tab group, a tint or anything that is not asking for attention.
+- **Don't** round the outer corners of a surface over a page, shadow it, make it translucent, or dim the page
+  behind it.
+- **Don't** use a shadow anywhere but the home page, Settings and the board, and never for hover.
+- **Don't** animate or ease anything but the spinner. Surfaces appear and leave in one step.
+- **Don't** rely on `text-overflow: ellipsis` or a native `placeholder`; this engine draws neither correctly.
+- **Don't** load a font, an image or an icon set from outside the file. The policy allows inline style and script
+  only; images arrive only as `data:` URLs from the shell.
+- **Don't** add a third standing row to Classic, a floating island, or anything standing in Chromeless.
+- **Don't** add a second weight step or uppercase, letterspaced labels.

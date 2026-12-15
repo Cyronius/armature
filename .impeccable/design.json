@@ -1,0 +1,1609 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T00:00:00Z",
+  "title": "Design System: Armature",
+  "extensions": {
+    "colorMeta": {
+      "frame": {
+        "role": "neutral",
+        "displayName": "Slate Frame",
+        "canonical": "oklch(19.0% 0.016 262)",
+        "tonalRamp": [
+          "#080b12",
+          "#22272e",
+          "#3e434b",
+          "#5e636c",
+          "#818690",
+          "#a2a8b2",
+          "#c5cbd5",
+          "#e9eff9"
+        ]
+      },
+      "toolbar": {
+        "role": "neutral",
+        "displayName": "Slate Toolbar",
+        "canonical": "oklch(28.1% 0.027 267)",
+        "tonalRamp": [
+          "#060b17",
+          "#202634",
+          "#3c4251",
+          "#5c6373",
+          "#7f8697",
+          "#a0a8ba",
+          "#c2cbdd",
+          "#e7efff"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Slate Ground",
+        "canonical": "oklch(21.8% 0.019 266)",
+        "tonalRamp": [
+          "#080b13",
+          "#222630",
+          "#3e424d",
+          "#5e636e",
+          "#818692",
+          "#a2a8b4",
+          "#c5cbd7",
+          "#e9effc"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Slate Raised",
+        "canonical": "oklch(28.1% 0.027 267)",
+        "tonalRamp": [
+          "#060b17",
+          "#202634",
+          "#3c4251",
+          "#5c6373",
+          "#7f8697",
+          "#a0a8ba",
+          "#c2cbdd",
+          "#e7efff"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Slate Hover",
+        "canonical": "oklch(32.2% 0.034 266)",
+        "tonalRamp": [
+          "#050a19",
+          "#1f2637",
+          "#3a4255",
+          "#5a6377",
+          "#7c869b",
+          "#9ea8be",
+          "#c0cbe2",
+          "#e7effe"
+        ]
+      },
+      "active": {
+        "role": "neutral",
+        "displayName": "Slate Active",
+        "canonical": "oklch(39.6% 0.048 267)",
+        "tonalRamp": [
+          "#04091f",
+          "#1c253e",
+          "#37425c",
+          "#57637f",
+          "#7986a4",
+          "#9aa7c7",
+          "#bccaeb",
+          "#e7eeff"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "Slate Field",
+        "canonical": "oklch(19.0% 0.016 262)",
+        "tonalRamp": [
+          "#080b12",
+          "#22272e",
+          "#3e434b",
+          "#5e636c",
+          "#818690",
+          "#a2a8b2",
+          "#c5cbd5",
+          "#e9eff9"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Slate Edge",
+        "canonical": "oklch(41.0% 0.039 267)",
+        "tonalRamp": [
+          "#050a1b",
+          "#1e263a",
+          "#394257",
+          "#59637a",
+          "#7c869e",
+          "#9da8c1",
+          "#bfcae5",
+          "#e7eeff"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Slate Strong Edge",
+        "canonical": "oklch(55.2% 0.040 266)",
+        "tonalRamp": [
+          "#040a1c",
+          "#1d263a",
+          "#384258",
+          "#58637b",
+          "#7b869f",
+          "#9ca8c2",
+          "#becbe5",
+          "#e7effe"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Slate Text",
+        "canonical": "oklch(96.8% 0.007 277)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#25262a",
+          "#414246",
+          "#626367",
+          "#85868a",
+          "#a6a7ac",
+          "#c9cacf",
+          "#edeef3"
+        ]
+      },
+      "dim": {
+        "role": "neutral",
+        "displayName": "Slate Dim",
+        "canonical": "oklch(76.6% 0.030 266)",
+        "tonalRamp": [
+          "#060b18",
+          "#202636",
+          "#3b4253",
+          "#5b6375",
+          "#7e8699",
+          "#9fa8bb",
+          "#c1cbdf",
+          "#e7efff"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Slate Faint",
+        "canonical": "oklch(66.6% 0.033 265)",
+        "tonalRamp": [
+          "#050a19",
+          "#1e2637",
+          "#3a4254",
+          "#5a6377",
+          "#7c869b",
+          "#9ea8bd",
+          "#c0cbe1",
+          "#e7efff"
+        ]
+      },
+      "disabled": {
+        "role": "neutral",
+        "displayName": "Slate Disabled",
+        "canonical": "oklch(50.0% 0.037 268)",
+        "tonalRamp": [
+          "#050a1b",
+          "#1e2639",
+          "#3a4256",
+          "#5a6379",
+          "#7c869d",
+          "#9da7c0",
+          "#c0cae3",
+          "#e8eeff"
+        ]
+      },
+      "text-on-active": {
+        "role": "neutral",
+        "displayName": "Slate Text on Active",
+        "canonical": "oklch(84.8% 0.024 267)",
+        "tonalRamp": [
+          "#070b15",
+          "#212632",
+          "#3d424f",
+          "#5d6371",
+          "#808695",
+          "#a1a8b7",
+          "#c4cada",
+          "#e7eeff"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Slate Accent",
+        "canonical": "oklch(78.3% 0.110 263)",
+        "tonalRamp": [
+          "#000038",
+          "#06205b",
+          "#213f7c",
+          "#4161a1",
+          "#6385c8",
+          "#83a7ed",
+          "#b0cbfd",
+          "#e6efff"
+        ]
+      },
+      "accent-fill": {
+        "role": "primary",
+        "displayName": "Slate Accent Fill",
+        "canonical": "oklch(55.5% 0.110 264)",
+        "tonalRamp": [
+          "#000038",
+          "#08205b",
+          "#233f7c",
+          "#4261a1",
+          "#6485c8",
+          "#84a7ed",
+          "#b1cbfd",
+          "#e6efff"
+        ]
+      },
+      "accent-fill-hover": {
+        "role": "primary",
+        "displayName": "Slate Accent Fill Hover",
+        "canonical": "oklch(51.5% 0.098 264)",
+        "tonalRamp": [
+          "#000133",
+          "#0c2255",
+          "#264076",
+          "#46629b",
+          "#6785c2",
+          "#88a7e6",
+          "#b1cbfd",
+          "#e6efff"
+        ]
+      },
+      "on-accent": {
+        "role": "primary",
+        "displayName": "Slate On Accent",
+        "canonical": "oklch(100.0% 0.000 0)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#a8a8a8",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "attention": {
+        "role": "secondary",
+        "displayName": "Slate Attention",
+        "canonical": "oklch(81.8% 0.129 79)",
+        "tonalRamp": [
+          "#130900",
+          "#352200",
+          "#583d03",
+          "#815b0c",
+          "#af7b01",
+          "#d39d3b",
+          "#f7c061",
+          "#ffecce"
+        ]
+      },
+      "danger-fill": {
+        "role": "secondary",
+        "displayName": "Slate Danger Fill",
+        "canonical": "oklch(46.2% 0.106 22)",
+        "tonalRamp": [
+          "#200001",
+          "#4e020c",
+          "#702628",
+          "#964847",
+          "#be6b69",
+          "#e38c8a",
+          "#feb5b1",
+          "#fee9e7"
+        ]
+      },
+      "on-danger": {
+        "role": "secondary",
+        "displayName": "Slate On Danger",
+        "canonical": "oklch(100.0% 0.000 0)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#a8a8a8",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "selection": {
+        "role": "primary",
+        "displayName": "Slate Selection",
+        "canonical": "oklch(45.8% 0.091 264)",
+        "tonalRamp": [
+          "#000330",
+          "#0e2352",
+          "#294072",
+          "#486297",
+          "#6a86bd",
+          "#8aa7e1",
+          "#b1cbfe",
+          "#e7effe"
+        ]
+      },
+      "route-1": {
+        "role": "tertiary",
+        "displayName": "Slate Route 1",
+        "canonical": "oklch(74.1% 0.119 25)",
+        "tonalRamp": [
+          "#210000",
+          "#4f0107",
+          "#751f20",
+          "#9c4340",
+          "#c46761",
+          "#e98982",
+          "#ffb5ae",
+          "#ffe9e6"
+        ]
+      },
+      "route-2": {
+        "role": "tertiary",
+        "displayName": "Slate Route 2",
+        "canonical": "oklch(74.1% 0.120 70)",
+        "tonalRamp": [
+          "#150800",
+          "#382000",
+          "#5d3a04",
+          "#8a5600",
+          "#b37825",
+          "#d79a4b",
+          "#fcbd6f",
+          "#ffebd4"
+        ]
+      },
+      "route-3": {
+        "role": "tertiary",
+        "displayName": "Slate Route 3",
+        "canonical": "oklch(74.1% 0.120 145)",
+        "tonalRamp": [
+          "#001000",
+          "#013007",
+          "#005211",
+          "#2f7434",
+          "#549957",
+          "#76bc78",
+          "#98df9a",
+          "#caffca"
+        ]
+      },
+      "route-4": {
+        "role": "tertiary",
+        "displayName": "Slate Route 4",
+        "canonical": "oklch(74.3% 0.120 200)",
+        "tonalRamp": [
+          "#000f10",
+          "#012d2f",
+          "#004c50",
+          "#057176",
+          "#10989e",
+          "#1cbec5",
+          "#54e2e9",
+          "#befcff"
+        ]
+      },
+      "route-5": {
+        "role": "tertiary",
+        "displayName": "Slate Route 5",
+        "canonical": "oklch(74.2% 0.120 262)",
+        "tonalRamp": [
+          "#000037",
+          "#011f5f",
+          "#1b3e81",
+          "#3b61a7",
+          "#5d85ce",
+          "#7da7f3",
+          "#b0cbfd",
+          "#e6efff"
+        ]
+      },
+      "route-6": {
+        "role": "tertiary",
+        "displayName": "Slate Route 6",
+        "canonical": "oklch(74.2% 0.121 325)",
+        "tonalRamp": [
+          "#19001c",
+          "#410345",
+          "#612665",
+          "#854888",
+          "#ab6bae",
+          "#ce8cd1",
+          "#f3aff6",
+          "#fee5ff"
+        ]
+      },
+      "tint-1": {
+        "role": "tertiary",
+        "displayName": "Slate Tint 1",
+        "canonical": "oklch(50.0% 0.100 15)",
+        "tonalRamp": [
+          "#200004",
+          "#4c0616",
+          "#6d2731",
+          "#934951",
+          "#ba6c73",
+          "#df8d94",
+          "#fdb4b9",
+          "#ffe8e9"
+        ]
+      },
+      "tint-2": {
+        "role": "tertiary",
+        "displayName": "Slate Tint 2",
+        "canonical": "oklch(50.0% 0.100 60)",
+        "tonalRamp": [
+          "#170600",
+          "#3c1e00",
+          "#643500",
+          "#8c541f",
+          "#b27744",
+          "#d69965",
+          "#fbbb87",
+          "#ffeada"
+        ]
+      },
+      "tint-3": {
+        "role": "tertiary",
+        "displayName": "Slate Tint 3",
+        "canonical": "oklch(50.1% 0.101 135)",
+        "tonalRamp": [
+          "#030f00",
+          "#132e01",
+          "#284e0d",
+          "#497032",
+          "#6b9455",
+          "#8cb675",
+          "#aeda97",
+          "#d1feba"
+        ]
+      },
+      "tint-4": {
+        "role": "tertiary",
+        "displayName": "Slate Tint 4",
+        "canonical": "oklch(50.0% 0.085 195)",
+        "tonalRamp": [
+          "#000f0f",
+          "#002d2d",
+          "#064d4c",
+          "#017272",
+          "#3b9696",
+          "#60b9b8",
+          "#84dcdb",
+          "#b4fffd"
+        ]
+      },
+      "tint-5": {
+        "role": "tertiary",
+        "displayName": "Slate Tint 5",
+        "canonical": "oklch(50.1% 0.100 255)",
+        "tonalRamp": [
+          "#000a22",
+          "#002551",
+          "#174376",
+          "#39659b",
+          "#5b89c1",
+          "#7cabe5",
+          "#a9cefd",
+          "#e4f0ff"
+        ]
+      },
+      "tint-6": {
+        "role": "tertiary",
+        "displayName": "Slate Tint 6",
+        "canonical": "oklch(50.0% 0.101 316)",
+        "tonalRamp": [
+          "#170022",
+          "#381147",
+          "#562f66",
+          "#79508a",
+          "#9e73b0",
+          "#c094d3",
+          "#e4b7f8",
+          "#f8e8ff"
+        ]
+      },
+      "on-tint": {
+        "role": "tertiary",
+        "displayName": "Slate On Tint",
+        "canonical": "oklch(100.0% 0.000 0)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#a8a8a8",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "daylight-frame": {
+        "role": "neutral",
+        "displayName": "Daylight Frame",
+        "canonical": "oklch(90.9% 0.008 261)",
+        "tonalRamp": [
+          "#090b0e",
+          "#24272a",
+          "#404246",
+          "#616368",
+          "#84868b",
+          "#a5a8ad",
+          "#c8cbcf",
+          "#eceff4"
+        ]
+      },
+      "daylight-toolbar": {
+        "role": "neutral",
+        "displayName": "Daylight Toolbar",
+        "canonical": "oklch(97.5% 0.003 229)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#252727",
+          "#414343",
+          "#626364",
+          "#858687",
+          "#a6a8a9",
+          "#c9cbcc",
+          "#edeff0"
+        ]
+      },
+      "daylight-ground": {
+        "role": "neutral",
+        "displayName": "Daylight Ground",
+        "canonical": "oklch(96.1% 0.003 265)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#262628",
+          "#414244",
+          "#626365",
+          "#858688",
+          "#a7a8a9",
+          "#c9cacc",
+          "#edeef0"
+        ]
+      },
+      "daylight-raised": {
+        "role": "neutral",
+        "displayName": "Daylight Raised",
+        "canonical": "oklch(99.1% 0.001 0)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262627",
+          "#424243",
+          "#636364",
+          "#868687",
+          "#a7a7a8",
+          "#cacacb",
+          "#eeeeef"
+        ]
+      },
+      "daylight-hover": {
+        "role": "neutral",
+        "displayName": "Daylight Hover",
+        "canonical": "oklch(93.0% 0.005 258)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#252629",
+          "#414245",
+          "#626366",
+          "#848689",
+          "#a6a8ab",
+          "#c9cbcd",
+          "#edeff2"
+        ]
+      },
+      "daylight-active": {
+        "role": "neutral",
+        "displayName": "Daylight Active",
+        "canonical": "oklch(89.3% 0.007 248)",
+        "tonalRamp": [
+          "#090b0e",
+          "#24272a",
+          "#3f4346",
+          "#606467",
+          "#83878a",
+          "#a4a8ac",
+          "#c7cbcf",
+          "#ebeff3"
+        ]
+      },
+      "daylight-field": {
+        "role": "neutral",
+        "displayName": "Daylight Field",
+        "canonical": "oklch(99.7% 0.001 0)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262627",
+          "#424243",
+          "#636364",
+          "#868687",
+          "#a7a7a8",
+          "#cacacb",
+          "#eeeeef"
+        ]
+      },
+      "daylight-line": {
+        "role": "neutral",
+        "displayName": "Daylight Edge",
+        "canonical": "oklch(87.8% 0.005 258)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#252629",
+          "#414245",
+          "#626366",
+          "#848689",
+          "#a6a8ab",
+          "#c9cbce",
+          "#eceff2"
+        ]
+      },
+      "daylight-line-strong": {
+        "role": "neutral",
+        "displayName": "Daylight Strong Edge",
+        "canonical": "oklch(63.8% 0.012 257)",
+        "tonalRamp": [
+          "#080b10",
+          "#23272c",
+          "#3e4349",
+          "#5f646a",
+          "#82878d",
+          "#a3a8af",
+          "#c6cbd2",
+          "#e9eff7"
+        ]
+      },
+      "daylight-text": {
+        "role": "neutral",
+        "displayName": "Daylight Text",
+        "canonical": "oklch(25.0% 0.007 248)",
+        "tonalRamp": [
+          "#090b0e",
+          "#24272a",
+          "#3f4346",
+          "#606467",
+          "#83878a",
+          "#a4a8ac",
+          "#c7cbcf",
+          "#ebeff3"
+        ]
+      },
+      "daylight-dim": {
+        "role": "neutral",
+        "displayName": "Daylight Dim",
+        "canonical": "oklch(43.2% 0.015 256)",
+        "tonalRamp": [
+          "#070b12",
+          "#22272e",
+          "#3d434b",
+          "#5e646c",
+          "#808790",
+          "#a1a8b1",
+          "#c4cbd5",
+          "#e8eff9"
+        ]
+      },
+      "daylight-faint": {
+        "role": "neutral",
+        "displayName": "Daylight Faint",
+        "canonical": "oklch(50.0% 0.019 254)",
+        "tonalRamp": [
+          "#060c13",
+          "#202730",
+          "#3c434c",
+          "#5c646e",
+          "#7f8792",
+          "#a0a9b4",
+          "#c2cbd7",
+          "#e6effb"
+        ]
+      },
+      "daylight-disabled": {
+        "role": "neutral",
+        "displayName": "Daylight Disabled",
+        "canonical": "oklch(72.3% 0.013 256)",
+        "tonalRamp": [
+          "#080b11",
+          "#22272d",
+          "#3e434a",
+          "#5e646b",
+          "#81878e",
+          "#a2a8b0",
+          "#c5cbd3",
+          "#e9eff8"
+        ]
+      },
+      "daylight-text-on-active": {
+        "role": "neutral",
+        "displayName": "Daylight Text on Active",
+        "canonical": "oklch(39.9% 0.012 253)",
+        "tonalRamp": [
+          "#080c10",
+          "#22272c",
+          "#3e4349",
+          "#5e646a",
+          "#81878d",
+          "#a2a8af",
+          "#c5cbd2",
+          "#e9eff7"
+        ]
+      },
+      "daylight-accent": {
+        "role": "primary",
+        "displayName": "Daylight Accent",
+        "canonical": "oklch(53.5% 0.161 258)",
+        "tonalRamp": [
+          "#000827",
+          "#002356",
+          "#033e8a",
+          "#1c5fbc",
+          "#4385e5",
+          "#6fa8fd",
+          "#abcdfe",
+          "#e5effe"
+        ]
+      },
+      "daylight-accent-fill": {
+        "role": "primary",
+        "displayName": "Daylight Accent Fill",
+        "canonical": "oklch(51.8% 0.160 258)",
+        "tonalRamp": [
+          "#000826",
+          "#002356",
+          "#033e89",
+          "#1d60bc",
+          "#4385e4",
+          "#70a9fd",
+          "#abcdfe",
+          "#e5efff"
+        ]
+      },
+      "daylight-accent-fill-hover": {
+        "role": "primary",
+        "displayName": "Daylight Accent Fill Hover",
+        "canonical": "oklch(46.2% 0.159 258)",
+        "tonalRamp": [
+          "#000826",
+          "#002356",
+          "#033e89",
+          "#1d60bc",
+          "#4385e4",
+          "#70a9fd",
+          "#abcdfe",
+          "#e5efff"
+        ]
+      },
+      "daylight-on-accent": {
+        "role": "primary",
+        "displayName": "Daylight On Accent",
+        "canonical": "oklch(100.0% 0.000 0)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#a8a8a8",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "daylight-attention": {
+        "role": "secondary",
+        "displayName": "Daylight Attention",
+        "canonical": "oklch(54.7% 0.120 62)",
+        "tonalRamp": [
+          "#170700",
+          "#3b1e01",
+          "#633600",
+          "#905203",
+          "#b9742f",
+          "#dd9653",
+          "#fdbb80",
+          "#ffeada"
+        ]
+      },
+      "daylight-danger-fill": {
+        "role": "secondary",
+        "displayName": "Daylight Danger Fill",
+        "canonical": "oklch(51.8% 0.171 25)",
+        "tonalRamp": [
+          "#210000",
+          "#4f0107",
+          "#810011",
+          "#b0292d",
+          "#da534f",
+          "#fd7973",
+          "#ffb5ae",
+          "#ffe9e6"
+        ]
+      },
+      "daylight-on-danger": {
+        "role": "secondary",
+        "displayName": "Daylight On Danger",
+        "canonical": "oklch(100.0% 0.000 0)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#a8a8a8",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "daylight-selection": {
+        "role": "primary",
+        "displayName": "Daylight Selection",
+        "canonical": "oklch(87.9% 0.057 257)",
+        "tonalRamp": [
+          "#000a22",
+          "#142742",
+          "#2f4360",
+          "#4f6484",
+          "#7188a9",
+          "#92a9cc",
+          "#b4ccf0",
+          "#e5efff"
+        ]
+      },
+      "daylight-route-1": {
+        "role": "tertiary",
+        "displayName": "Daylight Route 1",
+        "canonical": "oklch(61.7% 0.150 25)",
+        "tonalRamp": [
+          "#200000",
+          "#4f0006",
+          "#800612",
+          "#a83634",
+          "#d15c56",
+          "#f87e76",
+          "#feb5ae",
+          "#ffe9e6"
+        ]
+      },
+      "daylight-route-2": {
+        "role": "tertiary",
+        "displayName": "Daylight Route 2",
+        "canonical": "oklch(60.3% 0.129 70)",
+        "tonalRamp": [
+          "#150700",
+          "#392000",
+          "#5d3902",
+          "#895709",
+          "#b77614",
+          "#db9842",
+          "#fdbc6d",
+          "#ffebd5"
+        ]
+      },
+      "daylight-route-3": {
+        "role": "tertiary",
+        "displayName": "Daylight Route 3",
+        "canonical": "oklch(58.5% 0.150 145)",
+        "tonalRamp": [
+          "#001000",
+          "#003006",
+          "#055114",
+          "#117823",
+          "#419d48",
+          "#65c06a",
+          "#88e48c",
+          "#ccfecc"
+        ]
+      },
+      "daylight-route-4": {
+        "role": "tertiary",
+        "displayName": "Daylight Route 4",
+        "canonical": "oklch(58.5% 0.099 200)",
+        "tonalRamp": [
+          "#000f10",
+          "#002d2f",
+          "#064c4f",
+          "#017176",
+          "#1f989e",
+          "#4dbac0",
+          "#74dee4",
+          "#c0fbfe"
+        ]
+      },
+      "daylight-route-5": {
+        "role": "tertiary",
+        "displayName": "Daylight Route 5",
+        "canonical": "oklch(60.4% 0.150 262)",
+        "tonalRamp": [
+          "#000038",
+          "#001d64",
+          "#0e3a90",
+          "#305eb7",
+          "#5283e0",
+          "#78a7fd",
+          "#afcbfe",
+          "#e6efff"
+        ]
+      },
+      "daylight-route-6": {
+        "role": "tertiary",
+        "displayName": "Daylight Route 6",
+        "canonical": "oklch(61.7% 0.149 325)",
+        "tonalRamp": [
+          "#19001c",
+          "#420047",
+          "#67196d",
+          "#8c3f91",
+          "#b263b7",
+          "#d685db",
+          "#f9a9fd",
+          "#fee5ff"
+        ]
+      },
+      "daylight-tint-1": {
+        "role": "tertiary",
+        "displayName": "Daylight Tint 1",
+        "canonical": "oklch(58.3% 0.120 15)",
+        "tonalRamp": [
+          "#200004",
+          "#4e0015",
+          "#751d2d",
+          "#9c424d",
+          "#c4656f",
+          "#e9878f",
+          "#ffb3b8",
+          "#ffe8e9"
+        ]
+      },
+      "daylight-tint-2": {
+        "role": "tertiary",
+        "displayName": "Daylight Tint 2",
+        "canonical": "oklch(57.4% 0.120 60)",
+        "tonalRamp": [
+          "#180600",
+          "#3d1d00",
+          "#633501",
+          "#915107",
+          "#ba7331",
+          "#df9554",
+          "#ffba81",
+          "#feeadb"
+        ]
+      },
+      "daylight-tint-3": {
+        "role": "tertiary",
+        "displayName": "Daylight Tint 3",
+        "canonical": "oklch(55.5% 0.120 135)",
+        "tonalRamp": [
+          "#030f00",
+          "#132e00",
+          "#264e03",
+          "#437224",
+          "#669649",
+          "#87b86a",
+          "#a9dc8c",
+          "#d1ffb9"
+        ]
+      },
+      "daylight-tint-4": {
+        "role": "tertiary",
+        "displayName": "Daylight Tint 4",
+        "canonical": "oklch(55.6% 0.093 195)",
+        "tonalRamp": [
+          "#000f0f",
+          "#012d2d",
+          "#004d4d",
+          "#067272",
+          "#2e9797",
+          "#56baba",
+          "#7bdedd",
+          "#b5fefd"
+        ]
+      },
+      "daylight-tint-5": {
+        "role": "tertiary",
+        "displayName": "Daylight Tint 5",
+        "canonical": "oklch(56.8% 0.121 255)",
+        "tonalRamp": [
+          "#000a23",
+          "#002550",
+          "#064180",
+          "#2e64a6",
+          "#5188cd",
+          "#72aaf2",
+          "#a8ceff",
+          "#e4f0fe"
+        ]
+      },
+      "daylight-tint-6": {
+        "role": "tertiary",
+        "displayName": "Daylight Tint 6",
+        "canonical": "oklch(58.1% 0.120 315)",
+        "tonalRamp": [
+          "#170021",
+          "#3b084d",
+          "#5a2a6d",
+          "#7d4c92",
+          "#a16fb8",
+          "#c490db",
+          "#e7b4fe",
+          "#f7e8fe"
+        ]
+      },
+      "daylight-on-tint": {
+        "role": "tertiary",
+        "displayName": "Daylight On Tint",
+        "canonical": "oklch(100.0% 0.000 0)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#a8a8a8",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "field": {
+        "displayName": "Field",
+        "purpose": "Text typed into the Chromeless Command Bar and its prompt; the home search box."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Rows, commands, the drawer's field, empty states."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The name of a tab group, the chosen sidebar panel and Settings section, a theme's name."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Section labels, the site tag, tile notes, tray choices, key hints."
+      },
+      "label-strong": {
+        "displayName": "Label Strong",
+        "purpose": "A tile's name in its head."
+      },
+      "key": {
+        "displayName": "Key",
+        "purpose": "A shortcut inside a key cap."
+      },
+      "icon-letter": {
+        "displayName": "Icon Letter",
+        "purpose": "The single capital on a 16px tint."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "The name on the home page and the title of the settings page."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "A section's heading in Settings."
+      },
+      "address": {
+        "displayName": "Address",
+        "purpose": "The address field in the toolbar and its prompt."
+      },
+      "glyph-letter": {
+        "displayName": "Glyph Letter",
+        "purpose": "The capital on a 40px tint on the home page."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-colour-slate",
+        "value": "rgba(0, 0, 0, 0.5)",
+        "purpose": "The shadow token in Slate; every shadow takes its colour from var(--shadow)."
+      },
+      {
+        "name": "shadow-colour-daylight",
+        "value": "rgba(24, 28, 40, 0.16)",
+        "purpose": "The shadow token in Daylight."
+      },
+      {
+        "name": "home-search",
+        "value": "0 6px 20px var(--shadow)",
+        "purpose": "The search box on the Classic home page."
+      },
+      {
+        "name": "board-bar-open",
+        "value": "0 14px 36px var(--shadow)",
+        "purpose": "Chromeless: the board's field once its results are open over the tiles, and a page dialog over the board."
+      },
+      {
+        "name": "board-drawer",
+        "value": "14px 0 36px var(--shadow)",
+        "purpose": "Chromeless: the drawer when it stands over the board."
+      },
+      {
+        "name": "tile-lifted",
+        "value": "0 16px 36px var(--shadow)",
+        "purpose": "Chromeless: a tile picked up in arranging mode, with a 2px accent outline."
+      }
+    ],
+    "motion": [
+      {
+        "name": "spin",
+        "value": "spin .8s linear infinite",
+        "purpose": "The loading spinner. The only animation; still under prefers-reduced-motion."
+      },
+      {
+        "name": "surface-change",
+        "value": "none",
+        "purpose": "Surfaces and states change in one step: no transitions, no easing."
+      },
+      {
+        "name": "site-tag-dwell",
+        "value": "3s",
+        "purpose": "How long the site tag stays when the site changes."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "board-2-columns",
+        "value": "560px",
+        "purpose": "Room for the board (window less a pinned drawer)."
+      },
+      {
+        "name": "board-3-columns",
+        "value": "860px",
+        "purpose": "Room for the board."
+      },
+      {
+        "name": "board-4-columns",
+        "value": "1200px",
+        "purpose": "Room for the board."
+      },
+      {
+        "name": "wide",
+        "value": "960px",
+        "purpose": "Window width from which Arrange tiles shows its label."
+      },
+      {
+        "name": "sidebar-wide",
+        "value": "300px",
+        "purpose": "Sidebar width from which its panel switch shows all three names."
+      },
+      {
+        "name": "home-4-tiles",
+        "value": "640px",
+        "purpose": "Room for the Classic home page (window less the sidebar): four shortcut tiles across; three from 440px, otherwise two."
+      },
+      {
+        "name": "home-2-groups",
+        "value": "720px",
+        "purpose": "Room from which recent activity is two columns."
+      },
+      {
+        "name": "settings-narrow",
+        "value": "840px",
+        "purpose": "Room under which the settings section list becomes a wrapping row above the body."
+      }
+    ],
+    "sizes": [
+      {
+        "name": "tab-strip-height",
+        "value": "40px",
+        "purpose": "Classic tab strip, on the frame colour."
+      },
+      {
+        "name": "toolbar-height",
+        "value": "42px",
+        "purpose": "Classic toolbar. Strip plus toolbar inset the page by 82px."
+      },
+      {
+        "name": "bookmarks-toolbar-height",
+        "value": "30px",
+        "purpose": "Optional third row; the page inset becomes 112px."
+      },
+      {
+        "name": "tab-width",
+        "value": "200px",
+        "purpose": "A tab at full width; 32px high."
+      },
+      {
+        "name": "tab-width-min",
+        "value": "40px",
+        "purpose": "A tab shrunk to its icon; the selected one keeps 64px."
+      },
+      {
+        "name": "address-field-max",
+        "value": "760px",
+        "purpose": "Cap of the centred address field; never under 120px."
+      },
+      {
+        "name": "suggestions-width-min",
+        "value": "480px",
+        "purpose": "Suggestions are as wide as the address field, at least this, never wider than the window; they hang 81px from the top."
+      },
+      {
+        "name": "popup-height-max",
+        "value": "520px",
+        "purpose": "Suggestions; never taller than the window less 100px."
+      },
+      {
+        "name": "menu-width",
+        "value": "300px",
+        "purpose": "The menu, 6px from the right edge."
+      },
+      {
+        "name": "dialog-width",
+        "value": "440px",
+        "purpose": "A page's dialog."
+      },
+      {
+        "name": "sidebar-width",
+        "value": "280px",
+        "purpose": "First width of the Classic sidebar; the user's width is kept."
+      },
+      {
+        "name": "sidebar-width-min",
+        "value": "200px",
+        "purpose": "Narrowest sidebar. Widest is half the window."
+      },
+      {
+        "name": "home-column-max",
+        "value": "760px",
+        "purpose": "The Classic home page's column."
+      },
+      {
+        "name": "settings-max",
+        "value": "984px",
+        "purpose": "Settings: a 200px section list, a 40px gap, a body up to 680px."
+      },
+      {
+        "name": "bar-width",
+        "value": "640px",
+        "purpose": "Chromeless. Command Bar; never wider than the window."
+      },
+      {
+        "name": "bar-height-max",
+        "value": "520px",
+        "purpose": "Chromeless. Command Bar; window height less 80px, at least 160px."
+      },
+      {
+        "name": "drawer-width",
+        "value": "280px",
+        "purpose": "Chromeless. First width of the drawer; the user's width is kept."
+      },
+      {
+        "name": "drawer-width-min",
+        "value": "220px",
+        "purpose": "Chromeless. Narrowest drawer. Widest is two thirds of the window."
+      },
+      {
+        "name": "row-height",
+        "value": "30px",
+        "purpose": "Every row, and one row of the route map."
+      },
+      {
+        "name": "tile-unit",
+        "value": "44px",
+        "purpose": "Chromeless. A tile of h units is 44h - 12 px tall."
+      },
+      {
+        "name": "icon",
+        "value": "16px",
+        "purpose": "Line icons: 1.5px round strokes. 12px in the tag, crumb, close buttons and tray."
+      },
+      {
+        "name": "route-stroke",
+        "value": "2.5px",
+        "purpose": "A tab group's stroke in the route map; each level of branching steps 16px right. In the strip, a 2px bar under the tab."
+      }
+    ],
+    "themes": {
+      "source": "THEMES in ports/servoshell/desktop/chrome.html; applyTheme() writes each role to a CSS custom property",
+      "default": "auto",
+      "automatic": "Slate when the system is dark, Daylight otherwise",
+      "gate": "node support/armature/check-chrome-themes.mjs (must end: 12 themes, 0 failures)",
+      "frontmatter": "Plain colour keys are Slate; daylight- keys are Daylight",
+      "list": [
+        {
+          "id": "daylight",
+          "band": "light"
+        },
+        {
+          "id": "linen",
+          "band": "light"
+        },
+        {
+          "id": "meadow",
+          "band": "light"
+        },
+        {
+          "id": "wisteria",
+          "band": "light"
+        },
+        {
+          "id": "overcast",
+          "band": "mid"
+        },
+        {
+          "id": "clay",
+          "band": "mid"
+        },
+        {
+          "id": "lagoon",
+          "band": "mid"
+        },
+        {
+          "id": "heather",
+          "band": "mid"
+        },
+        {
+          "id": "slate",
+          "band": "dark"
+        },
+        {
+          "id": "ember",
+          "band": "dark"
+        },
+        {
+          "id": "pine",
+          "band": "dark"
+        },
+        {
+          "id": "nightshade",
+          "band": "dark"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "name": "Tab strip",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Classic: 32px tabs on the frame. A tab-group chip leads its group; grouped tabs carry a 2px route bar; the selected tab takes the toolbar's colour and a 1px edge ring.",
+      "html": "<div class=\"ds-strip\"><span class=\"ds-gchip\"><i style=\"background:#ed8c85\"></i>Grid spec</span><div class=\"ds-tab\"><span class=\"ds-icon\" style=\"background:#79508a\">W</span><span class=\"ds-ttitle\">css/css-grid results on wpt.fyi</span><i class=\"ds-route\" style=\"background:#ed8c85\"></i></div><div class=\"ds-tab\" aria-selected=\"true\"><span class=\"ds-icon\" style=\"background:#39659b\">M</span><span class=\"ds-ttitle\">grid-template-rows - CSS | MDN</span><i class=\"ds-route\" style=\"background:#ed8c85\"></i></div><div class=\"ds-tab\"><span class=\"ds-icon\" style=\"background:#017272\">S</span><span class=\"ds-ttitle\">servo/servo</span></div></div>",
+      "css": ".ds-strip { display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 6px; background: #10141b; font: 13px/1.25 system-ui, sans-serif; color: #f3f4f9; } .ds-tab { --row: #10141b; position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 200px; min-width: 40px; height: 32px; padding: 0 6px 0 10px; border-radius: 8px; background: var(--row); color: #aab3c7; } .ds-tab:hover { --row: #2b3345; color: #f3f4f9; } .ds-tab[aria-selected=\"true\"] { --row: #232937; color: #f3f4f9; box-shadow: 0 0 0 1px #414a60; } .ds-ttitle { position: relative; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; } .ds-ttitle::after { content: \"\"; position: absolute; top: 0; right: 0; bottom: 0; width: 28px; background: linear-gradient(to right, transparent, var(--row)); } .ds-route { position: absolute; right: 10px; bottom: 2px; left: 10px; height: 2px; border-radius: 1px; } .ds-icon { display: grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1; color: #ffffff; } .ds-gchip { display: flex; align-items: center; gap: 6px; flex: none; height: 24px; margin: 0 2px 0 4px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: #aab3c7; white-space: nowrap; } .ds-gchip:hover { background: #2b3345; color: #f3f4f9; } .ds-gchip i { width: 8px; height: 8px; flex: none; border-radius: 2px; }"
+    },
+    {
+      "name": "Toolbar and address field",
+      "kind": "input",
+      "refersTo": "address-field",
+      "description": "Classic: a 42px toolbar with 32px buttons and the centred address field, capped at 760px. Focus turns the field's border accent and adds a 1px accent ring.",
+      "html": "<div class=\"ds-toolbar\"><span class=\"ds-side\"><button class=\"ds-tb\" aria-label=\"Back\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9.75 3.5 5.25 8l4.5 4.5\"/></svg></button><button class=\"ds-tb\" aria-label=\"Forward\" disabled><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.25 3.5 10.75 8l-4.5 4.5\"/></svg></button></span><span class=\"ds-url\"><input class=\"ds-uinput\" aria-label=\"Search or type an address\" value=\"wpt.fyi/results/css/css-grid\"></span><span class=\"ds-side\"></span></div>",
+      "css": ".ds-i { width: 16px; height: 16px; flex: none; display: block; } .ds-toolbar { display: flex; align-items: center; gap: 8px; width: 560px; height: 42px; padding: 0 6px; border-bottom: 1px solid #414a60; background: #232937; font: 13px/1.25 system-ui, sans-serif; color: #f3f4f9; } .ds-side { display: flex; align-items: center; gap: 2px; flex: 1 1 0; } .ds-tb { display: grid; place-items: center; width: 32px; height: 32px; border: 0; padding: 0; border-radius: 8px; background: none; color: #aab3c7; cursor: pointer; } .ds-tb:hover { background: #2b3345; color: #f3f4f9; } .ds-tb:disabled { color: #5a6379; background: none; cursor: default; } .ds-tb:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; } .ds-url { display: flex; align-items: center; flex: 0 1 760px; min-width: 120px; height: 32px; padding: 0 3px; border: 1px solid #414a60; border-radius: 8px; background: #10141b; } .ds-url:focus-within { border-color: #93b8ff; box-shadow: 0 0 0 1px #93b8ff; } .ds-uinput { width: 100%; height: 100%; margin: 0 4px; padding: 0 4px; border: 0; background: transparent; font: inherit; font-size: 14px; color: inherit; outline: none; caret-color: #93b8ff; }"
+    },
+    {
+      "name": "Bookmarks toolbar chip",
+      "kind": "chip",
+      "refersTo": "bookmark-chip",
+      "description": "Classic: a 24px chip on the toolbar colour; its title fades over 10px.",
+      "html": "<div class=\"ds-bookbar\"><button class=\"ds-chip\"><span class=\"ds-icon\" style=\"background:#79508a\">W</span><span>wpt.fyi</span></button><button class=\"ds-chip\"><span class=\"ds-icon\" style=\"background:#934951\">C</span><span>CSS Grid Level 3</span></button></div>",
+      "css": ".ds-bookbar { display: flex; gap: 2px; height: 30px; padding: 2px 6px 0; border-bottom: 1px solid #414a60; background: #232937; } .ds-chip { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; border: 0; border-radius: 6px; background: #232937; font: 12px/1.25 system-ui, sans-serif; color: #aab3c7; white-space: nowrap; cursor: pointer; } .ds-chip:hover { background: #2b3345; color: #f3f4f9; } .ds-chip:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; } .ds-icon { display: grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1; color: #ffffff; }"
+    },
+    {
+      "name": "Sidebar header switch",
+      "kind": "nav",
+      "refersTo": "sidebar-switch-tab",
+      "description": "Classic: the sidebar's 40px head. The chosen panel takes the active step and 600; the others show their icon only until the sidebar is 300px wide.",
+      "html": "<div class=\"ds-shead\"><button class=\"ds-stab\" aria-selected=\"true\">Tabs</button><button class=\"ds-stab\">Bookmarks</button><button class=\"ds-stab\">History</button></div>",
+      "css": ".ds-shead { display: flex; align-items: center; gap: 2px; width: 280px; height: 40px; padding: 0 6px; border-bottom: 1px solid #414a60; background: #161a23; } .ds-stab { height: 28px; min-width: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: none; font: 13px/1.25 system-ui, sans-serif; color: #aab3c7; white-space: nowrap; cursor: pointer; } .ds-stab:hover { background: #2b3345; color: #f3f4f9; } .ds-stab[aria-selected=\"true\"] { background: #3b4661; color: #f3f4f9; font-weight: 600; } .ds-stab:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; }"
+    },
+    {
+      "name": "Home search box",
+      "kind": "input",
+      "refersTo": "home-search",
+      "description": "Classic home page: a 46px button that hands focus to the address field. The one shadow on the page.",
+      "html": "<button class=\"ds-hsearch\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"7\" cy=\"7\" r=\"4.5\"/><path d=\"m10.5 10.5 3 3\"/></svg><span>Search or type an address</span></button>",
+      "css": ".ds-i { width: 16px; height: 16px; flex: none; display: block; color: #aab3c7; } .ds-hsearch { display: flex; align-items: center; gap: 12px; width: 440px; height: 46px; padding: 0 16px; border: 1px solid #67728a; border-radius: 12px; background: #10141b; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); font: 15px/1.25 system-ui, sans-serif; color: #8a94a9; text-align: left; cursor: text; } .ds-hsearch:hover { border-color: #aab3c7; } .ds-hsearch:active { border-color: #93b8ff; } .ds-hsearch:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; }"
+    },
+    {
+      "name": "Home tile",
+      "kind": "card",
+      "refersTo": "home-tile",
+      "description": "Classic home page: a 40px glyph on one of six tints over a centred title. No ground at rest; hover and pressed are tonal steps.",
+      "html": "<div class=\"ds-htiles\"><button class=\"ds-htile\"><span class=\"ds-glyph\" style=\"background:#79508a\">W</span><span>wpt.fyi</span></button><button class=\"ds-htile\"><span class=\"ds-glyph\" style=\"background:#017272\">S</span><span>servo.org</span></button></div>",
+      "css": ".ds-htiles { display: grid; grid-template-columns: repeat(2, 120px); gap: 4px 8px; padding: 12px; background: #161a23; } .ds-htile { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; padding: 14px 8px 12px; border: 0; border-radius: 8px; background: #161a23; font: 13px/1.25 system-ui, sans-serif; color: #f3f4f9; cursor: pointer; } .ds-htile:hover { background: #2b3345; } .ds-htile:active { background: #3b4661; } .ds-htile:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; } .ds-glyph { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; font-size: 18px; font-weight: 600; line-height: 1; color: #ffffff; }"
+    },
+    {
+      "name": "Switch",
+      "kind": "input",
+      "refersTo": "switch",
+      "description": "Settings: the whole row is the control. Off is a field-coloured pill with a strong edge; on is accent fill.",
+      "html": "<div class=\"ds-set\"><button class=\"ds-srow\" role=\"switch\" aria-checked=\"true\"><span class=\"ds-stext\"><span>Show the bookmarks toolbar</span><span>Ctrl+Shift+B</span></span><span class=\"ds-switch\"></span></button><button class=\"ds-srow\" role=\"switch\" aria-checked=\"false\"><span class=\"ds-stext\"><span>Show the sidebar</span><span>Tabs, bookmarks and history</span></span><span class=\"ds-switch\"></span></button></div>",
+      "css": ".ds-set { width: 420px; padding: 8px 18px; background: #161a23; } .ds-srow { display: flex; align-items: center; gap: 16px; width: calc(100% + 20px); min-height: 44px; margin: 0 -10px; padding: 6px 10px; border: 0; border-radius: 6px; background: none; font: 13px/1.25 system-ui, sans-serif; color: #f3f4f9; text-align: left; cursor: pointer; } .ds-srow:hover { background: #2b3345; } .ds-srow:active { background: #3b4661; } .ds-srow:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; } .ds-stext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .ds-stext span + span { font-size: 12px; color: #aab3c7; } .ds-switch { position: relative; flex: none; width: 34px; height: 20px; box-sizing: border-box; border: 1px solid #67728a; border-radius: 10px; background: #10141b; } .ds-switch::after { content: \"\"; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: #aab3c7; } [aria-checked=\"true\"] > .ds-switch { border-color: #5171b3; background: #5171b3; } [aria-checked=\"true\"] > .ds-switch::after { left: 17px; background: #ffffff; }"
+    },
+    {
+      "name": "Segmented control",
+      "kind": "input",
+      "refersTo": "segmented",
+      "description": "Settings: a field-coloured track with a strong edge; the chosen segment takes the active step.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button role=\"radio\" aria-checked=\"true\">Light</button><button role=\"radio\" aria-checked=\"false\">Midtone</button><button role=\"radio\" aria-checked=\"false\">Dark</button></div>",
+      "css": ".ds-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid #67728a; border-radius: 8px; background: #10141b; } .ds-seg button { height: 24px; padding: 0 12px; border: 0; border-radius: 5px; background: none; font: 13px/1.25 system-ui, sans-serif; color: #f3f4f9; cursor: pointer; } .ds-seg button:hover { background: #2b3345; } .ds-seg button[aria-checked=\"true\"] { background: #3b4661; color: #c6cddd; } .ds-seg button:focus-visible { outline: 2px solid #f3f4f9; outline-offset: 2px; }"
+    },
+    {
+      "name": "Settings nav",
+      "kind": "nav",
+      "refersTo": "settings-nav-item",
+      "description": "Settings: the 200px section list. The current section takes the active step, text on active and 600.",
+      "html": "<nav class=\"ds-snav\"><button aria-current=\"page\">General</button><button>Appearance</button><button>Search</button><button>Privacy and saved data</button></nav>",
+      "css": ".ds-snav { display: flex; flex-direction: column; gap: 2px; width: 200px; padding: 8px; background: #161a23; } .ds-snav button { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 12px 0 10px; border: 0; border-radius: 6px; background: none; font: 13px/1.25 system-ui, sans-serif; color: #aab3c7; text-align: left; white-space: nowrap; cursor: pointer; } .ds-snav button:hover { background: #2b3345; color: #f3f4f9; } .ds-snav button[aria-current] { background: #3b4661; color: #c6cddd; font-weight: 600; } .ds-snav button:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; }"
+    },
+    {
+      "name": "Theme card",
+      "kind": "card",
+      "refersTo": "theme-card",
+      "description": "Settings: a raised card with a preview drawn in the theme's own colours. Chosen: a 2px accent border and an accent-fill tick badge.",
+      "html": "<div class=\"ds-themes\"><button class=\"ds-card\" role=\"radio\" aria-checked=\"true\"><span class=\"ds-pre\" style=\"background:#161a23;border-color:#414a60\"><span style=\"height:18px;background:#10141b\"></span><span style=\"height:20px;background:#232937;border-bottom:1px solid #414a60\"></span></span><span class=\"ds-cap\"><span>Slate</span><span class=\"ds-badge\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3.5 8.5 3 3 6-7\"/></svg></span></span></button><button class=\"ds-card\" role=\"radio\" aria-checked=\"false\"><span class=\"ds-pre\" style=\"background:#f1f2f4;border-color:#d5d7da\"><span style=\"height:18px;background:#dee1e6\"></span><span style=\"height:20px;background:#f5f7f8;border-bottom:1px solid #d5d7da\"></span></span><span class=\"ds-cap\"><span>Daylight</span></span></button></div>",
+      "css": ".ds-themes { display: grid; grid-template-columns: repeat(2, 150px); gap: 10px; padding: 12px; background: #161a23; } .ds-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 5px 5px 7px; border: 1px solid #414a60; border-radius: 8px; background: #232937; font: 13px/1.25 system-ui, sans-serif; color: #f3f4f9; text-align: left; cursor: pointer; } .ds-card:hover { border-color: #67728a; } .ds-card[aria-checked=\"true\"] { padding: 4px 4px 6px; border: 2px solid #93b8ff; } .ds-card:focus-visible { outline: 2px solid #f3f4f9; outline-offset: 2px; } .ds-pre { display: flex; flex-direction: column; height: 96px; border: 1px solid; border-radius: 5px; overflow: hidden; } .ds-pre span { display: block; flex: none; box-sizing: border-box; } .ds-cap { display: flex; align-items: center; gap: 6px; min-height: 18px; padding: 0 3px; font-weight: 600; } .ds-cap span:first-child { flex: 1; min-width: 0; } .ds-badge { display: flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 18px; border-radius: 50%; background: #5171b3; color: #ffffff; } .ds-badge .ds-i { width: 12px; height: 12px; stroke-width: 2; }"
+    },
+    {
+      "name": "Tool",
+      "kind": "button",
+      "refersTo": "tool",
+      "description": "Chromeless: a 28px icon button in the bar's entry strip. The Classic toolbar button is the same at 32px with 8px corners.",
+      "html": "<div class=\"ds-tools\"><button class=\"ds-tool\" aria-label=\"Back\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9.75 3.5 5.25 8l4.5 4.5\"/></svg></button><button class=\"ds-tool\" aria-label=\"Forward\" disabled><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.25 3.5 10.75 8l-4.5 4.5\"/></svg></button><button class=\"ds-tool\" aria-label=\"Reload\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 8a6 6 0 1 1-6-6c1.68 0 3.29.67 4.49 1.83L14 5.33\"/><path d=\"M14 2v3.33h-3.33\"/></svg></button><button class=\"ds-tool\" aria-pressed=\"true\" aria-label=\"Keep the drawer open\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"1.5\"/><path d=\"M6.2 3v10\"/></svg></button></div>",
+      "css": ".ds-i { width: 16px; height: 16px; flex: none; display: block; } .ds-tools { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 8px; background: #161a23; } .ds-tool { display: grid; place-items: center; width: 28px; height: 28px; border: 0; padding: 0; border-radius: 6px; background: none; color: #aab3c7; cursor: pointer; } .ds-tool:hover { background: #2b3345; color: #f3f4f9; } .ds-tool:disabled { color: #5a6379; background: none; cursor: default; } .ds-tool[aria-pressed=\"true\"] { background: #3b4661; color: #f3f4f9; } .ds-tool:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; }"
+    },
+    {
+      "name": "Row",
+      "kind": "nav",
+      "refersTo": "row",
+      "description": "The unit of every list in both layouts: icon or site icon, a title that fades when it does not fit, faint trailing text. One is selected.",
+      "html": "<div class=\"ds-list\"><div class=\"ds-label\">Open tabs</div><button class=\"ds-row\" aria-selected=\"true\"><span class=\"ds-icon\" style=\"background:#79508a\">W</span><span class=\"ds-title\">css/css-grid results on wpt.fyi, a title long enough to fade out at the end of its row</span><span class=\"ds-key\">wpt.fyi</span></button><button class=\"ds-row\"><span class=\"ds-icon\" style=\"background:#934951\">C</span><span class=\"ds-title\">CSS Grid Layout Module Level 3</span><span class=\"ds-key\">w3.org</span></button><button class=\"ds-row\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M8 4.8V8l2.2 1.4\"/></svg><span class=\"ds-title\">History</span><span class=\"ds-key\">Ctrl+H</span></button></div>",
+      "css": ".ds-i { width: 16px; height: 16px; flex: none; display: block; } .ds-row { --row: #161a23; display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--row); font: 13px/1.25 system-ui, sans-serif; color: #f3f4f9; text-align: left; cursor: pointer; } .ds-row:hover { --row: #2b3345; } .ds-row[aria-selected=\"true\"] { --row: #3b4661; } .ds-row:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; } .ds-row > .ds-i { color: #aab3c7; } .ds-title { position: relative; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; } .ds-title::after { content: \"\"; position: absolute; top: 0; right: 0; bottom: 0; width: 28px; background: linear-gradient(to right, transparent, var(--row)); } .ds-key { flex: none; color: #8a94a9; font-variant-numeric: tabular-nums; white-space: nowrap; } .ds-row:hover .ds-key, .ds-row[aria-selected=\"true\"] .ds-key { color: #c6cddd; } .ds-icon { display: grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1; color: #ffffff; } .ds-list { width: 420px; padding: 2px 6px 6px; background: #161a23; } .ds-label { padding: 10px 10px 5px; font: 12px/1.25 system-ui, sans-serif; color: #8a94a9; }"
+    },
+    {
+      "name": "Tab group (line)",
+      "kind": "custom",
+      "refersTo": "row-line-head",
+      "description": "Tabs as a route map, in the Classic sidebar and the Chromeless drawer: the group's plate and name, a ringed station per tab, a 45 degree branch for a tab opened from the one above, a white-filled station for the current tab.",
+      "html": "<div class=\"ds-list\"><button class=\"ds-row ds-head\"><svg class=\"ds-rail\" width=\"26\" height=\"30\" viewBox=\"0 0 26 30\" fill=\"none\" stroke=\"#ed8c85\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"8\" y=\"9\" width=\"12\" height=\"12\" rx=\"3\" fill=\"#ed8c85\" stroke=\"none\"/><path d=\"M14 23V30\"/></svg><span class=\"ds-title\">Grid spec</span><span class=\"ds-key\">3</span><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m4.5 6.25 3.5 3.5 3.5-3.5\"/></svg></button><button class=\"ds-row\"><svg class=\"ds-rail\" width=\"26\" height=\"30\" viewBox=\"0 0 26 30\" fill=\"none\" stroke=\"#ed8c85\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 0V15\"/><path d=\"M14 15V30\"/><circle cx=\"14\" cy=\"15\" r=\"4\" fill=\"#161a23\"/></svg><span class=\"ds-icon\" style=\"background:#79508a\">W</span><span class=\"ds-title\">css/css-grid · wpt.fyi</span></button><button class=\"ds-row\"><svg class=\"ds-rail\" width=\"42\" height=\"30\" viewBox=\"0 0 42 30\" fill=\"none\" stroke=\"#ed8c85\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 0V30\"/><path d=\"M14 0L30 15\"/><circle cx=\"30\" cy=\"15\" r=\"4\" fill=\"#161a23\"/></svg><span class=\"ds-icon\" style=\"background:#934951\">C</span><span class=\"ds-title\">CSS Grid Layout Module Level 3</span></button><button class=\"ds-row\" aria-selected=\"true\"><svg class=\"ds-rail\" width=\"26\" height=\"30\" viewBox=\"0 0 26 30\" fill=\"none\" stroke=\"#ed8c85\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 0V15\"/><circle cx=\"14\" cy=\"15\" r=\"5\" fill=\"#fff\" stroke-width=\"3\"/></svg><span class=\"ds-icon\" style=\"background:#39659b\">M</span><span class=\"ds-title\">grid-template-rows - CSS | MDN</span></button></div>",
+      "css": ".ds-i { width: 16px; height: 16px; flex: none; display: block; } .ds-row { --row: #161a23; display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--row); font: 13px/1.25 system-ui, sans-serif; color: #f3f4f9; text-align: left; cursor: pointer; } .ds-row:hover { --row: #2b3345; } .ds-row[aria-selected=\"true\"] { --row: #3b4661; } .ds-row:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; } .ds-row > .ds-i { color: #aab3c7; } .ds-title { position: relative; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; } .ds-title::after { content: \"\"; position: absolute; top: 0; right: 0; bottom: 0; width: 28px; background: linear-gradient(to right, transparent, var(--row)); } .ds-key { flex: none; color: #8a94a9; font-variant-numeric: tabular-nums; white-space: nowrap; } .ds-row:hover .ds-key, .ds-row[aria-selected=\"true\"] .ds-key { color: #c6cddd; } .ds-icon { display: grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1; color: #ffffff; } .ds-list { width: 320px; padding: 2px 6px 6px; background: #161a23; } .ds-rail { flex: none; display: block; margin: 0 -4px 0 -6px; } .ds-head { margin-top: 6px; } .ds-head .ds-title { font-weight: 600; } .ds-head > .ds-i { color: #8a94a9; }"
+    },
+    {
+      "name": "Command Bar entry",
+      "kind": "input",
+      "refersTo": "field-bar",
+      "description": "Chromeless: the bar over a page: square, flat, a 1px edge, hung from the top. The field has no box; its prompt is a drawn label.",
+      "html": "<div class=\"ds-bar\"><div class=\"ds-entry\"><span class=\"ds-field\"><input class=\"ds-input\" aria-label=\"Search, type an address, or pick a tab\"><label class=\"ds-ghost\">Search, type an address, or pick a tab</label></span><kbd class=\"ds-kbd\">Esc</kbd></div><div class=\"ds-foot\"><span>Arrows to move</span><span>Enter to open</span><span>Esc to close</span></div></div>",
+      "css": ".ds-bar { width: 440px; border: 1px solid #414a60; border-top: 0; background: #161a23; font: 13px/1.25 system-ui, sans-serif; color: #f3f4f9; } .ds-entry { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 8px; border-bottom: 1px solid #414a60; } .ds-field { position: relative; flex: 1; min-width: 0; height: 30px; margin-left: 6px; } .ds-input { width: 100%; height: 100%; padding: 0 4px; border: 0; background: transparent; font: inherit; font-size: 15px; color: inherit; outline: none; caret-color: #93b8ff; } .ds-ghost { position: absolute; top: 0; right: 4px; bottom: 0; left: 4px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; font-size: 15px; color: #8a94a9; pointer-events: none; } .ds-input:focus + .ds-ghost { opacity: 1; } .ds-kbd { flex: none; padding: 1px 5px; border: 1px solid #67728a; border-radius: 4px; font: inherit; font-size: 11px; color: #aab3c7; } .ds-foot { display: flex; align-items: center; gap: 16px; height: 30px; padding: 0 16px; font-size: 12px; color: #8a94a9; white-space: nowrap; overflow: hidden; }"
+    },
+    {
+      "name": "Drawer field",
+      "kind": "input",
+      "refersTo": "field-drawer",
+      "description": "Chromeless: the field as it sits in the drawer: a well with a 1px edge that turns accent on focus.",
+      "html": "<span class=\"ds-dfield\"><input class=\"ds-dinput\" aria-label=\"Search, type an address, or pick a tab\"><label class=\"ds-dghost\">Search, type an address, or pick a tab</label></span>",
+      "css": ".ds-dfield { position: relative; display: block; width: 264px; height: 30px; font: 13px/1.25 system-ui, sans-serif; color: #f3f4f9; } .ds-dinput { width: 100%; height: 100%; box-sizing: border-box; padding: 0 8px; border: 1px solid #414a60; border-radius: 6px; background: #10141b; font: inherit; color: inherit; outline: none; caret-color: #93b8ff; } .ds-dinput:focus { border-color: #93b8ff; } .ds-dghost { position: absolute; top: 0; right: 4px; bottom: 0; left: 9px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; color: #8a94a9; pointer-events: none; }"
+    },
+    {
+      "name": "Site tag",
+      "kind": "chip",
+      "refersTo": "site-tag",
+      "description": "Chromeless: sits in the top-left corner for three seconds when the site changes. The padlock takes the attention colour on plain HTTP.",
+      "html": "<div class=\"ds-tags\"><button class=\"ds-tag\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3.5\" y=\"7\" width=\"9\" height=\"6.5\" rx=\"1.5\"/><path d=\"M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7\"/></svg><span>en.wikipedia.org</span></button><button class=\"ds-tag ds-plain\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3.5\" y=\"7\" width=\"9\" height=\"6.5\" rx=\"1.5\"/><path d=\"M5.5 7V5.2a2.5 2.5 0 0 1 4.6-1.3\"/></svg><span>example.test</span></button></div>",
+      "css": ".ds-tags { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; } .ds-tag { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px 0 10px; border: 0; border-right: 1px solid #414a60; border-bottom: 1px solid #414a60; background: #161a23; font: 12px/1.25 system-ui, sans-serif; color: #f3f4f9; white-space: nowrap; cursor: pointer; } .ds-tag .ds-i { width: 12px; height: 12px; flex: none; display: block; color: #aab3c7; } .ds-tag.ds-plain .ds-i { color: #f0b95a; } .ds-tag:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; }"
+    },
+    {
+      "name": "Tile",
+      "kind": "card",
+      "refersTo": "tile",
+      "description": "Chromeless: a board tile: raised, 10px corners, a 34px head and a body of rows that hover to active.",
+      "html": "<section class=\"ds-tile\"><div class=\"ds-tile-head\"><b>Bookmarks</b><span class=\"ds-note\">2 saved</span></div><div class=\"ds-tile-body\"><button class=\"ds-row\"><span class=\"ds-icon\" style=\"background:#79508a\">W</span><span class=\"ds-title\">wpt.fyi</span></button><button class=\"ds-row\"><span class=\"ds-icon\" style=\"background:#934951\">G</span><span class=\"ds-title\">servo/servo</span></button></div></section>",
+      "css": ".ds-row { --row: #161a23; display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--row); font: 13px/1.25 system-ui, sans-serif; color: #f3f4f9; text-align: left; cursor: pointer; } .ds-row:hover { --row: #2b3345; } .ds-row[aria-selected=\"true\"] { --row: #3b4661; } .ds-row:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; } .ds-row > .ds-i { color: #aab3c7; } .ds-title { position: relative; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; } .ds-title::after { content: \"\"; position: absolute; top: 0; right: 0; bottom: 0; width: 28px; background: linear-gradient(to right, transparent, var(--row)); } .ds-key { flex: none; color: #8a94a9; font-variant-numeric: tabular-nums; white-space: nowrap; } .ds-row:hover .ds-key, .ds-row[aria-selected=\"true\"] .ds-key { color: #c6cddd; } .ds-icon { display: grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1; color: #ffffff; } .ds-tile { display: flex; flex-direction: column; width: 300px; overflow: hidden; border-radius: 10px; background: #232937; } .ds-tile-head { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; font: 12px/1.25 system-ui, sans-serif; color: #8a94a9; } .ds-tile-head b { font-weight: 600; color: #aab3c7; } .ds-note { margin-left: auto; } .ds-tile-body { padding: 0 6px 6px; } .ds-tile .ds-row { --row: #232937; } .ds-tile .ds-row:hover { --row: #3b4661; }"
+    },
+    {
+      "name": "Tray choice",
+      "kind": "chip",
+      "refersTo": "tray-choice",
+      "description": "Chromeless: the arranging tray: a tile on the board, a tile that can be added, and a tile not built yet.",
+      "html": "<div class=\"ds-tray\"><button class=\"ds-choice\" aria-pressed=\"true\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3.5 8.5 3 3 6-7\"/></svg> History</button><button class=\"ds-choice\" aria-pressed=\"false\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3.5v9M3.5 8h9\"/></svg> Downloads</button><button class=\"ds-choice\" disabled>Weather</button></div>",
+      "css": ".ds-tray { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 24px; border-top: 1px solid #414a60; background: #10141b; } .ds-choice { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px dashed #67728a; border-radius: 6px; background: none; font: 12px/1.25 system-ui, sans-serif; color: #8a94a9; cursor: pointer; } .ds-choice[aria-pressed=\"true\"] { border: 1px solid transparent; background: #232937; color: #f3f4f9; } .ds-choice[aria-pressed=\"false\"]:not(:disabled) { border: 1px solid #414a60; color: #aab3c7; } .ds-choice .ds-i { width: 12px; height: 12px; flex: none; display: block; } .ds-choice[aria-pressed=\"true\"] .ds-i { color: #93b8ff; } .ds-choice:disabled { cursor: default; } .ds-choice:focus-visible { outline: 2px solid #93b8ff; outline-offset: -2px; }"
+    },
+    {
+      "name": "Spinner",
+      "kind": "custom",
+      "refersTo": "row",
+      "description": "The only moving thing in the system; takes the place of a row's icon while a tab loads.",
+      "html": "<span class=\"ds-spin\" role=\"img\" aria-label=\"Loading\"></span>",
+      "css": ".ds-spin { display: block; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px solid #5171b3; border-top-color: #93b8ff; animation: ds-spin .8s linear infinite; } @keyframes ds-spin { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .ds-spin { animation: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Browser You Know, Drawn by Its Own Engine",
+    "overview": "Armature's interface is an HTML document rendered by the engine it runs on. By default it is the browser people already know: tabs on top, one toolbar, one menu, and the page under them. It is dense and quiet, built from 30px rows and 16px line icons, with the system font at 13px and almost no ornament. The person chooses the colour; a theme changes colour only, never layout or behaviour.\n\nOn 2026-12-13 the default was reversed. Until then the interface drew nothing at rest and came in one dark palette. Now a standing layout, **Classic**, is the default, and colour comes from twelve themes plus Automatic. What stayed: the earlier layout, now called **Chromeless**, is a choice in Settings and everything recorded for it here still holds; the dark palette is the Slate theme; the system font, the 30px row, the line icons, the route map and the rule that nothing moves are shared by both layouts.\n\n**Classic** stands two rows over the page: a 40px tab strip and a 42px toolbar, with an optional 30px bookmarks toolbar and an optional sidebar on the left (Tabs, Bookmarks, History). Popups hang under the toolbar. A new tab shows a home page, and Settings is a page of its own.\n\n**Chromeless** draws nothing at rest: the page has the whole window. One key (Alt tapped alone) or the top-left corner brings back exactly one surface, and it leaves when its job is done. Its surfaces are the site tag and the corner mark in the top-left corner, the Command Bar hung from the top edge, the drawer (the same bar docked to the left edge, with the tabs drawn as lines on a route map), and the board, a grid of tiles that a new tab shows.\n\nIn both layouts, anything drawn over a page is an opaque rectangle, so it is square-cornered and flat, with a 1px edge. Only pages the interface draws itself (the home page, Settings, the board) round their surfaces and cast a shadow.\n\nNothing moves. Surfaces appear and leave in one step, with no easing and no transitions on hover, focus or state. The loading spinner is the single moving thing in the system.",
+    "keyCharacteristics": [
+      "Classic by default: tab strip, toolbar, then the page. Chromeless as a choice: nothing at rest.",
+      "Twelve themes in three bands, plus Automatic. Every one passes WCAG AA, checked by a script.",
+      "Components name colour roles; none holds a hex.",
+      "The system font at 13px, with one weight step for rank.",
+      "16px line icons drawn at 1.5px, inline.",
+      "Tabs as a route map: a coloured stroke per group, a ringed station per tab, 45 degree branches. Classic calls the group a \"tab group\"; Chromeless calls it a \"line\".",
+      "Square, flat and opaque over a page; rounded and shadowed only on pages the interface owns.",
+      "No motion except the spinner."
+    ],
+    "rules": [
+      {
+        "name": "The Token Rule",
+        "body": "A component names a role (`var(--hover)`), never a hex. A new colour need is a new role given a value in all twelve themes, or it is not added.",
+        "section": "colors"
+      },
+      {
+        "name": "The Automatic Rule",
+        "body": "Automatic is the default. It follows the system: Slate when the system is dark, Daylight otherwise. Slate is the earlier brand palette.",
+        "section": "colors"
+      },
+      {
+        "name": "The AA Gate",
+        "body": "Every theme passes `node support/armature/check-chrome-themes.mjs`, which must end with \"12 themes, 0 failures\". It requires 4.5:1 for Text, Dim and Faint on the grounds they sit on, Text on Active on Active, On Accent on both fills, On Danger, On Tint on every tint, Attention on Ground and Toolbar, and Accent on Ground, Toolbar, Raised and Field. It requires 3:1 for Strong Edge on Toolbar, Ground, Field and Raised, for every route on Ground, Frame and Toolbar, and for Accent on Frame, Hover and Active. A theme is changed only with the gate run after it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Held Attention Rule",
+        "body": "Attention means \"look at this\" and nothing else. It is given to no tab group, no tint and no decoration, so that when it appears it is read.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Accent Rule",
+        "body": "Accent marks focus, progress and \"this is on\". Accent Fill is for the single filled button and the on state of a switch. Neither fills a surface or a row, and neither is a brand colour: it changes with the theme.",
+        "section": "colors"
+      },
+      {
+        "name": "The Row Colour Rule",
+        "body": "A row, a tab, a chip and a home tile each carry their background in one variable, and the fade at the end of the title runs to that same variable. A new ground or state sets the variable; it never paints over it.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Step Rule",
+        "body": "Rank is one step of weight, 400 to 600, at the same size. Size separates roles (20, 15, 14, 13, 12, 11), not importance within a role. The 700 belongs only to the 10px letter on a tint, where 600 would not hold.",
+        "section": "typography"
+      },
+      {
+        "name": "The Fade Rule",
+        "body": "A title that does not fit stays on one line and fades out into the row's own colour: over its last 28px in a row, 14px on a home tile, 10px on a bookmark chip. The engine draws no ellipsis, so never design for one.",
+        "section": "typography"
+      },
+      {
+        "name": "The Opaque Rectangle Rule",
+        "body": "Over a page a surface is an opaque rectangle: square outer corners, no shadow, no transparency, no dimming of the page behind it. This is what the shell can draw, not a taste. Controls inside the rectangle may round their own corners. In Classic a popup takes Strong Edge, because on a light theme Edge alone does not separate it from a light page.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Owned Page Exception",
+        "body": "Rounded surfaces and shadows exist only where the interface is the page: the home page, Settings and the board. A shadow never marks hover or rank; it marks something floating.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep Classic to its rows: a 40px strip, a 42px toolbar, an optional 30px bookmarks toolbar. In Chromeless, draw nothing at rest and show one surface at a time.",
+      "Do keep the outer edge of anything drawn over a page square, flat and opaque, with a 1px edge: Strong Edge on a Classic popup.",
+      "Do take every colour from a token, give a new role a value in all twelve themes, and run the AA gate.",
+      "Do build every list from the 30px row and let state be a tonal step: Hover, then Active.",
+      "Do set a row's, tab's or chip's background through its one variable so the title's fade matches it.",
+      "Do draw icons inline as 16px line drawings with 1.5px round strokes, coloured by the text around them.",
+      "Do keep Accent for focus, progress and \"on\", and draw focus as a 2px outline inside the element.",
+      "Do give every function a pointer path and a keyboard path.",
+      "Do say \"tab group\" in Classic and \"line\" in Chromeless, in sentence case.",
+      "Do use the system font, and tabular figures for counts, sizes and shortcuts.",
+      "Do keep a control hidden until it matters: downloads after the first transfer, the star on a page that can be bookmarked."
+    ],
+    "donts": [
+      "Don't write a hex, an `rgb()` or a named colour in a component. A theme changes colour only; it never changes a size, a radius or a behaviour.",
+      "Don't give Attention to a tab group, a tint or anything that is not asking for attention.",
+      "Don't round the outer corners of a surface over a page, shadow it, make it translucent, or dim the page behind it.",
+      "Don't use a shadow anywhere but the home page, Settings and the board, and never for hover.",
+      "Don't animate or ease anything but the spinner. Surfaces appear and leave in one step.",
+      "Don't rely on `text-overflow: ellipsis` or a native `placeholder`; this engine draws neither correctly.",
+      "Don't load a font, an image or an icon set from outside the file. The policy allows inline style and script only; images arrive only as `data:` URLs from the shell.",
+      "Don't add a third standing row to Classic, a floating island, or anything standing in Chromeless.",
+      "Don't add a second weight step or uppercase, letterspaced labels."
+    ]
+  }
+}
