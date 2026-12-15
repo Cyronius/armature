@@ -634,6 +634,15 @@
   // the tabs. Otherwise it is a letter on a colour derived from its name.
   // Amber is kept for what needs attention, so no site and no line is given it.
   const iconOf = new Map();   // host -> data: URL
+  // An IP address is kept whole; it has no name a person would say.
+  const isAddress = host => /^[\d.]+$|^\[/.test(host);
+  // The name a person would say: "wikipedia" for en.wikipedia.org.
+  const siteName = url => {
+    const host = hostOf(url);
+    if (isAddress(host)) return host;
+    const labels = host.split(".");
+    return labels.length > 1 ? labels[labels.length - 2] : labels[0];
+  };
   function siteIcon(url) {
     const known = iconOf.get(hostOf(url));
     if (known) {
@@ -642,10 +651,8 @@
       picture.alt = "";
       return picture;
     }
-    // The name a person would say: "wikipedia" for en.wikipedia.org.
-    const labels = hostOf(url).split(".");
-    const host = labels.length > 1 ? labels[labels.length - 2] : labels[0];
-    if (!host) {
+    const host = siteName(url);
+    if (!host || isAddress(host)) {
       const plain = make("span");
       plain.innerHTML = svg("page");
       return plain.firstChild;
@@ -841,10 +848,6 @@
     walk(null, 0);
     return ordered;
   }
-  const siteName = url => {
-    const labels = hostOf(url).split(".");
-    return labels.length > 1 ? labels[labels.length - 2] : labels[0];
-  };
   const groupName = (group, list = members(group)) => group.name || siteName(list[0]?.tab.url) || (classic ? "New group" : "New line");
   const currentGroup = () => groups.find(group => group.id === placed.get(active()?.id)?.group);
   function newLine() {
@@ -2904,6 +2907,9 @@
       picture.alt = "";
       glyph.classList.add("plain");
       glyph.append(picture);
+    } else if (!siteName(entry.url) || isAddress(siteName(entry.url))) {
+      glyph.classList.add("plain");
+      glyph.innerHTML = svg("page");
     } else {
       const name = siteName(entry.url);
       let sum = 0;
