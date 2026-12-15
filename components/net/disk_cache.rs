@@ -11,9 +11,9 @@ use log::error;
 use malloc_size_of_derive::MallocSizeOf;
 use rusqlite::Row;
 use sea_query::{ColumnDef, Expr, ExprTrait, Iden, OnConflict, Query, SqliteQueryBuilder, Table};
-use sea_query_rusqlite::RusqliteBinder;
 use servo_config::pref;
 use servo_url::ServoUrl;
+use sqlite_binder::RusqliteBinder;
 use tokio::sync::{Mutex as TokioMutex, RwLock as TokioRwLock};
 
 use crate::http_cache::{
