@@ -2193,6 +2193,8 @@
       else style.setProperty("--" + name, value);
     }
     style.setProperty("color-scheme", theme.scheme);
+    // Pages follow the browser's theme, as Firefox's website appearance does by default.
+    send("pageScheme", {scheme: theme.scheme});
     return true;
   }
   let settingsSent = 0;

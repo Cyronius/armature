@@ -74,6 +74,8 @@ pub struct HeadedWindow {
     /// Whether the pointer is resting in the corner that calls up the web chrome.
     pointer_in_corner: Cell<bool>,
     hovered_webview: Cell<Option<WebViewId>>,
+    /// The colour scheme the web chrome gives pages, which overrides the system's.
+    page_scheme: Cell<Option<Theme>>,
     screen_size: Size2D<u32, DeviceIndependentPixel>,
     webview_relative_mouse_point: Cell<Point2D<f32, DevicePixel>>,
     /// The inner size of the window in physical pixels which excludes OS decorations.
@@ -212,6 +214,7 @@ impl HeadedWindow {
             alt_tap: Default::default(),
             pointer_in_corner: Cell::new(false),
             hovered_webview: Cell::new(None),
+            page_scheme: Cell::new(None),
             winit_window,
             webview_relative_mouse_point: Cell::new(Point2D::zero()),
             fullscreen: Cell::new(false),
@@ -250,6 +253,17 @@ impl HeadedWindow {
             .view
             .set_accessibility_active(state.accessibility_active());
         self.chrome.replace(Some(chrome));
+    }
+
+    /// Give every page this colour scheme, or with `None` the system's again.
+    pub(crate) fn set_page_scheme(&self, window: &ServoShellWindow, scheme: Option<Theme>) {
+        if self.page_scheme.replace(scheme) == scheme {
+            return;
+        }
+        let theme = self.theme();
+        for (_, webview) in window.webviews() {
+            webview.notify_theme_change(theme);
+        }
     }
 
     pub(crate) fn chrome(&self) -> std::cell::Ref<'_, Option<Chrome>> {
@@ -1092,10 +1106,12 @@ impl HeadedWindow {
                     window.schedule_close();
                 },
                 WindowEvent::ThemeChanged(theme) => {
-                    webview.notify_theme_change(match theme {
-                        winit::window::Theme::Light => Theme::Light,
-                        winit::window::Theme::Dark => Theme::Dark,
-                    });
+                    if self.page_scheme.get().is_none() {
+                        webview.notify_theme_change(match theme {
+                            winit::window::Theme::Light => Theme::Light,
+                            winit::window::Theme::Dark => Theme::Dark,
+                        });
+                    }
                 },
                 WindowEvent::Ime(ime) => match ime {
                     Ime::Enabled => {
@@ -1424,6 +1440,9 @@ impl PlatformWindow for HeadedWindow {
     }
 
     fn theme(&self) -> servo::Theme {
+        if let Some(scheme) = self.page_scheme.get() {
+            return scheme;
+        }
         match self.winit_window.theme() {
             Some(winit::window::Theme::Dark) => servo::Theme::Dark,
             Some(winit::window::Theme::Light) | None => servo::Theme::Light,

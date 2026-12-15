@@ -91,6 +91,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `newTab`, `back`, `forward`, `reload` | `{tab}` optional | Tab commands. |
 | `reopenTab`, `restoreTabs` | — | Reopen the last closed tab, or restore the previous session. |
 | `fullscreen` | — | Toggle browser fullscreen. |
+| `pageScheme` | `{scheme: "light" \| "dark" \| "system"}` | The colour scheme pages see as `prefers-color-scheme`. `"system"` (or any other value) goes back to the system's. |
 | `bookmark` | — | Toggle a bookmark for the active tab. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
 | `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |

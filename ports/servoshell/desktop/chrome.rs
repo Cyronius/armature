@@ -1398,6 +1398,16 @@ impl Chrome {
                     data.save();
                 }
             },
+            Some("pageScheme") => {
+                let scheme = match request["scheme"].as_str() {
+                    Some("dark") => Some(servo::Theme::Dark),
+                    Some("light") => Some(servo::Theme::Light),
+                    _ => None,
+                };
+                if let Some(headed) = window.platform_window().as_headed_window() {
+                    headed.set_page_scheme(window, scheme);
+                }
+            },
             Some("capture") => self.capture.set(true),
             Some("release") => self.capture.set(false),
             Some("surface") => {
