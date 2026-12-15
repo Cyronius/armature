@@ -74,6 +74,8 @@ pub struct HeadedWindow {
     /// Whether the pointer is resting in the corner that calls up the web chrome.
     pointer_in_corner: Cell<bool>,
     hovered_webview: Cell<Option<WebViewId>>,
+    /// A button went down on the web chrome, so its moves and release go there too, as in a browser.
+    chrome_pressed: Cell<bool>,
     /// The colour scheme the web chrome gives pages, which overrides the system's.
     page_scheme: Cell<Option<Theme>>,
     screen_size: Size2D<u32, DeviceIndependentPixel>,
@@ -214,6 +216,7 @@ impl HeadedWindow {
             alt_tap: Default::default(),
             pointer_in_corner: Cell::new(false),
             hovered_webview: Cell::new(None),
+            chrome_pressed: Cell::new(false),
             page_scheme: Cell::new(None),
             winit_window,
             webview_relative_mouse_point: Cell::new(Point2D::zero()),
@@ -877,10 +880,22 @@ impl HeadedWindow {
             return;
         }
         let chrome_under_pointer = self.visible_chrome_view().filter(|_| {
-            self.last_mouse_position
-                .get()
-                .is_some_and(|point| self.chrome_contains(point))
+            self.chrome_pressed.get() ||
+                self.last_mouse_position
+                    .get()
+                    .is_some_and(|point| self.chrome_contains(point))
         });
+        match event {
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                ..
+            } => self.chrome_pressed.set(chrome_under_pointer.is_some()),
+            // The release still goes to the web chrome: `chrome_under_pointer` is already decided.
+            WindowEvent::MouseInput { .. } | WindowEvent::Focused(false) => {
+                self.chrome_pressed.set(false)
+            },
+            _ => {},
+        }
         // The page takes no pointer input while its file chooser is open.
         let should_forward_mouse_event_to_egui = || {
             self.focused_webview(&window)
