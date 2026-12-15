@@ -49,6 +49,13 @@ ignore = [
     # The crate `zvariant_derive` is unmaintained. Wait for `atspi-common` to start
     # using `zbus`.
     "RUSTSEC-2026-0372",
+    # The crate `basic-toml` is unmaintained.
+    "RUSTSEC-2026-0374",
+    # The crate `chrono` is unmaintained.
+    "RUSTSEC-2026-0543",
+    # Private cookie nonces in `cookie` 0.16, which `webdriver` uses without the
+    # `private` feature, so no private jar is built.
+    "RUSTSEC-2026-0594",
 ]
 
 # This section is considered when running `cargo deny check licenses`
@@ -83,6 +90,12 @@ confidence-threshold = 0.8
 # aren't accepted for every possible crate as with the normal allow list
 exceptions = []
 
+# application-services' build helper declares no license; the repository is MPL-2.0.
+[[licenses.clarify]]
+crate = "mozbuild"
+expression = "MPL-2.0"
+license-files = []
+
 
 # This section is considered when running `cargo deny check bans`.
 # More documentation about the 'bans' section can be found here:
@@ -99,7 +112,7 @@ allow = []
 
 # List of crates to deny:
 deny = [
-    "num",
+    { crate = "num", wrappers = ["secret-service"] },
 ]
 
 # List of crates to skip for the duplicate check:
@@ -180,7 +193,6 @@ skip = [
     "fearless_simd",
 
     # Duplicated by the SVG and image pipelines
-    "roxmltree",
     "tiny-skia",
     "tiny-skia-path",
 
@@ -218,6 +230,24 @@ skip = [
 
     # Duplicated by rfd and vello.
     "pollster",
+
+    # Duplicated by fancy-regex, which zxcvbn uses.
+    "bit-set",
+    "bit-vec",
+
+    # Duplicated by application-services' error-support.
+    "env_logger",
+
+    # Duplicated by prost-build, a build dependency of rustnn.
+    "fixedbitset",
+    "petgraph",
+
+    # Duplicated by openssl, which the ONNX Runtime download uses at build time.
+    "foreign-types",
+    "foreign-types-shared",
+
+    # Duplicated by backtrace.
+    "object",
 ]
 
 # github.com organizations to allow git sources for
@@ -230,3 +260,5 @@ github = [
 # so explicitly allow unused allow-org entries to avoid errors.
 [sources]
 unused-allowed-org = "allow"
+# application-services' metrics crate builds with glean-build from git.
+allow-git = ["https://github.com/mozilla/glean"]
