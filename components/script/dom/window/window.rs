@@ -2920,9 +2920,12 @@ impl Window {
 
             let stylesheets_changed = document.flush_stylesheets_for_reflow();
             let pending_restyles = document.drain_pending_restyles(cx.no_gc());
+            // Layout restyles the whole tree when the device changed, so it starts from the root.
+            let device_changed = restyle_reason
+                .intersects(RestyleReason::ThemeChanged | RestyleReason::ViewportChanged);
             let dirty_root = document
                 .take_dirty_root()
-                .filter(|_| !stylesheets_changed)
+                .filter(|_| !stylesheets_changed && !device_changed)
                 .or_else(|| document.GetDocumentElement())
                 .map(|root| root.upcast::<Node>().to_trusted_node_address());
 

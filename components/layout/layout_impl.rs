@@ -1395,11 +1395,18 @@ impl LayoutThread {
             let sheet_origins_affected_by_device_change = self
                 .stylist
                 .media_features_change_changed_style(&guards, self.device());
+            // A media query that now matches differently changes which rules apply, so the
+            // styles are matched again; otherwise recascading picks up the new device values.
+            let hint = if sheet_origins_affected_by_device_change.is_empty() {
+                RestyleHint::recascade_subtree()
+            } else {
+                RestyleHint::restyle_subtree()
+            };
             self.stylist
                 .force_stylesheet_origins_dirty(sheet_origins_affected_by_device_change);
 
             if let Some(mut data) = dangerous_root_element.mutate_data() {
-                data.hint.insert(RestyleHint::recascade_subtree());
+                data.hint.insert(hint);
             }
         }
 
