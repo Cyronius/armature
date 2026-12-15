@@ -92,7 +92,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `reopenTab`, `restoreTabs` | — | Reopen the last closed tab, or restore the previous session. |
 | `fullscreen` | — | Toggle browser fullscreen. |
 | `pageScheme` | `{scheme: "light" \| "dark" \| "system"}` | The colour scheme pages see as `prefers-color-scheme`. `"system"` (or any other value) goes back to the system's. |
-| `bookmark` | — | Toggle a bookmark for the active tab. |
+| `bookmark` | — | Toggle a bookmark for the active tab. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one, and `bookmarked` whether it is already bookmarked. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
 | `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |
 | `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. A value over 64 KB of JSON is ignored. |

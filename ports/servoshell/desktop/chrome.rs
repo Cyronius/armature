@@ -852,6 +852,14 @@ pub(super) fn web_url(input: &str) -> Option<Url> {
     Some(url)
 }
 
+/// A page that can be bookmarked: a web page, or a local file.
+fn bookmark_url(input: &str) -> Option<Url> {
+    match Url::parse(input).ok()? {
+        url if url.scheme() == "file" => Some(url),
+        _ => web_url(input),
+    }
+}
+
 pub(crate) struct Chrome {
     pub(crate) view: WebView,
     pub(crate) context: Rc<OffscreenRenderingContext>,
@@ -1124,15 +1132,15 @@ impl Chrome {
         if changed {
             data.save();
         }
-        let url = window
-            .active_webview()
-            .and_then(|view| view.url())
-            .and_then(|url| web_url(url.as_str()));
+        let page = window.active_webview().and_then(|view| view.url());
+        let url = page.as_ref().and_then(|url| web_url(url.as_str()));
+        let bookmark = page.as_ref().and_then(|url| bookmark_url(url.as_str()));
         let current = json!({
             "history":data.history, "bookmarks":data.bookmarks,
             "origin":url.as_ref().map(|url|url.origin().ascii_serialization()),
             "scheme":url.as_ref().map(Url::scheme),
-            "bookmarked":url.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
+            "canBookmark":bookmark.is_some(),
+            "bookmarked":bookmark.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
             "downloads":*self.transfers.borrow(),
             "profileData":profile_data,
             "canRestore":!data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty(),
@@ -1434,7 +1442,7 @@ impl Chrome {
             },
             Some("bookmark") => {
                 if let Some(view) = window.active_webview() &&
-                    let Some(url) = view.url().and_then(|url| web_url(url.as_str()))
+                    let Some(url) = view.url().and_then(|url| bookmark_url(url.as_str()))
                 {
                     let mut data = state.browser_data.borrow_mut();
                     if let Some(index) = data

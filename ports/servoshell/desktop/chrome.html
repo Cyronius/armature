@@ -1071,7 +1071,7 @@
     {label: "Back", key: "Alt+Left", icon: "back", when: () => active()?.back, run: () => { closeBar(); send("back"); }},
     {label: "Forward", key: "Alt+Right", icon: "forward", when: () => active()?.forward, run: () => { closeBar(); send("forward"); }},
     {label: "Find in page", key: "Ctrl+F", icon: "search", when: () => active(), run: () => openBar("find")},
-    {label: () => browser.bookmarked ? "Remove bookmark" : "Bookmark this page", icon: "star", when: () => browser.origin, run: () => send("bookmark")},
+    {label: () => browser.bookmarked ? "Remove bookmark" : "Bookmark this page", icon: "star", when: () => browser.canBookmark, run: () => send("bookmark")},
     {label: "History", icon: "clock", more: true, run: () => openBar("history")},
     {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
     {label: "Downloads", icon: "download", more: true, run: () => openBar("downloads")},
@@ -1149,7 +1149,7 @@
       else list.push({empty: query ? "Nothing in history matches." : "No pages in history yet."});
     } else if (view === "bookmarks") {
       const found = (browser.bookmarks || []).filter(entry => matches(query, entry.title, entry.url));
-      if (browser.origin && !query) list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
+      if (browser.canBookmark && !query) list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
       if (found.length) section("Bookmarks", found.map(entry => pageRow(entry)));
       else list.push({empty: query ? "No bookmark matches." : "No bookmarks yet."});
     } else if (view === "downloads") {
@@ -2466,7 +2466,7 @@
     site.title = home || settingsTab || !browser.origin ? "Armature" : plain ? "This connection is not encrypted" : "Encrypted connection";
     const star = byId("star");
     const starLabel = browser.bookmarked ? "Remove bookmark" : "Bookmark this page";
-    star.hidden = !browser.origin || home || settingsTab;
+    star.hidden = !browser.canBookmark || home || settingsTab;
     star.title = starLabel + " (Ctrl+D)";
     star.setAttribute("aria-label", starLabel);
     star.setAttribute("aria-pressed", String(Boolean(browser.bookmarked)));
@@ -2655,7 +2655,7 @@
     if (panel === "bookmarks") {
       const all = browser.bookmarks || [];
       const found = all.filter(entry => entry?.url && matches(query, entry.title, entry.url));
-      if (browser.origin && !query) {
+      if (browser.canBookmark && !query) {
         list.push({icon: "star", title: browser.bookmarked ? "Remove this page from bookmarks" : "Bookmark this page", key: "Ctrl+D", run: () => send("bookmark")});
       }
       if (found.length) {
@@ -2694,7 +2694,7 @@
   }
   // Cheap to compute, and it changes whenever what the panel shows would.
   function sideKey(panel, query) {
-    const head = [panel, query, themeId, browser.origin, browser.bookmarked, [...iconOf].map(([host, icon]) => host + icon.length).join()].join("\u0001");
+    const head = [panel, query, themeId, browser.origin, browser.canBookmark, browser.bookmarked, [...iconOf].map(([host, icon]) => host + icon.length).join()].join("\u0001");
     if (panel === "tabs") return head + JSON.stringify(lineRows(), (name, value) => name === "closeLine" ? undefined : value);
     if (panel === "bookmarks") return head + JSON.stringify(browser.bookmarks || []);
     const history = browser.history || [];
