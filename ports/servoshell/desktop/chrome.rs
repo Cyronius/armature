@@ -525,6 +525,7 @@ struct Messages {
 struct ChromeDelegate {
     window: Weak<ServoShellWindow>,
     messages: Rc<Messages>,
+    frame_ready: Rc<Cell<bool>>,
 }
 
 impl WebViewDelegate for ChromeDelegate {
@@ -533,6 +534,7 @@ impl WebViewDelegate for ChromeDelegate {
     }
 
     fn notify_new_frame_ready(&self, _: WebView) {
+        self.frame_ready.set(true);
         if let Some(window) = self.window.upgrade() {
             window.set_needs_repaint();
         }
@@ -863,6 +865,8 @@ fn bookmark_url(input: &str) -> Option<Url> {
 pub(crate) struct Chrome {
     pub(crate) view: WebView,
     pub(crate) context: Rc<OffscreenRenderingContext>,
+    /// The interface has a new frame to paint. Until it does, its last frame is drawn again as it is.
+    pub(crate) frame_ready: Rc<Cell<bool>>,
     messages: Rc<Messages>,
     ready: Cell<bool>,
     pub(crate) address_focus_pending: Cell<bool>,
@@ -909,6 +913,7 @@ impl Chrome {
             write!(data, "%{byte:02X}").expect("writing to a String");
         }
         let messages = Rc::new(Messages::default());
+        let frame_ready = Rc::new(Cell::new(true));
         let view = WebViewBuilder::new(state.servo(), context.clone())
             .url(Url::parse(&data).expect("valid chrome data URL"))
             .hidpi_scale_factor(window.platform_window().hidpi_scale_factor())
@@ -916,6 +921,7 @@ impl Chrome {
             .delegate(Rc::new(ChromeDelegate {
                 window: Rc::downgrade(window),
                 messages: messages.clone(),
+                frame_ready: frame_ready.clone(),
             }))
             .build();
         view.show();
@@ -925,6 +931,7 @@ impl Chrome {
         watch_portal_scheme(proxy.clone());
         Self {
             view,
+            frame_ready,
             context,
             messages,
             ready: Cell::new(false),

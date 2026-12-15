@@ -326,15 +326,20 @@ impl Gui {
                     chrome
                         .view
                         .set_hidpi_scale_factor(window.platform_window().hidpi_scale_factor());
-                    if chrome.view.size().to_u32() != Size2D::new(size.width, size.height) {
+                    let resized =
+                        chrome.view.size().to_u32() != Size2D::new(size.width, size.height);
+                    if resized {
                         chrome.view.resize(size);
                     }
-                    chrome
-                        .context
-                        .make_current()
-                        .expect("Could not make chrome context current");
-                    chrome.view.paint();
-                    chrome.context.present();
+                    // Repaint the interface only when it has a new frame, not on every page frame.
+                    if chrome.frame_ready.take() || resized {
+                        chrome
+                            .context
+                            .make_current()
+                            .expect("Could not make chrome context current");
+                        chrome.view.paint();
+                        chrome.context.present();
+                    }
                     *chrome_surface_rect = chrome_rect;
                     chrome_regions.extend(
                         surface
