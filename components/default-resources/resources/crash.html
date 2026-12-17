@@ -1,8 +1,60 @@
-<p>Servo crashed!</p>
-
-<!-- NOTE: unlike in Firefox and Chrome, this reloads POST as GET -->
-<!-- see whatwg/html#6600 + whatwg/html#3215 -->
-<button onclick="location.reload()">Reload</button>
-
-<pre><plaintext>
-${details}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Page stopped working</title>
+<!-- Armature's page for a page whose engine thread stopped: Daylight and Slate, the themes Automatic switches between. -->
+<style>
+  :root {
+    color-scheme: light dark;
+    --ground: #f1f2f4; --raised: #fcfcfd; --hover: #e6e8eb; --line: #d5d7da; --line-strong: #878c93;
+    --text: #1f2225; --dim: #4b5159; --faint: #5c646e; --accent: #286ac8; --accent-fill: #2365c2;
+    --accent-fill-hover: #0e54af; --on-accent: #ffffff; --selection: #c0d9fd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #161a23; --raised: #232937; --hover: #2b3345; --line: #414a60; --line-strong: #67728a;
+      --text: #f3f4f9; --dim: #aab3c7; --faint: #8a94a9; --accent: #93b8ff; --accent-fill: #5171b3;
+      --accent-fill-hover: #4a66a0; --on-accent: #ffffff; --selection: #3d568a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { min-height: 100%; background: var(--ground); color: var(--text); font: 14px/1.5 system-ui, sans-serif; }
+  body { margin: 0; padding: max(48px, 18vh) 24px 48px; }
+  main { max-width: 560px; margin: 0 auto; }
+  ::selection { background: var(--selection); color: var(--text); }
+  .mark { display: block; width: 40px; height: 40px; color: var(--dim); }
+  h1 { margin: 24px 0 8px; font-size: 20px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  p { margin: 0; color: var(--dim); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+  .actions:empty { display: none; }
+  button { height: 32px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  button:hover { background: var(--hover); }
+  button.primary { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
+  button.primary:hover { border-color: var(--accent-fill-hover); background: var(--accent-fill-hover); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  details { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--line); }
+  summary { display: flex; align-items: center; gap: 6px; width: max-content; list-style: none; color: var(--dim); font-size: 13px; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  summary svg { width: 12px; height: 12px; }
+  details[open] summary svg { transform: rotate(90deg); }
+  summary:hover { color: var(--text); }
+  plaintext, pre { margin: 8px 0 0; color: var(--faint); font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <svg class="mark" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="3.2" stroke-linecap="butt" d="M26 26H15a11 11 0 1 1 13-11v2a3.25 3.25 0 0 1-6.5 0v-3c0-4-5-5-9-3"/><path stroke-width="2.35" d="M21.5 16h-5c-5.5 0-5.5 5.5-1 5.5h1c2 0 4-1 5-2.5"/></svg>
+  <h1>This page stopped working</h1>
+  <p id="explain">Armature’s engine hit a problem while showing it. The rest of the browser is fine, and reloading usually brings the page back.</p>
+  <div class="actions">
+    <!-- Unlike Firefox and Chrome, this reloads POST as GET: see whatwg/html#6600 and whatwg/html#3215. -->
+    <button type="button" class="primary" onclick="location.reload()">Reload</button>
+  </div>
+  <script>
+    if (location.hostname) document.getElementById("explain").textContent = `Armature’s engine hit a problem while showing ${location.hostname}. The rest of the browser is fine, and reloading usually brings the page back.`;
+  </script>
+  <details>
+    <summary><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>Technical details</summary>
+    <plaintext>${details}

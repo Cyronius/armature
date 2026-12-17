@@ -645,6 +645,10 @@ regions, each opaque, so the page shows everywhere else.
   from 640px of room, three from 440px, otherwise two. Activity is two columns from 720px.
 - **Settings:** covers the page area. A 200px section list and a body up to 680px, 40px apart, 984px at most,
   32px padding. Under 840px of room the list becomes a wrapping row above the body.
+- **Error pages** (a failed load, an untrusted certificate, a crashed page): engine resources in
+  `components/default-resources/resources/`, so they carry Daylight and Slate as copies and follow the page scheme.
+  One column up to 560px: the mark at 40px, a 20px/600 heading that names the site, one sentence in Dim, the single
+  Accent Fill button that helps (Try again, Go back, Reload), and the engine's reason under "Technical details".
 
 ### Chromeless
 
