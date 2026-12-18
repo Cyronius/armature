@@ -37,13 +37,17 @@
 
   #tag { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px 0 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
   #tag svg { width: 12px; height: 12px; color: var(--dim); }
+  #tag .spin { width: 12px; height: 12px; }
   #tag[data-plain="true"] svg { color: var(--attention); }
   #corner { display: grid; place-items: center; width: 40px; height: 40px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   #corner svg { width: 20px; height: 20px; }
   #corner:hover { background: var(--hover); }
-  .spin { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid var(--accent-fill); border-top-color: var(--accent); animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  .spin { display: block; width: 16px; height: 16px; flex: none; }
+  .spin svg { display: block; width: 100%; height: 100%; }
+  .spin .track { stroke: var(--accent); stroke-opacity: .3; }
+  .spin .trace { stroke: var(--accent); stroke-dasharray: 100 100; animation: trace 1.6s linear infinite; }
+  @keyframes trace { from { stroke-dashoffset: 100; } to { stroke-dashoffset: -100; } }
+  @media (prefers-reduced-motion: reduce) { .spin .trace { animation: none; stroke-dashoffset: 0; } }
 
   #bar { position: relative; z-index: 3; display: flex; flex-direction: column; width: var(--bar-width); max-height: var(--bar-height); border: 1px solid var(--line); border-top: 0; background: var(--ground); }
   #dialog, #tag, #corner { background-color: var(--ground); }
@@ -102,7 +106,6 @@
   .row:hover { --row: var(--hover); }
   .row[aria-selected="true"] { --row: var(--active); }
   .row > svg { color: var(--dim); }
-  .row > .spin { margin: 2px; }
   .row.head { margin-top: 6px; }
   .row.head .title { font-weight: 600; }
   .rail { margin: 0 -4px 0 -6px; }
@@ -638,6 +641,13 @@
   };
   const svg = name => '<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + PATHS[name] + "</svg>";
   const MARK = '<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="3.2" stroke-linecap="butt" d="M26 26H15a11 11 0 1 1 13-11v2a3.25 3.25 0 0 1-6.5 0v-3c0-4-5-5-9-3"/><path stroke-width="2.35" d="M21.5 16h-5c-5.5 0-5.5 5.5-1 5.5h1c2 0 4-1 5-2.5"/></svg>';
+  // The mark drawing itself along its outline, then clearing from where it started.
+  const SPIN = '<span class="spin"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="track"><path stroke-width="3.2" d="M26 26H15a11 11 0 1 1 13-11v2a3.25 3.25 0 0 1-6.5 0v-3c0-4-5-5-9-3"/><path stroke-width="2.35" d="M21.5 16h-5c-5.5 0-5.5 5.5-1 5.5h1c2 0 4-1 5-2.5"/></g><path class="trace" stroke-width="3.2" pathLength="100" d="M26 26H15a11 11 0 1 1 13-11v2a3.25 3.25 0 0 1-6.5 0v-3c0-4-5-5-9-3"/></svg></span>';
+  const spinner = () => {
+    const holder = document.createElement("template");
+    holder.innerHTML = SPIN;
+    return holder.content.firstChild;
+  };
   const make = (tag, className, text) => {
     const element = document.createElement(tag);
     if (className) element.className = className;
@@ -741,7 +751,7 @@
     const tag = byId("tag");
     const plain = Boolean(tab?.url?.startsWith("http:"));
     tag.dataset.plain = String(plain);
-    tag.innerHTML = tab?.loading ? '<span class="spin"></span>' : svg(plain ? "unlocked" : "lock");
+    tag.innerHTML = tab?.loading ? SPIN : svg(plain ? "unlocked" : "lock");
     tag.append(hostOf(tab?.url) + (plain ? " (not encrypted)" : ""));
     if (hints > 0) tag.append(make("span", "hint", "Alt opens Armature"));
     tag.setAttribute("aria-label", "Site: " + hostOf(tab?.url) + ". Open the command bar");
@@ -1313,7 +1323,7 @@
       };
     }
     if (row.rail) element.insertAdjacentHTML("beforeend", row.rail);
-    if (row.loading) element.append(make("span", "spin"));
+    if (row.loading) element.append(spinner());
     else if (row.site !== undefined) element.append(siteIcon(row.site));
     else if (row.icon) element.insertAdjacentHTML("beforeend", svg(row.icon));
     element.append(make("span", "title", row.title));
@@ -2463,7 +2473,7 @@
     element.tabIndex = tab.active ? 0 : -1;
     element.title = title;
     element.dataset.tab = tab.id;
-    element.append(tab.loading ? make("span", "spin") : tab.url === SETTINGS_URL ? iconNode("settings") : siteIcon(tab.url), make("span", "title", title));
+    element.append(tab.loading ? spinner() : tab.url === SETTINGS_URL ? iconNode("settings") : siteIcon(tab.url), make("span", "title", title));
     const close = make("button", "close");
     close.type = "button";
     close.tabIndex = -1;

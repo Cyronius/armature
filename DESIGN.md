@@ -486,12 +486,12 @@ between: the plain keys are Slate, the `daylight-` keys are Daylight.
 
 ### Primary
 
-- **Accent** (`accent`): focus rings, the caret, a focused field's border, the spinner's moving arc, a pressed
-  bookmark star, the chosen theme card's border, a chosen radio dot, the dot on the downloads button while a
-  transfer runs, the resize edge of the sidebar or drawer while hovered or dragged, and the outline of a lifted
-  tile or a drop target. It marks where the user is and what is in progress.
+- **Accent** (`accent`): focus rings, the caret, a focused field's border, the spinner's tracing stroke and, at 30%
+  opacity, its track, a pressed bookmark star, the chosen theme card's border, a chosen radio dot, the dot on the
+  downloads button while a transfer runs, the resize edge of the sidebar or drawer while hovered or dragged, and the
+  outline of a lifted tile or a drop target. It marks where the user is and what is in progress.
 - **Accent Fill** (`accent-fill`, `accent-fill-hover`) with **On Accent** (`on-accent`): the one filled button of a
-  dialog or editor (Save, OK), a switch that is on, the tick badge on the chosen theme, and the spinner's track.
+  dialog or editor (Save, OK), a switch that is on, and the tick badge on the chosen theme.
 - **Selection** (`selection`): selected text.
 
 ### Secondary
@@ -840,8 +840,9 @@ is reduced to the chip and the bar under each tab.
 
 ### Spinner
 
-A 12px ring, 2px thick, Accent Fill with an Accent arc, turning once every 0.8s at constant speed. It replaces a
-tab's or row's icon while that tab loads. With reduced motion it stands still.
+The @ mark at 16px (12px in the address bar), drawn in Accent at 30% opacity, with its outer loop tracing itself in
+full Accent: the stroke draws along the loop, then clears from where it started, every 1.6s at constant speed. It
+replaces a tab's or row's icon while that tab loads. With reduced motion the loop stands still, fully drawn.
 
 ## Do's and Don'ts
 
