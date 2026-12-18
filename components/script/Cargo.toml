@@ -54,6 +54,7 @@ webgpu = [
 ]
 webnn = ["dep:half", "dep:ort", "dep:rustnn", "script_bindings/webnn"]
 webspeech = ["dep:gstreamer", "dep:gstreamer-app", "dep:ort", "script_bindings/webspeech"]
+webnn-litert = ["webnn", "rustnn/litert-runtime"]
 webxr = ["webgl", "gamepad", "webxr-api", "script_bindings/webxr"]
 
 [lints]

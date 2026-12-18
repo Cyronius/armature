@@ -69,7 +69,9 @@ impl ServoInternalsMethods<crate::DomTypeHolder> for ServoInternals {
         let global = self.global();
         let window = global.as_window();
         let document = window.Document();
-        if global.get_url().as_str() != "servo:preferences" ||
+        let mut url = global.get_url();
+        url.set_fragment(None);
+        if url.as_str() != "servo:preferences" ||
             !window.is_top_level() ||
             !document.is_fully_active() ||
             !window.has_transient_activation()
@@ -80,6 +82,38 @@ impl ServoInternalsMethods<crate::DomTypeHolder> for ServoInternals {
         }
         document.embedder_controls().show_passkey_settings();
         Ok(())
+    }
+
+    /// <https://servo.org/internal-no-spec>
+    fn GetWebNNBackends(&self, cx: &mut CurrentRealm) -> RootedPromise {
+        let promise = Promise::new_in_realm(cx);
+        #[cfg(feature = "webnn")]
+        {
+            use crate::dom::bindings::refcounted::TrustedPromise;
+            use crate::dom::webnn::backend::{self, Request};
+
+            let trusted_promise = TrustedPromise::new(&promise);
+            let source = self
+                .global()
+                .task_manager()
+                .dom_manipulation_task_source()
+                .to_sendable();
+            backend::send(Request::AvailableBackends {
+                reply: Box::new(move |backends| {
+                    source.queue(task!(webnn_backends_available: move |cx| {
+                        let promise = trusted_promise.root(cx);
+                        let names: Vec<USVString> = backends
+                            .into_iter()
+                            .map(|name| USVString(name.to_owned()))
+                            .collect();
+                        promise.resolve_native(cx, &names);
+                    }));
+                }),
+            });
+        }
+        #[cfg(not(feature = "webnn"))]
+        promise.resolve_native(cx, &Vec::<USVString>::new());
+        promise
     }
 
     /// <https://servo.org/internal-no-spec>
@@ -230,7 +264,10 @@ impl ServoInternalsHelpers for ServoInternals {
     fn is_servo_internal(cx: &mut JSContext, _global: HandleObject) -> bool {
         let mut realm = CurrentRealm::assert(cx);
         let global_scope = GlobalScope::from_current_realm(&mut realm);
-        let url = global_scope.get_url();
+        let mut url = global_scope.get_url();
+        if url.scheme() == "servo" && url.path() == "preferences" {
+            url.set_fragment(None);
+        }
         url.as_str() == "about:memory" ||
             ScriptThread::is_servo_privileged(url) ||
             prefs::get().expose_servointernals_globally

@@ -46,6 +46,14 @@
             </select>
           </div>
       </ul>
+      <section id="ai" aria-labelledby="ai-heading" hidden>
+        <h3 id="ai-heading">AI</h3>
+        <label for="webnn-backend">WebNN backend</label>
+        <select id="webnn-backend" aria-describedby="webnn-backend-status" disabled>
+          <option value="automatic">Automatic</option>
+        </select>
+        <p id="webnn-backend-status" role="status">Checking available backends…</p>
+      </section>
       <section aria-labelledby="security-heading">
         <h3 id="security-heading">Security</h3>
         <button type="button" id="passkey-settings">Passkeys</button>
@@ -93,6 +101,44 @@
               const prefValue = navigator.servo.getStringPreference(prefs[pref.id][0]);
               pref.value = prefValue;
               pref.oninput = (ev) => updateStringPreference(ev.target);
+          }
+
+          initAISettings();
+      }
+
+      async function initAISettings() {
+          if (typeof navigator.servo.getWebNNBackends !== "function") {
+              return;
+          }
+          const section = document.getElementById("ai");
+          const select = document.getElementById("webnn-backend");
+          const status = document.getElementById("webnn-backend-status");
+          const preference = "dom_webnn_backend";
+          const labels = { onnx: "ONNX Runtime", litert: "LiteRT" };
+          section.hidden = false;
+          if (location.hash === "#ai") {
+              section.scrollIntoView();
+          }
+          try {
+              const backends = await navigator.servo.getWebNNBackends();
+              for (const backend of backends) {
+                  select.add(new Option(labels[backend], backend));
+              }
+              const selected = navigator.servo.getStringPreference(preference);
+              if (backends.includes(selected)) {
+                  select.value = selected;
+              } else if (selected !== "automatic") {
+                  const unavailable = new Option(`${labels[selected] ?? selected} (unavailable)`, selected);
+                  unavailable.disabled = true;
+                  select.add(unavailable);
+                  select.value = selected;
+              }
+              select.disabled = backends.length === 0 && selected === "automatic";
+              select.onchange = () => navigator.servo.setStringPreference(preference, select.value);
+              status.textContent = backends.length ? "Applies to new WebNN contexts."
+                                                  : "No WebNN backend is available.";
+          } catch (error) {
+              status.textContent = "Could not check available WebNN backends.";
           }
       }
 

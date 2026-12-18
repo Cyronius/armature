@@ -1125,6 +1125,7 @@
     {label: "Restore previous windows", icon: "undo", when: () => browser.canRestore, run: () => { closeBar(); send("restoreTabs"); }},
     {label: "Save this page as HTML", icon: "download", when: () => active(), run: () => { send("savePage"); openBar("downloads"); }},
     {label: "Browser preferences", icon: "settings", run: () => go("servo:preferences")},
+    {label: "AI", icon: "settings", run: () => go("servo:preferences#ai")},
     {label: "Passwords, cards and addresses", icon: "key", when: () => browser.profileData, run: () => { openBar("saved"); loadSaved(); }},
     {get label() { return classic ? "New tab group" : "New line"; }, icon: "plus", run: newLine},
     {get label() { return classic ? "Rename this tab group" : "Rename this line"; }, icon: "pencil", when: currentGroup, run: () => openBar("rename", {value: currentGroup().name || suggestedName(members(currentGroup()))})},
@@ -1267,7 +1268,7 @@
       }
       else list.push({empty: "This page is part of Armature."});
     } else if (view === "settings") {
-      const found = COMMANDS.filter(command => ["Browser preferences", "Passwords, cards and addresses", "Fullscreen", "Restore previous windows"].includes(command.label))
+      const found = COMMANDS.filter(command => ["Browser preferences", "AI", "Passwords, cards and addresses", "Fullscreen", "Restore previous windows"].includes(command.label))
         .filter(available).filter(command => matches(query, labelOf(command)));
       if (found.length) section("Settings", found.map(commandRow));
       else list.push({empty: "No setting matches."});

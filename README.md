@@ -993,8 +993,9 @@ all; Chromium ships it behind a flag and Firefox has only an experimental protot
 
 - **The whole API:** `navigator.ml`, `MLContext`, `MLGraphBuilder` with every operator in the specification (about 95,
   from `add` to `lstm`), `MLGraph`, `MLOperand` and `MLTensor`, in windows and workers.
-- **Real execution:** graphs are compiled and run by [ONNX Runtime](https://onnxruntime.ai/), through the Rust
-  [rustnn](https://github.com/rustnn/rustnn) crate, on a dedicated thread so pages stay responsive.
+- [rustnn](https://github.com/rustnn/rustnn) compiles and runs graphs on a dedicated thread. The default runtime
+  is [ONNX Runtime](https://onnxruntime.ai/). Builds with `webnn-litert` also support LiteRT on the CPU. Choose the
+  backend under **Settings → AI**.
 - The 30 November conformance run scored **90.23%** across 598 `webnn/` tests and passed 12,776 of 13,755 subtests.
 
 Try it with the `webnn` Cargo feature (on by default) and ONNX Runtime installed (Arch: `onnxruntime-cpu`; or point

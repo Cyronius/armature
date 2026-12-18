@@ -13,6 +13,7 @@ interface ServoInternals {
     Promise<object> reportMemory();
     undefined garbageCollectAllContexts();
     [Throws] undefined openPasskeySettings();
+    Promise<sequence<USVString>> getWebNNBackends();
 
     sequence<USVString> preferenceList();
     [Throws] USVString preferenceType(USVString name);

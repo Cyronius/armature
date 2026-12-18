@@ -117,6 +117,7 @@ webgpu = [
 ]
 webnn = ["script/webnn"]
 webspeech = ["script/webspeech"]
+webnn-litert = ["webnn", "script/webnn-litert"]
 webxr = [
     "webgl",
     "gamepad",

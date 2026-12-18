@@ -445,6 +445,8 @@ pub struct Preferences {
     pub dom_webgpu_wgpu_backend: String,
     /// Enable the Web Neural Network API (`navigator.ml`).
     pub dom_webnn_enabled: bool,
+    /// Selects `automatic`, `onnx`, or `litert` for WebNN.
+    pub dom_webnn_backend: String,
     pub dom_webspeech_enabled: bool,
     // feature: Adopted Stylesheet | #38132 | Web/API/Document/adoptedStyleSheets
     pub dom_adoptedstylesheet_enabled: bool,
@@ -927,6 +929,7 @@ impl Preferences {
             dom_webgpu_enabled: false,
             dom_webgpu_wgpu_backend: String::new(),
             dom_webnn_enabled: false,
+            dom_webnn_backend: String::new(),
             dom_webspeech_enabled: false,
             dom_webrtc_enabled: false,
             dom_webrtc_transceiver_enabled: false,
@@ -1139,6 +1142,7 @@ impl Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         let mut preferences = Self::const_default();
+        preferences.dom_webnn_backend = "automatic".to_owned();
         preferences.user_agent = UserAgentPlatform::default().to_user_agent_string();
         if let Ok(proxy_uri) = std::env::var("http_proxy").or_else(|_| std::env::var("HTTP_PROXY"))
         {

@@ -7,6 +7,7 @@ use js::context::JSContext;
 use js::realm::CurrentRealm;
 use rustnn::mlcontextoptions::MLPowerPreference as RustnnPowerPreference;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
+use servo_config::pref;
 
 use crate::dom::bindings::codegen::Bindings::WebNNBinding::{
     MLContextOptions, MLMethods, MLPowerPreference,
@@ -58,15 +59,16 @@ impl MLMethods<crate::DomTypeHolder> for ML {
             .to_sendable();
         backend::send(Request::CreateContext {
             id,
+            backend: pref!(dom_webnn_backend),
             power_preference,
             accelerated: options.accelerated,
             reply: Box::new(move |result| {
                 task_source.queue(task!(webnn_context_created: move |cx| {
                     let promise = trusted_promise.root(cx);
                     match result {
-                        Ok(accelerated) => {
+                        Ok(info) => {
                             let global = this.root().global();
-                            let context = MLContext::new(cx, &global, id, accelerated);
+                            let context = MLContext::new(cx, &global, id, info);
                             promise.resolve_native(cx, &context);
                         },
                         Err(error) => promise.reject_error(cx, backend_error(error)),

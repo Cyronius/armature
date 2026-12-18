@@ -14,6 +14,7 @@ use js::realm::CurrentRealm;
 use js::rust::MutableHandleValue;
 use js::rust::wrappers2::{JS_ClearPendingException, JS_ParseJSON};
 use js::typedarray::{ArrayBuffer, ArrayBufferU8, ArrayBufferView};
+use rustnn::backend_selection::Backend;
 use rustnn::limits::MLOpSupportLimits;
 use rustnn::mlcontext::MLTensorDescriptor as RustnnTensorDescriptor;
 use script_bindings::cell::DomRefCell;
@@ -32,7 +33,7 @@ use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::promise::{Promise, RootedPromise, TracedPromise};
-use crate::dom::webnn::backend::{self, BackendId, Request};
+use crate::dom::webnn::backend::{self, BackendId, ContextInfo, Request};
 use crate::dom::webnn::convert::{
     MAX_TENSOR_BYTE_LENGTH, backend_error, checked_byte_length, to_rustnn_descriptor, type_error,
 };
@@ -54,6 +55,9 @@ pub(crate) struct MLContext {
     /// The rustnn context on the backend thread.
     id: BackendId,
     accelerated: bool,
+    #[no_trace]
+    #[ignore_malloc_size_of = "rustnn's backend enum does not allocate"]
+    backend: Backend,
     /// <https://webmachinelearning.github.io/webnn/#dom-mlcontext-lost-slot>
     lost: TracedPromise,
     is_lost: Cell<bool>,
@@ -62,11 +66,12 @@ pub(crate) struct MLContext {
 }
 
 impl MLContext {
-    fn new_inherited(id: BackendId, accelerated: bool, lost: &RootedPromise) -> Self {
+    fn new_inherited(id: BackendId, info: ContextInfo, lost: &RootedPromise) -> Self {
         Self {
             reflector_: Reflector::new(),
             id,
-            accelerated,
+            accelerated: info.accelerated,
+            backend: info.backend,
             lost: lost.to_traced(),
             is_lost: Cell::new(false),
             pending_reads: Default::default(),
@@ -77,14 +82,10 @@ impl MLContext {
         cx: &mut JSContext,
         global: &GlobalScope,
         id: BackendId,
-        accelerated: bool,
+        info: ContextInfo,
     ) -> DomRoot<Self> {
         let lost = Promise::new(cx, global);
-        reflect_dom_object(
-            cx,
-            Box::new(Self::new_inherited(id, accelerated, &lost)),
-            global,
-        )
+        reflect_dom_object(cx, Box::new(Self::new_inherited(id, info, &lost)), global)
     }
 
     pub(crate) fn backend_id(&self) -> BackendId {
@@ -475,7 +476,18 @@ impl MLContextMethods<crate::DomTypeHolder> for MLContext {
             ..Default::default()
         };
         // The bindings don't expose rustnn's int4 and uint4.
-        let json = serde_json::to_string(&limits).unwrap_or_else(|_| "{}".to_owned());
+        let mut limits = serde_json::to_value(limits).unwrap_or_else(|_| serde_json::json!({}));
+        if self.backend == Backend::Litert {
+            // rustnn's LiteRT converter has no lowering for these recurrent operators.
+            for operation in ["gru", "gruCell", "lstm", "lstmCell"] {
+                if let Some(operands) = limits[operation].as_object_mut() {
+                    for operand in operands.values_mut() {
+                        operand["dataTypes"] = serde_json::json!([]);
+                    }
+                }
+            }
+        }
+        let json = limits.to_string();
         let json = json.replace(r#""int4","#, "").replace(r#","int4""#, "");
         let json = json.replace(r#""uint4","#, "").replace(r#","uint4""#, "");
         // serde spells these gatherNd and scatterNd.

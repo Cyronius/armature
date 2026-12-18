@@ -19,6 +19,7 @@ use std::thread;
 use crossbeam_channel::{Sender, unbounded};
 use log::{debug, warn};
 use rustnn::GraphInfo;
+use rustnn::backend_selection::Backend as RustnnBackend;
 use rustnn::mlcontext::{MLContext, MLGraph, MLTensor, MLTensorDescriptor};
 use rustnn::mlcontextoptions::{MLContextOptions, MLPowerPreference};
 use servo_base::panic::catch_unwind_without_abort;
@@ -35,16 +36,24 @@ pub(crate) enum BackendError {
 
 pub(crate) type Reply<T> = Box<dyn FnOnce(Result<T, BackendError>) + Send>;
 
+pub(crate) struct ContextInfo {
+    pub(crate) backend: RustnnBackend,
+    pub(crate) accelerated: bool,
+}
+
 /// A named tensor binding for `dispatch()`.
 pub(crate) type Bindings = Vec<(String, BackendId)>;
 
 pub(crate) enum Request {
+    AvailableBackends {
+        reply: Box<dyn FnOnce(Vec<&'static str>) + Send>,
+    },
     CreateContext {
         id: BackendId,
+        backend: String,
         power_preference: MLPowerPreference,
         accelerated: bool,
-        /// Replies with whether the context runs on an accelerator.
-        reply: Reply<bool>,
+        reply: Reply<ContextInfo>,
     },
     DestroyContext {
         id: BackendId,
@@ -123,6 +132,10 @@ struct Backend {
     tensors: HashMap<BackendId, MLTensor>,
 }
 
+fn onnx_runtime() -> Result<(), BackendError> {
+    crate::onnx::ensure_runtime().map_err(BackendError::NotSupported)
+}
+
 fn operation_error(error: impl std::fmt::Display) -> BackendError {
     BackendError::Operation(error.to_string())
 }
@@ -144,23 +157,34 @@ fn guarded<T>(f: impl FnOnce() -> Result<T, BackendError>) -> Result<T, BackendE
 impl Backend {
     fn handle(&mut self, request: Request) {
         match request {
+            Request::AvailableBackends { reply } => {
+                let mut backends = Vec::new();
+                for name in ["onnx", "litert"] {
+                    if self
+                        .create_context(name, MLPowerPreference::Default, false)
+                        .is_ok()
+                    {
+                        backends.push(name);
+                    }
+                }
+                reply(backends);
+            },
             Request::CreateContext {
                 id,
+                backend,
                 power_preference,
                 accelerated,
                 reply,
             } => {
-                let result = crate::onnx::ensure_runtime()
-                    .map_err(BackendError::NotSupported)
-                    .and_then(|_| {
-                        guarded(|| {
-                            let options = MLContextOptions::new(power_preference, accelerated);
-                            let context = MLContext::create(&options)
-                                .map_err(|error| BackendError::NotSupported(error.to_string()))?;
-                            let accelerated = context.accelerated();
-                            self.contexts.insert(id, context);
-                            Ok(accelerated)
-                        })
+                let result = self
+                    .create_context(&backend, power_preference, accelerated)
+                    .map(|context| {
+                        let info = ContextInfo {
+                            backend: context.rustnn_device().backend(),
+                            accelerated: context.accelerated(),
+                        };
+                        self.contexts.insert(id, context);
+                        info
                     });
                 reply(result);
             },
@@ -254,6 +278,40 @@ impl Backend {
                     debug!("WebNN dispatch failed: {error:?}");
                 }
             },
+        }
+    }
+
+    fn create_context(
+        &mut self,
+        backend: &str,
+        power_preference: MLPowerPreference,
+        accelerated: bool,
+    ) -> Result<MLContext<'static>, BackendError> {
+        let create = |backend, accelerated| {
+            guarded(|| {
+                let options = MLContextOptions::new(power_preference, accelerated)
+                    .with_rustnn_backend_hint(backend);
+                MLContext::create(&options)
+                    .map_err(|error| BackendError::NotSupported(error.to_string()))
+            })
+        };
+        // rustnn 0.6 reports LiteRT GPU and NPU devices without checking for an accelerator.
+        let create_litert = || create(RustnnBackend::Litert, false);
+        match backend {
+            "onnx" => onnx_runtime().and_then(|_| create(RustnnBackend::Onnx, accelerated)),
+            "litert" if cfg!(feature = "webnn-litert") => create_litert(),
+            // An unset preference means automatic.
+            "" | "automatic" => {
+                let onnx = onnx_runtime().and_then(|_| create(RustnnBackend::Onnx, accelerated));
+                if cfg!(feature = "webnn-litert") {
+                    onnx.or_else(|error| create_litert().or(Err(error)))
+                } else {
+                    onnx
+                }
+            },
+            _ => Err(BackendError::NotSupported(format!(
+                "The selected WebNN backend {backend:?} is unavailable"
+            ))),
         }
     }
 

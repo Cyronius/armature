@@ -56,6 +56,14 @@ ignore = [
     # Private cookie nonces in `cookie` 0.16, which `webdriver` uses without the
     # `private` feature, so no private jar is built.
     "RUSTSEC-2026-0594",
+    # zip 0.6 and zstd 0.11 only unpack the LiteRT download in litert-sys's build script.
+    "RUSTSEC-2026-0367",
+    "RUSTSEC-2026-0368",
+    "RUSTSEC-2026-0369",
+    "RUSTSEC-2026-0403",
+    "RUSTSEC-2026-0429",
+    "RUSTSEC-2026-0545",
+    "RUSTSEC-2026-0548",
 ]
 
 # This section is considered when running `cargo deny check licenses`
@@ -126,6 +134,24 @@ skip = [
     # OpenSSL and the Apple frameworks use different foreign-types releases.
     { crate = "foreign-types@0.3.2" },
     { crate = "foreign-types-shared@0.1.1" },
+    # litert-sys's build script downloads LiteRT with older ureq, zip and dirs releases.
+    { crate = "dirs@5.0.1" },
+    { crate = "dirs-sys@0.4.1" },
+    { crate = "password-hash@0.4.2" },
+    { crate = "pbkdf2@0.11.0" },
+    { crate = "redox_users@0.4.6" },
+    { crate = "ureq@2.12.1" },
+    { crate = "webpki-roots@0.26.11" },
+    { crate = "windows-targets@0.48.5" },
+    { crate = "windows_aarch64_gnullvm@0.48.5" },
+    { crate = "windows_aarch64_msvc@0.48.5" },
+    { crate = "windows_i686_gnu@0.48.5" },
+    { crate = "windows_i686_msvc@0.48.5" },
+    { crate = "windows_x86_64_gnu@0.48.5" },
+    { crate = "windows_x86_64_gnullvm@0.48.5" },
+    { crate = "windows_x86_64_msvc@0.48.5" },
+    { crate = "zstd@0.11.2+zstd.1.5.2" },
+    { crate = "zstd-safe@5.0.2+zstd.1.5.2" },
     # backtrace still uses object 0.37.
     { crate = "object@0.37.3" },
 

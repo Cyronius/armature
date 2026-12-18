@@ -5,7 +5,7 @@
 //! The Web Neural Network API: <https://webmachinelearning.github.io/webnn/>
 //!
 //! Graphs are validated and recorded with rustnn on the script thread and compiled and run with
-//! ONNX Runtime on the WebNN backend thread (see [`backend`]).
+//! the selected runtime on the WebNN backend thread (see [`backend`]).
 
 pub(crate) mod backend;
 mod convert;

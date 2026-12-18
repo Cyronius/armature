@@ -82,6 +82,7 @@ webgl = ["servo/webgl"]
 webgpu = ["servo/webgpu"]
 webnn = ["servo/webnn"]
 webspeech = ["servo/webspeech"]
+webnn-litert = ["webnn", "servo/webnn-litert", "dep:litert-sys"]
 webxr = ["servo/webxr"]
 
 [dependencies]
@@ -95,6 +96,7 @@ hitrace = { workspace = true, optional = true }
 image = { workspace = true }
 keyboard-types = { workspace = true }
 libc = { workspace = true }
+litert-sys = { version = "0.2.1", optional = true }
 log = { workspace = true }
 mime_guess = { workspace = true }
 raw-window-handle = { workspace = true }

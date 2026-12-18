@@ -88,6 +88,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("cargo:rustc-link-arg=-Wl,-rpath,@executable_path/lib/");
     }
 
+    // Cargo does not propagate LiteRT's run path from dependency build scripts.
+    if matches!(target_os.as_str(), "linux" | "macos") &&
+        let Ok(litert_dir) = std::env::var("DEP_LITERT_LIB_DIR")
+    {
+        println!("cargo:rustc-link-arg=-Wl,-rpath,{litert_dir}");
+    }
+
     // On OpenHarmony, libservoshell.so is loaded by ArkTS as a NAPI module.
     // Passing a version script allows us to inform the linker about required
     // symbol visibility (only one), which improves stripping of unused sections.
