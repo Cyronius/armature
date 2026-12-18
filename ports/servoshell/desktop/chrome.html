@@ -282,6 +282,7 @@
   #urlbar #input, #urlbar #ghost { font-size: 14px; }
   #urlbar #crumb { height: 24px; margin-left: 2px; }
   #downloads-button { position: relative; }
+  #downloads-button.done { color: var(--accent); }
   #downloads-button.busy::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   #bookbar { position: absolute; top: 82px; right: 0; left: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px 2px; height: 30px; padding: 2px 6px 0; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--toolbar); font-size: 12px; white-space: nowrap; }
   .chip { --row: var(--toolbar); display: flex; align-items: center; gap: 6px; flex: none; max-width: 170px; height: 24px; padding: 0 0 0 8px; border-radius: 6px; background: var(--row); color: var(--dim); }
@@ -297,6 +298,7 @@
   #appmenu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
   #appmenu:focus { outline: none; }
   #menu-button svg { width: 18px; height: 18px; }
+  #appmenu .menu-label { padding: 8px 10px 4px; color: var(--dim); font-size: 12px; }
   /* While the menu is open its button joins it like a tab, so the menu reads as hanging from it. */
   #toolbar #menu-button[aria-expanded="true"] { position: relative; z-index: 7; border: 1px solid var(--line-strong); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--ground); color: var(--text); }
   #toolbar #menu-button[aria-expanded="true"]::after { content: ""; position: absolute; top: 100%; right: -1px; left: -1px; height: 6px; border: 1px solid var(--line-strong); border-top: 0; border-bottom: 0; background: var(--ground); }
@@ -335,6 +337,15 @@
   /* ==== end sidebar ==== */
   /* ==== home page (classic) ==== */
   .home-column { box-sizing: border-box; display: flex; flex-direction: column; max-width: 760px; min-height: 100%; margin: 0 auto; padding: max(20px, min(12vh, 104px)) 24px 20px; }
+  .home-unclean { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; padding: 12px 12px 12px 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--raised); }
+  .home-unclean > svg { color: var(--attention); }
+  .home-unclean-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .home-unclean-text :first-child { font-weight: 600; }
+  .home-unclean-text :last-child { color: var(--dim); font-size: 12px; }
+  .home-unclean button { flex: none; height: 30px; padding: 0 12px; border-radius: 6px; color: var(--dim); }
+  .home-unclean button:hover { background: var(--hover); color: var(--text); }
+  .home-unclean button.primary { background: var(--accent-fill); color: var(--on-accent); }
+  .home-unclean button.primary:hover { background: var(--accent-fill-hover); }
   .home-brand { display: flex; align-items: center; justify-content: center; gap: 12px; }
   .home-brand svg { width: 40px; height: 40px; }
   .home-brand h1 { margin: 0; font-size: 20px; font-weight: 600; }
@@ -381,6 +392,9 @@
   .set-body p { max-width: 64ch; margin: 0 0 10px; line-height: 18px; color: var(--dim); }
   .set-body p.set-small { font-size: 12px; }
   .set-body p.set-error { color: var(--attention); }
+  .set-about-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .set-about-brand svg { width: 40px; height: 40px; }
+  .set-about-brand p { margin: 0; }
   .set-body p.set-about { max-width: none; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; }
   /* Four cards to a band: four across, or two when four will not fit, never three and one. */
   .set-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(25% - 7.5px, min(50% - 5px, (630px - 100%) * 999)), 1fr)); gap: 10px; }
@@ -402,6 +416,7 @@
   .set-pre { display: flex; flex-direction: column; height: 96px; border: 1px solid; border-radius: 5px; overflow: hidden; }
   .set-pre-frame { display: flex; align-items: flex-end; gap: 3px; flex: none; height: 18px; padding: 0 6px; }
   .set-pre-tab { display: flex; align-items: center; width: 38px; height: 13px; padding: 0 6px; border-radius: 4px 4px 0 0; }
+  .set-pre-tab .set-pre-icon { flex: none; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; }
   .set-pre-line { flex: none; height: 3px; border-radius: 2px; }
   .set-pre-tool { display: flex; align-items: center; gap: 4px; flex: none; height: 20px; padding: 0 6px; border-bottom: 1px solid; }
   .set-pre-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; }
@@ -612,6 +627,9 @@
     right: '<path d="m6.5 4.5 3.5 3.5-3.5 3.5"/>',
     down: '<path d="m4.5 6.25 3.5 3.5 3.5-3.5"/>',
     check: '<path d="m3.5 8.5 3 3 6-7"/>',
+    downloaded: '<path d="m4.5 6.5 2.5 2.5 4.5-5M3 13h10"/>',
+    folder: '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.5 1.5h4.9A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/>',
+    info: '<circle cx="8" cy="8" r="5.75"/><path d="M8 7.25v4M8 4.9v.01"/>',
     grip: '<path d="M6 4.5h.01M10 4.5h.01M6 8h.01M10 8h.01M6 11.5h.01M10 11.5h.01"/>',
     drawer: '<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M6.2 3v10"/>',
     pencil: '<path d="m3 13 .7-2.9 7.2-7.2 2.2 2.2-7.2 7.2z"/>',
@@ -852,7 +870,12 @@
     walk(null, 0);
     return ordered;
   }
-  const groupName = (group, list = members(group)) => group.name || siteName(list[0]?.tab.url) || (classic ? "New group" : "New line");
+  // An unnamed group is called after its sites: "github & docs", or "github, docs +2".
+  function suggestedName(list) {
+    const names = [...new Set(list.map(entry => siteName(entry.tab.url)).filter(Boolean))];
+    return names.length > 2 ? `${names[0]}, ${names[1]} +${names.length - 2}` : names.join(" & ");
+  }
+  const groupName = (group, list = members(group)) => group.name || suggestedName(list) || (classic ? "New group" : "New line");
   const currentGroup = () => groups.find(group => group.id === placed.get(active()?.id)?.group);
   function newLine() {
     pendingGroup = newGroup();
@@ -1090,7 +1113,7 @@
     {label: "Browser preferences", icon: "settings", run: () => go("servo:preferences")},
     {label: "Passwords, cards and addresses", icon: "key", when: () => browser.profileData, run: () => { openBar("saved"); loadSaved(); }},
     {get label() { return classic ? "New tab group" : "New line"; }, icon: "plus", run: newLine},
-    {get label() { return classic ? "Rename this tab group" : "Rename this line"; }, icon: "pencil", when: currentGroup, run: () => openBar("rename", {value: currentGroup().name})},
+    {get label() { return classic ? "Rename this tab group" : "Rename this line"; }, icon: "pencil", when: currentGroup, run: () => openBar("rename", {value: currentGroup().name || suggestedName(members(currentGroup()))})},
     {get label() { return classic ? "Move this tab to a new group" : "Move this tab to a new line"; }, icon: "right", when: () => currentGroup() && members(currentGroup()).length > 1, run: () => { moveToNewLine(); openBar("root"); }},
     {get label() { return classic ? "Close this tab group" : "Close this line"; }, icon: "close", when: currentGroup, run: () => { const group = currentGroup(); closeBar(); closeLine(group); }},
     {label: () => pinned ? "Unpin the drawer" : "Keep the drawer open", icon: "drawer", when: () => !classic, run: () => setPinned(!pinned)},
@@ -1127,14 +1150,44 @@
     }
     return list;
   }
-  const downloadRows = () => (browser.downloads || []).map(transfer => {
+  const fileSize = bytes => bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1e3)) + " KB";
+  // When the newest finished download was last looked at, so the button can show it is new.
+  let downloadsSeen = Date.now();
+  const downloadRows = () => (browser.downloads || []).map((transfer, index) => {
     const status = String(transfer.status || "");
     const failed = transfer.url && !transfer.active && status.startsWith("Failed:");
     // Where a file went is too long for a row, so the row says it is saved and its tip says where.
     const saved = status.startsWith("Saved to ");
-    return {icon: failed ? "reload" : "download", title: transfer.name, key: failed ? "Failed · Retry" : saved ? "Saved" : status, hint: status,
-      loading: transfer.active, run: failed ? () => send("download", {url: transfer.url}) : () => {}};
-  });
+    const opens = saved && transfer.path;
+    return {icon: failed ? "reload" : opens ? "check" : "download", title: transfer.name,
+      key: failed ? "Failed · Retry" : saved ? "Saved" + (transfer.bytes ? " · " + fileSize(transfer.bytes) : "") : status, hint: opens ? status + " · Click to open" : status,
+      loading: transfer.active, reveal: opens ? index : undefined,
+      run: failed ? () => send("download", {url: transfer.url}) : opens ? () => send("openDownload", {index}) : () => {}};
+  }).reverse();
+
+  // The shell reads the site's certificate once per origin when the site card opens.
+  let certificate = {origin: null};
+  function loadCertificate() {
+    const origin = browser.origin;
+    certificate = {origin};
+    request("certificate", {}, 8000).then(({issuer, expires}) => {
+      if (certificate.origin !== origin) return;
+      const until = new Date(expires + "T00:00:00").toLocaleDateString(undefined, {day: "numeric", month: "long", year: "numeric"});
+      certificate = {origin, issuer, until};
+      if (surface === "bar" && view === "site") render();
+    }).catch(() => {});
+  }
+  // The page reports where the match is and how many there are, so a miss can say so.
+  let findState = {text: "", at: 0, count: 0};
+  function runFind(backward) {
+    const text = input.value;
+    if (!text) return;
+    request("find", {text, backward}).then(result => {
+      const [at, count] = Array.isArray(result) ? result : [0, 0];
+      findState = {text, at, count};
+      if (view === "find") render();
+    }).catch(() => {});
+  }
 
   function build() {
     const text = pristine ? "" : input.value.trim();
@@ -1148,8 +1201,16 @@
       if (group) list.push({icon: "pencil", title: text ? `Name this ${classic ? "tab group" : "line"} ${text}` : `Type a name for this ${classic ? "tab group" : "line"}`, key: "Enter",
         run: () => { group.name = text.slice(0, 60); saveLines(); openBar("root"); }});
     } else if (view === "find") {
-      list.push({icon: "search", title: "Next match", key: "Enter", run: () => send("find", {text: input.value, backward: false})},
-        {icon: "search", title: "Previous match", key: "Shift+Enter", run: () => send("find", {text: input.value, backward: true})});
+      const counted = findState.text === input.value && input.value;
+      if (counted && !findState.count) {
+        list.push({empty: `No “${input.value}” on this page.`},
+          {icon: "search", title: `Search the web for “${input.value}”`, run: () => go(input.value)});
+      } else {
+        const rows = [{icon: "search", title: "Next match", key: "Enter", run: () => runFind(false)},
+          {icon: "search", title: "Previous match", key: "Shift+Enter", run: () => runFind(true)}];
+        if (counted) section(`Match ${findState.at} of ${findState.count}${findState.count >= 1000 ? "+" : ""}`, rows);
+        else list.push(...rows);
+      }
     } else if (view === "history") {
       const found = (browser.history || []).filter(entry => matches(query, entry.title, entry.url)).slice(0, 60);
       if (found.length) section("History", found.map(entry => pageRow(entry)));
@@ -1160,6 +1221,7 @@
       if (found.length) section("Bookmarks", found.map(entry => pageRow(entry)));
       else list.push({empty: query ? "No bookmark matches." : "No bookmarks yet."});
     } else if (view === "downloads") {
+      seeDownloads();
       if (/^https?:\/\/\S+$/i.test(text)) list.push({icon: "download", title: "Download " + text, key: "Enter", run: () => { send("download", {url: text}); input.value = ""; render(); }});
       const transfers = downloadRows();
       section("Downloads", transfers);
@@ -1180,8 +1242,15 @@
     } else if (view === "site") {
       const tab = active();
       const plain = browser.scheme === "http";
-      if (browser.origin) list.push({icon: plain ? "unlocked" : "lock", title: hostOf(tab?.url) || browser.origin, sub: plain ? "This connection is not encrypted" : "Encrypted connection", run: () => closeBar()},
-        commandRow(COMMANDS.find(command => command.icon === "star")));
+      if (browser.origin) {
+        list.push({icon: plain ? "unlocked" : "lock", title: hostOf(tab?.url) || browser.origin,
+          sub: plain ? "This connection is not encrypted" : "Encrypted connection", run: () => closeBar()});
+        if (!plain) {
+          if (certificate.origin !== browser.origin) loadCertificate();
+          else if (certificate.issuer) list.push({icon: "info", title: `Certificate from ${certificate.issuer}`, sub: `Valid until ${certificate.until}`, run: () => closeBar()});
+        }
+        list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
+      }
       else list.push({empty: "This page is part of Armature."});
     } else if (view === "settings") {
       const found = COMMANDS.filter(command => ["Browser preferences", "Passwords, cards and addresses", "Fullscreen", "Restore previous windows"].includes(command.label))
@@ -1262,6 +1331,15 @@
       star.setAttribute("aria-pressed", String(row.star));
       star.onclick = event => { event.stopPropagation(); send("bookmark"); };
       element.append(star);
+    }
+    if (row.reveal !== undefined) {
+      const reveal = make("button", "close");
+      reveal.type = "button";
+      reveal.innerHTML = svg("folder");
+      reveal.title = "Show in folder";
+      reveal.setAttribute("aria-label", "Show " + row.title + " in its folder");
+      reveal.onclick = event => { event.stopPropagation(); send("showDownload", {index: row.reveal}); };
+      element.append(reveal);
     }
     if (row.close || row.closeLine) {
       const close = make("button", "close");
@@ -1587,7 +1665,7 @@
       if (rows.length) select((selected + step + rows.length) % rows.length);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      if (view === "find") send("find", {text: input.value, backward: event.shiftKey});
+      if (view === "find") runFind(event.shiftKey);
       else if (classic && view === "root" && !rows.length) { if (input.value.trim()) go(input.value.trim(), event.ctrlKey || event.metaKey); }
       else activate(selected, event.ctrlKey || event.metaKey);
     } else if (event.key === "Escape") {
@@ -2479,7 +2557,14 @@
     star.setAttribute("aria-pressed", String(Boolean(browser.bookmarked)));
     const transfers = browser.downloads || [];
     byId("downloads-button").hidden = !transfers.length;
-    byId("downloads-button").classList.toggle("busy", transfers.some(transfer => transfer.active));
+    const busy = transfers.some(transfer => transfer.active);
+    byId("downloads-button").classList.toggle("busy", busy);
+    const done = !busy && transfers.some(transfer => transfer.finished > downloadsSeen);
+    if (byId("downloads-button").classList.contains("done") !== done) {
+      byId("downloads-button").classList.toggle("done", done);
+      byId("downloads-button").innerHTML = svg(done ? "downloaded" : "download");
+      byId("downloads-button").title = done ? "Download finished" : "Downloads";
+    }
     byId("sidebar-button").setAttribute("aria-pressed", String(Boolean(settings.sidebar)));
     byId("bookbar").hidden = !settings.bookmarksBar;
     document.body.classList.toggle("bookbar", Boolean(settings.bookmarksBar));
@@ -2497,8 +2582,14 @@
   byId("downloads-button").innerHTML = svg("download");
   // The newest downloads drop from their button; the full list stays a view of the address field.
   let downloadsWereOpen = false;
+  function seeDownloads() {
+    if (!byId("downloads-button").classList.contains("done")) return;
+    downloadsSeen = Date.now();
+    setTimeout(renderClassic, 0);
+  }
   byId("downloads-button").onclick = () => {
     if (downloadsWereOpen) { downloadsWereOpen = false; return; }
+    seeDownloads();
     const rect = byId("downloads-button").getBoundingClientRect();
     openMenu([...downloadRows().slice(0, 6), null, {icon: "download", title: "Show all downloads", more: true, run: () => openBar("downloads")}],
       {x: rect.right - 300, y: 81, id: "downloads"}, byKeyboard);
@@ -2544,6 +2635,7 @@
     menu.replaceChildren();
     for (const row of list) {
       if (!row) { menu.append(document.createElement("hr")); continue; }
+      if (row.label) { menu.append(make("div", "menu-label", row.label)); continue; }
       const element = rowElement({...row, run: () => {
         closeMenu(false);
         row.run();
@@ -2956,6 +3048,8 @@
     const page = byId("homepage");
     if (!page.firstChild) {
       const column = make("div", "home-column");
+      const unclean = make("div");
+      unclean.id = "home-unclean";
       const brand = make("div", "home-brand");
       brand.innerHTML = MARK;
       brand.append(make("h1", "", "Armature"));
@@ -2981,9 +3075,28 @@
       customize.append(make("span", "", "Customize"));
       customize.onclick = () => openSettings();
       foot.append(customize);
-      column.append(brand, search, tiles, activity, foot);
+      column.append(unclean, brand, search, tiles, activity, foot);
       page.append(column);
     }
+    const {windows: lost = 0, tabs: lostTabs = 0} = browser.previous || {};
+    homeFill(byId("home-unclean"), JSON.stringify([browser.unclean, lost, lostTabs]), () => {
+      if (!browser.unclean) return [];
+      const banner = make("div", "home-unclean");
+      banner.setAttribute("role", "status");
+      banner.innerHTML = svg("undo");
+      const words = make("div", "home-unclean-text");
+      const tabWord = `${lostTabs} ${lostTabs === 1 ? "tab" : "tabs"}`;
+      words.append(make("span", "", "Armature closed unexpectedly"),
+        make("span", "", lost > 1 ? `Your last session had ${tabWord} in ${lost} windows.` : `Your last session had ${tabWord}.`));
+      const restore = make("button", "primary", `Restore ${tabWord}`);
+      restore.type = "button";
+      restore.onclick = () => send("restoreTabs");
+      const dismiss = make("button", "", "Dismiss");
+      dismiss.type = "button";
+      dismiss.onclick = () => send("dismissUnclean");
+      banner.append(words, restore, dismiss);
+      return [banner];
+    });
     const width = (windowWidth || 1280) - sideWidth();
     const tiles = byId("home-tiles"), activity = byId("home-activity");
     const shortcuts = homeShortcuts();
@@ -3023,7 +3136,7 @@
 
   // ==== settings page ====
   PATHS.contrast = '<circle cx="8" cy="8" r="5.75"/><path d="M8 2.25v11.5M8 5.5h5.1M8 8h5.75M8 10.5h5.1"/>';
-  const SETTINGS_SECTIONS = [["general", "General", "settings"], ["appearance", "Appearance", "contrast"], ["search", "Search", "search"], ["privacy", "Privacy and saved data", "lock"]];
+  const SETTINGS_SECTIONS = [["general", "General", "settings"], ["appearance", "Appearance", "contrast"], ["search", "Search", "search"], ["privacy", "Privacy and saved data", "lock"], ["about", "About", "info"]];
   const settingsPage = {section: "general", drawn: "", lists: null, listsKey: "", error: "", loadedAt: 0, loading: false, stale: false, shown: false, timer: 0};
   function setButton(label, key, run, enabled = true) {
     const button = make("button", "set-button", label);
@@ -3089,8 +3202,22 @@
     const preview = part("set-pre", colors.ground);
     preview.style.borderColor = colors.line;
     const frame = part("set-pre-frame", colors.frame, preview);
-    line(part("set-pre-tab", colors.toolbar, frame), colors.text, 20);
-    line(part("set-pre-tab", "", frame), colors.dim, 20);
+    // The strip shows the first of the window's own tabs, so a theme is judged on them.
+    const shown = tabs.slice(0, 3);
+    if (!shown.some(tab => tab.active) && shown.length) shown[0] = {...shown[0], active: true};
+    for (const [at, tab] of (shown.length ? shown : [{active: true}, {}]).entries()) {
+      const holder = part("set-pre-tab", tab.active ? colors.toolbar : "", frame);
+      const icon = tab.icon || iconOf.get(hostOf(tab.url));
+      if (icon) {
+        const image = make("img", "set-pre-icon");
+        image.src = icon;
+        image.alt = "";
+        holder.append(image);
+      } else if (tab.url) {
+        part("set-pre-icon", colors.tints[at % colors.tints.length], holder);
+      }
+      line(holder, tab.active ? colors.text : colors.dim, tab.url ? 14 : 20);
+    }
     const tool = part("set-pre-tool", colors.toolbar, preview);
     tool.style.borderColor = colors.line;
     part("set-pre-dot", colors.dim, tool);
@@ -3190,8 +3317,17 @@
       make("h2", "", "Downloads"),
       setRow("Files are saved to your Downloads folder", "", setButton("Show downloads", "downloads", () => openBar("downloads"))),
       make("h2", "", "Advanced"),
-      setRow("Armature’s engine switches, for testing", "Opens in a new tab", setButton("Engine preferences", "engine", () => go("servo:preferences", true))),
-      make("p", "set-about", "Armature — an unofficial fork of Servo, built with AI coding agents."));
+      setRow("Armature’s engine switches, for testing", "Opens in a new tab", setButton("Engine preferences", "engine", () => go("servo:preferences", true))));
+  }
+  function setAbout(body) {
+    const brand = make("div", "set-about-brand");
+    brand.innerHTML = MARK;
+    brand.append(make("p", "", "An unofficial fork of Servo, built with AI coding agents."));
+    body.append(brand,
+      make("h2", "", "This window is a web page"),
+      make("p", "", "The tabs, the toolbar, the menu and this page are one HTML document. The engine you are browsing with lays them out and paints them, the same way it draws every site you visit."),
+      setRow("Read how the interface is made", "Its source on GitHub, in a new tab",
+        setButton("View the source", "source", () => go("https://github.com/Cyronius/armature/blob/main/ports/servoshell/desktop/chrome.html", true))));
   }
   function setSearch(body) {
     const engines = make("div");
@@ -3269,7 +3405,7 @@
     const host = byId("settings"), page = settingsPage;
     if (page.section === "privacy" && (page.stale || !page.loadedAt) && !editing) loadSettingsSaved();
     const narrow = (windowWidth || innerWidth) - sideWidth() < 840;
-    const drawn = JSON.stringify([page.section, narrow, themeId, {...settings, sidebarWidth: 0}, classic, browser.canRestore, browser.previous, browser.canReopen, browser.profileData, page.listsKey, page.error]);
+    const drawn = JSON.stringify([page.section === "appearance" && tabs.slice(0, 3).map(tab => [tab.url, tab.active, Boolean(tab.icon)]), page.section, narrow, themeId, {...settings, sidebarWidth: 0}, classic, browser.canRestore, browser.previous, browser.canReopen, browser.profileData, page.listsKey, page.error]);
     if (drawn === page.drawn) return;
     page.drawn = drawn;
     host.classList.toggle("narrow", narrow);
@@ -3310,7 +3446,7 @@
     const focused = host.contains(document.activeElement) ? document.activeElement.dataset.key : "";
     const scroll = host.scrollTop;
     body.replaceChildren();
-    ({general: setGeneral, appearance: setAppearance, search: setSearch, privacy: setPrivacy})[page.section](body);
+    ({general: setGeneral, appearance: setAppearance, search: setSearch, privacy: setPrivacy, about: setAbout})[page.section](body);
     host.scrollTop = scroll;
     if (focused) body.querySelector(`[data-key="${focused}"]`)?.focus();
   }
@@ -3355,7 +3491,10 @@
     if (wasSettings !== settingsTab || classic) report();
     syncDialog();
   };
+  let bookmarkCount = null;
   window.updateBrowser = state => {
+    const firstBookmark = bookmarkCount === 0 && (state.bookmarks || []).length > 0;
+    bookmarkCount = (state.bookmarks || []).length;
     browser = state;
     const [width, height] = state.window || [];
     windowWidth = width || windowWidth;
@@ -3393,7 +3532,17 @@
     renderClassic();
     renderPages();
     if (classic) report();
+    if (firstBookmark) offerBookmarksBar();
   };
+  function offerBookmarksBar() {
+    if (!classic || settings.bookmarksBar || settings.bookmarksBarOffered || !byId("appmenu").hidden) return;
+    setSettings({bookmarksBarOffered: true});
+    const rect = byId("star").getBoundingClientRect();
+    openMenu([{label: "Page bookmarked. Keep bookmarks in view?"},
+      {icon: "bookmark", title: "Show the bookmarks toolbar", hint: "Ctrl+Shift+B", run: () => setSettings({bookmarksBar: true})},
+      {icon: "close", title: "Not now", run: () => {}}],
+      {x: Math.round(rect.right) - 300, y: 81, id: "bookmarked"});
+  }
   window.chromeEvent = ({type, x}) => {
     if (type === "pointer") {
       if (dragging) setDrawerWidth(x);
@@ -3426,6 +3575,7 @@
   window.openBrowserPanel = name => {
     if (name === "bookmarksBar") { if (classic) setSettings({bookmarksBar: !settings.bookmarksBar}); }
     else if (name === "settings") openSettings();
+    else if (name === "bookmark") { if (browser.canBookmark) send("bookmark"); }
     else if (classic && (name === "history" || name === "bookmarks")) setSettings({sidebar: !(settings.sidebar && settings.sidebarPanel === name), sidebarPanel: name});
     else openBar(VIEWS[name] ? name : "root", {tabs: classic && name === "switcher"});
   };

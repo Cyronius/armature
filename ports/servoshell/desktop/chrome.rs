@@ -601,6 +601,10 @@ pub(crate) struct BrowserData {
     board: Value,
     /// The interface's own settings, as the interface gave them.
     settings: Value,
+    /// The last run ended without closing its windows, so the interface offers its tabs back.
+    pub(crate) unclean: bool,
+    /// Saved with the profile while the browser runs and cleared when it exits normally.
+    running: bool,
     writer: Option<std::thread::JoinHandle<()>>,
     persist: Option<Sender<Value>>,
 }
@@ -639,7 +643,7 @@ impl BrowserData {
                 .ok();
             writer.as_ref().map(|_| sender)
         });
-        Self {
+        let data = Self {
             history: saved["history"].as_array().cloned().unwrap_or_default(),
             bookmarks: saved["bookmarks"].as_array().cloned().unwrap_or_default(),
             sessions: previous.clone(),
@@ -654,9 +658,13 @@ impl BrowserData {
             drawer_pinned: saved["drawer"]["pinned"] == true,
             board: saved["board"].clone(),
             settings: saved["settings"].clone(),
+            unclean: saved["running"] == true,
+            running: true,
             writer,
             persist,
-        }
+        };
+        data.save();
+        data
     }
 
     fn save(&self) {
@@ -664,7 +672,7 @@ impl BrowserData {
             let _ = sender.send(
                 json!({"history":self.history,"bookmarks":self.bookmarks,"session":self.sessions,
                     "drawer":{"width":self.drawer_width,"pinned":self.drawer_pinned},
-                    "board":self.board,"settings":self.settings}),
+                    "board":self.board,"settings":self.settings,"running":self.running}),
             );
         }
     }
@@ -721,6 +729,10 @@ impl BrowserData {
     }
 
     pub(crate) fn finish_writes(&mut self) {
+        if self.running {
+            self.running = false;
+            self.save();
+        }
         self.persist.take();
         if let Some(writer) = self.writer.take() {
             let _ = writer.join();
@@ -862,6 +874,30 @@ fn bookmark_url(input: &str) -> Option<Url> {
     }
 }
 
+/// What a finished transfer reports: where the file went, how big it is and when it was done.
+fn saved_transfer(path: &std::path::Path, bytes: usize) -> Value {
+    let finished = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |time| time.as_millis() as u64);
+    json!({
+        "status": format!("Saved to {}", path.display()), "active": false, "path": path,
+        "bytes": bytes, "finished": finished,
+    })
+}
+
+/// Hand a file or folder to the desktop's default application for it.
+fn open_with_desktop(path: &std::path::Path) {
+    #[cfg(target_os = "macos")]
+    let program = "open";
+    #[cfg(target_os = "windows")]
+    let program = "explorer";
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let program = "xdg-open";
+    if let Err(error) = std::process::Command::new(program).arg(path).spawn() {
+        log::warn!("Could not open {}: {error}", path.display());
+    }
+}
+
 pub(crate) struct Chrome {
     pub(crate) view: WebView,
     pub(crate) context: Rc<OffscreenRenderingContext>,
@@ -888,8 +924,9 @@ pub(crate) struct Chrome {
     /// changes, and made again the next time the tabs are described.
     icons: RefCell<HashMap<servo::WebViewId, (Option<String>, Option<String>)>>,
     transfers: RefCell<Vec<Value>>,
-    transfer_events: Receiver<(usize, String, bool)>,
-    transfer_sender: Sender<(usize, String, bool)>,
+    /// Changes to a transfer, merged into its entry: status, active, and once saved its path and size.
+    transfer_events: Receiver<(usize, Value)>,
+    transfer_sender: Sender<(usize, Value)>,
     /// Answers to `profile.*` requests, which arrive from the profile data thread.
     profile_replies: Receiver<Value>,
     profile_sender: Sender<Value>,
@@ -1069,10 +1106,14 @@ impl Chrome {
             })
         }).collect();
         drop(dialogs);
-        for (index, status, active) in self.transfer_events.try_iter() {
-            if let Some(transfer) = self.transfers.borrow_mut().get_mut(index) {
-                transfer["status"] = json!(status);
-                transfer["active"] = json!(active);
+        for (index, patch) in self.transfer_events.try_iter() {
+            if let (Some(transfer), Some(patch)) = (
+                self.transfers.borrow_mut().get_mut(index),
+                patch.as_object(),
+            ) {
+                for (key, value) in patch {
+                    transfer[key] = value.clone();
+                }
             }
         }
         let current = json!(tabs);
@@ -1150,7 +1191,8 @@ impl Chrome {
             "bookmarked":bookmark.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
             "downloads":*self.transfers.borrow(),
             "profileData":profile_data,
-            "canRestore":!data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty(),
+            "canRestore":!data.previous.is_empty(),
+            "unclean":data.unclean && !data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty(),
             "window":[self.window_size.get().0.round(), self.window_size.get().1.round()],
             "drawer":{"width":data.drawer_width, "pinned":data.drawer_pinned},
             "lines":*self.lines.borrow(),
@@ -1224,14 +1266,14 @@ impl Chrome {
         let worker = std::thread::Builder::new()
             .name("Armature download".into())
             .spawn(move || {
-                let notify = |status, active| {
-                    let _ = sender.send((index, status, active));
+                let notify = |patch: Value| {
+                    let _ = sender.send((index, patch));
                     let _ = proxy.send_event(AppEvent::Waker(None));
                 };
+                let mut bytes = 0usize;
                 let result = (|| -> Result<PathBuf, String> {
                     let mut file =
                         tempfile::NamedTempFile::new_in(&directory).map_err(|e| e.to_string())?;
-                    let mut bytes = 0usize;
                     let mut last_update = std::time::Instant::now();
                     loop {
                         match rx.recv().map_err(|_| "Transfer interrupted")? {
@@ -1239,10 +1281,10 @@ impl Chrome {
                                 file.write_all(&chunk).map_err(|e| e.to_string())?;
                                 bytes += chunk.len();
                                 if last_update.elapsed() >= std::time::Duration::from_millis(150) {
-                                    notify(
-                                        format!("{:.1} MB received", bytes as f64 / 1_000_000.0),
-                                        true,
-                                    );
+                                    notify(json!({
+                                        "status": format!("{:.1} MB received", bytes as f64 / 1_000_000.0),
+                                        "active": true,
+                                    }));
                                     last_update = std::time::Instant::now();
                                 }
                             },
@@ -1271,13 +1313,10 @@ impl Chrome {
                     }
                     Err("No unused filename".to_owned())
                 })();
-                notify(
-                    match result {
-                        Ok(path) => format!("Saved to {}", path.display()),
-                        Err(error) => format!("Failed: {error}"),
-                    },
-                    false,
-                );
+                notify(match result {
+                    Ok(path) => saved_transfer(&path, bytes),
+                    Err(error) => json!({"status": format!("Failed: {error}"), "active": false}),
+                });
             });
         if let Err(error) = worker {
             self.transfers.borrow_mut()[index]["status"] = json!(format!("Failed: {error}"));
@@ -1314,12 +1353,12 @@ impl Chrome {
         view.evaluate_javascript(
             "new XMLSerializer().serializeToString(document)",
             move |result| {
-                let finish = move |status| {
-                    let _ = sender.send((index, status, false));
+                let finish = move |patch| {
+                    let _ = sender.send((index, patch));
                     let _ = proxy.send_event(AppEvent::Waker(None));
                 };
                 let Ok(JSValue::String(html)) = result else {
-                    finish("Could not read the page".to_owned());
+                    finish(json!({"status": "Could not read the page", "active": false}));
                     return;
                 };
                 std::thread::spawn(move || {
@@ -1348,8 +1387,10 @@ impl Chrome {
                         Err(std::io::Error::other("No unused filename"))
                     })();
                     finish(match result {
-                        Ok(path) => format!("Saved to {}", path.display()),
-                        Err(error) => format!("Save failed: {error}"),
+                        Ok(path) => saved_transfer(&path, html.len()),
+                        Err(error) => {
+                            json!({"status": format!("Save failed: {error}"), "active": false})
+                        },
                     });
                 });
             },
@@ -1466,6 +1507,7 @@ impl Chrome {
                 }
             },
             Some("reopenTab") => self.reopen_tab(window, state),
+            Some("dismissUnclean") => state.browser_data.borrow_mut().unclean = false,
             Some("restoreTabs") => {
                 window.queue_user_interface_command(UserInterfaceCommand::RestoreSession)
             },
@@ -1481,6 +1523,21 @@ impl Chrome {
                     self.download(state, url);
                 }
             },
+            Some("openDownload" | "showDownload") => {
+                let path = request["index"].as_u64().and_then(|index| {
+                    self.transfers.borrow().get(index as usize)?["path"]
+                        .as_str()
+                        .map(PathBuf::from)
+                });
+                // Only a file this window saved, and only once it is finished, is handed out.
+                if let Some(path) = path.filter(|path| path.exists()) {
+                    if request["op"] == "openDownload" {
+                        open_with_desktop(&path);
+                    } else if let Some(folder) = path.parent() {
+                        open_with_desktop(folder);
+                    }
+                }
+            },
             Some("savePage") => {
                 if let Some(view) = window.active_webview() {
                     self.save_page(&view);
@@ -1490,11 +1547,48 @@ impl Chrome {
                 if let Some(view) = window.active_webview() &&
                     let Some(text) = request["text"].as_str()
                 {
+                    let id = request["id"].clone();
+                    let messages = Rc::downgrade(&self.messages);
                     view.evaluate_javascript(
                         format!("({FIND})({}, {})", json!(text), request["backward"] == true),
-                        |_| {},
+                        move |result| {
+                            if let Some(messages) = messages.upgrade() &&
+                                !id.is_null()
+                            {
+                                let result = result.map_or(Value::Null, json_value);
+                                messages
+                                    .replies
+                                    .borrow_mut()
+                                    .push(json!({ "id": id, "result": result }));
+                            }
+                        },
                     );
                 }
+            },
+            Some("certificate") => {
+                let id = request["id"].clone();
+                let page = window.active_webview().and_then(|view| view.url());
+                let target = page
+                    .as_ref()
+                    .filter(|url| url.scheme() == "https")
+                    .and_then(|url| {
+                        Some((url.host_str()?.to_owned(), url.port_or_known_default()?))
+                    });
+                let sender = self.profile_sender.clone();
+                let proxy = self.proxy.clone();
+                let _ = std::thread::Builder::new()
+                    .name("Armature certificate".into())
+                    .spawn(move || {
+                        let reply = match target
+                            .ok_or_else(|| "Not an encrypted page".to_owned())
+                            .and_then(|(host, port)| super::certificate::describe(&host, port))
+                        {
+                            Ok(value) => json!({ "id": id, "result": value }),
+                            Err(error) => json!({ "id": id, "error": error }),
+                        };
+                        let _ = sender.send(reply);
+                        let _ = proxy.send_event(AppEvent::Waker(None));
+                    });
             },
             Some("newTab") => window.queue_user_interface_command(UserInterfaceCommand::NewWebView),
             Some("back") => window.queue_user_interface_command(UserInterfaceCommand::Back),
@@ -1664,7 +1758,7 @@ const MUTATE: &str = r#"function(operations) {
 }"#;
 
 const FIND: &str = r#"function(text, backward) {
-    if (!text || !document.body) return;
+    if (!text || !document.body) return [0, 0];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const matches = [];
     let node;
@@ -1677,7 +1771,7 @@ const FIND: &str = r#"function(text, backward) {
             if (index + text.length <= node.length) matches.push([node,index]);
         }
     }
-    if (!matches.length) return;
+    if (!matches.length) return [0, 0];
     const selection = getSelection();
     const current = matches.findIndex(([node, index]) => selection.anchorNode === node && selection.anchorOffset === index);
     const direction = backward ? -1 : 1;
@@ -1685,4 +1779,5 @@ const FIND: &str = r#"function(text, backward) {
     const [target,start] = matches[next];
     selection.setBaseAndExtent(target,start,target,start + text.length);
     target.parentElement.scrollIntoView({block:"nearest"});
+    return [next + 1, matches.length];
 }"#;

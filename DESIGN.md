@@ -649,6 +649,11 @@ regions, each opaque, so the page shows everywhere else.
   `components/default-resources/resources/`, so they carry Daylight and Slate as copies and follow the page scheme.
   One column up to 560px: the mark at 40px, a 20px/600 heading that names the site, one sentence in Dim, the single
   Accent Fill button that helps (Try again, Go back, Reload), and the engine's reason under "Technical details".
+  When the site can't be reached, the page keeps checking (3 s backing off to a minute, for 15 minutes) and loads the
+  page when the site answers, saying so in one Faint line.
+- **After an unclean exit:** the home page opens with one Raised banner on a Strong Edge above the mark: the undo
+  icon in Attention, "Armature closed unexpectedly", the tab count, Restore (Accent Fill) and Dismiss.
+- **Settings › About:** the mark, what Armature is, and that the window itself is a web page drawn by the engine.
 
 ### Chromeless
 

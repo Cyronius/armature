@@ -6,6 +6,7 @@
 
 mod accelerated_gl_media;
 pub(crate) mod app;
+mod certificate;
 pub(crate) mod chrome;
 pub(crate) mod cli;
 pub(crate) mod event_loop;

@@ -1517,6 +1517,12 @@ impl PlatformWindow for HeadedWindow {
                 CMD_OR_CONTROL,
                 'H',
                 || self.open_chrome_panel("history"),
+            )
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                CMD_OR_CONTROL,
+                'D',
+                || self.open_chrome_panel("bookmark"),
             );
     }
 
