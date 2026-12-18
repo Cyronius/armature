@@ -867,6 +867,7 @@ VENDORED_FILES = re.compile(r"^- Files: (.*)$")
 STYLO_HISTORICAL_CHANGES = {
     "5fb27d43122acc1732393f57fb354a89a1ee9780": "AS-542",
     "af8dd0bb21b968e4d069038c703b9247601c1f35": "AS-543",
+    "c358a9cd13a34dcf6b00fd6b39015bde02005d41": "AS-544",
 }
 
 

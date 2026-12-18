@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// https://www.w3.org/TR/webrtc-stats/#rtcstats-interface
+// https://w3c.github.io/webrtc-pc/#dom-rtcstats
 // Note: the spec defines RTCStats as a dictionary; it is an interface
 // here (only the base members are exposed) because Servo's codegen
 // cannot use a dictionary as a maplike value type.
