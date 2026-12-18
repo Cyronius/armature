@@ -80,3 +80,4 @@ justfile
 
 # devcontainer
 devcontainer-lock.json
+.claude/plans/

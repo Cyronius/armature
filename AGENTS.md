@@ -12,10 +12,12 @@ Remotes: `origin` is github.com/Cyronius/armature, `upstream` is servo/servo. Pu
 
 ## Recording conformance
 
-Put each newly verified conformance score directly in its area row in the README's Conformance table, including
-scores from targeted reruns. Use a plain number in the score cell. Do not add "vs. Servo" or "vs. Firefox"
-points columns to the conformance tables; they were removed on purpose. Keep
-measurement details in `docs/armature/measurement-notes.md` and use the table as the README's record of the score.
+When a change can affect conformance, rerun the WPT areas it touches. Use targeted runs for routine changes and
+reserve a full-suite run for releases. Before wrapping up, update each affected area's score in the README's
+Conformance table using the verified result. Use a plain number in the score cell and update the Firefox comparison
+using the same test IDs. Do not add "vs. Servo" or "vs. Firefox" points columns to the conformance tables; they were
+removed on purpose. Record the run scope and measurement details in `docs/armature/measurement-notes.md`. Keep the
+whole-suite total tied to the last full run.
 
 ## Commands
 
