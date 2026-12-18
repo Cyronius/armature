@@ -133,8 +133,8 @@ impl BranchRoute {
             Ok(BodyChunkRequest::Connect(consumer)) => branch.consumer = Some(consumer),
             Ok(BodyChunkRequest::Chunk) => branch.pending = branch.consumer.clone(),
             Ok(BodyChunkRequest::Pull(reply)) => branch.pending = Some(reply),
-            Ok(BodyChunkRequest::Cancel) | Err(_) => branch.close(),
-            Ok(BodyChunkRequest::Extract(_)) => unreachable!("Streaming bodies cannot be replayed"),
+            // A streaming body cannot be replayed, so a request to extract it ends the branch.
+            Ok(BodyChunkRequest::Cancel | BodyChunkRequest::Extract(_)) | Err(_) => branch.close(),
         }
         if branch.closed {
             // An aborted branch can still receive a queued pull.
