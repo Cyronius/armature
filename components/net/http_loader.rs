@@ -665,10 +665,14 @@ async fn obtain_response(
         .timing_info
         .set_attribute(ResourceAttribute::RequestStart);
 
+    let navigation_timing = (fetch_params.request.mode == RequestMode::Navigate)
+        .then(|| fetch_params.timing_info.clone());
     let client_future = client
         .request(request)
         .and_then(move |res| {
-            // TODO(#21271) response_start: immediately after receiving first byte of response
+            if let Some(timing) = navigation_timing {
+                timing.set_attribute(ResourceAttribute::ResponseStart);
+            }
             #[cfg(feature = "devtools")]
             let msg = if let Some(request_id) = request_id {
                 let send_end = CrossProcessInstant::now();
