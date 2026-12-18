@@ -29,6 +29,7 @@
   p { margin: 0; color: var(--dim); }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
   .actions:empty { display: none; }
+  .watch { margin-top: 16px; color: var(--faint); font-size: 13px; }
   button { height: 32px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
   button:hover { background: var(--hover); }
   button.primary { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
@@ -49,6 +50,7 @@
   <h1 id="heading">This page couldn’t be loaded</h1>
   <p id="explain">Something went wrong while loading it. Trying again often helps.</p>
   <div class="actions" id="actions"></div>
+  <p class="watch" id="watch" hidden></p>
   <script>
     addEventListener("DOMContentLoaded", () => {
       const reason = document.getElementById("reason").textContent.trim();
@@ -65,28 +67,58 @@
       };
       let heading = `Armature can’t reach ${host}`;
       let explain = "The address may be mistyped, the site may be down for a moment, or this computer may be offline.";
-      let retry = true;
+      let retry = true, unreachable = true;
       if (said.includes("bad port")) {
         heading = `${host} uses a port browsers block`;
         explain = `Port ${location.port || "this port"} is kept for other kinds of traffic, so browsers don’t load web pages from it. Check the address for a stray number after the colon.`;
-        retry = false;
+        retry = unreachable = false;
       } else if (said.includes("timed out") || said.includes("timeout")) {
         heading = `${host} took too long to answer`;
         explain = "The site may be busy. Trying again in a moment often works.";
       } else if (said.includes("mime") || said.includes("nosniff")) {
         heading = "Armature can’t show this file";
         explain = `${host} sent something that isn’t a page Armature can display.`;
-        retry = false;
+        retry = unreachable = false;
       } else if (!said.includes("connect") && !said.includes("dns") && !said.includes("lookup")) {
         heading = "This page couldn’t be loaded";
         explain = `Something went wrong between Armature and ${host}. Trying again often helps.`;
+        unreachable = false;
       }
       document.title = retry ? `Can’t reach ${host}` : heading;
       document.getElementById("heading").textContent = heading;
       document.getElementById("explain").textContent = explain;
       if (retry) button("Try again", () => location.reload(), true);
       if (history.length > 1) button("Go back", () => history.back(), !retry);
+      // A page that fails again right after one of these reloads is not checked again, so it can't loop.
+      let last = 0;
+      try { last = Number(sessionStorage.getItem("armature-watch") || 0); } catch {}
+      if (unreachable && Date.now() - last > 15000) watch();
     });
+    // Keep asking the site quietly and load the page once it answers, backing off to a minute.
+    function watch() {
+      const note = document.getElementById("watch");
+      const delays = [3, 5, 10, 20, 30, 60];
+      const until = Date.now() + 15 * 60 * 1000;
+      let attempt = 0, timer = 0;
+      note.textContent = "Armature keeps checking and will load the page as soon as the site answers.";
+      note.hidden = false;
+      const check = () => {
+        clearTimeout(timer);
+        if (Date.now() > until) {
+          note.textContent = "Armature has stopped checking. Try again when you’re ready.";
+          return;
+        }
+        if (document.hidden) { timer = setTimeout(check, 5000); return; }
+        fetch(location.href, {cache: "no-store", mode: "no-cors"})
+          .then(() => {
+            try { sessionStorage.setItem("armature-watch", String(Date.now())); } catch {}
+            location.reload();
+          })
+          .catch(() => { timer = setTimeout(check, delays[Math.min(attempt++, delays.length - 1)] * 1000); });
+      };
+      timer = setTimeout(check, delays[attempt++] * 1000);
+      addEventListener("online", check);
+    }
   </script>
   <details>
     <summary><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>Technical details</summary>
