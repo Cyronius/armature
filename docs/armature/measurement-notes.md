@@ -704,6 +704,18 @@ run and Armature's checkout.
   and the raw list of test IDs is unavailable in the repository. The reconstruction above uses the archived
   test selection at `568f69bdeac`.
 
+## 18 December 2026 targeted rerun
+
+After origin/main was merged and native inline SVG became the default, the release build ran the included
+IndexedDB, Fetch, Resource Timing, Navigation Timing, High Resolution Time, Clipboard, SVG, CSS Transforms and
+Cookie Store tests on x86-64 Linux, headless, with eight workers. The 87 tests that failed against their
+recorded expectations were rerun with four workers. They failed the same way on an origin/main build, so their
+expectations were updated. The SVG, Fetch, IndexedDB and Clipboard rows in the README use this run: SVG 89.78%
+on 1,422 IDs, Fetch 82.35% on 957, IndexedDB 95.54% on 820 and Clipboard 93.40% on 61. The rows they replace
+(97.96%, 98.22%, 99.88% and 91.80%) were edited on 4 December without a recorded run and did not reproduce on
+origin/main. CSS Transforms scored 91.54% on 933 IDs and Cookie Store 98.68% on 76. The whole-suite total is
+still the 30 November full run.
+
 ## SVG rerun history
 
 On 30 November 2026, two headless software-rendered runs each covered 4,658 tests at the same build.

@@ -54,14 +54,14 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | HTML | 10,601 | 81.10% (10,214/10,253) | 66.7% | 95.89% |
 | WebGL conformance | 2,939 | — | 40.5% | 98.16% |
 | Referrer Policy | 1,483 | 93.54% | 86.3% | 94.20% |
-| SVG | 1,422 | 89.73% (1,401/1,422) | 24.9% | 97.96% |
+| SVG | 1,422 | 89.73% (1,401/1,422) | 24.9% | 89.78% |
 | Encoding | 1,345 | 99.33% | 98.3% | 100.00% |
 | Servo-specific tests | 1,248 | — | 75.6% | 75.87% |
-| Fetch | 957 | 84.96% | 66.6% | 98.22% |
+| Fetch | 957 | 84.96% | 66.6% | 82.35% |
 | Content Security Policy | 942 | 87.99% | 79.5% | 95.12% |
 | Editing | 860 | 89.96% | 49.8% | 99.42% |
 | DOM | 845 | 85.86% | 76.3% | 98.46% |
-| IndexedDB | 820 | 99.30% | 57.4% | 99.88% |
+| IndexedDB | 820 | 99.30% | 57.4% | 95.54% |
 | WebSockets | 799 | 86.11% | 68.1% | 99.75% |
 | MathML | 624 | 84.41% | 45.6% | 96.15% |
 | WebAssembly | 615 | 85.43% (537/615) | 65.3% | 99.35% |
@@ -78,7 +78,7 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | Upgrade Insecure Requests | 197 | 51.52% (194/197) | 73.6% | 97.46% |
 | DOM Parsing | 94 | 78.69% (58/94) | 43.5% | 93.62% |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% |
-| Clipboard | 61 | 71.50% | 25.8% | 91.80% |
+| Clipboard | 61 | 71.50% | 25.8% | 93.40% |
 | Focus | 43 | 90.70% | 60.9% | 98.84% |
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% |
 | WebNN | 598 | 0.43% | — | 1.84% |
