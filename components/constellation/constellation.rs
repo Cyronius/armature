@@ -3621,6 +3621,46 @@ where
         }
     }
 
+    /// Stops each Service Worker manager that no remaining document can use. A public manager
+    /// is restarted from its stored registrations on demand. Private managers keep their
+    /// registrations in memory, so they last until the private session's last document closes.
+    fn stop_unused_service_worker_managers(&mut self) {
+        let mut in_use: HashSet<(StoragePartition, bool)> = self
+            .pipelines
+            .values()
+            .filter_map(|pipeline| {
+                let private = self.service_worker_pipeline_privacy(pipeline)?;
+                let origin = pipeline
+                    .service_worker_client
+                    .as_ref()
+                    .map_or_else(|| pipeline.url.origin(), |client| client.origin.clone());
+                let partition = StoragePartition {
+                    origin,
+                    top_level_partition: Self::service_worker_pipeline_partition(pipeline),
+                };
+                Some((partition, private))
+            })
+            .collect();
+        in_use.extend(
+            self.service_worker_clients
+                .values()
+                .map(|(controller, private)| (controller.partition(), *private)),
+        );
+        in_use.extend(
+            self.reserved_service_worker_clients
+                .values()
+                .map(|pending| (pending.controller.partition(), pending.private)),
+        );
+        let private_session_open = in_use.iter().any(|(_, private)| *private);
+        self.sw_managers.retain(|key, manager| {
+            let keep = in_use.contains(key) || (key.1 && private_session_open);
+            if !keep && let Err(error) = manager.send(ServiceWorkerMsg::Exit) {
+                warn!("Exit service worker manager failed ({error})");
+            }
+            keep
+        });
+    }
+
     fn release_service_worker_navigation(&self, pending: ReservedNavigationController) {
         if let Some(manager) = self
             .sw_managers
@@ -3643,6 +3683,7 @@ where
         let Some(pipeline) = self.pipelines.remove(&pipeline_id) else {
             return;
         };
+        self.stop_unused_service_worker_managers();
 
         // Let the embedding layer release resources it is holding on this pipeline's behalf.
         self.constellation_to_embedder_proxy
