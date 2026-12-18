@@ -1205,8 +1205,16 @@ fn is_supported_mime_type(type_: &str, subtype: &str) -> bool {
         // svg component.
         "image" => matches!(
             subtype,
-            "png" | "jpeg" | "jpg" | "gif" | "webp" | "bmp" | "x-icon" |
-                "vnd.microsoft.icon" | "svg+xml" | "apng"
+            "png" |
+                "jpeg" |
+                "jpg" |
+                "gif" |
+                "webp" |
+                "bmp" |
+                "x-icon" |
+                "vnd.microsoft.icon" |
+                "svg+xml" |
+                "apng"
         ),
         "text" => matches!(subtype, "html" | "css" | "plain" | "vtt"),
         // The remaining structured types are covered by the JavaScript,
@@ -1232,7 +1240,10 @@ pub fn minimize_mime_type(header_value: &str) -> String {
 
     // <https://mimesniff.spec.whatwg.org/#javascript-mime-type>
     let is_javascript = (type_ == "application" &&
-        matches!(subtype.as_str(), "ecmascript" | "javascript" | "x-ecmascript" | "x-javascript")) ||
+        matches!(
+            subtype.as_str(),
+            "ecmascript" | "javascript" | "x-ecmascript" | "x-javascript"
+        )) ||
         (type_ == "text" &&
             matches!(
                 subtype.as_str(),

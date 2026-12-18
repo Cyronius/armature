@@ -8,15 +8,14 @@
 //! embedding/rendering layer all the way to script, thus it should have very minimal dependencies
 //! on other parts of Servo.
 
-mod permissions_policy;
 mod from_script_message;
+mod permissions_policy;
 mod structured_data;
 
 use std::collections::VecDeque;
 use std::fmt;
 
 use accesskit::ActionRequest;
-pub use permissions_policy::{ContainerPermissionsPolicy, PolicyFeature, PermissionsPolicy};
 use embedder_traits::user_contents::{
     UserContentManagerId, UserScript, UserScriptId, UserStyleSheet, UserStyleSheetId,
 };
@@ -29,6 +28,7 @@ pub use from_script_message::*;
 use malloc_size_of_derive::MallocSizeOf;
 use paint_api::PinchZoomInfos;
 use paint_api::display_list::PaintTimingInfo;
+pub use permissions_policy::{ContainerPermissionsPolicy, PermissionsPolicy, PolicyFeature};
 use profile_traits::mem::MemoryReportResult;
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};

@@ -217,8 +217,8 @@ impl SpeechSynthesis {
             playback.control.paused.store(paused, Ordering::Relaxed);
             playback.started
         });
-        if let Some(started) = started
-            && let Some(utterance) = self.head()
+        if let Some(started) = started &&
+            let Some(utterance) = self.head()
         {
             let event = if paused { "pause" } else { "resume" };
             self.dispatch(cx, &utterance, event, started.elapsed().as_secs_f32(), None);

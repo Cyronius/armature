@@ -86,12 +86,22 @@ async fn test_failed_response_body_is_not_reused() {
     let cache = HttpCache::new(HttpCacheAssignment::Public);
     cache.store(&request, &response).await;
     let mut done_chan = None;
-    assert!(cache.construct_response(&request, &mut done_chan).await.is_some());
+    assert!(
+        cache
+            .construct_response(&request, &mut done_chan)
+            .await
+            .is_some()
+    );
     assert!(done_chan.is_some());
 
     *response.body.lock() = ResponseBody::Failed(NetworkError::ConnectionFailure);
     let mut next_done_chan = None;
-    assert!(cache.construct_response(&request, &mut next_done_chan).await.is_none());
+    assert!(
+        cache
+            .construct_response(&request, &mut next_done_chan)
+            .await
+            .is_none()
+    );
     assert!(next_done_chan.is_none());
 }
 

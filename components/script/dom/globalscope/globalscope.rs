@@ -81,13 +81,13 @@ use crate::dom::bindings::codegen::Bindings::BroadcastChannelBinding::BroadcastC
 use crate::dom::bindings::codegen::Bindings::EventSourceBinding::EventSource_Binding::EventSourceMethods;
 use crate::dom::bindings::codegen::Bindings::FunctionBinding::Function;
 use crate::dom::bindings::codegen::Bindings::MessagePortBinding::StructuredSerializeOptions;
+use crate::dom::bindings::codegen::Bindings::NavigatorBinding::NavigatorMethods;
 use crate::dom::bindings::codegen::Bindings::NotificationBinding::NotificationPermissionCallback;
 use crate::dom::bindings::codegen::Bindings::PermissionStatusBinding::{
     PermissionName, PermissionState,
 };
 #[cfg(feature = "webgpu")]
 use crate::dom::bindings::codegen::Bindings::WebGPUBinding::GPUDeviceLostReason;
-use crate::dom::bindings::codegen::Bindings::NavigatorBinding::NavigatorMethods;
 use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
 use crate::dom::bindings::codegen::Bindings::WorkerGlobalScopeBinding::WorkerGlobalScopeMethods;
 use crate::dom::bindings::conversions::{root_from_object, root_from_object_static};
@@ -100,7 +100,6 @@ use crate::dom::bindings::frozenarray::CachedFrozenArray;
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
 use crate::dom::bindings::root::{Dom, DomRoot, MutNullableDom};
-use crate::dom::media::mediasource::MediaSource;
 use crate::dom::bindings::settings_stack::{entry_global, incumbent_global};
 use crate::dom::bindings::str::DOMString;
 use crate::dom::bindings::structuredclone;
@@ -124,6 +123,7 @@ use crate::dom::globalscope::listeners::{
     MessageListener, MessagePortState,
 };
 use crate::dom::idbfactory::IDBFactory;
+use crate::dom::media::mediasource::MediaSource;
 use crate::dom::messageport::MessagePort;
 use crate::dom::paintworkletglobalscope::PaintWorkletGlobalScope;
 use crate::dom::performance::performance::Performance;
@@ -553,15 +553,21 @@ impl GlobalScope {
         state: ServiceWorkerState,
     ) {
         let worker = self.get_serviceworker(
-            cx, &controller.script_url, &controller.scope_url, controller.worker_id,
+            cx,
+            &controller.script_url,
+            &controller.scope_url,
+            controller.worker_id,
         );
         if self.service_worker_controller.get().as_deref() == Some(&*worker) {
             return;
         }
         worker.set_state(state);
         self.service_worker_controller.set(Some(&worker));
-        self.as_window().Navigator(cx).ServiceWorker(cx)
-            .upcast::<EventTarget>().fire_event(cx, atom!("controllerchange"));
+        self.as_window()
+            .Navigator(cx)
+            .ServiceWorker(cx)
+            .upcast::<EventTarget>()
+            .fire_event(cx, atom!("controllerchange"));
     }
 
     /// <https://w3c.github.io/ServiceWorker/#service-worker-container-ready-attribute>
@@ -694,21 +700,16 @@ impl GlobalScope {
         registration.set_update_via_cache(info.update_via_cache);
         let mut get_worker = |descriptor: &servo_constellation_traits::ServiceWorkerDescriptor| {
             let existing = self.worker_map.borrow().contains_key(&descriptor.id);
-            let worker = self.get_serviceworker(cx, &descriptor.script_url, &info.scope_url, descriptor.id);
+            let worker =
+                self.get_serviceworker(cx, &descriptor.script_url, &info.scope_url, descriptor.id);
             if !existing {
                 worker.set_state(descriptor.state);
             }
             worker
         };
-        let installing = info
-            .installing_worker
-            .as_ref().map(&mut get_worker);
-        let waiting = info
-            .waiting_worker
-            .as_ref().map(&mut get_worker);
-        let active = info
-            .active_worker
-            .as_ref().map(get_worker);
+        let installing = info.installing_worker.as_ref().map(&mut get_worker);
+        let waiting = info.waiting_worker.as_ref().map(&mut get_worker);
+        let active = info.active_worker.as_ref().map(get_worker);
         registration.set_workers(installing.as_deref(), waiting.as_deref(), active.as_deref());
     }
 
@@ -1656,7 +1657,9 @@ impl GlobalScope {
     }
 
     pub(crate) fn register_media_source_url(&self, url: String, source: &MediaSource) {
-        self.media_source_urls.borrow_mut().insert(url, Dom::from_ref(source));
+        self.media_source_urls
+            .borrow_mut()
+            .insert(url, Dom::from_ref(source));
     }
 
     pub(crate) fn media_source_for_url(&self, url: &ServoUrl) -> Option<DomRoot<MediaSource>> {
@@ -1665,11 +1668,17 @@ impl GlobalScope {
         }
         let mut url = url.clone();
         url.as_mut_url().set_fragment(None);
-        self.media_source_urls.borrow().get(url.as_str()).map(|source| DomRoot::from_ref(&**source))
+        self.media_source_urls
+            .borrow()
+            .get(url.as_str())
+            .map(|source| DomRoot::from_ref(&**source))
     }
 
     pub(crate) fn revoke_media_source_url(&self, url: &ServoUrl) -> bool {
-        self.media_source_urls.borrow_mut().remove(url.as_str()).is_some()
+        self.media_source_urls
+            .borrow_mut()
+            .remove(url.as_str())
+            .is_some()
     }
 
     fn track_blob_info(&self, blob_info: BlobInfo, blob_id: BlobId) {

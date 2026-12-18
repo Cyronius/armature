@@ -461,17 +461,17 @@ fn matches(entry: &CacheEntry, request: Option<&Request>, options: CacheQuery) -
         };
         &url[..end]
     }
-    if url_key(&entry.request.url(), options.ignore_search)
-        != url_key(&request.url(), options.ignore_search)
+    if url_key(&entry.request.url(), options.ignore_search) !=
+        url_key(&request.url(), options.ignore_search)
     {
         return false;
     }
-    options.ignore_vary
-        || matches!(
+    options.ignore_vary ||
+        matches!(
             entry.response.response_type,
             ResponseType::Opaque | ResponseType::OpaqueRedirect
-        )
-        || entry
+        ) ||
+        entry
             .response
             .headers
             .get_all(header::VARY)
@@ -487,8 +487,8 @@ fn matches(entry: &CacheEntry, request: Option<&Request>, options: CacheQuery) -
                             return false;
                         }
                         header::HeaderName::from_bytes(name).map_or(true, |name| {
-                            get_value_from_header_list(name.as_str(), &entry.request.headers)
-                                == get_value_from_header_list(name.as_str(), &request.headers)
+                            get_value_from_header_list(name.as_str(), &entry.request.headers) ==
+                                get_value_from_header_list(name.as_str(), &request.headers)
                         })
                     })
             })
@@ -520,8 +520,8 @@ impl CacheStorageThreadFactory for CacheStorageThreadHandle {
                                     },
                                     Ok(None) => {
                                         let result = match *operation {
-                                            CacheOperation::Has(_)
-                                            | CacheOperation::DeleteCache(_) => {
+                                            CacheOperation::Has(_) |
+                                            CacheOperation::DeleteCache(_) => {
                                                 Ok(CacheResult::Bool(false))
                                             },
                                             CacheOperation::Names => {
@@ -547,8 +547,8 @@ impl CacheStorageThreadFactory for CacheStorageThreadHandle {
                                 Ok(CacheResult::Open(id)) => Some(*id),
                                 _ => None,
                             };
-                            if callback.send(response).is_err()
-                                && let Some(id) = opened
+                            if callback.send(response).is_err() &&
+                                let Some(id) = opened
                             {
                                 db.release(id);
                             }

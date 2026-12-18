@@ -315,7 +315,11 @@ impl<E: KvsEngine> IndexedDBEnvironment<E> {
 
             // A SQLite database has a single writer. Keep this transaction's
             // connection until commit or abort, even between request batches.
-            if let Some(error) = self.txn_info.get(&txn).and_then(|info| info.write_error.clone()) {
+            if let Some(error) = self
+                .txn_info
+                .get(&txn)
+                .and_then(|info| info.write_error.clone())
+            {
                 for request in self.transactions.get_mut(&txn).unwrap().requests.drain(..) {
                     request.operation.notify_error(error.clone());
                 }
@@ -487,12 +491,18 @@ impl<E: KvsEngine> IndexedDBEnvironment<E> {
     }
 
     fn commit_transaction(&mut self, txn: u64) -> BackendResult<()> {
-        if let Some(error) = self.txn_info.get(&txn).and_then(|info| info.write_error.clone()) {
+        if let Some(error) = self
+            .txn_info
+            .get(&txn)
+            .and_then(|info| info.write_error.clone())
+        {
             return Err(error);
         }
         if self.active_writer == Some(txn) {
             self.active_writer = None;
-            self.engine.commit_write(txn).map_err(|error| BackendError::DbErr(error.to_string()))?;
+            self.engine
+                .commit_write(txn)
+                .map_err(|error| BackendError::DbErr(error.to_string()))?;
         }
         Ok(())
     }
@@ -692,13 +702,16 @@ impl ConnectionWait {
             }
             wait.pending_close.insert(id);
             if !connection.close_pending &&
-                connection.sender.send(ConnectionMsg::VersionChange {
-                    id,
-                    request_id,
-                    name: name.into(),
-                    version: new_version,
-                    old_version,
-                }).is_ok()
+                connection
+                    .sender
+                    .send(ConnectionMsg::VersionChange {
+                        id,
+                        request_id,
+                        name: name.into(),
+                        version: new_version,
+                        old_version,
+                    })
+                    .is_ok()
             {
                 wait.pending_versionchange.insert(id);
             }
@@ -720,7 +733,11 @@ impl OpenRequest {
 
     fn is_pending(&self) -> bool {
         match self {
-            Self::Open { processed, pending_upgrade, .. } => !processed || pending_upgrade.is_some(),
+            Self::Open {
+                processed,
+                pending_upgrade,
+                ..
+            } => !processed || pending_upgrade.is_some(),
             Self::Delete { processed, .. } => !processed,
         }
     }
@@ -735,8 +752,20 @@ impl OpenRequest {
     /// allow it to proceed if no connections remain.
     fn ready_after_notifications(&mut self) -> bool {
         let (Some(wait), sender, name, id) = (match self {
-            Self::Open { waiting, sender, db_name, id, .. } |
-            Self::Delete { waiting, sender, db_name, id, .. } => (waiting, sender, db_name, id),
+            Self::Open {
+                waiting,
+                sender,
+                db_name,
+                id,
+                ..
+            } |
+            Self::Delete {
+                waiting,
+                sender,
+                db_name,
+                id,
+                ..
+            } => (waiting, sender, db_name, id),
         }) else {
             return false;
         };
@@ -761,11 +790,25 @@ impl OpenRequest {
     /// Abort the open or delete request, returning any upgrade to roll back.
     fn abort(&self) -> Option<VersionUpgrade> {
         match self {
-            Self::Open { sender, db_name, pending_upgrade, id, .. } => {
-                let _ = sender.send(ConnectionMsg::AbortError { name: db_name.clone(), id: *id });
+            Self::Open {
+                sender,
+                db_name,
+                pending_upgrade,
+                id,
+                ..
+            } => {
+                let _ = sender.send(ConnectionMsg::AbortError {
+                    name: db_name.clone(),
+                    id: *id,
+                });
                 pending_upgrade.clone()
             },
-            Self::Delete { sender, db_name, id, .. } => {
+            Self::Delete {
+                sender,
+                db_name,
+                id,
+                ..
+            } => {
                 let _ = sender.send(ConnectionMsg::DeleteResult {
                     name: db_name.clone(),
                     id: *id,
@@ -927,11 +970,21 @@ impl IndexedDBManager {
             origin,
             name: db_name.clone(),
         };
-        let Some(info) = self.databases.get(&key).and_then(|db| db.txn_info.get(&txn)) else {
+        let Some(info) = self
+            .databases
+            .get(&key)
+            .and_then(|db| db.txn_info.get(&txn))
+        else {
             return;
         };
-        if let Some(connection) = self.connections.get(&key).and_then(|connections| connections.get(&info.connection)) {
-            let _ = connection.sender.send(ConnectionMsg::TxnMaybeCommit { db_name, txn });
+        if let Some(connection) = self
+            .connections
+            .get(&key)
+            .and_then(|connections| connections.get(&info.connection))
+        {
+            let _ = connection
+                .sender
+                .send(ConnectionMsg::TxnMaybeCommit { db_name, txn });
         }
     }
 
@@ -1237,7 +1290,9 @@ impl IndexedDBManager {
             };
             let mut removed_front = false;
             if let Some(queue) = self.connection_queues.get_mut(&key) {
-                removed_front = queue.front().is_some_and(|request| ids.contains(&request.get_id()));
+                removed_front = queue
+                    .front()
+                    .is_some_and(|request| ids.contains(&request.get_id()));
                 queue.retain(|request| {
                     if !ids.contains(&request.get_id()) {
                         return true;
@@ -1254,12 +1309,14 @@ impl IndexedDBManager {
             if let Some(upgrade) = upgrade_to_revert {
                 self.revert_aborted_upgrade(&key, &upgrade, &proxy_map);
             }
-            if let Some(wait) = self.connection_queues
+            if let Some(wait) = self
+                .connection_queues
                 .get_mut(&key)
                 .and_then(VecDeque::front_mut)
                 .and_then(|request| request.waiting_mut().as_mut())
             {
-                wait.pending_versionchange.retain(|connection| !ids.contains(connection));
+                wait.pending_versionchange
+                    .retain(|connection| !ids.contains(connection));
             }
             let mut finished = Vec::new();
             if let Some(db) = self.databases.get_mut(&key) {
@@ -1269,7 +1326,8 @@ impl IndexedDBManager {
                         if let Some(transaction) = db.transactions.get(txn) {
                             transaction.cancelled.store(true, Ordering::Release);
                         }
-                        if db.running_readwrite != Some(*txn) && !db.running_readonly.contains(txn) {
+                        if db.running_readwrite != Some(*txn) && !db.running_readonly.contains(txn)
+                        {
                             finished.push(*txn);
                         }
                     }
@@ -1409,7 +1467,12 @@ impl IndexedDBManager {
             return;
         }
         db.active_writer = Some(transaction);
-        db.register_transaction(transaction, *id, IndexedDBTxnMode::Versionchange, scope.clone());
+        db.register_transaction(
+            transaction,
+            *id,
+            IndexedDBTxnMode::Versionchange,
+            scope.clone(),
+        );
 
         // Step 9: Set request’s processed flag to true.
         *processed = true;
@@ -1439,8 +1502,17 @@ impl IndexedDBManager {
         // Queue progression remains blocked while `pending_upgrade` is set.
     }
 
-    fn handle_version_change_done(&mut self, key: IndexedDBDescription, connection: Uuid, request_id: Uuid) {
-        let Some(request) = self.connection_queues.get_mut(&key).and_then(VecDeque::front_mut) else {
+    fn handle_version_change_done(
+        &mut self,
+        key: IndexedDBDescription,
+        connection: Uuid,
+        request_id: Uuid,
+    ) {
+        let Some(request) = self
+            .connection_queues
+            .get_mut(&key)
+            .and_then(VecDeque::front_mut)
+        else {
             return;
         };
         if request.get_id() != request_id {
@@ -1453,14 +1525,21 @@ impl IndexedDBManager {
     }
 
     fn continue_connection_request(&mut self, key: IndexedDBDescription) {
-        let Some(request) = self.connection_queues.get_mut(&key).and_then(VecDeque::front_mut) else {
+        let Some(request) = self
+            .connection_queues
+            .get_mut(&key)
+            .and_then(VecDeque::front_mut)
+        else {
             return;
         };
         if !request.ready_after_notifications() {
             return;
         }
         match request {
-            OpenRequest::Open { version: Some(version), .. } => {
+            OpenRequest::Open {
+                version: Some(version),
+                ..
+            } => {
                 let version = *version;
                 self.upgrade_database(key.clone(), version);
             },
@@ -1692,31 +1771,51 @@ impl IndexedDBManager {
 
     /// <https://w3c.github.io/IndexedDB/#delete-a-database>
     fn delete_database(&mut self, key: IndexedDBDescription) {
-        let Some(request) = self.connection_queues.get_mut(&key).and_then(VecDeque::front_mut) else {
+        let Some(request) = self
+            .connection_queues
+            .get_mut(&key)
+            .and_then(VecDeque::front_mut)
+        else {
             return;
         };
-        let OpenRequest::Delete { waiting, proxy_map, sender, id, processed, .. } = request else {
+        let OpenRequest::Delete {
+            waiting,
+            proxy_map,
+            sender,
+            id,
+            processed,
+            ..
+        } = request
+        else {
             return;
         };
 
         // Look up persisted databases even if this browser session has never opened them.
         if waiting.is_none() {
             let version = if let Some(db) = self.databases.get(&key) {
-                db.version().map(Some).map_err(backend_error_from_sqlite_error)
+                db.version()
+                    .map(Some)
+                    .map_err(backend_error_from_sqlite_error)
             } else {
                 Self::persisted_version(proxy_map, &key.name)
             };
             match version {
                 Ok(Some(version)) => {
                     *waiting = Some(ConnectionWait::notify(
-                        self.connections.get(&key), *id, &key.name, version, None,
+                        self.connections.get(&key),
+                        *id,
+                        &key.name,
+                        version,
+                        None,
                     ));
                 },
                 Ok(None) | Err(_) => {
                     let result = version.map(|version| version.unwrap_or(0));
                     *processed = true;
                     let _ = sender.send(ConnectionMsg::DeleteResult {
-                        name: key.name, id: *id, result,
+                        name: key.name,
+                        id: *id,
+                        result,
                     });
                     return;
                 },
@@ -1724,12 +1823,22 @@ impl IndexedDBManager {
         }
 
         if !request.ready_after_notifications() ||
-            self.databases.get(&key).is_some_and(|db| !db.txn_info.is_empty())
+            self.databases
+                .get(&key)
+                .is_some_and(|db| !db.txn_info.is_empty())
         {
             return;
         }
 
-        let OpenRequest::Delete { waiting: Some(wait), proxy_map, sender, id, processed, .. } = request else {
+        let OpenRequest::Delete {
+            waiting: Some(wait),
+            proxy_map,
+            sender,
+            id,
+            processed,
+            ..
+        } = request
+        else {
             unreachable!("A ready delete request has an old version");
         };
         // Close SQLite before removing its files, including on Windows.
@@ -1738,11 +1847,17 @@ impl IndexedDBManager {
             .handle
             .delete_database(proxy_map.bottle_id, key.name.clone())
             .recv()
-            .map_err(|error| BackendError::DbErr(format!("Database delete reply failed: {error:?}")))
+            .map_err(|error| {
+                BackendError::DbErr(format!("Database delete reply failed: {error:?}"))
+            })
             .and_then(|result| result.map_err(BackendError::DbErr))
             .map(|()| wait.old_version);
         *processed = true;
-        let _ = sender.send(ConnectionMsg::DeleteResult { name: key.name, id: *id, result });
+        let _ = sender.send(ConnectionMsg::DeleteResult {
+            name: key.name,
+            id: *id,
+            result,
+        });
     }
 
     fn persisted_version(proxy_map: &StorageProxyMap, name: &str) -> BackendResult<Option<u64>> {
@@ -1750,24 +1865,37 @@ impl IndexedDBManager {
             .handle
             .find_database(proxy_map.bottle_id, name.into())
             .recv()
-            .map_err(|error| BackendError::DbErr(format!("Database lookup reply failed: {error:?}")))?
+            .map_err(|error| {
+                BackendError::DbErr(format!("Database lookup reply failed: {error:?}"))
+            })?
             .map_err(BackendError::DbErr)?;
-        path.map(|path| SqliteEngine::version_at_path(&path).map_err(backend_error_from_sqlite_error))
-            .transpose()
+        path.map(|path| {
+            SqliteEngine::version_at_path(&path).map_err(backend_error_from_sqlite_error)
+        })
+        .transpose()
     }
 
     /// <https://w3c.github.io/IndexedDB/#closing-connection>
     fn close_database(&mut self, origin: ImmutableOrigin, id: Uuid, name: String) {
         let key = IndexedDBDescription { origin, name };
-        if let Some(connection) = self.connections.get_mut(&key).and_then(|connections| connections.get_mut(&id)) {
+        if let Some(connection) = self
+            .connections
+            .get_mut(&key)
+            .and_then(|connections| connections.get_mut(&id))
+        {
             connection.close_pending = true;
         }
-        if self.databases.get(&key).is_some_and(|db| db.txn_info.values().any(|info| info.connection == id)) {
+        if self
+            .databases
+            .get(&key)
+            .is_some_and(|db| db.txn_info.values().any(|info| info.connection == id))
+        {
             return;
         }
 
         self.remove_connection(&key, &id);
-        if let Some(wait) = self.connection_queues
+        if let Some(wait) = self
+            .connection_queues
             .get_mut(&key)
             .and_then(VecDeque::front_mut)
             .and_then(|request| request.waiting_mut().as_mut())
@@ -1777,8 +1905,16 @@ impl IndexedDBManager {
         self.continue_connection_request(key);
     }
 
-    fn finish_transaction_and_resume(&mut self, origin: ImmutableOrigin, db_name: String, txn: u64) {
-        let key = IndexedDBDescription { origin: origin.clone(), name: db_name.clone() };
+    fn finish_transaction_and_resume(
+        &mut self,
+        origin: ImmutableOrigin,
+        db_name: String,
+        txn: u64,
+    ) {
+        let key = IndexedDBDescription {
+            origin: origin.clone(),
+            name: db_name.clone(),
+        };
         let Some(db) = self.databases.get_mut(&key) else {
             return;
         };
@@ -1787,11 +1923,19 @@ impl IndexedDBManager {
         db.schedule_transactions(origin.clone(), &db_name);
         let candidates = db.maybe_commit_candidates();
         if let Some(id) = connection &&
-            self.connections.get(&key).and_then(|connections| connections.get(&id)).is_some_and(|connection| connection.close_pending)
+            self.connections
+                .get(&key)
+                .and_then(|connections| connections.get(&id))
+                .is_some_and(|connection| connection.close_pending)
         {
             self.close_database(origin.clone(), id, db_name.clone());
         }
-        if self.connection_queues.get(&key).and_then(|queue| queue.front()).is_some_and(|request| !request.is_open()) {
+        if self
+            .connection_queues
+            .get(&key)
+            .and_then(|queue| queue.front())
+            .is_some_and(|request| !request.is_open())
+        {
             self.advance_connection_queue(key);
         }
         for candidate in candidates {
@@ -2010,8 +2154,17 @@ impl IndexedDBManager {
                     let _ = sender.send(Err(BackendError::DbNotFound));
                 }
             },
-            SyncOperation::NotifyEndOfVersionChange { id, request_id, name, origin } => {
-                self.handle_version_change_done(IndexedDBDescription { name, origin }, id, request_id);
+            SyncOperation::NotifyEndOfVersionChange {
+                id,
+                request_id,
+                name,
+                origin,
+            } => {
+                self.handle_version_change_done(
+                    IndexedDBDescription { name, origin },
+                    id,
+                    request_id,
+                );
             },
             SyncOperation::Exit(_) => {
                 unreachable!("We must've already broken out of event loop.");
@@ -2148,11 +2301,20 @@ mod tests {
                 if name == key.name && completed == id
         ));
         assert!(!path.exists());
-        assert!(storage.find_database(proxy.bottle_id, key.name).recv().unwrap().unwrap().is_none());
+        assert!(
+            storage
+                .find_database(proxy.bottle_id, key.name)
+                .recv()
+                .unwrap()
+                .unwrap()
+                .is_none()
+        );
         assert!(manager.connection_queues.is_empty());
 
         let (sender, receiver) = generic_channel::channel().unwrap();
-        storage.send(ClientStorageThreadMessage::Exit(sender)).unwrap();
+        storage
+            .send(ClientStorageThreadMessage::Exit(sender))
+            .unwrap();
         receiver.recv().unwrap();
     }
 }

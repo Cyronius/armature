@@ -95,10 +95,9 @@ impl ClientStorageThreadHandle {
         partition: StoragePartition,
     ) -> GenericReceiver<Result<Vec<StoredServiceWorkerRegistration>, String>> {
         let (sender, receiver) = generic_channel::channel().unwrap();
-        let _ = self.sender.send(ClientStorageThreadMessage::ListServiceWorkers {
-            partition,
-            sender,
-        });
+        let _ = self
+            .sender
+            .send(ClientStorageThreadMessage::ListServiceWorkers { partition, sender });
         receiver
     }
 
@@ -107,7 +106,8 @@ impl ClientStorageThreadHandle {
         partition: StoragePartition,
         reply: GenericCallback<bool>,
     ) -> SendResult {
-        self.sender.send(ClientStorageThreadMessage::HasServiceWorkers { partition, reply })
+        self.sender
+            .send(ClientStorageThreadMessage::HasServiceWorkers { partition, reply })
     }
 
     pub fn store_service_worker_registration(
@@ -116,11 +116,13 @@ impl ClientStorageThreadHandle {
         registration: StoredServiceWorkerRegistration,
     ) -> GenericReceiver<Result<(), String>> {
         let (sender, receiver) = generic_channel::channel().unwrap();
-        let _ = self.sender.send(ClientStorageThreadMessage::StoreServiceWorker {
-            partition,
-            registration: Box::new(registration),
-            sender,
-        });
+        let _ = self
+            .sender
+            .send(ClientStorageThreadMessage::StoreServiceWorker {
+                partition,
+                registration: Box::new(registration),
+                sender,
+            });
         receiver
     }
 
@@ -130,11 +132,13 @@ impl ClientStorageThreadHandle {
         scope_url: ServoUrl,
     ) -> GenericReceiver<Result<(), String>> {
         let (sender, receiver) = generic_channel::channel().unwrap();
-        let _ = self.sender.send(ClientStorageThreadMessage::DeleteServiceWorker {
-            partition,
-            scope_url,
-            sender,
-        });
+        let _ = self
+            .sender
+            .send(ClientStorageThreadMessage::DeleteServiceWorker {
+                partition,
+                scope_url,
+                sender,
+            });
         receiver
     }
 

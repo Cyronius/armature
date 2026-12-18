@@ -969,7 +969,9 @@ impl ReadableByteStreamController {
     }
 
     pub(crate) fn controlled_stream(&self) -> DomRoot<ReadableStream> {
-        self.stream.get().expect("Byte controller must have a stream")
+        self.stream
+            .get()
+            .expect("Byte controller must have a stream")
     }
 
     pub(crate) fn close_native_source(&self, cx: &mut JSContext) -> Fallible<()> {

@@ -19,8 +19,8 @@ use script_bindings::reflector::reflect_dom_object;
 use servo_base::generic_channel::{GenericCallback, GenericSend, GenericSender};
 use servo_base::id::CookieStoreId;
 use servo_url::ServoUrl;
-use stylo_atoms::Atom;
 use style::str::starts_with_ignore_ascii_case;
+use stylo_atoms::Atom;
 use time::{Duration, OffsetDateTime};
 
 use crate::dom::bindings::codegen::Bindings::CookieStoreBinding::{
@@ -36,8 +36,8 @@ use crate::dom::cookiechangeevent::CookieChangeEvent;
 use crate::dom::document::get_registrable_domain_suffix_of_or_is_equal_to;
 use crate::dom::event::Event;
 use crate::dom::eventtarget::EventTarget;
-use crate::dom::extendableevent::ExtendableEvent;
 use crate::dom::extendablecookiechangeevent::ExtendableCookieChangeEvent;
+use crate::dom::extendableevent::ExtendableEvent;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::promise::Promise;
 use crate::dom::serviceworkerglobalscope::ServiceWorkerGlobalScope;
@@ -226,10 +226,14 @@ impl CookieStore {
                         .is_none_or(|name| item.name.as_ref().is_none_or(|n| &n.0 == name))
                 })
             };
-            let matched_changed: Vec<CookieListItem> =
-                changed.into_iter().filter(|item| matches_subscription(item)).collect();
-            let matched_deleted: Vec<CookieListItem> =
-                deleted.into_iter().filter(|item| matches_subscription(item)).collect();
+            let matched_changed: Vec<CookieListItem> = changed
+                .into_iter()
+                .filter(|item| matches_subscription(item))
+                .collect();
+            let matched_deleted: Vec<CookieListItem> = deleted
+                .into_iter()
+                .filter(|item| matches_subscription(item))
+                .collect();
             if matched_changed.is_empty() && matched_deleted.is_empty() {
                 return;
             }
@@ -245,9 +249,11 @@ impl CookieStore {
                 matched_changed,
                 matched_deleted,
             );
-            event
-                .upcast::<ExtendableEvent>()
-                .fire_with_lifetime(cx, worker.upcast::<EventTarget>(), worker.event_completion());
+            event.upcast::<ExtendableEvent>().fire_with_lifetime(
+                cx,
+                worker.upcast::<EventTarget>(),
+                worker.event_completion(),
+            );
         } else if let Some(window) = global.downcast::<Window>() {
             let mut realm = enter_auto_realm(cx, window);
             let cx = &mut realm.current_realm();

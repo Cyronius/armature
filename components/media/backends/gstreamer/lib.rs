@@ -317,8 +317,8 @@ impl Backend for GStreamerBackend {
 
     #[cfg(target_os = "linux")]
     fn supports_media_source_type(&self, media_type: &str) -> bool {
-        self.can_play_type(media_type) != SupportsMediaType::No
-            && mse::GstMediaSource::is_type_supported(media_type)
+        self.can_play_type(media_type) != SupportsMediaType::No &&
+            mse::GstMediaSource::is_type_supported(media_type)
     }
 
     #[cfg(target_os = "linux")]

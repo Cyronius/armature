@@ -35,9 +35,9 @@ use crate::dom::html::links::htmlhyperlinkelementutils::{
 };
 use crate::dom::html::links::relations::{LinkRelations, follow_hyperlink};
 use crate::dom::mouseevent::MouseEvent;
-use crate::dom::performanceresourcetiming::InitiatorType;
 use crate::dom::node::virtualmethods::VirtualMethods;
 use crate::dom::node::{Node, NodeTraits};
+use crate::dom::performanceresourcetiming::InitiatorType;
 use crate::fetch::fetch::RequestWithGlobalScope;
 
 #[dom_struct]

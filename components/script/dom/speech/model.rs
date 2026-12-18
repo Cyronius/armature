@@ -170,8 +170,8 @@ impl Recognizer {
         let variance = audio
             .iter()
             .map(|sample| (sample - mean).powi(2))
-            .sum::<f32>()
-            / count as f32;
+            .sum::<f32>() /
+            count as f32;
         if variance < 1e-8 {
             return Ok(String::new());
         }
@@ -188,10 +188,10 @@ impl Recognizer {
             .ok_or("Wav2Vec2 graph has no logits tensor")?;
         let (shape, logits) = output.try_extract_tensor::<f32>()?;
         let vocabulary_size = self.tokens.len();
-        if vocabulary_size == 0
-            || shape.len() != 3
-            || shape[0] != 1
-            || shape[2] != vocabulary_size as i64
+        if vocabulary_size == 0 ||
+            shape.len() != 3 ||
+            shape[0] != 1 ||
+            shape[2] != vocabulary_size as i64
         {
             return Err("Wav2Vec2 logits do not match the vocabulary".into());
         }

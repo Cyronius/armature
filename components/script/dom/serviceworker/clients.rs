@@ -82,8 +82,8 @@ impl Clients {
                 }
             }));
         });
-        if callback.is_err()
-            || !worker.query_window_clients(include_uncontrolled, callback.unwrap())
+        if callback.is_err() ||
+            !worker.query_window_clients(include_uncontrolled, callback.unwrap())
         {
             promise.reject_error(cx, Error::Operation(None));
         }

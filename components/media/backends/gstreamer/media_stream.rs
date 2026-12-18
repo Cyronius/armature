@@ -280,12 +280,12 @@ impl VideoFrameSource for GStreamerVideoFrameSource {
         let (Ok(width), Ok(height)) = (i32::try_from(width), i32::try_from(height)) else {
             return false;
         };
-        if width == 0
-            || height == 0
-            || (width as usize)
+        if width == 0 ||
+            height == 0 ||
+            (width as usize)
                 .checked_mul(height as usize)
-                .and_then(|pixels| pixels.checked_mul(4))
-                != Some(rgba.len())
+                .and_then(|pixels| pixels.checked_mul(4)) !=
+                Some(rgba.len())
         {
             return false;
         }
@@ -437,8 +437,8 @@ fn remove_element(pipeline: &gstreamer::Pipeline, element: &gstreamer::Element) 
 
 impl Drop for GStreamerMediaStream {
     fn drop(&mut self) {
-        if self.owns_pipeline
-            && let Some(pipeline) = &self.pipeline
+        if self.owns_pipeline &&
+            let Some(pipeline) = &self.pipeline
         {
             let _ = pipeline.set_state(gstreamer::State::Null);
         }

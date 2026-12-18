@@ -82,9 +82,9 @@ pub(super) fn capture(
             break;
         }
         let Some(sample) = sink.try_pull_sample(POLL) else {
-            if audio.is_empty()
-                && deadline.saturating_duration_since(Instant::now())
-                    < Duration::from_secs(MAX_RECORDING_SECONDS as u64 - 3)
+            if audio.is_empty() &&
+                deadline.saturating_duration_since(Instant::now()) <
+                    Duration::from_secs(MAX_RECORDING_SECONDS as u64 - 3)
             {
                 return Err("Microphone is not delivering audio".into());
             }

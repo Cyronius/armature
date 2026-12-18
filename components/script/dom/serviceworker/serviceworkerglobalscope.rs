@@ -25,8 +25,8 @@ use js::jsval::UndefinedValue;
 use js::realm::CurrentRealm;
 use net_traits::blob_url_store::UrlWithBlobClaim;
 use net_traits::request::{
-    CacheMode, CredentialsMode, Destination, InsecureRequestsPolicy, ParserMetadata, RedirectMode, Referrer,
-    RequestBuilder, RequestMode, ServiceWorkersMode,
+    CacheMode, CredentialsMode, Destination, InsecureRequestsPolicy, ParserMetadata, RedirectMode,
+    Referrer, RequestBuilder, RequestMode, ServiceWorkersMode,
 };
 use net_traits::response::CacheState;
 use net_traits::{Metadata, ReferrerPolicy};
@@ -35,13 +35,15 @@ use rand::random;
 use rustc_hash::FxHashMap;
 use script_bindings::cell::DomRefCell;
 use script_bindings::interfaces::HasOrigin;
-use servo_base::generic_channel::{GenericCallback, GenericReceiver, GenericSend, GenericSender, RoutedReceiver};
+use servo_base::generic_channel::{
+    GenericCallback, GenericReceiver, GenericSend, GenericSender, RoutedReceiver,
+};
 use servo_base::id::{PipelineId, ScriptEventLoopId, ServiceWorkerId};
 use servo_config::pref;
 use servo_constellation_traits::{
-    DOMMessage, JobError, ScopeThings, ServiceWorkerAlgorithm, ServiceWorkerLifecycleUpdate,
-    ServiceWorkerClaimError, ServiceWorkerMsg, ServiceWorkerRegistrationInfo, ServiceWorkerScriptType,
-    ServiceWorkerUpdateCache, ServiceWorkerWindowClient,
+    DOMMessage, JobError, ScopeThings, ServiceWorkerAlgorithm, ServiceWorkerClaimError,
+    ServiceWorkerLifecycleUpdate, ServiceWorkerMsg, ServiceWorkerRegistrationInfo,
+    ServiceWorkerScriptType, ServiceWorkerUpdateCache, ServiceWorkerWindowClient,
     WorkerGlobalScopeInit, WorkerScriptEvaluation, WorkerScriptLoadOrigin,
 };
 use servo_url::{ImmutableOrigin, MutableOrigin, ServoUrl};
@@ -55,8 +57,8 @@ use crate::dom::bindings::codegen::Bindings::ServiceWorkerGlobalScopeBinding;
 use crate::dom::bindings::codegen::Bindings::ServiceWorkerGlobalScopeBinding::ServiceWorkerGlobalScopeMethods;
 use crate::dom::bindings::codegen::Bindings::WorkerBinding::WorkerType;
 use crate::dom::bindings::codegen::UnionTypes::ClientOrServiceWorkerOrMessagePort;
-use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::error::{Error, Fallible};
+use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::Trusted;
 use crate::dom::bindings::root::{Dom, DomRoot, MutNullableDom};
 use crate::dom::bindings::str::DOMString;
@@ -66,7 +68,6 @@ use crate::dom::bindings::utils::define_all_exposed_interfaces;
 use crate::dom::client::Client;
 use crate::dom::clients::Clients;
 use crate::dom::cookiestore::CookieStore;
-use crate::dom::promise::{Promise, RootedPromise, TracedPromise};
 use crate::dom::csp::Violation;
 #[cfg(feature = "devtools")]
 use crate::dom::debugger::debuggerglobalscope::DebuggerGlobalScope;
@@ -76,15 +77,16 @@ use crate::dom::extendablemessageevent::ExtendableMessageEvent;
 use crate::dom::fetchevent::FetchEvent;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::htmlscriptelement::SCRIPT_JS_MIMES;
+use crate::dom::promise::{Promise, RootedPromise, TracedPromise};
 use crate::dom::serviceworker::ServiceWorker;
 use crate::dom::serviceworkerregistration::ServiceWorkerRegistration;
 #[cfg(feature = "webgpu")]
 use crate::dom::webgpu::identityhub::IdentityHub;
+use crate::dom::windowclient::WindowClient;
 use crate::dom::worker::TrustedWorkerAddress;
 use crate::dom::workerglobalscope::{
     ImportedWorkerScript, WorkerDebuggerGlobalScope, WorkerDevtoolsControlMsg, WorkerGlobalScope,
 };
-use crate::dom::windowclient::WindowClient;
 use crate::fetch::fetch::{CspViolationsProcessor, load_whole_resource};
 use crate::messaging::{CommonScriptMsg, ScriptEventLoopSender};
 use crate::realms::enter_auto_realm;
@@ -101,7 +103,10 @@ pub(crate) enum ServiceWorkerScriptMsg {
     Activate(Option<u64>),
     UpdateRegistration(Box<ServiceWorkerLifecycleUpdate>),
     ResolveSkipWaiting(u64),
-    Fetch(Box<net_traits::ServiceWorkerFetchRequest>, Option<net_traits::ServiceWorkerController>),
+    Fetch(
+        Box<net_traits::ServiceWorkerFetchRequest>,
+        Option<net_traits::ServiceWorkerController>,
+    ),
     ClientMessage(Box<DOMMessage>, ServiceWorkerWindowClient),
     /// Message common to all workers
     CommonWorker(WorkerScriptMsg),
@@ -695,7 +700,10 @@ impl ServiceWorkerGlobalScope {
                     );
                 } else {
                     ExtendableMessageEvent::dispatch_error(
-                        cx, target, scope.upcast(), origin,
+                        cx,
+                        target,
+                        scope.upcast(),
+                        origin,
                         Some(&ClientOrServiceWorkerOrMessagePort::Client(client)),
                         self.event_completion(),
                     );
@@ -722,12 +730,14 @@ impl ServiceWorkerGlobalScope {
         include_uncontrolled: bool,
         reply: GenericCallback<Vec<ServiceWorkerWindowClient>>,
     ) -> bool {
-        self.swmanager_sender.send(ServiceWorkerMsg::QueryWindowClients {
-            scope: self.scope_url.clone(),
-            worker: self.worker_id,
-            include_uncontrolled,
-            reply,
-        }).is_ok()
+        self.swmanager_sender
+            .send(ServiceWorkerMsg::QueryWindowClients {
+                scope: self.scope_url.clone(),
+                worker: self.worker_id,
+                include_uncontrolled,
+                reply,
+            })
+            .is_ok()
     }
 
     pub(crate) fn claim_clients(
@@ -749,8 +759,12 @@ impl ServiceWorkerGlobalScope {
         info: ServiceWorkerWindowClient,
     ) -> DomRoot<WindowClient> {
         WindowClient::new(
-            cx, self.upcast(), self.swmanager_sender.clone(), self.scope_url.clone(),
-            self.worker_id, info,
+            cx,
+            self.upcast(),
+            self.swmanager_sender.clone(),
+            self.scope_url.clone(),
+            self.worker_id,
+            info,
         )
     }
 
@@ -806,11 +820,7 @@ impl ServiceWorkerGlobalScope {
             .is_ok()
     }
 
-    fn initialize_script_global(
-        &self,
-        cx: &mut JSContext,
-        info: &ServiceWorkerRegistrationInfo,
-    ) {
+    fn initialize_script_global(&self, cx: &mut JSContext, info: &ServiceWorkerRegistrationInfo) {
         let global = self.upcast::<GlobalScope>();
         let mut realm = enter_auto_realm(cx, self);
         let cx = &mut realm.current_realm();
@@ -863,7 +873,12 @@ impl ServiceWorkerGlobalScope {
         let global = self.upcast::<GlobalScope>();
         let requested_url = url.url();
         let (metadata, source) = if self.restored {
-            let script = self.scripts.lock().get(&requested_url).cloned().ok_or(JobError::TypeError)?;
+            let script = self
+                .scripts
+                .lock()
+                .get(&requested_url)
+                .cloned()
+                .ok_or(JobError::TypeError)?;
             (script.response_metadata(), script.bytes)
         } else {
             let mut headers = HeaderMap::new();
@@ -892,7 +907,8 @@ impl ServiceWorkerGlobalScope {
             .map_err(|_| JobError::TypeError)?;
             (metadata, Bytes::from(source))
         };
-        self.checked_network.set(!matches!(metadata.cache_state, CacheState::Local));
+        self.checked_network
+            .set(!matches!(metadata.cache_state, CacheState::Local));
         self.check_main_script_response(&metadata)?;
 
         let script_digest = Sha256::digest(&source).into();
@@ -905,13 +921,17 @@ impl ServiceWorkerGlobalScope {
             return Ok(WorkerScriptEvaluation::Unchanged);
         }
 
-        self.scripts.lock().insert(requested_url, StoredServiceWorkerScript {
-            final_url: metadata.final_url.clone(),
-            headers: metadata.headers.clone(),
-            bytes: source.clone(),
-            muted_errors: false,
-        });
-        self.workerglobalscope.process_response_for_workerscope(&metadata, &global.policy_container());
+        self.scripts.lock().insert(
+            requested_url,
+            StoredServiceWorkerScript {
+                final_url: metadata.final_url.clone(),
+                headers: metadata.headers.clone(),
+                bytes: source.clone(),
+                muted_errors: false,
+            },
+        );
+        self.workerglobalscope
+            .process_response_for_workerscope(&metadata, &global.policy_container());
         self.initialize_script_global(cx, info);
         let script = global.create_a_classic_script(
             cx,
@@ -922,7 +942,8 @@ impl ServiceWorkerGlobalScope {
             Some(IntroductionType::WORKER),
             1,
         );
-        global.run_a_classic_script(cx, script, RethrowErrors::No, None)
+        global
+            .run_a_classic_script(cx, script, RethrowErrors::No, None)
             .map_err(|_| JobError::TypeError)?;
         Ok(WorkerScriptEvaluation::Evaluated(script_digest))
     }
@@ -951,12 +972,15 @@ impl ServiceWorkerGlobalScope {
         if self.restored {
             return true;
         }
-        self.scripts.lock().insert(requested_url.clone(), StoredServiceWorkerScript {
-            final_url: metadata.final_url.clone(),
-            headers: metadata.headers.clone(),
-            bytes: Bytes::copy_from_slice(bytes),
-            muted_errors: false,
-        });
+        self.scripts.lock().insert(
+            requested_url.clone(),
+            StoredServiceWorkerScript {
+                final_url: metadata.final_url.clone(),
+                headers: metadata.headers.clone(),
+                bytes: Bytes::copy_from_slice(bytes),
+                muted_errors: false,
+            },
+        );
         true
     }
 
@@ -968,7 +992,10 @@ impl ServiceWorkerGlobalScope {
         info: &ServiceWorkerRegistrationInfo,
     ) {
         let Some(module) = module.filter(|module| !module.has_rethrow_error()) else {
-            self.notify_script_evaluated(Err(self.module_error.get().unwrap_or(JobError::TypeError)));
+            self.notify_script_evaluated(Err(self
+                .module_error
+                .get()
+                .unwrap_or(JobError::TypeError)));
             return;
         };
         let digest = {
@@ -989,7 +1016,8 @@ impl ServiceWorkerGlobalScope {
         }
 
         self.initialize_script_global(cx, info);
-        let result = self.upcast::<GlobalScope>()
+        let result = self
+            .upcast::<GlobalScope>()
             .run_a_service_worker_module_script(cx, module)
             .map(|_| WorkerScriptEvaluation::Evaluated(digest))
             .map_err(|_| JobError::TypeError);
@@ -997,7 +1025,8 @@ impl ServiceWorkerGlobalScope {
     }
 
     pub(crate) fn script_cache_mode(&self, is_root: bool) -> CacheMode {
-        if self.bypass_cache || self.update_via_cache == ServiceWorkerUpdateCache::None ||
+        if self.bypass_cache ||
+            self.update_via_cache == ServiceWorkerUpdateCache::None ||
             (is_root && self.update_via_cache == ServiceWorkerUpdateCache::Imports)
         {
             CacheMode::NoCache
@@ -1006,7 +1035,11 @@ impl ServiceWorkerGlobalScope {
         }
     }
 
-    fn prefetch_changed_imports(&self, cx: &mut JSContext, previous: &ServiceWorkerImports) -> bool {
+    fn prefetch_changed_imports(
+        &self,
+        cx: &mut JSContext,
+        previous: &ServiceWorkerImports,
+    ) -> bool {
         let previous = previous.lock().clone();
         let mut changed = false;
         let mut prefetched = FxHashMap::default();
@@ -1022,7 +1055,9 @@ impl ServiceWorkerGlobalScope {
                 self.checked_network.set(true);
             }
             // Failed responses do not indicate a byte change in an imported script.
-            changed |= script.as_ref().is_some_and(|new| new.bytes != original.bytes);
+            changed |= script
+                .as_ref()
+                .is_some_and(|new| new.bytes != original.bytes);
             prefetched.insert(url, script);
         }
         *self.prefetched_imports.borrow_mut() = prefetched;
@@ -1043,7 +1078,11 @@ impl ServiceWorkerGlobalScope {
         let prefetched = self.prefetched_imports.borrow().get(&url).cloned();
         let script = match prefetched {
             Some(script) => script.ok_or(Error::Network(None))?,
-            None => self.workerglobalscope.fetch_imported_script(cx, &url, self.script_cache_mode(false))?,
+            None => self.workerglobalscope.fetch_imported_script(
+                cx,
+                &url,
+                self.script_cache_mode(false),
+            )?,
         };
         self.imports.lock().insert(url, script.clone());
         Ok(script)

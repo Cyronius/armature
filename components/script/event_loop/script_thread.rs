@@ -1797,13 +1797,23 @@ impl ScriptThread {
                     );
                 }
             },
-            ScriptThreadMessage::ServiceWorkerClientMessage { pipeline_id, message } => {
+            ScriptThreadMessage::ServiceWorkerClientMessage {
+                pipeline_id,
+                message,
+            } => {
                 if let Some(global) = self.documents.borrow().find_global(pipeline_id) {
-                    global.as_window().Navigator(cx).ServiceWorker(cx)
+                    global
+                        .as_window()
+                        .Navigator(cx)
+                        .ServiceWorker(cx)
                         .receive_worker_message(*message);
                 }
             },
-            ScriptThreadMessage::ReplaceServiceWorkerController { pipeline_id, controller, state } => {
+            ScriptThreadMessage::ReplaceServiceWorkerController {
+                pipeline_id,
+                controller,
+                state,
+            } => {
                 if let Some(global) = self.documents.borrow().find_global(pipeline_id) {
                     let trusted_global = Trusted::new(&*global);
                     global.task_manager().dom_manipulation_task_source().queue(
@@ -3832,11 +3842,13 @@ impl ScriptThread {
             .and_then(|h| h.typed_get::<ReferrerPolicyHeader>())
             .into();
         document.set_referrer_policy(referrer_policy);
-        document.set_permissions_policy(servo_constellation_traits::PermissionsPolicy::from_response(
-            document.origin().immutable(),
-            incomplete.load_data.container_permissions_policy.as_ref(),
-            metadata.headers.as_ref().map(|headers| &**headers),
-        ));
+        document.set_permissions_policy(
+            servo_constellation_traits::PermissionsPolicy::from_response(
+                document.origin().immutable(),
+                incomplete.load_data.container_permissions_policy.as_ref(),
+                metadata.headers.as_ref().map(|headers| &**headers),
+            ),
+        );
 
         self.documents
             .borrow_mut()

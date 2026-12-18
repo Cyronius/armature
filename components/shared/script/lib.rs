@@ -51,8 +51,8 @@ use servo_config::prefs::PrefValue;
 use servo_constellation_traits::{
     KeyboardScroll, LoadData, NavigationHistoryBehavior, PaintMetricEvent, RemoteFocusOperation,
     ScriptToConstellationSender, ScrollStateUpdate, ServiceWorkerClientMessage,
-    ServiceWorkerLifecycleUpdate, ServiceWorkerState,
-    StructuredSerializedData, TargetSnapshotParams, WindowSizeType,
+    ServiceWorkerLifecycleUpdate, ServiceWorkerState, StructuredSerializedData,
+    TargetSnapshotParams, WindowSizeType,
 };
 use servo_url::{ImmutableOrigin, OriginSnapshot, ServoUrl};
 use storage_traits::StorageThreads;

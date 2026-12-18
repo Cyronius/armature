@@ -210,9 +210,9 @@ pub fn cross_origin_resource_policy_allows(
         });
 
     match policy {
-        Some("same-origin") => origin.zip(response_url).is_some_and(|(origin, url)| {
-            origin == &url.origin()
-        }),
+        Some("same-origin") => origin
+            .zip(response_url)
+            .is_some_and(|(origin, url)| origin == &url.origin()),
         Some("same-site") => origin.zip(response_url).is_some_and(|(origin, url)| {
             is_schemelessly_same_site(origin, &url.origin()) &&
                 (origin.scheme() == Some("https") || url.scheme() != "https")

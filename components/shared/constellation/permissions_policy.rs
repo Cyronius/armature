@@ -48,9 +48,9 @@ impl OriginMatch {
                 Self::Subdomain(ImmutableOrigin::Tuple(scheme, Host::Domain(host), port)),
                 ImmutableOrigin::Tuple(origin_scheme, Host::Domain(origin_host), origin_port),
             ) => {
-                scheme == origin_scheme
-                    && port == origin_port
-                    && origin_host
+                scheme == origin_scheme &&
+                    port == origin_port &&
+                    origin_host
                         .strip_suffix(host)
                         .is_some_and(|prefix| prefix.ends_with('.'))
             },
@@ -91,12 +91,12 @@ impl AllowList {
                         Some((scheme, host)) => (format!("{scheme}://{host}"), true),
                         None => (value.to_owned(), false),
                     };
-                    if let Ok(url) = ServoUrl::parse(&value)
-                        && url.username().is_empty()
-                        && url.password().is_none()
-                        && url.path() == "/"
-                        && url.query().is_none()
-                        && url.fragment().is_none()
+                    if let Ok(url) = ServoUrl::parse(&value) &&
+                        url.username().is_empty() &&
+                        url.password().is_none() &&
+                        url.path() == "/" &&
+                        url.query().is_none() &&
+                        url.fragment().is_none()
                     {
                         let origin = url.origin();
                         if !matches!(origin, ImmutableOrigin::Tuple(..)) {
@@ -163,8 +163,8 @@ impl PermissionsPolicy {
 
     pub fn allows(&self, feature: PolicyFeature, origin: &ImmutableOrigin) -> bool {
         let index = feature as usize;
-        self.inherited[index]
-            && self.declared[index]
+        self.inherited[index] &&
+            self.declared[index]
                 .as_ref()
                 .is_none_or(|declaration| declaration.matches(origin))
     }
@@ -211,8 +211,8 @@ impl ContainerPermissionsPolicy {
     }
 
     fn allows(&self, feature: PolicyFeature, origin: &ImmutableOrigin) -> bool {
-        if !self.parent_policy.allows(feature, &self.parent_origin)
-            || !self.parent_policy.allows(feature, origin)
+        if !self.parent_policy.allows(feature, &self.parent_origin) ||
+            !self.parent_policy.allows(feature, origin)
         {
             return false;
         }

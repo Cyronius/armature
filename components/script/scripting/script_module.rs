@@ -45,8 +45,9 @@ use net_traits::request::{
     CredentialsMode, Destination, ParserMetadata, RedirectMode, Referrer, RequestBuilder,
     RequestClient, RequestId, RequestMode, ServiceWorkersMode,
 };
-use net_traits::ResourceTimingType;
-use net_traits::{FetchMetadata, Metadata, NetworkError, ReferrerPolicy, ResourceFetchTiming};
+use net_traits::{
+    FetchMetadata, Metadata, NetworkError, ReferrerPolicy, ResourceFetchTiming, ResourceTimingType,
+};
 use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::DomObject;
 use servo_config::pref;
@@ -65,10 +66,10 @@ use crate::dom::bindings::trace::RootedTraceableBox;
 use crate::dom::csp::{GlobalCspReporting, Violation};
 use crate::dom::css::cssstylesheet::CSSStyleSheet;
 use crate::dom::globalscope::GlobalScope;
-use crate::dom::serviceworkerglobalscope::ServiceWorkerGlobalScope;
 use crate::dom::html::htmlscriptelement::substitute_with_local_script;
 use crate::dom::performance::performanceresourcetiming::InitiatorType;
 use crate::dom::promisenativehandler::Callback;
+use crate::dom::serviceworkerglobalscope::ServiceWorkerGlobalScope;
 use crate::dom::types::{
     DedicatedWorkerGlobalScope, SharedWorkerGlobalScope, WorkerGlobalScope, WorkletGlobalScope,
 };
@@ -486,11 +487,15 @@ impl FetchResponseListener for ModuleContext {
             network_listener::submit_timing(cx, global, &self, &response, &timing);
         }
 
-        if response.is_ok() && self.status.is_ok() &&
+        if response.is_ok() &&
+            self.status.is_ok() &&
             let Some(worker) = global.downcast::<ServiceWorkerGlobalScope>() &&
             let Some(metadata) = self.metadata.as_ref() &&
             !worker.record_module_response(
-                &self.module_request.0, metadata, &self.data, self.policy_container.is_some(),
+                &self.module_request.0,
+                metadata,
+                &self.data,
+                self.policy_container.is_some(),
             )
         {
             self.status = Err(NetworkError::ConnectionFailure);
@@ -1192,7 +1197,9 @@ pub(crate) fn fetch_a_single_module_script(
     // Step 10. If destination is "worker", "sharedworker", or "serviceworker", and isTopLevel is true,
     // then set request's mode to "same-origin".
     let mode = match destination {
-        Destination::Worker | Destination::SharedWorker | Destination::ServiceWorker if is_top_level => {
+        Destination::Worker | Destination::SharedWorker | Destination::ServiceWorker
+            if is_top_level =>
+        {
             RequestMode::SameOrigin
         },
         _ => RequestMode::CorsMode,
@@ -1232,7 +1239,8 @@ pub(crate) fn fetch_a_single_module_script(
         }
     }
 
-    let restored = global.downcast::<ServiceWorkerGlobalScope>()
+    let restored = global
+        .downcast::<ServiceWorkerGlobalScope>()
         .and_then(|worker| worker.restored_module_response(&module_request.0));
     let mut context = ModuleContext {
         data: BytesMut::new(),
@@ -1247,19 +1255,22 @@ pub(crate) fn fetch_a_single_module_script(
     if let Some(restored) = restored {
         let global_ref = Trusted::new(global);
         let id = request.id;
-        global.task_manager().networking_task_source().queue(task!(restore_module: move |cx| {
-            let global = global_ref.root();
-            let result = if let Some(script) = restored {
-                context.metadata = Some(script.response_metadata());
-                context.data.extend_from_slice(&script.bytes);
-                Ok(())
-            } else {
-                Err(NetworkError::ConnectionFailure)
-            };
-            context.process_response_eof(
-                cx, &global, id, result, ResourceFetchTiming::new(ResourceTimingType::Resource),
-            );
-        }));
+        global
+            .task_manager()
+            .networking_task_source()
+            .queue(task!(restore_module: move |cx| {
+                let global = global_ref.root();
+                let result = if let Some(script) = restored {
+                    context.metadata = Some(script.response_metadata());
+                    context.data.extend_from_slice(&script.bytes);
+                    Ok(())
+                } else {
+                    Err(NetworkError::ConnectionFailure)
+                };
+                context.process_response_eof(
+                    cx, &global, id, result, ResourceFetchTiming::new(ResourceTimingType::Resource),
+                );
+            }));
         return;
     }
 

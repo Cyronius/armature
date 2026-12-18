@@ -328,9 +328,9 @@ fn language_pack_present(window: &Window, options: &SpeechRecognitionOptions) ->
         }
         supported &= model::supports_language(&lang);
     }
-    Ok(supported
-        && document.allows_permissions_policy_feature(PolicyFeature::OnDeviceSpeechRecognition)
-        && model::recognizer_installed())
+    Ok(supported &&
+        document.allows_permissions_policy_feature(PolicyFeature::OnDeviceSpeechRecognition) &&
+        model::recognizer_installed())
 }
 
 impl SpeechRecognitionMethods<crate::DomTypeHolder> for SpeechRecognition {
@@ -392,8 +392,8 @@ impl SpeechRecognitionMethods<crate::DomTypeHolder> for SpeechRecognition {
             );
             return Ok(());
         }
-        if !document.allows_permissions_policy_feature(PolicyFeature::OnDeviceSpeechRecognition)
-            || !document.allowed_to_use_feature(PermissionName::Microphone)
+        if !document.allows_permissions_policy_feature(PolicyFeature::OnDeviceSpeechRecognition) ||
+            !document.allowed_to_use_feature(PermissionName::Microphone)
         {
             self.queue_finish(id, (Not_allowed, "The document's Permissions Policy blocks local recognition or microphone access."));
             return Ok(());

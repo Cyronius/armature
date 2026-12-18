@@ -70,17 +70,17 @@ impl Tee {
             self.source_reply = None;
             return;
         }
-        if self.awaiting_chunk
-            || self.terminal.is_some()
-            || !self.branches.iter().any(|branch| branch.pending.is_some())
+        if self.awaiting_chunk ||
+            self.terminal.is_some() ||
+            !self.branches.iter().any(|branch| branch.pending.is_some())
         {
             return;
         }
         let Some(source) = &self.source else {
             return;
         };
-        if let Some(reply) = self.source_reply.take()
-            && source.send(BodyChunkRequest::Connect(reply)).is_err()
+        if let Some(reply) = self.source_reply.take() &&
+            source.send(BodyChunkRequest::Connect(reply)).is_err()
         {
             self.receive(BodyChunkResponse::Error);
             return;

@@ -277,7 +277,10 @@ impl IDBObjectStore {
         if current_number > MAX_KEY_GENERATOR_VALUE {
             return None;
         }
-        Some((IndexedDBKeyType::Number(current_number as f64), current_number + 1))
+        Some((
+            IndexedDBKeyType::Number(current_number as f64),
+            current_number + 1,
+        ))
     }
 
     /// <https://w3c.github.io/IndexedDB/#possibly-update-the-key-generator>
@@ -439,14 +442,19 @@ impl IDBObjectStore {
 
                         // Prepares the generated key and injected clone here so Step 12 can
                         // pass the final key/value pair to the storage backend.
-                        let Some((generated_key, next_current_number)) = self.generate_key_for_put()
+                        let Some((generated_key, next_current_number)) =
+                            self.generate_key_for_put()
                         else {
                             return IDBRequest::execute_async(
                                 cx,
                                 self,
-                                |callback| AsyncOperation::ReadWrite(
-                                    AsyncReadWriteOperation::RejectExhaustedKeyGenerator(callback),
-                                ),
+                                |callback| {
+                                    AsyncOperation::ReadWrite(
+                                        AsyncReadWriteOperation::RejectExhaustedKeyGenerator(
+                                            callback,
+                                        ),
+                                    )
+                                },
                                 None,
                                 None,
                             );

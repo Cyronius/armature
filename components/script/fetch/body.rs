@@ -48,11 +48,11 @@ use crate::dom::formdata::FormData;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::html::htmlformelement::{encode_multipart_form_data, generate_boundary};
 use crate::dom::promise::Promise;
-use crate::dom::readablestreamdefaultreader::ReadableStreamDefaultReader;
 use crate::dom::promisenativehandler::{Callback, PromiseNativeHandler};
 use crate::dom::readablestream::{
     ReadableStream, get_read_promise_bytes, get_read_promise_done, pipe_through,
 };
+use crate::dom::readablestreamdefaultreader::ReadableStreamDefaultReader;
 use crate::dom::serviceworkerglobalscope::ServiceWorkerEventActivity;
 use crate::dom::stream::readablebytestreamcontroller::ReadableByteStreamController;
 use crate::dom::urlsearchparams::URLSearchParams;
@@ -314,7 +314,12 @@ impl TransmitBodyConnectHandler {
 
     fn cancel(&mut self) {
         self.bytes_sender = None;
-        if let SendableBody::Stream { stream, task_source, .. } = &self.body {
+        if let SendableBody::Stream {
+            stream,
+            task_source,
+            ..
+        } = &self.body
+        {
             let stream = stream.clone();
             task_source.queue(task!(cancel_upload_stream: move |cx| {
                 let stream = stream.root();
@@ -431,12 +436,15 @@ pub(crate) fn stream_service_worker_response(
     stream: &ReadableStream,
     activity: Option<Arc<ServiceWorkerEventActivity>>,
 ) -> Fallible<RequestBody> {
-    let (chunk_request_sender, chunk_request_receiver) = ipc::channel()
-        .map_err(|_| Error::Operation(None))?;
+    let (chunk_request_sender, chunk_request_receiver) =
+        ipc::channel().map_err(|_| Error::Operation(None))?;
     let reader = stream.acquire_default_reader(cx)?;
     let reader = Trusted::new(&*reader);
-    let task_source: SendableTaskSource =
-        stream.global().task_manager().networking_task_source().into();
+    let task_source: SendableTaskSource = stream
+        .global()
+        .task_manager()
+        .networking_task_source()
+        .into();
     let mut body_handler = TransmitBodyConnectHandler::new(SendableBody::Stream {
         stream: Trusted::new(stream),
         task_source: task_source.clone(),
@@ -462,7 +470,11 @@ pub(crate) fn stream_service_worker_response(
             _ => {},
         }),
     );
-    Ok(RequestBody::new(chunk_request_sender, NetBodySource::Null, None))
+    Ok(RequestBody::new(
+        chunk_request_sender,
+        NetBodySource::Null,
+        None,
+    ))
 }
 
 struct PendingUploadPull {
@@ -514,7 +526,9 @@ pub(crate) fn pull_worker_upload(
     let Some(source) = body.clone_stream().lock().clone() else {
         return Err(Error::Network(None));
     };
-    source.send(BodyChunkRequest::Pull(reply)).map_err(|_| Error::Network(None))?;
+    source
+        .send(BodyChunkRequest::Pull(reply))
+        .map_err(|_| Error::Network(None))?;
     let mut pull = PendingUploadPull {
         task_source: global.task_manager().networking_task_source().into(),
         completion: Some((Trusted::new(&*stream), TrustedPromise::new(&promise))),
@@ -532,7 +546,11 @@ pub(crate) fn cancel_worker_upload(body: &RequestBody) {
     }
 }
 
-fn send_request_body(body: SendableBody, source: NetBodySource, length: Option<usize>) -> RequestBody {
+fn send_request_body(
+    body: SendableBody,
+    source: NetBodySource,
+    length: Option<usize>,
+) -> RequestBody {
     let (sender, receiver) = ipc::channel().unwrap();
     let mut body_handler = TransmitBodyConnectHandler::new(body);
     ROUTER.add_typed_route(
@@ -555,7 +573,11 @@ pub(crate) fn stream_request_body(stream: &ReadableStream, length: Option<usize>
     send_request_body(
         SendableBody::Stream {
             stream: Trusted::new(stream),
-            task_source: stream.global().task_manager().networking_task_source().into(),
+            task_source: stream
+                .global()
+                .task_manager()
+                .networking_task_source()
+                .into(),
             source: BodySource::Null,
             prepared_reader: None,
         },

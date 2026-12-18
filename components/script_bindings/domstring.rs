@@ -566,9 +566,9 @@ impl TracedDOMString {
         let inner = self.0.borrow();
         // The lifetime of the `EncodedBytes` struct is bound by the lifetime of the `NoGC` token.
         match &*inner {
-            DOMStringType::Rust(..)
-            | DOMStringType::IllFormedUtf16(..)
-            | DOMStringType::RustStatic(..) => EncodedBytes::Utf8((
+            DOMStringType::Rust(..) |
+            DOMStringType::IllFormedUtf16(..) |
+            DOMStringType::RustStatic(..) => EncodedBytes::Utf8((
                 no_gc,
                 Ref::map(inner, |inner| unsafe { inner.as_raw_bytes() }),
             )),
@@ -693,8 +693,8 @@ impl TracedDOMString {
 
     /// <https://html.spec.whatwg.org/multipage/#valid-floating-point-number>
     pub fn is_valid_floating_point_number_string(&self) -> bool {
-        is_valid_floating_point_number_string(self.0.borrow_mut().ensure_rust_string())
-            && self.parse_floating_point_number().is_some()
+        is_valid_floating_point_number_string(self.0.borrow_mut().ensure_rust_string()) &&
+            self.parse_floating_point_number().is_some()
     }
 
     pub fn parse<T: FromStr>(&self) -> Result<T, <T as FromStr>::Err> {

@@ -382,7 +382,12 @@ impl IDBFactory {
                             request.dispatch_delete_success(cx, version);
                         }
                     },
-                    Err(error) => self.dispatch_error(cx, name.clone(), id, map_backend_error_to_dom_error(error)),
+                    Err(error) => self.dispatch_error(
+                        cx,
+                        name.clone(),
+                        id,
+                        map_backend_error_to_dom_error(error),
+                    ),
                 }
                 let key = DBName(name);
                 let mut pending = self.connections.safe_borrow_mut(cx.no_gc());
@@ -651,7 +656,11 @@ impl IDBFactoryMethods<crate::DomTypeHolder> for IDBFactory {
             proxy_map,
             id,
         );
-        if global.storage_threads().send(IndexedDBThreadMsg::Sync(operation)).is_err() {
+        if global
+            .storage_threads()
+            .send(IndexedDBThreadMsg::Sync(operation))
+            .is_err()
+        {
             let mut pending = self.connections.safe_borrow_mut(cx.no_gc());
             if let Some(requests) = pending.get_mut(&key) {
                 requests.remove(&id);

@@ -29,9 +29,9 @@ use futures::{Future, Stream};
 use futures_util::StreamExt;
 use headers::{ContentLength, HeaderMapExt};
 use http_body_util::BodyExt;
-use hyper::{Response, Version};
 use hyper::body::Body;
 use hyper::header::{CONTENT_ENCODING, HeaderValue, TRANSFER_ENCODING};
+use hyper::{Response, Version};
 use tokio_util::codec::{BytesCodec, FramedRead};
 use tokio_util::io::StreamReader;
 
@@ -130,11 +130,7 @@ impl Decoder {
     ///
     /// This decoder will emit the underlying bytes as-is.
     #[inline]
-    fn plain_text(
-        body: BoxedBody,
-        is_secure_scheme: bool,
-        framing: BodyFraming,
-    ) -> Decoder {
+    fn plain_text(body: BoxedBody, is_secure_scheme: bool, framing: BodyFraming) -> Decoder {
         Decoder {
             inner: Inner::PlainText(BodyStream::new(body, is_secure_scheme, framing)),
         }
@@ -201,9 +197,7 @@ impl Decoder {
             BodyFraming::Stream
         };
         match decoder {
-            Some(type_) => {
-                response.map(|r| Decoder::pending(r, type_, is_secure_scheme, framing))
-            },
+            Some(type_) => response.map(|r| Decoder::pending(r, type_, is_secure_scheme, framing)),
             None => response.map(|r| Decoder::plain_text(r, is_secure_scheme, framing)),
         }
     }

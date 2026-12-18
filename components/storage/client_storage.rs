@@ -459,12 +459,16 @@ impl RegistryEngine for SqliteEngine {
     type Error = rusqlite::Error;
 
     fn has_service_worker_registrations(&self, partition: &StoragePartition) -> bool {
-        let Ok(key) = service_worker_partition_key(partition) else { return false };
-        self.connection.query_row(
-            "SELECT EXISTS(SELECT 1 FROM service_worker_registrations_v1 WHERE partition = ?1)",
-            [key],
-            |row| row.get(0),
-        ).unwrap_or_default()
+        let Ok(key) = service_worker_partition_key(partition) else {
+            return false;
+        };
+        self.connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM service_worker_registrations_v1 WHERE partition = ?1)",
+                [key],
+                |row| row.get(0),
+            )
+            .unwrap_or_default()
     }
 
     fn service_worker_registrations(
@@ -472,23 +476,31 @@ impl RegistryEngine for SqliteEngine {
         partition: &StoragePartition,
     ) -> Result<Vec<StoredServiceWorkerRegistration>, String> {
         let key = service_worker_partition_key(partition)?;
-        let mut query = self.connection.prepare(
-            "SELECT scope, registration FROM service_worker_registrations_v1
+        let mut query = self
+            .connection
+            .prepare(
+                "SELECT scope, registration FROM service_worker_registrations_v1
              WHERE partition = ?1 ORDER BY scope",
-        ).map_err(|error| error.to_string())?;
+            )
+            .map_err(|error| error.to_string())?;
         let mut rows = query.query([key]).map_err(|error| error.to_string())?;
         let mut registrations = Vec::new();
         while let Some(row) = rows.next().map_err(|error| error.to_string())? {
             let scope: String = row.get(0).map_err(|error| error.to_string())?;
             let bytes: Vec<u8> = row.get(1).map_err(|error| error.to_string())?;
-            let registration = match postcard::take_from_bytes::<StoredServiceWorkerRegistration>(&bytes) {
-                Ok((registration, [])) if registration.scope_url.as_str() == scope &&
-                    valid_service_worker_registration(partition, &registration) => registration,
-                _ => {
-                    warn!("Ignoring a corrupt Service Worker registration");
-                    continue;
-                },
-            };
+            let registration =
+                match postcard::take_from_bytes::<StoredServiceWorkerRegistration>(&bytes) {
+                    Ok((registration, []))
+                        if registration.scope_url.as_str() == scope &&
+                            valid_service_worker_registration(partition, &registration) =>
+                    {
+                        registration
+                    },
+                    _ => {
+                        warn!("Ignoring a corrupt Service Worker registration");
+                        continue;
+                    },
+                };
             registrations.push(registration);
         }
         Ok(registrations)
@@ -504,12 +516,14 @@ impl RegistryEngine for SqliteEngine {
             return Err("Invalid Service Worker registration".into());
         }
         let bytes = postcard::to_stdvec(registration).map_err(|error| error.to_string())?;
-        self.connection.execute(
-            "INSERT INTO service_worker_registrations_v1 (partition, scope, registration)
+        self.connection
+            .execute(
+                "INSERT INTO service_worker_registrations_v1 (partition, scope, registration)
              VALUES (?1, ?2, ?3)
              ON CONFLICT (partition, scope) DO UPDATE SET registration = excluded.registration",
-            (key, registration.scope_url.as_str(), bytes),
-        ).map_err(|error| error.to_string())?;
+                (key, registration.scope_url.as_str(), bytes),
+            )
+            .map_err(|error| error.to_string())?;
         Ok(())
     }
 
@@ -519,10 +533,12 @@ impl RegistryEngine for SqliteEngine {
         scope_url: &ServoUrl,
     ) -> Result<(), String> {
         let key = service_worker_partition_key(partition)?;
-        self.connection.execute(
-            "DELETE FROM service_worker_registrations_v1 WHERE partition = ?1 AND scope = ?2",
-            (key, scope_url.as_str()),
-        ).map_err(|error| error.to_string())?;
+        self.connection
+            .execute(
+                "DELETE FROM service_worker_registrations_v1 WHERE partition = ?1 AND scope = ?2",
+                (key, scope_url.as_str()),
+            )
+            .map_err(|error| error.to_string())?;
         Ok(())
     }
 
@@ -619,8 +635,8 @@ impl RegistryEngine for SqliteEngine {
         )?;
 
         // Keep the registry entry if the files could not be removed.
-        if let Err(error) = std::fs::remove_dir_all(&path)
-            && error.kind() != std::io::ErrorKind::NotFound
+        if let Err(error) = std::fs::remove_dir_all(&path) &&
+            error.kind() != std::io::ErrorKind::NotFound
         {
             return Err(ClientStorageErrorr::DirectoryDeletionFailed);
         }
@@ -718,8 +734,8 @@ impl RegistryEngine for SqliteEngine {
         // otherwise false.
         // It will be false when there’s an internal error.
         let persisted = bucket_mode(shelf.default_bucket_id, &tx)
-            .is_ok_and(|mode| mode == Mode::Persistent)
-            && tx.commit().is_ok();
+            .is_ok_and(|mode| mode == Mode::Persistent) &&
+            tx.commit().is_ok();
 
         Ok(persisted)
     }
@@ -915,11 +931,25 @@ where
                 ClientStorageThreadMessage::HasServiceWorkers { partition, reply } => {
                     let _ = reply.send(self.engine.has_service_worker_registrations(&partition));
                 },
-                ClientStorageThreadMessage::StoreServiceWorker { partition, registration, sender } => {
-                    let _ = sender.send(self.engine.store_service_worker_registration(&partition, &registration));
+                ClientStorageThreadMessage::StoreServiceWorker {
+                    partition,
+                    registration,
+                    sender,
+                } => {
+                    let _ = sender.send(
+                        self.engine
+                            .store_service_worker_registration(&partition, &registration),
+                    );
                 },
-                ClientStorageThreadMessage::DeleteServiceWorker { partition, scope_url, sender } => {
-                    let _ = sender.send(self.engine.delete_service_worker_registration(&partition, &scope_url));
+                ClientStorageThreadMessage::DeleteServiceWorker {
+                    partition,
+                    scope_url,
+                    sender,
+                } => {
+                    let _ = sender.send(
+                        self.engine
+                            .delete_service_worker_registration(&partition, &scope_url),
+                    );
                 },
                 ClientStorageThreadMessage::Exit(sender) => {
                     let _ = sender.send(());
@@ -931,7 +961,8 @@ where
 }
 
 fn service_worker_partition_key(partition: &StoragePartition) -> Result<Vec<u8>, String> {
-    if !partition.origin.is_tuple() || matches!(partition.top_level_partition.site, Site::Opaque(_)) {
+    if !partition.origin.is_tuple() || matches!(partition.top_level_partition.site, Site::Opaque(_))
+    {
         return Err("Service Worker registration has an opaque storage partition".into());
     }
     postcard::to_stdvec(partition).map_err(|error| error.to_string())
@@ -943,8 +974,15 @@ fn valid_service_worker_registration(
 ) -> bool {
     registration.scope_url.origin() == partition.origin &&
         (registration.active.is_some() || registration.waiting.is_some()) &&
-        registration.active.iter().chain(&registration.waiting).all(|worker| {
-            worker.script_url.origin() == partition.origin &&
-                worker.resources.iter().any(|(url, _)| *url == worker.script_url)
-        })
+        registration
+            .active
+            .iter()
+            .chain(&registration.waiting)
+            .all(|worker| {
+                worker.script_url.origin() == partition.origin &&
+                    worker
+                        .resources
+                        .iter()
+                        .any(|(url, _)| *url == worker.script_url)
+            })
 }

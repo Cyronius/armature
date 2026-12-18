@@ -40,7 +40,9 @@ use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::promise::Promise;
 use crate::dom::serviceworker::ServiceWorker;
-use crate::dom::serviceworkerregistration::{ServiceWorkerRegistration, service_worker_update_cache};
+use crate::dom::serviceworkerregistration::{
+    ServiceWorkerRegistration, service_worker_update_cache,
+};
 use crate::dom::types::MessageEvent;
 use crate::realms::enter_auto_realm;
 
@@ -63,8 +65,13 @@ impl ServiceWorkerContainer {
     }
 
     pub(crate) fn new(cx: &mut JSContext, global: &GlobalScope) -> DomRoot<ServiceWorkerContainer> {
-        let message_queue_enabled = global.as_window().Document().navigation_timing()
-            .dom_content_loaded_event_end.get().is_some();
+        let message_queue_enabled = global
+            .as_window()
+            .Document()
+            .navigation_timing()
+            .dom_content_loaded_event_end
+            .get()
+            .is_some();
         reflect_dom_object(
             cx,
             Box::new(ServiceWorkerContainer::new_inherited(message_queue_enabled)),
@@ -579,15 +586,25 @@ impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContai
     }
 
     fn GetOnmessage(&self, cx: &mut JSContext) -> Option<RootedCallback<EventHandlerNonNull>> {
-        self.upcast::<EventTarget>().get_event_handler_common(cx, "message")
+        self.upcast::<EventTarget>()
+            .get_event_handler_common(cx, "message")
     }
 
-    fn SetOnmessage(&self, cx: &mut JSContext, listener: Option<RootedCallback<EventHandlerNonNull>>) {
-        self.upcast::<EventTarget>().set_event_handler_common(cx, "message", listener);
+    fn SetOnmessage(
+        &self,
+        cx: &mut JSContext,
+        listener: Option<RootedCallback<EventHandlerNonNull>>,
+    ) {
+        self.upcast::<EventTarget>()
+            .set_event_handler_common(cx, "message", listener);
         self.enable_message_queue();
     }
 
     // <https://w3c.github.io/ServiceWorker/#dom-serviceworkercontainer-onmessageerror>
     event_handler!(messageerror, GetOnmessageerror, SetOnmessageerror);
-    event_handler!(controllerchange, GetOncontrollerchange, SetOncontrollerchange);
+    event_handler!(
+        controllerchange,
+        GetOncontrollerchange,
+        SetOncontrollerchange
+    );
 }

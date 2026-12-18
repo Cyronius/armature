@@ -238,8 +238,7 @@ impl TopLevelPartition {
     pub fn for_descendant(&self, origin: &ImmutableOrigin) -> Self {
         Self {
             site: self.site.clone(),
-            cross_site_ancestor: self.cross_site_ancestor ||
-                self.site != Site::from_origin(origin),
+            cross_site_ancestor: self.cross_site_ancestor || self.site != Site::from_origin(origin),
         }
     }
 }

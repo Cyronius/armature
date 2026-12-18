@@ -427,7 +427,9 @@ impl GlobalScope {
         let cx = &mut realm.current_realm();
         run_a_script::<DomTypeHolder, _, _>(cx, self, |cx| {
             let Some(record) = module.record() else {
-                return Err(Error::Type(c"Service worker module could not be linked".to_owned()));
+                return Err(Error::Type(
+                    c"Service worker module could not be linked".to_owned(),
+                ));
             };
             rooted!(&in(cx) let mut value = UndefinedValue());
             if !unsafe { ModuleEvaluate(cx, record.handle(), value.handle_mut()) } {
@@ -438,7 +440,9 @@ impl GlobalScope {
                 rooted!(&in(cx) let promise_object = value.to_object());
                 let promise = Promise::new_with_js_promise(cx, promise_object.handle());
                 if promise.is_pending() {
-                    return Err(Error::Type(c"Top-level await is not allowed in service workers".to_owned()));
+                    return Err(Error::Type(
+                        c"Top-level await is not allowed in service workers".to_owned(),
+                    ));
                 }
                 if promise.is_rejected() {
                     if !unsafe {

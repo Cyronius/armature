@@ -303,11 +303,9 @@ impl CookieStorage {
         // <https://cookiestore.spec.whatwg.org/#cookie-change>
         let outcome = if is_cookie_expired(&cookie) {
             match &old_cookie {
-                Some(old) if !is_cookie_expired(old) => {
-                    PushOutcome {
-                        changed: vec![],
-                        deleted: vec![old.clone()],
-                    }
+                Some(old) if !is_cookie_expired(old) => PushOutcome {
+                    changed: vec![],
+                    deleted: vec![old.clone()],
                 },
                 _ => PushOutcome::default(),
             }

@@ -8,11 +8,9 @@ use std::sync::atomic::AtomicBool;
 
 use malloc_size_of::MallocSizeOf;
 use malloc_size_of_derive::MallocSizeOf;
-use storage_traits::indexeddb::{
-    AsyncOperation, IndexedDBIndex, IndexedDBTxnMode, KeyPath,
-};
 #[cfg(test)]
 use storage_traits::indexeddb::CreateObjectResult;
+use storage_traits::indexeddb::{AsyncOperation, IndexedDBIndex, IndexedDBTxnMode, KeyPath};
 
 pub use self::sqlite::SqliteEngine;
 

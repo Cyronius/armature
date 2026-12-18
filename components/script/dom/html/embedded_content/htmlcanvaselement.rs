@@ -181,11 +181,11 @@ impl HTMLCanvasElement {
         let clean = self.origin_is_clean();
         let now = Instant::now();
         let generation = self.capture_generation.get();
-        if clean
-            && tracks
+        if clean &&
+            tracks
                 .iter()
-                .any(|track| track.capture_due(now, generation))
-            && let Some(mut snapshot) = self.get_image_data()
+                .any(|track| track.capture_due(now, generation)) &&
+            let Some(mut snapshot) = self.get_image_data()
         {
             let size = snapshot.size();
             snapshot.transform(
@@ -461,8 +461,8 @@ impl HTMLCanvasElement {
             Some(context) => context.get_image_data(),
             None => {
                 let size = self.get_size();
-                if size.is_empty()
-                    || pixels::compute_rgba8_byte_length_if_within_limit(
+                if size.is_empty() ||
+                    pixels::compute_rgba8_byte_length_if_within_limit(
                         size.width as usize,
                         size.height as usize,
                     )

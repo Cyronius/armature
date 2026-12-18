@@ -301,7 +301,8 @@ impl HTMLIFrameElement {
             PipelineType::InitialAboutBlank => {
                 self.about_blank_pipeline_id.set(Some(new_pipeline_id));
                 let mut load_data = load_data;
-                load_data.top_level_partition = Some(window.as_global_scope().top_level_partition());
+                load_data.top_level_partition =
+                    Some(window.as_global_scope().top_level_partition());
 
                 let load_info = IFrameLoadInfoWithData {
                     info: load_info,

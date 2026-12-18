@@ -81,7 +81,9 @@ fn service_worker_scripts_and_lifecycle_survive_reopening_the_partition() {
     };
     let close = |handle: ClientStorageThreadHandle| {
         let (sender, receiver) = generic_channel::channel().unwrap();
-        handle.send(ClientStorageThreadMessage::Exit(sender)).unwrap();
+        handle
+            .send(ClientStorageThreadMessage::Exit(sender))
+            .unwrap();
         receiver.recv().unwrap();
     };
     let scope = ServoUrl::parse("https://worker.example/app/").unwrap();
@@ -98,13 +100,19 @@ fn service_worker_scripts_and_lifecycle_survive_reopening_the_partition() {
     let module_url = scope.join("dependency.js").unwrap();
     let resource = |url: &ServoUrl, body: &'static [u8]| {
         let mut headers = http::HeaderMap::new();
-        headers.insert(http::header::CONTENT_TYPE, "text/javascript".parse().unwrap());
-        (url.clone(), StoredServiceWorkerScript {
-            final_url: url.clone(),
-            headers: Some(hyper_serde::Serde(headers)),
-            bytes: body.into(),
-            muted_errors: false,
-        })
+        headers.insert(
+            http::header::CONTENT_TYPE,
+            "text/javascript".parse().unwrap(),
+        );
+        (
+            url.clone(),
+            StoredServiceWorkerScript {
+                final_url: url.clone(),
+                headers: Some(hyper_serde::Serde(headers)),
+                bytes: body.into(),
+                muted_errors: false,
+            },
+        )
     };
     let active = StoredServiceWorker {
         script_url: script_url.clone(),
@@ -130,24 +138,45 @@ fn service_worker_scripts_and_lifecycle_survive_reopening_the_partition() {
         waiting: None,
     };
     let handle = open(false);
-    handle.store_service_worker_registration(partition.clone(), registration.clone())
-        .recv().unwrap().unwrap();
+    handle
+        .store_service_worker_registration(partition.clone(), registration.clone())
+        .recv()
+        .unwrap()
+        .unwrap();
     registration.update_via_cache = ServiceWorkerUpdateCache::None;
     registration.waiting = Some(waiting);
-    handle.store_service_worker_registration(partition.clone(), registration)
-        .recv().unwrap().unwrap();
+    handle
+        .store_service_worker_registration(partition.clone(), registration)
+        .recv()
+        .unwrap()
+        .unwrap();
     close(handle);
 
     let temporary = open(true);
-    assert!(temporary.service_worker_registrations(partition.clone())
-        .recv().unwrap().unwrap().is_empty());
+    assert!(
+        temporary
+            .service_worker_registrations(partition.clone())
+            .recv()
+            .unwrap()
+            .unwrap()
+            .is_empty()
+    );
     close(temporary);
 
     let handle = open(false);
-    assert!(handle.service_worker_registrations(other_partition)
-        .recv().unwrap().unwrap().is_empty());
-    let mut records = handle.service_worker_registrations(partition.clone())
-        .recv().unwrap().unwrap();
+    assert!(
+        handle
+            .service_worker_registrations(other_partition)
+            .recv()
+            .unwrap()
+            .unwrap()
+            .is_empty()
+    );
+    let mut records = handle
+        .service_worker_registrations(partition.clone())
+        .recv()
+        .unwrap()
+        .unwrap();
     assert_eq!(records.len(), 1);
     let record = records.pop().unwrap();
     assert_eq!(record.scope_url, scope);
@@ -157,15 +186,30 @@ fn service_worker_scripts_and_lifecycle_survive_reopening_the_partition() {
     let waiting = record.waiting.unwrap();
     assert_eq!(waiting.script_type, ServiceWorkerScriptType::Module);
     assert_eq!(waiting.resources[1].0, module_url);
-    assert_eq!(waiting.resources[1].1.bytes.as_ref(), b"export const ready = true;");
-    assert_eq!(waiting.resources[1].1.headers.as_ref().unwrap().0[http::header::CONTENT_TYPE],
-        "text/javascript");
-    handle.delete_service_worker_registration(partition.clone(), scope)
-        .recv().unwrap().unwrap();
+    assert_eq!(
+        waiting.resources[1].1.bytes.as_ref(),
+        b"export const ready = true;"
+    );
+    assert_eq!(
+        waiting.resources[1].1.headers.as_ref().unwrap().0[http::header::CONTENT_TYPE],
+        "text/javascript"
+    );
+    handle
+        .delete_service_worker_registration(partition.clone(), scope)
+        .recv()
+        .unwrap()
+        .unwrap();
     close(handle);
 
     let handle = open(false);
-    assert!(handle.service_worker_registrations(partition).recv().unwrap().unwrap().is_empty());
+    assert!(
+        handle
+            .service_worker_registrations(partition)
+            .recv()
+            .unwrap()
+            .unwrap()
+            .is_empty()
+    );
     close(handle);
 }
 

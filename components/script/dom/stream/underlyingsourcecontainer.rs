@@ -62,7 +62,9 @@ impl From<UnderlyingSourceType<'_>> for UnderlyingSource {
             UnderlyingSourceType::FetchResponse(request_id) => {
                 UnderlyingSource::FetchResponse(request_id.clone())
             },
-            UnderlyingSourceType::FetchRequest(body) => UnderlyingSource::FetchRequest(body.clone()),
+            UnderlyingSourceType::FetchRequest(body) => {
+                UnderlyingSource::FetchRequest(body.clone())
+            },
             UnderlyingSourceType::Js(source) => {
                 UnderlyingSource::Js(source.clone(), Heap::default())
             },
@@ -178,7 +180,8 @@ impl UnderlyingSourceContainer {
             },
             UnderlyingSource::FetchResponse(request_id) => {
                 if let Some(request_id) = request_id.get() {
-                    if let Some(controller) = global.fetch_group_mut().fetch_controller(&request_id) {
+                    if let Some(controller) = global.fetch_group_mut().fetch_controller(&request_id)
+                    {
                         controller.abort();
                     }
                 }

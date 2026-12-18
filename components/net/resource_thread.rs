@@ -96,7 +96,9 @@ pub fn new_resource_threads(
     certificate_path: Option<String>,
     ignore_certificate_errors: bool,
     protocols: Arc<ProtocolRegistry>,
-    service_worker_navigation_lookup: Option<GenericSender<net_traits::ServiceWorkerNavigationLookup>>,
+    service_worker_navigation_lookup: Option<
+        GenericSender<net_traits::ServiceWorkerNavigationLookup>,
+    >,
 ) -> (ResourceThreads, ResourceThreads, Box<dyn AsyncRuntime>) {
     // Initialize the async runtime, and get a handle to it for use in clean shutdown.
     let async_runtime = init_async_runtime();
@@ -138,7 +140,9 @@ pub fn new_core_resource_thread(
     ca_certificates: CACertificates<'static>,
     ignore_certificate_errors: bool,
     protocols: Arc<ProtocolRegistry>,
-    service_worker_navigation_lookup: Option<GenericSender<net_traits::ServiceWorkerNavigationLookup>>,
+    service_worker_navigation_lookup: Option<
+        GenericSender<net_traits::ServiceWorkerNavigationLookup>,
+    >,
 ) -> (CoreResourceThread, CoreResourceThread) {
     let (public_setup_chan, public_setup_port) = generic_channel::channel().unwrap();
     let (private_setup_chan, private_setup_port) = generic_channel::channel().unwrap();
@@ -206,7 +210,9 @@ fn create_http_states(
     ca_certificates: CACertificates<'static>,
     ignore_certificate_errors: bool,
     embedder_proxy: GenericEmbedderProxy<NetToEmbedderMsg>,
-    service_worker_navigation_lookup: Option<GenericSender<net_traits::ServiceWorkerNavigationLookup>>,
+    service_worker_navigation_lookup: Option<
+        GenericSender<net_traits::ServiceWorkerNavigationLookup>,
+    >,
 ) -> (Arc<HttpState>, Arc<HttpState>) {
     let mut hsts_list = HstsList::default();
     let mut auth_cache = AuthCache::default();
@@ -271,7 +277,9 @@ impl ResourceChannelManager {
         refresh_receiver: GenericReceiver<CoreResourceMsg>,
         protocols: Arc<ProtocolRegistry>,
         embedder_proxy: GenericEmbedderProxy<NetToEmbedderMsg>,
-    service_worker_navigation_lookup: Option<GenericSender<net_traits::ServiceWorkerNavigationLookup>>,
+        service_worker_navigation_lookup: Option<
+            GenericSender<net_traits::ServiceWorkerNavigationLookup>,
+        >,
     ) {
         let (public_http_state, private_http_state) = create_http_states(
             self.config_dir.as_deref(),
@@ -528,11 +536,7 @@ impl ResourceChannelManager {
                         },
                     );
                 }
-                self.send_cookie_response(
-                    http_state,
-                    cookie_store_id,
-                    CookieData::Delete(Ok(())),
-                );
+                self.send_cookie_response(http_state, cookie_store_id, CookieData::Delete(Ok(())));
             },
             CoreResourceMsg::FetchRedirect(request_builder, res_init, sender) => {
                 let cancellation_listener =
@@ -608,11 +612,7 @@ impl ResourceChannelManager {
                     .into_iter()
                     .map(Serde)
                     .collect();
-                self.send_cookie_response(
-                    http_state,
-                    cookie_store_id,
-                    CookieData::GetAll(cookies),
-                );
+                self.send_cookie_response(http_state, cookie_store_id, CookieData::GetAll(cookies));
             },
             CoreResourceMsg::EmbedderGetCookiesForUrl(operation_id, url, source) => {
                 let mut cookie_jar = http_state.cookie_jar.write();
@@ -656,10 +656,10 @@ impl ResourceChannelManager {
                     ));
             },
             CoreResourceMsg::NewCookieListener(cookie_store_id, callback, url) => {
-                http_state.cookie_listeners.write().insert(
-                    cookie_store_id,
-                    CookieStoreListener { callback, url },
-                );
+                http_state
+                    .cookie_listeners
+                    .write()
+                    .insert(cookie_store_id, CookieStoreListener { callback, url });
             },
             CoreResourceMsg::RemoveCookieListener(cookie_store_id) => {
                 http_state.cookie_listeners.write().remove(&cookie_store_id);

@@ -690,10 +690,15 @@ impl FetchCallState {
                         self.response.set_type(cx, DOMResponseType::Cors);
                     },
                     FilteredMetadata::Opaque => {
-                        self.response.set_opaque_response(cx, DOMResponseType::Opaque, unsafe_);
+                        self.response
+                            .set_opaque_response(cx, DOMResponseType::Opaque, unsafe_);
                     },
                     FilteredMetadata::OpaqueRedirect(_) => {
-                        self.response.set_opaque_response(cx, DOMResponseType::Opaqueredirect, unsafe_);
+                        self.response.set_opaque_response(
+                            cx,
+                            DOMResponseType::Opaqueredirect,
+                            unsafe_,
+                        );
                     },
                 },
             },
@@ -920,7 +925,8 @@ pub(crate) trait RequestWithGlobalScope {
 
 impl RequestWithGlobalScope for RequestBuilder {
     fn with_global_scope(self, global: &GlobalScope) -> Self {
-        let builder = self.client(global.request_client(None))
+        let builder = self
+            .client(global.request_client(None))
             .pipeline_id(Some(global.pipeline_id()));
         if global.is::<ServiceWorkerGlobalScope>() {
             builder.service_workers_mode(ServiceWorkersMode::None)

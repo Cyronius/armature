@@ -149,7 +149,9 @@ impl FetchEvent {
         event
             .upcast::<Event>()
             .init_event(Atom::from("fetch"), false, true);
-        event.upcast::<ExtendableEvent>().fire_with_lifetime(cx, worker.upcast(), move |_| drop(activity));
+        event
+            .upcast::<ExtendableEvent>()
+            .fire_with_lifetime(cx, worker.upcast(), move |_| drop(activity));
         if !event.respond_with_entered.get() {
             let response = if event.upcast::<Event>().DefaultPrevented() {
                 handled.reject_error(cx, Error::Network(None));

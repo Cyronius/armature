@@ -15,8 +15,8 @@ use js::jsapi::{
 use js::jsval::{DoubleValue, ObjectValue, UndefinedValue};
 use js::rust::wrappers2::{
     GetArrayLength, IsArrayObject, JS_ClearPendingException, JS_DefinePropertyById2,
-    JS_HasOwnPropertyById, JS_IndexToId, JS_IsIdentifier, JS_StringToId, NewDateObject, ObjectIsDate,
-    SameValue,
+    JS_HasOwnPropertyById, JS_IndexToId, JS_IsIdentifier, JS_StringToId, NewDateObject,
+    ObjectIsDate, SameValue,
 };
 use js::rust::{HandleValue, MutableHandleId, MutableHandleValue};
 use js::typedarray::{ArrayBuffer, ArrayBufferU8, ArrayBufferView};
@@ -647,12 +647,8 @@ pub(crate) fn evaluate_key_path_on_value(
                 }
 
                 // Let value be ! Get(value, identifier).
-                if !JS_GetPropertyById(
-                    cx,
-                    object.handle(),
-                    id.handle(),
-                    current_value.handle_mut(),
-                ) {
+                if !JS_GetPropertyById(cx, object.handle(), id.handle(), current_value.handle_mut())
+                {
                     return Err(Error::JSFailed);
                 }
 

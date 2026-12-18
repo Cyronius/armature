@@ -44,8 +44,8 @@ use net_traits::policy_container::{RequestPolicyContainer, cross_origin_resource
 use net_traits::pub_domains::{StoragePartition, TopLevelPartition, is_same_site};
 use net_traits::request::{
     BodyChunkRequest, BodyChunkResponse, CacheMode, CredentialsMode, Destination, Initiator,
-    Origin, RedirectMode, Referrer, Request, RequestBuilder, RequestMode,
-    ResponseTainting, ServiceWorkersMode, TraversableForUserPrompts, get_cors_unsafe_header_names,
+    Origin, RedirectMode, Referrer, Request, RequestBuilder, RequestMode, ResponseTainting,
+    ServiceWorkersMode, TraversableForUserPrompts, get_cors_unsafe_header_names,
     is_cors_non_wildcard_request_header_name, is_cors_safelisted_method,
     is_cors_safelisted_request_header,
 };
@@ -54,8 +54,8 @@ use net_traits::{
     CookieSource, DOCUMENT_ACCEPT_HEADER_VALUE, DiscardFetch, NetworkError, RedirectEndValue,
     RedirectStartValue, ReferrerPolicy, ResourceAttribute, ResourceFetchTiming,
     ResourceFetchTimingContainer, ResourceTimeValue, ResourceTimingType, ServiceWorkerFetchRequest,
-    ServiceWorkerFetchResult, ServiceWorkerResponse, ServoCipherSuite, ServoNamedGroup, ServoProtocolVersion,
-    TlsSecurityInfo, TlsSecurityState,
+    ServiceWorkerFetchResult, ServiceWorkerResponse, ServoCipherSuite, ServoNamedGroup,
+    ServoProtocolVersion, TlsSecurityInfo, TlsSecurityState,
 };
 use parking_lot::{Mutex, RwLock};
 use profile_traits::mem::{Report, ReportKind};
@@ -883,7 +883,10 @@ async fn service_worker_fetch(
             if !client.has_trustworthy_ancestor_origin {
                 return None;
             }
-            client.network_partition_key.as_ref()?.for_descendant(&origin)
+            client
+                .network_partition_key
+                .as_ref()?
+                .for_descendant(&origin)
         } else {
             TopLevelPartition::for_top_level(&origin)
         };
@@ -913,12 +916,21 @@ async fn service_worker_fetch(
             let lookup = context.state.service_worker_navigation_lookup.as_ref()?;
             let (sender, receiver) = tokio::sync::oneshot::channel();
             let mut sender = Some(sender);
-            let reply = GenericCallback::new(move |result: Result<Option<GenericSender<ServiceWorkerFetchRequest>>, _>| {
-                if let Some(sender) = sender.take() {
-                    let _ = sender.send(result.ok().flatten());
-                }
-            }).ok()?;
-            lookup.send(net_traits::ServiceWorkerNavigationLookup { partition, pipeline_id, reply }).ok()?;
+            let reply = GenericCallback::new(
+                move |result: Result<Option<GenericSender<ServiceWorkerFetchRequest>>, _>| {
+                    if let Some(sender) = sender.take() {
+                        let _ = sender.send(result.ok().flatten());
+                    }
+                },
+            )
+            .ok()?;
+            lookup
+                .send(net_traits::ServiceWorkerNavigationLookup {
+                    partition,
+                    pipeline_id,
+                    reply,
+                })
+                .ok()?;
             tokio::select! {
                 result = receiver => result.ok().flatten()?,
                 _ = context.cancellation_listener.wait_for_cancellation() => return Some(ServiceWorkerFetchResult {
@@ -941,16 +953,19 @@ async fn service_worker_fetch(
     };
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let mut sender = Some(sender);
-    let response_chan = GenericCallback::new(move |response: Result<ServiceWorkerFetchResult, _>| {
-        if let Some(sender) = sender.take() {
-            let _ = sender.send(response.ok());
-        }
-    })
-    .ok()?;
-    manager.send(ServiceWorkerFetchRequest {
-        request: worker_request,
-        response_chan,
-    }).ok()?;
+    let response_chan =
+        GenericCallback::new(move |response: Result<ServiceWorkerFetchResult, _>| {
+            if let Some(sender) = sender.take() {
+                let _ = sender.send(response.ok());
+            }
+        })
+        .ok()?;
+    manager
+        .send(ServiceWorkerFetchRequest {
+            request: worker_request,
+            response_chan,
+        })
+        .ok()?;
     let result = tokio::select! {
         result = receiver => result.unwrap_or(Some(ServiceWorkerFetchResult {
             controller: None,
@@ -962,7 +977,9 @@ async fn service_worker_fetch(
         }),
     };
     if network_branch.is_some() &&
-        result.as_ref().is_none_or(|result| matches!(result.response, Ok(None)))
+        result
+            .as_ref()
+            .is_none_or(|result| matches!(result.response, Ok(None)))
     {
         request.body = network_branch;
     }
@@ -976,7 +993,11 @@ fn service_worker_response(
     done_chan: &mut DoneChannel,
     context: &FetchContext,
 ) -> Response {
-    let url = result.url_list.last().cloned().unwrap_or_else(|| request.current_url());
+    let url = result
+        .url_list
+        .last()
+        .cloned()
+        .unwrap_or_else(|| request.current_url());
     let mut response = Response::new(url, timing.inner().clone());
     response.status = result.status;
     response.headers = result.headers;
@@ -991,13 +1012,19 @@ fn service_worker_response(
         let Ok((responses, response_port)) = ipc::channel() else {
             return Response::network_error(NetworkError::ConnectionFailure);
         };
-        if requester.send(BodyChunkRequest::Connect(responses)).is_err() {
+        if requester
+            .send(BodyChunkRequest::Connect(responses))
+            .is_err()
+        {
             return Response::network_error(NetworkError::ConnectionFailure);
         }
         let (chunks, mut chunk_receiver) = unbounded_channel();
-        ROUTER.add_typed_route(response_port, Box::new(move |chunk| {
-            let _ = chunks.send(chunk);
-        }));
+        ROUTER.add_typed_route(
+            response_port,
+            Box::new(move |chunk| {
+                let _ = chunks.send(chunk);
+            }),
+        );
         let (sender, receiver) = unbounded_channel();
         *done_chan = Some((sender.clone(), receiver));
         let response_body = response.body.clone();
@@ -1047,7 +1074,10 @@ fn service_worker_response(
             let _ = sender.send(Data::Error(error));
         });
     }
-    if matches!(response_type, ResponseType::Opaque | ResponseType::OpaqueRedirect) {
+    if matches!(
+        response_type,
+        ResponseType::Opaque | ResponseType::OpaqueRedirect
+    ) {
         response.to_filtered(response_type)
     } else {
         // HTTP fetch validates the supplied Basic/CORS type before the ordinary
@@ -1080,7 +1110,13 @@ pub(crate) async fn http_fetch(
         controller = interception.controller;
         match interception.response {
             Ok(Some(result)) => {
-                response = Some(service_worker_response(request, result, &fetch_params.timing_info, done_chan, context));
+                response = Some(service_worker_response(
+                    request,
+                    result,
+                    &fetch_params.timing_info,
+                    done_chan,
+                    context,
+                ));
             },
             Ok(None) => {},
             Err(error) => return Response::network_error(error),
@@ -1094,7 +1130,8 @@ pub(crate) async fn http_fetch(
         if let Some(ref res) = response {
             // Subsubstep 3
             if (res.response_type == ResponseType::Opaque && request.mode != RequestMode::NoCors) ||
-                (res.response_type == ResponseType::Cors && request.mode == RequestMode::SameOrigin) ||
+                (res.response_type == ResponseType::Cors &&
+                    request.mode == RequestMode::SameOrigin) ||
                 (res.response_type == ResponseType::OpaqueRedirect &&
                     request.redirect_mode != RedirectMode::Manual) ||
                 (res.url_list.len() > 1 && request.redirect_mode != RedirectMode::Follow) ||
@@ -1185,14 +1222,21 @@ pub(crate) async fn http_fetch(
             let request = &fetch_params.request;
             let actual = fetch_result.actual_response();
             let same_origin = match &request.origin {
-                Origin::Origin(origin) => {
-                    request.url_list.iter().all(|url| url.url().origin() == *origin)
-                },
+                Origin::Origin(origin) => request
+                    .url_list
+                    .iter()
+                    .all(|url| url.url().origin() == *origin),
                 Origin::Client => false,
             };
             let mut timing = fetch_params.timing_info.inner();
             if request.mode == RequestMode::CorsMode || same_origin {
-                timing.record_response_status(actual.status.try_code().map(|code| code.as_u16()).unwrap_or(0));
+                timing.record_response_status(
+                    actual
+                        .status
+                        .try_code()
+                        .map(|code| code.as_u16())
+                        .unwrap_or(0),
+                );
                 if let Some(content_type) = actual
                     .headers
                     .get(http::header::CONTENT_TYPE)
@@ -1375,7 +1419,11 @@ fn content_encoding_from_headers(headers: &HeaderMap) -> Option<String> {
     let mut codings = Vec::new();
     for value in headers.get_all(http::header::CONTENT_ENCODING) {
         if let Ok(string) = value.to_str() {
-            codings.extend(string.split(',').map(|coding| coding.trim().to_ascii_lowercase()));
+            codings.extend(
+                string
+                    .split(',')
+                    .map(|coding| coding.trim().to_ascii_lowercase()),
+            );
         }
     }
     if codings.is_empty() {
@@ -1388,15 +1436,7 @@ fn content_encoding_from_headers(headers: &HeaderMap) -> Option<String> {
             let coding = &codings[0];
             if matches!(
                 coding.as_str(),
-                "compress" |
-                    "deflate" |
-                    "gzip" |
-                    "br" |
-                    "exp" |
-                    "sdch" |
-                    "zstd" |
-                    "dcb" |
-                    "dcz"
+                "compress" | "deflate" | "gzip" | "br" | "exp" | "sdch" | "zstd" | "dcb" | "dcz"
             ) {
                 coding.clone()
             } else {

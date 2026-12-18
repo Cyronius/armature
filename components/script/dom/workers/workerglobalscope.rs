@@ -30,8 +30,8 @@ use net_traits::blob_url_store::UrlWithBlobClaim;
 use net_traits::policy_container::{EmbedderPolicy, PolicyContainer};
 use net_traits::pub_domains::TopLevelPartition;
 use net_traits::request::{
-    CacheMode, CredentialsMode, Destination, InsecureRequestsPolicy, ParserMetadata, RequestBuilder,
-    RequestId, ServiceWorkersMode,
+    CacheMode, CredentialsMode, Destination, InsecureRequestsPolicy, ParserMetadata,
+    RequestBuilder, RequestId, ServiceWorkersMode,
 };
 use net_traits::response::CacheState;
 use net_traits::{FetchMetadata, Metadata, NetworkError, ReferrerPolicy, ResourceFetchTiming};

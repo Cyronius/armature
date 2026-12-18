@@ -433,7 +433,12 @@ pub enum ServiceWorkerMsg {
     ClientClosed(PipelineId),
     ReleaseNavigationController(ServiceWorkerNavigation),
     /// Message sent by constellation to forward to a running service worker
-    ForwardDOMMessage(DOMMessage, ServiceWorkerWindowClient, ServoUrl, ServiceWorkerId),
+    ForwardDOMMessage(
+        DOMMessage,
+        ServiceWorkerWindowClient,
+        ServoUrl,
+        ServiceWorkerId,
+    ),
     QueryWindowClients {
         scope: ServoUrl,
         worker: ServiceWorkerId,
@@ -581,8 +586,6 @@ pub enum ServiceWorkerAlgorithmResult {
     MatchServiceWorkerRegistration(Option<ServiceWorkerRegistrationInfo>),
 
     LifecycleUpdate(ServiceWorkerLifecycleUpdate),
-
-
 }
 
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]

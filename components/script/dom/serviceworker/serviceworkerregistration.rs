@@ -13,8 +13,8 @@ use servo_base::generic_channel::GenericCallback;
 use servo_base::id::{ServiceWorkerRegistrationId, WorkerId};
 use servo_constellation_traits::{
     Job, JobError, JobResult, JobResultValue, JobType, ScopeThings, ScriptToConstellationMessage,
-    ServiceWorkerAlgorithm, ServiceWorkerAlgorithmResult, ServiceWorkerScriptType, ServiceWorkerUpdateCache,
-    WorkerScriptLoadOrigin,
+    ServiceWorkerAlgorithm, ServiceWorkerAlgorithmResult, ServiceWorkerScriptType,
+    ServiceWorkerUpdateCache, WorkerScriptLoadOrigin,
 };
 use servo_url::ServoUrl;
 use uuid::Uuid;
@@ -307,7 +307,9 @@ impl ServiceWorkerRegistration {
         } else {
             global
                 .script_to_constellation_chan()
-                .send(ScriptToConstellationMessage::ServiceWorkerAlgorithm(algorithm))
+                .send(ScriptToConstellationMessage::ServiceWorkerAlgorithm(
+                    algorithm,
+                ))
                 .is_ok()
         };
         if !scheduled {
@@ -345,7 +347,12 @@ impl ServiceWorkerRegistrationMethods<crate::DomTypeHolder> for ServiceWorkerReg
     fn Update(&self, cx: &mut JSContext) -> RootedPromise {
         let global = self.global();
         let promise = Promise::new(cx, &global);
-        let Some(newest) = self.installing.get().or_else(|| self.waiting.get()).or_else(|| self.active.get()) else {
+        let Some(newest) = self
+            .installing
+            .get()
+            .or_else(|| self.waiting.get())
+            .or_else(|| self.active.get())
+        else {
             promise.reject_error(cx, Error::InvalidState(None));
             return promise;
         };
@@ -356,10 +363,15 @@ impl ServiceWorkerRegistrationMethods<crate::DomTypeHolder> for ServiceWorkerReg
             return promise;
         }
         let script_url = newest.get_script_url();
-        let scope_things = global.is::<Window>()
+        let scope_things = global
+            .is::<Window>()
             .then(|| Self::create_scope_things(&global, script_url.clone()));
         self.schedule_job(
-            cx, &promise, JobType::Update(self.registration_id), script_url, scope_things,
+            cx,
+            &promise,
+            JobType::Update(self.registration_id),
+            script_url,
+            scope_things,
         );
         promise
     }
@@ -406,7 +418,9 @@ impl ServiceWorkerRegistrationMethods<crate::DomTypeHolder> for ServiceWorkerReg
     }
 }
 
-pub(crate) fn service_worker_update_cache(mode: ServiceWorkerUpdateViaCache) -> ServiceWorkerUpdateCache {
+pub(crate) fn service_worker_update_cache(
+    mode: ServiceWorkerUpdateViaCache,
+) -> ServiceWorkerUpdateCache {
     match mode {
         ServiceWorkerUpdateViaCache::Imports => ServiceWorkerUpdateCache::Imports,
         ServiceWorkerUpdateViaCache::All => ServiceWorkerUpdateCache::All,

@@ -256,7 +256,12 @@ fn resolve_operation(
                         &response.headers,
                     )
             }) {
-                promise.reject_error(cx, Error::Type(c"Cached response blocked by Cross-Origin-Resource-Policy".to_owned()));
+                promise.reject_error(
+                    cx,
+                    Error::Type(
+                        c"Cached response blocked by Cross-Origin-Resource-Policy".to_owned(),
+                    ),
+                );
                 return;
             }
             let responses: Fallible<Vec<_>> = responses
@@ -437,9 +442,9 @@ fn validate_response(response: &CachedResponse, require_ok: bool) -> Fallible<()
             Ok(())
         };
     }
-    if response.status.raw_code() == 206
-        || (require_ok && !response.status.in_range(200..=299))
-        || response.headers.get_all(header::VARY).iter().any(|value| {
+    if response.status.raw_code() == 206 ||
+        (require_ok && !response.status.in_range(200..=299)) ||
+        response.headers.get_all(header::VARY).iter().any(|value| {
             value
                 .as_bytes()
                 .split(|byte| *byte == b',')

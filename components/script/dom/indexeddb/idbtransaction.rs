@@ -144,8 +144,7 @@ impl IDBTransaction {
         durability: IDBTransactionDurability,
         scope: &DOMStringList,
     ) -> DomRoot<IDBTransaction> {
-        let serial_number =
-            IDBTransaction::create_transaction(global, connection, mode, scope);
+        let serial_number = IDBTransaction::create_transaction(global, connection, mode, scope);
         IDBTransaction::new_with_serial(
             cx,
             global,
@@ -477,7 +476,9 @@ impl IDBTransaction {
     }
 
     pub fn add_request(&self, request_id: u64, request: &IDBRequest) {
-        self.requests.borrow_mut().insert(request_id, Dom::from_ref(request));
+        self.requests
+            .borrow_mut()
+            .insert(request_id, Dom::from_ref(request));
         // Increase the number of outstanding requests so that we can detect when
         // the transaction is allowed to finish.
         self.pending_request_count

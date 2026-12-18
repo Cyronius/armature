@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use log::{info, warn};
 use malloc_size_of::{MallocSizeOf, MallocSizeOfOps};
@@ -116,11 +116,15 @@ impl SqliteEngine {
             if let AsyncOperation::Schema(AsyncSchemaOperation::CreateObjectStore {
                 callback,
                 key_path,
-                auto_increment
-            }) = &request.operation {
-                if let Err(error) =
-                    Self::create_store(connection, &request.store_name, key_path.clone(), *auto_increment)
-                {
+                auto_increment,
+            }) = &request.operation
+            {
+                if let Err(error) = Self::create_store(
+                    connection,
+                    &request.store_name,
+                    key_path.clone(),
+                    *auto_increment,
+                ) {
                     schema_failed = true;
                     let _ = callback.send(BackendError::DbErr(format!("{error:?}")));
                 }
@@ -193,7 +197,9 @@ impl SqliteEngine {
                         .map_err(|e| BackendError::DbErr(format!("{:?}", e))),
                     );
                 },
-                AsyncOperation::ReadWrite(AsyncReadWriteOperation::RejectExhaustedKeyGenerator(callback)) => {
+                AsyncOperation::ReadWrite(
+                    AsyncReadWriteOperation::RejectExhaustedKeyGenerator(callback),
+                ) => {
                     let _ = callback.send(Ok(PutItemResult::KeyGeneratorExhausted));
                 },
                 AsyncOperation::ReadOnly(AsyncReadOnlyOperation::GetItem {
@@ -289,7 +295,7 @@ impl SqliteEngine {
                     index_name,
                     key_path,
                     unique,
-                    multi_entry
+                    multi_entry,
                 }) => {
                     if let Err(error) = Self::create_index(
                         connection,
@@ -297,7 +303,7 @@ impl SqliteEngine {
                         index_name,
                         key_path,
                         unique,
-                        multi_entry
+                        multi_entry,
                     ) {
                         schema_failed = true;
                         let _ = callback.send(BackendError::DbErr(format!("{error:?}")));
@@ -306,13 +312,21 @@ impl SqliteEngine {
                 AsyncOperation::Schema(AsyncSchemaOperation::CreateObjectStore { .. }) => {
                     unreachable!("Should be handled above");
                 },
-                AsyncOperation::Schema(AsyncSchemaOperation::DeleteIndex { index_name, callback }) => {
-                    if let Err(error) = Self::delete_index(connection, &request.store_name, index_name) {
+                AsyncOperation::Schema(AsyncSchemaOperation::DeleteIndex {
+                    index_name,
+                    callback,
+                }) => {
+                    if let Err(error) =
+                        Self::delete_index(connection, &request.store_name, index_name)
+                    {
                         schema_failed = true;
                         let _ = callback.send(BackendError::DbErr(format!("{error:?}")));
                     }
                 },
-                AsyncOperation::Schema(AsyncSchemaOperation::RenameObjectStore { new_name, callback }) => {
+                AsyncOperation::Schema(AsyncSchemaOperation::RenameObjectStore {
+                    new_name,
+                    callback,
+                }) => {
                     match connection.execute(
                         "UPDATE object_store SET name = ? WHERE id = ?",
                         params![new_name, object_store.id],
@@ -331,13 +345,14 @@ impl SqliteEngine {
                         let _ = callback.send(BackendError::DbErr(format!("{error:?}")));
                     }
                 },
-                AsyncOperation::Schema(AsyncSchemaOperation::RenameIndex { index_name, new_name, callback }) =>  {
-                    if let Err(error) = Self::rename_index(
-                        connection,
-                        &request.store_name,
-                        &index_name,
-                        &new_name
-                    ) {
+                AsyncOperation::Schema(AsyncSchemaOperation::RenameIndex {
+                    index_name,
+                    new_name,
+                    callback,
+                }) => {
+                    if let Err(error) =
+                        Self::rename_index(connection, &request.store_name, &index_name, &new_name)
+                    {
                         schema_failed = true;
                         let _ = callback.send(BackendError::DbErr(format!("{error:?}")));
                     }
@@ -771,7 +786,9 @@ impl KvsEngine for SqliteEngine {
 
     fn commit_write(&self, transaction: u64) -> Result<(), Error> {
         let mut writer = self.writer.lock().unwrap();
-        let Some(active) = writer.as_ref().filter(|active| active.transaction == transaction)
+        let Some(active) = writer
+            .as_ref()
+            .filter(|active| active.transaction == transaction)
         else {
             return Err(Error::InvalidQuery);
         };
@@ -787,7 +804,10 @@ impl KvsEngine for SqliteEngine {
 
     fn rollback_write(&self, transaction: u64) -> Result<(), Error> {
         let mut writer = self.writer.lock().unwrap();
-        if writer.as_ref().is_some_and(|active| active.transaction == transaction) {
+        if writer
+            .as_ref()
+            .is_some_and(|active| active.transaction == transaction)
+        {
             let active = writer.take().unwrap();
             if !active.connection.is_autocommit() {
                 active.connection.execute_batch("ROLLBACK")?;
@@ -830,12 +850,21 @@ impl KvsEngine for SqliteEngine {
         let writer = self.writer.clone();
         let writing = transaction.mode != IndexedDBTxnMode::Readonly;
         spawning_pool.spawn(move || {
-            let KvsTransaction { serial, requests, cancelled, .. } = transaction;
+            let KvsTransaction {
+                serial,
+                requests,
+                cancelled,
+                ..
+            } = transaction;
 
             if writing {
                 let mut writer = writer.lock().unwrap();
-                if let Some(active) = writer.as_mut().filter(|active| active.transaction == serial) {
-                    active.schema_failed |= Self::run_requests(&active.connection, requests, true, &cancelled);
+                if let Some(active) = writer
+                    .as_mut()
+                    .filter(|active| active.transaction == serial)
+                {
+                    active.schema_failed |=
+                        Self::run_requests(&active.connection, requests, true, &cancelled);
                 } else {
                     for request in requests {
                         request.operation.notify_error(BackendError::Abort);
@@ -848,7 +877,9 @@ impl KvsEngine for SqliteEngine {
                     },
                     Err(error) => {
                         for request in requests {
-                            request.operation.notify_error(BackendError::DbErr(format!("{error:?}")));
+                            request
+                                .operation
+                                .notify_error(BackendError::DbErr(format!("{error:?}")));
                         }
                     },
                 }
@@ -908,8 +939,8 @@ impl KvsEngine for SqliteEngine {
                 |row| object_store_model::Model::try_from(row),
             )?;
 
-            let mut stmt = connection
-                .prepare("SELECT * FROM object_store_index WHERE object_store_id = ?")?;
+            let mut stmt =
+                connection.prepare("SELECT * FROM object_store_index WHERE object_store_id = ?")?;
             let indexes = stmt
                 .query_map(params![object_store.id], |row| {
                     let model = object_store_index_model::Model::try_from(row)?;
@@ -1288,8 +1319,8 @@ mod tests {
 
         let transaction = 1;
         db.begin_write(transaction, Some(2)).unwrap();
-        let callback = GenericCallback::new(|error| panic!("Schema operation failed: {error:?}"))
-            .unwrap();
+        let callback =
+            GenericCallback::new(|error| panic!("Schema operation failed: {error:?}")).unwrap();
         let (done, completed) = std::sync::mpsc::channel();
         db.process_transaction(
             KvsTransaction {
@@ -1299,22 +1330,26 @@ mod tests {
                 requests: VecDeque::from([
                     KvsOperation {
                         store_name: "books".into(),
-                        operation: AsyncOperation::Schema(AsyncSchemaOperation::RenameObjectStore {
-                            callback: callback.clone(),
-                            new_name: "renamed".into(),
-                        }),
+                        operation: AsyncOperation::Schema(
+                            AsyncSchemaOperation::RenameObjectStore {
+                                callback: callback.clone(),
+                                new_name: "renamed".into(),
+                            },
+                        ),
                     },
                     KvsOperation {
                         store_name: "renamed".into(),
-                        operation: AsyncOperation::Schema(AsyncSchemaOperation::DeleteObjectStore {
-                            callback,
-                        }),
+                        operation: AsyncOperation::Schema(
+                            AsyncSchemaOperation::DeleteObjectStore { callback },
+                        ),
                     },
                 ]),
             },
             Box::new(move || done.send(()).unwrap()),
         );
-        completed.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+        completed
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap();
         assert!(db.object_store_names().unwrap().is_empty());
         assert_eq!(db.version().unwrap(), 1);
 
@@ -1322,12 +1357,8 @@ mod tests {
         let restored = SqliteEngine::object_store_by_name(&db.connection, "books").unwrap();
         assert_eq!(restored.id, original.id);
         assert_eq!(restored.auto_increment, 2);
-        let record = SqliteEngine::get_item(
-            &db.connection,
-            restored,
-            IndexedDBKeyRange::default(),
-        )
-        .unwrap();
+        let record =
+            SqliteEngine::get_item(&db.connection, restored, IndexedDBKeyRange::default()).unwrap();
         assert_eq!(record, Some(vec![1, 2, 3]));
         assert_eq!(db.version().unwrap(), 1);
     }
@@ -1373,33 +1404,56 @@ mod tests {
                 },
                 Box::new(move || done.send(()).unwrap()),
             );
-            completed.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+            completed
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .unwrap();
         };
         let (put, put_result) = std::sync::mpsc::channel();
-        submit_batch(AsyncOperation::ReadWrite(AsyncReadWriteOperation::PutItem {
-            callback: GenericCallback::new(move |result| put.send(result.unwrap()).unwrap()).unwrap(),
-            key: None,
-            value: vec![2],
-            should_overwrite: false,
-            key_generator_current_number: None,
-        }));
+        submit_batch(AsyncOperation::ReadWrite(
+            AsyncReadWriteOperation::PutItem {
+                callback: GenericCallback::new(move |result| put.send(result.unwrap()).unwrap())
+                    .unwrap(),
+                key: None,
+                value: vec![2],
+                should_overwrite: false,
+                key_generator_current_number: None,
+            },
+        ));
         assert_eq!(
-            put_result.recv_timeout(std::time::Duration::from_secs(5)).unwrap(),
+            put_result
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .unwrap(),
             Ok(PutItemResult::Key(IndexedDBKeyType::Number(2.0))),
         );
         assert_eq!(
-            SqliteEngine::count(&db.connection, original.clone(), IndexedDBKeyRange::default()).unwrap(),
+            SqliteEngine::count(
+                &db.connection,
+                original.clone(),
+                IndexedDBKeyRange::default()
+            )
+            .unwrap(),
             1,
         );
         let (cleared, clear_result) = std::sync::mpsc::channel();
         submit_batch(AsyncOperation::ReadWrite(AsyncReadWriteOperation::Clear(
             GenericCallback::new(move |result| cleared.send(result.unwrap()).unwrap()).unwrap(),
         )));
-        assert_eq!(clear_result.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), Ok(()));
+        assert_eq!(
+            clear_result
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .unwrap(),
+            Ok(())
+        );
         db.rollback_write(transaction).unwrap();
         assert_eq!(db.key_generator_current_number("books"), Some(2));
         assert_eq!(
-            SqliteEngine::get_all_items(&db.connection, original, IndexedDBKeyRange::default(), None).unwrap(),
+            SqliteEngine::get_all_items(
+                &db.connection,
+                original,
+                IndexedDBKeyRange::default(),
+                None
+            )
+            .unwrap(),
             vec![vec![1]],
         );
     }

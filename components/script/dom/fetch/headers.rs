@@ -416,7 +416,10 @@ impl Headers {
 }
 
 fn is_no_cors_safelisted_request_header_name(name: &str) -> bool {
-    matches!(name, "accept" | "accept-language" | "content-language" | "content-type")
+    matches!(
+        name,
+        "accept" | "accept-language" | "content-language" | "content-type"
+    )
 }
 
 fn is_no_cors_safelisted_request_header(name: &str, value: &[u8]) -> bool {

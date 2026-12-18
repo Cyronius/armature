@@ -603,24 +603,18 @@ impl IntersectionObserver {
         // (a single replaced box) and the SVG graphics elements inside it — have
         // no box-area rect. Fall back to their SVG geometry, mirroring
         // Element::GetBoundingClientRect.
-        if let Some(svg_rect) = target
-            .svg_client_rect(cx)
-            .map(|svg_rect| {
-                Rect::new(
-                    Point2D::new(
-                        Au::from_f64_px(svg_rect.x0),
-                        Au::from_f64_px(svg_rect.y0),
-                    ),
-                    Size2D::new(
-                        Au::from_f64_px(svg_rect.width()),
-                        Au::from_f64_px(svg_rect.height()),
-                    ),
-                )
-            })
-        {
-            if maybe_target_rect.is_none_or(|rect| {
-                rect.size.width == Au::new(0) && rect.size.height == Au::new(0)
-            }) {
+        if let Some(svg_rect) = target.svg_client_rect(cx).map(|svg_rect| {
+            Rect::new(
+                Point2D::new(Au::from_f64_px(svg_rect.x0), Au::from_f64_px(svg_rect.y0)),
+                Size2D::new(
+                    Au::from_f64_px(svg_rect.width()),
+                    Au::from_f64_px(svg_rect.height()),
+                ),
+            )
+        }) {
+            if maybe_target_rect
+                .is_none_or(|rect| rect.size.width == Au::new(0) && rect.size.height == Au::new(0))
+            {
                 maybe_target_rect = Some(svg_rect);
             }
         }

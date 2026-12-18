@@ -111,8 +111,8 @@ impl RTCRtpSender {
             }
         }
         let mut current = self.streams.borrow_mut();
-        let changed = current.len() != deduped.len()
-            || deduped
+        let changed = current.len() != deduped.len() ||
+            deduped
                 .iter()
                 .any(|d| !current.iter().any(|c| std::ptr::eq(&**c, &**d)));
         *current = deduped;

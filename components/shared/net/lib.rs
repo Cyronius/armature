@@ -907,10 +907,7 @@ pub enum CoreResourceMsg {
     /// Clear the network cache.
     ClearCache(Option<GenericSender<()>>),
     /// Register the service worker manager that selects controllers for a storage partition.
-    ServiceWorkerFetches(
-        GenericSender<ServiceWorkerFetchRequest>,
-        StoragePartition,
-    ),
+    ServiceWorkerFetches(GenericSender<ServiceWorkerFetchRequest>, StoragePartition),
     /// Message forwarded to file manager's handler
     ToFileManager(FileManagerThreadMsg),
     TotalSizeOfInFlightKeepAliveRecords(PipelineId, GenericSender<u64>),

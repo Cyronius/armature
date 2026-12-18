@@ -713,9 +713,15 @@ pub async fn main_fetch(
         // Tests for steps 17 and 18, before step 15 for borrowing concerns.
         let response_is_network_error = response.is_network_error();
         let should_replace_with_nosniff_error = !response_is_network_error &&
-            should_be_blocked_due_to_nosniff(request.destination, &response.actual_response().headers);
+            should_be_blocked_due_to_nosniff(
+                request.destination,
+                &response.actual_response().headers,
+            );
         let should_replace_with_mime_type_error = !response_is_network_error &&
-            should_be_blocked_due_to_mime_type(request.destination, &response.actual_response().headers);
+            should_be_blocked_due_to_mime_type(
+                request.destination,
+                &response.actual_response().headers,
+            );
         let should_replace_with_mixed_content = !response_is_network_error &&
             should_response_be_blocked_as_mixed_content(request, &response, &context.protocols);
         let should_replace_with_csp_error = csp_request.is_some_and(|csp_request| {

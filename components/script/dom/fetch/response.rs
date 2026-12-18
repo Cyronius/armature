@@ -137,8 +137,8 @@ impl Response {
     }
 
     pub(crate) fn error_stream(&self, cx: &mut js::context::JSContext, error: Error) {
-        if let Some(body) = self.fetch_body_stream.get()
-            && body.is_readable()
+        if let Some(body) = self.fetch_body_stream.get() &&
+            body.is_readable()
         {
             body.error_native(cx, error);
         }
@@ -170,12 +170,12 @@ impl Response {
             DOMResponseType::Opaqueredirect => ResponseType::OpaqueRedirect,
             DOMResponseType::Error => return Err(net_traits::NetworkError::ConnectionFailure),
         };
-        if self.is_unusable()
-            || response_type == ResponseType::Cors && request.mode == RequestMode::SameOrigin
-            || response_type == ResponseType::Opaque && request.mode != RequestMode::NoCors
-            || response_type == ResponseType::OpaqueRedirect
-                && request.redirect_mode != RedirectMode::Manual
-            || self.Redirected() && request.redirect_mode != RedirectMode::Follow
+        if self.is_unusable() ||
+            response_type == ResponseType::Cors && request.mode == RequestMode::SameOrigin ||
+            response_type == ResponseType::Opaque && request.mode != RequestMode::NoCors ||
+            response_type == ResponseType::OpaqueRedirect &&
+                request.redirect_mode != RedirectMode::Manual ||
+            self.Redirected() && request.redirect_mode != RedirectMode::Follow
         {
             return Err(net_traits::NetworkError::ConnectionFailure);
         }
@@ -562,8 +562,8 @@ fn initialize_response(
 
         // 6.3 If body’s type is non-null and response’s header list does not contain `Content-Type`,
         // then append (`Content-Type`, body’s type) to response’s header list.
-        if let Some(content_type_contents) = &body.content_type
-            && !response
+        if let Some(content_type_contents) = &body.content_type &&
+            !response
                 .Headers(cx)
                 .Has(ByteString::new(b"Content-Type".to_vec()))
                 .unwrap()
@@ -681,8 +681,8 @@ impl Response {
             response_type,
             DOMResponseType::Opaque | DOMResponseType::Opaqueredirect
         ) {
-            if let Some(url) = cached.url.clone()
-                && cached.status.raw_code() != 0
+            if let Some(url) = cached.url.clone() &&
+                cached.status.raw_code() != 0
             {
                 let mut metadata = Metadata::default(url);
                 metadata.status = cached.status;
@@ -825,8 +825,8 @@ impl Response {
         // Note, are these two actually mutually exclusive?
         if let Some(stream_consumer) = self.stream_consumer.borrow().as_ref() {
             stream_consumer.consume_chunk(&chunk);
-        } else if let Some(body) = self.fetch_body_stream.get()
-            && body.is_readable()
+        } else if let Some(body) = self.fetch_body_stream.get() &&
+            body.is_readable()
         {
             body.enqueue_native(cx, chunk.to_vec());
         }

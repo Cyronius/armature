@@ -4,7 +4,6 @@
 
 use std::cell::Cell;
 
-use crate::dom::bindings::reflector::DomGlobal;
 use dom_struct::dom_struct;
 use js::context::JSContext;
 use js::rust::HandleObject;
@@ -15,6 +14,7 @@ use crate::dom::bindings::codegen::Bindings::RTCSctpTransportBinding::{
     RTCSctpTransportMethods, RTCSctpTransportState,
 };
 use crate::dom::bindings::inheritance::Castable;
+use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::event::{Event, EventBubbles, EventCancelable};
 use crate::dom::eventtarget::EventTarget;

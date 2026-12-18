@@ -13,7 +13,9 @@ use stylo_atoms::Atom;
 // as `any` in the IDL and materialized as cached frozen arrays here, following
 // the ClipboardChangeEvent pattern.
 use crate::dom::bindings::codegen::Bindings::CookieStoreBinding::CookieChangeEvent_Binding::CookieChangeEventMethods;
-use crate::dom::bindings::codegen::Bindings::CookieStoreBinding::{CookieChangeEventInit, CookieList};
+use crate::dom::bindings::codegen::Bindings::CookieStoreBinding::{
+    CookieChangeEventInit, CookieList,
+};
 use crate::dom::bindings::codegen::Bindings::EventBinding::EventMethods;
 use crate::dom::bindings::frozenarray::CachedFrozenArray;
 use crate::dom::bindings::inheritance::Castable;

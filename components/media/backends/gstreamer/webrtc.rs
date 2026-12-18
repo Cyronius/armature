@@ -427,10 +427,10 @@ impl WebRtcControllerBackend for GStreamerWebRtcController {
     fn internal_event(&mut self, e: thread::InternalEvent) -> WebRtcResult {
         match e {
             InternalEvent::OnNegotiationNeeded => {
-                if self.streams.is_empty()
-                    && self.pending_streams.is_empty()
-                    && self.transceivers.is_empty()
-                    && self.data_channels.lock().unwrap().is_empty()
+                if self.streams.is_empty() &&
+                    self.pending_streams.is_empty() &&
+                    self.transceivers.is_empty() &&
+                    self.data_channels.lock().unwrap().is_empty()
                 {
                     // we have no streams
 
@@ -487,8 +487,8 @@ impl WebRtcControllerBackend for GStreamerWebRtcController {
             },
             InternalEvent::DataChannelBufferChanged(id) => {
                 let mut channels = self.data_channels.lock().unwrap();
-                if let Some(DataChannelEventTarget::Created(channel)) = channels.get_mut(&id)
-                    && let Some(drained_bytes) = channel.update_drained_bytes()
+                if let Some(DataChannelEventTarget::Created(channel)) = channels.get_mut(&id) &&
+                    let Some(drained_bytes) = channel.update_drained_bytes()
                 {
                     self.signaller.on_data_channel_event(
                         id,
@@ -498,9 +498,9 @@ impl WebRtcControllerBackend for GStreamerWebRtcController {
                 }
             },
             InternalEvent::DescriptionAdded(cb, description_type, ty, remote_offer_generation) => {
-                if description_type == DescriptionType::Remote
-                    && ty == SdpType::Offer
-                    && remote_offer_generation == self.remote_offer_generation
+                if description_type == DescriptionType::Remote &&
+                    ty == SdpType::Offer &&
+                    remote_offer_generation == self.remote_offer_generation
                 {
                     mem::swap(
                         &mut self.pending_remote_mline_info,
@@ -604,8 +604,8 @@ impl GStreamerWebRtcController {
         let mid = transceiver_mid(object);
         let media = mid.as_deref().and_then(|mid| remote_media(remote, mid));
         let remote_sending = media.is_some_and(|media| {
-            (media.port() != 0 || media.attributes().any(|attr| attr.key() == "bundle-only"))
-                && !media
+            (media.port() != 0 || media.attributes().any(|attr| attr.key() == "bundle-only")) &&
+                !media
                     .attributes()
                     .any(|attr| matches!(attr.key(), "inactive" | "recvonly"))
         });
@@ -680,9 +680,9 @@ impl GStreamerWebRtcController {
         if let Some(output) = &transceiver.output {
             let branch = Self::create_rtp_branch(track, transceiver.kind, output)?;
             branch.select();
-            if let Some(stream_id) = stream_id
-                && let Some(sink) = &transceiver.sink
-                && sink.find_property("msid").is_some()
+            if let Some(stream_id) = stream_id &&
+                let Some(sink) = &transceiver.sink &&
+                sink.find_property("msid").is_some()
             {
                 sink.set_property("msid", stream_id);
             }
@@ -732,8 +732,8 @@ impl GStreamerWebRtcController {
                 object.set_direction(direction);
             }
             let sink = sink.ok_or("Cannot request the transceiver's RTP sink")?;
-            if sink.property::<gstreamer_webrtc::WebRTCRTPTransceiver>("transceiver")
-                != transceiver.object
+            if sink.property::<gstreamer_webrtc::WebRTCRTPTransceiver>("transceiver") !=
+                transceiver.object
             {
                 self.webrtc.release_request_pad(&sink);
                 return Err(WebRtcError::from(
@@ -742,8 +742,8 @@ impl GStreamerWebRtcController {
             }
             sink
         };
-        if let Some(stream_id) = stream_id
-            && sink.find_property("msid").is_some()
+        if let Some(stream_id) = stream_id &&
+            sink.find_property("msid").is_some()
         {
             sink.set_property("msid", stream_id);
         }
@@ -1070,8 +1070,8 @@ impl GStreamerWebRtcController {
                             }
                             data_channels.remove(&id);
                         }
-                        if !closed_channel
-                            && register_data_channel(data_channels.clone(), id, channel).is_err()
+                        if !closed_channel &&
+                            register_data_channel(data_channels.clone(), id, channel).is_err()
                         {
                             warn!("Could not register data channel {:?}", id);
                             return None;
@@ -1115,8 +1115,8 @@ pub fn construct(
                     return;
                 }
                 pad.add_probe(gstreamer::PadProbeType::BUFFER, |_, info| {
-                    if let Some(gstreamer::PadProbeData::Buffer(buffer)) = &mut info.data
-                        && buffer.size() == 0
+                    if let Some(gstreamer::PadProbeData::Buffer(buffer)) = &mut info.data &&
+                        buffer.size() == 0
                     {
                         // GStreamer assigns the empty message PPID but emits a zero-length buffer.
                         // Add RFC 8831's wire byte after the channel's bufferedAmount accounting.
@@ -1158,8 +1158,8 @@ fn check_promise_reply(
 ) -> Result<Option<&gstreamer::StructureRef>, WebRtcError> {
     let reply =
         reply.map_err(|error| WebRtcError::from(format!("GStreamer promise failed: {error:?}")))?;
-    if let Some(reply) = reply
-        && let Ok(error) = reply.get::<glib::Error>("error")
+    if let Some(reply) = reply &&
+        let Ok(error) = reply.get::<glib::Error>("error")
     {
         return Err(error.into());
     }
@@ -1205,8 +1205,8 @@ fn on_incoming_stream(
             };
             let (track, sink) = receiver_stream(&receivers, &transceiver, kind);
             if sink.parent().is_some() {
-                if let Some(input) = sink.static_pad("sink")
-                    && !input.is_linked()
+                if let Some(input) = sink.static_pad("sink") &&
+                    !input.is_linked()
                 {
                     if let Err(error) = pad.link(&input) {
                         warn!("Could not reconnect decoded WebRTC media: {error:?}");
