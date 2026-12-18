@@ -25,9 +25,8 @@ promise_test(async t => {
     await wait_for_state(t, registration.installing, 'activated');
 
     // Navigation should trigger update.
-    const update = wait_for_update(t, registration);
     frame = await with_iframe(scope);
-    await update;
+    await wait_for_update(t, registration);
   }
 
   try {
@@ -49,14 +48,12 @@ promise_test(async t => {
     await wait_for_state(t, registration.installing, 'activated');
 
     // Navigation should trigger update (network fallback).
-    const fallbackUpdate = wait_for_update(t, registration);
     frame = await with_iframe(scope + '?ignore');
-    await fallbackUpdate;
+    await wait_for_update(t, registration);
 
     // Navigation should trigger update (respondWith called).
-    const interceptedUpdate = wait_for_update(t, registration);
     frame.src = scope + '?string';
-    await interceptedUpdate;
+    await wait_for_update(t, registration);
   }
 
   try {
