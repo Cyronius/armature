@@ -19,7 +19,7 @@ use kurbo::{
     Affine, BezPath, Cap, Ellipse, Join, Line, ParamCurve, ParamCurveArclen, ParamCurveDeriv,
     PathEl, PathSeg, Point, Rect, Shape, Stroke, StrokeOpts, stroke,
 };
-use layout_api::BoxAreaType;
+use layout_api::{BoxAreaType, computed_transform_matrix};
 use style::values::computed::transform::TransformBox;
 use style::values::computed::{
     DProperty, Length as CSSLength, NonNegativeLengthPercentageOrAuto, Size as ComputedSize,
@@ -165,7 +165,7 @@ impl SVGShapeGeometry {
         if length == 0.0 { 0.0 } else { length }
     }
 
-    pub(crate) fn winding(&self, point: Point) -> i32 {
+    fn winding(&self, point: Point) -> i32 {
         match self {
             Self::Path(path) | Self::RoundedRect { path, .. } => path.winding(point),
             Self::Ellipse(ellipse) => ellipse.winding(point),
@@ -174,7 +174,7 @@ impl SVGShapeGeometry {
     }
 
     /// The winding number is undefined on the outline; test it explicitly for fill queries.
-    pub(crate) fn is_on_fill_boundary(&self, point: Point) -> bool {
+    fn is_on_fill_boundary(&self, point: Point) -> bool {
         if !point.x.is_finite() || !point.y.is_finite() {
             return false;
         }
@@ -192,6 +192,19 @@ impl SVGShapeGeometry {
                 kurbo::ParamCurveNearest::nearest(line, point, ACCURACY).distance_sq <= 1e-12
             },
         }
+    }
+
+    pub(crate) fn contains_fill(&self, point: Point, even_odd: bool) -> bool {
+        if !point.x.is_finite() || !point.y.is_finite() {
+            return false;
+        }
+        let winding = self.winding(point);
+        let inside = if even_odd {
+            winding % 2 != 0
+        } else {
+            winding != 0
+        };
+        inside || self.is_on_fill_boundary(point)
     }
 
     fn segments(&self) -> Vec<PathSeg> {
@@ -239,14 +252,7 @@ impl SVGShapeGeometry {
         Some(kurbo::ParamCurve::end(last))
     }
 
-    /// Test the painted stroke shape, including caps, joins and dash gaps. The stroke paint
-    /// itself does not affect `isPointInStroke()`.
-    pub(crate) fn is_point_in_stroke(
-        &self,
-        cx: &mut JSContext,
-        element: &SVGElement,
-        point: Point,
-    ) -> bool {
+    fn stroke_style(&self, cx: &mut JSContext, element: &SVGElement) -> Option<Stroke> {
         let computed_style = element.upcast::<Element>().style();
         let viewport_length = element
             .viewport_element()
@@ -270,8 +276,8 @@ impl SVGShapeGeometry {
                 .parse::<f64>()
                 .unwrap_or(1.0),
         };
-        if !width.is_finite() || width <= 0.0 || !point.x.is_finite() || !point.y.is_finite() {
-            return false;
+        if !width.is_finite() || width <= 0.0 {
+            return None;
         }
         let cap = match computed_value(element, "stroke-linecap").as_str() {
             "round" => Cap::Round,
@@ -325,7 +331,11 @@ impl SVGShapeGeometry {
             style = style.with_dashes(offset * scale, dashes.into_iter().map(|dash| dash * scale));
         }
 
-        let path = match self {
+        Some(style)
+    }
+
+    fn bezier_path(&self) -> BezPath {
+        match self {
             Self::Path(path) | Self::RoundedRect { path, .. } => path.clone(),
             Self::Ellipse(ellipse) => ellipse.to_path(ACCURACY),
             Self::Line(line) => {
@@ -334,21 +344,55 @@ impl SVGShapeGeometry {
                 path.line_to(line.p1);
                 path
             },
-        };
-        let transform = if computed_value(element, "vector-effect") == "non-scaling-stroke" {
-            current_transform_impl(cx, element, true, true)
-        } else {
-            Affine::IDENTITY
-        };
-        let path = transform * path;
-        let point = transform * point;
-        let outline = stroke(
+        }
+    }
+
+    fn stroke_outline(&self, style: &Stroke, stroke_space: Affine) -> BezPath {
+        let path = stroke_space * self.bezier_path();
+        stroke(
             path.elements().iter().copied(),
-            &style,
+            style,
             &StrokeOpts::default(),
             ACCURACY,
-        );
+        )
+    }
+
+    /// Test the stroke shape, including caps, joins and dash gaps.
+    pub(crate) fn is_point_in_stroke(
+        &self,
+        cx: &mut JSContext,
+        element: &SVGElement,
+        point: Point,
+    ) -> bool {
+        if !point.x.is_finite() || !point.y.is_finite() {
+            return false;
+        }
+        let Some(style) = self.stroke_style(cx, element) else {
+            return false;
+        };
+        let transform = stroke_space(cx, element);
+        if transform == Affine::IDENTITY &&
+            style.dash_pattern.is_empty() &&
+            let Self::Ellipse(ellipse) = self
+        {
+            let radii = ellipse.radii();
+            if radii.x == radii.y {
+                // Bézier approximations can put a point on a circular stroke's inner edge
+                // outside the outline. Both stroke boundaries are exact concentric circles.
+                return ((point - ellipse.center()).hypot() - radii.x).abs() <= style.width / 2.0;
+            }
+        }
+        let point = transform * point;
+        let outline = self.stroke_outline(&style, transform);
         outline.winding(point) != 0 || Self::Path(outline).is_on_fill_boundary(point)
+    }
+}
+
+fn stroke_space(cx: &mut JSContext, element: &SVGElement) -> Affine {
+    if computed_value(element, "vector-effect") == "non-scaling-stroke" {
+        current_transform_impl(cx, element, true, true)
+    } else {
+        Affine::IDENTITY
     }
 }
 
@@ -1077,10 +1121,8 @@ fn stroke_element_transform(cx: &mut JSContext, element: &SVGElement) -> Affine 
         CSSPoint::new(CSSLength::new(0.0), CSSLength::new(0.0)),
         CSSSize::new(CSSLength::new(0.0), CSSLength::new(0.0)),
     );
-    let Ok((matrix, false)) = style
-        .get_box()
-        .transform
-        .to_transform_3d_matrix_f64(Some(&reference_box))
+    let Some(matrix) =
+        computed_transform_matrix(&style, &reference_box).filter(|matrix| matrix.is_2d())
     else {
         return animated * motion;
     };
@@ -1617,15 +1659,7 @@ fn clip_content_contains_point(
         return false;
     }
     if let Some(geometry) = shape_geometry(cx, node) {
-        if geometry.is_on_fill_boundary(point) {
-            return true;
-        }
-        let winding = geometry.winding(point);
-        return if computed_value(node, "clip-rule") == "evenodd" {
-            winding % 2 != 0
-        } else {
-            winding != 0
-        };
+        return geometry.contains_fill(point, computed_value(node, "clip-rule") == "evenodd");
     }
     if node.upcast::<Element>().local_name() == &local_name!("use") {
         let Some(referenced) = referenced_element(cx.no_gc(), node) else {
@@ -1964,9 +1998,8 @@ fn nested_svg_css_transform(svg: &SVGElement, width: f64, height: f64) -> Affine
             CSSLength::new(reference_height as f32),
         ),
     );
-    let Ok((matrix, false)) = box_style
-        .transform
-        .to_transform_3d_matrix_f64(Some(&reference_box))
+    let Some(matrix) =
+        computed_transform_matrix(&style, &reference_box).filter(|matrix| matrix.is_2d())
     else {
         return Affine::IDENTITY;
     };
@@ -2129,6 +2162,123 @@ pub(crate) fn computed_value(element: &SVGElement, name: &str) -> String {
     ))
 }
 
+fn hit_sensitive_paint(element: &SVGElement, pointer_events: &str) -> Option<(bool, bool)> {
+    let fill_painted = computed_value(element, "fill") != "none";
+    let stroke_painted = computed_value(element, "stroke") != "none";
+    let (use_visibility, fill_sensitive, stroke_sensitive) = match pointer_events {
+        "none" => return None,
+        "visiblefill" => (true, true, false),
+        "visiblestroke" => (true, false, true),
+        "visible" => (true, true, true),
+        "painted" => (false, fill_painted, stroke_painted),
+        "fill" => (false, true, false),
+        "stroke" => (false, false, true),
+        "all" => (false, true, true),
+        // `auto` and `visiblePainted`.
+        _ => (true, fill_painted, stroke_painted),
+    };
+    (!use_visibility || computed_value(element, "visibility") == "visible")
+        .then_some((fill_sensitive, stroke_sensitive))
+}
+
+/// The bounds of the region that can receive pointer events, in the element's user space.
+pub(crate) fn pointer_sensitive_bounds(cx: &mut JSContext, element: &SVGElement) -> Option<Rect> {
+    if is_never_rendered(element) {
+        return None;
+    }
+    let pointer_events = computed_value(element, "pointer-events").to_ascii_lowercase();
+    let (fill, stroke) = if pointer_events == "bounding-box" {
+        (true, false)
+    } else {
+        hit_sensitive_paint(element, &pointer_events)?
+    };
+    bounding_box_with_options(cx, element, fill, stroke, false, true)
+}
+
+/// After rejecting rectangles outside the hit-sensitive bounds, test a shape's actual outline.
+/// Text, images and reference subtrees still use their bounds for rectangle queries.
+pub(crate) fn shape_intersects_rect(
+    cx: &mut JSContext,
+    element: &SVGElement,
+    transform: Affine,
+    rect: Rect,
+) -> bool {
+    let Some(geometry) = shape_geometry(cx, element) else {
+        return true;
+    };
+    let pointer_events = computed_value(element, "pointer-events").to_ascii_lowercase();
+    if pointer_events == "bounding-box" {
+        return true;
+    }
+    let Some((fill, stroke)) = hit_sensitive_paint(element, &pointer_events) else {
+        return false;
+    };
+    if fill && !matches!(geometry, SVGShapeGeometry::Line(_)) {
+        let fill_path = transform * close_fill_subpaths(&geometry.bezier_path());
+        let even_odd = computed_value(element, "fill-rule") == "evenodd";
+        if path_intersects_rect(&fill_path, rect, even_odd) {
+            return true;
+        }
+    }
+    if stroke && let Some(style) = geometry.stroke_style(cx, element) {
+        let stroke_space = stroke_space(cx, element);
+        if stroke_space.determinant() != 0.0 {
+            let outline = geometry.stroke_outline(&style, stroke_space);
+            let outline = (transform * stroke_space.inverse()) * outline;
+            return path_intersects_rect(&outline, rect, false);
+        }
+    }
+    false
+}
+
+fn close_fill_subpaths(path: &BezPath) -> BezPath {
+    let mut closed = BezPath::new();
+    let mut has_open_subpath = false;
+    for command in path.elements().iter().copied() {
+        match command {
+            PathEl::MoveTo(_) => {
+                if has_open_subpath {
+                    closed.close_path();
+                }
+                has_open_subpath = false;
+            },
+            PathEl::ClosePath => has_open_subpath = false,
+            _ => has_open_subpath = true,
+        }
+        closed.push(command);
+    }
+    if has_open_subpath {
+        closed.close_path();
+    }
+    closed
+}
+
+fn path_intersects_rect(path: &BezPath, rect: Rect, even_odd: bool) -> bool {
+    let top_left = Point::new(rect.x0, rect.y0);
+    let top_right = Point::new(rect.x1, rect.y0);
+    let bottom_left = Point::new(rect.x0, rect.y1);
+    let bottom_right = Point::new(rect.x1, rect.y1);
+    let edges = [
+        Line::new(top_left, top_right),
+        Line::new(top_right, bottom_right),
+        Line::new(bottom_right, bottom_left),
+        Line::new(bottom_left, top_left),
+    ];
+    let winding = path.winding(rect.center());
+    let inside = if even_odd {
+        winding % 2 != 0
+    } else {
+        winding != 0
+    };
+    inside ||
+        path.segments().any(|curve| {
+            rect.contains(curve.start()) ||
+                edges
+                    .iter()
+                    .any(|edge| !curve.intersect_line(*edge).is_empty())
+        })
+}
+
 /// Whether the point `point`, in the user space of `element`, hits it, given what its
 /// `pointer-events`, `visibility`, `fill` and `stroke` make sensitive.
 ///
@@ -2166,43 +2316,18 @@ fn hits_element(cx: &mut JSContext, element: &SVGElement, point: Point) -> bool 
     } else {
         false
     };
-    let winding = geometry
-        .as_ref()
-        .map_or(0, |geometry| geometry.winding(point));
-
-    let visible = computed_value(element, "visibility") == "visible";
-    let fill_painted = computed_value(element, "fill") != "none";
-    let stroke_painted = computed_value(element, "stroke") != "none";
-    let (use_visibility, fill_sensitive, stroke_sensitive) = match pointer_events.as_str() {
-        "visiblefill" => (true, true, false),
-        "visiblestroke" => (true, false, true),
-        "visible" => (true, true, true),
-        "painted" => (false, fill_painted, stroke_painted),
-        "fill" => (false, true, false),
-        "stroke" => (false, false, true),
-        "all" => (false, true, true),
-        // `auto` and `visiblePainted`.
-        _ => (true, fill_painted, stroke_painted),
-    };
-    if use_visibility && !visible {
+    let Some((fill_sensitive, stroke_sensitive)) = hit_sensitive_paint(element, &pointer_events)
+    else {
         return false;
-    }
-    if geometry.is_none() {
+    };
+    let Some(geometry) = geometry else {
         return in_box &&
             (fill_sensitive || stroke_sensitive || local_name == local_name!("image"));
-    }
-    if fill_sensitive && winding != 0 {
-        let inside = if computed_value(element, "fill-rule") == "evenodd" {
-            winding % 2 != 0
-        } else {
-            true
-        };
-        if inside {
-            return true;
-        }
-    }
-    stroke_sensitive &&
-        geometry.is_some_and(|geometry| geometry.is_point_in_stroke(cx, element, point))
+    };
+    (fill_sensitive &&
+        !matches!(geometry, SVGShapeGeometry::Line(_)) &&
+        geometry.contains_fill(point, computed_value(element, "fill-rule") == "evenodd")) ||
+        (stroke_sensitive && geometry.is_point_in_stroke(cx, element, point))
 }
 
 /// Hit the rendered descendants of a referenced `<use>` source. Its copy is not

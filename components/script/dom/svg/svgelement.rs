@@ -66,7 +66,9 @@ use crate::dom::svg::svgpointlist::SVGPointList;
 use crate::dom::svg::svgrectelement::SVGRectElement;
 use crate::dom::svg::svgstringlist::SVGStringList;
 use crate::dom::svg::svgsvgelement::SVGSVGElement;
+use crate::dom::svg::svgtransformlist::parse_transform_items;
 use crate::dom::svg::svgtypes::{SVGLengthDirection, SVGLengthValue, is_svg_whitespace};
+use crate::dom::svg::svguseelement::SVGUseElement;
 use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollRequirement};
 
 /// An object of the SVG DOM that reflects an attribute of an element, like an
@@ -605,7 +607,9 @@ impl SVGElement {
     pub(crate) fn viewport_element(&self) -> Option<DomRoot<SVGSVGElement>> {
         self.upcast::<Node>()
             .ancestors()
-            .take_while(|ancestor| ancestor.is::<SVGElement>())
+            .take_while(|ancestor| {
+                ancestor.is::<SVGElement>() && !ancestor.is::<SVGForeignObjectElement>()
+            })
             .find_map(DomRoot::downcast::<SVGSVGElement>)
     }
 
@@ -1101,7 +1105,7 @@ impl<'dom> LayoutDom<'dom, SVGElement> {
             self.upcast::<Node>()
                 .parent_node_ref()
                 .is_some_and(|parent| parent.is::<SVGElement>());
-        if has_geometry_size || is_nested_svg {
+        if has_geometry_size || is_nested_svg || element.is::<SVGUseElement>() {
             self.parse_svg_attribute(&mut parser_context, "x", longhands::x::parse_declared, push);
             self.parse_svg_attribute(&mut parser_context, "y", longhands::y::parse_declared, push);
         }
@@ -1183,6 +1187,16 @@ impl<'dom> LayoutDom<'dom, SVGElement> {
         let Ok(property_id) = PropertyId::parse_enabled_for_all_content(property_name) else {
             return;
         };
+        let svg_transforms = if property_name == "transform" {
+            // Transform presentation attributes use the SVG grammar, including unitless
+            // angles and lengths. The CSS property has a different grammar.
+            let Some(items) = parse_transform_items(value).filter(|items| !items.is_empty()) else {
+                return;
+            };
+            Some(items)
+        } else {
+            None
+        };
         let mut declarations = SourcePropertyDeclaration::default();
         let mut parser = cssparser::Parser::new(value);
         if parser
@@ -1199,13 +1213,13 @@ impl<'dom> LayoutDom<'dom, SVGElement> {
             for declaration in declarations.drain().declarations {
                 push(declaration);
             }
-        } else if pref!(layout_servo_svg_enabled) &&
-            property_name == "transform" &&
-            !value.trim().is_empty() &&
-            let Ok(svgtypes::Transform { a, b, c, d, e, f }) = value.parse()
-        {
+        } else if let Some(items) = svg_transforms {
             // SVG transform attributes also accept space-separated arguments and a
             // rotation center. Cascade a CSS equivalent so authored CSS can override it.
+            let [a, b, c, d, e, f] = items
+                .iter()
+                .fold(kurbo::Affine::IDENTITY, |matrix, item| matrix * item.matrix)
+                .as_coeffs();
             let css = format!("matrix({a},{b},{c},{d},{e},{f})");
             let mut parser = cssparser::Parser::new(&css);
             if let Ok(transform) = parser

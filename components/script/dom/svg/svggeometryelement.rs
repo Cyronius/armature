@@ -72,16 +72,8 @@ impl SVGGeometryElementMethods<crate::DomTypeHolder> for SVGGeometryElement {
             return false;
         };
         let point = kurbo::Point::new(point.x, point.y);
-        if geometry.is_on_fill_boundary(point) {
-            return true;
-        }
-        let winding = geometry.winding(point);
         let even_odd = svggeometry::computed_value(self.upcast(), "fill-rule") == "evenodd";
-        if even_odd {
-            winding % 2 != 0
-        } else {
-            winding != 0
-        }
+        geometry.contains_fill(point, even_odd)
     }
 
     /// <https://svgwg.org/svg2-draft/types.html#__svg__SVGGeometryElement__isPointInStroke>

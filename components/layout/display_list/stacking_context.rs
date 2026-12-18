@@ -9,6 +9,7 @@ use std::sync::Arc;
 use app_units::Au;
 use embedder_traits::ViewportDetails;
 use euclid::{Point2D, Rect, SideOffsets2D, Size2D};
+use layout_api::computed_transform_matrix;
 use malloc_size_of_derive::MallocSizeOf;
 use paint_api::display_list::{
     AxesScrollSensitivity, PaintDisplayListInfo, ReferenceFrameNodeInfo, ScrollType,
@@ -26,12 +27,9 @@ use style::computed_values::text_decoration_style::T as TextDecorationStyle;
 use style::computed_values::text_decoration_thickness::T as TextDecorationThickness;
 use style::dom::OpaqueNode;
 use style::selector_parser::PseudoElement;
-use style::values::computed::angle::Angle;
 use style::values::computed::{ClipRectOrAuto, Length, TextDecorationLine, TopLayer, TransformBox};
 use style::values::generics::box_::{OverflowClipMarginBox, Perspective};
-use style::values::generics::transform::{
-    self, GenericRotate, GenericScale, GenericTranslate, get_normalized_vector_and_angle,
-};
+use style::values::generics::transform;
 use style_traits::CSSPixel;
 use webrender_api::units::{LayoutPoint, LayoutRect, LayoutTransform, LayoutVector2D};
 use webrender_api::{self as wr, BorderRadius};
@@ -1528,43 +1526,16 @@ impl BoxFragment {
         border_rect: &Rect<Au, CSSPixel>,
     ) -> Option<LayoutTransform> {
         let style = self.style();
-        let list = &style.get_box().transform;
         // The transform functions and the transform origin are relative to the reference box,
         // but the returned matrix is relative to the origin of the border box.
         let reference_box = self.transform_reference_box(border_rect);
         let reference_box_offset = reference_box.origin - border_rect.origin;
-        let length_rect = au_rect_to_length_rect(&reference_box);
-        // https://drafts.csswg.org/css-transforms-2/#individual-transforms
-        let rotate = match style.get_rotate() {
-            GenericRotate::Rotate(angle) => (0., 0., 1., *angle),
-            GenericRotate::Rotate3D(x, y, z, angle) => {
-                // These are the raw, unormalized values from CSS, but euclid expects
-                // rotation input to be normalized, so we must do that first.
-                get_normalized_vector_and_angle(*x, *y, *z, *angle)
-            },
-            GenericRotate::None => (0., 0., 1., Angle::zero()),
-        };
-        let scale = match style.get_scale() {
-            GenericScale::Scale(sx, sy, sz) => (*sx, *sy, *sz),
-            GenericScale::None => (1., 1., 1.),
-        };
-        let translation = match style.get_translate() {
-            GenericTranslate::Translate(x, y, z) => LayoutTransform::translation(
-                x.resolve(length_rect.size.width).px(),
-                y.resolve(length_rect.size.height).px(),
-                z.px(),
-            ),
-            GenericTranslate::None => LayoutTransform::identity(),
-        };
-
-        let angle = euclid::Angle::radians(rotate.3.radians());
-        let transform_base = list
-            .to_transform_3d_matrix(Some(&length_rect.to_untyped()))
-            .ok()?;
-        let transform = LayoutTransform::from_untyped(&transform_base.0)
-            .then_rotate(rotate.0, rotate.1, rotate.2, angle)
-            .then_scale(scale.0, scale.1, scale.2)
-            .then(&translation);
+        let length_rect = au_rect_to_length_rect(&reference_box).to_untyped();
+        let transform = LayoutTransform::from_array(
+            computed_transform_matrix(&style, &length_rect)?
+                .to_array()
+                .map(|value| value.min(f32::MAX as f64).max(f32::MIN as f64) as f32),
+        );
 
         let transform_origin = &style.get_box().transform_origin;
         let transform_origin_x = (reference_box_offset.x +

@@ -16,6 +16,7 @@ mod layout_dom;
 mod layout_element;
 mod layout_node;
 mod pseudo_element_chain;
+mod transform;
 
 use std::any::Any;
 use std::rc::Rc;
@@ -83,6 +84,7 @@ use style::stylist::Stylist;
 use style::thread_state::{self, ThreadState};
 use style::values::computed::Overflow;
 use style_traits::CSSPixel;
+pub use transform::computed_transform_matrix;
 use uuid::Uuid;
 use webrender_api::units::{DeviceIntSize, LayoutPoint, LayoutVector2D};
 use webrender_api::{ExternalScrollId, ImageKey};

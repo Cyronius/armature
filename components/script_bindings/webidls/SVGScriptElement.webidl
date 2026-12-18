@@ -8,6 +8,10 @@ interface SVGScriptElement : SVGElement {
   [CEReactions]
            attribute DOMString type;
   [CEReactions]
+           attribute boolean async;
+  [CEReactions]
+           attribute boolean defer;
+  [CEReactions]
            attribute DOMString? crossOrigin;
   [CEReactions]
            attribute DOMString referrerPolicy;

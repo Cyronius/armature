@@ -99,6 +99,7 @@ impl VirtualMethods for SVGScriptElement {
         self.super_type()
             .unwrap()
             .attribute_mutated(cx, attr, mutation);
+        self.update_force_async(attr, mutation);
         if *attr.local_name() == local_name!("href") &&
             matches!(attr.namespace(), &ns!() | &ns!(xlink))
         {
@@ -145,6 +146,20 @@ impl SVGScriptElementMethods<crate::DomTypeHolder> for SVGScriptElement {
     make_getter!(Type, "type");
     // https://svgwg.org/svg2-draft/interact.html#__svg__SVGScriptElement__type
     make_setter!(SetType, "type");
+
+    /// <https://html.spec.whatwg.org/multipage/#dom-script-async>
+    fn Async(&self) -> bool {
+        self.is_async()
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#dom-script-async>
+    fn SetAsync(&self, cx: &mut JSContext, value: bool) {
+        self.set_async(cx, value);
+    }
+
+    // https://html.spec.whatwg.org/multipage/#dom-script-defer
+    make_bool_getter!(Defer, "defer");
+    make_bool_setter!(SetDefer, "defer");
 
     /// <https://svgwg.org/svg2-draft/interact.html#__svg__SVGScriptElement__crossOrigin>
     fn GetCrossOrigin(&self) -> Option<DOMString> {

@@ -6,6 +6,7 @@
 
 use app_units::Au;
 use euclid::default::{Point2D, Rect, Size2D};
+use layout_api::computed_transform_matrix;
 use servo_svg::style::paint::{FillParams, FillRule, LineCap, LineJoin, StrokeParams};
 use servo_svg::style::paint_servers::PaintServer;
 use servo_svg::style::{
@@ -194,7 +195,7 @@ pub(crate) fn svg_color(color: AbsoluteColor) -> svgtypes::Color {
     )
 }
 
-/// The transform of an element from its computed `transform`, `transform-origin` and
+/// The transform of an element from its computed transforms, `transform-origin` and
 /// `transform-box`. `object_box` is the object bounding box, for `fill-box`, and `viewport` the
 /// size of the nearest SVG viewport, for `view-box`.
 ///
@@ -205,7 +206,7 @@ pub(crate) fn transform(
     viewport: (f32, f32),
 ) -> Option<TransformOp> {
     let box_style = style.get_box();
-    if box_style.transform.0.is_empty() {
+    if !style.has_transform_style() {
         return None;
     }
     let view_box = Rect::new(Point2D::zero(), Size2D::new(viewport.0, viewport.1));
@@ -229,10 +230,7 @@ pub(crate) fn transform(
             CssLength::new(zoom.zoom(reference.size.height)),
         ),
     );
-    let (matrix, _) = box_style
-        .transform
-        .to_transform_3d_matrix_f64(Some(&zoomed_reference))
-        .ok()?;
+    let matrix = computed_transform_matrix(style, &zoomed_reference)?;
     let origin = &box_style.transform_origin;
     let origin_x = reference.origin.x +
         zoom.unzoom(

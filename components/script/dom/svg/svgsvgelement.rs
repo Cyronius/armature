@@ -627,16 +627,59 @@ impl SVGSVGElement {
 }
 
 impl SVGSVGElement {
-    /// Whether the bounding box of `element`, in the user space of this element, intersects
-    /// `rect`, or with `enclosure`, lies inside it.
-    fn check_element(
+    fn is_geometry_query_candidate(element: &SVGElement) -> bool {
+        svggeometry::shape_geometry_kind(element) ||
+            matches!(
+                element.upcast::<Element>().local_name(),
+                &local_name!("text") | &local_name!("image") | &local_name!("use")
+            )
+    }
+
+    fn geometry_query_candidates(
+        root: &Node,
+        include_root: bool,
+    ) -> impl Iterator<Item = DomRoot<SVGElement>> + use<> {
+        let mut nodes = root.traverse_preorder(ShadowIncluding::No);
+        if !include_root {
+            nodes.next();
+        }
+        std::iter::from_fn(move || {
+            loop {
+                if nodes
+                    .peek()?
+                    .downcast::<SVGElement>()
+                    .is_some_and(|element| {
+                        matches!(
+                            element.upcast::<Element>().local_name(),
+                            &local_name!("svg") |
+                                &local_name!("g") |
+                                &local_name!("a") |
+                                &local_name!("switch")
+                        )
+                    })
+                {
+                    nodes.next();
+                    continue;
+                }
+                let node = nodes.next_skipping_children()?;
+                if let Some(element) = DomRoot::downcast::<SVGElement>(node) &&
+                    Self::is_geometry_query_candidate(&element)
+                {
+                    return Some(element);
+                }
+            }
+        })
+    }
+
+    /// Whether the hit-sensitive bounds of a graphics element intersect or lie inside `rect`.
+    fn check_graphics_element(
         &self,
         cx: &mut JSContext,
         element: &SVGElement,
         rect: &DOMRectReadOnly,
         enclosure: bool,
     ) -> bool {
-        let Some(bbox) = svggeometry::bounding_box(cx, element) else {
+        let Some(bbox) = svggeometry::pointer_sensitive_bounds(cx, element) else {
             return false;
         };
         let transform = svggeometry::transform_to_user_space_of(cx, element, self.upcast());
@@ -650,9 +693,29 @@ impl SVGSVGElement {
         if enclosure {
             rect.contains_rect(bbox)
         } else {
-            rect.intersect(bbox).area() > 0.0 ||
-                (bbox.area() == 0.0 && rect.intersect(bbox) == bbox)
+            let intersection = rect.intersect(bbox);
+            (intersection.area() > 0.0 &&
+                svggeometry::shape_intersects_rect(cx, element, transform, intersection)) ||
+                (bbox.area() == 0.0 && intersection == bbox)
         }
+    }
+
+    /// A group matches only when every graphics element within it matches the rectangle.
+    fn check_element(
+        &self,
+        cx: &mut JSContext,
+        element: &SVGElement,
+        rect: &DOMRectReadOnly,
+        enclosure: bool,
+    ) -> bool {
+        let node = element.upcast::<Node>();
+        if !self.upcast::<Node>().is_inclusive_ancestor_of(node) {
+            return false;
+        }
+        let mut candidates = Self::geometry_query_candidates(node, true).peekable();
+        candidates.peek().is_some() &&
+            candidates
+                .all(|candidate| self.check_graphics_element(cx, &candidate, rect, enclosure))
     }
 
     /// The graphics elements below this one, or below `reference_element`, that intersect
@@ -665,22 +728,12 @@ impl SVGSVGElement {
         enclosure: bool,
     ) -> DomRoot<NodeList> {
         let root = reference_element.map_or(self.upcast::<Node>(), |element| element.upcast());
-        let candidates: Vec<DomRoot<SVGElement>> = root
-            .traverse_preorder(ShadowIncluding::No)
-            .skip(1)
-            .filter_map(DomRoot::downcast::<SVGElement>)
-            .filter(|element| {
-                svggeometry::shape_geometry_kind(element) ||
-                    matches!(
-                        element.upcast::<Element>().local_name(),
-                        &local_name!("text") | &local_name!("image") | &local_name!("use")
-                    )
-            })
-            .collect();
         let mut matching = Vec::new();
-        for candidate in candidates {
-            if self.check_element(cx, &candidate, rect, enclosure) {
-                matching.push(DomRoot::upcast::<Node>(candidate));
+        if self.upcast::<Node>().is_inclusive_ancestor_of(root) {
+            for candidate in Self::geometry_query_candidates(root, false) {
+                if self.check_graphics_element(cx, &candidate, rect, enclosure) {
+                    matching.push(DomRoot::upcast::<Node>(candidate));
+                }
             }
         }
         NodeList::new_simple_list(cx, &self.owner_window(), matching.into_iter())
