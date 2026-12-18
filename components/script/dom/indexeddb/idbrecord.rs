@@ -35,7 +35,8 @@ impl IDBRecord {
         record: IndexedDBRecord,
     ) -> Fallible<DomRoot<Self>> {
         rooted!(&in(cx) let mut value = UndefinedValue());
-        let data = postcard::from_bytes(&record.value).map_err(|_| Error::Data(None))?;
+        let data = postcard::from_bytes(&record.value)
+            .map_err(|_| Error::Data(Some("The stored record could not be read".into())))?;
         structuredclone::read(cx, global, data, value.handle_mut())?;
 
         rooted!(&in(cx) let mut key = UndefinedValue());

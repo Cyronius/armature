@@ -285,7 +285,14 @@ impl IDBFactory {
                 // Closing from upgradeneeded still lets the upgrade commit,
                 // but the open request cannot return a closed connection.
                 if connection.is_close_pending() {
-                    self.dispatch_error(cx, name, id, Error::Abort(None));
+                    self.dispatch_error(
+                        cx,
+                        name,
+                        id,
+                        Error::Abort(Some(
+                            "The connection was closed before the open request finished".into(),
+                        )),
+                    );
                     return;
                 }
 
@@ -326,11 +333,23 @@ impl IDBFactory {
             },
             ConnectionMsg::VersionError { name, id } => {
                 // Step 2.1 If result is an error, see dispatch_error().
-                self.dispatch_error(cx, name, id, Error::Version(None));
+                self.dispatch_error(
+                    cx,
+                    name,
+                    id,
+                    Error::Version(Some(
+                        "The requested version is lower than the database's version".into(),
+                    )),
+                );
             },
             ConnectionMsg::AbortError { name, id } => {
                 // Step 2.1 If result is an error, see dispatch_error().
-                self.dispatch_error(cx, name, id, Error::Abort(None));
+                self.dispatch_error(
+                    cx,
+                    name,
+                    id,
+                    Error::Abort(Some("The open request was aborted".into())),
+                );
             },
             ConnectionMsg::DatabaseError { name, id, error } => {
                 // Step 2.1 If result is an error, see dispatch_error().
@@ -565,10 +584,14 @@ impl IDBFactory {
             )
             .recv();
         let Ok(response) = message else {
-            return Err(Error::Operation(None));
+            return Err(Error::Operation(Some(
+                "Could not reach the IndexedDB storage thread".into(),
+            )));
         };
         let Ok(proxy_map) = response else {
-            return Err(Error::Operation(None));
+            return Err(Error::Operation(Some(
+                "Could not read the IndexedDB database list".into(),
+            )));
         };
         Ok(proxy_map)
     }
@@ -595,7 +618,9 @@ impl IDBFactoryMethods<crate::DomTypeHolder> for IDBFactory {
         // Step 3: Let storageKey be the result of running obtain a storage key given environment.
         // If failure is returned, then throw a "SecurityError" DOMException and abort these steps.
         let Some(storage_key) = global.obtain_storage_key() else {
-            return Err(Error::Security(None));
+            return Err(Error::Security(Some(
+                "This document cannot use IndexedDB".into(),
+            )));
         };
 
         // Note: switching to obtaining a storage bottle map,
@@ -611,7 +636,9 @@ impl IDBFactoryMethods<crate::DomTypeHolder> for IDBFactory {
             .open_database(storage_key, name, version, &request, proxy_map)
             .is_err()
         {
-            return Err(Error::Operation(None));
+            return Err(Error::Operation(Some(
+                "Could not reach the IndexedDB storage thread".into(),
+            )));
         }
 
         // Step 6: Return a new IDBOpenDBRequest object for request.
@@ -630,7 +657,9 @@ impl IDBFactoryMethods<crate::DomTypeHolder> for IDBFactory {
         // Step 2: Let storageKey be the result of running obtain a storage key given environment.
         // If failure is returned, then throw a "SecurityError" DOMException and abort these steps.
         let Some(storage_key) = global.obtain_storage_key() else {
-            return Err(Error::Security(None));
+            return Err(Error::Security(Some(
+                "This document cannot use IndexedDB".into(),
+            )));
         };
 
         // Note: switching to obtaining a storage bottle map,
@@ -668,7 +697,9 @@ impl IDBFactoryMethods<crate::DomTypeHolder> for IDBFactory {
                     pending.remove(&key);
                 }
             }
-            return Err(Error::Operation(None));
+            return Err(Error::Operation(Some(
+                "Could not reach the IndexedDB storage thread".into(),
+            )));
         }
 
         // Step 5: Return request
@@ -686,7 +717,10 @@ impl IDBFactoryMethods<crate::DomTypeHolder> for IDBFactory {
             Some(storage_key) => storage_key,
             None => {
                 let p = Promise::new(cx, &global);
-                p.reject_error(cx, Error::Security(None));
+                p.reject_error(
+                    cx,
+                    Error::Security(Some("This document cannot use IndexedDB".into())),
+                );
                 return p;
             },
         };

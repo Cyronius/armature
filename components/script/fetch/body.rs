@@ -436,8 +436,8 @@ pub(crate) fn stream_service_worker_response(
     stream: &ReadableStream,
     activity: Option<Arc<ServiceWorkerEventActivity>>,
 ) -> Fallible<RequestBody> {
-    let (chunk_request_sender, chunk_request_receiver) =
-        ipc::channel().map_err(|_| Error::Operation(None))?;
+    let (chunk_request_sender, chunk_request_receiver) = ipc::channel()
+        .map_err(|_| Error::Operation(Some("Could not create the upload body channel".into())))?;
     let reader = stream.acquire_default_reader(cx)?;
     let reader = Trusted::new(&*reader);
     let task_source: SendableTaskSource = stream
@@ -519,16 +519,19 @@ pub(crate) fn pull_worker_upload(
     body: &RequestBody,
     controller: &ReadableByteStreamController,
 ) -> Fallible<RootedPromise> {
-    let (reply, response) = ipc::channel().map_err(|_| Error::Network(None))?;
+    let (reply, response) = ipc::channel()
+        .map_err(|_| Error::Network(Some("Could not create the upload body channel".into())))?;
     let stream = controller.controlled_stream();
     let global = stream.global();
     let promise = Promise::new(cx, &global);
     let Some(source) = body.clone_stream().lock().clone() else {
-        return Err(Error::Network(None));
+        return Err(Error::Network(Some(
+            "The upload body is no longer available".into(),
+        )));
     };
     source
         .send(BodyChunkRequest::Pull(reply))
-        .map_err(|_| Error::Network(None))?;
+        .map_err(|_| Error::Network(Some("The upload body is no longer available".into())))?;
     let mut pull = PendingUploadPull {
         task_source: global.task_manager().networking_task_source().into(),
         completion: Some((Trusted::new(&*stream), TrustedPromise::new(&promise))),

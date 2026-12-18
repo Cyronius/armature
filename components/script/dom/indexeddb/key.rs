@@ -212,7 +212,9 @@ impl ConversionResult {
     pub fn into_result(self) -> Result<IndexedDBKeyType, Error> {
         match self {
             ConversionResult::Valid(key) => Ok(key),
-            ConversionResult::Invalid | ConversionResult::InvalidType => Err(Error::Data(None)),
+            ConversionResult::Invalid | ConversionResult::InvalidType => {
+                Err(Error::Data(Some("The value is not a valid key".into())))
+            },
         }
     }
 }
@@ -399,7 +401,7 @@ pub fn convert_value_to_key_range(
     // disallowed flag is set, or return an unbounded key range otherwise.
     if input.get().is_undefined() || input.get().is_null() {
         if null_disallowed.is_some_and(|flag| flag) {
-            return Err(Error::Data(None));
+            return Err(Error::Data(Some("The key range cannot be null".into())));
         } else {
             return Ok(IndexedDBKeyRange {
                 lower: None,
@@ -434,7 +436,7 @@ pub(crate) fn try_get_all_key_range(
     }
     match convert_value_to_key(cx, input, None)? {
         ConversionResult::Valid(key) => Ok(Some(IndexedDBKeyRange::only(key))),
-        ConversionResult::Invalid => Err(Error::Data(None)),
+        ConversionResult::Invalid => Err(Error::Data(Some("The value is not a valid key".into()))),
         ConversionResult::InvalidType => Ok(None),
     }
 }

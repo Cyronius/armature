@@ -158,7 +158,9 @@ impl GetAllQuery {
 
         // A primitive that is neither a key nor null or undefined is an invalid query.
         if !query_or_options.is_object() {
-            return Err(Error::Data(None));
+            return Err(Error::Data(Some(
+                "The query is not a valid key or key range".into(),
+            )));
         }
         match IDBGetAllOptions::new(cx, query_or_options).map_err(|()| Error::JSFailed)? {
             ConversionResult::Success(options) => Self::from_options(cx, &options),
@@ -285,7 +287,9 @@ impl From<PutItemResult> for IdbResult {
         match value {
             PutItemResult::Key(key) => Self::Key(key),
             PutItemResult::CannotOverwrite | PutItemResult::KeyGeneratorExhausted => {
-                Self::Error(Error::Constraint(None))
+                Self::Error(Error::Constraint(Some(
+                    "The key already exists or the key generator is exhausted".into(),
+                )))
             },
         }
     }
@@ -399,7 +403,7 @@ impl RequestListener {
                 },
                 IdbResult::Value(serialized_data) => {
                     let result = postcard::from_bytes(&serialized_data)
-                        .map_err(|_| Error::Data(None))
+                        .map_err(|_| Error::Data(Some("The stored value could not be read".into())))
                         .and_then(|data| {
                             structuredclone::read(cx, &global, data, answer.handle_mut())
                         });
@@ -413,7 +417,9 @@ impl RequestListener {
                     rooted!(&in(cx) let mut values = vec![JSVal::default(); serialized_values.len()]);
                     for (i, serialized_data) in serialized_values.into_iter().enumerate() {
                         let result = postcard::from_bytes(&serialized_data)
-                            .map_err(|_| Error::Data(None))
+                            .map_err(|_| {
+                                Error::Data(Some("The stored value could not be read".into()))
+                            })
                             .and_then(|data| {
                                 structuredclone::read(cx, &global, data, values.handle_mut_at(i))
                             });
@@ -537,7 +543,12 @@ impl RequestListener {
                 // Step 8.2: If legacyOutputDidListenersThrowFlag is true, then run abort a
                 // transaction with transaction and a newly created "AbortError" DOMException.
                 if did_listeners_throw.get() {
-                    transaction.initiate_abort(cx, Some(Error::Abort(None)));
+                    transaction.initiate_abort(
+                        cx,
+                        Some(Error::Abort(Some(
+                            "An event listener threw an exception".into(),
+                        ))),
+                    );
                     transaction.request_backend_abort();
                 }
             }
@@ -551,7 +562,7 @@ impl RequestListener {
                 &global,
                 cx,
                 request,
-                Error::Data(None),
+                Error::Data(Some("The request could not be completed".into())),
                 self.request_id,
             );
         }
@@ -620,7 +631,12 @@ impl RequestListener {
             // exception, transaction’s error property is set to an AbortError rather than request’s
             // error, even if preventDefault() is never called.
             if did_listeners_throw.get() {
-                transaction.initiate_abort(cx, Some(Error::Abort(None)));
+                transaction.initiate_abort(
+                    cx,
+                    Some(Error::Abort(Some(
+                        "An event listener threw an exception".into(),
+                    ))),
+                );
                 transaction.request_backend_abort();
             } else if default_not_prevented {
                 // Step 8.3: If event’s canceled flag is false, then run abort a transaction
@@ -682,7 +698,10 @@ impl IDBRequest {
     pub(crate) fn abort_pending(&self, cx: &mut JSContext) {
         self.set_ready_state_done();
         self.set_result(HandleValue::undefined());
-        self.set_error(cx, Some(Error::Abort(None)));
+        self.set_error(
+            cx,
+            Some(Error::Abort(Some("The transaction was aborted".into()))),
+        );
         let event = Event::new(
             cx,
             &self.global(),
@@ -783,7 +802,9 @@ impl IDBRequest {
         let global = transaction.global();
         // Step 2: Assert: transaction is active.
         if !transaction.is_active() || !transaction.is_usable() {
-            return Err(Error::TransactionInactive(None));
+            return Err(Error::TransactionInactive(Some(
+                "The transaction is not active".into(),
+            )));
         }
 
         let request_id = transaction.allocate_request_id();

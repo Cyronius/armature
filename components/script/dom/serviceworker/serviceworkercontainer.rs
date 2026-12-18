@@ -98,7 +98,13 @@ impl ServiceWorkerContainer {
                     );
                 },
                 JobError::SecurityError => {
-                    promise.reject_error(cx, Error::Security(None));
+                    promise.reject_error(
+                        cx,
+                        Error::Security(Some(
+                            "The Service Worker registration was blocked for security reasons"
+                                .into(),
+                        )),
+                    );
                 },
             },
             // <https://w3c.github.io/ServiceWorker/#resolve-job-promise>
@@ -285,7 +291,7 @@ impl ServiceWorkerContainer {
                     },
                     Err(_) => {
                         if let Some(promise) = promise {
-                            promise.root(cx).reject_error(cx, Error::Operation(None));
+                            promise.root(cx).reject_error(cx, Error::Operation(Some("The Service Worker request could not be completed".into())));
                         }
                     },
                 }
@@ -426,7 +432,10 @@ impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContai
         };
 
         let Ok(result_handler) = self.algorithm_callback(&promise) else {
-            promise.reject_error(realm, Error::Operation(None));
+            promise.reject_error(
+                realm,
+                Error::Operation(Some("Could not reach the Service Worker manager".into())),
+            );
             return promise;
         };
         let job = Job::create_job(
@@ -494,12 +503,20 @@ impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContai
 
         // Step 6: If the origin of clientURL is not client’s origin, return a promise rejected with a "SecurityError" DOMException.
         if &client_url.origin() != global.origin().immutable() {
-            promise.reject_error(realm, Error::Security(None));
+            promise.reject_error(
+                realm,
+                Error::Security(Some(
+                    "The client URL is not same-origin with this document".into(),
+                )),
+            );
             return promise;
         }
 
         let Ok(result_handler) = self.algorithm_callback(&promise) else {
-            promise.reject_error(realm, Error::Operation(None));
+            promise.reject_error(
+                realm,
+                Error::Operation(Some("Could not reach the Service Worker manager".into())),
+            );
             return promise;
         };
 

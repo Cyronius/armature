@@ -20,7 +20,7 @@
 ./components/script/dom/bindings/structuredclone.rs 2
 ./components/script/dom/bluetooth/bluetooth.rs 6
 ./components/script/dom/bluetooth/bluetoothremotegattserver.rs 1
-./components/script/dom/canvas/2d/canvas_state.rs 26
+./components/script/dom/canvas/2d/canvas_state.rs 23
 ./components/script/dom/canvas/2d/canvasgradient.rs 2
 ./components/script/dom/canvas/2d/path2d.rs 3
 ./components/script/dom/canvas/imagebitmap.rs 25
@@ -28,7 +28,7 @@
 ./components/script/dom/canvas/imagedata.rs 7
 ./components/script/dom/canvas/offscreencanvas.rs 12
 ./components/script/dom/clipboard/clipboarditem.rs 2
-./components/script/dom/cookiestore/cookiestore.rs 8
+./components/script/dom/cookiestore/cookiestore.rs 7
 ./components/script/dom/credentialmanagement/credentialscontainer.rs 7
 ./components/script/dom/credentialmanagement/passwordcredential.rs 1
 ./components/script/dom/event/eventtarget.rs 1
@@ -43,13 +43,10 @@
 ./components/script/dom/globalscope/messageport.rs 2
 ./components/script/dom/indexeddb/idbcursor.rs 1
 ./components/script/dom/indexeddb/idbdatabase.rs 13
-./components/script/dom/indexeddb/idbfactory.rs 9
 ./components/script/dom/indexeddb/idbkeyrange.rs 1
-./components/script/dom/indexeddb/idbobjectstore.rs 26
+./components/script/dom/indexeddb/idbobjectstore.rs 24
 ./components/script/dom/indexeddb/idbopendbrequest.rs 1
-./components/script/dom/indexeddb/idbrequest.rs 7
-./components/script/dom/indexeddb/idbtransaction.rs 7
-./components/script/dom/indexeddb/key.rs 2
+./components/script/dom/indexeddb/idbtransaction.rs 6
 ./components/script/dom/intersectionobserver/intersectionobserver.rs 2
 ./components/script/dom/macros.rs 2
 ./components/script/dom/navigator/navigator.rs 3
@@ -57,13 +54,12 @@
 ./components/script/dom/performance/performanceobserver.rs 4
 ./components/script/dom/serviceworker/extendableevent.rs 1
 ./components/script/dom/serviceworker/serviceworker.rs 1
-./components/script/dom/serviceworker/serviceworkercontainer.rs 2
 ./components/script/dom/servointernals.rs 10
 ./components/script/dom/stream/readablestream.rs 1
 ./components/script/dom/stream/transformstream.rs 1
 ./components/script/dom/stream/writablestream.rs 1
 ./components/script/dom/timeranges.rs 2
-./components/script/dom/webgl/webglrenderingcontext.rs 4
+./components/script/dom/webgl/webglrenderingcontext.rs 3
 ./components/script/dom/webrtc/rtcdatachannel.rs 3
 ./components/script/dom/webrtc/rtcpeerconnection.rs 3
 ./components/script/dom/webvtt/texttrack.rs 1
@@ -80,7 +76,7 @@
 ./components/script/dom/window/window.rs 5
 ./components/script/dom/workers/sharedworker.rs 1
 ./components/script/dom/workers/worker.rs 1
-./components/script/dom/workers/workerglobalscope.rs 4
+./components/script/dom/workers/workerglobalscope.rs 3
 ./components/script/dom/worklet/paintworkletglobalscope.rs 2
 ./components/script/dom/worklet/worklet.rs 2
 ./components/script/dom/xmlhttprequest/xmlhttprequest.rs 5

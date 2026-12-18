@@ -62,7 +62,7 @@ impl Clients {
             task_source.queue(task!(resolve_service_worker_clients: move |cx| {
                 let promise = pending.root(cx);
                 let Ok(clients): Result<Vec<servo_constellation_traits::ServiceWorkerWindowClient>, _> = result else {
-                    promise.reject_error(cx, Error::Operation(None));
+                    promise.reject_error(cx, Error::Operation(Some("Could not get the Service Worker's clients".into())));
                     return;
                 };
                 let worker = worker.root();
@@ -85,7 +85,10 @@ impl Clients {
         if callback.is_err() ||
             !worker.query_window_clients(include_uncontrolled, callback.unwrap())
         {
-            promise.reject_error(cx, Error::Operation(None));
+            promise.reject_error(
+                cx,
+                Error::Operation(Some("Could not get the Service Worker's clients".into())),
+            );
         }
         promise
     }

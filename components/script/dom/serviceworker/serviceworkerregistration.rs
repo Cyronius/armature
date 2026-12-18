@@ -274,16 +274,19 @@ impl ServiceWorkerRegistration {
                         Ok(ServiceWorkerAlgorithmResult::Job(JobResult::RejectPromise(error))) => {
                             let error = match error {
                                 JobError::TypeError => Error::Type(c"Service Worker update failed".to_owned()),
-                                JobError::SecurityError => Error::Security(None),
+                                JobError::SecurityError => Error::Security(Some("The Service Worker update was blocked for security reasons".into())),
                             };
                             promise.reject_error(cx, error);
                         },
-                        _ => promise.reject_error(cx, Error::Operation(None)),
+                        _ => promise.reject_error(cx, Error::Operation(Some("The Service Worker update did not complete".into()))),
                     }
                 }));
             }
         }) else {
-            promise.reject_error(cx, Error::Operation(None));
+            promise.reject_error(
+                cx,
+                Error::Operation(Some("Could not schedule the Service Worker update".into())),
+            );
             return;
         };
 
@@ -313,7 +316,10 @@ impl ServiceWorkerRegistration {
                 .is_ok()
         };
         if !scheduled {
-            promise.reject_error(cx, Error::Operation(None));
+            promise.reject_error(
+                cx,
+                Error::Operation(Some("Could not schedule the Service Worker job".into())),
+            );
         }
     }
 }
@@ -353,13 +359,23 @@ impl ServiceWorkerRegistrationMethods<crate::DomTypeHolder> for ServiceWorkerReg
             .or_else(|| self.waiting.get())
             .or_else(|| self.active.get())
         else {
-            promise.reject_error(cx, Error::InvalidState(None));
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some(
+                    "The registration has no Service Worker to update".into(),
+                )),
+            );
             return promise;
         };
         if let Some(worker) = global.downcast::<ServiceWorkerGlobalScope>() &&
             worker.ServiceWorker(cx).State() == ServiceWorkerState::Installing
         {
-            promise.reject_error(cx, Error::InvalidState(None));
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some(
+                    "An installing Service Worker cannot update its own registration".into(),
+                )),
+            );
             return promise;
         }
         let script_url = newest.get_script_url();

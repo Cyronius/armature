@@ -90,7 +90,12 @@ impl Callback for RespondWithReaction {
         if response.is_ok() {
             handled.resolve_native(cx, &());
         } else {
-            handled.reject_error(cx, Error::Network(None));
+            handled.reject_error(
+                cx,
+                Error::Network(Some(
+                    "The response given to respondWith() was not usable".into(),
+                )),
+            );
         }
         let _ = sender.send(ServiceWorkerFetchResult {
             controller,
@@ -154,7 +159,10 @@ impl FetchEvent {
             .fire_with_lifetime(cx, worker.upcast(), move |_| drop(activity));
         if !event.respond_with_entered.get() {
             let response = if event.upcast::<Event>().DefaultPrevented() {
-                handled.reject_error(cx, Error::Network(None));
+                handled.reject_error(
+                    cx,
+                    Error::Network(Some("The fetch event was canceled".into())),
+                );
                 Err(NetworkError::ConnectionFailure)
             } else {
                 handled.resolve_native(cx, &());
@@ -247,7 +255,9 @@ impl FetchEventMethods<crate::DomTypeHolder> for FetchEvent {
     fn RespondWith(&self, cx: &mut CurrentRealm, promise: &Promise) -> ErrorResult {
         let event = self.upcast::<Event>();
         if !event.dispatching() || self.respond_with_entered.get() {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "respondWith() must be called once, while the event is dispatched".into(),
+            )));
         }
         self.upcast::<ExtendableEvent>().WaitUntil(cx, promise)?;
         self.respond_with_entered.set(true);
