@@ -706,6 +706,29 @@ run and Armature's checkout.
 
 ## SVG rerun history
 
+On 30 November 2026, two headless software-rendered runs each covered 4,658 tests at the same build.
+The selection included all 1,422 SVG tests, 3,228 CSS tests from image, filter, masking, transform
+and sizing directories, and 8 related HTML, canvas, beacon and resource timing tests.
+
+| Selection | Tests | SVG parser for inline SVG | Native inline SVG |
+|---|--:|--:|--:|
+| SVG | 1,422 | 89.00% | 89.93% |
+| Selected CSS tests | 3,228 | 76.54% | 77.91% |
+| Total | 4,658 | 80.39% | 81.61% |
+
+On the 1,401 SVG tests shared with Firefox 161.0, the respective Armature scores were 89.30% and
+90.24%. Firefox scored 89.73%. The two recorded crashes in each mode were in CSS tests for video
+clipping and multipart images. The native mode is now the default.
+
+The final release build with WebAuthn scored **89.79%** on the same 1,422 SVG tests. All
+subtest results contributed the same aggregate score as in the comparison above. Six SVG text
+reftests changed outcomes between runs, and the final SVG run recorded zero crashes.
+
+In the native mode, the translate animation reftest paints the animated rectangle at the expected
+position, with the authored size of 100 by 100 pixels. Its reference specifies 200 by 200 pixels.
+Firefox 161.0 also reports a failure for that test. Two font-dependent reftests and the
+`tabindex-focus-flag.svg` test driver case varied across runs.
+
 On 30 November 2026, two headless runs on the unified SVG implementation each covered 1,823 tests,
 including 1,422 SVG tests. Among the SVG tests, the default run scored 88.34% and the run with
 `layout_servo_svg_enabled` scored 89.18%. On the 1,401 SVG IDs shared with Firefox 161.0, the same runs
@@ -716,8 +739,7 @@ On 29 November 2026, `./mach test-wpt --release --processes 8 svg` and the same 
 [Firefox 161.0 stable Ubuntu 22.04 report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz).
 On those IDs the integrated renderer scored 88.482% with the pref off and 89.274% with it on. Firefox scored
 89.728%. Before integration, two native runs scored 89.702% and 89.202%, with all differences between those runs
-coming from text reftests. The native SVG renderer is opt-in while the [remaining stages](svg-native.md#plan) are
-in progress.
+coming from text reftests.
 
 ## Focus rerun history
 

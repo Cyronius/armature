@@ -1088,7 +1088,7 @@ impl Preferences {
             layout_css_writing_mode_text_orientation_enabled: false,
             layout_css_zoom_enabled: false,
             layout_style_sharing_cache_enabled: true,
-            layout_servo_svg_enabled: false,
+            layout_servo_svg_enabled: true,
             // TODO(mrobinson): This should likely be based on the number of processors.
             layout_threads: 3,
             layout_parallelism_job_count_minimum: 4,

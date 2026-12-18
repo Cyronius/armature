@@ -1,7 +1,8 @@
 # Armature: native SVG design
 
 The native renderer paints SVG images, SVG drawn into canvas, and inline SVG in both preference modes.
-The optional `--pref=layout_servo_svg_enabled` makes layout build supported inline scenes directly.
+Layout builds supported inline scenes directly by default. The
+`--pref=layout_servo_svg_enabled=false` flag uses the SVG image parser for all inline SVG.
 
 - **Step 0** ported #46688 on 25 November 2026. Layout built a `servo_svg` tree from rectangles and emitted an
   empty `Fragment::Svg`. SVG attribute changes bump the DOM version only while the pref is on. Two Armature-specific
@@ -172,8 +173,9 @@ tree writable ([linebender/resvg#1137](https://github.com/linebender/resvg/pull/
 
 ## Plan
 
-Each step lands behind `layout_servo_svg_enabled` (off by default), keeps the old path working, and is measured with
-the pref on and off.
+The initial steps landed behind `layout_servo_svg_enabled` and were measured with the pref on and off.
+The [30 November comparison](measurement-notes.md#svg-rerun-history) established the default for supported inline
+scenes. The parser still handles inline features that need the remaining layout work.
 
 | Step | Contents | Exit check |
 |---|---|---|

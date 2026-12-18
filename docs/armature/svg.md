@@ -4,10 +4,13 @@ Detail behind the SVG row of the [README](../../README.md) conformance table: wh
 
 ## What has been done
 
-- **Native rasterization** covers SVG images, canvas drawing, and inline SVG. With
-  `--pref=layout_servo_svg_enabled`, layout builds basic shapes, paths, solid fills and strokes, gradients,
+- **Native rasterization** covers SVG images, canvas drawing, and inline SVG. By default,
+  layout builds basic shapes, paths, solid fills and strokes, gradients,
   nested viewports, and group opacity directly from computed style. Other scenes use the SVG image parser
   before rasterization. The [native SVG design](svg-native.md) describes the remaining layout work.
+- Inline SVG composes CSS `translate`, `rotate`, `scale` and `transform` in the same order as HTML layout.
+  SVG transform attributes use unitless angles and lengths. The native rasterizer retains detail on the
+  shorter axis of wide or tall SVGs within its memory budget.
 - Outer SVG presentation transforms are applied once when layout paints the SVG document or inline SVG. A zero
   dimension in a valid `viewBox` also suppresses nested viewport, symbol, marker, and pattern content.
 - WebDriver can send keys to focusable SVG elements. SVG descendants of definitions and other non-rendering SVG
@@ -353,6 +356,17 @@ Detail behind the SVG row of the [README](../../README.md) conformance table: wh
 - **SVG filter DOM tests**: The filter-effects IDL harness and `SVGFEBlendElement.mode` test now
   match the implementation. Their 492 stale failure expectations were removed; all three window
   and worker test variants run as expected.
+- External SVG scripts honor `async` and `defer` through the shared script scheduler. The SVG script
+  DOM exposes both attributes. An SVG fragment inside `<foreignObject>` has its own viewport, so
+  its root has no `ownerSVGElement` and its descendants resolve against that root. Both rendering
+  modes pass the three script tests and all 16 `ownerSVGElement` assertions.
+- SVG anchors send hyperlink pings and expose their resource timing as `ping`. The `x` and `y`
+  attributes of `<use>` supply CSS presentation hints. SVG hit testing includes fill edges and
+  uses the exact bounds of solid circular strokes. Both rendering modes pass the link, positioning,
+  and edge hit-testing WPT cases.
+- SVG rectangle queries skip non-rendered subtrees and respect pointer-event regions. Intersection
+  tests compare the rectangle with fill and stroke paths for shapes. Group queries require each
+  graphics descendant to match. Five previously failing geometry-query tests pass in both modes.
 
 ## What has not been done
 
@@ -366,12 +380,15 @@ Detail behind the SVG row of the [README](../../README.md) conformance table: wh
   layout is incomplete
   for advanced typography and path animation modes. One text-path `textLength` bounding-box test reads its box before
   the Ahem font loads, so its result depends on font-loading timing.
+- Rendering HTML inside `<foreignObject>` requires a formatting context inside the SVG fragment.
+  Geometry queries and nested SVG viewport ownership already account for `<foreignObject>`.
 - SVG `getBBox()` intersects clipping bounds as rectangles rather than calculating the exact clipped silhouette, and
   marker sizing does not cover every `preserveAspectRatio` and orientation case. Eight WPT cases expect zero for
   graphics inside definitions, clip paths, masks or `display:none` containers; Armature returns their own geometry,
   as the current [SVG 2 bounding-box text](https://www.w3.org/TR/SVG2/coords.html#BoundingBoxes) describes. Two
   `lh`/`rlh` tests compare the 32-bit `SVGLength.value` with a layout double using exact equality. One `ex` test
   measures its reference before Ahem loads, so its expected value can change with font-loading timing.
+- SVG intersection queries still use bounds for text, images, `<use>` content, and clipping regions.
 - SVG DOM stroke hit testing does not yet project non-scaling strokes through 3D CSS transforms.
 - SVG clip-path hit testing does not yet cover text outlines or the viewBox of a referenced `<symbol>` inside a clip path.
 - CSS `filter: url(...)` remains unsupported in computed style, even for an unencoded local fragment.

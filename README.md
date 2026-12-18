@@ -974,12 +974,12 @@ Bundled chrome scripts can call `window.armature.tabs()` to get tab IDs, then us
 `evaluateScript` on a target with a tab ID and `frame: "top"`. A query returns a document ID that edits and script
 evaluations must include. Navigation to a new document invalidates the previous ID while that document is inactive.
 
-### Experimental native SVG
+### Native inline SVG
 
-Armature's native rasterizer paints SVG images, including SVG drawn into canvas, and serialized inline SVG.
-Enable `--pref=layout_servo_svg_enabled=true` to build supported inline SVG scenes directly from layout.
-The layout path supports shapes, paths, solid fills, strokes, dashes, linear and radial gradients,
-transforms, nested viewports and group opacity.
+Armature builds supported inline SVG scenes directly from computed style in layout. This path supports
+shapes, paths, solid fills, strokes, dashes, linear and radial gradients, CSS transforms, nested
+viewports and group opacity. SVG images and inline features that still need the SVG parser use the
+same native rasterizer. Set `--pref=layout_servo_svg_enabled=false` to use the SVG parser for all inline SVG.
 
 The initial Windows build passed all 39 `svg/shapes` tests with the preference on and off, including
 29 reftests and 38 scripted assertions. Seven additional stroke and viewport-resize reftests passed
