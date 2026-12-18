@@ -1073,11 +1073,15 @@ impl ServiceWorkerGlobalScope {
             return Ok(script);
         }
         if self.imports_sealed.get() {
-            return Err(Error::Network(None));
+            return Err(Error::Network(Some(
+                "Imported scripts can no longer be fetched once the worker is installed".into(),
+            )));
         }
         let prefetched = self.prefetched_imports.borrow().get(&url).cloned();
         let script = match prefetched {
-            Some(script) => script.ok_or(Error::Network(None))?,
+            Some(script) => script.ok_or(Error::Network(Some(
+                "The imported script could not be fetched".into(),
+            )))?,
             None => self.workerglobalscope.fetch_imported_script(
                 cx,
                 &url,
@@ -1124,9 +1128,13 @@ impl ServiceWorkerGlobalScope {
     }
 
     fn resolve_skip_waiting(&self, cx: &mut JSContext, request: u64) {
-        let promise = self.skip_waiting_requests.borrow_mut().remove(&request);
+        let promise = self
+            .skip_waiting_requests
+            .borrow_mut()
+            .remove(&request)
+            .map(|promise| promise.root(cx));
         if let Some(promise) = promise {
-            promise.root(cx).resolve_native(cx, &());
+            promise.resolve_native(cx, &());
         }
     }
 }
@@ -1180,7 +1188,12 @@ impl ServiceWorkerGlobalScopeMethods<crate::DomTypeHolder> for ServiceWorkerGlob
                 .borrow_mut()
                 .insert(request, promise.to_traced());
         } else {
-            promise.reject_error(cx, Error::Operation(None));
+            promise.reject_error(
+                cx,
+                Error::Operation(Some(
+                    "Could not ask the Service Worker manager to skip waiting".into(),
+                )),
+            );
         }
         promise
     }

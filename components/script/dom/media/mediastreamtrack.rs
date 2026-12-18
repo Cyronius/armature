@@ -52,6 +52,7 @@ impl MediaStreamTrack {
         }
     }
 
+    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
     pub(crate) fn new_registered(stream: Arc<RegisteredStream>, ty: MediaStreamType) -> Self {
         let mut track = Self::new_inherited(stream.id(), ty);
         track.registered_stream = Some(stream);
@@ -75,6 +76,7 @@ impl MediaStreamTrack {
         self.id
     }
 
+    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
     pub(crate) fn new_remote(
         cx: &mut JSContext,
         global: &GlobalScope,
@@ -149,6 +151,7 @@ impl MediaStreamTrackMethods<crate::DomTypeHolder> for MediaStreamTrack {
     }
 
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastreamtrack-clone>
+    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
     fn Clone(&self, cx: &mut js::context::JSContext) -> DomRoot<MediaStreamTrack> {
         if let Some(canvas_track) = self.downcast::<CanvasCaptureMediaStreamTrack>() &&
             let Some(track) = canvas_track.clone_track(cx)

@@ -37,6 +37,7 @@ use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::str::DOMString;
+use crate::dom::bindings::trace::RootedTraceableBox;
 use crate::dom::fetch::request::Request;
 use crate::dom::fetch::response::Response;
 use crate::dom::globalscope::GlobalScope;
@@ -167,7 +168,12 @@ pub(super) fn send_operation(
 ) {
     let partition = global.storage_partition();
     if matches!(partition.origin, ImmutableOrigin::Opaque(_)) {
-        promise.reject_error(cx, Error::Security(None));
+        promise.reject_error(
+            cx,
+            Error::Security(Some(
+                "Cache storage is not available to opaque origins".into(),
+            )),
+        );
         return;
     }
     let task_source = global
@@ -184,7 +190,7 @@ pub(super) fn send_operation(
                 let global = listener.root();
                 match result {
                     Ok(Ok(result)) => resolve_operation(cx, &global, &promise, result, single),
-                    Ok(Err(CacheError::Duplicate)) => promise.reject_error(cx, Error::InvalidState(None)),
+                    Ok(Err(CacheError::Duplicate)) => promise.reject_error(cx, Error::InvalidState(Some("The batch contains duplicate requests".into()))),
                     Ok(Err(CacheError::QuotaExceeded)) => promise.reject_error(cx, Error::QuotaExceeded {
                         quota: None,
                         requested: None,
@@ -617,10 +623,10 @@ impl CacheMethods<crate::DomTypeHolder> for Cache {
                 vec![request.Signal(), abort.signal()],
                 &global,
             );
-            let init = RequestInit {
+            let init = RootedTraceableBox::new(RequestInit {
                 signal: Some(Some(signal)),
                 ..RequestInit::default()
-            };
+            });
             let fetched = Fetch(&global, RequestOrUSVString::Request(request), &init, cx);
             let handler = PromiseNativeHandler::new(
                 cx,

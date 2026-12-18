@@ -91,7 +91,6 @@ impl From<KeyPath> for indexeddb::KeyPath {
 struct IDBObjectStoreRollbackState {
     newly_created_during_transaction: bool,
     rollback_name: Option<DOMString>,
-    rollback_indexes: HashMap<TracedDOMString, Dom<IDBIndex>>,
     key_generator_current_number: Option<i64>,
 }
 
@@ -103,6 +102,8 @@ pub struct IDBObjectStore {
     index_set: DomRefCell<HashMap<TracedDOMString, Dom<IDBIndex>>>,
     deleted: Cell<bool>,
     abort_state_on_abort: DomRefCell<Option<IDBObjectStoreRollbackState>>,
+    /// The index handles to restore if the upgrade transaction aborts.
+    rollback_indexes: DomRefCell<HashMap<TracedDOMString, Dom<IDBIndex>>>,
     transaction: Dom<IDBTransaction>,
     has_key_generator: bool,
     key_generator_current_number: Cell<Option<i64>>,
@@ -154,9 +155,9 @@ impl IDBObjectStore {
             abort_state_on_abort: DomRefCell::new(Some(IDBObjectStoreRollbackState {
                 newly_created_during_transaction,
                 rollback_name: None,
-                rollback_indexes: HashMap::new(),
                 key_generator_current_number,
             })),
+            rollback_indexes: DomRefCell::new(HashMap::new()),
             transaction: Dom::from_ref(transaction),
             has_key_generator,
             key_generator_current_number: Cell::new(key_generator_current_number),
@@ -191,8 +192,10 @@ impl IDBObjectStore {
     }
 
     pub(crate) fn save_index_handles_for_abort(&self) {
-        if let Some(state) = self.abort_state_on_abort.borrow_mut().as_mut() {
-            state.rollback_indexes.clone_from(&self.index_set.borrow());
+        if self.abort_state_on_abort.borrow().is_some() {
+            self.rollback_indexes
+                .borrow_mut()
+                .clone_from(&self.index_set.borrow());
         }
     }
 
@@ -214,10 +217,14 @@ impl IDBObjectStore {
         }
 
         // Restore the original names and identity of pre-existing index handles.
-        for (name, index) in &abort_state.rollback_indexes {
+        for (name, index) in self.rollback_indexes.borrow().iter() {
             index.restore_name(name);
         }
-        *self.index_set.safe_borrow_mut(cx.no_gc()) = abort_state.rollback_indexes;
+        std::mem::swap(
+            &mut *self.index_set.safe_borrow_mut(cx.no_gc()),
+            &mut *self.rollback_indexes.safe_borrow_mut(cx.no_gc()),
+        );
+        self.rollback_indexes.safe_borrow_mut(cx.no_gc()).clear();
 
         // Restore key generator state for existing object store handles.
         if self.has_key_generator && !abort_state.newly_created_during_transaction {

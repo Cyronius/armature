@@ -104,18 +104,19 @@ impl RTCRtpSender {
     /// changed (duplicates and order do not by themselves), which is what
     /// the negotiation-needed check compares against the applied SDP.
     pub(crate) fn set_streams(&self, streams: &[&MediaStream]) -> bool {
-        let mut deduped: Vec<Dom<MediaStream>> = Vec::new();
+        let mut deduped: Vec<&MediaStream> = Vec::new();
         for s in streams {
-            if !deduped.iter().any(|d| std::ptr::eq(&**d, *s)) {
-                deduped.push(Dom::from_ref(*s));
+            if !deduped.iter().any(|d| std::ptr::eq(*d, *s)) {
+                deduped.push(s);
             }
         }
         let mut current = self.streams.borrow_mut();
         let changed = current.len() != deduped.len() ||
             deduped
                 .iter()
-                .any(|d| !current.iter().any(|c| std::ptr::eq(&**c, &**d)));
-        *current = deduped;
+                .any(|d| !current.iter().any(|c| std::ptr::eq(&**c, *d)));
+        current.clear();
+        current.extend(deduped.into_iter().map(Dom::from_ref));
         changed
     }
 }

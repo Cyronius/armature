@@ -56,6 +56,7 @@ pub(crate) struct WorkletParameter {
 }
 
 #[derive(JSTraceable, MallocSizeOf)]
+#[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
 struct ProcessorDefinition {
     #[ignore_malloc_size_of = "mozjs"]
     constructor: Heap<*mut JSObject>,
@@ -183,9 +184,12 @@ impl AudioWorkletGlobalScope {
             Error::Type(c"The constructor did not return an AudioWorkletProcessor".to_owned())
         })?;
 
-        let heap = Box::new(Heap::default());
-        heap.set(ObjectValue(instance.get()));
-        self.instances.borrow_mut().insert(id, heap);
+        self.instances
+            .borrow_mut()
+            .insert(id, Box::new(Heap::default()));
+        if let Some(heap) = self.instances.borrow().get(&id) {
+            heap.set(ObjectValue(instance.get()));
+        }
         Ok(())
     }
 
@@ -372,12 +376,16 @@ impl AudioWorkletGlobalScopeMethods<crate::DomTypeHolder> for AudioWorkletGlobal
             });
         }
 
-        let definition = Box::new(ProcessorDefinition {
-            constructor: Heap::default(),
-            parameters,
-        });
-        definition.constructor.set(constructor.get());
-        self.processors.borrow_mut().insert(name, definition);
+        self.processors.borrow_mut().insert(
+            name.clone(),
+            Box::new(ProcessorDefinition {
+                constructor: Heap::default(),
+                parameters,
+            }),
+        );
+        if let Some(definition) = self.processors.borrow().get(&name) {
+            definition.constructor.set(constructor.get());
+        }
         Ok(())
     }
 

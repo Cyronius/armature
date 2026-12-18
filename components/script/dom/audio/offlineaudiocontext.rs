@@ -263,10 +263,10 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
                                 promises
                                     .iter()
                                     .position(|(scheduled_frame, _)| *scheduled_frame == frame)
-                                    .map(|index| promises.remove(index).1)
+                                    .map(|index| promises.remove(index).1.root(cx))
                             };
                             if let Some(promise) = promise {
-                                promise.root(cx).resolve_native(cx, &());
+                                promise.resolve_native(cx, &());
                             }
                         }));
                 }));

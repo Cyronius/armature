@@ -289,9 +289,16 @@ impl IDBTransaction {
     }
 
     pub(crate) fn mark_object_store_deleted(&self, name: &DOMString) {
-        if let Some(store) = self.store_handles.borrow_mut().remove(&name.to_string()) {
+        let store = self
+            .store_handles
+            .borrow_mut()
+            .remove(&name.to_string())
+            .map(|store| store.as_rooted());
+        if let Some(store) = store {
             store.mark_deleted();
-            self.deleted_store_handles.borrow_mut().push(store);
+            self.deleted_store_handles
+                .borrow_mut()
+                .push(Dom::from_ref(&*store));
         }
     }
 
