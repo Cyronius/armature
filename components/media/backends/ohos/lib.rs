@@ -201,8 +201,10 @@ impl Backend for OhosBackend {
     fn create_webrtc(
         &self,
         _signaller: Box<dyn servo_media_webrtc::WebRtcSignaller>,
-    ) -> servo_media_webrtc::WebRtcController {
-        todo!()
+    ) -> Result<servo_media_webrtc::WebRtcController, servo_media_webrtc::WebRtcError> {
+        Err(servo_media_webrtc::WebRtcError::Backend(
+            "WebRTC is not supported on OHOS".to_owned(),
+        ))
     }
 
     fn can_play_type(&self, media_type: &str) -> servo_media::SupportsMediaType {

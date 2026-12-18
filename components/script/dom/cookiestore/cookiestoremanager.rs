@@ -96,6 +96,21 @@ impl CookieStoreManager {
             url: Some(USVString(url.as_str().to_owned())),
         })
     }
+
+    /// A snapshot of the subscription list as (name, url) pairs, for matching
+    /// cookie changes against subscriptions.
+    pub(crate) fn subscriptions_snapshot(&self) -> Vec<(Option<String>, Option<String>)> {
+        self.subscriptions
+            .borrow()
+            .iter()
+            .map(|subscription| {
+                (
+                    subscription.name.as_ref().map(|name| name.0.clone()),
+                    subscription.url.as_ref().map(|url| url.0.clone()),
+                )
+            })
+            .collect()
+    }
 }
 
 impl CookieStoreManagerMethods<crate::DomTypeHolder> for CookieStoreManager {

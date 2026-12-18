@@ -7,7 +7,7 @@ use std::sync::mpsc::Sender;
 
 use servo_media_streams::MediaSocket;
 
-use crate::block::{Chunk, FRAMES_PER_BLOCK_USIZE};
+use crate::block::{Block, Chunk};
 use crate::render_thread::{AudioRenderThreadMsg, SinkEosCallback};
 use crate::sink::{AudioSink, AudioSinkError};
 
@@ -24,17 +24,19 @@ pub struct OfflineAudioSink {
     channel_count: usize,
     has_enough_data: Cell<bool>,
     length: usize,
+    quantum_size: usize,
     rendered_blocks: Cell<usize>,
     eos_callback: RefCell<Option<SinkEosCallback>>,
 }
 
 impl OfflineAudioSink {
-    pub fn new(channel_count: usize, length: usize) -> Self {
+    pub fn new(channel_count: usize, length: usize, quantum_size: usize) -> Self {
         Self {
             buffer: RefCell::new(None),
             channel_count,
             has_enough_data: Cell::new(false),
             length,
+            quantum_size,
             rendered_blocks: Cell::new(0),
             eos_callback: RefCell::new(None),
         }
@@ -60,22 +62,22 @@ impl AudioSink for OfflineAudioSink {
 
     fn has_enough_data(&self) -> bool {
         self.has_enough_data.get() ||
-            (self.rendered_blocks.get() * FRAMES_PER_BLOCK_USIZE >= self.length)
+            (self.rendered_blocks.get() * self.quantum_size >= self.length)
     }
 
     fn push_data(&self, mut chunk: Chunk) -> Result<(), AudioSinkError> {
-        let offset = self.rendered_blocks.get() * FRAMES_PER_BLOCK_USIZE;
-        let (last, copy_len) = if self.length - offset <= FRAMES_PER_BLOCK_USIZE {
+        let offset = self.rendered_blocks.get() * self.quantum_size;
+        let (last, copy_len) = if self.length - offset <= self.quantum_size {
             (true, self.length - offset)
         } else {
-            (false, FRAMES_PER_BLOCK_USIZE)
+            (false, self.quantum_size)
         };
         let mut buffer = self.buffer.borrow_mut();
         if buffer.is_none() {
             *buffer = Some(vec![0.; self.channel_count * self.length]);
         }
         if chunk.is_empty() {
-            chunk.blocks.push(Default::default());
+            chunk.blocks.push(Block::silence(self.quantum_size));
         }
         if chunk.blocks[0].is_empty() {
             chunk.blocks[0].explicit_silence();

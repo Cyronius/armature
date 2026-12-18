@@ -67,6 +67,7 @@ use crate::dom::event::{Event, EventBubbles, EventCancelable, EventComposed};
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::html::htmlformelement::FormControlElementHelpers;
 use crate::dom::indexeddb::idbdatabase::IDBDatabase;
+use crate::dom::indexeddb::idbopendbrequest::IDBOpenDBRequest;
 use crate::dom::indexeddb::idbrequest::IDBRequest;
 use crate::dom::indexeddb::idbtransaction::IDBTransaction;
 use crate::dom::node::virtualmethods::VirtualMethods;
@@ -1050,6 +1051,10 @@ impl EventTarget {
         }
 
         // https://w3c.github.io/IndexedDB/#events
+        if self.is::<IDBOpenDBRequest>() {
+            return None;
+        }
+
         // The get the parent algorithm for an IDBRequest returns the request's transaction.
         if let Some(request) = self.downcast::<IDBRequest>() {
             return request

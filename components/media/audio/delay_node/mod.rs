@@ -6,7 +6,6 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use f32;
-use log::error;
 use malloc_size_of_derive::MallocSizeOf;
 use parking_lot::RwLock;
 
@@ -43,8 +42,8 @@ impl Default for DelayNodeOptions {
 #[derive(AudioNodeCommon)]
 pub(crate) struct DelayNode {
     channel_info: ChannelInfo,
-    delay_writer: Option<Box<DelayWriter>>,
-    delay_reader: Option<Box<DelayReader>>,
+    delay_writer: DelayWriter,
+    delay_reader: DelayReader,
 }
 
 /// UpmixedBlock is a Block that has been upmixed to the output channel count of the DelayReader
@@ -53,6 +52,7 @@ struct UpmixedBlock {
     // The index of the upmixed block in the delay line
     index: usize,
     block: Block,
+    interpretation: ChannelInterpretation,
 }
 
 impl UpmixedBlock {
@@ -64,7 +64,11 @@ impl UpmixedBlock {
     ) -> Self {
         let mut block = block.clone();
         block.mix(channel_count, channel_interpretation);
-        UpmixedBlock { index, block }
+        UpmixedBlock {
+            index,
+            block,
+            interpretation: channel_interpretation,
+        }
     }
 
     fn index(&self) -> usize {
@@ -86,19 +90,27 @@ impl DelayNode {
         let upmixed_block = Arc::new(RwLock::new(None));
         DelayNode {
             channel_info,
-            delay_writer: Some(Box::new(DelayWriter::new(
+            delay_writer: DelayWriter::new(
                 delay_line.clone(),
                 upmixed_block.clone(),
                 channel_info,
                 options.max_delay_time,
-            ))),
-            delay_reader: Some(Box::new(DelayReader::new(
+            ),
+            delay_reader: DelayReader::new(
                 delay_line,
                 upmixed_block,
                 Param::new(options.delay_time as f32),
                 channel_info,
-            ))),
+            ),
         }
+    }
+    pub(crate) fn read_feedback(&mut self, info: &BlockInfo) -> Chunk {
+        self.delay_reader.channel_info = self.channel_info;
+        self.delay_reader.process_delay(info, true)
+    }
+
+    pub(crate) fn write_feedback(&mut self, inputs: Chunk, info: &BlockInfo) {
+        self.delay_writer.process(inputs, info);
     }
 }
 
@@ -108,29 +120,16 @@ impl AudioNodeEngine for DelayNode {
     }
 
     fn process(&mut self, inputs: Chunk, info: &BlockInfo) -> Chunk {
-        let Some(delay_writer) = &mut self.delay_writer else {
-            error!("No DelayWriter initialized!");
-            return Chunk::explicit_silence();
-        };
-        delay_writer.process(inputs, info);
+        self.delay_writer.process(inputs, info);
+        self.delay_reader.channel_info = self.channel_info;
+        self.delay_reader.process_delay(info, false)
+    }
 
-        // Read from the internal buffer
-        let Some(delay_reader) = &mut self.delay_reader else {
-            error!("No DelayReader initialized!");
-            return Chunk::explicit_silence();
-        };
-        delay_reader.process(Chunk::default(), info)
+    fn as_delay_node(&mut self) -> Option<&mut DelayNode> {
+        Some(self)
     }
 
     fn get_param(&mut self, id: ParamType) -> &mut Param {
-        // DelayReader should not be None when `get_param` is called.
-        // The only time DelayNode gives up ownership of its DelayReader is within a render quantum
-        // processing loop, when it gives ownership to the graph. In this case it has removed itself
-        // from the graph so it will not be processed, and therefore never call `get_param` within the
-        // processing loop.
-        self.delay_reader
-            .as_mut()
-            .expect("Tried to get delay_time Param without an owned DelayReader.")
-            .get_param(id)
+        self.delay_reader.get_param(id)
     }
 }

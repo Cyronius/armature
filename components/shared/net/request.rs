@@ -7,7 +7,7 @@ use std::sync::Arc;
 use content_security_policy::{self as csp};
 use http::header::{AUTHORIZATION, HeaderName};
 use http::{HeaderMap, Method};
-use ipc_channel::ipc::{self, IpcReceiver, IpcSender};
+use ipc_channel::ipc::{self, IpcReceiver, IpcSender, OpaqueIpcSender};
 use ipc_channel::router::ROUTER;
 use log::error;
 use malloc_size_of_derive::MallocSizeOf;
@@ -25,13 +25,13 @@ use uuid::Uuid;
 use crate::ReferrerPolicy;
 use crate::blob_url_store::UrlWithBlobClaim;
 use crate::policy_container::{PolicyContainer, RequestPolicyContainer};
-use crate::pub_domains::{Site, is_same_site};
+use crate::pub_domains::{TopLevelPartition, is_same_site};
 use crate::resource_fetch_timing::ResourceTimingType;
 use crate::response::{RedirectTaint, Response};
 
 /// A [network partition key](https://fetch.spec.whatwg.org/#network-partition-keys).
-/// Currently consists of a top-level site, or null if unpartitioned.
-pub type NetworkPartitionKey = Option<Site>;
+/// Includes the top-level site and cross-site ancestry, or null if unpartitioned.
+pub type NetworkPartitionKey = Option<TopLevelPartition>;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, MallocSizeOf, PartialEq, Serialize)]
 /// An id to differentiate one network request from another.
@@ -235,7 +235,7 @@ pub struct RequestClient {
 }
 
 /// <https://html.spec.whatwg.org/multipage/#system-visibility-state>
-#[derive(Clone, Copy, Default, MallocSizeOf, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, MallocSizeOf, PartialEq, Serialize)]
 pub enum SystemVisibilityState {
     #[default]
     Hidden,
@@ -243,7 +243,7 @@ pub enum SystemVisibilityState {
 }
 
 /// <https://html.spec.whatwg.org/multipage/#traversable-navigable>
-#[derive(Clone, Copy, Default, MallocSizeOf, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, MallocSizeOf, PartialEq, Serialize)]
 pub struct TraversableNavigable {
     /// <https://html.spec.whatwg.org/multipage/#tn-current-session-history-step>
     current_session_history_step: u8,
@@ -258,7 +258,7 @@ pub struct TraversableNavigable {
 }
 
 /// <https://fetch.spec.whatwg.org/#concept-request-window>
-#[derive(Clone, Copy, MallocSizeOf, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, MallocSizeOf, PartialEq, Serialize)]
 pub enum TraversableForUserPrompts {
     NoTraversable,
     Client,
@@ -300,7 +300,7 @@ pub enum BodySource {
 
 /// Messages used to implement <https://fetch.spec.whatwg.org/#concept-request-transmit-body>
 /// which are sent from script to net.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub enum BodyChunkResponse {
     /// A chunk of bytes.
     Chunk(GenericSharedMemory),
@@ -323,6 +323,10 @@ pub enum BodyChunkRequest {
     Extract(IpcReceiver<BodyChunkRequest>),
     /// Ask for another chunk.
     Chunk,
+    /// Pull a single chunk into the worker's request stream.
+    Pull(IpcSender<BodyChunkResponse>),
+    /// Stop reading the source stream.
+    Cancel,
 }
 
 /// A process local view into <https://fetch.spec.whatwg.org/#bodies>.
@@ -335,6 +339,8 @@ pub struct RequestBody {
     /// Net's channel to communicate with script re this body.
     #[conditional_malloc_size_of]
     body_chunk_request_channel: Arc<Mutex<Option<IpcSender<BodyChunkRequest>>>>,
+    /// Immutable bytes, when available without reading the body stream.
+    in_memory_bytes: Option<GenericSharedMemory>,
     /// <https://fetch.spec.whatwg.org/#concept-body-source>
     source: BodySource,
     /// <https://fetch.spec.whatwg.org/#concept-body-total-bytes>
@@ -349,9 +355,57 @@ impl RequestBody {
     ) -> Self {
         RequestBody {
             body_chunk_request_channel: Arc::new(Mutex::new(Some(body_chunk_request_channel))),
+            in_memory_bytes: None,
             source,
             total_bytes,
         }
+    }
+
+    pub fn from_bytes(bytes: GenericSharedMemory) -> Self {
+        fn register_source(receiver: IpcReceiver<BodyChunkRequest>, bytes: GenericSharedMemory) {
+            let mut sender = None;
+            let mut sent_bytes = false;
+            ROUTER.add_typed_route(
+                receiver,
+                Box::new(move |message| match message {
+                    Ok(BodyChunkRequest::Connect(response_sender)) => {
+                        sender = Some(response_sender);
+                        sent_bytes = false;
+                    },
+                    Ok(BodyChunkRequest::Extract(receiver)) => {
+                        register_source(receiver, bytes.clone());
+                    },
+                    Ok(BodyChunkRequest::Chunk) if sent_bytes => {
+                        if let Some(sender) = sender.take() {
+                            let _ = sender.send(BodyChunkResponse::Done);
+                        }
+                    },
+                    Ok(BodyChunkRequest::Chunk) => {
+                        if let Some(sender) = &sender {
+                            let _ = sender.send(BodyChunkResponse::Chunk(bytes.clone()));
+                            sent_bytes = true;
+                        }
+                    },
+                    Ok(BodyChunkRequest::Cancel) => {
+                        sender.take();
+                    },
+                    Ok(BodyChunkRequest::Pull(reply)) => {
+                        let _ = reply.send(BodyChunkResponse::Error);
+                    },
+                    Err(_) => {},
+                }),
+            );
+        }
+
+        let (sender, receiver) = ipc::channel().unwrap();
+        register_source(receiver, bytes.clone());
+        let mut body = Self::new(sender, BodySource::Object, Some(bytes.len()));
+        body.in_memory_bytes = Some(bytes);
+        body
+    }
+
+    pub fn in_memory_bytes(&self) -> Option<&GenericSharedMemory> {
+        self.in_memory_bytes.as_ref()
     }
 
     /// Step 12 of <https://fetch.spec.whatwg.org/#concept-http-redirect-fetch>
@@ -434,6 +488,10 @@ impl RequestHeadersSize for HeaderMap {
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
 pub struct RequestBuilder {
     pub id: RequestId,
+
+    /// Script-only channel for subscribing to the initiating fetch's abort signal.
+    #[ignore_malloc_size_of = "Opaque IPC sender"]
+    pub service_worker_abort_observer: Option<OpaqueIpcSender>,
 
     pub preload_id: Option<PreloadId>,
 
@@ -533,6 +591,7 @@ impl RequestBuilder {
     ) -> RequestBuilder {
         RequestBuilder {
             id: RequestId::default(),
+            service_worker_abort_observer: None,
             preload_id: None,
             method: Method::GET,
             url,
@@ -741,6 +800,7 @@ impl RequestBuilder {
             self.pipeline_id,
             self.target_webview_id,
         );
+        request.service_worker_abort_observer = self.service_worker_abort_observer;
         request.preload_id = self.preload_id;
         request.initiator = self.initiator;
         request.method = self.method;
@@ -786,18 +846,29 @@ impl RequestBuilder {
 
 /// A [Request](https://fetch.spec.whatwg.org/#concept-request) as defined by
 /// the Fetch spec.
-#[derive(Clone, MallocSizeOf)]
+#[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
 pub struct Request {
     /// The unique id of this request so that the task that triggered it can route
     /// messages to the correct listeners. This is a UUID that is generated when a request
     /// is being built.
     pub id: RequestId,
+    /// Carried through Fetch to the Service Worker without interpreting script data.
+    #[ignore_malloc_size_of = "Opaque IPC sender"]
+    pub service_worker_abort_observer: Option<OpaqueIpcSender>,
     pub preload_id: Option<PreloadId>,
     /// <https://fetch.spec.whatwg.org/#concept-request-method>
+    #[serde(
+        deserialize_with = "::hyper_serde::deserialize",
+        serialize_with = "::hyper_serde::serialize"
+    )]
     pub method: Method,
     /// <https://fetch.spec.whatwg.org/#local-urls-only-flag>
     pub local_urls_only: bool,
     /// <https://fetch.spec.whatwg.org/#concept-request-header-list>
+    #[serde(
+        deserialize_with = "::hyper_serde::deserialize",
+        serialize_with = "::hyper_serde::serialize"
+    )]
     pub headers: HeaderMap,
     /// <https://fetch.spec.whatwg.org/#unsafe-request-flag>
     pub unsafe_request: bool,
@@ -875,6 +946,7 @@ impl Request {
     ) -> Request {
         Request {
             id,
+            service_worker_abort_observer: None,
             preload_id: None,
             method: Method::GET,
             local_urls_only: false,
@@ -1284,20 +1356,5 @@ pub fn convert_header_names_to_sorted_lowercase_set(
 }
 
 pub fn create_request_body_with_content(content: String) -> RequestBody {
-    let content_bytes = GenericSharedMemory::from_vec(content.into_bytes());
-    let content_len = content_bytes.len();
-
-    let (chunk_request_sender, chunk_request_receiver) = ipc::channel().unwrap();
-    ROUTER.add_typed_route(
-        chunk_request_receiver,
-        Box::new(move |message| {
-            let request = message.unwrap();
-            if let BodyChunkRequest::Connect(sender) = request {
-                let _ = sender.send(BodyChunkResponse::Chunk(content_bytes.clone()));
-                let _ = sender.send(BodyChunkResponse::Done);
-            }
-        }),
-    );
-
-    RequestBody::new(chunk_request_sender, BodySource::Object, Some(content_len))
+    RequestBody::from_bytes(GenericSharedMemory::from_vec(content.into_bytes()))
 }

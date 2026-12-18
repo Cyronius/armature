@@ -111,6 +111,8 @@ fn create_http_state(fc: Option<GenericEmbedderProxy<NetToEmbedderMsg>>) -> Http
 
     let override_manager = net::connector::CertificateErrorOverrideManager::new();
     HttpState {
+        service_worker_fetches: Default::default(),
+        service_worker_navigation_lookup: None,
         hsts_list: RwLock::new(net::hsts::HstsList::default()),
         cookie_jar: RwLock::new(net::cookie_storage::CookieStorage::new(150)),
         auth_cache: RwLock::new(net::resource_thread::AuthCache::default()),

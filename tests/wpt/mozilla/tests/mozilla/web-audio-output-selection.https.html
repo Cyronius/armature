@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Web Audio output selection and notification ordering</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+promise_test(async t => {
+  const context = new AudioContext({sinkId: {type: 'none'}});
+  t.add_cleanup(() => context.close());
+  assert_true(context.sinkId instanceof AudioSinkInfo);
+  assert_equals(context.sinkId.type, 'none');
+
+  const started = new Promise(resolve => {
+    context.addEventListener('statechange', resolve, {once: true});
+  });
+  await context.resume();
+  await started;
+  await t.step_wait(() => context.currentTime > 0.02);
+  const initialTime = context.currentTime;
+
+  const events = [];
+  const switched = new Promise(resolve => {
+    context.onstatechange = () => {
+      events.push(context.state);
+      if (context.state === 'running') {
+        resolve();
+      }
+    };
+    context.onsinkchange = () => events.push('sinkchange');
+  });
+  await context.setSinkId('').then(() => events.push('resolved'));
+  await switched;
+  assert_equals(context.sinkId, '');
+  assert_array_equals(events, ['suspended', 'resolved', 'sinkchange', 'running']);
+  await t.step_wait(() => context.currentTime > initialTime);
+}, 'Changing from a silent output keeps context time and orders notifications');
+
+promise_test(async t => {
+  const context = new AudioContext({sinkId: {type: 'none'}});
+  const select = context.setSinkId('');
+  const close = context.close();
+  await promise_rejects_dom(t, 'InvalidStateError', select);
+  await close;
+  assert_equals(context.state, 'closed');
+}, 'Closing the context rejects an outstanding output selection');
+</script>

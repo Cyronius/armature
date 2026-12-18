@@ -1231,6 +1231,9 @@ pub struct NewWebViewDetails {
     pub webview_id: WebViewId,
     pub viewport_details: ViewportDetails,
     pub user_content_manager_id: Option<UserContentManagerId>,
+    /// Whether this WebView belongs to a privacy window and must use the
+    /// private resource and storage threads.
+    pub is_private: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug)]

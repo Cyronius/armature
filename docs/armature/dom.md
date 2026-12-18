@@ -14,11 +14,13 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
   element changes whether the instruction is in the prolog.
 - **Events**: `DragEvent`, `DeviceMotionEvent` and `DeviceOrientationEvent` and their `createEvent()` aliases; the
   `<body>`/`<frameset>` window event-handler attributes now forward `onblur` and the frameset handlers.
-- **MIME types**: Request and Response `blob()` preserve MIME parameter values, including their case and non-ASCII
-  characters, and navigation quotes parameters it re-parses (so `charset` is no longer lost). DOM `Headers` keeps
-  the control bytes permitted by Fetch even when the HTTP library cannot store them; this makes 186 more MIME parsing
-  subtests and nine header normalization subtests pass. `mimesniff/mime-types/parsing` went from 1,916 failing
-  subtests to 1,208.
+- **MIME types**: `Blob`/`File` types now parse and serialize as MIME types per the MIME Sniffing standard, so
+  `new Blob([], {type})` keeps parameter-value case, quotes values that need it, and rejects invalid types.
+  Request and Response `blob()` preserve MIME parameter values, including their case and non-ASCII characters,
+  and navigation quotes parameters it re-parses (so `charset` is no longer lost). DOM `Headers` keeps the control
+  bytes permitted by Fetch even when the HTTP library cannot store them; this makes 186 more MIME parsing subtests
+  and nine header normalization subtests pass. `mimesniff/mime-types/parsing` went from 1,916 failing subtests to
+  1,208, then to 4.
 - **WebCrypto hybrid KEMs**: MLKEM768-P256 and MLKEM1024-P384, next to the existing MLKEM768-X25519. The
   `WebCryptoAPI/modern-algos` tests have no failures left (2,036 fixed).
 - **Streams**: async iteration of `ReadableStream` (`for await`, `values()`) and `ReadableStream.from()`, built on new
@@ -37,9 +39,8 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
 
 ## What has not been done
 
-- About 1,200 `mimesniff` Blob/File subtests expect `new Blob([], {type})` to parse and re-serialise the type, which
-  Servo does not do. Four Request/Response cases involving commas in `Content-Type` still fail. The network HTTP
-  library cannot send control bytes that Fetch accepts in DOM headers, so the header-value round-trip tests still fail.
+- Four `mimesniff` Request/Response cases involving commas in `Content-Type` still fail. The network HTTP library
+  cannot send control bytes that Fetch accepts in DOM headers, so the header-value round-trip tests still fail.
   One `response-consume` subtest expects the generated `URLSearchParams` charset to be `utf-8`, while Fetch specifies
   `UTF-8` and MIME serialization preserves parameter case.
 - `TextEncoder.encodeInto()` and `TextDecoder` streaming into a `SharedArrayBuffer` (about 210 subtests) fail because

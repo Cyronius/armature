@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use malloc_size_of_derive::MallocSizeOf;
 
 use crate::audio_node::{AudioNodeEngine, AudioNodeType, BlockInfo, ChannelInfo};
-use crate::block::{Chunk, FRAMES_PER_BLOCK_USIZE, Tick};
+use crate::block::{Chunk, Tick};
 use crate::param::{Param, ParamType};
 
 #[derive(MallocSizeOf)]
@@ -96,7 +96,7 @@ impl AudioNodeEngine for DynamicsCompressorNode {
         let makeup_gain = 10_f32.powf(-0.6 * reduction_db(0., threshold, knee, ratio) / 20.);
         let block = &mut inputs.blocks[0];
         block.explicit_repeat();
-        let (left, right) = block.data_mut().split_at_mut(FRAMES_PER_BLOCK_USIZE);
+        let (left, right) = block.data_mut().split_at_mut(info.frames);
         for (i, sample) in left.iter_mut().enumerate() {
             let frame = [*sample, right.get(i).copied().unwrap_or(*sample)];
             let peak = frame[0].abs().max(frame[1].abs()).min(f32::MAX);

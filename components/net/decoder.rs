@@ -29,7 +29,7 @@ use futures::{Future, Stream};
 use futures_util::StreamExt;
 use headers::{ContentLength, HeaderMapExt};
 use http_body_util::BodyExt;
-use hyper::Response;
+use hyper::{Response, Version};
 use hyper::body::Body;
 use hyper::header::{CONTENT_ENCODING, HeaderValue, TRANSFER_ENCODING};
 use tokio_util::codec::{BytesCodec, FramedRead};
@@ -91,6 +91,13 @@ enum DecoderType {
     Zstd,
 }
 
+#[derive(Clone, Copy, Debug)]
+enum BodyFraming {
+    ContentLength(u64),
+    CloseDelimited,
+    Stream,
+}
+
 enum Inner {
     /// A `PlainText` decoder just returns the response content as is.
     PlainText(BodyStream),
@@ -126,10 +133,10 @@ impl Decoder {
     fn plain_text(
         body: BoxedBody,
         is_secure_scheme: bool,
-        content_length: Option<ContentLength>,
+        framing: BodyFraming,
     ) -> Decoder {
         Decoder {
-            inner: Inner::PlainText(BodyStream::new(body, is_secure_scheme, content_length)),
+            inner: Inner::PlainText(BodyStream::new(body, is_secure_scheme, framing)),
         }
     }
 
@@ -141,11 +148,11 @@ impl Decoder {
         body: BoxedBody,
         type_: DecoderType,
         is_secure_scheme: bool,
-        content_length: Option<ContentLength>,
+        framing: BodyFraming,
     ) -> Decoder {
         Decoder {
             inner: Inner::Pending(Pending {
-                body: BodyStream::new(body, is_secure_scheme, content_length).peekable(),
+                body: BodyStream::new(body, is_secure_scheme, framing).peekable(),
                 type_,
             }),
         }
@@ -183,12 +190,21 @@ impl Decoder {
                 }
             })
         });
-        let content_length = response.headers().typed_get::<ContentLength>();
+        // Transfer-Encoding defines the message framing when present.
+        let framing = if response.headers().contains_key(TRANSFER_ENCODING) {
+            BodyFraming::Stream
+        } else if let Some(length) = response.headers().typed_get::<ContentLength>() {
+            BodyFraming::ContentLength(length.0)
+        } else if matches!(response.version(), Version::HTTP_10 | Version::HTTP_11) {
+            BodyFraming::CloseDelimited
+        } else {
+            BodyFraming::Stream
+        };
         match decoder {
             Some(type_) => {
-                response.map(|r| Decoder::pending(r, type_, is_secure_scheme, content_length))
+                response.map(|r| Decoder::pending(r, type_, is_secure_scheme, framing))
             },
-            None => response.map(|r| Decoder::plain_text(r, is_secure_scheme, content_length)),
+            None => response.map(|r| Decoder::plain_text(r, is_secure_scheme, framing)),
         }
     }
 }
@@ -289,7 +305,7 @@ impl Future for Pending {
 struct BodyStream {
     body: BoxedBody,
     is_secure_scheme: bool,
-    content_length: Option<ContentLength>,
+    framing: BodyFraming,
     total_read: u64,
 }
 
@@ -300,16 +316,16 @@ impl BodyStream {
                 .map_err(|_| unreachable!())
                 .boxed(),
             is_secure_scheme: false,
-            content_length: None,
+            framing: BodyFraming::Stream,
             total_read: 0,
         }
     }
 
-    fn new(body: BoxedBody, is_secure_scheme: bool, content_length: Option<ContentLength>) -> Self {
+    fn new(body: BoxedBody, is_secure_scheme: bool, framing: BodyFraming) -> Self {
         BodyStream {
             body,
             is_secure_scheme,
-            content_length,
+            framing,
             total_read: 0,
         }
     }
@@ -332,18 +348,31 @@ impl Stream for BodyStream {
                 // an error of type std::io::Error with ErrorKind::UnexpectedEof.
                 // https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof
                 //
-                // The error can be safely ignored if we known that all content was received or is explicitly
-                // set in preferences.
-                let all_content_read = self.content_length.is_some_and(|c| c.0 == self.total_read);
-                if self.is_secure_scheme && all_content_read {
-                    let source = err.source();
-                    let is_unexpected_eof = source
-                        .and_then(|e| e.downcast_ref::<io::Error>())
-                        .is_some_and(|e| e.kind() == io::ErrorKind::UnexpectedEof);
-                    if is_unexpected_eof {
-                        return Poll::Ready(None);
+                // HTTP/1 servers can delimit the body by closing the connection. Preserve
+                // compatibility with those that close without a TLS alert. For a length-delimited
+                // body, tolerate the missing alert only after receiving exactly the declared length.
+                let accepts_eof = match self.framing {
+                    BodyFraming::CloseDelimited => true,
+                    BodyFraming::ContentLength(length) => length == self.total_read,
+                    BodyFraming::Stream => false,
+                };
+                if self.is_secure_scheme && accepts_eof {
+                    let mut source = err.source();
+                    while let Some(error) = source {
+                        if error
+                            .downcast_ref::<io::Error>()
+                            .is_some_and(|error| error.kind() == io::ErrorKind::UnexpectedEof)
+                        {
+                            return Poll::Ready(None);
+                        }
+                        source = error.source();
                     }
                 }
+                log::debug!(
+                    "HTTP body read failed after {} bytes with {:?} framing: {err:?}",
+                    self.total_read,
+                    self.framing,
+                );
                 Poll::Ready(Some(Err(io::Error::other(BodyStreamError(err.into())))))
             },
             None => Poll::Ready(None),

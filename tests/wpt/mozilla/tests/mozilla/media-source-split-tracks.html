@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MediaSource plays separately appended audio and video tracks</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+promise_test(async t => {
+  const tracks = [
+    ["video/mp4; codecs=\"avc1.4D4001\"", "test-v-128k-320x240-30fps-10kfr.mp4"],
+    ["audio/mp4; codecs=\"mp4a.40.2\"", "test-a-128k-44100Hz-1ch.mp4"],
+  ];
+  for (const [type] of tracks) {
+    assert_implements_optional(typeof MediaSource === "function" &&
+      MediaSource.isTypeSupported(type), type);
+  }
+
+  const data = await Promise.all(tracks.map(async ([, name]) => {
+    const response = await fetch("/media-source/mp4/" + name);
+    assert_true(response.ok, "fixture received");
+    return response.arrayBuffer();
+  }));
+
+  const video = document.createElement("video");
+  document.body.append(video);
+  t.add_cleanup(() => {
+    video.removeAttribute("src");
+    video.load();
+    video.remove();
+  });
+
+  const source = new MediaSource();
+  const opened = new EventWatcher(t, source, "sourceopen").wait_for("sourceopen");
+  const url = URL.createObjectURL(source);
+  t.add_cleanup(() => URL.revokeObjectURL(url));
+  video.src = url;
+  await opened;
+  const playing = video.play();
+
+  const buffers = tracks.map(([type]) => source.addSourceBuffer(type));
+  // Apps can wait for both initialization segments to finish before sending
+  // the first media fragments. Neither buffer can block the other in that step.
+  function firstFragment(data) {
+    const boxes = new DataView(data);
+    for (let offset = 0; offset + 8 <= data.byteLength;) {
+      if (boxes.getUint32(offset + 4) === 0x6d6f6f66) {
+        return offset;
+      }
+      const size = boxes.getUint32(offset);
+      assert_greater_than_equal(size, 8, "valid MP4 box size");
+      offset += size;
+    }
+    assert_unreached("the MP4 fixture contains a media fragment");
+  }
+
+  const watchers = buffers.map(buffer => new EventWatcher(t, buffer, "updateend"));
+  const offsets = data.map(firstFragment);
+  async function appendAll(fragments) {
+    const appended = watchers.map(watcher => watcher.wait_for("updateend"));
+    buffers.forEach((buffer, index) => buffer.appendBuffer(fragments[index]));
+    await Promise.all(appended);
+  }
+  await appendAll(data.map((bytes, index) => bytes.slice(0, offsets[index])));
+  await appendAll(data.map((bytes, index) => bytes.slice(offsets[index])));
+
+  await playing;
+  await t.step_wait(() => video.currentTime > 0.25, "playback advances");
+  assert_greater_than(video.videoWidth, 0, "video dimensions are available");
+  assert_equals(source.activeSourceBuffers.length, 2, "both tracks are active");
+}, "An audio and video source buffer can initialize and play together");
+</script>

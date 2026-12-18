@@ -45,6 +45,10 @@ pub struct Pipeline {
     /// Note that this URL can change, for example if the page navigates
     /// to a hash URL.
     pub url: ServoUrl,
+    /// The secure Document associated with this client.
+    pub service_worker_client: Option<servo_constellation_traits::ServiceWorkerClientEnvironment>,
+    /// The last time this document was in the newly focused chain.
+    pub last_client_focus: Option<servo_base::cross_process_instant::CrossProcessInstant>,
 
     /// Whether this pipeline is currently running animations. Pipelines that are running
     /// animations cause composites to be continually scheduled.
@@ -133,6 +137,8 @@ impl Pipeline {
             event_loop,
             paint_proxy,
             url: load_data.url.clone(),
+            service_worker_client: None,
+            last_client_focus: None,
             children: vec![],
             animation_state: AnimationState::NoAnimationsPresent,
             document_callbacks_active: false,

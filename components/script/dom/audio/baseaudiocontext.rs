@@ -13,7 +13,6 @@ use js::realm::CurrentRealm;
 use js::rust::CustomAutoRooterGuard;
 use js::typedarray::{ArrayBuffer, ArrayBufferU8};
 use script_bindings::cell::DomRefCell;
-use script_bindings::cformat;
 use script_bindings::codegen::GenericBindings::AnalyserNodeBinding::AnalyserNodeMethods;
 use script_bindings::codegen::GenericBindings::AudioBufferSourceNodeBinding::AudioBufferSourceNodeMethods;
 use script_bindings::codegen::GenericBindings::BiquadFilterNodeBinding::BiquadFilterNodeMethods;
@@ -34,6 +33,7 @@ use script_bindings::codegen::GenericBindings::PannerNodeBinding::PannerNodeMeth
 use script_bindings::codegen::GenericBindings::PeriodicWaveBinding::PeriodicWaveMethods;
 use script_bindings::codegen::GenericBindings::StereoPannerNodeBinding::StereoPannerNodeMethods;
 use servo_base::id::PipelineId;
+use servo_media::audio::block::DEFAULT_QUANTUM_SIZE;
 use servo_media::audio::context::{
     AudioContext, AudioContextOptions, OfflineAudioContextOptions, ProcessingState,
     RealTimeAudioContextOptions,
@@ -50,6 +50,7 @@ use crate::dom::audio::audiobuffersourcenode::AudioBufferSourceNode;
 use crate::dom::audio::audiodestinationnode::AudioDestinationNode;
 use crate::dom::audio::audiolistener::AudioListener;
 use crate::dom::audio::audionode::MAX_CHANNEL_COUNT;
+use crate::dom::audio::audioworklet::AudioWorklet;
 use crate::dom::audio::biquadfilternode::BiquadFilterNode;
 use crate::dom::audio::channelmergernode::ChannelMergerNode;
 use crate::dom::audio::channelsplitternode::ChannelSplitterNode;
@@ -63,6 +64,7 @@ use crate::dom::audio::offlineaudiocontext::OfflineAudioContext;
 use crate::dom::audio::oscillatornode::OscillatorNode;
 use crate::dom::audio::pannernode::PannerNode;
 use crate::dom::audio::periodicwave::PeriodicWave;
+use crate::dom::audio::scriptprocessornode::ScriptProcessorNode;
 use crate::dom::audio::stereopannernode::StereoPannerNode;
 use crate::dom::audio::waveshapernode::WaveShaperNode;
 use crate::dom::bindings::buffer_source::HeapBufferSource;
@@ -91,6 +93,7 @@ use crate::dom::bindings::codegen::Bindings::WaveShaperNodeBinding::{
     OverSampleType, WaveShaperNodeMethods, WaveShaperOptions,
 };
 use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
+use crate::dom::bindings::codegen::UnionTypes::AudioContextRenderSizeCategoryOrUnsignedLong;
 use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::num::Finite;
@@ -127,6 +130,7 @@ pub(crate) struct BaseAudioContext {
     /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-destination>
     destination: MutNullableDom<AudioDestinationNode>,
     listener: MutNullableDom<AudioListener>,
+    audio_worklet: MutNullableDom<AudioWorklet>,
     /// Resume promises which are soon to be fulfilled by a queued task.
     in_flight_resume_promises_queue: DomRefCell<VecDeque<(BoxedSliceOfPromises, ErrorResult)>>,
     /// <https://webaudio.github.io/web-audio-api/#pendingresumepromises>
@@ -134,6 +138,7 @@ pub(crate) struct BaseAudioContext {
     decode_resolvers: DomRefCell<HashMap<String, DecodeResolver>>,
     /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-samplerate>
     sample_rate: f32,
+    render_quantum_size: usize,
     /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-state>
     /// Although servo-media already keeps track of the control thread state,
     /// we keep a state flag here as well. This is so that we can synchronously
@@ -148,17 +153,17 @@ impl BaseAudioContext {
         options: BaseAudioContextOptions,
         pipeline_id: PipelineId,
     ) -> Fallible<BaseAudioContext> {
+        let options = options.convert();
+        let render_quantum_size = options.quantum_size();
         let (sample_rate, channel_count) = match options {
-            BaseAudioContextOptions::AudioContext(ref opt) => (opt.sample_rate, 2),
-            BaseAudioContextOptions::OfflineAudioContext(ref opt) => {
-                (opt.sample_rate, opt.channels)
-            },
+            AudioContextOptions::RealTimeAudioContext(ref opt) => (opt.sample_rate, 2),
+            AudioContextOptions::OfflineAudioContext(ref opt) => (opt.sample_rate, opt.channels),
         };
 
         let client_context_id =
             ClientContextId::build(pipeline_id.namespace_id.0, pipeline_id.index.0.get());
         let audio_context_impl = ServoMedia::get()
-            .create_audio_context(&client_context_id, options.convert())
+            .create_audio_context(&client_context_id, options)
             .map_err(|_| Error::NotSupported(None))?;
 
         Ok(BaseAudioContext {
@@ -166,13 +171,34 @@ impl BaseAudioContext {
             audio_context_impl,
             destination: Default::default(),
             listener: Default::default(),
+            audio_worklet: Default::default(),
             in_flight_resume_promises_queue: Default::default(),
             pending_resume_promises: Default::default(),
             decode_resolvers: Default::default(),
             sample_rate,
+            render_quantum_size,
             state: Cell::new(AudioContextState::Suspended),
             channel_count: channel_count.into(),
         })
+    }
+
+    pub(crate) fn resolve_quantum_size(
+        hint: &AudioContextRenderSizeCategoryOrUnsignedLong,
+        sample_rate: f32,
+    ) -> Fallible<usize> {
+        match *hint {
+            AudioContextRenderSizeCategoryOrUnsignedLong::AudioContextRenderSizeCategory(_) => {
+                Ok(DEFAULT_QUANTUM_SIZE)
+            },
+            AudioContextRenderSizeCategoryOrUnsignedLong::UnsignedLong(size)
+                if size > 0 && f64::from(size) <= 6.0 * f64::from(sample_rate) =>
+            {
+                Ok(size as usize)
+            },
+            AudioContextRenderSizeCategoryOrUnsignedLong::UnsignedLong(_) => Err(
+                Error::NotSupported(Some("Unsupported audio render quantum size".into())),
+            ),
+        }
     }
 
     /// Tells whether this is an OfflineAudioContext or not.
@@ -342,6 +368,11 @@ impl BaseAudioContext {
 }
 
 impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
+    /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-renderquantumsize>
+    fn RenderQuantumSize(&self) -> u32 {
+        self.render_quantum_size as u32
+    }
+
     /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-samplerate>
     fn SampleRate(&self) -> Finite<f32> {
         Finite::wrap(self.sample_rate)
@@ -489,6 +520,31 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
             self,
             &AnalyserOptions::empty(),
         )
+    }
+
+    /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-audioworklet>
+    fn AudioWorklet(&self, cx: &mut JSContext) -> DomRoot<AudioWorklet> {
+        self.audio_worklet.or_init(|| {
+            let render_frame = self.audio_context_impl.lock().unwrap().render_frame();
+            AudioWorklet::new(
+                cx,
+                self.global().as_window(),
+                self.sample_rate,
+                self.render_quantum_size,
+                render_frame,
+            )
+        })
+    }
+
+    /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-createscriptprocessor>
+    fn CreateScriptProcessor(
+        &self,
+        cx: &mut JSContext,
+        buffer_size: u32,
+        inputs: u32,
+        outputs: u32,
+    ) -> Fallible<DomRoot<ScriptProcessorNode>> {
+        ScriptProcessorNode::new(cx, self, buffer_size, inputs, outputs)
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-createbiquadfilter>
@@ -677,24 +733,28 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
                     }
                     task_source.queue(task!(audio_decode_eos: move |cx| {
                         let this = this.root();
-                        let length = if !decoded_audio.is_empty() {
-                            decoded_audio[0].len()
-                        } else {
-                            0
+                        rooted!(&in(cx) let resolver = this
+                            .decode_resolvers
+                            .safe_borrow_mut(cx.no_gc())
+                            .remove(&uuid_));
+                        let Some(resolver) = &*resolver else {
+                            return;
+                        };
+                        let promise = resolver.promise.root(cx);
+                        let length = decoded_audio.first().map_or(0, Vec::len);
+                        let Ok(length) = u32::try_from(length) else {
+                            promise.reject_error(cx, Error::Encoding(Some(
+                                "The decoded audio exceeds the maximum buffer length".into(),
+                            )));
+                            return;
                         };
                         let buffer = AudioBuffer::new_with_channel_data(
                             cx,
                             this.global().as_window(),
-                            length as u32,
+                            length,
                             this.sample_rate,
                             decoded_audio,
                         );
-                        rooted!(&in(cx) let resolver = this
-                            .decode_resolvers
-                            .safe_borrow_mut(cx.no_gc())
-                            .remove(&uuid_)
-                            .expect("resolver should exist"));
-                        let promise = resolver.promise.root(cx);
 
                         if let Some(callback) = &resolver.success_callback {
                             let _ = callback.Call__(cx, &buffer, ExceptionHandling::Report);
@@ -703,26 +763,30 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
                     }));
                 })
                 .error(move |error| {
-                    task_source_clone.queue(task!(audio_decode_eos: move |cx| {
+                    task_source_clone.queue(task!(audio_decode_error: move |cx| {
                         let this = this_.root();
                         rooted!(&in(cx) let resolver = this
                             .decode_resolvers
                             .safe_borrow_mut(cx.no_gc())
-                            .remove(&uuid)
-                            .expect("resolver should exist"));
+                            .remove(&uuid));
+                        let Some(resolver) = &*resolver else {
+                            return;
+                        };
                         let promise = resolver.promise.root(cx);
 
                         if let Some(callback) = &resolver.error_callback {
                             let exception = DOMException::new(
                                 cx,
                                 &this.global(),
-                                DOMErrorName::DataCloneError,
+                                DOMErrorName::EncodingError,
                             );
                             let _ =
                                 callback.Call__(cx, &exception, ExceptionHandling::Report);
                         }
-                        let error = cformat!("Audio decode error {:?}", error);
-                        promise.reject_error(cx, Error::Type(error));
+                        promise.reject_error(
+                            cx,
+                            Error::Encoding(Some(format!("Audio decoding failed: {error:?}"))),
+                        );
                     }));
                 })
                 .build();

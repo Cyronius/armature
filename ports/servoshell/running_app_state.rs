@@ -182,6 +182,8 @@ pub(crate) enum UserInterfaceCommand {
     RestoreSession,
     NewWebView,
     NewWindow(TopLevelWebViewCreationRequest),
+    /// Open a new privacy window, isolated from ordinary browsing state.
+    NewPrivacyWindow,
 }
 
 pub(crate) struct RunningAppState {
@@ -284,7 +286,7 @@ impl RunningAppState {
         Self {
             #[cfg(not(any(target_os = "android", target_env = "ohos")))]
             browser_data: RefCell::new(if servoshell_preferences.web_chrome {
-                crate::desktop::chrome::BrowserData::new()
+                crate::desktop::chrome::BrowserData::new(servoshell_preferences.privacy_mode)
             } else {
                 Default::default()
             }),
@@ -313,8 +315,9 @@ impl RunningAppState {
         self: &Rc<Self>,
         platform_window: Rc<dyn PlatformWindow>,
         creation_request: TopLevelWebViewCreationRequest,
+        privacy: bool,
     ) -> Rc<ServoShellWindow> {
-        let window = Rc::new(ServoShellWindow::new(platform_window.clone()));
+        let window = Rc::new(ServoShellWindow::new(platform_window.clone(), privacy));
         self.windows.borrow_mut().push(window.clone());
         window.create_and_activate_toplevel_webview(self.clone(), creation_request);
 
@@ -865,6 +868,7 @@ impl WebViewDelegate for RunningAppState {
         let webview = request
             .builder(platform_window.rendering_context())
             .hidpi_scale_factor(platform_window.hidpi_scale_factor())
+            .privacy(window.is_privacy())
             .delegate(parent_webview.delegate())
             .build();
 

@@ -14,8 +14,8 @@ use servo_media_webrtc::{
 
 pub struct GStreamerWebRtcDataChannel {
     channel: WebRTCDataChannel,
-    id: DataChannelId,
-    thread: WebRtcThread,
+    submitted_bytes: u64,
+    reported_drained_bytes: u64,
 }
 
 impl GStreamerWebRtcDataChannel {
@@ -26,6 +26,12 @@ impl GStreamerWebRtcDataChannel {
         init: &DataChannelInit,
     ) -> Result<Self, String> {
         let label = &init.label;
+        if label.contains('\0') || init.protocol.contains('\0') {
+            return Err(
+                "The media backend cannot represent a NUL in a channel label or protocol"
+                    .to_owned(),
+            );
+        }
         let mut init_struct = gstreamer::Structure::builder("options")
             .field("ordered", init.ordered)
             .field("protocol", &init.protocol)
@@ -35,20 +41,27 @@ impl GStreamerWebRtcDataChannel {
         if let Some(max_packet_life_time) = init.max_packet_life_time {
             init_struct.set_value(
                 "max-packet-lifetime",
-                (max_packet_life_time as u32).to_send_value(),
+                i32::from(max_packet_life_time).to_send_value(),
             );
         }
 
         if let Some(max_retransmits) = init.max_retransmits {
-            init_struct.set_value("max-retransmits", (max_retransmits as u32).to_send_value());
+            init_struct.set_value(
+                "max-retransmits",
+                i32::from(max_retransmits).to_send_value(),
+            );
         }
 
         if let Some(id) = init.id {
-            init_struct.set_value("id", (id as u32).to_send_value());
+            init_struct.set_value("id", i32::from(id).to_send_value());
         }
 
         let channel = webrtc
-            .emit_by_name::<WebRTCDataChannel>("create-data-channel", &[&label, &init_struct]);
+            .emit_by_name::<Option<WebRTCDataChannel>>(
+                "create-data-channel",
+                &[&label, &init_struct],
+            )
+            .ok_or_else(|| "GStreamer refused to create the data channel".to_owned())?;
 
         GStreamerWebRtcDataChannel::from(servo_channel_id, channel, thread)
     }
@@ -60,13 +73,13 @@ impl GStreamerWebRtcDataChannel {
     ) -> Result<Self, String> {
         let id_ = *id;
         let thread_ = Mutex::new(thread.clone());
-        channel.connect_on_open(move |_| {
+        channel.connect_on_open(move |channel| {
             thread_
                 .lock()
                 .unwrap()
                 .internal_event(InternalEvent::OnDataChannelEvent(
                     id_,
-                    DataChannelEvent::Open,
+                    DataChannelEvent::Open(channel.id().try_into().ok()),
                 ));
         });
 
@@ -97,9 +110,8 @@ impl GStreamerWebRtcDataChannel {
         let id_ = *id;
         let thread_ = Mutex::new(thread.clone());
         channel.connect_on_message_string(move |_, message| {
-            let Some(message) = message.map(|s| s.to_owned()) else {
-                return;
-            };
+            // GStreamer signals the empty string and binary PPIDs with null data.
+            let message = message.unwrap_or_default().to_owned();
             thread_
                 .lock()
                 .unwrap()
@@ -112,15 +124,13 @@ impl GStreamerWebRtcDataChannel {
         let id_ = *id;
         let thread_ = Mutex::new(thread.clone());
         channel.connect_on_message_data(move |_, message| {
-            let Some(message) = message.map(|b| b.to_owned()) else {
-                return;
-            };
+            let message = message.map_or_else(Vec::new, |bytes| bytes.to_vec());
             thread_
                 .lock()
                 .unwrap()
                 .internal_event(InternalEvent::OnDataChannelEvent(
                     id_,
-                    DataChannelEvent::OnMessage(DataChannelMessage::Binary(message.to_vec())),
+                    DataChannelEvent::OnMessage(DataChannelMessage::Binary(message)),
                 ));
         });
 
@@ -145,33 +155,66 @@ impl GStreamerWebRtcDataChannel {
                 ));
         });
 
+        let channel_id = *id;
+        let controller = Mutex::new(thread.clone());
+        channel.connect_buffered_amount_notify(move |_| {
+            controller
+                .lock()
+                .unwrap()
+                .internal_event(InternalEvent::DataChannelBufferChanged(channel_id));
+        });
+
         Ok(Self {
-            id: *id,
-            thread: thread.to_owned(),
             channel,
+            submitted_bytes: 0,
+            reported_drained_bytes: 0,
         })
     }
 
-    pub fn send(&self, message: &DataChannelMessage) {
-        match message {
-            DataChannelMessage::Text(text) => self.channel.send_string(Some(text)),
-            DataChannelMessage::Binary(data) => self
+    pub fn configuration(&self) -> DataChannelInit {
+        DataChannelInit {
+            label: self
                 .channel
-                .send_data(Some(&glib::Bytes::from(data.as_slice()))),
+                .label()
+                .map_or_else(String::new, |label| label.to_string()),
+            ordered: self.channel.is_ordered(),
+            max_packet_life_time: self.channel.max_packet_lifetime().try_into().ok(),
+            max_retransmits: self.channel.max_retransmits().try_into().ok(),
+            protocol: self
+                .channel
+                .protocol()
+                .map_or_else(String::new, |protocol| protocol.to_string()),
+            negotiated: self.channel.is_negotiated(),
+            id: self.channel.id().try_into().ok(),
         }
+    }
+
+    pub fn send(&mut self, message: &DataChannelMessage) {
+        self.submitted_bytes += message.byte_len();
+        match message {
+            DataChannelMessage::Text(text) => {
+                self.channel
+                    .send_string((!text.is_empty()).then_some(text.as_str()));
+            },
+            DataChannelMessage::Binary(data) => {
+                let bytes = (!data.is_empty()).then(|| glib::Bytes::from(data.as_slice()));
+                self.channel.send_data(bytes.as_ref());
+            },
+        }
+    }
+
+    pub fn update_drained_bytes(&mut self) -> Option<u64> {
+        let drained_bytes = self
+            .submitted_bytes
+            .saturating_sub(self.channel.buffered_amount());
+        if drained_bytes <= self.reported_drained_bytes {
+            return None;
+        }
+        self.reported_drained_bytes = drained_bytes;
+        Some(drained_bytes)
     }
 
     pub fn close(&self) {
         self.channel.close()
-    }
-}
-
-impl Drop for GStreamerWebRtcDataChannel {
-    fn drop(&mut self) {
-        self.thread
-            .internal_event(InternalEvent::OnDataChannelEvent(
-                self.id,
-                DataChannelEvent::Close,
-            ));
     }
 }

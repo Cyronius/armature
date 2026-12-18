@@ -4,6 +4,8 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use dom_struct::dom_struct;
 use euclid::default::Size2D;
@@ -12,7 +14,7 @@ use js::context::NoGC;
 use js::error::throw_type_error;
 use js::rust::{HandleObject, HandleValue};
 use layout_api::HTMLCanvasData;
-use pixels::{EncodedImageType, Snapshot};
+use pixels::{EncodedImageType, Snapshot, SnapshotAlphaMode, SnapshotPixelFormat};
 use rustc_hash::FxHashMap;
 use script_bindings::cell::{DomRefCell, Ref};
 #[cfg(feature = "webgl")]
@@ -24,8 +26,6 @@ use servo_canvas_traits::webgl::{GLContextAttributes, WebGLVersion};
 use servo_constellation_traits::BlobImpl;
 #[cfg(feature = "webgpu")]
 use servo_constellation_traits::ScriptToConstellationMessage;
-use servo_media::streams::MediaStreamType;
-use servo_media::streams::registry::MediaStreamId;
 use style::attr::AttrValue;
 use webrender_api::ImageKey;
 
@@ -58,6 +58,7 @@ use crate::dom::element::{AttributeMutation, Element};
 use crate::dom::gpucanvascontext::GPUCanvasContext;
 use crate::dom::html::htmlelement::HTMLElement;
 use crate::dom::imagebitmaprenderingcontext::ImageBitmapRenderingContext;
+use crate::dom::media::canvascapturemediastreamtrack::CanvasCaptureMediaStreamTrack;
 use crate::dom::mediastream::MediaStream;
 use crate::dom::mediastreamtrack::MediaStreamTrack;
 use crate::dom::node::virtualmethods::VirtualMethods;
@@ -93,6 +94,8 @@ pub(crate) struct HTMLCanvasElement {
     /// itself which will take care of cleaning it up.
     #[no_trace]
     image_key: Cell<Option<ImageKey>>,
+    capture_tracks: DomRefCell<Vec<WeakRef<CanvasCaptureMediaStreamTrack>>>,
+    capture_generation: Cell<u64>,
 }
 
 impl HTMLCanvasElement {
@@ -107,6 +110,8 @@ impl HTMLCanvasElement {
             callback_id: Cell::new(0),
             blob_callbacks: DomRefCell::new(FxHashMap::default()),
             image_key: Default::default(),
+            capture_tracks: DomRefCell::new(Vec::new()),
+            capture_generation: Cell::new(0),
         }
     }
 
@@ -147,6 +152,58 @@ impl HTMLCanvasElement {
     pub(crate) fn mark_as_dirty(&self) {
         if let Some(ref context) = *self.context_mode.borrow() {
             context.mark_as_dirty()
+        }
+    }
+
+    pub(crate) fn note_canvas_change(&self) {
+        self.capture_generation
+            .set(self.capture_generation.get().wrapping_add(1));
+    }
+
+    pub(crate) fn add_capture_track(&self, track: &CanvasCaptureMediaStreamTrack) {
+        self.capture_tracks.borrow_mut().push(WeakRef::new(track));
+        self.owner_document().queue_canvas_update(self);
+    }
+
+    pub(crate) fn capture_frame(&self, cx: &mut js::context::JSContext) {
+        let tracks = {
+            let mut tracks = self.capture_tracks.borrow_mut();
+            tracks.retain(WeakRef::is_alive);
+            tracks
+                .iter()
+                .filter_map(WeakRef::root)
+                .filter(|track| !track.upcast::<MediaStreamTrack>().is_ended())
+                .collect::<Vec<_>>()
+        };
+        if tracks.is_empty() {
+            return;
+        }
+        let clean = self.origin_is_clean();
+        let now = Instant::now();
+        let generation = self.capture_generation.get();
+        if clean
+            && tracks
+                .iter()
+                .any(|track| track.capture_due(now, generation))
+            && let Some(mut snapshot) = self.get_image_data()
+        {
+            let size = snapshot.size();
+            snapshot.transform(
+                SnapshotAlphaMode::Transparent {
+                    premultiplied: false,
+                },
+                SnapshotPixelFormat::RGBA,
+            );
+            let rgba = Arc::<[u8]>::from(Vec::<u8>::from(snapshot));
+            for track in tracks
+                .iter()
+                .filter(|track| track.capture_due(now, generation))
+            {
+                track.capture(now, generation, size.width, size.height, rgba.clone());
+            }
+        }
+        for track in tracks {
+            track.upcast::<MediaStreamTrack>().set_muted(cx, !clean);
         }
     }
 
@@ -404,8 +461,8 @@ impl HTMLCanvasElement {
             Some(context) => context.get_image_data(),
             None => {
                 let size = self.get_size();
-                if size.is_empty() ||
-                    pixels::compute_rgba8_byte_length_if_within_limit(
+                if size.is_empty()
+                    || pixels::compute_rgba8_byte_length_if_within_limit(
                         size.width as usize,
                         size.height as usize,
                     )
@@ -698,14 +755,35 @@ impl HTMLCanvasElementMethods<crate::DomTypeHolder> for HTMLCanvasElement {
     fn CaptureStream(
         &self,
         cx: &mut js::context::JSContext,
-        _frame_request_rate: Option<Finite<f64>>,
-    ) -> DomRoot<MediaStream> {
-        let global = self.global();
-        let stream = MediaStream::new(cx, &global);
-        let track =
-            MediaStreamTrack::new(cx, &global, MediaStreamId::new(), MediaStreamType::Video);
-        stream.AddTrack(&track);
-        stream
+        frame_request_rate: Option<Finite<f64>>,
+    ) -> Fallible<DomRoot<MediaStream>> {
+        if !self.origin_is_clean() {
+            return Err(Error::Security(Some(
+                "Canvas contents are not origin-clean.".to_owned(),
+            )));
+        }
+        if frame_request_rate.is_some_and(|rate| *rate < 0.0) {
+            return Err(Error::NotSupported(Some(
+                "The frame request rate must be nonnegative.".to_owned(),
+            )));
+        }
+        let interval = frame_request_rate.map(|rate| {
+            if *rate == 0.0 {
+                Duration::ZERO
+            } else {
+                Duration::try_from_secs_f64(1.0 / *rate)
+                    .unwrap_or(Duration::MAX)
+                    .max(Duration::from_nanos(1))
+            }
+        });
+        let track = CanvasCaptureMediaStreamTrack::new(cx, self, interval).ok_or_else(|| {
+            Error::NotSupported(Some(
+                "The media backend cannot capture canvas frames.".to_owned(),
+            ))
+        })?;
+        let stream = MediaStream::new(cx, &self.global());
+        stream.AddTrack(track.upcast::<MediaStreamTrack>());
+        Ok(stream)
     }
 }
 
@@ -726,6 +804,9 @@ impl VirtualMethods for HTMLCanvasElement {
         match attr.local_name() {
             &local_name!("width") | &local_name!("height") => {
                 self.recreate_contexts_after_resize();
+                if !self.capture_tracks.borrow().is_empty() {
+                    self.owner_document().mark_canvas_as_dirty(self);
+                }
                 self.upcast::<Node>().dirty(cx.no_gc(), NodeDamage::Other);
             },
             _ => {},

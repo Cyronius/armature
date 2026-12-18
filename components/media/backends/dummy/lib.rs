@@ -31,8 +31,9 @@ use servo_media_streams::{MediaOutput, MediaSocket, MediaStream, MediaStreamType
 use servo_media_traits::{ClientContextId, MediaInstance};
 use servo_media_webrtc::{
     BundlePolicy, DataChannelId, DataChannelInit, DataChannelMessage, IceCandidate,
-    SessionDescription, WebRtcBackend, WebRtcController, WebRtcControllerBackend,
-    WebRtcDataChannelResult, WebRtcResult, WebRtcSignaller, thread,
+    SessionDescription, TransceiverDirection, TransceiverId, TransceiverInit, TransceiverState,
+    WebRtcBackend, WebRtcCallback, WebRtcController, WebRtcControllerBackend,
+    WebRtcDataChannelResult, WebRtcError, WebRtcResult, WebRtcSignaller, thread,
 };
 
 pub struct DummyBackend;
@@ -134,18 +135,19 @@ impl AudioBackend for DummyBackend {
     fn make_streamreader(
         _id: MediaStreamId,
         _sample_rate: f32,
+        quantum_size: usize,
     ) -> Result<Box<dyn AudioStreamReader + Send>, AudioSinkError> {
-        Ok(Box::new(DummyStreamReader))
+        Ok(Box::new(DummyStreamReader(quantum_size)))
     }
 }
 
 pub struct DummyPlayer;
 
-pub struct DummyStreamReader;
+pub struct DummyStreamReader(usize);
 
 impl AudioStreamReader for DummyStreamReader {
     fn pull(&self) -> Block {
-        Default::default()
+        Block::silence(self.0)
     }
     fn start(&self) {}
     fn stop(&self) {}
@@ -240,12 +242,24 @@ impl Player for DummyPlayer {
 }
 
 impl WebRtcBackend for DummyBackend {
+    #[cfg(feature = "webrtc-pure-rust")]
+    type Controller = servo_media_webrtc_rs::Controller;
+    #[cfg(not(feature = "webrtc-pure-rust"))]
     type Controller = DummyWebRtcController;
+
     fn construct_webrtc_controller(
-        _: Box<dyn WebRtcSignaller>,
-        _: WebRtcController,
+        signaller: Box<dyn WebRtcSignaller>,
+        thread: WebRtcController,
     ) -> Self::Controller {
-        DummyWebRtcController
+        #[cfg(feature = "webrtc-pure-rust")]
+        {
+            servo_media_webrtc_rs::PureRustBackend::construct_webrtc_controller(signaller, thread)
+        }
+        #[cfg(not(feature = "webrtc-pure-rust"))]
+        {
+            let _ = (signaller, thread);
+            DummyWebRtcController
+        }
     }
 }
 
@@ -322,40 +336,48 @@ impl WebRtcControllerBackend for DummyWebRtcController {
     fn configure(&mut self, _: &str, _: BundlePolicy) -> WebRtcResult {
         Ok(())
     }
-    fn set_remote_description(
-        &mut self,
-        _: SessionDescription,
-        _: Box<dyn FnOnce() + Send + 'static>,
-    ) -> WebRtcResult {
-        Ok(())
+    fn set_remote_description(&mut self, _: SessionDescription, cb: WebRtcCallback<()>) {
+        cb.complete(Err(WebRtcError::from("WebRTC backend is unavailable")));
     }
-    fn set_local_description(
-        &mut self,
-        _: SessionDescription,
-        _: Box<dyn FnOnce() + Send + 'static>,
-    ) -> WebRtcResult {
-        Ok(())
+    fn set_local_description(&mut self, _: SessionDescription, cb: WebRtcCallback<()>) {
+        cb.complete(Err(WebRtcError::from("WebRTC backend is unavailable")));
     }
     fn add_ice_candidate(&mut self, _: IceCandidate) -> WebRtcResult {
-        Ok(())
+        Err(WebRtcError::from("WebRTC backend is unavailable"))
     }
-    fn create_offer(
-        &mut self,
-        _: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
-    ) -> WebRtcResult {
-        Ok(())
+    fn create_offer(&mut self, cb: WebRtcCallback<SessionDescription>) {
+        cb.complete(Err(WebRtcError::from("WebRTC backend is unavailable")));
     }
-    fn create_answer(
-        &mut self,
-        _: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
-    ) -> WebRtcResult {
-        Ok(())
+    fn create_answer(&mut self, cb: WebRtcCallback<SessionDescription>) {
+        cb.complete(Err(WebRtcError::from("WebRTC backend is unavailable")));
     }
     fn add_stream(&mut self, _: &MediaStreamId) -> WebRtcResult {
         Ok(())
     }
+    fn add_transceiver(&mut self, _: TransceiverInit) -> Result<TransceiverState, WebRtcError> {
+        Err(WebRtcError::from("WebRTC backend is unavailable"))
+    }
+    fn transceiver_states(&mut self) -> Result<Vec<TransceiverState>, WebRtcError> {
+        Ok(Vec::new())
+    }
+    fn set_transceiver_direction(
+        &mut self,
+        _: TransceiverId,
+        _: TransceiverDirection,
+    ) -> WebRtcResult {
+        Err(WebRtcError::from("WebRTC backend is unavailable"))
+    }
+    fn set_transceiver_track(
+        &mut self,
+        _: TransceiverId,
+        _: Option<MediaStreamId>,
+        _: Option<String>,
+        _: Option<TransceiverDirection>,
+    ) -> WebRtcResult {
+        Err(WebRtcError::from("WebRTC backend is unavailable"))
+    }
     fn create_data_channel(&mut self, _: &DataChannelInit) -> WebRtcDataChannelResult {
-        Ok(0)
+        Err(WebRtcError::from("WebRTC backend is unavailable"))
     }
     fn close_data_channel(&mut self, _: &DataChannelId) -> WebRtcResult {
         Ok(())

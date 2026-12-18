@@ -160,6 +160,7 @@ impl App {
             let window = running_state.open_window(
                 platform_window,
                 TopLevelWebViewCreationRequest::WithUrl(initial_url),
+                self.servoshell_preferences.privacy_mode,
             );
             if focus_address && let Some(headed) = window.platform_window().as_headed_window() {
                 headed.focus_new_tab_address(&window);

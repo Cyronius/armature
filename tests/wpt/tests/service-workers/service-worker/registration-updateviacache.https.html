@@ -101,7 +101,8 @@
         await wait_for_state(t, sw, 'activated');
         const values = await getScriptTimes(sw, testName);
 
-        const frame = await with_iframe(SCOPE);
+        // Read the registration from a second realm without triggering a navigation update.
+        const frame = await with_iframe('resources/empty.html');
         const reg_in_frame = await frame.contentWindow.navigator.serviceWorker.getRegistration(normalizeURL(SCOPE));
         assert_equals(reg_in_frame.updateViaCache, updateViaCache1 || 'imports', "reg_in_frame.updateViaCache");
 

@@ -11,7 +11,9 @@ use gstreamer::prelude::*;
 use servo_media_streams::registry::{
     MediaStreamId, get_stream, register_stream, unregister_stream,
 };
-use servo_media_streams::{MediaOutput, MediaSocket, MediaStream, MediaStreamType};
+use servo_media_streams::{
+    MediaOutput, MediaSocket, MediaStream, MediaStreamType, VideoFrameSource,
+};
 
 use super::BACKEND_BASE_TIME;
 
@@ -34,6 +36,7 @@ pub struct GStreamerMediaStream {
     type_: MediaStreamType,
     elements: Vec<gstreamer::Element>,
     pipeline: Option<gstreamer::Pipeline>,
+    owns_pipeline: bool,
 }
 
 impl MediaStream for GStreamerMediaStream {
@@ -55,12 +58,19 @@ impl MediaStream for GStreamerMediaStream {
 }
 
 impl GStreamerMediaStream {
-    pub fn new(type_: MediaStreamType, elements: Vec<gstreamer::Element>) -> Self {
+    pub fn new(type_: MediaStreamType, mut elements: Vec<gstreamer::Element>) -> Self {
+        elements.push(
+            gstreamer::ElementFactory::make("tee")
+                .property("allow-not-linked", true)
+                .build()
+                .expect("GStreamer core tee element"),
+        );
         Self {
             id: None,
             type_,
             elements,
             pipeline: None,
+            owns_pipeline: false,
         }
     }
 
@@ -112,6 +122,7 @@ impl GStreamerMediaStream {
                 pipeline.set_base_time(*BACKEND_BASE_TIME);
                 pipeline.use_clock(Some(&clock));
                 self.attach_to_pipeline(&pipeline);
+                self.owns_pipeline = true;
                 pipeline
             },
         }
@@ -133,47 +144,64 @@ impl GStreamerMediaStream {
             .as_ref()
             .expect("GStreamerMediaStream::encoded() should not be called without a pipeline");
         let src = self.src_element();
-
-        let capsfilter = gstreamer::ElementFactory::make("capsfilter")
-            .property("caps", self.caps())
-            .build()?;
-        match self.type_ {
-            MediaStreamType::Video => {
-                let vp8enc = gstreamer::ElementFactory::make("vp8enc")
-                    .property("deadline", 1i64)
-                    .property("error-resilient", "default")
-                    .property("cpu-used", -16i32)
-                    .property("lag-in-frames", 0i32)
-                    .build()?;
-
-                let rtpvp8pay = gstreamer::ElementFactory::make("rtpvp8pay")
-                    .property("picture-id-mode", "15-bit")
-                    .property("mtu", 1200u32)
-                    .build()?;
-                let queue2 = gstreamer::ElementFactory::make("queue").build()?;
-
-                pipeline.add_many([&vp8enc, &rtpvp8pay, &queue2, &capsfilter])?;
-                gstreamer::Element::link_many([&src, &vp8enc, &rtpvp8pay, &queue2, &capsfilter])?;
-                vp8enc.sync_state_with_parent()?;
-                rtpvp8pay.sync_state_with_parent()?;
-                queue2.sync_state_with_parent()?;
-                capsfilter.sync_state_with_parent()?;
-                Ok(capsfilter)
-            },
-            MediaStreamType::Audio => {
-                let opusenc = gstreamer::ElementFactory::make("opusenc").build()?;
-                let rtpopuspay = gstreamer::ElementFactory::make("rtpopuspay")
-                    .property("mtu", 1200u32)
-                    .build()?;
-                let queue3 = gstreamer::ElementFactory::make("queue").build()?;
-                pipeline.add_many([&opusenc, &rtpopuspay, &queue3, &capsfilter])?;
-                gstreamer::Element::link_many([&src, &opusenc, &rtpopuspay, &queue3, &capsfilter])?;
-                opusenc.sync_state_with_parent()?;
-                rtpopuspay.sync_state_with_parent()?;
-                queue3.sync_state_with_parent()?;
-                Ok(capsfilter)
-            },
+        let elements = rtp_elements(self.type_, self.caps(), None)?;
+        pipeline.add_many(&elements)?;
+        gstreamer::Element::link_many(std::iter::once(&src).chain(&elements))?;
+        for element in &elements {
+            element.sync_state_with_parent()?;
         }
+        Ok(elements.last().expect("RTP chain has a capsfilter").clone())
+    }
+
+    pub(crate) fn rtp_branch(
+        &mut self,
+        output: &RtpOutput,
+    ) -> Result<RtpBranch, servo_media_webrtc::WebRtcError> {
+        let input_pipeline = self.pipeline_or_new();
+        let tee = self.src_element();
+        let queue = gstreamer::ElementFactory::make("queue")
+            .property_from_str("leaky", "downstream")
+            .build()?;
+        let proxy_sink = gstreamer::ElementFactory::make("proxysink").build()?;
+        let proxy_src = gstreamer::ElementFactory::make("proxysrc")
+            .property("proxysink", &proxy_sink)
+            .build()?;
+        let tee_pad = tee
+            .request_pad_simple("src_%u")
+            .ok_or("Cannot request media source pad")?;
+        let mut branch = RtpBranch {
+            input_pipeline,
+            output_pipeline: output.pipeline.clone(),
+            tee,
+            tee_pad,
+            input: [queue, proxy_sink],
+            proxy_src,
+            selector: output.selector.clone(),
+            selector_pad: None,
+        };
+        let sink = branch
+            .selector
+            .request_pad_simple("sink_%u")
+            .ok_or("Cannot request RTP input pad")?;
+        branch.selector_pad = Some(sink.clone());
+        branch.output_pipeline.add(&branch.proxy_src)?;
+        branch
+            .proxy_src
+            .static_pad("src")
+            .ok_or("Proxy source has no source pad")?
+            .link(&sink)?;
+        branch.input_pipeline.add_many(&branch.input)?;
+        gstreamer::Element::link_many(&branch.input)?;
+        branch.tee_pad.link(
+            &branch.input[0]
+                .static_pad("sink")
+                .ok_or("Queue has no sink pad")?,
+        )?;
+        for element in std::iter::once(&branch.proxy_src).chain(&branch.input) {
+            element.sync_state_with_parent()?;
+        }
+        branch.input_pipeline.set_state(gstreamer::State::Playing)?;
+        Ok(branch)
     }
 
     pub fn create_video_from(source: gstreamer::Element) -> MediaStreamId {
@@ -186,6 +214,20 @@ impl GStreamerMediaStream {
             MediaStreamType::Video,
             vec![source, videoconvert, queue],
         ))))
+    }
+
+    pub(crate) fn create_video_frame_source() -> Option<(MediaStreamId, Box<dyn VideoFrameSource>)>
+    {
+        let source = gstreamer::ElementFactory::make("appsrc")
+            .property("is-live", true)
+            .property("format", gstreamer::Format::Time)
+            .property("do-timestamp", true)
+            .build()
+            .ok()?
+            .downcast::<gstreamer_app::AppSrc>()
+            .ok()?;
+        let stream = Self::create_video_from(source.clone().upcast());
+        Some((stream, Box::new(GStreamerVideoFrameSource(source))))
     }
 
     pub fn create_audio() -> MediaStreamId {
@@ -231,8 +273,175 @@ impl GStreamerMediaStream {
     }
 }
 
+struct GStreamerVideoFrameSource(gstreamer_app::AppSrc);
+
+impl VideoFrameSource for GStreamerVideoFrameSource {
+    fn push_frame(&self, width: u32, height: u32, rgba: Arc<[u8]>) -> bool {
+        let (Ok(width), Ok(height)) = (i32::try_from(width), i32::try_from(height)) else {
+            return false;
+        };
+        if width == 0
+            || height == 0
+            || (width as usize)
+                .checked_mul(height as usize)
+                .and_then(|pixels| pixels.checked_mul(4))
+                != Some(rgba.len())
+        {
+            return false;
+        }
+        // Avoid accumulating readbacks while there is no consumer or it has fallen behind.
+        if self.0.current_level_bytes() >= rgba.len() as u64 * 2 {
+            return false;
+        }
+        let caps = gstreamer::Caps::builder("video/x-raw")
+            .field("format", "RGBA")
+            .field("width", width)
+            .field("height", height)
+            .field("framerate", gstreamer::Fraction::new(0, 1))
+            .build();
+        let buffer = gstreamer::Buffer::from_slice(rgba);
+        let sample = gstreamer::Sample::builder()
+            .buffer(&buffer)
+            .caps(&caps)
+            .build();
+        self.0.push_sample(&sample).is_ok()
+    }
+}
+
+fn rtp_elements(
+    kind: MediaStreamType,
+    caps: &gstreamer::Caps,
+    payload: Option<(i32, u32)>,
+) -> Result<Vec<gstreamer::Element>, BoolError> {
+    let (encoder, mut payloader) = match kind {
+        MediaStreamType::Video => (
+            gstreamer::ElementFactory::make("vp8enc")
+                .property("deadline", 1i64)
+                .property_from_str("error-resilient", "default")
+                .property("cpu-used", -16i32)
+                .property("lag-in-frames", 0i32)
+                .build()?,
+            gstreamer::ElementFactory::make("rtpvp8pay")
+                .property_from_str("picture-id-mode", "15-bit"),
+        ),
+        MediaStreamType::Audio => (
+            gstreamer::ElementFactory::make("opusenc").build()?,
+            gstreamer::ElementFactory::make("rtpopuspay"),
+        ),
+    };
+    if let Some((payload, ssrc)) = payload {
+        payloader = payloader
+            .property("pt", payload as u32)
+            .property("ssrc", ssrc);
+    }
+    Ok(vec![
+        encoder,
+        payloader.property("mtu", 1200u32).build()?,
+        gstreamer::ElementFactory::make("queue").build()?,
+        gstreamer::ElementFactory::make("capsfilter")
+            .property("caps", caps)
+            .build()?,
+    ])
+}
+
+/// Keeps the encoder and RTP sequence alive while the sender changes tracks.
+pub(crate) struct RtpOutput {
+    pipeline: gstreamer::Pipeline,
+    selector: gstreamer::Element,
+    elements: Vec<gstreamer::Element>,
+}
+
+impl RtpOutput {
+    pub(crate) fn new(
+        pipeline: &gstreamer::Pipeline,
+        kind: MediaStreamType,
+        caps: &gstreamer::Caps,
+        payload: i32,
+        ssrc: u32,
+    ) -> Result<Self, servo_media_webrtc::WebRtcError> {
+        let selector = gstreamer::ElementFactory::make("input-selector")
+            .property_from_str("sync-mode", "clock")
+            .build()?;
+        let mut elements = vec![selector.clone()];
+        elements.extend(rtp_elements(kind, caps, Some((payload, ssrc)))?);
+        let output = Self {
+            pipeline: pipeline.clone(),
+            selector,
+            elements,
+        };
+        pipeline.add_many(&output.elements)?;
+        gstreamer::Element::link_many(&output.elements)?;
+        Ok(output)
+    }
+
+    pub(crate) fn source_pad(&self) -> gstreamer::Pad {
+        self.elements
+            .last()
+            .and_then(|element| element.static_pad("src"))
+            .expect("The capsfilter always exposes a source pad")
+    }
+
+    pub(crate) fn start(&self) -> Result<(), servo_media_webrtc::WebRtcError> {
+        for element in self.elements.iter().rev() {
+            element.sync_state_with_parent()?;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for RtpOutput {
+    fn drop(&mut self) {
+        for element in self.elements.iter().rev() {
+            remove_element(&self.pipeline, element);
+        }
+    }
+}
+
+/// One independently removable RTP consumer of a MediaStream source.
+pub(crate) struct RtpBranch {
+    input_pipeline: gstreamer::Pipeline,
+    output_pipeline: gstreamer::Pipeline,
+    tee: gstreamer::Element,
+    tee_pad: gstreamer::Pad,
+    input: [gstreamer::Element; 2],
+    proxy_src: gstreamer::Element,
+    selector: gstreamer::Element,
+    selector_pad: Option<gstreamer::Pad>,
+}
+
+impl RtpBranch {
+    pub(crate) fn select(&self) {
+        self.selector.set_property("active-pad", &self.selector_pad);
+    }
+}
+
+impl Drop for RtpBranch {
+    fn drop(&mut self) {
+        self.tee.release_request_pad(&self.tee_pad);
+        if let Some(pad) = &self.selector_pad {
+            self.selector.release_request_pad(pad);
+        }
+        remove_element(&self.output_pipeline, &self.proxy_src);
+        for element in self.input.iter().rev() {
+            remove_element(&self.input_pipeline, element);
+        }
+    }
+}
+
+fn remove_element(pipeline: &gstreamer::Pipeline, element: &gstreamer::Element) {
+    if element.parent().is_some() {
+        let _ = element.set_state(gstreamer::State::Null);
+        let _ = pipeline.remove(element);
+    }
+}
+
 impl Drop for GStreamerMediaStream {
     fn drop(&mut self) {
+        if self.owns_pipeline
+            && let Some(pipeline) = &self.pipeline
+        {
+            let _ = pipeline.set_state(gstreamer::State::Null);
+        }
         if let Some(ref id) = self.id {
             unregister_stream(id);
         }

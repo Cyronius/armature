@@ -42,6 +42,8 @@ use crate::dom::bindings::str::DOMString;
 use crate::dom::document::Document;
 use crate::dom::element::Element;
 use crate::dom::eventtarget::{EventListeners, EventTarget, ListenerPhase};
+use crate::dom::indexeddb::idbdatabase::IDBDatabase;
+use crate::dom::indexeddb::idbtransaction::IDBTransaction;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::html::form_controls::htmlinputelement::InputActivationState;
 use crate::dom::html::htmlslotelement::HTMLSlotElement;
@@ -498,7 +500,13 @@ impl Event {
                         },
                         _ => false,
                     };
-                if parent.is::<Window>() || root_is_shadow_inclusive_ancestor {
+                // IndexedDB parents form a non-node propagation path.
+                // Request and transaction events retain their original target along it.
+                if parent.is::<Window>() ||
+                    parent.is::<IDBTransaction>() ||
+                    parent.is::<IDBDatabase>() ||
+                    root_is_shadow_inclusive_ancestor
+                {
                     // Step 6.9.6.1. If isActivationEvent is true, event’s bubbles attribute is true, activationTarget
                     // is null, and parent has activation behavior, then set activationTarget to parent.
                     if is_activation_event &&

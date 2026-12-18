@@ -10,7 +10,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use num_traits::{Float, Zero};
 
 use crate::audio_node::{AudioNodeEngine, AudioNodeMessage, AudioNodeType, BlockInfo, ChannelInfo};
-use crate::block::{Block, Chunk, FRAMES_PER_BLOCK, Tick};
+use crate::block::{Block, Chunk, Tick};
 use crate::param::{Param, ParamDir, ParamType};
 
 // .normalize(), but it takes into account zero vectors
@@ -324,8 +324,8 @@ impl AudioNodeEngine for PannerNode {
             let distance_gain_fn = self.distance_gain_fn();
 
             if self.panning_model == PanningModel::EqualPower {
-                let (l, r) = block.data_mut().split_at_mut(FRAMES_PER_BLOCK.0 as usize);
-                for frame in 0..FRAMES_PER_BLOCK.0 {
+                let (l, r) = block.data_mut().split_at_mut(info.frames);
+                for frame in 0..info.frames as u64 {
                     let frame = Tick(frame);
                     self.update_parameters(info, frame);
                     let data = listener_data.listener_data(frame);

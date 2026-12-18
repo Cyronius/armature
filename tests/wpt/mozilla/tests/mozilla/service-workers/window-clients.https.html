@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Service Worker window client identity and messaging</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/service-workers/service-worker/resources/test-helpers.sub.js"></script>
+<body>
+<script>
+const frameURL = new URL("resources/window-client-frame", location.href).href;
+
+async function activate(t) {
+  const reg = await service_worker_unregister_and_register(
+    t, "resources/window-clients-worker.js", frameURL);
+  t.add_cleanup(() => reg.unregister());
+  await wait_for_state(t, reg.installing || reg.active, "activated");
+  return reg.active;
+}
+
+async function controlledFrame(t, name) {
+  const frame = await with_iframe(frameURL + "?name=" + name);
+  t.add_cleanup(() => frame.remove());
+  assert_true(!!frame.contentWindow.navigator.serviceWorker.controller);
+  return frame;
+}
+
+function query(worker, command) {
+  const {port1, port2} = new MessageChannel();
+  return new Promise(resolve => {
+    port1.onmessage = event => {
+      port1.close();
+      resolve(event.data);
+    };
+    worker.postMessage(command, [port2]);
+  });
+}
+
+promise_test(async t => {
+  const worker = await activate(t);
+  const frame = await controlledFrame(t, "target");
+  const other = await controlledFrame(t, "other");
+  const originalURL = frame.contentWindow.location.href;
+
+  const windows = await query(worker, {kind: "all"});
+  assert_equals(windows.length, 2);
+  const before = windows.find(client => client.url === originalURL);
+  assert_true(!!before);
+  assert_equals(before.type, "window");
+  assert_equals(before.frameType, "nested");
+  assert_false(windows.some(client => client.url === location.href));
+  const uncontrolled = await query(worker, {kind: "all", includeUncontrolled: true});
+  assert_true(uncontrolled.some(client => client.url === location.href));
+
+  frame.contentWindow.history.replaceState({}, "", "?name=changed");
+  const after = await query(worker, {kind: "get", id: before.id});
+  assert_equals(after.url, originalURL);
+  assert_equals(after.id, before.id);
+
+  const w = frame.contentWindow;
+  const received = new Promise(resolve => {
+    w.navigator.serviceWorker.addEventListener("message", resolve, {once: true});
+  });
+  other.contentWindow.navigator.serviceWorker.addEventListener(
+    "message", t.unreached_func("The other client received a targeted message"));
+  const channel = new MessageChannel();
+  t.add_cleanup(() => channel.port1.close());
+  const echoed = new Promise(resolve => channel.port1.onmessage = event => resolve(event.data));
+  worker.postMessage({kind: "post", id: before.id}, [channel.port2]);
+  const message = await received;
+  assert_equals(message.source, w.navigator.serviceWorker.controller);
+  assert_equals(message.origin, location.origin);
+  assert_equals(message.data, before.id);
+  message.ports[0].postMessage("received");
+  assert_equals(await echoed, "received");
+
+  frame.remove();
+  await t.step_wait(async () => await query(worker, {kind: "get", id: before.id}) === undefined);
+}, "Window clients keep their identity and creation URL and receive targeted messages");
+
+promise_test(async t => {
+  await activate(t);
+  const frame = await controlledFrame(t, "abort");
+  const w = frame.contentWindow;
+  const channel = new w.AbortController();
+  const container = w.navigator.serviceWorker;
+  const started = new Promise(resolve => {
+    container.addEventListener("message", resolve, {once: true});
+  });
+  const request = w.fetch(frameURL + "?command=abort", {signal: channel.signal});
+  request.catch(() => {});
+  const ready = await started;
+  assert_equals(ready.data, "started");
+  const result = new Promise(resolve => {
+    container.addEventListener("message", resolve, {once: true});
+  });
+  const reason = {message: "cancelled by document"};
+  channel.abort(reason);
+  await promise_rejects_exactly(t, reason, request);
+  assert_equals((await result).data.message, reason.message);
+}, "A worker can report an intercepted abort to the request's client");
+</script>

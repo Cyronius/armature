@@ -21,12 +21,14 @@ use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::root::{Dom, DomRoot};
 use crate::dom::mediastream::MediaStream;
+use crate::dom::mediastreamtrack::MediaStreamTrack;
 use crate::dom::window::Window;
 
 #[dom_struct]
 pub(crate) struct MediaStreamAudioSourceNode {
     node: AudioNode,
     stream: Dom<MediaStream>,
+    _track: Dom<MediaStreamTrack>,
 }
 
 impl MediaStreamAudioSourceNode {
@@ -35,6 +37,7 @@ impl MediaStreamAudioSourceNode {
         context: &BaseAudioContext,
         node_options: UnwrappedAudioNodeOptions,
         stream: &MediaStream,
+        track: &MediaStreamTrack,
     ) -> Self {
         MediaStreamAudioSourceNode {
             node: AudioNode::new_inherited(
@@ -45,6 +48,7 @@ impl MediaStreamAudioSourceNode {
                 1, // outputs
             ),
             stream: Dom::from_ref(stream),
+            _track: Dom::from_ref(track),
         }
     }
 }
@@ -64,14 +68,15 @@ impl MediaStreamAudioSourceNodeMethods<crate::DomTypeHolder> for MediaStreamAudi
                 "Channel count not supported",
             ))));
         }
-        let track = options
-            .mediaStream
-            .get_tracks()
+        let tracks = options.mediaStream.get_tracks();
+        // The track IDs are canonical UUID strings, whose code-unit order
+        // matches the ordering of their UUID values.
+        let track = tracks
             .iter()
-            .find(|t| t.ty() == MediaStreamType::Audio)
-            .ok_or(Error::InvalidState(None))?
-            .id();
-        let audio_node_init = AudioNodeInit::MediaStreamSourceNode(track);
+            .filter(|track| track.ty() == MediaStreamType::Audio)
+            .min_by_key(|track| track.id().id())
+            .ok_or_else(|| Error::InvalidState(Some("The stream has no audio tracks".into())))?;
+        let audio_node_init = AudioNodeInit::MediaStreamSourceNode(track.id());
         let node_id =
             AudioNode::generate_audio_node_id(cx, &node_options, audio_node_init, context.upcast());
         Ok(reflect_dom_object_with_proto(
@@ -81,6 +86,7 @@ impl MediaStreamAudioSourceNodeMethods<crate::DomTypeHolder> for MediaStreamAudi
                 context.upcast(),
                 node_options,
                 &options.mediaStream,
+                track,
             )),
             window,
             proto,

@@ -1,0 +1,97 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Service Worker streaming uploads</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<script src="/service-workers/service-worker/resources/test-helpers.sub.js"></script>
+<body>
+<script>
+async function controlledFrame(t) {
+  const frameURL = "resources/streaming-upload-frame";
+  const reg = await service_worker_unregister_and_register(
+    t, "resources/streaming-upload-worker.js", frameURL);
+  t.add_cleanup(() => reg.unregister());
+  await wait_for_state(t, reg.installing || reg.waiting || reg.active, "activated");
+  const frame = await with_iframe(frameURL);
+  t.add_cleanup(() => frame.remove());
+  assert_true(!!frame.contentWindow.navigator.serviceWorker.controller);
+  return frame.contentWindow;
+}
+
+const echo = "/fetch/api/resources/echo-content.h2.py";
+const encode = text => new TextEncoder().encode(text);
+
+function upload(w, url, body) {
+  return w.fetch(url, {method: "POST", body, duplex: "half"});
+}
+
+function streamOf(w, ...chunks) {
+  return new w.ReadableStream({
+    start(controller) {
+      for (const chunk of chunks) {
+        controller.enqueue(encode(chunk));
+      }
+      controller.close();
+    }
+  });
+}
+
+promise_test(async t => {
+  const w = await controlledFrame(t);
+  const id = token();
+  const net = await upload(w, echo + "?mode=read-and-fallback&id=" + id,
+    streamOf(w, "first", "", "-last"));
+  assert_equals(await net.text(), "first-last");
+  assert_equals(await (await w.fetch(echo + "?mode=worker-read&id=" + id)).text(),
+    "first-last");
+}, "The worker and network fallback independently read the same streaming upload");
+
+promise_test(async t => {
+  const w = await controlledFrame(t);
+  const response = await upload(w, echo + "?mode=clone-and-forward",
+    streamOf(w, "one", "-two"));
+  assert_equals(await response.text(), "one-two|one-two");
+}, "A worker can read a clone and forward the original streaming upload");
+
+promise_test(async t => {
+  const w = await controlledFrame(t);
+  const response = await upload(w, echo + "?mode=cancel-and-fallback",
+    streamOf(w, "keep", "-uploading"));
+  assert_equals(await response.text(), "keep-uploading");
+}, "Cancelling the worker upload branch leaves the network upload readable");
+
+promise_test(async t => {
+  const w = await controlledFrame(t);
+  let uploadController;
+  const body = new w.ReadableStream({
+    start(controller) {
+      uploadController = controller;
+      controller.enqueue(encode("first"));
+    }
+  });
+  const response = await upload(w, echo + "?mode=echo-stream", body);
+  const reader = response.body.getReader();
+  assert_equals(new TextDecoder().decode((await reader.read()).value), "first");
+  uploadController.enqueue(encode("-last"));
+  uploadController.close();
+  assert_equals(new TextDecoder().decode((await reader.read()).value), "-last");
+  assert_true((await reader.read()).done);
+}, "A worker can stream a response before the upload has finished");
+
+promise_test(async t => {
+  const w = await controlledFrame(t);
+  const response = await upload(w, echo + "?mode=read-error", new w.ReadableStream({
+    start(controller) {
+      controller.error(new w.Error("upload failed"));
+    }
+  }));
+  assert_equals(await response.text(), "TypeError");
+}, "An error in the upload source rejects the worker's body read");
+
+promise_test(async t => {
+  const w = await controlledFrame(t);
+  const response = await upload(w, echo + "?mode=read-byob", streamOf(w, "byob"));
+  assert_equals(await response.text(), "byob");
+}, "A worker can read a streaming upload with a BYOB reader through end of body");
+</script>

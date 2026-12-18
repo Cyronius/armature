@@ -1038,7 +1038,9 @@ impl CanvasState {
                 },
                 RenderingContext::Placeholder(ref context) => {
                     let Some(context) = context.context() else {
-                        return Err(Error::InvalidState(None));
+                        return Err(Error::InvalidState(Some(
+                            "The placeholder canvas has no rendering context".into(),
+                        )));
                     };
                     match *context {
                         OffscreenRenderingContext::Context2d(ref context) => {
@@ -1102,11 +1104,17 @@ impl CanvasState {
                             ));
                         },
                         OffscreenRenderingContext::Detached => {
-                            return Err(Error::InvalidState(None));
+                            return Err(Error::InvalidState(Some(
+                                "The offscreen canvas is detached".into(),
+                            )));
                         },
                     }
                 },
-                _ => return Err(Error::InvalidState(None)),
+                _ => {
+                    return Err(Error::InvalidState(Some(
+                        "The canvas has no supported rendering context".into(),
+                    )));
+                },
             }
         } else {
             self.send_canvas_command(CanvasCommand::DrawEmptyImage(

@@ -60,7 +60,9 @@ impl MixedMessage {
     pub(crate) fn pipeline_id(&self) -> Option<PipelineId> {
         match self {
             MixedMessage::FromConstellation(inner_msg) => match inner_msg {
-                ScriptThreadMessage::UpdateServiceWorkerState { pipeline_id, .. } => {
+                ScriptThreadMessage::UpdateServiceWorkerLifecycle { pipeline_id, .. } |
+                ScriptThreadMessage::ReplaceServiceWorkerController { pipeline_id, .. } |
+                ScriptThreadMessage::ServiceWorkerClientMessage { pipeline_id, .. } => {
                     Some(*pipeline_id)
                 },
                 ScriptThreadMessage::StopDelayingLoadEventsMode(id) => Some(*id),

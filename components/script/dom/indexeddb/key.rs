@@ -10,14 +10,15 @@ use js::context::JSContext;
 use js::conversions::{ToJSValConvertible, jsstr_to_string};
 use js::jsapi::{
     ClippedTime, IsArrayBufferObject, IsDetachedArrayBufferObject, JS_GetArrayBufferViewBuffer,
-    JS_GetStringLength, JS_IsArrayBufferViewObject, NewArrayObject1, PropertyKey,
+    JS_GetStringLength, JS_IsArrayBufferViewObject, JSPROP_ENUMERATE, NewArrayObject1, PropertyKey,
 };
 use js::jsval::{DoubleValue, ObjectValue, UndefinedValue};
 use js::rust::wrappers2::{
-    GetArrayLength, IsArrayObject, JS_HasOwnPropertyById, JS_IndexToId, JS_IsIdentifier,
-    NewDateObject, ObjectIsDate, SameValue,
+    GetArrayLength, IsArrayObject, JS_ClearPendingException, JS_DefinePropertyById2,
+    JS_HasOwnPropertyById, JS_IndexToId, JS_IsIdentifier, JS_StringToId, NewDateObject, ObjectIsDate,
+    SameValue,
 };
-use js::rust::{HandleValue, MutableHandleValue};
+use js::rust::{HandleValue, MutableHandleId, MutableHandleValue};
 use js::typedarray::{ArrayBuffer, ArrayBufferU8, ArrayBufferView};
 use script_bindings::js::{JS_GetPropertyById, JS_NewObject};
 use storage_traits::indexeddb::{BackendError, IndexedDBKeyRange, IndexedDBKeyType};
@@ -29,7 +30,7 @@ use crate::dom::bindings::codegen::UnionTypes::StringOrStringSequence as StrOrSt
 use crate::dom::bindings::conversions::{get_property_jsval, root_from_handlevalue};
 use crate::dom::bindings::error::Error;
 use crate::dom::bindings::str::DOMString;
-use crate::dom::bindings::utils::{define_dictionary_property, has_own_property};
+use crate::dom::bindings::utils::define_dictionary_property;
 use crate::dom::blob::Blob;
 use crate::dom::file::File;
 use crate::dom::idbkeyrange::IDBKeyRange;
@@ -204,13 +205,14 @@ pub(crate) fn is_valid_key_path(
 pub(crate) enum ConversionResult {
     Valid(IndexedDBKeyType),
     Invalid,
+    InvalidType,
 }
 
 impl ConversionResult {
     pub fn into_result(self) -> Result<IndexedDBKeyType, Error> {
         match self {
             ConversionResult::Valid(key) => Ok(key),
-            ConversionResult::Invalid => Err(Error::Data(None)),
+            ConversionResult::Invalid | ConversionResult::InvalidType => Err(Error::Data(None)),
         }
     }
 }
@@ -362,7 +364,9 @@ pub fn convert_value_to_key(
                         ConversionResult::Valid(key) => key,
                         // 3.5.6. If key is "invalid value" or "invalid type"
                         //        abort these steps and return "invalid value".
-                        ConversionResult::Invalid => return Ok(ConversionResult::Invalid),
+                        ConversionResult::Invalid | ConversionResult::InvalidType => {
+                            return Ok(ConversionResult::Invalid);
+                        },
                     };
                     // 3.5.7. Append key to keys.
                     keys.push(key);
@@ -376,7 +380,7 @@ pub fn convert_value_to_key(
     }
 
     // Otherwise, return "invalid type".
-    Ok(ConversionResult::Invalid)
+    Ok(ConversionResult::InvalidType)
 }
 
 /// <https://www.w3.org/TR/IndexedDB-3/#convert-a-value-to-a-key-range>
@@ -417,6 +421,24 @@ pub fn convert_value_to_key_range(
     Ok(IndexedDBKeyRange::only(key))
 }
 
+/// <https://w3c.github.io/IndexedDB/#is-a-potentially-valid-key-range>
+pub(crate) fn try_get_all_key_range(
+    cx: &mut JSContext,
+    input: HandleValue,
+) -> Result<Option<IndexedDBKeyRange>, Error> {
+    if input.is_null_or_undefined() {
+        return Ok(Some(IndexedDBKeyRange::default()));
+    }
+    if let Ok(range) = root_from_handlevalue::<IDBKeyRange>(cx, input) {
+        return Ok(Some(range.inner().clone()));
+    }
+    match convert_value_to_key(cx, input, None)? {
+        ConversionResult::Valid(key) => Ok(Some(IndexedDBKeyRange::only(key))),
+        ConversionResult::Invalid => Err(Error::Data(None)),
+        ConversionResult::InvalidType => Ok(None),
+    }
+}
+
 pub(crate) fn map_backend_error_to_dom_error(error: BackendError) -> Error {
     match error {
         BackendError::QuotaExceeded => Error::QuotaExceeded {
@@ -431,6 +453,21 @@ pub(crate) fn map_backend_error_to_dom_error(error: BackendError) -> Error {
 }
 
 /// The result of steps in
+#[expect(unsafe_code)]
+fn key_path_identifier(
+    cx: &mut JSContext,
+    identifier: &str,
+    id: MutableHandleId,
+) -> Result<(), Error> {
+    rooted!(&in(cx) let mut name = UndefinedValue());
+    identifier.to_jsval(cx, name.handle_mut());
+    rooted!(&in(cx) let name = name.to_string());
+    if !unsafe { JS_StringToId(cx, name.handle(), id) } {
+        return Err(Error::JSFailed);
+    }
+    Ok(())
+}
+
 /// <https://www.w3.org/TR/IndexedDB-3/#evaluate-a-key-path-on-a-value>
 pub(crate) enum EvaluationResult {
     Success,
@@ -449,7 +486,10 @@ pub(crate) fn evaluate_key_path_on_value(
         // Step 1. If keyPath is a list of strings, then:
         KeyPath::StringSequence(key_path) => {
             // Step 1.1. Let result be a new Array object created as if by the expression [].
-            rooted!(&in(cx) let mut result = JS_NewObject(cx, None));
+            rooted!(&in(cx) let result = unsafe { NewArrayObject1(cx.raw_cx(), 0) });
+            if result.get().is_null() {
+                return Err(Error::JSFailed);
+            }
 
             // Step 1.2. Let i be 0.
             // Step 1.3. For each item in keyPath:
@@ -480,7 +520,7 @@ pub(crate) fn evaluate_key_path_on_value(
             }
 
             // Step 1.4. Return result.
-            result.to_jsval(cx, return_val);
+            return_val.set(ObjectValue(result.get()));
         },
         KeyPath::String(key_path) => {
             // Step 2. If keyPath is the empty string, return value and skip the remaining steps.
@@ -592,12 +632,14 @@ pub(crate) fn evaluate_key_path_on_value(
                 }
 
                 rooted!(&in(cx) let object = current_value.to_object());
-                let identifier_name =
-                    CString::new(identifier).expect("Failed to convert str to CString");
+                rooted!(&in(cx) let mut id: PropertyKey);
+                key_path_identifier(cx, identifier, id.handle_mut())?;
 
                 // Let hop be ! HasOwnProperty(value, identifier).
-                let hop = has_own_property(cx, object.handle(), identifier_name.as_c_str())
-                    .map_err(|_| Error::JSFailed)?;
+                let mut hop = false;
+                if !unsafe { JS_HasOwnPropertyById(cx, object.handle(), id.handle(), &mut hop) } {
+                    return Err(Error::JSFailed);
+                }
 
                 // If hop is false, return failure.
                 if !hop {
@@ -605,12 +647,14 @@ pub(crate) fn evaluate_key_path_on_value(
                 }
 
                 // Let value be ! Get(value, identifier).
-                get_property_jsval(
+                if !JS_GetPropertyById(
                     cx,
                     object.handle(),
-                    identifier_name.as_c_str(),
+                    id.handle(),
                     current_value.handle_mut(),
-                )?;
+                ) {
+                    return Err(Error::JSFailed);
+                }
 
                 // If value is undefined, return failure.
                 if current_value.get().is_undefined() {
@@ -629,6 +673,49 @@ pub(crate) fn evaluate_key_path_on_value(
 }
 
 /// The result of steps in
+/// <https://www.w3.org/TR/IndexedDB-3/#convert-a-value-to-a-multientry-key>
+#[expect(unsafe_code)]
+fn convert_value_to_multi_entry_key(
+    cx: &mut JSContext,
+    input: HandleValue,
+) -> Result<ConversionResult, Error> {
+    let mut is_array = false;
+    if !unsafe { IsArrayObject(cx, input, &mut is_array) } {
+        return Err(Error::JSFailed);
+    }
+    if !is_array {
+        return convert_value_to_key(cx, input, None);
+    }
+
+    rooted!(&in(cx) let object = input.to_object());
+    let mut length = 0;
+    if !unsafe { GetArrayLength(cx, object.handle(), &mut length) } {
+        return Err(Error::JSFailed);
+    }
+    let mut keys = Vec::new();
+    for index in 0..length {
+        rooted!(&in(cx) let mut id: PropertyKey);
+        if !unsafe { JS_IndexToId(cx, index, id.handle_mut()) } {
+            return Err(Error::JSFailed);
+        }
+        rooted!(&in(cx) let mut entry = UndefinedValue());
+        if !JS_GetPropertyById(cx, object.handle(), id.handle(), entry.handle_mut()) {
+            unsafe { JS_ClearPendingException(cx) };
+            continue;
+        }
+        match convert_value_to_key(cx, entry.handle(), Some(vec![input])) {
+            Ok(ConversionResult::Valid(key)) => {
+                if !keys.contains(&key) {
+                    keys.push(key);
+                }
+            },
+            Err(Error::JSFailed) => unsafe { JS_ClearPendingException(cx) },
+            _ => {},
+        }
+    }
+    Ok(ConversionResult::Valid(IndexedDBKeyType::Array(keys)))
+}
+
 /// <https://www.w3.org/TR/IndexedDB-3/#extract-a-key-from-a-value-using-a-key-path>
 pub(crate) enum ExtractionResult {
     Key(IndexedDBKeyType),
@@ -637,6 +724,7 @@ pub(crate) enum ExtractionResult {
 }
 
 /// <https://w3c.github.io/IndexedDB/#check-that-a-key-could-be-injected-into-a-value>
+#[expect(unsafe_code)]
 pub(crate) fn can_inject_key_into_value(
     cx: &mut JSContext,
     value: HandleValue,
@@ -662,12 +750,14 @@ pub(crate) fn can_inject_key_into_value(
         }
 
         rooted!(&in(cx) let current_object = current_value.to_object());
-        let identifier_name =
-            CString::new(identifier).expect("Failed to convert key path identifier to CString");
+        rooted!(&in(cx) let mut id: PropertyKey);
+        key_path_identifier(cx, identifier, id.handle_mut())?;
 
         // Step 3.2. Let hop be ? HasOwnProperty(value, identifier).
-        let hop = has_own_property(cx, current_object.handle(), identifier_name.as_c_str())
-            .map_err(|_| Error::JSFailed)?;
+        let mut hop = false;
+        if !unsafe { JS_HasOwnPropertyById(cx, current_object.handle(), id.handle(), &mut hop) } {
+            return Err(Error::JSFailed);
+        }
 
         // Step 3.3. If hop is false, set value to a new Object created as if by the expression
         // ({}).
@@ -678,12 +768,14 @@ pub(crate) fn can_inject_key_into_value(
         }
 
         // Step 3.4. Set value to ? Get(value, identifier).
-        get_property_jsval(
+        if !JS_GetPropertyById(
             cx,
             current_object.handle(),
-            identifier_name.as_c_str(),
+            id.handle(),
             current_value.handle_mut(),
-        )?;
+        ) {
+            return Err(Error::JSFailed);
+        }
     }
 
     // Step 4. Return true if value is an Object or an Array, and false otherwise.
@@ -691,6 +783,7 @@ pub(crate) fn can_inject_key_into_value(
 }
 
 /// <https://w3c.github.io/IndexedDB/#inject-a-key-into-a-value-using-a-key-path>
+#[expect(unsafe_code)]
 pub(crate) fn inject_key_into_value(
     cx: &mut JSContext,
     value: HandleValue,
@@ -719,12 +812,14 @@ pub(crate) fn inject_key_into_value(
         }
 
         rooted!(&in(cx) let current_object = current_value.to_object());
-        let identifier_name =
-            CString::new(identifier).expect("Failed to convert key path identifier to CString");
+        rooted!(&in(cx) let mut id: PropertyKey);
+        key_path_identifier(cx, identifier, id.handle_mut())?;
 
         // Step 4.2 Let hop be ! HasOwnProperty(value, identifier).
-        let hop = has_own_property(cx, current_object.handle(), identifier_name.as_c_str())
-            .map_err(|_| Error::JSFailed)?;
+        let mut hop = false;
+        if !unsafe { JS_HasOwnPropertyById(cx, current_object.handle(), id.handle(), &mut hop) } {
+            return Err(Error::JSFailed);
+        }
 
         // Step 4.3 If hop is false, then:
         if !hop {
@@ -734,24 +829,30 @@ pub(crate) fn inject_key_into_value(
             o.to_jsval(cx, o_value.handle_mut());
 
             // Step 4.3.2 Let status be CreateDataProperty(value, identifier, o).
-            define_dictionary_property(
-                cx,
-                current_object.handle(),
-                identifier_name.as_c_str(),
-                o_value.handle(),
-            )
-            .map_err(|_| Error::JSFailed)?;
+            if !unsafe {
+                JS_DefinePropertyById2(
+                    cx,
+                    current_object.handle(),
+                    id.handle(),
+                    o_value.handle(),
+                    JSPROP_ENUMERATE.into(),
+                )
+            } {
+                return Err(Error::JSFailed);
+            }
 
             // Step 4.3.3 Assert: status is true.
         }
 
         // Step 4.3 Let value be ! Get(value, identifier).
-        get_property_jsval(
+        if !JS_GetPropertyById(
             cx,
             current_object.handle(),
-            identifier_name.as_c_str(),
+            id.handle(),
             current_value.handle_mut(),
-        )?;
+        ) {
+            return Err(Error::JSFailed);
+        }
 
         // Step 5 "Assert: value is an Object or an Array."
         if !current_value.is_object() {
@@ -768,16 +869,21 @@ pub(crate) fn inject_key_into_value(
         return Ok(false);
     }
     rooted!(&in(cx) let parent_object = current_value.to_object());
-    let last_name = CString::new(last).expect("Failed to convert final key path identifier");
+    rooted!(&in(cx) let mut id: PropertyKey);
+    key_path_identifier(cx, last, id.handle_mut())?;
 
     // Step 7. Let status be CreateDataProperty(value, last, keyValue).
-    define_dictionary_property(
-        cx,
-        parent_object.handle(),
-        last_name.as_c_str(),
-        key_value.handle(),
-    )
-    .map_err(|_| Error::JSFailed)?;
+    if !unsafe {
+        JS_DefinePropertyById2(
+            cx,
+            parent_object.handle(),
+            id.handle(),
+            key_value.handle(),
+            JSPROP_ENUMERATE.into(),
+        )
+    } {
+        return Err(Error::JSFailed);
+    }
 
     // Step 8. Assert: status is true.
     // The JS_DefineProperty success check above enforces this assertion.
@@ -805,18 +911,13 @@ pub(crate) fn extract_key(
     // Step 3. Let key be the result of running the steps to convert a value to a key with r if the
     // multiEntry flag is unset, and the result of running the steps to convert a value to a
     // multiEntry key with r otherwise. Rethrow any exceptions.
-    let key = match multi_entry {
-        Some(true) => {
-            // TODO: implement convert_value_to_multientry_key
-            unimplemented!("multiEntry keys are not yet supported");
-        },
-        _ => match convert_value_to_key(cx, r.handle(), None)? {
-            ConversionResult::Valid(key) => key,
-            // Step 4. If key is invalid, return invalid.
-            ConversionResult::Invalid => return Ok(ExtractionResult::Invalid),
-        },
+    let converted = if multi_entry == Some(true) {
+        convert_value_to_multi_entry_key(cx, r.handle())?
+    } else {
+        convert_value_to_key(cx, r.handle(), None)?
     };
-
-    // Step 5. Return key.
-    Ok(ExtractionResult::Key(key))
+    Ok(match converted {
+        ConversionResult::Valid(key) => ExtractionResult::Key(key),
+        ConversionResult::Invalid | ConversionResult::InvalidType => ExtractionResult::Invalid,
+    })
 }

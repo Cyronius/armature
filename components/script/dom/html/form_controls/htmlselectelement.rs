@@ -853,7 +853,7 @@ impl HTMLSelectElementMethods<crate::DomTypeHolder> for HTMLSelectElement {
         // Step 1. If this is not mutable, then throw an "InvalidStateError" DOMException.
         if self.upcast::<Element>().disabled_state() {
             return Err(Error::InvalidState(Some(
-                "The select element is disabled".into(),
+                "The control is not mutable".into(),
             )));
         }
 
@@ -862,7 +862,7 @@ impl HTMLSelectElementMethods<crate::DomTypeHolder> for HTMLSelectElement {
         let window = self.owner_window();
         if window.is_cross_origin_with_top_level() {
             return Err(Error::Security(Some(
-                "showPicker() is not allowed in a cross-origin frame".into(),
+                "The control is in a cross-origin frame".into(),
             )));
         }
 
@@ -870,7 +870,7 @@ impl HTMLSelectElementMethods<crate::DomTypeHolder> for HTMLSelectElement {
         // "NotAllowedError" DOMException.
         if !window.has_transient_activation() {
             return Err(Error::NotAllowed(Some(
-                "showPicker() needs a user gesture".into(),
+                "Showing a picker requires transient user activation".into(),
             )));
         }
 
@@ -893,7 +893,7 @@ impl HTMLSelectElementMethods<crate::DomTypeHolder> for HTMLSelectElement {
             });
         if !element.has_css_layout_box() || in_skipped_contents {
             return Err(Error::NotSupported(Some(
-                "The select element is not being rendered".into(),
+                "The select is not being rendered".into(),
             )));
         }
 

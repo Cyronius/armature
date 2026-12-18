@@ -10,6 +10,7 @@ use servo_media::streams::MediaStreamType;
 use servo_media::streams::registry::MediaStreamId;
 
 use crate::dom::bindings::codegen::Bindings::MediaStreamBinding::MediaStreamMethods;
+use crate::dom::bindings::codegen::Bindings::MediaStreamTrackBinding::MediaStreamTrackMethods;
 use crate::dom::bindings::error::Fallible;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{Dom, DomRoot};
@@ -22,15 +23,29 @@ use crate::dom::window::Window;
 #[dom_struct]
 pub(crate) struct MediaStream {
     eventtarget: EventTarget,
+    id: DOMString,
     tracks: DomRefCell<Vec<Dom<MediaStreamTrack>>>,
 }
 
 impl MediaStream {
     pub(crate) fn new_inherited() -> MediaStream {
+        Self::new_inherited_with_id(uuid::Uuid::new_v4().to_string().into())
+    }
+
+    fn new_inherited_with_id(id: DOMString) -> MediaStream {
         MediaStream {
             eventtarget: EventTarget::new_inherited(),
+            id,
             tracks: DomRefCell::new(vec![]),
         }
+    }
+
+    pub(crate) fn new_remote(
+        cx: &mut js::context::JSContext,
+        global: &GlobalScope,
+        id: DOMString,
+    ) -> DomRoot<Self> {
+        reflect_dom_object_with_proto(cx, Box::new(Self::new_inherited_with_id(id)), global, None)
     }
 
     pub(crate) fn new(
@@ -67,9 +82,24 @@ impl MediaStream {
     pub(crate) fn add_track(&self, track: &MediaStreamTrack) {
         self.tracks.borrow_mut().push(Dom::from_ref(track))
     }
+
+    pub(crate) fn remove_track(&self, track: &MediaStreamTrack) -> bool {
+        let mut tracks = self.tracks.borrow_mut();
+        let before = tracks.len();
+        tracks.retain(|item| *item != track);
+        tracks.len() != before
+    }
 }
 
 impl MediaStreamMethods<crate::DomTypeHolder> for MediaStream {
+    event_handler!(addtrack, GetOnaddtrack, SetOnaddtrack);
+    event_handler!(removetrack, GetOnremovetrack, SetOnremovetrack);
+
+    /// <https://w3c.github.io/mediacapture-main/#dom-mediastream-id>
+    fn Id(&self) -> DOMString {
+        self.id.clone()
+    }
+
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastream-constructor>
     fn Constructor(
         cx: &mut js::context::JSContext,
@@ -139,7 +169,7 @@ impl MediaStreamMethods<crate::DomTypeHolder> for MediaStream {
         self.tracks
             .borrow()
             .iter()
-            .find(|x| x.id().id().to_string() == id)
+            .find(|x| x.Id() == id)
             .map(|x| DomRoot::from_ref(&**x))
     }
 
@@ -155,7 +185,7 @@ impl MediaStreamMethods<crate::DomTypeHolder> for MediaStream {
 
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastream-removetrack>
     fn RemoveTrack(&self, track: &MediaStreamTrack) {
-        self.tracks.borrow_mut().retain(|x| *x != track);
+        self.remove_track(track);
     }
 
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastream-clone>

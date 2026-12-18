@@ -968,6 +968,18 @@ impl ReadableByteStreamController {
         // If controller.[[byobRequest]] is null, return.
     }
 
+    pub(crate) fn controlled_stream(&self) -> DomRoot<ReadableStream> {
+        self.stream.get().expect("Byte controller must have a stream")
+    }
+
+    pub(crate) fn close_native_source(&self, cx: &mut JSContext) -> Fallible<()> {
+        self.close(cx)?;
+        if self.controlled_stream().is_closed() && !self.pending_pull_intos.borrow().is_empty() {
+            self.respond(cx, 0)?;
+        }
+        Ok(())
+    }
+
     /// <https://streams.spec.whatwg.org/#readable-byte-stream-controller-enqueue>
     pub(crate) fn enqueue(
         &self,

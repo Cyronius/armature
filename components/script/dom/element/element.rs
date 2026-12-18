@@ -383,7 +383,7 @@ impl Element {
 
     /// SVG graphics inside an outer `svg` have SVG layout boxes, even though
     /// Servo lays out their outer `svg` as a single replaced box.
-    fn svg_client_rect(&self, cx: &mut JSContext) -> Option<kurbo::Rect> {
+    pub(crate) fn svg_client_rect(&self, cx: &mut JSContext) -> Option<kurbo::Rect> {
         if !self.is_connected() ||
             !self.is::<SVGGraphicsElement>() ||
             !self

@@ -55,7 +55,18 @@ impl ServiceWorkerUnprivilegedContent {
     where
         SWF: ServiceWorkerManagerFactory,
     {
-        SWF::create(self.senders, self.origin);
+        match SWF::create(self.senders, self.origin) {
+            Ok(manager) => {
+                // Keep a dedicated process and its JS engine alive for the manager.
+                if let Some(lifeline) = self.lifeline_sender {
+                    if manager.join().is_err() {
+                        log::warn!("Service Worker manager thread panicked");
+                    }
+                    drop(lifeline);
+                }
+            },
+            Err(error) => log::warn!("Failed to start the Service Worker manager: {error}"),
+        }
     }
 
     /// Start the agent-cluster in it's own process.

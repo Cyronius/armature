@@ -11,7 +11,7 @@ use std::{thread, time};
 use servo_media::audio::audio_node::{
     AudioNodeInit, AudioNodeMessage, AudioScheduledSourceNodeMessage,
 };
-use servo_media::audio::block::FRAMES_PER_BLOCK_USIZE;
+use servo_media::audio::block::DEFAULT_QUANTUM_SIZE;
 use servo_media::audio::buffer_source_node::{AudioBuffer, AudioBufferSourceNodeMessage};
 use servo_media::audio::context::{AudioContextOptions, OfflineAudioContextOptions};
 use servo_media::{ClientContextId, ServoMedia};
@@ -21,7 +21,7 @@ fn run_example(servo_media: Arc<ServoMedia>) {
     // sine wave.
     let mut options = <OfflineAudioContextOptions>::default();
     options.channels = 2;
-    options.length = 1024 * FRAMES_PER_BLOCK_USIZE;
+    options.length = 1024 * DEFAULT_QUANTUM_SIZE;
     let sample_rate = options.sample_rate;
     let options = AudioContextOptions::OfflineAudioContext(options);
     let context = servo_media

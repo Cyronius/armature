@@ -33,25 +33,49 @@ pub enum WebFontLoadEvent {
 pub type StylesheetWebFontLoadFinishedCallback =
     Arc<dyn Fn(WebFontLoadEvent) + Send + Sync + 'static>;
 
+/// The baseline positions of the font's `BASE` table, in font design units.
+///
+/// The OpenType Sanitizer used for web fonts does not support the `BASE` table
+/// and drops it, so these values are extracted from the original font data
+/// before sanitization and carried alongside the sanitized data.
+#[derive(Clone, Copy, Debug, Default, Deserialize, MallocSizeOf, PartialEq, Serialize)]
+pub struct FontBaselineOffsets {
+    /// The alphabetic baseline, relative to the alphabetic baseline (usually 0).
+    pub alphabetic: i16,
+    pub hanging: i16,
+    pub ideographic_over: i16,
+    pub ideographic_under: i16,
+    pub ideographic_ink_over: i16,
+    pub ideographic_ink_under: i16,
+}
+
+#[derive(Clone, MallocSizeOf)]
+enum FontDataStorage {
+    MemoryMapped(#[conditional_malloc_size_of] Arc<Mmap>),
+    SharedMemory(#[conditional_malloc_size_of] Arc<GenericSharedMemory>),
+}
+
 #[derive(Serialize, Deserialize)]
-struct SerializableFontData(Arc<GenericSharedMemory>);
+struct SerializableFontData(Arc<GenericSharedMemory>, Option<FontBaselineOffsets>);
 
 impl From<FontData> for SerializableFontData {
     fn from(value: FontData) -> Self {
-        match value {
-            FontData::MemoryMapped(mmap) => {
-                SerializableFontData(Arc::new(GenericSharedMemory::from_bytes(&mmap)))
+        let storage = match value.storage {
+            FontDataStorage::MemoryMapped(mmap) => GenericSharedMemory::from_bytes(&mmap),
+            FontDataStorage::SharedMemory(generic_shared_memory) => {
+                (*generic_shared_memory).clone()
             },
-            FontData::SharedMemory(generic_shared_memory) => {
-                SerializableFontData(generic_shared_memory)
-            },
-        }
+        };
+        SerializableFontData(Arc::new(storage), value.baselines)
     }
 }
 
 impl From<SerializableFontData> for FontData {
     fn from(value: SerializableFontData) -> Self {
-        FontData::SharedMemory(value.0)
+        FontData {
+            storage: FontDataStorage::SharedMemory(value.0),
+            baselines: value.1,
+        }
     }
 }
 
@@ -60,38 +84,55 @@ impl From<SerializableFontData> for FontData {
 /// across IPC channels.
 #[derive(Clone, Deserialize, Serialize, MallocSizeOf)]
 #[serde(from = "SerializableFontData", into = "SerializableFontData")]
-pub enum FontData {
-    MemoryMapped(#[conditional_malloc_size_of] Arc<Mmap>),
-    SharedMemory(#[conditional_malloc_size_of] Arc<GenericSharedMemory>),
+pub struct FontData {
+    storage: FontDataStorage,
+    baselines: Option<FontBaselineOffsets>,
 }
 
 impl FontData {
     pub fn from_bytes(bytes: &[u8]) -> Self {
-        Self::SharedMemory(Arc::new(GenericSharedMemory::from_bytes(bytes)))
+        Self::from_vec(bytes.to_vec())
     }
 
     pub fn from_mmap(mmap: Mmap) -> Self {
-        Self::MemoryMapped(Arc::new(mmap))
+        Self {
+            storage: FontDataStorage::MemoryMapped(Arc::new(mmap)),
+            baselines: None,
+        }
     }
 
     pub fn as_ipc_shared_memory(self) -> Arc<GenericSharedMemory> {
-        match self {
-            FontData::MemoryMapped(mmap) => Arc::new(GenericSharedMemory::from_bytes(&mmap)),
-            FontData::SharedMemory(generic_shared_memory) => generic_shared_memory,
+        match self.storage {
+            FontDataStorage::MemoryMapped(mmap) => Arc::new(GenericSharedMemory::from_bytes(&mmap)),
+            FontDataStorage::SharedMemory(generic_shared_memory) => generic_shared_memory,
         }
     }
 
     /// This is in single process mode more efficient because we do not have to copy the vector.
     pub fn from_vec(bytes: Vec<u8>) -> Self {
-        Self::SharedMemory(Arc::new(GenericSharedMemory::from_vec(bytes)))
+        Self::from_vec_with_baselines(bytes, None)
+    }
+
+    /// Create font data from raw bytes, carrying baseline positions extracted
+    /// from the original (pre-sanitization) font's `BASE` table.
+    pub fn from_vec_with_baselines(bytes: Vec<u8>, baselines: Option<FontBaselineOffsets>) -> Self {
+        Self {
+            storage: FontDataStorage::SharedMemory(Arc::new(GenericSharedMemory::from_vec(bytes))),
+            baselines,
+        }
+    }
+
+    /// The baseline positions extracted from the font's `BASE` table, if any.
+    pub fn baselines(&self) -> Option<FontBaselineOffsets> {
+        self.baselines
     }
 }
 
 impl AsRef<[u8]> for FontData {
     fn as_ref(&self) -> &[u8] {
-        match &self {
-            FontData::MemoryMapped(mmap) => mmap,
-            FontData::SharedMemory(generic_shared_memory) => generic_shared_memory,
+        match &self.storage {
+            FontDataStorage::MemoryMapped(mmap) => mmap,
+            FontDataStorage::SharedMemory(generic_shared_memory) => generic_shared_memory,
         }
     }
 }

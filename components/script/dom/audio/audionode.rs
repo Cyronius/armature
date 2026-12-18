@@ -425,6 +425,14 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
             EventTargetTypeId::AudioNode(AudioNodeTypeId::ChannelSplitterNode) => {
                 return Err(Error::InvalidState(None));
             },
+            EventTargetTypeId::AudioNode(AudioNodeTypeId::ScriptProcessorNode) => {
+                if value == self.channel_count.get() {
+                    return Ok(());
+                }
+                return Err(Error::NotSupported(Some(
+                    "A script processor has a fixed channel count".into(),
+                )));
+            },
             // XXX We do not support any of the other AudioNodes with
             // constraints yet. Add more cases here as we add support
             // for new AudioNodes.
@@ -477,6 +485,14 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
             },
             EventTargetTypeId::AudioNode(AudioNodeTypeId::ChannelSplitterNode) => {
                 return Err(Error::InvalidState(None));
+            },
+            EventTargetTypeId::AudioNode(AudioNodeTypeId::ScriptProcessorNode) => {
+                if value == ChannelCountMode::Explicit {
+                    return Ok(());
+                }
+                return Err(Error::NotSupported(Some(
+                    "A script processor has a fixed channel count mode".into(),
+                )));
             },
             // XXX We do not support any of the other AudioNodes with
             // constraints yet. Add more cases here as we add support

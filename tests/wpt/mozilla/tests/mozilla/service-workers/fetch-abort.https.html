@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Abort signals on Service Worker fetch events</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<script src="/service-workers/service-worker/resources/test-helpers.sub.js"></script>
+<body>
+<script>
+async function interceptFetch(t, useRequest = false) {
+  const frameURL = "resources/fetch-abort-frame";
+  const registration = await service_worker_unregister_and_register(
+    t, "resources/fetch-abort-worker.js", frameURL);
+  t.add_cleanup(() => registration.unregister());
+  await wait_for_state(t, registration.installing || registration.active, "activated");
+  const frame = await with_iframe(frameURL);
+  t.add_cleanup(() => frame.remove());
+  const w = frame.contentWindow;
+  const controller = new w.AbortController();
+  const url = new URL(frameURL, location.href).href + "?id=" + token() + "&mode=";
+  const fetchPromise = useRequest
+    ? w.fetch(new w.Request(url + "fetch", {signal: controller.signal}))
+    : w.fetch(url + "fetch", {signal: controller.signal});
+  // Attach the rejection handler before aborting so the test can inspect both realms.
+  fetchPromise.catch(() => {});
+  const ready = await w.fetch(url + "ready");
+  assert_equals(await ready.text(), "pending");
+  return {
+    w, controller, fetchPromise,
+    async reason() {
+      const response = await w.fetch(url + "reason");
+      return response.json();
+    }
+  };
+}
+
+promise_test(async t => {
+  const {w, controller, fetchPromise, reason} = await interceptFetch(t);
+  controller.abort();
+  await promise_rejects_dom(t, "AbortError", w.DOMException, fetchPromise);
+  assert_equals((await reason()).name, "AbortError");
+}, "An abort from the client aborts the worker's request signal");
+
+promise_test(async t => {
+  const {controller, fetchPromise, reason} = await interceptFetch(t, true);
+  const originalReason = {detail: {message: "before abort"}};
+  controller.abort(originalReason);
+  originalReason.detail.message = "after abort";
+  await promise_rejects_exactly(t, originalReason, fetchPromise);
+  assert_equals((await reason()).message, "before abort");
+}, "Fetch inherits an input Request's signal and snapshots its reason on abort");
+
+promise_test(async t => {
+  const {controller, fetchPromise, reason} = await interceptFetch(t);
+  const originalReason = () => {};
+  controller.abort(originalReason);
+  await promise_rejects_exactly(t, originalReason, fetchPromise);
+  assert_equals((await reason()).name, "AbortError");
+}, "An uncloneable abort reason falls back to AbortError in the worker");
+
+promise_test(async t => {
+  const {controller, fetchPromise, reason} = await interceptFetch(t);
+  controller.abort(null);
+  await promise_rejects_exactly(t, null, fetchPromise);
+  assert_true((await reason()).isNull);
+}, "The worker receives null as an explicit abort reason");
+</script>

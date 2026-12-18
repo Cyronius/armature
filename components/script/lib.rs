@@ -40,6 +40,8 @@ pub mod layout_dom;
 pub(crate) mod messaging;
 pub(crate) mod mime;
 mod navigation;
+#[cfg(any(feature = "webnn", feature = "webspeech"))]
+mod onnx;
 mod realms;
 mod routed_promise;
 mod runtime;

@@ -141,6 +141,7 @@ pub(crate) static EXPERIMENTAL_PREFS: &[&str] = &[
 static WEB_CHROME_PREFS: &[&str] = &[
     "dom_adoptedstylesheet_enabled",
     "dom_intersection_observer_enabled",
+    "dom_popover_enabled",
 ];
 
 #[cfg_attr(any(target_os = "android", target_env = "ohos"), expect(dead_code))]
@@ -162,6 +163,9 @@ pub(crate) struct ServoShellPreferences {
     /// Whether or not to run servoshell in headless mode. While running in headless
     /// mode, image output is supported.
     pub headless: bool,
+    /// Start the browser in privacy mode: isolated storage and no persistent
+    /// history, bookmarks or session.
+    pub privacy_mode: bool,
     pub web_chrome: bool,
     /// Filter directives for our tracing implementation.
     ///
@@ -208,6 +212,7 @@ impl Default for ServoShellPreferences {
             clean_shutdown: false,
             device_pixel_ratio_override: None,
             headless: false,
+            privacy_mode: false,
             web_chrome: false,
             #[cfg(any(target_os = "android", target_env = "ohos"))]
             homepage: "https://servo.org".into(),
@@ -649,6 +654,10 @@ struct CmdArgs {
     #[bpaf(long("simulate-touch-events"))]
     simulate_touch_events: bool,
 
+    /// Start in privacy mode: site data is isolated and browsing state is not saved.
+    #[bpaf(long("privacy-mode"))]
+    privacy_mode: bool,
+
     /// Use temporary storage (data on disk will not persist across restarts).
     #[bpaf(long)]
     temporary_storage: bool,
@@ -862,6 +871,7 @@ fn parse_arguments_helper(args_without_binary: Args) -> ArgumentParsingResult {
         device_pixel_ratio_override: cmd_args.device_pixel_ratio,
         clean_shutdown: cmd_args.clean_shutdown,
         headless: cmd_args.headless,
+        privacy_mode: cmd_args.privacy_mode,
         web_chrome,
         tracing_filter: cmd_args.tracing_filter,
         initial_window_size: cmd_args.window_size.unwrap_or(default_window_size),
@@ -1057,6 +1067,23 @@ fn test_profiling_args() {
     assert_eq!(
         test_parse("-p foo.txt").0.time_profiling.unwrap(),
         OutputOptions::FileName(String::from("foo.txt"))
+    );
+}
+
+#[test]
+fn test_privacy_mode_arg() {
+    assert!(!test_parse("").2.privacy_mode);
+    assert!(test_parse("--privacy-mode").2.privacy_mode);
+}
+
+#[cfg(not(any(target_os = "android", target_env = "ohos")))]
+#[test]
+fn test_web_chrome_enables_popovers_by_default() {
+    assert!(test_parse("--web-chrome").1.dom_popover_enabled);
+    assert!(
+        !test_parse("--web-chrome --pref=dom_popover_enabled=false")
+            .1
+            .dom_popover_enabled
     );
 }
 

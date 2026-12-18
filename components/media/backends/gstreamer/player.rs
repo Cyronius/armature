@@ -109,13 +109,6 @@ fn metadata_from_media_info(media_info: &gstreamer_play::PlayMediaInfo) -> Resul
     })
 }
 
-pub struct GStreamerAudioChunk(gstreamer::buffer::MappedBuffer<gstreamer::buffer::Readable>);
-impl AsRef<[f32]> for GStreamerAudioChunk {
-    fn as_ref(&self) -> &[f32] {
-        self.0.as_ref().as_slice_of::<f32>().unwrap_or_default()
-    }
-}
-
 #[derive(PartialEq)]
 enum PlayerSource {
     Seekable(ServoSrc),
@@ -262,9 +255,9 @@ impl PlayerInner {
         if self.stream_type != StreamType::Seekable {
             return Err(PlayerError::NonSeekableStream);
         }
-        if let Some(ref metadata) = self.last_metadata &&
-            let Some(ref duration) = metadata.duration &&
-            duration < &time::Duration::new(time as u64, 0)
+        if let Some(ref metadata) = self.last_metadata
+            && let Some(ref duration) = metadata.duration
+            && duration < &time::Duration::new(time as u64, 0)
         {
             gstreamer::warning!(self.cat, obj = &self.player, "Trying to seek out of range");
             return Err(PlayerError::SeekOutOfRange);
@@ -327,14 +320,14 @@ impl PlayerInner {
                     start.unwrap()
                 } else {
                     gstreamer::format::Percent::from_percent(0)
-                } / gstreamer::format::Percent::MAX) as f64 *
-                    duration.as_secs_f64();
+                } / gstreamer::format::Percent::MAX) as f64
+                    * duration.as_secs_f64();
                 let end = (if let gstreamer::GenericFormattedValue::Percent(end) = end {
                     end.unwrap()
                 } else {
                     gstreamer::format::Percent::from_percent(0)
-                } / gstreamer::format::Percent::MAX) as f64 *
-                    duration.as_secs_f64();
+                } / gstreamer::format::Percent::MAX) as f64
+                    * duration.as_secs_f64();
                 buffered_ranges.push(Range { start, end });
             }
         }
@@ -344,9 +337,9 @@ impl PlayerInner {
 
     pub fn seekable(&self) -> Vec<Range<f64>> {
         // if the servosrc is seekable, we should return the duration of the media
-        if let Some(metadata) = self.last_metadata.as_ref() &&
-            metadata.is_seekable &&
-            let Some(duration) = metadata.duration
+        if let Some(metadata) = self.last_metadata.as_ref()
+            && metadata.is_seekable
+            && let Some(duration) = metadata.duration
         {
             return vec![Range {
                 start: 0.0,
@@ -364,8 +357,8 @@ impl PlayerInner {
             return Err(PlayerError::SetStreamFailed);
         };
 
-        let stream = get_stream(stream).expect("Media streams registry does not contain such ID");
-        let mut stream = stream.lock().unwrap();
+        let stream = get_stream(stream).ok_or(PlayerError::SetStreamFailed)?;
+        let mut stream = stream.lock().map_err(|_| PlayerError::SetStreamFailed)?;
         let Some(stream) = stream.as_mut_any().downcast_mut::<GStreamerMediaStream>() else {
             return Err(PlayerError::SetStreamFailed);
         };
@@ -454,6 +447,8 @@ pub struct GStreamerPlayer {
     /// Whether to enable download buffering. This is only enabled heuristically for some media,
     /// because it causes issues in certain situations. See <https://github.com/servo/servo/issues/23241>.
     download_buffering_enabled: AtomicBool,
+    #[cfg(target_os = "linux")]
+    media_source: RefCell<Option<crate::mse::GstMediaSource>>,
 }
 
 impl GStreamerPlayer {
@@ -486,6 +481,8 @@ impl GStreamerPlayer {
             stream_type,
             render: Arc::new(Mutex::new(GStreamerRender::new(gl_context))),
             download_buffering_enabled: AtomicBool::new(false),
+            #[cfg(target_os = "linux")]
+            media_source: RefCell::new(None),
         }
     }
 
@@ -510,8 +507,8 @@ impl GStreamerPlayer {
         let pipeline = player.pipeline();
 
         // FIXME(#282): The progressive downloading breaks playback on Windows and Android.
-        if !cfg!(any(target_os = "windows", target_os = "android")) &&
-            self.download_buffering_enabled.load(Ordering::Relaxed)
+        if !cfg!(any(target_os = "windows", target_os = "android"))
+            && self.download_buffering_enabled.load(Ordering::Relaxed)
         {
             // Set player to perform progressive downloading. This will make the
             // player store the downloaded media in a local temporary file for
@@ -562,6 +559,13 @@ impl GStreamerPlayer {
             pipeline.set_property("audio-sink", &audio_sink);
 
             let audio_sink = audio_sink.dynamic_cast::<gstreamer_app::AppSink>().unwrap();
+            let sample_rate = audio_renderer.lock().unwrap().sample_rate() as i32;
+            let caps = gstreamer::Caps::builder("audio/x-raw")
+                .field("format", gstreamer_audio::AUDIO_FORMAT_F32.to_str())
+                .field("layout", "interleaved")
+                .field("rate", sample_rate)
+                .build();
+            audio_sink.set_caps(Some(&caps));
 
             let weak_audio_renderer = Arc::downgrade(audio_renderer);
 
@@ -577,26 +581,25 @@ impl GStreamerPlayer {
                             .caps()
                             .and_then(|caps| gstreamer_audio::AudioInfo::from_caps(caps).ok())
                             .ok_or(gstreamer::FlowError::Error)?;
-                        let positions =
-                            audio_info.positions().ok_or(gstreamer::FlowError::Error)?;
-
+                        let channels = audio_info.channels();
+                        if !(1..=32).contains(&channels) {
+                            return Err(gstreamer::FlowError::NotNegotiated);
+                        }
                         let Some(audio_renderer) = weak_audio_renderer.upgrade() else {
                             return Err(gstreamer::FlowError::Flushing);
                         };
 
-                        for position in positions.iter() {
-                            let buffer = buffer.clone();
-                            let map = match buffer.into_mapped_buffer_readable() {
-                                Ok(map) => map,
-                                _ => {
-                                    return Err(gstreamer::FlowError::Error);
-                                },
-                            };
-                            let chunk = Box::new(GStreamerAudioChunk(map));
-                            let channel = position.to_mask() as u32;
-
-                            audio_renderer.lock().unwrap().render(chunk, channel);
-                        }
+                        let map = buffer
+                            .map_readable()
+                            .map_err(|_| gstreamer::FlowError::Error)?;
+                        let samples = map
+                            .as_slice()
+                            .as_slice_of::<f32>()
+                            .map_err(|_| gstreamer::FlowError::Error)?;
+                        audio_renderer
+                            .lock()
+                            .unwrap()
+                            .render(samples, channels as u8);
                         Ok(gstreamer::FlowSuccess::Ok)
                     })
                     .build(),
@@ -612,7 +615,14 @@ impl GStreamerPlayer {
         // fixed, make sure that state dependent code happens before this line.
         // The estimated version for the fix is 1.14.5 / 1.15.1.
         // https://github.com/servo/servo/issues/22010#issuecomment-432599657
+        #[cfg(target_os = "linux")]
+        let media_source = self.media_source.borrow().clone();
+        #[cfg(target_os = "linux")]
+        let uses_mse = media_source.is_some();
+        #[cfg(not(target_os = "linux"))]
+        let uses_mse = false;
         let uri = match self.stream_type {
+            StreamType::Seekable if uses_mse => "mse://".to_value(),
             StreamType::Stream => {
                 register_servo_media_stream_src().map_err(|error| {
                     PlayerError::Backend(format!(
@@ -756,8 +766,8 @@ impl GStreamerPlayer {
             });
 
             let mut inner = inner_clone.lock().unwrap();
-            if let Some(ref mut metadata) = inner.last_metadata &&
-                metadata.duration != duration
+            if let Some(ref mut metadata) = inner.last_metadata
+                && metadata.duration != duration
             {
                 metadata.duration = duration;
                 gstreamer::info!(
@@ -834,6 +844,18 @@ impl GStreamerPlayer {
             let observer = self.observer.clone();
             pipeline.connect("source-setup", false, move |args| {
                 let source = args[1].get::<gstreamer::Element>().unwrap();
+
+                #[cfg(target_os = "linux")]
+                if let Some(media_source) = &media_source {
+                    let result = media_source
+                        .attach(&source)
+                        .then_some(())
+                        .ok_or(PlayerError::SetStreamFailed);
+                    is_ready_clone.call_once(|| {
+                        let _ = notify!(sender, result);
+                    });
+                    return None;
+                }
 
                 let mut inner = inner_clone.lock().unwrap();
                 let source = match inner.stream_type {
@@ -1004,6 +1026,22 @@ impl Player for GStreamerPlayer {
     inner_player_proxy!(set_stream, stream, &MediaStreamId, only_stream, bool);
     inner_player_proxy!(set_audio_track, stream_index, i32, enabled, bool);
     inner_player_proxy!(set_video_track, stream_index, i32, enabled, bool);
+
+    #[cfg(target_os = "linux")]
+    fn set_media_source(
+        &self,
+        source: &dyn servo_media::player::mse::MediaSource,
+    ) -> Result<(), PlayerError> {
+        if self.inner.borrow().is_some() {
+            return Err(PlayerError::SetStreamFailed);
+        }
+        let source = source
+            .as_any()
+            .downcast_ref::<crate::mse::GstMediaSource>()
+            .ok_or(PlayerError::SetStreamFailed)?;
+        *self.media_source.borrow_mut() = Some(source.clone());
+        self.setup()
+    }
 
     fn set_download_buffering_enabled(&self, enable: bool) -> Result<(), PlayerError> {
         // We can't use the default implementation because we need to set the

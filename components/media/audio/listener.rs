@@ -57,7 +57,7 @@ impl AudioNodeEngine for AudioListenerNode {
 
         // XXXManishearth in the common case when all of these are constant,
         // it would be nice to instead send just the constant values down
-        let mut block = Block::for_channels_explicit(9);
+        let mut block = Block::for_channels_explicit(info.frames, 9);
         self.position_x.flush_to_block(info, block.data_chan_mut(0));
         self.position_y.flush_to_block(info, block.data_chan_mut(1));
         self.position_z.flush_to_block(info, block.data_chan_mut(2));

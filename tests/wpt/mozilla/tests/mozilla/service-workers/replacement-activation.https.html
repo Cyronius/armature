@@ -1,0 +1,145 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Service Worker replacement activation</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/service-workers/service-worker/resources/test-helpers.sub.js"></script>
+<body>
+<script>
+const scope = new URL("resources/replacement-client", location.href).href;
+const script = "resources/replacement-worker.js";
+
+async function registerFirst(t) {
+  const registration = await service_worker_unregister_and_register(
+    t, script + "?version=old", scope);
+  t.add_cleanup(() => registration.unregister());
+  await wait_for_state(t, registration.installing || registration.active, "activated");
+  return registration;
+}
+
+async function frameFor(t) {
+  const frame = await with_iframe(scope);
+  t.add_cleanup(() => frame.remove());
+  assert_true(!!frame.contentWindow.navigator.serviceWorker.controller);
+  return frame;
+}
+
+async function registerReplacement(t, registration, version) {
+  const updateFound = new Promise(resolve => {
+    registration.onupdatefound = () => resolve(registration.installing);
+  });
+  assert_equals(await navigator.serviceWorker.register(
+    script + "?version=" + version, {scope}), registration);
+  return updateFound;
+}
+
+function ask(worker, command) {
+  const channel = new MessageChannel();
+  return new Promise(resolve => {
+    channel.port1.onmessage = event => {
+      channel.port1.close();
+      resolve(event.data);
+    };
+    worker.postMessage(command, [channel.port2]);
+  });
+}
+
+promise_test(async t => {
+  const registration = await registerFirst(t);
+  const old = registration.active;
+  const frame = await frameFor(t);
+  const replacement = await registerReplacement(t, registration, "new");
+  await wait_for_state(t, replacement, "installed");
+  assert_equals(registration.active, old);
+  assert_equals(registration.waiting, replacement);
+  assert_not_equals(replacement.scriptURL, old.scriptURL);
+  assert_equals(await ask(replacement, "version"), "new");
+  assert_equals(await (await frame.contentWindow.fetch(scope)).text(), "old");
+
+  frame.remove();
+  await wait_for_state(t, replacement, "activated");
+  assert_equals(old.state, "redundant");
+  assert_equals(registration.active, replacement);
+  assert_equals(registration.waiting, null);
+  const newFrame = await frameFor(t);
+  assert_equals(await (await newFrame.contentWindow.fetch(scope)).text(), "new");
+}, "A waiting replacement activates after the last client closes");
+
+promise_test(async t => {
+  const registration = await registerFirst(t);
+  const old = registration.active;
+  const frame = await frameFor(t);
+  const w = frame.contentWindow;
+  const container = w.navigator.serviceWorker;
+  const response = w.fetch(scope + "?hold");
+  await ask(old, "wait-for-hold");
+  const replacement = await registerReplacement(t, registration, "new");
+  await wait_for_state(t, replacement, "installed");
+  const changed = new Promise(resolve => {
+    container.addEventListener("controllerchange", resolve, {once: true});
+  });
+  await ask(replacement, "skip-waiting");
+  assert_equals(registration.waiting, replacement);
+  assert_equals(container.controller.scriptURL, old.scriptURL);
+  await ask(old, "release-hold");
+  assert_equals(await (await response).text(), "old");
+  await changed;
+  await wait_for_state(t, replacement, "activated");
+  assert_equals(container.controller.scriptURL, replacement.scriptURL);
+  assert_equals(await (await w.fetch(scope)).text(), "new");
+}, "skipWaiting waits for pending fetch events before changing a live controller");
+
+promise_test(async t => {
+  const registration = await registerFirst(t);
+  const old = registration.active;
+  const frame = await frameFor(t);
+  const response = await frame.contentWindow.fetch(scope + "?stream");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  assert_equals(decoder.decode((await reader.read()).value), "old");
+
+  const replacement = await registerReplacement(t, registration, "new");
+  await wait_for_state(t, replacement, "installed");
+  await ask(replacement, "skip-waiting");
+  assert_equals(registration.active, old);
+  await ask(old, "release-hold");
+  assert_equals(decoder.decode((await reader.read()).value), "-finished");
+  assert_true((await reader.read()).done);
+  await wait_for_state(t, replacement, "activated");
+}, "Replacement activation preserves an in-progress response body");
+
+promise_test(async t => {
+  const registration = await registerFirst(t);
+  const old = registration.active;
+  const frame = await frameFor(t);
+  const failed = await registerReplacement(t, registration, "bad");
+  await wait_for_state(t, failed, "redundant");
+  assert_equals(registration.active, old);
+  assert_equals(registration.installing, null);
+  assert_equals(registration.waiting, null);
+  assert_equals(await (await frame.contentWindow.fetch(scope)).text(), "old");
+}, "A failed replacement installation leaves the original controller active");
+
+promise_test(async t => {
+  const resources = "/service-workers/service-worker/resources/";
+  const slowScope = resources + "trickle.py?ms=1000&count=1&soft-update-navigation";
+  const registration = await service_worker_unregister_and_register(
+    t, resources + "update_shell.py?filename=empty.js", slowScope);
+  t.add_cleanup(() => registration.unregister());
+  const old = registration.installing || registration.active;
+  await wait_for_state(t, old, "activated");
+
+  const update = wait_for_update(t, registration);
+  const loading = with_iframe(slowScope);
+  const replacement = await update;
+  await wait_for_state(t, replacement, "installed");
+  assert_equals(registration.active, old, "The navigation is reserved for the original worker");
+
+  const frame = await loading;
+  t.add_cleanup(() => frame.remove());
+  assert_equals(frame.contentWindow.navigator.serviceWorker.controller.state, "activated");
+  assert_equals(registration.waiting, replacement);
+  frame.remove();
+  await wait_for_state(t, replacement, "activated");
+}, "A navigation-triggered update preserves the controller before the document commits");
+</script>

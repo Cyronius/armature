@@ -1291,13 +1291,13 @@ pub(crate) fn set_associated_element(
     explicitly_set_attr_element.set(Some(value));
 }
 
-/// Returns whether `node` is a button, and if so whether it is a submit button.
+/// Returns the button as a form control, and whether it is a submit button.
 ///
 /// <https://html.spec.whatwg.org/multipage/#concept-button>
 /// <https://html.spec.whatwg.org/multipage/#concept-submit-button>
-fn button_kind(node: &Node) -> Option<(&HTMLElement, bool)> {
+fn button_kind(node: &Node) -> Option<(&dyn FormControl, bool)> {
     if let Some(button) = node.downcast::<HTMLButtonElement>() {
-        return Some((button.upcast(), button.is_submit_button()));
+        return Some((button, button.is_submit_button()));
     }
     let input = node.downcast::<HTMLInputElement>()?;
     let is_submit_button = match *input.input_type() {
@@ -1305,7 +1305,7 @@ fn button_kind(node: &Node) -> Option<(&HTMLElement, bool)> {
         InputType::Reset(_) | InputType::Button(_) => false,
         _ => return None,
     };
-    Some((input.upcast(), is_submit_button))
+    Some((input, is_submit_button))
 }
 
 /// <https://html.spec.whatwg.org/multipage/#popover-target-element>
@@ -1314,7 +1314,7 @@ pub(crate) fn popover_target_element(no_gc: &NoGC, node: &Node) -> Option<DomRoo
     let (button, is_submit_button) = button_kind(node)?;
 
     // Step 2. If node is disabled, then return null.
-    let element = button.upcast::<Element>();
+    let element = button.to_element();
     if element.disabled_state() {
         return None;
     }

@@ -3,21 +3,25 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::Cell;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::Builder;
 
 use malloc_size_of_derive::MallocSizeOf;
+use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_media_traits::{BackendMsg, ClientContextId, MediaInstance, MediaInstanceError};
 
 use crate::AudioBackend;
 use crate::audio_node::{AudioNodeInit, AudioNodeMessage, ChannelInfo};
+use crate::block::DEFAULT_QUANTUM_SIZE;
 use crate::decoder::{AudioDecoder, AudioDecoderCallbacks, AudioDecoderOptions};
 use crate::graph::{AudioGraph, InputPort, NodeId, OutputPort, PortId};
 use crate::render_thread::{
     AudioRenderThread, AudioRenderThreadMsg, OfflineSuspendCallback, SinkEosCallback,
+    WorkletQuantumEndCallback,
 };
-use crate::sink::AudioSinkError;
+use crate::sink::{AudioOutputDevice, AudioSinkError};
 
 /// Describes the state of the audio context on the control thread.
 #[derive(Clone, Copy, Debug, PartialEq, MallocSizeOf)]
@@ -33,6 +37,12 @@ pub enum ProcessingState {
 }
 
 pub type StateChangeResult = Option<()>;
+
+#[derive(Clone, Copy, MallocSizeOf)]
+pub struct OutputTimestamp {
+    pub context_time: f64,
+    pub sampled_at: CrossProcessInstant,
+}
 
 /// Identify the type of playback, which affects tradeoffs between audio output
 /// and power consumption.
@@ -52,6 +62,8 @@ pub enum LatencyCategory {
 pub struct RealTimeAudioContextOptions {
     /// Number of samples that will play in one second, measured in Hz.
     pub sample_rate: f32,
+    /// Number of sample frames per render quantum.
+    pub quantum_size: usize,
     /// Type of playback.
     pub latency_hint: LatencyCategory,
 }
@@ -60,6 +72,7 @@ impl Default for RealTimeAudioContextOptions {
     fn default() -> Self {
         Self {
             sample_rate: 44100.,
+            quantum_size: DEFAULT_QUANTUM_SIZE,
             latency_hint: LatencyCategory::Interactive,
         }
     }
@@ -74,6 +87,8 @@ pub struct OfflineAudioContextOptions {
     pub length: usize,
     /// Number of samples that will be rendered in one second, measured in Hz.
     pub sample_rate: f32,
+    /// Number of sample frames per render quantum.
+    pub quantum_size: usize,
 }
 
 impl Default for OfflineAudioContextOptions {
@@ -82,6 +97,7 @@ impl Default for OfflineAudioContextOptions {
             channels: 1,
             length: 0,
             sample_rate: 44100.,
+            quantum_size: DEFAULT_QUANTUM_SIZE,
         }
     }
 }
@@ -105,6 +121,15 @@ pub enum AudioContextOptions {
     OfflineAudioContext(OfflineAudioContextOptions),
 }
 
+impl AudioContextOptions {
+    pub fn quantum_size(self) -> usize {
+        match self {
+            Self::RealTimeAudioContext(options) => options.quantum_size,
+            Self::OfflineAudioContext(options) => options.quantum_size,
+        }
+    }
+}
+
 impl Default for AudioContextOptions {
     fn default() -> Self {
         AudioContextOptions::RealTimeAudioContext(Default::default())
@@ -123,6 +148,10 @@ pub struct AudioContext {
     backend_chan: Arc<Mutex<Sender<BackendMsg>>>,
     /// Rendering thread communication channel.
     sender: Sender<AudioRenderThreadMsg>,
+    #[conditional_malloc_size_of]
+    output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
+    #[ignore_malloc_size_of = "Shared with the rendering thread"]
+    render_frame: Arc<AtomicU64>,
     /// State of the audio context on the control thread.
     state: Cell<ProcessingState>,
     /// Number of samples that will be played in one second.
@@ -168,6 +197,10 @@ impl AudioContext {
         let listener = graph.listener_id();
 
         let (init_sender, init_receiver) = mpsc::channel();
+        let output_timestamp = Arc::new(Mutex::new(None));
+        let render_timestamp = output_timestamp.clone();
+        let render_frame = Arc::new(AtomicU64::new(0));
+        let shared_frame = render_frame.clone();
         Builder::new()
             .name("AudioRenderThread".to_owned())
             .spawn(move || {
@@ -178,6 +211,8 @@ impl AudioContext {
                     graph,
                     options,
                     init_sender,
+                    render_timestamp,
+                    shared_frame,
                 )
             })
             .expect("Failed to spawn AudioRenderThread");
@@ -190,6 +225,8 @@ impl AudioContext {
             client_context_id: *client_context_id,
             backend_chan,
             sender,
+            output_timestamp,
+            render_frame,
             state: Cell::new(ProcessingState::Suspended),
             sample_rate,
             dest_node,
@@ -211,9 +248,33 @@ impl AudioContext {
     }
 
     pub fn current_time(&self) -> f64 {
+        self.render_frame.load(Ordering::Relaxed) as f64 / f64::from(self.sample_rate)
+    }
+
+    pub fn render_frame(&self) -> Arc<AtomicU64> {
+        self.render_frame.clone()
+    }
+
+    pub fn output_timestamp(&self) -> Option<OutputTimestamp> {
         let (tx, rx) = mpsc::channel();
-        let _ = self.sender.send(AudioRenderThreadMsg::GetCurrentTime(tx));
-        rx.recv().unwrap()
+        if self
+            .sender
+            .send(AudioRenderThreadMsg::UpdateOutputTimestamp(tx))
+            .is_ok()
+        {
+            let _ = rx.recv();
+        }
+        *self.output_timestamp.lock().unwrap()
+    }
+
+    pub fn select_output(&self, device: AudioOutputDevice) -> Result<(), AudioSinkError> {
+        let (reply, response) = mpsc::channel();
+        self.sender
+            .send(AudioRenderThreadMsg::SelectOutput(device, reply))
+            .map_err(|_| AudioSinkError::StateChangeFailed)?;
+        response
+            .recv()
+            .map_err(|_| AudioSinkError::StateChangeFailed)?
     }
 
     pub fn create_node(&self, node_type: AudioNodeInit, ch: ChannelInfo) -> Option<NodeId> {
@@ -329,6 +390,12 @@ impl AudioContext {
         let _ = self
             .sender
             .send(AudioRenderThreadMsg::SetOfflineSuspendCallback(callback));
+    }
+
+    pub fn set_worklet_quantum_end_callback(&self, callback: WorkletQuantumEndCallback) {
+        let _ = self
+            .sender
+            .send(AudioRenderThreadMsg::SetWorkletQuantumEndCallback(callback));
     }
 
     fn set_mute(&self, val: bool) {

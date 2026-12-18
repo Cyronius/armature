@@ -10,13 +10,14 @@ use malloc_size_of_derive::MallocSizeOf;
 use servo_base::generic_channel::GenericCallback;
 use servo_media_streams::{MediaSocket, MediaStreamId};
 
+use crate::audio_worklet_node::AudioWorkletNodeInit;
 use crate::biquad_filter_node::{BiquadFilterNodeMessage, BiquadFilterNodeOptions};
 use crate::block::{Block, Chunk, Tick};
 use crate::buffer_source_node::{AudioBufferSourceNodeMessage, AudioBufferSourceNodeOptions};
 use crate::channel_node::ChannelNodeOptions;
 use crate::constant_source_node::ConstantSourceNodeOptions;
 use crate::convolver_node::{ConvolverNodeMessage, ConvolverNodeOptions};
-use crate::delay_node::DelayNodeOptions;
+use crate::delay_node::{DelayNode, DelayNodeOptions};
 use crate::dynamics_compressor_node::DynamicsCompressorOptions;
 use crate::gain_node::GainNodeOptions;
 use crate::iir_filter_node::IIRFilterNodeOptions;
@@ -24,6 +25,7 @@ use crate::media_element_source_node::MediaElementSourceNodeMessage;
 use crate::oscillator_node::{OscillatorNodeMessage, OscillatorNodeOptions};
 use crate::panner_node::{PannerNodeMessage, PannerNodeOptions};
 use crate::param::{Param, ParamRate, ParamType, UserAutomationEvent};
+use crate::script_processor_node::ScriptProcessorOptions;
 use crate::stereo_panner::StereoPannerOptions;
 use crate::wave_shaper_node::{WaveShaperNodeMessage, WaveShaperNodeOptions};
 
@@ -33,6 +35,7 @@ pub enum AudioNodeInit {
     AnalyserNode(#[conditional_malloc_size_of] Arc<OnceLock<GenericCallback<Block>>>),
     BiquadFilterNode(BiquadFilterNodeOptions),
     AudioBuffer,
+    AudioWorkletNode(AudioWorkletNodeInit),
     AudioBufferSourceNode(AudioBufferSourceNodeOptions),
     ChannelMergerNode(ChannelNodeOptions),
     ChannelSplitterNode,
@@ -48,7 +51,7 @@ pub enum AudioNodeInit {
     OscillatorNode(OscillatorNodeOptions),
     PannerNode(PannerNodeOptions),
     PeriodicWave,
-    ScriptProcessorNode,
+    ScriptProcessorNode(ScriptProcessorOptions),
     StereoPannerNode(StereoPannerOptions),
     WaveShaperNode(WaveShaperNodeOptions),
 }
@@ -58,6 +61,7 @@ pub enum AudioNodeInit {
 pub enum AudioNodeType {
     /// Not a constructable node
     AudioListenerNode,
+    AudioWorkletNode,
     AnalyserNode,
     BiquadFilterNode,
     AudioBuffer,
@@ -101,6 +105,7 @@ pub enum ChannelInterpretation {
 pub struct BlockInfo {
     pub sample_rate: f32,
     pub frame: Tick,
+    pub frames: usize,
     pub time: f64,
 }
 
@@ -154,15 +159,20 @@ pub(crate) trait AudioNodeEngine: Send + AudioNodeCommon {
 
     fn process(&mut self, inputs: Chunk, info: &BlockInfo) -> Chunk;
 
+    /// Activity is separate from sample values. A node can actively emit zeros.
+    fn output_is_active(&mut self, _active_input: bool, _output: &Chunk) -> bool {
+        true
+    }
+
     /// <https://webaudio.github.io/web-audio-api/#mute>
     ///
     /// Muting an AudioNode means that its output MUST be silence for the
     /// rendering of this audio block.
-    fn mute_node(&mut self) -> Chunk {
+    fn mute_node(&mut self, frames: usize) -> Chunk {
         let mut chunk = Chunk::default();
         chunk
             .blocks
-            .resize(self.input_count() as usize, Default::default());
+            .resize(self.input_count() as usize, Block::silence(frames));
 
         let mode = self.channel_count_mode();
         let count = self.channel_count();
@@ -190,6 +200,18 @@ pub(crate) trait AudioNodeEngine: Send + AudioNodeCommon {
             AudioNodeMessage::SetParamRate(id, rate) => self.get_param(id).set_rate(rate),
             _ => self.message_specific(msg, sample_rate),
         }
+    }
+
+    fn waiting_for_script(&mut self) -> bool {
+        false
+    }
+
+    fn has_pending_ended_event(&self) -> bool {
+        false
+    }
+
+    fn as_delay_node(&mut self) -> Option<&mut DelayNode> {
+        None
     }
 
     /// Messages specific to this node

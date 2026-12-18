@@ -6,3 +6,5 @@ pub(crate) use self::cookiestore::*;
 #[expect(clippy::module_inception, reason = "The interface name is CookieStore")]
 pub(crate) mod cookiestore;
 pub(crate) mod cookiestoremanager;
+pub(crate) mod cookiechangeevent;
+pub(crate) mod extendablecookiechangeevent;

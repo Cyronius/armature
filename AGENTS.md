@@ -13,7 +13,8 @@ Remotes: `origin` is github.com/Cyronius/armature, `upstream` is servo/servo. Pu
 ## Recording conformance
 
 Put each newly verified conformance score directly in its area row in the README's Conformance table, including
-scores from targeted reruns. Use a plain number in the score cell and update its comparison columns. Keep
+scores from targeted reruns. Use a plain number in the score cell. Do not add "vs. Servo" or "vs. Firefox"
+points columns to the conformance tables; they were removed on purpose. Keep
 measurement details in `docs/armature/measurement-notes.md` and use the table as the README's record of the score.
 
 ## Commands

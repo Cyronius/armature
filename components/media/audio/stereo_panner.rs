@@ -7,7 +7,7 @@ use std::f32::consts::PI;
 use malloc_size_of_derive::MallocSizeOf;
 
 use crate::audio_node::{AudioNodeEngine, AudioNodeType, BlockInfo, ChannelInfo};
-use crate::block::{Chunk, FRAMES_PER_BLOCK, Tick};
+use crate::block::{Chunk, Tick};
 use crate::param::{Param, ParamType};
 
 #[derive(Copy, Clone, Debug, MallocSizeOf)]
@@ -61,9 +61,9 @@ impl AudioNodeEngine for StereoPannerNode {
                 false
             };
 
-            let (l, r) = block.data_mut().split_at_mut(FRAMES_PER_BLOCK.0 as usize);
+            let (l, r) = block.data_mut().split_at_mut(info.frames);
             let mut pan = self.pan.value();
-            for frame in 0..FRAMES_PER_BLOCK.0 {
+            for frame in 0..info.frames as u64 {
                 let frame = Tick(frame);
                 if self.update_parameters(info, frame) {
                     pan = self.pan.value();

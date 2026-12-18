@@ -915,7 +915,9 @@ impl WebGLRenderingContext {
             },
             TexImageSource::HTMLVideoElement(video) => {
                 if !video.origin_is_clean() {
-                    return Err(Error::Security(None));
+                    return Err(Error::Security(Some(
+                        "The video is not origin-clean".into(),
+                    )));
                 }
 
                 let Some(snapshot) = video.get_current_frame_data() else {

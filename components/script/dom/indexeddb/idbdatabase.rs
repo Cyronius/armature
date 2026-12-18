@@ -100,6 +100,10 @@ impl IDBDatabase {
         self.name.clone().root()
     }
 
+    pub(crate) fn connection_id(&self) -> Uuid {
+        self.id
+    }
+
     pub fn object_stores(&self, cx: &mut JSContext) -> DomRoot<DOMStringList> {
         DOMStringList::new(
             cx,
@@ -209,6 +213,10 @@ impl IDBDatabase {
         let _ = self
             .get_idb_thread()
             .send(IndexedDBThreadMsg::Sync(operation));
+    }
+
+    pub(crate) fn is_close_pending(&self) -> bool {
+        self.close_pending.get()
     }
 }
 
@@ -352,7 +360,6 @@ impl IDBDatabaseMethods<crate::DomTypeHolder> for IDBDatabase {
             Some(options),
             IDBObjectStoreAbortState {
                 newly_created_during_transaction: true,
-                rollback_indexes_on_abort: vec![],
                 key_generator_current_number: if auto_increment { Some(1_i64) } else { None },
             },
             &transaction,
@@ -415,7 +422,7 @@ impl IDBDatabaseMethods<crate::DomTypeHolder> for IDBDatabase {
             .retain(|store_name| *store_name != *name);
 
         // Step 6
-        // FIXME:(arihant2math) Remove from index set ...
+        transaction.mark_object_store_deleted(&name);
 
         // Step 7
         let operation = AsyncSchemaOperation::DeleteObjectStore {

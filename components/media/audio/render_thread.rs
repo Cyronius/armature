@@ -2,19 +2,23 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
+use std::sync::{Arc, Mutex};
 
 use malloc_size_of_derive::MallocSizeOf;
+use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_media_streams::{MediaSocket, MediaStreamId};
 
 use crate::analyser_node::AnalyserNode;
 use crate::audio_node::{AudioNodeEngine, AudioNodeInit, AudioNodeMessage, BlockInfo, ChannelInfo};
+use crate::audio_worklet_node::AudioWorkletNode;
 use crate::biquad_filter_node::BiquadFilterNode;
-use crate::block::{Chunk, FRAMES_PER_BLOCK, Tick};
+use crate::block::{Chunk, Tick};
 use crate::buffer_source_node::AudioBufferSourceNode;
 use crate::channel_node::{ChannelMergerNode, ChannelSplitterNode};
 use crate::constant_source_node::ConstantSourceNode;
-use crate::context::{AudioContextOptions, ProcessingState, StateChangeResult};
+use crate::context::{AudioContextOptions, OutputTimestamp, ProcessingState, StateChangeResult};
 use crate::convolver_node::ConvolverNode;
 use crate::delay_node::DelayNode;
 use crate::dynamics_compressor_node::DynamicsCompressorNode;
@@ -27,7 +31,8 @@ use crate::media_stream_source_node::MediaStreamSourceNode;
 use crate::offline_sink::OfflineAudioSink;
 use crate::oscillator_node::OscillatorNode;
 use crate::panner_node::PannerNode;
-use crate::sink::{AudioSink, AudioSinkError};
+use crate::script_processor_node::ScriptProcessorNode;
+use crate::sink::{AudioOutputDevice, AudioSink, AudioSinkError};
 use crate::stereo_panner::StereoPannerNode;
 use crate::wave_shaper_node::WaveShaperNode;
 use crate::{AudioBackend, AudioStreamReader};
@@ -36,6 +41,7 @@ pub type SinkEosCallback = Box<dyn Fn(Box<dyn AsRef<[f32]>>) + Send + Sync + 'st
 
 /// Called with the frame at which an offline context suspended rendering.
 pub type OfflineSuspendCallback = Box<dyn Fn(usize) + Send + Sync + 'static>;
+pub type WorkletQuantumEndCallback = Box<dyn Fn() + Send>;
 
 #[derive(MallocSizeOf)]
 pub enum AudioRenderThreadMsg {
@@ -46,7 +52,8 @@ pub enum AudioRenderThreadMsg {
     Suspend(Sender<StateChangeResult>),
     Close(Sender<StateChangeResult>),
     SinkNeedData,
-    GetCurrentTime(Sender<f64>),
+    UpdateOutputTimestamp(Sender<()>),
+    SelectOutput(AudioOutputDevice, Sender<Result<(), AudioSinkError>>),
 
     DisconnectAllFrom(NodeId),
     DisconnectOutput(PortId<OutputPort>),
@@ -58,6 +65,7 @@ pub enum AudioRenderThreadMsg {
     SetSinkEosCallback(#[ignore_malloc_size_of = "Fn"] SinkEosCallback),
 
     SetMute(bool),
+    SetWorkletQuantumEndCallback(#[ignore_malloc_size_of = "Fn"] WorkletQuantumEndCallback),
 
     /// Suspend rendering of an offline context once it has rendered up to the given frame.
     ScheduleOfflineSuspend(usize),
@@ -142,13 +150,19 @@ pub type ReaderFactoryCallback =
 pub struct AudioRenderThread {
     pub graph: AudioGraph,
     pub sink: Sink,
+    sender: Sender<AudioRenderThreadMsg>,
     pub sink_factory: Box<dyn Fn() -> Result<Box<dyn AudioSink + 'static>, AudioSinkError>>,
     pub reader_factory: Box<ReaderFactoryCallback>,
     pub state: ProcessingState,
     pub sample_rate: f32,
     pub current_time: f64,
+    output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
+    output_time_offset: f64,
     pub current_frame: Tick,
+    quantum_size: usize,
+    render_frame: Arc<AtomicU64>,
     pub muted: bool,
+    worklet_quantum_end: Option<WorkletQuantumEndCallback>,
     /// The frames at which an offline context should suspend, in ascending order.
     pub offline_suspend_frames: std::collections::BTreeSet<usize>,
     pub offline_suspend_callback: Option<OfflineSuspendCallback>,
@@ -163,28 +177,38 @@ impl AudioRenderThread {
         sample_rate: f32,
         graph: AudioGraph,
         options: AudioContextOptions,
+        output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
+        render_frame: Arc<AtomicU64>,
     ) -> Result<Self, AudioSinkError> {
+        let quantum_size = options.quantum_size();
         let sink_factory = Box::new(|| B::make_sink().map(|s| Box::new(s) as Box<dyn AudioSink>));
-        let reader_factory = Box::new(|id, sample_rate| B::make_streamreader(id, sample_rate));
+        let reader_factory =
+            Box::new(move |id, sample_rate| B::make_streamreader(id, sample_rate, quantum_size));
         let sink = match options {
             AudioContextOptions::RealTimeAudioContext(_) => Sink::RealTime(sink_factory()?),
             AudioContextOptions::OfflineAudioContext(options) => Sink::Offline(
-                OfflineAudioSink::new(options.channels as usize, options.length),
+                OfflineAudioSink::new(options.channels as usize, options.length, quantum_size),
             ),
         };
 
-        sink.init(sample_rate, sender)?;
+        sink.init(sample_rate, sender.clone())?;
 
         Ok(Self {
             graph,
             sink,
+            sender,
             sink_factory,
             reader_factory,
             state: ProcessingState::Suspended,
             sample_rate,
             current_time: 0.,
+            output_timestamp,
+            output_time_offset: 0.,
             current_frame: Tick(0),
+            quantum_size,
+            render_frame,
             muted: false,
+            worklet_quantum_end: None,
             offline_suspend_frames: Default::default(),
             offline_suspend_callback: None,
         })
@@ -193,6 +217,7 @@ impl AudioRenderThread {
     /// Start the audio render thread
     ///
     /// In case something fails, it will instead start a thread with a dummy backend
+    #[expect(clippy::too_many_arguments)]
     pub fn start<B: AudioBackend>(
         event_queue: Receiver<AudioRenderThreadMsg>,
         sender: Sender<AudioRenderThreadMsg>,
@@ -200,8 +225,17 @@ impl AudioRenderThread {
         graph: AudioGraph,
         options: AudioContextOptions,
         init_sender: Sender<Result<(), AudioSinkError>>,
+        output_timestamp: Arc<Mutex<Option<OutputTimestamp>>>,
+        render_frame: Arc<AtomicU64>,
     ) {
-        let mut thread = match Self::prepare_thread::<B>(sender, sample_rate, graph, options) {
+        let mut thread = match Self::prepare_thread::<B>(
+            sender,
+            sample_rate,
+            graph,
+            options,
+            output_timestamp,
+            render_frame,
+        ) {
             Ok(thread) => {
                 let _ = init_sender.send(Ok(()));
                 thread
@@ -223,6 +257,9 @@ impl AudioRenderThread {
         let mut needs_listener = false;
         let mut is_dest = false;
         let node: Box<dyn AudioNodeEngine> = match node_type {
+            AudioNodeInit::AudioWorkletNode(options) => {
+                Box::new(AudioWorkletNode::new(ch, options))
+            },
             AudioNodeInit::AnalyserNode(sender) => Box::new(AnalyserNode::new(sender, ch)),
             AudioNodeInit::AudioBufferSourceNode(options) => {
                 Box::new(AudioBufferSourceNode::new(options, ch))
@@ -263,9 +300,14 @@ impl AudioRenderThread {
                     ch,
                 ))
             },
+            AudioNodeInit::ScriptProcessorNode(options) => {
+                Box::new(ScriptProcessorNode::new(ch, options, self.sender.clone()))
+            },
             AudioNodeInit::ChannelSplitterNode => Box::new(ChannelSplitterNode::new(ch)),
             AudioNodeInit::WaveShaperNode(options) => Box::new(WaveShaperNode::new(options, ch)),
-            AudioNodeInit::MediaElementSourceNode => Box::new(MediaElementSourceNode::new(ch)),
+            AudioNodeInit::MediaElementSourceNode => {
+                Box::new(MediaElementSourceNode::new(ch, self.sample_rate))
+            },
             AudioNodeInit::IIRFilterNode(options) => Box::new(IIRFilterNode::new(options, ch)),
             _ => unimplemented!(),
         };
@@ -286,12 +328,13 @@ impl AudioRenderThread {
 
     fn process(&mut self) -> Chunk {
         if self.muted {
-            return Chunk::explicit_silence();
+            return Chunk::explicit_silence(self.quantum_size);
         }
 
         let info = BlockInfo {
             sample_rate: self.sample_rate,
             frame: self.current_frame,
+            frames: self.quantum_size,
             time: self.current_time,
         };
         self.graph.process(&info)
@@ -299,6 +342,49 @@ impl AudioRenderThread {
 
     fn set_mute(&mut self, val: bool) {
         self.muted = val;
+    }
+
+    fn select_output(&mut self, device: AudioOutputDevice) -> Result<(), AudioSinkError> {
+        let Sink::RealTime(current) = &self.sink else {
+            return Err(AudioSinkError::DeviceNotFound);
+        };
+        let replacement = (self.sink_factory)()?;
+        replacement.configure_output(device)?;
+        replacement.init(self.sample_rate, self.sender.clone())?;
+
+        if self.state == ProcessingState::Running {
+            current.stop()?;
+            if let Err(error) = replacement.play() {
+                let _ = current.play();
+                return Err(error);
+            }
+        }
+
+        // New sinks start their local timestamp at zero. Keep their positions
+        // in the time coordinate system of the existing render graph.
+        self.output_time_offset = self.current_time;
+        self.sink = Sink::RealTime(replacement);
+        Ok(())
+    }
+
+    fn update_output_timestamp(&self) {
+        if self.state != ProcessingState::Running || self.current_frame == Tick(0) {
+            return;
+        }
+        let Sink::RealTime(sink) = &self.sink else {
+            return;
+        };
+        let Some(position) = sink.output_position() else {
+            return;
+        };
+        let position = (self.output_time_offset + position).min(self.current_time);
+        let mut last_timestamp = self.output_timestamp.lock().unwrap();
+        if last_timestamp.is_none_or(|timestamp| position > timestamp.context_time) {
+            *last_timestamp = Some(OutputTimestamp {
+                context_time: position,
+                sampled_at: CrossProcessInstant::now(),
+            });
+        }
     }
 
     fn event_loop(&mut self, event_queue: Receiver<AudioRenderThreadMsg>) {
@@ -316,14 +402,20 @@ impl AudioRenderThread {
                     let _ = tx.send(context.resume());
                 },
                 AudioRenderThreadMsg::Suspend(tx) => {
+                    context.update_output_timestamp();
                     let _ = tx.send(context.suspend());
                 },
                 AudioRenderThreadMsg::Close(tx) => {
+                    context.update_output_timestamp();
                     let _ = tx.send(context.suspend());
                     break_loop = true;
                 },
-                AudioRenderThreadMsg::GetCurrentTime(response) => {
-                    response.send(context.current_time).unwrap()
+                AudioRenderThreadMsg::UpdateOutputTimestamp(tx) => {
+                    context.update_output_timestamp();
+                    let _ = tx.send(());
+                },
+                AudioRenderThreadMsg::SelectOutput(device, tx) => {
+                    let _ = tx.send(context.select_output(device));
                 },
                 AudioRenderThreadMsg::MessageNode(id, msg) => {
                     context.graph.node_mut(id).message(msg, sample_rate)
@@ -351,6 +443,9 @@ impl AudioRenderThread {
                 AudioRenderThreadMsg::SetSinkEosCallback(callback) => {
                     context.sink.set_eos_callback(callback);
                 },
+                AudioRenderThreadMsg::SetWorkletQuantumEndCallback(callback) => {
+                    context.worklet_quantum_end = Some(callback);
+                },
                 AudioRenderThreadMsg::SetMute(val) => {
                     context.set_mute(val);
                 },
@@ -366,12 +461,16 @@ impl AudioRenderThread {
         };
 
         loop {
-            if self.sink.has_enough_data() || self.state == ProcessingState::Suspended {
+            if self.sink.has_enough_data() ||
+                self.state == ProcessingState::Suspended ||
+                (matches!(self.sink, Sink::Offline(_)) && self.graph.waiting_for_scripts())
+            {
                 // If we are not processing audio or
                 // if we have already pushed enough data into the audio sink
                 // we wait for messages coming from the control thread or
                 // the audio sink. The audio sink will notify whenever it
-                // needs more data.
+                // needs more data. Offline rendering also waits for script
+                // processing while continuing to handle control messages.
                 if event_queue.recv().is_ok_and(|msg| handle_msg(self, msg)) {
                     break;
                 }
@@ -408,10 +507,15 @@ impl AudioRenderThread {
                 let data = self.process();
                 if self.sink.push_data(data).is_ok() {
                     // increment current frame by the render quantum size.
-                    self.current_frame += FRAMES_PER_BLOCK;
+                    self.current_frame += Tick(self.quantum_size as u64);
                     self.current_time = self.current_frame / self.sample_rate as f64;
+                    self.render_frame
+                        .store(self.current_frame.0, Ordering::Relaxed);
                 } else {
                     eprintln!("Could not push data to audio sink");
+                }
+                if let Some(checkpoint) = &self.worklet_quantum_end {
+                    checkpoint();
                 }
             }
         }

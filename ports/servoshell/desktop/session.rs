@@ -123,7 +123,7 @@ impl SavedWindow {
         let lines = self.lines;
         let mut tabs = self.tabs.into_iter();
         let Some(first) = tabs.next() else { return };
-        let window = state.open_window(platform, TopLevelWebViewCreationRequest::Restored(first));
+        let window = state.open_window(platform, TopLevelWebViewCreationRequest::Restored(first), false);
         if let Some(headed) = window.platform_window().as_headed_window() &&
             let Some(chrome) = headed.chrome().as_ref()
         {

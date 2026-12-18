@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en-US">
+<meta charset="utf-8">
+<title>Armature local speech test</title>
+<h1>Armature local speech test</h1>
+
+<label>Speech text <input id="text" value="The quick brown fox jumps over the lazy dog."></label>
+<button id="speak">Speak</button>
+<button id="pause">Pause</button>
+<button id="resume">Resume</button>
+<button id="cancel">Cancel speech</button>
+<p id="voices"></p>
+
+<button id="start">Start listening</button>
+<button id="stop">Stop and transcribe</button>
+<button id="abort">Abort recognition</button>
+<pre id="log" role="log"></pre>
+
+<script>
+const output = document.getElementById("log");
+const record = (entry) => {
+  output.textContent += JSON.stringify(entry) + "\n";
+};
+const bind = (id, action) => {
+  document.getElementById(id).onclick = () => {
+    try {
+      action();
+    } catch (error) {
+      record({ type: "exception", message: String(error) });
+    }
+  };
+};
+
+if ("speechSynthesis" in window) {
+  const synthesis = window.speechSynthesis;
+  const showVoices = () => {
+    document.getElementById("voices").textContent =
+      synthesis.getVoices().map((voice) => voice.name + " (" + voice.lang + ")").join(", ") ||
+      "No local voices found";
+  };
+  showVoices();
+  synthesis.onvoiceschanged = showVoices;
+  let utteranceNumber = 0;
+  bind("speak", () => {
+    const utterance = new SpeechSynthesisUtterance(document.getElementById("text").value);
+    utterance.lang = "en-US";
+    const number = ++utteranceNumber;
+    const queuedAt = performance.now();
+    for (const type of ["start", "end", "pause", "resume", "error"]) {
+      utterance.addEventListener(type, (event) => {
+        record({
+          type: "tts:" + type, number, error: event.error,
+          ms: Math.round(performance.now() - queuedAt),
+        });
+      });
+    }
+    synthesis.speak(utterance);
+  });
+  bind("pause", () => synthesis.pause());
+  bind("resume", () => synthesis.resume());
+  bind("cancel", () => synthesis.cancel());
+} else {
+  record({ type: "unavailable", api: "speechSynthesis" });
+}
+
+if ("SpeechRecognition" in window) {
+  const recognition = new SpeechRecognition();
+  recognition.lang = "en-US";
+  recognition.processLocally = true;
+  let stoppedAt;
+  for (const type of ["start", "audiostart", "audioend", "end", "error"]) {
+    recognition.addEventListener(type, (event) => {
+      record({ type: "stt:" + type, error: event.error, message: event.message });
+    });
+  }
+  recognition.onresult = (event) => {
+    const result = event.results[event.resultIndex];
+    record({
+      type: "stt:result", transcript: result[0].transcript, final: result.isFinal,
+      ms: stoppedAt === undefined ? undefined : Math.round(performance.now() - stoppedAt),
+    });
+  };
+  bind("start", () => {
+    stoppedAt = undefined;
+    recognition.start();
+  });
+  bind("stop", () => {
+    stoppedAt = performance.now();
+    recognition.stop();
+  });
+  bind("abort", () => recognition.abort());
+} else {
+  record({ type: "unavailable", api: "SpeechRecognition" });
+}
+</script>

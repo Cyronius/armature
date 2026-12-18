@@ -58,6 +58,7 @@ pub(crate) enum DOMErrorName {
     OperationError,
     NotAllowedError,
     ConstraintError,
+    OverconstrainedError,
 }
 
 impl DOMErrorName {
@@ -94,6 +95,7 @@ impl DOMErrorName {
             "OperationError" => Some(DOMErrorName::OperationError),
             "NotAllowedError" => Some(DOMErrorName::NotAllowedError),
             "ConstraintError" => Some(DOMErrorName::ConstraintError),
+            "OverconstrainedError" => Some(DOMErrorName::OverconstrainedError),
             _ => None,
         )
     }
@@ -160,6 +162,9 @@ impl DOMException {
             },
             DOMErrorName::ConstraintError => {
                 "A mutation operation in a transaction failed because a constraint was not satisfied."
+            },
+            DOMErrorName::OverconstrainedError => {
+                "The constraints could not be satisfied by any available device."
             },
         };
 

@@ -348,6 +348,14 @@ mod web_chrome {
     }
 
     #[test]
+    fn privacy_mode_keeps_web_chrome() {
+        assert_eq!(
+            chrome_and_web_features(&["--privacy-mode"]),
+            (true, true, true)
+        );
+    }
+
+    #[test]
     fn desktop_windows_always_use_web_chrome() {
         for arguments in [
             &[][..],

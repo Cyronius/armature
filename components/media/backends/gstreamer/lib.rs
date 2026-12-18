@@ -10,6 +10,8 @@ mod device_monitor;
 pub mod media_capture;
 pub mod media_stream;
 mod media_stream_source;
+#[cfg(target_os = "linux")]
+mod mse;
 pub mod player;
 mod registry_scanner;
 mod render;
@@ -43,7 +45,7 @@ use servo_media_player::{Player, PlayerEvent, StreamType};
 use servo_media_streams::capture::MediaTrackConstraintSet;
 use servo_media_streams::device_monitor::MediaDeviceMonitor;
 use servo_media_streams::registry::MediaStreamId;
-use servo_media_streams::{MediaOutput, MediaSocket, MediaStreamType};
+use servo_media_streams::{MediaOutput, MediaSocket, MediaStreamType, VideoFrameSource};
 use servo_media_traits::{BackendMsg, ClientContextId, MediaInstance};
 use servo_media_webrtc::{WebRtcBackend, WebRtcController, WebRtcSignaller};
 
@@ -267,6 +269,10 @@ impl Backend for GStreamerBackend {
         (Box::new(socket), id)
     }
 
+    fn create_video_frame_source(&self) -> Option<(MediaStreamId, Box<dyn VideoFrameSource>)> {
+        GStreamerMediaStream::create_video_frame_source()
+    }
+
     fn create_audioinput_stream(&self, set: MediaTrackConstraintSet) -> Option<MediaStreamId> {
         if self.capture_mocking.load(Ordering::Acquire) {
             // XXXManishearth we should caps filter this
@@ -302,6 +308,22 @@ impl Backend for GStreamerBackend {
             }
         }
         SupportsMediaType::No
+    }
+
+    #[cfg(target_os = "linux")]
+    fn supports_media_source(&self) -> bool {
+        mse::GstMediaSource::available()
+    }
+
+    #[cfg(target_os = "linux")]
+    fn supports_media_source_type(&self, media_type: &str) -> bool {
+        self.can_play_type(media_type) != SupportsMediaType::No
+            && mse::GstMediaSource::is_type_supported(media_type)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn create_media_source(&self) -> Option<Box<dyn servo_media::player::mse::MediaSource>> {
+        mse::GstMediaSource::new().map(|source| Box::new(source) as _)
     }
 
     fn set_capture_mocking(&self, mock: bool) {
@@ -340,21 +362,33 @@ impl AudioBackend for GStreamerBackend {
     fn make_streamreader(
         id: MediaStreamId,
         sample_rate: f32,
+        quantum_size: usize,
     ) -> Result<Box<dyn AudioStreamReader + Send>, AudioSinkError> {
-        let reader = audio_stream_reader::GStreamerAudioStreamReader::new(id, sample_rate)
-            .map_err(AudioSinkError::Backend)?;
+        let reader =
+            audio_stream_reader::GStreamerAudioStreamReader::new(id, sample_rate, quantum_size)
+                .map_err(AudioSinkError::Backend)?;
         Ok(Box::new(reader))
     }
 }
 
 impl WebRtcBackend for GStreamerBackend {
+    #[cfg(feature = "webrtc-pure-rust")]
+    type Controller = servo_media_webrtc_rs::Controller;
+    #[cfg(not(feature = "webrtc-pure-rust"))]
     type Controller = webrtc::GStreamerWebRtcController;
 
     fn construct_webrtc_controller(
         signaller: Box<dyn WebRtcSignaller>,
         thread: WebRtcController,
     ) -> Self::Controller {
-        webrtc::construct(signaller, thread).expect("WebRTC creation failed")
+        #[cfg(feature = "webrtc-pure-rust")]
+        {
+            servo_media_webrtc_rs::PureRustBackend::construct_webrtc_controller(signaller, thread)
+        }
+        #[cfg(not(feature = "webrtc-pure-rust"))]
+        {
+            webrtc::construct(signaller, thread).expect("WebRTC creation failed")
+        }
     }
 }
 

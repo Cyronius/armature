@@ -1148,3 +1148,129 @@ impl ByteMatcher {
         }
     }
 }
+
+/// An HTTP token code point, as defined by
+/// <https://mimesniff.spec.whatwg.org/#terminology>.
+fn is_http_token_code_point(c: char) -> bool {
+    matches!(
+        c,
+        '!' | '#' | '$' | '%' | '&' | '\'' | '*' | '+' | '-' | '.' | '^' | '_' | '`' | '|' | '~'
+    ) || c.is_ascii_alphanumeric()
+}
+
+/// An HTTP whitespace byte, as defined by
+/// <https://mimesniff.spec.whatwg.org/#terminology>.
+fn is_http_whitespace(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\x0c' | '\r' | ' ')
+}
+
+/// Parse the type and subtype of a MIME type, following
+/// <https://mimesniff.spec.whatwg.org/#parse-a-mime-type>. The type and
+/// subtype are returned ASCII-lowercased. Parameters are ignored, because
+/// the callers only need the essence for minimization.
+pub fn parse_mime_type_essence(input: &str) -> Option<(String, String)> {
+    // Remove any leading and trailing HTTP whitespace from input.
+    let input = input.trim_matches(|c| is_http_whitespace(c));
+
+    // Collect a sequence of code points that are not U+002F (/).
+    let slash = input.find('/')?;
+    let type_ = &input[..slash];
+    if type_.is_empty() || !type_.chars().all(is_http_token_code_point) {
+        return None;
+    }
+
+    // Advance position by 1 (skipping the /), then collect a sequence of
+    // code points that are not U+003B (;).
+    let rest = &input[slash + 1..];
+    let mut subtype = match rest.find(';') {
+        Some(semicolon) => &rest[..semicolon],
+        None => rest,
+    };
+    // Remove any trailing HTTP whitespace from subtype.
+    subtype = subtype.trim_end_matches(|c| is_http_whitespace(c));
+    if subtype.is_empty() || !subtype.chars().all(is_http_token_code_point) {
+        return None;
+    }
+
+    Some((type_.to_ascii_lowercase(), subtype.to_ascii_lowercase()))
+}
+
+/// Whether the user agent can interpret a resource of this MIME type, for
+/// the "supported by the user agent" step of
+/// <https://mimesniff.spec.whatwg.org/#minimize-a-supported-mime-type>.
+/// Based on the formats Servo can decode, render or play.
+fn is_supported_mime_type(type_: &str, subtype: &str) -> bool {
+    match type_ {
+        // The image crate decodes these formats, plus SVG through the
+        // svg component.
+        "image" => matches!(
+            subtype,
+            "png" | "jpeg" | "jpg" | "gif" | "webp" | "bmp" | "x-icon" |
+                "vnd.microsoft.icon" | "svg+xml" | "apng"
+        ),
+        "text" => matches!(subtype, "html" | "css" | "plain" | "vtt"),
+        // The remaining structured types are covered by the JavaScript,
+        // JSON and XML rules of the minimization algorithm. Postscript is
+        // sniffed as plaintext and Ogg is an audio or video container.
+        "application" => matches!(subtype, "postscript" | "ogg"),
+        // Servo delegates audio, video and font decoding to GStreamer and
+        // FreeType, which handle the whole families.
+        "audio" | "video" | "font" => true,
+        _ => false,
+    }
+}
+
+/// Minimize a MIME type, following
+/// <https://mimesniff.spec.whatwg.org/#minimize-a-supported-mime-type>.
+/// Returns the empty string when the input is not a MIME type or is not
+/// supported by the user agent.
+pub fn minimize_mime_type(header_value: &str) -> String {
+    let Some((type_, subtype)) = parse_mime_type_essence(header_value) else {
+        return String::new();
+    };
+    let essence = format!("{type_}/{subtype}");
+
+    // <https://mimesniff.spec.whatwg.org/#javascript-mime-type>
+    let is_javascript = (type_ == "application" &&
+        matches!(subtype.as_str(), "ecmascript" | "javascript" | "x-ecmascript" | "x-javascript")) ||
+        (type_ == "text" &&
+            matches!(
+                subtype.as_str(),
+                "ecmascript" |
+                    "javascript" |
+                    "javascript1.0" |
+                    "javascript1.1" |
+                    "javascript1.2" |
+                    "javascript1.3" |
+                    "javascript1.4" |
+                    "javascript1.5" |
+                    "jscript" |
+                    "livescript" |
+                    "x-ecmascript" |
+                    "x-javascript"
+            ));
+    if is_javascript {
+        return "text/javascript".to_owned();
+    }
+
+    // <https://mimesniff.spec.whatwg.org/#json-mime-type>
+    if subtype.ends_with("+json") || essence == "application/json" || essence == "text/json" {
+        return "application/json".to_owned();
+    }
+
+    // SVG is worth distinguishing from other XML MIME types.
+    if essence == "image/svg+xml" {
+        return "image/svg+xml".to_owned();
+    }
+
+    // <https://mimesniff.spec.whatwg.org/#xml-mime-type>
+    if subtype.ends_with("+xml") || essence == "text/xml" || essence == "application/xml" {
+        return "application/xml".to_owned();
+    }
+
+    if is_supported_mime_type(&type_, &subtype) {
+        return essence;
+    }
+
+    String::new()
+}

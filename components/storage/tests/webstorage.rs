@@ -26,7 +26,7 @@ impl WebStorageTest {
 
         Self {
             tmp_dir: Some(tmp_dir),
-            threads: threads.0,
+            threads: threads.1,
         }
     }
 
@@ -36,7 +36,7 @@ impl WebStorageTest {
 
         Self {
             tmp_dir: None,
-            threads: threads.0,
+            threads: threads.1,
         }
     }
 
@@ -48,7 +48,7 @@ impl WebStorageTest {
 
         Self {
             tmp_dir: tmp_dir,
-            threads: threads.0,
+            threads: threads.1,
         }
     }
 

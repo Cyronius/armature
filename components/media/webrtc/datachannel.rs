@@ -14,6 +14,15 @@ pub enum DataChannelMessage {
     Binary(Vec<u8>),
 }
 
+impl DataChannelMessage {
+    pub fn byte_len(&self) -> u64 {
+        match self {
+            Self::Text(text) => text.len() as u64,
+            Self::Binary(data) => data.len() as u64,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub enum DataChannelState {
     Connecting,
@@ -24,16 +33,18 @@ pub enum DataChannelState {
 }
 
 pub enum DataChannelEvent {
-    NewChannel,
-    Open,
+    NewChannel(DataChannelInit),
+    Open(Option<u16>),
     Close,
     Error(WebRtcError),
     OnMessage(DataChannelMessage),
     StateChange(DataChannelState),
+    DrainedBytes(u64),
 }
 
 // https://www.w3.org/TR/webrtc/#dom-rtcdatachannelinit
 // plus `label`
+#[derive(Clone)]
 pub struct DataChannelInit {
     pub label: String,
     pub ordered: bool,

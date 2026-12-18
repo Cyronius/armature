@@ -590,3 +590,12 @@ Each entry has this form (the check reads the `### AS-NNN` headings and the `Fil
   with a dark preference a page that sets only a light background drew its default text in a light
   color. Pages that declare both `light` and `dark` still follow the preference.
 - Upstream: Could go upstream, but Servo's AI policy currently prevents sending it.
+### AS-542: Enable alignment-baseline keywords for Servo
+- Files: `style/values/specified/box.rs`
+- Why: Servo's inline layout uses the alignment baseline when positioning inline boxes.
+- Original commit: `5fb27d43122` also contains the layout and expectation changes.
+
+### AS-543: Parse the full initial-letter value grammar
+- Files: `style/values/generics/text.rs`, `style/values/specified/text.rs`
+- Why: Accept the initial-letter value forms used by Servo's inline formatting implementation.
+- Original commit: `af8dd0bb21b` landed before this entry was recorded.

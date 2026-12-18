@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use malloc_size_of::malloc_size_of_is_0;
+use net_traits::pub_domains::StoragePartition;
 use serde::{Deserialize, Serialize};
 use servo_base::generic_channel::{self, GenericCallback, GenericSend, GenericSender, SendResult};
 use servo_url::ImmutableOrigin;
@@ -15,6 +16,7 @@ use crate::webstorage_thread::{OriginDescriptor, WebStorageThreadMsg, WebStorage
 pub mod cache_storage;
 pub mod client_storage;
 pub mod indexeddb;
+pub mod service_worker;
 pub mod webstorage_thread;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -65,11 +67,11 @@ impl StorageThreads {
 
     pub fn estimate(
         &self,
-        origin: ImmutableOrigin,
+        partition: StoragePartition,
         sender: GenericCallback<Result<(u64, u64), String>>,
     ) -> SendResult {
         self.client_storage_thread
-            .send(ClientStorageThreadMessage::Estimate { origin, sender })
+            .send(ClientStorageThreadMessage::Estimate { partition, sender })
     }
 
     pub fn client_storage_handle(&self) -> ClientStorageThreadHandle {

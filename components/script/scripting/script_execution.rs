@@ -417,6 +417,46 @@ impl GlobalScope {
         });
     }
 
+    #[expect(unsafe_code)]
+    pub(crate) fn run_a_service_worker_module_script(
+        &self,
+        cx: &mut JSContext,
+        module: Rc<ModuleTree>,
+    ) -> ErrorResult {
+        let mut realm = enter_auto_realm(cx, self);
+        let cx = &mut realm.current_realm();
+        run_a_script::<DomTypeHolder, _, _>(cx, self, |cx| {
+            let Some(record) = module.record() else {
+                return Err(Error::Type(c"Service worker module could not be linked".to_owned()));
+            };
+            rooted!(&in(cx) let mut value = UndefinedValue());
+            if !unsafe { ModuleEvaluate(cx, record.handle(), value.handle_mut()) } {
+                report_pending_exception(cx);
+                return Err(Error::JSFailed);
+            }
+            if value.is_object() {
+                rooted!(&in(cx) let promise_object = value.to_object());
+                let promise = Promise::new_with_js_promise(cx, promise_object.handle());
+                if promise.is_pending() {
+                    return Err(Error::Type(c"Top-level await is not allowed in service workers".to_owned()));
+                }
+                if promise.is_rejected() {
+                    if !unsafe {
+                        ThrowOnModuleEvaluationFailure(
+                            cx,
+                            promise_object.handle(),
+                            ModuleErrorBehaviour::ThrowModuleErrorsSync,
+                        )
+                    } {
+                        report_pending_exception(cx);
+                    }
+                    return Err(Error::JSFailed);
+                }
+            }
+            Ok(())
+        })
+    }
+
     /// <https://html.spec.whatwg.org/multipage/#check-if-we-can-run-script>
     pub(crate) fn can_run_script(&self) -> bool {
         // Step 1 If the global object specified by settings is a Window object

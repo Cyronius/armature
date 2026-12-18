@@ -101,12 +101,22 @@ impl HeadersMethods<crate::DomTypeHolder> for Headers {
         // Step 2 If this’s guard is "request-no-cors", name is not a no-CORS-safelisted request-header name,
         // and name is not a privileged no-CORS request-header name, then return.
         if self.guard.get() == Guard::RequestNoCors &&
-            !is_cors_safelisted_request_header(&valid_name, &b"invalid".to_vec())
+            !is_no_cors_safelisted_request_header_name(&valid_name) &&
+            valid_name != "range"
         {
             return Ok(());
         }
 
         // 3. If this’s header list does not contain name, then return.
+        if !self
+            .dom_header_list
+            .borrow()
+            .iter()
+            .any(|(name, _)| name == &valid_name)
+        {
+            return Ok(());
+        }
+
         // 4. Delete name from this’s header list.
         self.dom_header_list
             .borrow_mut()
@@ -173,7 +183,7 @@ impl HeadersMethods<crate::DomTypeHolder> for Headers {
         // 3. If this’s guard is "request-no-cors" and (name, value) is not a
         // no-CORS-safelisted request-header, then return.
         if self.guard.get() == Guard::RequestNoCors &&
-            !is_cors_safelisted_request_header(&valid_name, &value)
+            !is_no_cors_safelisted_request_header(&valid_name, value)
         {
             return Ok(());
         }
@@ -215,6 +225,11 @@ impl HeadersMethods<crate::DomTypeHolder> for Headers {
 }
 
 impl Headers {
+    pub(crate) fn clone_header_list(&self, headers: &Headers) {
+        *self.dom_header_list.borrow_mut() = headers.dom_header_list.borrow().clone();
+        *self.header_list.borrow_mut() = headers.header_list.borrow().clone();
+    }
+
     pub(crate) fn copy_from_headers(&self, headers: &Headers) -> ErrorResult {
         for (name, value) in headers.dom_header_list.borrow().iter() {
             self.Append(
@@ -252,7 +267,7 @@ impl Headers {
                 value.to_vec()
             };
             // 3.4. If (name, temporaryValue) is not a no-CORS-safelisted request-header, then return.
-            if !is_cors_safelisted_request_header(&valid_name, &tmp_value) {
+            if !is_no_cors_safelisted_request_header(&valid_name, &tmp_value) {
                 return Ok(());
             }
         }
@@ -398,6 +413,15 @@ impl Headers {
 
         Ok(Some(valid_name))
     }
+}
+
+fn is_no_cors_safelisted_request_header_name(name: &str) -> bool {
+    matches!(name, "accept" | "accept-language" | "content-language" | "content-type")
+}
+
+fn is_no_cors_safelisted_request_header(name: &str, value: &[u8]) -> bool {
+    is_no_cors_safelisted_request_header_name(name) &&
+        is_cors_safelisted_request_header(&name, &value)
 }
 
 impl Iterable for Headers {

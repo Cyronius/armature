@@ -8,46 +8,240 @@ use std::cell::Cell;
 
 use dom_struct::dom_struct;
 use js::context::JSContext;
-use js::conversions::ToJSValConvertible;
+use js::conversions::{ConversionResult, ToJSValConvertible};
 use js::jsapi::Heap;
 use js::jsval::{DoubleValue, JSVal, NullValue, ObjectValue, UndefinedValue};
 use js::rust::HandleValue;
 use profile_traits::generic_callback::GenericCallback;
+use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::{DomObject, reflect_dom_object};
 use serde::{Deserialize, Serialize};
 use servo_base::generic_channel::{GenericSend, SendError};
 use storage_traits::indexeddb::{
-    AsyncOperation, AsyncReadOnlyOperation, BackendError, BackendResult, IndexedDBKeyType,
-    IndexedDBRecord, IndexedDBThreadMsg, IndexedDBTxnMode, PutItemResult, SyncOperation,
+    AsyncOperation, AsyncReadOnlyOperation, BackendError, BackendResult, IndexedDBKeyRange,
+    IndexedDBKeyType, IndexedDBRecord, IndexedDBThreadMsg, IndexedDBTxnMode, PutItemResult,
+    SyncOperation,
 };
 use stylo_atoms::Atom;
 
+use crate::dom::bindings::codegen::Bindings::IDBCursorBinding::IDBCursorDirection;
+use crate::dom::bindings::codegen::Bindings::IDBObjectStoreBinding::IDBGetAllOptions;
 use crate::dom::bindings::codegen::Bindings::IDBRequestBinding::{
     IDBRequestMethods, IDBRequestReadyState,
 };
 use crate::dom::bindings::codegen::Bindings::IDBTransactionBinding::IDBTransactionMode;
+use crate::dom::bindings::codegen::UnionTypes::IDBObjectStoreOrIDBIndexOrIDBCursor;
 use crate::dom::bindings::error::{Error, Fallible, create_dom_exception};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::Trusted;
 use crate::dom::bindings::reflector::DomGlobal;
-use crate::dom::bindings::root::{DomRoot, MutNullableDom};
+use crate::dom::bindings::root::{Dom, DomRoot, MutNullableDom};
 use crate::dom::bindings::structuredclone;
 use crate::dom::domexception::DOMException;
 use crate::dom::event::{Event, EventBubbles, EventCancelable};
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
-use crate::dom::indexeddb::idbcursor::{IterationParam, iterate_cursor};
+use crate::dom::indexeddb::idbcursor::{IDBCursor, IterationParam, iterate_cursor};
 use crate::dom::indexeddb::idbcursorwithvalue::IDBCursorWithValue;
+use crate::dom::indexeddb::idbindex::IDBIndex;
 use crate::dom::indexeddb::idbobjectstore::IDBObjectStore;
+use crate::dom::indexeddb::idbrecord::IDBRecord;
 use crate::dom::indexeddb::idbtransaction::IDBTransaction;
-use crate::dom::indexeddb::key::key_type_to_jsval;
+use crate::dom::indexeddb::key::{
+    convert_value_to_key_range, key_type_to_jsval, try_get_all_key_range,
+};
 use crate::realms::enter_auto_realm;
 
 #[derive(Clone)]
 struct RequestListener {
     request: Trusted<IDBRequest>,
-    iteration_param: Option<IterationParam>,
+    record_query: Option<RecordQuery>,
     request_id: u64,
+}
+
+#[derive(Clone)]
+pub(crate) enum RecordQuery {
+    Cursor(IterationParam),
+    Select {
+        index: Option<Trusted<IDBIndex>>,
+        range: IndexedDBKeyRange,
+        selection: RecordSelection,
+    },
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum RecordSelection {
+    Value,
+    PrimaryKey,
+    Count,
+    Multiple {
+        kind: GetAllKind,
+        direction: IDBCursorDirection,
+        count: Option<u32>,
+    },
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum GetAllKind {
+    Values,
+    PrimaryKeys,
+    Records,
+}
+
+impl RecordSelection {
+    fn select(self, mut records: Vec<IndexedDBRecord>) -> IdbResult {
+        match self {
+            Self::Value => records.into_iter().next().map(|record| record.value).into(),
+            Self::PrimaryKey => records
+                .into_iter()
+                .next()
+                .map(|record| record.primary_key)
+                .into(),
+            Self::Count => IdbResult::Count(records.len() as u64),
+            Self::Multiple {
+                kind,
+                direction,
+                count,
+            } => {
+                if matches!(
+                    direction,
+                    IDBCursorDirection::Nextunique | IDBCursorDirection::Prevunique
+                ) {
+                    records.dedup_by(|a, b| a.key == b.key);
+                }
+                if matches!(
+                    direction,
+                    IDBCursorDirection::Prev | IDBCursorDirection::Prevunique
+                ) {
+                    records.reverse();
+                }
+                if let Some(count) = count.filter(|&count| count != 0) {
+                    records.truncate(count as usize);
+                }
+                match kind {
+                    GetAllKind::Values => {
+                        IdbResult::Values(records.into_iter().map(|record| record.value).collect())
+                    },
+                    GetAllKind::PrimaryKeys => IdbResult::Keys(
+                        records
+                            .into_iter()
+                            .map(|record| record.primary_key)
+                            .collect(),
+                    ),
+                    GetAllKind::Records => IdbResult::Records(records),
+                }
+            },
+        }
+    }
+}
+
+pub(crate) struct GetAllQuery {
+    range: IndexedDBKeyRange,
+    direction: IDBCursorDirection,
+    count: Option<u32>,
+}
+
+impl GetAllQuery {
+    /// <https://w3c.github.io/IndexedDB/#create-a-request-to-retrieve-multiple-items>
+    pub(crate) fn new(
+        cx: &mut JSContext,
+        query_or_options: HandleValue,
+        count: Option<u32>,
+    ) -> Fallible<Self> {
+        if let Some(range) = try_get_all_key_range(cx, query_or_options)? {
+            return Ok(Self {
+                range,
+                direction: IDBCursorDirection::Next,
+                count,
+            });
+        }
+
+        // A primitive that is neither a key nor null or undefined is an invalid query.
+        if !query_or_options.is_object() {
+            return Err(Error::Data(None));
+        }
+        match IDBGetAllOptions::new(cx, query_or_options).map_err(|()| Error::JSFailed)? {
+            ConversionResult::Success(options) => Self::from_options(cx, &options),
+            ConversionResult::Failure(message) => Err(Error::Type(message.into_owned())),
+        }
+    }
+
+    pub(crate) fn from_options(cx: &mut JSContext, options: &IDBGetAllOptions) -> Fallible<Self> {
+        rooted!(&in(cx) let query = options.query.get());
+        Ok(Self {
+            range: convert_value_to_key_range(cx, query.handle(), None)?,
+            direction: options.direction,
+            count: options.count,
+        })
+    }
+
+    pub(crate) fn execute(
+        self,
+        cx: &mut JSContext,
+        store: &IDBObjectStore,
+        index: Option<&IDBIndex>,
+        kind: GetAllKind,
+    ) -> Fallible<DomRoot<IDBRequest>> {
+        let Self {
+            range,
+            direction,
+            count,
+        } = self;
+        // For an ascending object store query, let SQL apply the range and limit.
+        if index.is_none() &&
+            matches!(
+                direction,
+                IDBCursorDirection::Next | IDBCursorDirection::Nextunique
+            )
+        {
+            let count = count.filter(|&count| count != 0);
+            match kind {
+                GetAllKind::Values => {
+                    return IDBRequest::execute_async(
+                        cx,
+                        store,
+                        |callback| {
+                            AsyncOperation::ReadOnly(AsyncReadOnlyOperation::GetAllItems {
+                                callback,
+                                key_range: range,
+                                count,
+                            })
+                        },
+                        None,
+                        None,
+                    );
+                },
+                GetAllKind::PrimaryKeys => {
+                    return IDBRequest::execute_async(
+                        cx,
+                        store,
+                        |callback| {
+                            AsyncOperation::ReadOnly(AsyncReadOnlyOperation::GetAllKeys {
+                                callback,
+                                key_range: range,
+                                count,
+                            })
+                        },
+                        None,
+                        None,
+                    );
+                },
+                GetAllKind::Records => {},
+            }
+        }
+
+        IDBRequest::select_records(
+            cx,
+            store,
+            index,
+            range,
+            RecordSelection::Multiple {
+                kind,
+                direction,
+                count,
+            },
+        )
+    }
 }
 
 pub enum IdbResult {
@@ -57,6 +251,7 @@ pub enum IdbResult {
     Values(Vec<Vec<u8>>),
     Count(u64),
     Iterate(Vec<IndexedDBRecord>),
+    Records(Vec<IndexedDBRecord>),
     Error(Error),
     None,
 }
@@ -89,7 +284,9 @@ impl From<PutItemResult> for IdbResult {
     fn from(value: PutItemResult) -> Self {
         match value {
             PutItemResult::Key(key) => Self::Key(key),
-            PutItemResult::CannotOverwrite => Self::Error(Error::Constraint(None)),
+            PutItemResult::CannotOverwrite | PutItemResult::KeyGeneratorExhausted => {
+                Self::Error(Error::Constraint(None))
+            },
         }
     }
 }
@@ -159,12 +356,36 @@ impl RequestListener {
             .transaction
             .get()
             .expect("Request unexpectedly has no transaction");
+        if transaction.is_aborting() || transaction.is_finished() {
+            return;
+        }
         // Substep 1: Set the result of request to result.
         request.set_ready_state_done();
 
         let mut realm = enter_auto_realm(cx, &*request);
         let cx: &mut JSContext = &mut realm;
         rooted!(&in(cx) let mut answer = UndefinedValue());
+
+        let result = result.map(|data| match (data, &self.record_query) {
+            (
+                IdbResult::Iterate(records),
+                Some(RecordQuery::Select {
+                    index,
+                    range,
+                    selection,
+                }),
+            ) => {
+                let records = match index {
+                    Some(index) => index.root().index_records(cx, records, range),
+                    None => Ok(records),
+                };
+                match records {
+                    Ok(records) => selection.select(records),
+                    Err(error) => IdbResult::Error(error),
+                }
+            },
+            (data, _) => data,
+        });
 
         if let Ok(data) = result {
             match data {
@@ -210,13 +431,32 @@ impl RequestListener {
                     }
                     values.to_jsval(cx, answer.handle_mut());
                 },
+                IdbResult::Records(records) => {
+                    rooted!(&in(cx) let mut values = vec![JSVal::default(); records.len()]);
+                    for (i, record) in records.into_iter().enumerate() {
+                        match IDBRecord::new(cx, &global, record) {
+                            Ok(record) => record.to_jsval(cx, values.handle_mut_at(i)),
+                            Err(error) => {
+                                Self::handle_async_request_error(
+                                    &global,
+                                    cx,
+                                    request,
+                                    error,
+                                    self.request_id,
+                                );
+                                return;
+                            },
+                        }
+                    }
+                    values.to_jsval(cx, answer.handle_mut());
+                },
                 IdbResult::Count(count) => {
                     answer.handle_mut().set(DoubleValue(count as f64));
                 },
                 IdbResult::Iterate(records) => {
-                    let param = self.iteration_param.as_ref().expect(
-                        "iteration_param must be provided by IDBRequest::execute_async for Iterate",
-                    );
+                    let Some(RecordQuery::Cursor(param)) = &self.record_query else {
+                        unreachable!("An unprocessed record snapshot requires a cursor");
+                    };
                     let cursor = match iterate_cursor(&global, cx, param, records) {
                         Ok(cursor) => cursor,
                         Err(e) => {
@@ -297,7 +537,7 @@ impl RequestListener {
                 // Step 8.2: If legacyOutputDidListenersThrowFlag is true, then run abort a
                 // transaction with transaction and a newly created "AbortError" DOMException.
                 if did_listeners_throw.get() {
-                    transaction.initiate_abort(cx, Error::Abort(None));
+                    transaction.initiate_abort(cx, Some(Error::Abort(None)));
                     transaction.request_backend_abort();
                 }
             }
@@ -352,7 +592,7 @@ impl RequestListener {
         // If result is an error and transaction’s state is committing, then run abort a
         // transaction with transaction and result, and terminate these steps.
         if transaction.is_committing() {
-            transaction.initiate_abort(cx, error.clone());
+            transaction.initiate_abort(cx, Some(error.clone()));
             transaction.request_backend_abort();
         }
         // Step 5: Let legacyOutputDidListenersThrowFlag be initially false.
@@ -380,12 +620,12 @@ impl RequestListener {
             // exception, transaction’s error property is set to an AbortError rather than request’s
             // error, even if preventDefault() is never called.
             if did_listeners_throw.get() {
-                transaction.initiate_abort(cx, Error::Abort(None));
+                transaction.initiate_abort(cx, Some(Error::Abort(None)));
                 transaction.request_backend_abort();
             } else if default_not_prevented {
                 // Step 8.3: If event’s canceled flag is false, then run abort a transaction
                 // using transaction and request’s error, and terminate these steps.
-                transaction.initiate_abort(cx, error);
+                transaction.initiate_abort(cx, Some(error));
                 transaction.request_backend_abort();
             }
         }
@@ -394,13 +634,21 @@ impl RequestListener {
     }
 }
 
+#[derive(JSTraceable, MallocSizeOf)]
+#[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
+enum RequestSource {
+    ObjectStore(Dom<IDBObjectStore>),
+    Index(Dom<IDBIndex>),
+    Cursor(Dom<IDBCursor>),
+}
+
 #[dom_struct]
 pub struct IDBRequest {
     eventtarget: EventTarget,
     #[ignore_malloc_size_of = "mozjs"]
     result: Heap<JSVal>,
     error: MutNullableDom<DOMException>,
-    source: MutNullableDom<IDBObjectStore>,
+    source: DomRefCell<Option<RequestSource>>,
     transaction: MutNullableDom<IDBTransaction>,
     ready_state: Cell<IDBRequestReadyState>,
 }
@@ -422,8 +670,27 @@ impl IDBRequest {
         reflect_dom_object(cx, Box::new(IDBRequest::new_inherited()), global)
     }
 
-    pub fn set_source(&self, source: Option<&IDBObjectStore>) {
-        self.source.set(source);
+    pub(crate) fn set_index_source(&self, index: &IDBIndex) {
+        *self.source.borrow_mut() = Some(RequestSource::Index(Dom::from_ref(index)));
+    }
+
+    pub(crate) fn set_cursor_source(&self, cursor: &IDBCursor) {
+        *self.source.borrow_mut() = Some(RequestSource::Cursor(Dom::from_ref(cursor)));
+    }
+
+    /// Resolve a request still pending when its transaction was aborted.
+    pub(crate) fn abort_pending(&self, cx: &mut JSContext) {
+        self.set_ready_state_done();
+        self.set_result(HandleValue::undefined());
+        self.set_error(cx, Some(Error::Abort(None)));
+        let event = Event::new(
+            cx,
+            &self.global(),
+            Atom::from("error"),
+            EventBubbles::Bubbles,
+            EventCancelable::Cancelable,
+        );
+        event.fire(cx, self.upcast());
     }
 
     pub fn set_ready_state_done(&self) {
@@ -464,13 +731,48 @@ impl IDBRequest {
         self.transaction.get()
     }
 
+    pub(crate) fn select_records(
+        cx: &mut JSContext,
+        store: &IDBObjectStore,
+        index: Option<&IDBIndex>,
+        range: IndexedDBKeyRange,
+        selection: RecordSelection,
+    ) -> Fallible<DomRoot<Self>> {
+        let key_range = if index.is_some() {
+            IndexedDBKeyRange::default()
+        } else {
+            range.clone()
+        };
+        Self::execute_async(
+            cx,
+            store,
+            |callback| {
+                AsyncOperation::ReadOnly(AsyncReadOnlyOperation::Iterate {
+                    callback,
+                    key_range,
+                })
+            },
+            None,
+            Some(RecordQuery::Select {
+                index: index.map(Trusted::new),
+                range,
+                selection,
+            }),
+        )
+        .inspect(|request| {
+            if let Some(index) = index {
+                request.set_index_source(index);
+            }
+        })
+    }
+
     // https://www.w3.org/TR/IndexedDB-3/#asynchronously-execute-a-request
     pub fn execute_async<T, F>(
         cx: &mut JSContext,
         source: &IDBObjectStore,
         operation_fn: F,
         request: Option<DomRoot<IDBRequest>>,
-        iteration_param: Option<IterationParam>,
+        record_query: Option<RecordQuery>,
     ) -> Fallible<DomRoot<IDBRequest>>
     where
         T: Into<IdbResult> + for<'a> Deserialize<'a> + Serialize + Send + Sync + 'static,
@@ -489,13 +791,14 @@ impl IDBRequest {
         // Step 3: If request was not given, let request be a new request with source as source.
         let request = request.unwrap_or_else(|| {
             let new_request = IDBRequest::new(cx, &global);
-            new_request.set_source(Some(source));
+            *new_request.source.borrow_mut() =
+                Some(RequestSource::ObjectStore(Dom::from_ref(source)));
             new_request.set_transaction(&transaction);
             new_request
         });
 
         // Step 4: Add request to the end of transaction’s request list.
-        transaction.add_request(&request);
+        transaction.add_request(request_id, &request);
 
         // Step 5: Run the operation, and queue a returning task in parallel
         // the result will be put into `receiver`
@@ -507,7 +810,7 @@ impl IDBRequest {
 
         let response_listener = RequestListener {
             request: Trusted::new(&request),
-            iteration_param: iteration_param.clone(),
+            record_query: record_query.clone(),
             request_id,
         };
 
@@ -532,20 +835,13 @@ impl IDBRequest {
         let callback = GenericCallback::new(closure).expect("Could not create callback");
         let operation = operation_fn(callback);
 
-        if matches!(
-            operation,
-            AsyncOperation::ReadOnly(AsyncReadOnlyOperation::Iterate { .. })
-        ) {
-            assert!(
-                iteration_param.is_some(),
-                "iteration_param must be provided for Iterate"
-            );
-        } else {
-            assert!(
-                iteration_param.is_none(),
-                "iteration_param should not be provided for operation other than Iterate"
-            );
-        }
+        assert_eq!(
+            matches!(
+                operation,
+                AsyncOperation::ReadOnly(AsyncReadOnlyOperation::Iterate { .. })
+            ),
+            record_query.is_some(),
+        );
 
         // Start is a backend database task (spec). Script does not model it with a
         // separate queued task, backend scheduling decides when requests begin.
@@ -601,8 +897,18 @@ impl IDBRequestMethods<crate::DomTypeHolder> for IDBRequest {
     }
 
     /// <https://www.w3.org/TR/IndexedDB-3/#dom-idbrequest-source>
-    fn GetSource(&self) -> Option<DomRoot<IDBObjectStore>> {
-        self.source.get()
+    fn GetSource(&self) -> Option<IDBObjectStoreOrIDBIndexOrIDBCursor> {
+        Some(match self.source.borrow().as_ref()? {
+            RequestSource::ObjectStore(store) => {
+                IDBObjectStoreOrIDBIndexOrIDBCursor::IDBObjectStore(store.as_rooted())
+            },
+            RequestSource::Index(index) => {
+                IDBObjectStoreOrIDBIndexOrIDBCursor::IDBIndex(index.as_rooted())
+            },
+            RequestSource::Cursor(cursor) => {
+                IDBObjectStoreOrIDBIndexOrIDBCursor::IDBCursor(cursor.as_rooted())
+            },
+        })
     }
 
     /// <https://www.w3.org/TR/IndexedDB-3/#dom-idbrequest-transaction>

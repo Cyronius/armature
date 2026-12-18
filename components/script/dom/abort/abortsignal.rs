@@ -230,7 +230,7 @@ impl AbortSignal {
             AbortAlgorithm::Fetch(request) => {
                 rooted!(&in(cx) let mut reason = UndefinedValue());
                 reason.set(self.abort_reason.get());
-                request.abort_fetch(cx, reason.handle(), global);
+                request.abort_fetch(cx, reason.handle());
             },
             AbortAlgorithm::FetchLater(deferred_fetch_record_id) => {
                 global

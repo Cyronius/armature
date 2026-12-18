@@ -592,7 +592,7 @@ fn test_delete_cookie_with_name_expires_only_matching_cookie() {
     add_cookie_to_storage(&mut storage, &url, "foo=bar");
     add_cookie_to_storage(&mut storage, &url, "baz=qux");
 
-    storage.delete_cookie_with_name(&url, "foo".to_owned());
+    storage.delete_cookie_with_name(&url, "foo".to_owned(), false);
 
     storage.remove_expired_cookies_for_url(&url);
     assert_eq!(
@@ -611,7 +611,7 @@ fn test_delete_cookie_with_name_does_not_affect_other_domains() {
     add_cookie_to_storage(&mut storage, &url, "foo=bar");
     add_cookie_to_storage(&mut storage, &other_url, "foo=bar");
 
-    storage.delete_cookie_with_name(&url, "foo".to_owned());
+    storage.delete_cookie_with_name(&url, "foo".to_owned(), false);
 
     storage.remove_all_expired_cookies();
     assert_eq!(storage.cookies_for_url(&url, source), None);

@@ -68,6 +68,7 @@ fn read_loop(
     reader: &ReadableStreamDefaultReader,
     success_steps: Rc<ReadAllBytesSuccessSteps>,
     failure_steps: Rc<ReadAllBytesFailureSteps>,
+    release_lock: bool,
 ) {
     // For the purposes of the above algorithm, to read-loop given reader,
     // bytes, successSteps, and failureSteps:
@@ -77,6 +78,7 @@ fn read_loop(
         success_steps,
         failure_steps,
         reader: Dom::from_ref(reader),
+        release_lock,
         bytes: Rc::new(DomRefCell::new(Vec::new())),
     });
     // Step 2 .Perform ! ReadableStreamDefaultReaderRead(reader, readRequest).
@@ -103,6 +105,7 @@ pub(crate) enum ReadRequest {
         #[no_trace]
         failure_steps: Rc<ReadAllBytesFailureSteps>,
         reader: Dom<ReadableStreamDefaultReader>,
+        release_lock: bool,
         #[conditional_malloc_size_of]
         bytes: Rc<DomRefCell<Vec<u8>>>,
     },
@@ -157,6 +160,7 @@ impl ReadRequest {
                 failure_steps,
                 reader,
                 bytes,
+                ..
             } => {
                 // Spec: chunk steps, given chunk
                 let global = reader.global();
@@ -261,15 +265,18 @@ impl ReadRequest {
                 success_steps,
                 reader,
                 bytes,
+                release_lock,
                 ..
             } => {
                 // Step 1. Call successSteps with bytes.
                 let bytes = mem::take(&mut *bytes.borrow_mut());
                 (success_steps)(cx, bytes);
 
-                reader
-                    .release(cx)
-                    .expect("Releasing the read-all-bytes reader should succeed");
+                if *release_lock {
+                    reader
+                        .release(cx)
+                        .expect("Releasing the read-all-bytes reader should succeed");
+                }
             },
         }
     }
@@ -304,14 +311,17 @@ impl ReadRequest {
             ReadRequest::ReadLoop {
                 failure_steps,
                 reader,
+                release_lock,
                 ..
             } => {
                 // Step 1. Call failureSteps with e.
                 (failure_steps)(cx, e);
 
-                reader
-                    .release(cx)
-                    .expect("Releasing the read-all-bytes reader should succeed");
+                if *release_lock {
+                    reader
+                        .release(cx)
+                        .expect("Releasing the read-all-bytes reader should succeed");
+                }
             },
         }
     }
@@ -650,7 +660,17 @@ impl ReadableStreamDefaultReader {
         // given successSteps, which is an algorithm accepting a byte sequence,
         // and failureSteps, which is an algorithm accepting a JavaScript value:
         // read-loop given reader, a new byte sequence, successSteps, and failureSteps.
-        read_loop(cx, self, success_steps, failure_steps);
+        read_loop(cx, self, success_steps, failure_steps, true);
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#cache-put>
+    pub(crate) fn read_all_bytes_keep_lock(
+        &self,
+        cx: &mut js::context::JSContext,
+        success_steps: Rc<ReadAllBytesSuccessSteps>,
+        failure_steps: Rc<ReadAllBytesFailureSteps>,
+    ) {
+        read_loop(cx, self, success_steps, failure_steps, false);
     }
 
     /// step 3 of <https://streams.spec.whatwg.org/#abstract-opdef-readablebytestreamcontrollerprocessreadrequestsusingqueue>

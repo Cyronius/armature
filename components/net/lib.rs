@@ -33,6 +33,7 @@ pub mod fetch {
     pub mod fetch_params;
     pub mod headers;
     pub mod methods;
+    pub(crate) mod request_body;
 }
 
 /// A module for re-exports of items used in unit tests.

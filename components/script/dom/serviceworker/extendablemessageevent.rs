@@ -176,8 +176,10 @@ impl ExtendableMessageEvent {
         target: &EventTarget,
         scope: &GlobalScope,
         message: HandleValue,
+        origin: DOMString,
         source: Option<&ClientOrServiceWorkerOrMessagePort>,
         ports: Vec<DomRoot<MessagePort>>,
+        complete: impl FnOnce(bool) + 'static,
     ) {
         let Extendablemessageevent = ExtendableMessageEvent::new(
             cx,
@@ -186,15 +188,24 @@ impl ExtendableMessageEvent {
             false,
             false,
             message,
-            DOMString::new(),
+            origin,
             DOMString::new(),
             source,
             ports,
         );
-        Extendablemessageevent.upcast::<Event>().fire(cx, target);
+        Extendablemessageevent
+            .upcast::<ExtendableEvent>()
+            .fire_with_lifetime(cx, target, complete);
     }
 
-    pub(crate) fn dispatch_error(cx: &mut JSContext, target: &EventTarget, scope: &GlobalScope) {
+    pub(crate) fn dispatch_error(
+        cx: &mut JSContext,
+        target: &EventTarget,
+        scope: &GlobalScope,
+        origin: DOMString,
+        source: Option<&ClientOrServiceWorkerOrMessagePort>,
+        complete: impl FnOnce(bool) + 'static,
+    ) {
         let ExtendableMsgEvent = ExtendableMessageEvent::new(
             cx,
             scope,
@@ -202,12 +213,14 @@ impl ExtendableMessageEvent {
             false,
             false,
             HandleValue::null(),
+            origin,
             DOMString::new(),
-            DOMString::new(),
-            None,
+            source,
             Vec::new(),
         );
-        ExtendableMsgEvent.upcast::<Event>().fire(cx, target);
+        ExtendableMsgEvent
+            .upcast::<ExtendableEvent>()
+            .fire_with_lifetime(cx, target, complete);
     }
 }
 

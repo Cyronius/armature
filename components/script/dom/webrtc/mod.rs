@@ -2,14 +2,22 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+pub(crate) mod rtccertificate;
 pub(crate) mod rtcdatachannel;
 pub(crate) mod rtcdatachannelevent;
+pub(crate) mod rtcdtlstransport;
 pub(crate) mod rtcerror;
 pub(crate) mod rtcerrorevent;
 pub(crate) mod rtcicecandidate;
+pub(crate) mod rtcicecandidateerrorevent;
+pub(crate) mod rtcicetransport;
 pub(crate) mod rtcpeerconnection;
 pub(crate) mod rtcpeerconnectioniceevent;
+pub(crate) mod rtcrtpreceiver;
 pub(crate) mod rtcrtpsender;
 pub(crate) mod rtcrtptransceiver;
+pub(crate) mod rtcsctptransport;
 pub(crate) mod rtcsessiondescription;
+pub(crate) mod rtcstats;
+pub(crate) mod rtcstatsreport;
 pub(crate) mod rtctrackevent;

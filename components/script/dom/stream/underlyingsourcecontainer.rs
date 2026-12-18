@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use dom_struct::dom_struct;
@@ -9,6 +10,7 @@ use js::context::JSContext;
 use js::jsapi::{Heap, JSObject};
 use js::jsval::{JSVal, UndefinedValue};
 use js::rust::{HandleObject, HandleValue as SafeHandleValue};
+use net_traits::request::{RequestBody, RequestId};
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 use script_bindings::root::rooted_heap_handle;
 
@@ -26,6 +28,7 @@ use crate::dom::promise::{Promise, RootedPromise, TracedPromise};
 use crate::dom::stream::defaultteeunderlyingsource::DefaultTeeUnderlyingSource;
 use crate::dom::stream::readablestreamfrom;
 use crate::dom::stream::transformstream::TransformStream;
+use crate::fetch::body::{cancel_worker_upload, pull_worker_upload};
 
 /// A variation of [UnderlyingSourceType] used for storing state within UnderlyingContainer.
 /// All variants have identical meanings to [UnderlyingSourceType].
@@ -34,7 +37,8 @@ use crate::dom::stream::transformstream::TransformStream;
 enum UnderlyingSource {
     Memory(usize),
     Blob(usize),
-    FetchResponse,
+    FetchResponse(#[no_trace] Rc<Cell<Option<RequestId>>>),
+    FetchRequest(#[no_trace] RequestBody),
     Js(JsUnderlyingSource, Heap<*mut JSObject>),
     Tee(Dom<DefaultTeeUnderlyingSource>),
     Transfer(Dom<MessagePort>),
@@ -55,7 +59,10 @@ impl From<UnderlyingSourceType<'_>> for UnderlyingSource {
         match underlying_source_type {
             UnderlyingSourceType::Memory(size) => UnderlyingSource::Memory(size),
             UnderlyingSourceType::Blob(size) => UnderlyingSource::Blob(size),
-            UnderlyingSourceType::FetchResponse => UnderlyingSource::FetchResponse,
+            UnderlyingSourceType::FetchResponse(request_id) => {
+                UnderlyingSource::FetchResponse(request_id.clone())
+            },
+            UnderlyingSourceType::FetchRequest(body) => UnderlyingSource::FetchRequest(body.clone()),
             UnderlyingSourceType::Js(source) => {
                 UnderlyingSource::Js(source.clone(), Heap::default())
             },
@@ -83,7 +90,9 @@ pub(crate) enum UnderlyingSourceType<'a> {
     /// A blob as underlying source, with a known total size.
     Blob(usize),
     /// A fetch response as underlying source.
-    FetchResponse,
+    FetchResponse(&'a Rc<Cell<Option<RequestId>>>),
+    /// A streaming upload as exposed to a service worker.
+    FetchRequest(&'a RequestBody),
     /// A struct representing a JS object as underlying source,
     /// and the actual JS object for use as `thisArg` in callbacks.
     Js(&'a JsUnderlyingSource),
@@ -108,7 +117,8 @@ impl UnderlyingSourceType<'_> {
             self,
             UnderlyingSourceType::Memory(_) |
                 UnderlyingSourceType::Blob(_) |
-                UnderlyingSourceType::FetchResponse |
+                UnderlyingSourceType::FetchResponse(_) |
+                UnderlyingSourceType::FetchRequest(_) |
                 UnderlyingSourceType::Transfer(_)
         )
     }
@@ -162,6 +172,18 @@ impl UnderlyingSourceContainer {
         reason: SafeHandleValue,
     ) -> Option<Result<RootedPromise, Error>> {
         match &self.underlying_source_type {
+            UnderlyingSource::FetchRequest(body) => {
+                cancel_worker_upload(body);
+                None
+            },
+            UnderlyingSource::FetchResponse(request_id) => {
+                if let Some(request_id) = request_id.get() {
+                    if let Some(controller) = global.fetch_group_mut().fetch_controller(&request_id) {
+                        controller.abort();
+                    }
+                }
+                None
+            },
             UnderlyingSource::Js(source, this_obj) => {
                 if let Some(algo) = &source.cancel {
                     let result = algo.Call_(
@@ -222,6 +244,12 @@ impl UnderlyingSourceContainer {
         controller: Controller,
     ) -> Option<Result<RootedPromise, Error>> {
         match &self.underlying_source_type {
+            UnderlyingSource::FetchRequest(body) => {
+                let Controller::ReadableByteStreamController(controller) = controller else {
+                    unreachable!("Fetch request streams use a byte controller");
+                };
+                Some(pull_worker_upload(cx, body, &controller))
+            },
             UnderlyingSource::Js(source, this_obj) => {
                 if let Some(algo) = &source.pull {
                     let result = algo.Call_(

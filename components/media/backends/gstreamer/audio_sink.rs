@@ -12,9 +12,9 @@ use gstreamer;
 use gstreamer::prelude::*;
 use gstreamer_app::{AppSrc, AppSrcCallbacks};
 use gstreamer_audio;
-use servo_media_audio::block::{Chunk, FRAMES_PER_BLOCK};
+use servo_media_audio::block::{Block, Chunk, DEFAULT_QUANTUM_SIZE};
 use servo_media_audio::render_thread::AudioRenderThreadMsg;
-use servo_media_audio::sink::{AudioSink, AudioSinkError};
+use servo_media_audio::sink::{AudioOutputDevice, AudioSink, AudioSinkError};
 use servo_media_streams::MediaSocket;
 
 use crate::media_stream::GstreamerMediaSocket;
@@ -26,6 +26,7 @@ pub struct GStreamerAudioSink {
     appsrc: Arc<AppSrc>,
     sample_rate: Cell<f32>,
     audio_info: RefCell<Option<gstreamer_audio::AudioInfo>>,
+    output: RefCell<AudioOutputDevice>,
     sample_offset: Cell<u64>,
 }
 
@@ -50,6 +51,7 @@ impl GStreamerAudioSink {
             appsrc: Arc::new(appsrc),
             sample_rate: Cell::new(DEFAULT_SAMPLE_RATE),
             audio_info: RefCell::new(None),
+            output: RefCell::new(AudioOutputDevice::Default),
             sample_offset: Cell::new(0),
         })
     }
@@ -84,6 +86,11 @@ impl GStreamerAudioSink {
 }
 
 impl AudioSink for GStreamerAudioSink {
+    fn configure_output(&self, device: AudioOutputDevice) -> Result<(), AudioSinkError> {
+        *self.output.borrow_mut() = device;
+        Ok(())
+    }
+
     fn init(
         &self,
         sample_rate: f32,
@@ -120,11 +127,24 @@ impl AudioSink for GStreamerAudioSink {
             .map_err(|error| {
                 AudioSinkError::Backend(format!("audioconvert creation failed: {error:?}"))
             })?;
-        let sink = gstreamer::ElementFactory::make("autoaudiosink")
-            .build()
-            .map_err(|error| {
-                AudioSinkError::Backend(format!("autoaudiosink creation failed: {error:?}"))
-            })?;
+        let sink = match &*self.output.borrow() {
+            AudioOutputDevice::Default => gstreamer::ElementFactory::make("autoaudiosink").build(),
+            AudioOutputDevice::Silent => gstreamer::ElementFactory::make("fakesink")
+                .property("sync", true)
+                .build(),
+            AudioOutputDevice::Named(id) => {
+                let monitor = gstreamer::DeviceMonitor::new();
+                let caps = gstreamer_audio::AudioCapsBuilder::new().build();
+                monitor.add_filter(Some("Audio/Sink"), Some(&caps));
+                let device = monitor
+                    .devices()
+                    .into_iter()
+                    .find(|device| device.display_name().as_str() == id)
+                    .ok_or(AudioSinkError::DeviceNotFound)?;
+                device.create_element(None)
+            },
+        }
+        .map_err(|error| AudioSinkError::Backend(format!("Audio sink creation failed: {error}")))?;
         self.pipeline
             .add_many([&appsrc, &resample, &convert, &sink])
             .map_err(|error| AudioSinkError::Backend(error.to_string()))?;
@@ -197,7 +217,10 @@ impl AudioSink for GStreamerAudioSink {
         let channels = audio_info.channels();
         let bpf = audio_info.bpf() as usize;
         assert_eq!(bpf, 4 * channels as usize);
-        let n_samples = FRAMES_PER_BLOCK.0;
+        let n_samples = chunk
+            .blocks
+            .first()
+            .map_or(DEFAULT_QUANTUM_SIZE, Block::frames) as u64;
         let buf_size = (n_samples as usize) * (bpf);
         let mut buffer = gstreamer::Buffer::with_size(buf_size).unwrap();
         {
@@ -221,7 +244,7 @@ impl AudioSink for GStreamerAudioSink {
 
             // sometimes nothing reaches the output
             if chunk.is_empty() {
-                chunk.blocks.push(Default::default());
+                chunk.blocks.push(Block::silence(n_samples as usize));
                 chunk.blocks[0].repeat(channels as u8);
             }
             debug_assert!(chunk.len() == 1);
@@ -241,6 +264,16 @@ impl AudioSink for GStreamerAudioSink {
             .push_buffer(buffer)
             .map(|_| ())
             .map_err(|_| AudioSinkError::BufferPushFailed)
+    }
+
+    fn output_position(&self) -> Option<f64> {
+        if self.pipeline.current_state() != gstreamer::State::Playing {
+            return None;
+        }
+
+        self.pipeline
+            .query_position::<gstreamer::ClockTime>()
+            .map(|position| position.nseconds() as f64 / 1e9)
     }
 
     fn set_eos_callback(&self, _: Box<dyn Fn(Box<dyn AsRef<[f32]>>) + Send + Sync + 'static>) {}

@@ -22,6 +22,7 @@ extern crate servo_media_traits;
 
 pub mod analyser_node;
 pub mod audio_node;
+pub mod audio_worklet_node;
 pub mod biquad_filter_node;
 pub mod block;
 pub mod buffer_source_node;
@@ -46,6 +47,7 @@ pub mod panner_node;
 pub mod param;
 pub mod periodic_wave;
 pub mod render_thread;
+pub mod script_processor_node;
 pub mod sink;
 pub mod stereo_panner;
 pub mod wave_shaper_node;
@@ -57,6 +59,7 @@ pub trait AudioBackend {
     fn make_streamreader(
         id: servo_media_streams::MediaStreamId,
         sample_rate: f32,
+        quantum_size: usize,
     ) -> Result<Box<dyn AudioStreamReader + Send>, sink::AudioSinkError>;
 }
 

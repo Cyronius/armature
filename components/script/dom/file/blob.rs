@@ -432,24 +432,216 @@ impl BlobMethods<crate::DomTypeHolder> for Blob {
     }
 }
 
-/// Get the normalized, MIME-parsable type string
-/// <https://w3c.github.io/FileAPI/#dfn-type>
-/// XXX: We will relax the restriction here,
-/// since the spec has some problem over this part.
-/// see <https://github.com/w3c/FileAPI/issues/43>
-pub(crate) fn normalize_type_string(s: &str) -> String {
-    if is_ascii_printable(s) {
-        s.to_ascii_lowercase()
-        // match s_lower.parse() as Result<Mime, ()> {
-        // Ok(_) => s_lower,
-        // Err(_) => String::new()
-    } else {
-        String::new()
-    }
+/// A parsed MIME type: <https://mimesniff.spec.whatwg.org/#mime-type>
+struct MimeType {
+    type_: String,
+    subtype: String,
+    // An ordered map: later duplicates are ignored by the parser.
+    parameters: Vec<(String, String)>,
 }
 
-fn is_ascii_printable(string: &str) -> bool {
-    // Step 5.1 in Sec 5.1 of File API spec
-    // <https://w3c.github.io/FileAPI/#constructorBlob>
-    string.chars().all(|c| ('\x20'..='\x7E').contains(&c))
+/// HTTP whitespace excludes U+000C FF: <https://fetch.spec.whatwg.org/#http-whitespace>
+fn is_http_whitespace(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r' | ' ')
+}
+
+/// <https://mimesniff.spec.whatwg.org/#http-token-code-point>
+fn is_http_token_code_point(c: char) -> bool {
+    c.is_ascii_alphanumeric() ||
+        matches!(
+            c,
+            '!' | '#' |
+                '$' |
+                '%' |
+                '&' |
+                '\'' |
+                '*' |
+                '+' |
+                '-' |
+                '.' |
+                '^' |
+                '_' |
+                '`' |
+                '|' |
+                '~'
+        )
+}
+
+/// <https://mimesniff.spec.whatwg.org/#http-quoted-string-token-code-point>
+fn is_http_quoted_string_token_code_point(c: char) -> bool {
+    c == '\t' || ('\u{20}'..='\u{7e}').contains(&c) || ('\u{80}'..='\u{ff}').contains(&c)
+}
+
+/// Parse a MIME type: <https://mimesniff.spec.whatwg.org/#parse-a-mime-type>
+fn parse_mime_type(input: &str) -> Option<MimeType> {
+    let input: Vec<char> = input.trim_matches(is_http_whitespace).chars().collect();
+    let mut position = 0;
+
+    let mut type_ = String::new();
+    while position < input.len() && input[position] != '/' {
+        type_.push(input[position]);
+        position += 1;
+    }
+    if type_.is_empty() || !type_.chars().all(is_http_token_code_point) {
+        return None;
+    }
+    if position == input.len() {
+        return None;
+    }
+    position += 1; // Skip '/'.
+
+    let mut subtype = String::new();
+    while position < input.len() && input[position] != ';' {
+        subtype.push(input[position]);
+        position += 1;
+    }
+    while subtype.ends_with(is_http_whitespace) {
+        subtype.pop();
+    }
+    if subtype.is_empty() || !subtype.chars().all(is_http_token_code_point) {
+        return None;
+    }
+
+    let mut mime_type = MimeType {
+        type_: type_.to_ascii_lowercase(),
+        subtype: subtype.to_ascii_lowercase(),
+        parameters: Vec::new(),
+    };
+
+    while position < input.len() {
+        position += 1; // Skip ';'.
+        while position < input.len() && is_http_whitespace(input[position]) {
+            position += 1;
+        }
+
+        let mut name = String::new();
+        while position < input.len() && input[position] != ';' && input[position] != '=' {
+            name.push(input[position]);
+            position += 1;
+        }
+        name = name.to_ascii_lowercase();
+
+        if position < input.len() {
+            if input[position] == ';' {
+                continue;
+            }
+            position += 1; // Skip '='.
+        }
+        if position == input.len() {
+            break;
+        }
+
+        let value = if input[position] == '"' {
+            // Collect an HTTP quoted string with extract-value set to true:
+            // <https://fetch.spec.whatwg.org/#collect-an-http-quoted-string>
+            position += 1;
+            let mut value = String::new();
+            loop {
+                while position < input.len() && input[position] != '"' && input[position] != '\\' {
+                    value.push(input[position]);
+                    position += 1;
+                }
+                if position == input.len() {
+                    break;
+                }
+                let quote_or_backslash = input[position];
+                position += 1;
+                if quote_or_backslash == '\\' {
+                    if position == input.len() {
+                        value.push('\\');
+                        break;
+                    }
+                    value.push(input[position]);
+                    position += 1;
+                } else {
+                    break;
+                }
+            }
+            // Ignore any trailing garbage after the closing quote.
+            while position < input.len() && input[position] != ';' {
+                position += 1;
+            }
+            value
+        } else {
+            let mut value = String::new();
+            while position < input.len() && input[position] != ';' {
+                value.push(input[position]);
+                position += 1;
+            }
+            while value.ends_with(is_http_whitespace) {
+                value.pop();
+            }
+            if value.is_empty() {
+                continue;
+            }
+            value
+        };
+
+        if !name.is_empty() &&
+            name.chars().all(is_http_token_code_point) &&
+            value.chars().all(is_http_quoted_string_token_code_point) &&
+            !mime_type
+                .parameters
+                .iter()
+                .any(|(existing, _)| *existing == name)
+        {
+            mime_type.parameters.push((name, value));
+        }
+    }
+
+    Some(mime_type)
+}
+
+/// Serialize a MIME type: <https://mimesniff.spec.whatwg.org/#serializing-a-mime-type>
+fn serialize_mime_type(mime_type: &MimeType) -> String {
+    let mut serialization = format!("{}/{}", mime_type.type_, mime_type.subtype);
+    for (name, value) in &mime_type.parameters {
+        serialization.push(';');
+        serialization.push_str(name);
+        serialization.push('=');
+        if value.is_empty() || !value.chars().all(is_http_token_code_point) {
+            let quoted = value.replace('\\', "\\\\").replace('"', "\\\"");
+            serialization.push('"');
+            serialization.push_str(&quoted);
+            serialization.push('"');
+        } else {
+            serialization.push_str(value);
+        }
+    }
+    serialization
+}
+
+/// Get the normalized, MIME-parsable type string
+/// <https://w3c.github.io/FileAPI/#dfn-type>
+pub(crate) fn normalize_type_string(s: &str) -> String {
+    parse_mime_type(s).map_or(String::new(), |mime_type| serialize_mime_type(&mime_type))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_type_string;
+
+    #[test]
+    fn normalize_type_string_spec_cases() {
+        let cases = [
+            ("text/html;charset=gbk", "text/html;charset=gbk"),
+            ("TEXT/HTML;CHARSET=GBK", "text/html;charset=GBK"),
+            ("text/html;charset=gbk(", "text/html;charset=\"gbk(\""),
+            ("text/html;charset= gbk", "text/html;charset=\" gbk\""),
+            ("text/html; charset=gbk", "text/html;charset=gbk"),
+            ("text/html;charset =gbk", "text/html"),
+            (
+                "text/html;charset=gbk;charset=windows-1255",
+                "text/html;charset=gbk",
+            ),
+            ("text/html;\u{0b}charset=gbk", "text/html"),
+            ("x/x;x=\"\u{0}\";bonus=x", "x/x;bonus=x"),
+            ("x/x;test=?;x=x", "x/x;test=\"?\";x=x"),
+            ("x/x;test=\u{fffd};x=x", "x/x;x=x"),
+            ("A/A", "a/a"),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(normalize_type_string(input), expected, "input: {input:?}");
+        }
+    }
 }

@@ -22,6 +22,7 @@ use url::Url;
 use uuid::Uuid;
 
 use crate::dom::bindings::codegen::Bindings::URLBinding::URLMethods;
+use crate::dom::bindings::codegen::UnionTypes::BlobOrMediaSource;
 use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{DomRoot, MutNullableDom};
@@ -92,6 +93,13 @@ impl URL {
                 .clear()
                 .extend_pairs(pairs);
         }
+    }
+
+    pub(crate) fn create_blob_url(global: &GlobalScope, blob: &Blob) -> DOMString {
+        DOMString::from(URL::unicode_serialization_blob_url(
+            global.origin().immutable(),
+            &blob.get_blob_url_id(),
+        ))
     }
 
     /// <https://w3c.github.io/FileAPI/#unicodeBlobURL>
@@ -193,14 +201,16 @@ impl URLMethods<crate::DomTypeHolder> for URL {
     }
 
     /// <https://w3c.github.io/FileAPI/#dfn-createObjectURL>
-    fn CreateObjectURL(global: &GlobalScope, blob: &Blob) -> DOMString {
-        // XXX: Second field is an unicode-serialized Origin, it is a temporary workaround
-        //      and should not be trusted. See issue https://github.com/servo/servo/issues/11722
-        let origin = global.origin();
-
-        let id = blob.get_blob_url_id();
-
-        DOMString::from(URL::unicode_serialization_blob_url(origin.immutable(), &id))
+    fn CreateObjectURL(global: &GlobalScope, object: BlobOrMediaSource) -> DOMString {
+        match object {
+            BlobOrMediaSource::Blob(blob) => Self::create_blob_url(global, &blob),
+            BlobOrMediaSource::MediaSource(source) => {
+                let id = Uuid::new_v4();
+                let url = Self::unicode_serialization_blob_url(global.origin().immutable(), &id);
+                global.register_media_source_url(url.clone(), &source);
+                DOMString::from(url)
+            },
+        }
     }
 
     /// <https://w3c.github.io/FileAPI/#dfn-revokeObjectURL>
@@ -214,6 +224,9 @@ impl URLMethods<crate::DomTypeHolder> for URL {
             url.fragment().is_none() &&
             let Ok(id) = parse_blob_url(&url)
         {
+            if global.revoke_media_source_url(&url) {
+                return;
+            }
             let resource_threads = global.resource_threads();
             let (tx, rx) = generic_channel::channel(global.time_profiler_chan().clone()).unwrap();
             let msg = FileManagerThreadMsg::RevokeBlobURL(id, origin, tx);

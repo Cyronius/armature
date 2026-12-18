@@ -12,7 +12,7 @@ use servo_base::generic_channel::GenericCallback;
 use crate::audio_node::{
     AudioNodeEngine, AudioNodeType, BlockInfo, ChannelInfo, ChannelInterpretation,
 };
-use crate::block::{Block, Chunk, FRAMES_PER_BLOCK_USIZE};
+use crate::block::{Block, Chunk};
 
 #[derive(AudioNodeCommon)]
 pub(crate) struct AnalyserNode {
@@ -51,7 +51,6 @@ impl AudioNodeEngine for AnalyserNode {
 
 /// From <https://webaudio.github.io/web-audio-api/#dom-analysernode-fftsize>
 pub const MAX_FFT_SIZE: usize = 32768;
-pub const MAX_BLOCK_COUNT: usize = MAX_FFT_SIZE / FRAMES_PER_BLOCK_USIZE;
 
 /// The actual analysis is done on the DOM side. We provide
 /// the actual base functionality in this struct, so the DOM
@@ -66,8 +65,8 @@ pub struct AnalysisEngine {
     /// This is a ring buffer containing the last MAX_FFT_SIZE
     /// sample-frames
     data: Box<[f32; MAX_FFT_SIZE]>,
-    /// The index of the current block
-    current_block: usize,
+    /// Ring index immediately after the newest sample.
+    write_index: usize,
     /// Have we computed the FFT already?
     fft_computed: bool,
     /// Cached blackman window data
@@ -99,7 +98,7 @@ impl AnalysisEngine {
             min_decibels,
             max_decibels,
             data: Box::new([0.; MAX_FFT_SIZE]),
-            current_block: MAX_BLOCK_COUNT - 1,
+            write_index: 0,
             fft_computed: false,
             blackman_windows: Vec::with_capacity(fft_size),
             computed_fft_data: Vec::with_capacity(fft_size / 2),
@@ -148,29 +147,9 @@ impl AnalysisEngine {
         self.max_decibels
     }
 
-    fn advance(&mut self) {
-        self.current_block += 1;
-        if self.current_block >= MAX_BLOCK_COUNT {
-            self.current_block = 0;
-        }
-    }
-
-    /// Get the data of the current block
-    fn curent_block_mut(&mut self) -> &mut [f32] {
-        let index = FRAMES_PER_BLOCK_USIZE * self.current_block;
-        &mut self.data[index..(index + FRAMES_PER_BLOCK_USIZE)]
-    }
-
-    /// Given an index from 0 to fft_size, convert it into an index into
-    /// the backing array
+    /// Given an index into the FFT window, find its sample in the ring.
     fn convert_index(&self, index: usize) -> usize {
-        let offset = self.fft_size - index;
-        let last_element = (1 + self.current_block) * FRAMES_PER_BLOCK_USIZE - 1;
-        if offset > last_element {
-            MAX_FFT_SIZE - offset + last_element
-        } else {
-            last_element - offset
-        }
+        (self.write_index + MAX_FFT_SIZE - self.fft_size + index) % MAX_FFT_SIZE
     }
 
     /// Given an index into the backing array, increment it
@@ -183,10 +162,21 @@ impl AnalysisEngine {
 
     pub fn push(&mut self, mut block: Block) {
         debug_assert!(block.chan_count() == 1);
-        self.advance();
-        if !block.is_silence() {
-            self.curent_block_mut().copy_from_slice(block.data_mut());
+        let frames = block.frames();
+        let count = frames.min(MAX_FFT_SIZE);
+        self.write_index = (self.write_index + frames - count) % MAX_FFT_SIZE;
+        let first = count.min(MAX_FFT_SIZE - self.write_index);
+        let second = count - first;
+        if block.is_silence() {
+            self.data[self.write_index..self.write_index + first].fill(0.);
+            self.data[..second].fill(0.);
+        } else {
+            let samples = &block.data_mut()[frames - count..];
+            self.data[self.write_index..self.write_index + first]
+                .copy_from_slice(&samples[..first]);
+            self.data[..second].copy_from_slice(&samples[first..]);
         }
+        self.write_index = (self.write_index + count) % MAX_FFT_SIZE;
         self.fft_computed = false;
     }
 

@@ -445,6 +445,7 @@ pub struct Preferences {
     pub dom_webgpu_wgpu_backend: String,
     /// Enable the Web Neural Network API (`navigator.ml`).
     pub dom_webnn_enabled: bool,
+    pub dom_webspeech_enabled: bool,
     // feature: Adopted Stylesheet | #38132 | Web/API/Document/adoptedStyleSheets
     pub dom_adoptedstylesheet_enabled: bool,
     pub dom_allow_preloading_module_descendants: bool,
@@ -534,6 +535,7 @@ pub struct Preferences {
     pub dom_storage_manager_api_enabled: bool,
     // feature: ServiceWorker | #36538 | Web/API/Service_Worker_API
     pub dom_serviceworker_enabled: bool,
+    pub dom_serviceworker_test_update_over_one_day: bool,
     pub dom_serviceworker_timeout_seconds: i64,
     // feature: SharedWorker | #7458 | Web/API/SharedWorker
     pub dom_sharedworker_enabled: bool,
@@ -897,6 +899,7 @@ impl Preferences {
             dom_script_asynch: false,
             dom_storage_manager_api_enabled: false,
             dom_serviceworker_enabled: false,
+            dom_serviceworker_test_update_over_one_day: false,
             dom_serviceworker_timeout_seconds: 60,
             dom_sharedworker_enabled: true,
             dom_servo_helpers_enabled: false,
@@ -924,6 +927,7 @@ impl Preferences {
             dom_webgpu_enabled: false,
             dom_webgpu_wgpu_backend: String::new(),
             dom_webnn_enabled: false,
+            dom_webspeech_enabled: false,
             dom_webrtc_enabled: false,
             dom_webrtc_transceiver_enabled: false,
             dom_webxr_enabled: true,

@@ -1259,7 +1259,7 @@ impl ReadableStream {
                 let _ = controller
                     .get()
                     .expect("Stream should have controller.")
-                    .close(cx);
+                    .close_native_source(cx);
             },
             _ => {
                 unreachable!("Native closing requires a stream controller.")

@@ -6,7 +6,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use speexdsp_resampler::State as SpeexResamplerState;
 
 use crate::audio_node::{AudioNodeEngine, AudioNodeType, BlockInfo, ChannelInfo};
-use crate::block::{Chunk, FRAMES_PER_BLOCK_USIZE};
+use crate::block::Chunk;
 
 #[derive(Clone, Debug, PartialEq, MallocSizeOf)]
 pub enum OverSampleType {
@@ -170,8 +170,7 @@ impl AudioNodeEngine for WaveShaperNode {
             let upsampler = self.upsampler.as_mut().unwrap();
             let downsampler = self.downsampler.as_mut().unwrap();
 
-            let mut oversampled_buffer: Vec<f32> =
-                vec![0.; FRAMES_PER_BLOCK_USIZE * sampling_factor];
+            let mut oversampled_buffer: Vec<f32> = vec![0.; info.frames * sampling_factor];
 
             for chan in 0..channels {
                 let out_len = WaveShaperNode::resample(
@@ -182,9 +181,9 @@ impl AudioNodeEngine for WaveShaperNode {
                 );
 
                 debug_assert!(
-                    out_len == 128 * sampling_factor,
+                    out_len == info.frames * sampling_factor,
                     "Expected {} samples in output after upsampling, got: {}",
-                    128 * sampling_factor,
+                    info.frames * sampling_factor,
                     out_len
                 );
 
@@ -198,8 +197,9 @@ impl AudioNodeEngine for WaveShaperNode {
                 );
 
                 debug_assert!(
-                    out_len == 128,
-                    "Expected 128 samples in output after downsampling, got {}",
+                    out_len == info.frames,
+                    "Expected {} samples in output after downsampling, got {}",
+                    info.frames,
                     out_len
                 );
             }

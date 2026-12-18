@@ -166,7 +166,7 @@ mod imp {
             ) -> gstreamer::GhostPad {
                 gstreamer::GhostPad::builder_from_template(pad_template)
                     .name(name)
-                    .chain_function({
+                    .proxy_pad_chain_function({
                         move |pad, parent, buffer| {
                             let chain_result =
                                 gstreamer::ProxyPad::chain_default(pad, parent, buffer);
@@ -298,8 +298,8 @@ mod imp {
         }
 
         fn set_uri(&self, uri: &str) -> Result<(), glib::Error> {
-            if let Ok(uri) = Url::parse(uri) &&
-                uri.scheme() == "mediastream"
+            if let Ok(uri) = Url::parse(uri)
+                && uri.scheme() == "mediastream"
             {
                 return Ok(());
             }

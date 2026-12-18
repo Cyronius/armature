@@ -19,8 +19,10 @@ callback DecodeSuccessCallback = undefined (AudioBuffer decodedData);
 interface BaseAudioContext : EventTarget {
   readonly attribute AudioDestinationNode destination;
   readonly attribute float sampleRate;
+  readonly attribute unsigned long renderQuantumSize;
   readonly attribute double currentTime;
   readonly attribute AudioListener listener;
+  [SameObject, SecureContext] readonly attribute AudioWorklet audioWorklet;
   readonly attribute AudioContextState  state;
   attribute EventHandler onstatechange;
   [Throws] AudioBuffer createBuffer(unsigned long numberOfChannels,
@@ -31,9 +33,9 @@ interface BaseAudioContext : EventTarget {
                                        optional DecodeErrorCallback? errorCallback);
   [Throws] AudioBufferSourceNode createBufferSource();
   [Throws] ConstantSourceNode createConstantSource();
-  // ScriptProcessorNode createScriptProcessor(optional unsigned long bufferSize = 0,
-  //                                           optional unsigned long numberOfInputChannels = 2,
-  //                                           optional unsigned long numberOfOutputChannels = 2);
+  [Throws] ScriptProcessorNode createScriptProcessor(optional unsigned long bufferSize = 0,
+                                                     optional unsigned long numberOfInputChannels = 2,
+                                                     optional unsigned long numberOfOutputChannels = 2);
   [Throws] AnalyserNode createAnalyser();
   [Throws]  GainNode createGain();
   [Throws] DelayNode createDelay(optional double maxDelayTime = 1);

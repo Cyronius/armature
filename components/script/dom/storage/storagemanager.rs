@@ -257,7 +257,7 @@ impl StorageManagerMethods<crate::DomTypeHolder> for StorageManager {
 
         if global
             .storage_threads()
-            .estimate(global.origin().immutable().clone(), callback.clone())
+            .estimate(global.storage_partition(), callback.clone())
             .is_err() &&
             let Err(error) = callback.send(Err("Failed to queue storage task".to_owned()))
         {

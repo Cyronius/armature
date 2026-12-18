@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::Cell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use dom_struct::dom_struct;
 use js::context::JSContext;
@@ -55,8 +55,9 @@ pub struct IDBTransaction {
     error: MutNullableDom<DOMException>,
 
     store_handles: DomRefCell<HashMap<String, Dom<IDBObjectStore>>>,
+    deleted_store_handles: DomRefCell<Vec<Dom<IDBObjectStore>>>,
     // https://www.w3.org/TR/IndexedDB-3/#transaction-request-list
-    requests: DomRefCell<Vec<Dom<IDBRequest>>>,
+    requests: DomRefCell<BTreeMap<u64, Dom<IDBRequest>>>,
     // https://www.w3.org/TR/IndexedDB-3/#transaction-active-flag
     active: Cell<bool>,
     // https://www.w3.org/TR/IndexedDB-3/#transaction-finish
@@ -106,6 +107,7 @@ impl IDBTransaction {
             error: Default::default(),
 
             store_handles: Default::default(),
+            deleted_store_handles: Default::default(),
             requests: Default::default(),
             active: Cell::new(true),
             finished: Cell::new(false),
@@ -143,7 +145,7 @@ impl IDBTransaction {
         scope: &DOMStringList,
     ) -> DomRoot<IDBTransaction> {
         let serial_number =
-            IDBTransaction::create_transaction(global, connection.get_name(), mode, scope);
+            IDBTransaction::create_transaction(global, connection, mode, scope);
         IDBTransaction::new_with_serial(
             cx,
             global,
@@ -179,7 +181,7 @@ impl IDBTransaction {
 
     fn create_transaction(
         global: &GlobalScope,
-        db_name: DOMString,
+        connection: &IDBDatabase,
         mode: IDBTransactionMode,
         scope: &DOMStringList,
     ) -> u64 {
@@ -199,7 +201,8 @@ impl IDBTransaction {
             .send(IndexedDBThreadMsg::Sync(SyncOperation::CreateTransaction {
                 sender,
                 origin: global.origin().immutable().clone(),
-                db_name: String::from(db_name),
+                db_name: String::from(connection.get_name()),
+                connection: connection.connection_id(),
                 mode: backend_mode,
                 scope,
             }))
@@ -245,6 +248,10 @@ impl IDBTransaction {
         self.finished.get()
     }
 
+    pub(crate) fn is_aborting(&self) -> bool {
+        self.abort_initiated.get()
+    }
+
     pub(crate) fn set_cleanup_event_loop(&self) {
         // https://w3c.github.io/IndexedDB/#transaction-concept
         // A transaction optionally has a cleanup event loop which is an event loop.
@@ -282,6 +289,13 @@ impl IDBTransaction {
             .insert(name.to_string(), Dom::from_ref(store));
     }
 
+    pub(crate) fn mark_object_store_deleted(&self, name: &DOMString) {
+        if let Some(store) = self.store_handles.borrow_mut().remove(&name.to_string()) {
+            store.mark_deleted();
+            self.deleted_store_handles.borrow_mut().push(store);
+        }
+    }
+
     pub(crate) fn rename_object_store_handle_cache(
         &self,
         old_name: &TracedDOMString,
@@ -302,8 +316,12 @@ impl IDBTransaction {
             .store_handles
             .borrow()
             .values()
+            .chain(self.deleted_store_handles.borrow().iter())
             .map(|store| DomRoot::from_ref(&**store))
             .collect::<Vec<_>>();
+        self.deleted_store_handles
+            .safe_borrow_mut(cx.no_gc())
+            .clear();
         for store in stores {
             store.restore_metadata_after_abort(cx);
         }
@@ -334,13 +352,11 @@ impl IDBTransaction {
                     }
                     Err(_err) => {
                          // TODO: Map backend commit/rollback failure to an appropriate DOMException
-                        this.initiate_abort(cx, Error::Operation(None));
+                        this.initiate_abort(cx, Some(Error::Operation(None)));
 
-                        this.finalize_abort();
+                        this.finalize_abort(cx);
                     }
                 }
-                // TODO: https://w3c.github.io/IndexedDB/#commit-a-transaction
-                // Backend commit/rollback is not yet atomic.
             }));
         })
         .expect("Could not create callback");
@@ -392,8 +408,8 @@ impl IDBTransaction {
             // We failed to initiate the commit algorithm (backend task could not be queued),
             // so the transaction cannot progress to a successful "complete".
             // Choose the most appropriate DOMException mapping for Servo here.
-            self.initiate_abort(cx, Error::InvalidState(None));
-            self.finalize_abort();
+            self.initiate_abort(cx, Some(Error::InvalidState(None)));
+            self.finalize_abort(cx);
         }
     }
 
@@ -444,6 +460,7 @@ impl IDBTransaction {
     }
 
     pub(crate) fn mark_request_handled(&self, request_id: u64) {
+        self.requests.borrow_mut().remove(&request_id);
         let current = self.next_unhandled_request_id.get();
         if request_id == current {
             let mut next = current + 1;
@@ -459,8 +476,8 @@ impl IDBTransaction {
         }
     }
 
-    pub fn add_request(&self, request: &IDBRequest) {
-        self.requests.borrow_mut().push(Dom::from_ref(request));
+    pub fn add_request(&self, request_id: u64, request: &IDBRequest) {
+        self.requests.borrow_mut().insert(request_id, Dom::from_ref(request));
         // Increase the number of outstanding requests so that we can detect when
         // the transaction is allowed to finish.
         self.pending_request_count
@@ -479,7 +496,7 @@ impl IDBTransaction {
         self.pending_request_count.set(remaining);
     }
 
-    pub(crate) fn initiate_abort(&self, cx: &mut JSContext, error: Error) {
+    pub(crate) fn initiate_abort(&self, cx: &mut JSContext, error: Option<Error>) {
         // https://w3c.github.io/IndexedDB/#transaction-lifetime
         // Step 4: An abort will also be initiated following a failed request that is not handled by script.
         // A transaction can be aborted at any time before it is finished,
@@ -508,10 +525,7 @@ impl IDBTransaction {
             self.restore_associated_object_store_handles_after_abort(cx);
         }
         self.abort_initiated.set(true);
-        // https://w3c.github.io/IndexedDB/#transaction-concept
-        // A transaction has a error which is set if the transaction is aborted.
-        // NOTE: Implementors need to keep in mind that the value "null" is considered an error, as it is set from abort()
-        if self.error.get().is_none() &&
+        if let Some(error) = error &&
             let Ok(exception) = create_dom_exception(cx, &self.global(), error)
         {
             self.error.set(Some(&exception));
@@ -532,10 +546,10 @@ impl IDBTransaction {
         let callback = GenericCallback::new(move |message: Result<TxnCompleteMsg, SendError>| {
             let this = this.clone();
             let task_source = task_source.clone();
-            task_source.queue(task!(handle_abort_result: move || {
+            task_source.queue(task!(handle_abort_result: move |cx| {
                 let this = this.root();
                 let _ = message.expect("Could not unwrap message");
-                this.finalize_abort();
+                this.finalize_abort(cx);
             }));
         })
         .expect("Could not create callback");
@@ -561,64 +575,70 @@ impl IDBTransaction {
         ));
     }
 
-    pub(crate) fn finalize_abort(&self) {
-        if self.finished.get() {
+    fn finalize_abort(&self, cx: &mut JSContext) {
+        if self.finished.replace(true) {
             return;
         }
+        self.active.set(false);
         self.committing.set(false);
         self.commit_started.set(false);
-        let this = Trusted::new(self);
-        self.global()
-            .task_manager()
-            .dom_manipulation_task_source()
-            .queue(task!(send_abort_notification: move |cx| {
-                let this = this.root();
-                this.active.set(false);
-                if this.mode == IDBTransactionMode::Versionchange {
-                    if let Some(old_version) = this.version_change_old_version.get() {
-                        // IndexedDB §5.8 "Aborting an upgrade transaction":
-                        // set connection's version to database's version (or 0 if newly created).
-                        // Spec note: this reverts the value of `IDBDatabase.version`.
-                        // https://w3c.github.io/IndexedDB/#abort-an-upgrade-transaction
-                        this.db.set_version(old_version);
-                    }
-                    this.db.clear_upgrade_transaction(&this);
-                }
-                let global = this.global();
-                let event = Event::new(
-                    cx,
-                    &global,
-                    Atom::from("abort"),
-                    EventBubbles::DoesNotBubble,
-                    EventCancelable::NotCancelable,
-                );
-                event.fire(cx, this.upcast());
-                if this.mode == IDBTransactionMode::Versionchange {
-                    this.global()
-                        .ensure_indexeddb_factory(cx)
-                        .clear_open_request_transaction_for_txn(&this);
-                    let origin = this.global().origin().immutable().clone();
-                    let db_name = String::from(this.db.get_name());
-                    let txn = this.serial_number;
-                    let _ = this.get_idb_thread().send(IndexedDBThreadMsg::Sync(
-                        SyncOperation::UpgradeTransactionFinished {
-                            origin,
-                            db_name,
-                            txn,
-                            committed: false,
-                        },
-                    ));
-                }
-                // https://w3c.github.io/IndexedDB/#transaction-lifetime
-                // Step 6: When a transaction is committed or aborted, its state is set to finished.
-                this.finished.set(true);
-                this.version_change_old_version.set(None);
-                this.version_change_old_object_store_names.safe_borrow_mut(cx.no_gc()).take();
-                this.notify_backend_transaction_finished();
-                if this.registered_in_global.get() {
-                    this.global().ensure_indexeddb_factory(cx).unregister_indexeddb_transaction(&this);
-                }
+        let global = self.global();
+        let task_manager = global.task_manager();
+        let task_source = task_manager.database_access_task_source();
+        let pending: Vec<_> = self
+            .requests
+            .borrow()
+            .values()
+            .map(|request| Trusted::new(&**request))
+            .collect();
+        self.requests.safe_borrow_mut(cx.no_gc()).clear();
+        self.pending_request_count.set(0);
+        if let Some(old_version) = self.version_change_old_version.get() {
+            self.db.set_version(old_version);
+        }
+        for request in pending {
+            task_source.queue(task!(abort_indexeddb_request: move |cx| {
+                request.root().abort_pending(cx);
             }));
+        }
+        let this = Trusted::new(self);
+        task_source.queue(task!(send_abort_notification: move |cx| {
+            let this = this.root();
+            if this.mode == IDBTransactionMode::Versionchange {
+                this.db.clear_upgrade_transaction(&this);
+            }
+            let global = this.global();
+            let event = Event::new(
+                cx,
+                &global,
+                Atom::from("abort"),
+                EventBubbles::Bubbles,
+                EventCancelable::NotCancelable,
+            );
+            event.fire(cx, this.upcast());
+            if this.mode == IDBTransactionMode::Versionchange {
+                this.global()
+                    .ensure_indexeddb_factory(cx)
+                    .clear_open_request_transaction_for_txn(&this);
+                let origin = this.global().origin().immutable().clone();
+                let db_name = String::from(this.db.get_name());
+                let txn = this.serial_number;
+                let _ = this.get_idb_thread().send(IndexedDBThreadMsg::Sync(
+                    SyncOperation::UpgradeTransactionFinished {
+                        origin,
+                        db_name,
+                        txn,
+                        committed: false,
+                    },
+                ));
+            }
+            this.version_change_old_version.set(None);
+            this.version_change_old_object_store_names.safe_borrow_mut(cx.no_gc()).take();
+            this.notify_backend_transaction_finished();
+            if this.registered_in_global.get() {
+                this.global().ensure_indexeddb_factory(cx).unregister_indexeddb_transaction(&this);
+            }
+        }));
     }
 
     pub(crate) fn finalize_commit(&self) {
@@ -644,6 +664,7 @@ impl IDBTransaction {
                     // https://w3c.github.io/IndexedDB/#commit-transaction
                     // Step 5.1: If transaction is an upgrade transaction, then set transaction’s connection’s
                     // associated database’s upgrade transaction to null.
+                    this.deleted_store_handles.safe_borrow_mut(cx.no_gc()).clear();
                     this.db.clear_upgrade_transaction(&this);
                 }
                 // https://w3c.github.io/IndexedDB/#commit-transaction
@@ -744,7 +765,7 @@ impl IDBTransaction {
             let trusted_transaction = trusted_transaction.clone();
             task_source.queue(task!(delete_failed: move |cx| {
                 let transaction = trusted_transaction.root();
-                transaction.initiate_abort(cx, map_backend_error_to_dom_error(error));
+                transaction.initiate_abort(cx, Some(map_backend_error_to_dom_error(error)));
                 transaction.request_backend_abort();
             }));
         })
@@ -797,14 +818,6 @@ impl IDBTransactionMethods<crate::DomTypeHolder> for IDBTransaction {
             parameters.as_ref().map(|(params, _, _)| params),
             IDBObjectStoreAbortState {
                 newly_created_during_transaction: false,
-                rollback_indexes_on_abort: if self.mode == IDBTransactionMode::Versionchange {
-                    parameters
-                        .as_ref()
-                        .map(|(_, indexes, _)| indexes.clone())
-                        .unwrap_or_default()
-                } else {
-                    Vec::new()
-                },
                 key_generator_current_number: parameters
                     .as_ref()
                     .and_then(|(_, _, key_generator_current_number)| *key_generator_current_number),
@@ -823,6 +836,9 @@ impl IDBTransactionMethods<crate::DomTypeHolder> for IDBTransaction {
                     index.key_path.into(),
                 );
             }
+        }
+        if self.mode == IDBTransactionMode::Versionchange {
+            store.save_index_handles_for_abort();
         }
         self.register_object_store_handle(&name, &store);
         Ok(store)
@@ -845,11 +861,11 @@ impl IDBTransactionMethods<crate::DomTypeHolder> for IDBTransaction {
 
     /// <https://www.w3.org/TR/IndexedDB-3/#dom-idbtransaction-abort>
     fn Abort(&self, cx: &mut JSContext) -> Fallible<()> {
-        if self.finished.get() || self.committing.get() {
+        if !self.is_usable() {
             return Err(Error::InvalidState(None));
         }
         self.active.set(false);
-        self.initiate_abort(cx, Error::Abort(None));
+        self.initiate_abort(cx, None);
         self.request_backend_abort();
 
         Ok(())

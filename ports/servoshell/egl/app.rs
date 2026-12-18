@@ -353,6 +353,7 @@ impl App {
         self.state.open_window(
             platform_window,
             TopLevelWebViewCreationRequest::WithUrl(self.initial_url.clone()),
+            false,
         );
     }
 

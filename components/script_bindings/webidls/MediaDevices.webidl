@@ -17,8 +17,28 @@ partial interface Navigator {
 };
 
 partial interface MediaDevices {
-    // MediaTrackSupportedConstraints getSupportedConstraints();
+    MediaTrackSupportedConstraints getSupportedConstraints();
     Promise<MediaStream> getUserMedia(optional MediaStreamConstraints constraints = {});
+};
+
+dictionary MediaTrackSupportedConstraints {
+             boolean width = false;
+             boolean height = false;
+             boolean aspectRatio = false;
+             boolean frameRate = false;
+             boolean facingMode = false;
+             boolean resizeMode = false;
+             boolean volume = false;
+             boolean sampleRate = false;
+             boolean sampleSize = false;
+             boolean echoCancellation = false;
+             boolean autoGainControl = false;
+             boolean noiseSuppression = false;
+             boolean latency = false;
+             boolean channelCount = false;
+             boolean deviceId = false;
+             boolean groupId = false;
+             boolean voiceIsolation = false;
 };
 
 
@@ -52,10 +72,10 @@ dictionary ConstrainULongRange : ULongRange {
 //              boolean ideal;
 // };
 
-// dictionary ConstrainDOMStringParameters {
-//              (DOMString or sequence<DOMString>) exact;
-//              (DOMString or sequence<DOMString>) ideal;
-// };
+dictionary ConstrainDOMStringParameters {
+             (DOMString or sequence<DOMString>) exact;
+             (DOMString or sequence<DOMString>) ideal;
+};
 
 dictionary MediaTrackConstraints : MediaTrackConstraintSet {
              sequence<MediaTrackConstraintSet> advanced;
@@ -64,15 +84,15 @@ dictionary MediaTrackConstraints : MediaTrackConstraintSet {
 typedef ([Clamp] unsigned long or ConstrainULongRange) ConstrainULong;
 typedef (double or ConstrainDoubleRange) ConstrainDouble;
 // typedef (boolean or ConstrainBooleanParameters) ConstrainBoolean;
-// typedef (DOMString or sequence<DOMString> or ConstrainDOMStringParameters) ConstrainDOMString;
+typedef (DOMString or sequence<DOMString> or ConstrainDOMStringParameters) ConstrainDOMString;
 
 dictionary MediaTrackConstraintSet {
              ConstrainULong width;
              ConstrainULong height;
              ConstrainDouble aspectRatio;
              ConstrainDouble frameRate;
-             // ConstrainDOMString facingMode;
-             // ConstrainDOMString resizeMode;
+             ConstrainDOMString facingMode;
+             ConstrainDOMString resizeMode;
              // ConstrainDouble volume;
              ConstrainULong sampleRate;
              // ConstrainULong sampleSize;
@@ -81,6 +101,6 @@ dictionary MediaTrackConstraintSet {
              // ConstrainBoolean noiseSuppression;
              // ConstrainDouble latency;
              // ConstrainULong channelCount;
-             // ConstrainDOMString deviceId;
-             // ConstrainDOMString groupId;
+             ConstrainDOMString deviceId;
+             ConstrainDOMString groupId;
 };

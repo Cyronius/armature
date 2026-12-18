@@ -2,345 +2,619 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::collections::HashMap;
-use std::fmt::Debug;
-use std::path::PathBuf;
+use std::collections::{HashMap, HashSet};
+use std::fmt::Write;
 use std::thread;
+use std::time::Duration;
 
-use log::error;
+use http::{HeaderMap, Method, header};
+use hyper_serde::Serde;
+use net_traits::fetch::headers::get_value_from_header_list;
+use net_traits::http_status::HttpStatus;
+use net_traits::pub_domains::{Site, StoragePartition, TopLevelPartition};
 use net_traits::request::Request;
-use net_traits::response::Response;
-use servo_base::generic_channel::{self, GenericReceiver, GenericSender};
-use servo_url::ImmutableOrigin;
+use net_traits::response::ResponseType;
+use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use servo_base::generic_channel;
+use servo_url::ServoUrl;
 use storage_traits::cache_storage::{
-    CacheStorageError, CacheStorageThreadHandle, CacheStorageThreadMessage,
-    CacheStorageThreadResponse,
+    CacheEntry, CacheError, CacheId, CacheName, CacheOperation, CacheQuery, CacheResult,
+    CacheStorageThreadHandle, CacheStorageThreadMessage, CachedResponse,
 };
-use storage_traits::client_storage::StorageProxyMap;
+use storage_traits::client_storage::{ClientStorageThreadHandle, StorageIdentifier, StorageType};
 
-trait CacheStorageEngine {
-    type Error: Debug;
+type CacheResultValue<T> = Result<T, StorageError>;
 
-    /// <https://w3c.github.io/ServiceWorker/#cache-storage-has>
-    fn has_cache(
-        &mut self,
-        origin: ImmutableOrigin,
-        cache_name: &str,
-    ) -> Result<bool, CacheStorageError<Self::Error>>;
+struct StorageError(CacheError);
 
-    /// <https://w3c.github.io/ServiceWorker/#cache-storage-open>
-    fn open_cache(
-        &mut self,
-        origin: ImmutableOrigin,
-        cache_name: String,
-        proxy_map: &StorageProxyMap,
-    ) -> Result<(), CacheStorageError<Self::Error>>;
-
-    /// <https://w3c.github.io/ServiceWorker/#cache-keys>
-    fn keys(
-        &mut self,
-        origin: ImmutableOrigin,
-        cache_name: &str,
-    ) -> Result<Vec<String>, CacheStorageError<Self::Error>>;
-
-    /// <https://w3c.github.io/ServiceWorker/#dom-cachestorage-delete>
-    fn delete_cache(
-        &mut self,
-        origin: ImmutableOrigin,
-        cache_name: &str,
-        proxy_map: &StorageProxyMap,
-    ) -> Result<bool, CacheStorageError<Self::Error>>;
+impl From<CacheError> for StorageError {
+    fn from(error: CacheError) -> Self {
+        Self(error)
+    }
 }
 
-/// <https://w3c.github.io/ServiceWorker/#dfn-request-response-list>
-pub struct RequestResponseList {
-    /// A list of tuples consisting of a request (a request) and a response (a response)
-    pub list: Vec<(Request, Response)>,
+/// Separates the databases (and their reported usage) for one origin's storage partitions.
+pub(crate) fn cache_database_name(partition: &TopLevelPartition) -> String {
+    let bytes = postcard::to_stdvec(partition).expect("A Cache Storage partition is serializable");
+    let mut name = String::from("cache-v1-");
+    for byte in bytes {
+        write!(name, "{byte:02x}").expect("Writing to a string cannot fail");
+    }
+    name
 }
 
-pub struct MemCacheStorageEngine {
-    /// <https://w3c.github.io/ServiceWorker/#dfn-name-to-cache-map>
-    name_to_cache_map: HashMap<(ImmutableOrigin, String), RequestResponseList>,
+fn encode(value: &impl Serialize) -> CacheResultValue<Vec<u8>> {
+    postcard::to_stdvec(value).map_err(|_| StorageError(CacheError::Internal))
 }
 
-impl CacheStorageEngine for MemCacheStorageEngine {
-    type Error = ();
+fn decode<T: DeserializeOwned>(data: &[u8]) -> CacheResultValue<T> {
+    postcard::from_bytes(data).map_err(|_| StorageError(CacheError::Internal))
+}
 
-    /// <https://w3c.github.io/ServiceWorker/#cache-storage-has>
-    /// The parallel steps.
-    fn has_cache(
-        &mut self,
-        origin: ImmutableOrigin,
-        cache_name: &str,
-    ) -> Result<bool, CacheStorageError<Self::Error>> {
-        // Step 2.1:For each key → value of the relevant name to cache map:
-        // Step 2.1.1: If cacheName matches key, resolve promise with true and abort these steps.
-        // Step 2.2: Resolve promise with false.
-        // Note: promise resolved in the callback in CacheStorage.
-        Ok(self
-            .name_to_cache_map
-            .contains_key(&(origin, cache_name.to_string())))
-    }
+fn create_schema(db: &Connection, schema: &str) -> rusqlite::Result<()> {
+    db.execute_batch(&format!(
+        "CREATE TABLE IF NOT EXISTS {schema}.caches (
+            position INTEGER PRIMARY KEY,
+            id BLOB NOT NULL UNIQUE,
+            name BLOB NOT NULL UNIQUE
+        );
+        CREATE TABLE IF NOT EXISTS {schema}.entries (
+            position INTEGER PRIMARY KEY,
+            cache_id BLOB NOT NULL REFERENCES caches(id) ON DELETE CASCADE,
+            request BLOB NOT NULL,
+            response BLOB NOT NULL,
+            body BLOB
+        );
+        CREATE INDEX IF NOT EXISTS {schema}.cache_entries ON entries(cache_id, position);"
+    ))
+}
 
-    /// <https://w3c.github.io/ServiceWorker/#cache-storage-open>
-    /// The parallel steps.
-    fn open_cache(
-        &mut self,
-        origin: ImmutableOrigin,
-        cache_name: String,
-        proxy_map: &StorageProxyMap,
-    ) -> Result<(), CacheStorageError<Self::Error>> {
-        // Step 2.1: For each key → value of the relevant name to cache map:
-        // Step 2.1.1: If cacheName matches key, then:
-        // Resolve promise with a new Cache object that represents value.
-        // Note: promise resolved in script.
-        if self
-            .name_to_cache_map
-            .contains_key(&(origin.clone(), cache_name.clone()))
-        {
-            // Step 2.1.2: Abort these steps.
-            return Ok(());
-        }
+struct PartitionCaches {
+    db: Connection,
+    persistent: bool,
+    handles: HashMap<CacheId, usize>,
+    deleted: HashSet<CacheId>,
+}
 
-        // Step 2.2: Let cache be a new request response list.
-        let cache = RequestResponseList { list: Vec::new() };
-
-        // Step 2.3: Set the relevant name to cache map[cacheName] to cache.
-        // If this cache write operation failed due to exceeding the granted quota limit,
-        // reject promise with a QuotaExceededError and abort these steps.
-        // Note: there are no quota checks storage side at this point.
-        let Ok(response) = proxy_map
-            .handle
-            .create_database(proxy_map.bottle_id, cache_name.clone())
-            .recv()
-        else {
-            return Err(CacheStorageError::Internal(()));
-        };
-        if response.is_err() {
-            return Err(CacheStorageError::Internal(()));
-        }
-        self.name_to_cache_map.insert((origin, cache_name), cache);
-
-        // Step 2.4: Resolve promise with a new Cache object that represents cache.
-        // Note: promise resolved in script.
-        Ok(())
-    }
-
-    /// <https://w3c.github.io/ServiceWorker/#cache-keys>
-    /// The parallel steps.
-    fn keys(
-        &mut self,
-        origin: ImmutableOrigin,
-        cache_name: &str,
-    ) -> Result<Vec<String>, CacheStorageError<Self::Error>> {
-        // Step 5.1: Let requests be an empty list.
-        let mut requests: Vec<String> = Vec::new();
-
-        // Step 5.2: If the optional argument request is omitted, then:
-        // Step 5.2.1: For each requestResponse of the relevant request response list:
-        let Some(relevant_cache) = self
-            .name_to_cache_map
-            .get(&(origin, cache_name.to_string()))
-        else {
-            return Err(CacheStorageError::Internal(()));
-        };
-        // Step 5.2.2: Add requestResponse’s request to requests.
-        for (request, _response) in &relevant_cache.list {
-            requests.push(request.url().to_string());
-        }
-
-        // Step 5.3: Else:
-        // Note: implementing this steps depends on Query Cache; todo.
-
-        Ok(requests)
-    }
-
-    /// <https://w3c.github.io/ServiceWorker/#dom-cachestorage-delete>
-    /// The "running the algorithm specified in has" part, and the parallel steps.
-    fn delete_cache(
-        &mut self,
-        origin: ImmutableOrigin,
-        cache_name: &str,
-        proxy: &StorageProxyMap,
-    ) -> Result<bool, CacheStorageError<Self::Error>> {
-        // Step 1: Let promise be the result of running the algorithm specified in has(cacheName) method with cacheName.
-        // Step 2: Return the result of reacting to promise with a fulfillment handler that,
-        // when called with argument cacheExists,
-        // performs the following substeps:
-        // Note: skipping th promise here.
-
-        // Step 2.1: If cacheExists is false, then:
-        // Step 2.1.1: Resolve promise with false.
-        // Note: done below using return value from `is_some`.
-
-        // Step 2.3: Run the following substeps in parallel:
-        // Step 2.3.1: Remove the relevant name to cache map[cacheName].
-        let has = self
-            .name_to_cache_map
-            .remove(&(origin, cache_name.to_string()))
-            .is_some();
-
-        if has {
-            let Ok(response) = proxy
-                .handle
-                .delete_database(proxy.bottle_id, cache_name.to_string())
+impl PartitionCaches {
+    fn open(
+        partition: &StoragePartition,
+        registry: Option<&ClientStorageThreadHandle>,
+        create: bool,
+    ) -> CacheResultValue<Option<Self>> {
+        let registry =
+            registry.filter(|_| !matches!(partition.top_level_partition.site, Site::Opaque(_)));
+        let db = if let Some(registry) = registry {
+            let proxy = registry
+                .obtain_a_storage_bottle_map(
+                    StorageType::Local,
+                    None,
+                    StorageIdentifier::Caches,
+                    partition.origin.clone(),
+                )
                 .recv()
-            else {
-                return Err(CacheStorageError::Internal(()));
+                .map_err(|_| CacheError::Internal)?
+                .map_err(|_| CacheError::Internal)?;
+            let name = cache_database_name(&partition.top_level_partition);
+            let path = if create {
+                let (path, _) = registry
+                    .create_database(proxy.bottle_id, name)
+                    .recv()
+                    .map_err(|_| CacheError::Internal)?
+                    .map_err(|_| CacheError::Internal)?;
+                std::fs::create_dir_all(&path).map_err(|_| CacheError::Internal)?;
+                path.join("caches.sqlite")
+            } else {
+                let Some(path) = registry
+                    .find_database(proxy.bottle_id, name)
+                    .recv()
+                    .map_err(|_| CacheError::Internal)?
+                    .map_err(|_| CacheError::Internal)?
+                else {
+                    return Ok(None);
+                };
+                let path = path.join("caches.sqlite");
+                if !path.try_exists().map_err(|_| CacheError::Internal)? {
+                    return Ok(None);
+                }
+                path
             };
-            if response.is_err() {
-                return Err(CacheStorageError::Internal(()));
+            Connection::open(path)?
+        } else if create {
+            Connection::open_in_memory()?
+        } else {
+            return Ok(None);
+        };
+        db.busy_timeout(Duration::from_secs(5))?;
+        db.execute_batch("PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;")?;
+        create_schema(&db, "main")?;
+        create_schema(&db, "temp")?;
+        Ok(Some(Self {
+            db,
+            persistent: registry.is_some(),
+            handles: HashMap::new(),
+            deleted: HashSet::new(),
+        }))
+    }
+
+    fn release(&mut self, id: CacheId) {
+        if let Some(handles) = self.handles.get_mut(&id) {
+            *handles -= 1;
+            if *handles == 0 {
+                self.handles.remove(&id);
+                if self.deleted.remove(&id) {
+                    let _ = self.db.execute(
+                        "DELETE FROM temp.caches WHERE id = ?1",
+                        [id.as_bytes().as_slice()],
+                    );
+                }
             }
         }
-
-        // Step 2.3.2: Resolve promise with true.
-        // Note: promise resolved in script.
-        Ok(has)
     }
+
+    fn tables(&self, id: CacheId) -> CacheResultValue<&'static str> {
+        if !self.handles.contains_key(&id) {
+            return Err(CacheError::Internal.into());
+        }
+        Ok(if self.deleted.contains(&id) {
+            "temp"
+        } else {
+            "main"
+        })
+    }
+
+    fn run(&mut self, operation: CacheOperation) -> CacheResultValue<CacheResult> {
+        use CacheOperation::*;
+        Ok(match operation {
+            Has(name) => CacheResult::Bool(find_cache(&self.db, name)?.is_some()),
+            Open(name) => {
+                let name = encode(&name)?;
+                let new_id = CacheId::new_v4();
+                let id = self.db.query_row(
+                    "INSERT INTO main.caches(id, name) VALUES (?1, ?2)
+                     ON CONFLICT(name) DO UPDATE SET name = excluded.name RETURNING id",
+                    params![new_id.as_bytes().as_slice(), &name],
+                    read_id,
+                )?;
+                *self.handles.entry(id).or_default() += 1;
+                CacheResult::Open(id)
+            },
+            DeleteCache(name) => {
+                let tx = self
+                    .db
+                    .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+                let Some(id) = find_cache(&tx, name)? else {
+                    return Ok(CacheResult::Bool(false));
+                };
+                let id_bytes = id.as_bytes().as_slice();
+                let still_open = self.handles.contains_key(&id);
+                if still_open {
+                    // The old object stays usable in this session and cannot see a new cache
+                    // opened with the same name. Its contents disappear from disk in this commit.
+                    tx.execute(
+                        "INSERT INTO temp.caches(id, name) VALUES (?1, ?1)",
+                        [id_bytes],
+                    )?;
+                    tx.execute(
+                        "INSERT INTO temp.entries(cache_id, request, response, body)
+                         SELECT cache_id, request, response, body FROM main.entries
+                         WHERE cache_id = ?1 ORDER BY position",
+                        [id_bytes],
+                    )?;
+                }
+                tx.execute("DELETE FROM main.caches WHERE id = ?1", [id_bytes])?;
+                tx.commit()?;
+                if still_open {
+                    self.deleted.insert(id);
+                }
+                CacheResult::Bool(true)
+            },
+            Names => {
+                let mut statement = self
+                    .db
+                    .prepare("SELECT name FROM main.caches ORDER BY position")?;
+                let names = statement.query_map([], |row| row.get::<_, Vec<u8>>(0))?;
+                CacheResult::Names(
+                    names
+                        .map(|name| decode(&name?))
+                        .collect::<CacheResultValue<_>>()?,
+                )
+            },
+            MatchStorage {
+                name,
+                request,
+                options,
+            } => {
+                let ids = if let Some(name) = name {
+                    find_cache(&self.db, name)?.into_iter().collect()
+                } else {
+                    let mut statement = self
+                        .db
+                        .prepare("SELECT id FROM main.caches ORDER BY position")?;
+                    statement
+                        .query_map([], read_id)?
+                        .collect::<rusqlite::Result<Vec<_>>>()?
+                };
+                let mut responses = Vec::new();
+                for id in ids {
+                    responses =
+                        responses_matching(&self.db, "main", id, Some(&request), options, true)?;
+                    if !responses.is_empty() {
+                        break;
+                    }
+                }
+                CacheResult::Responses(responses)
+            },
+            Match {
+                id,
+                request,
+                options,
+                first,
+            } => CacheResult::Responses(responses_matching(
+                &self.db,
+                self.tables(id)?,
+                id,
+                request.as_deref(),
+                options,
+                first,
+            )?),
+            Keys {
+                id,
+                request,
+                options,
+            } => {
+                let mut statement = self.db.prepare(&format!(
+                    "SELECT position, request, response FROM {}.entries WHERE cache_id = ?1 ORDER BY position",
+                    self.tables(id)?,
+                ))?;
+                let rows = statement.query_map([id.as_bytes().as_slice()], read_row)?;
+                let mut requests = Vec::new();
+                for row in rows {
+                    let (_, entry) = decode_row(row?)?;
+                    if matches(&entry, request.as_deref(), options) {
+                        requests.push(entry.request);
+                    }
+                }
+                CacheResult::Requests(requests)
+            },
+            Delete {
+                id,
+                request,
+                options,
+            } => {
+                let schema = self.tables(id)?;
+                let tx = self
+                    .db
+                    .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+                let removed = remove_matching(&tx, schema, id, &request, options)?;
+                tx.commit()?;
+                CacheResult::Bool(removed)
+            },
+            Write { id, entries } => {
+                let schema = self.tables(id)?;
+                let options = CacheQuery::default();
+                for (index, entry) in entries.iter().enumerate() {
+                    if entries[..index]
+                        .iter()
+                        .any(|previous| matches(previous, Some(&entry.request), options))
+                    {
+                        return Err(CacheError::Duplicate.into());
+                    }
+                }
+                let tx = self
+                    .db
+                    .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+                for mut entry in entries {
+                    remove_matching(&tx, schema, id, &entry.request, options)?;
+                    let body = entry.response.body.take();
+                    tx.execute(
+                        &format!("INSERT INTO {schema}.entries(cache_id, request, response, body) VALUES (?1, ?2, ?3, ?4)"),
+                        params![id.as_bytes().as_slice(), encode(&entry.request)?, encode(&entry.response)?, body],
+                    )?;
+                }
+                tx.commit()?;
+                CacheResult::Written
+            },
+        })
+    }
+}
+
+fn read_id(row: &rusqlite::Row<'_>) -> rusqlite::Result<CacheId> {
+    row.get::<_, [u8; 16]>(0).map(CacheId::from_bytes)
+}
+
+fn find_cache(db: &Connection, name: CacheName) -> CacheResultValue<Option<CacheId>> {
+    Ok(db
+        .query_row(
+            "SELECT id FROM main.caches WHERE name = ?1",
+            [encode(&name)?],
+            read_id,
+        )
+        .optional()?)
+}
+
+type EntryRow = (i64, Vec<u8>, Vec<u8>);
+
+fn read_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<EntryRow> {
+    Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+}
+
+// SQLite stores the response metadata separately from the body. Older browser
+// builds wrote this layout before storing the internal range-request flag.
+#[derive(Deserialize)]
+struct CachedResponseV1 {
+    status: HttpStatus,
+    response_type: ResponseType,
+    headers: Serde<HeaderMap>,
+    url: Option<ServoUrl>,
+    url_list: Vec<ServoUrl>,
+    redirected: bool,
+    body: Option<Vec<u8>>,
+}
+
+fn decode_cached_response(bytes: &[u8]) -> CacheResultValue<CachedResponse> {
+    if let Ok((response, [])) = postcard::take_from_bytes(bytes) {
+        return Ok(response);
+    }
+    let (legacy, remainder): (CachedResponseV1, _) =
+        postcard::take_from_bytes(bytes).map_err(|_| CacheError::Internal)?;
+    if !remainder.is_empty() {
+        return Err(CacheError::Internal.into());
+    }
+    Ok(CachedResponse {
+        status: legacy.status,
+        response_type: legacy.response_type,
+        headers: legacy.headers,
+        url: legacy.url,
+        url_list: legacy.url_list,
+        redirected: legacy.redirected,
+        body: legacy.body,
+        range_requested: false,
+    })
+}
+
+fn decode_row((position, request, response): EntryRow) -> CacheResultValue<(i64, CacheEntry)> {
+    Ok((
+        position,
+        CacheEntry {
+            request: decode(&request)?,
+            response: decode_cached_response(&response)?,
+        },
+    ))
+}
+
+fn responses_matching(
+    db: &Connection,
+    schema: &str,
+    id: CacheId,
+    request: Option<&Request>,
+    options: CacheQuery,
+    first: bool,
+) -> CacheResultValue<Vec<CachedResponse>> {
+    let mut statement = db.prepare(&format!(
+        "SELECT position, request, response FROM {schema}.entries WHERE cache_id = ?1 ORDER BY position"
+    ))?;
+    let mut body = db.prepare(&format!(
+        "SELECT body FROM {schema}.entries WHERE position = ?1"
+    ))?;
+    let mut responses = Vec::new();
+    for row in statement.query_map([id.as_bytes().as_slice()], read_row)? {
+        let (position, mut entry) = decode_row(row?)?;
+        if matches(&entry, request, options) {
+            entry.response.body = body.query_row([position], |row| row.get(0))?;
+            responses.push(entry.response);
+            if first {
+                break;
+            }
+        }
+    }
+    Ok(responses)
+}
+
+fn remove_matching(
+    db: &Connection,
+    schema: &str,
+    id: CacheId,
+    request: &Request,
+    options: CacheQuery,
+) -> CacheResultValue<bool> {
+    let mut statement = db.prepare(&format!(
+        "SELECT position, request, response FROM {schema}.entries WHERE cache_id = ?1"
+    ))?;
+    let mut positions = Vec::new();
+    for row in statement.query_map([id.as_bytes().as_slice()], read_row)? {
+        let (position, entry) = decode_row(row?)?;
+        if matches(&entry, Some(request), options) {
+            positions.push(position);
+        }
+    }
+    let mut delete = db.prepare(&format!("DELETE FROM {schema}.entries WHERE position = ?1"))?;
+    for position in &positions {
+        delete.execute([position])?;
+    }
+    Ok(!positions.is_empty())
+}
+
+impl From<rusqlite::Error> for StorageError {
+    fn from(error: rusqlite::Error) -> Self {
+        if error.sqlite_error_code() == Some(ErrorCode::DiskFull) {
+            Self(CacheError::QuotaExceeded)
+        } else {
+            log::warn!("Cache Storage database operation failed: {error}");
+            Self(CacheError::Internal)
+        }
+    }
+}
+
+fn matches(entry: &CacheEntry, request: Option<&Request>, options: CacheQuery) -> bool {
+    let Some(request) = request else { return true };
+    if !options.ignore_method && request.method != Method::GET {
+        return false;
+    }
+    fn url_key(url: &ServoUrl, ignore_search: bool) -> &str {
+        let end = if ignore_search {
+            url::Position::AfterPath
+        } else {
+            url::Position::AfterQuery
+        };
+        &url[..end]
+    }
+    if url_key(&entry.request.url(), options.ignore_search)
+        != url_key(&request.url(), options.ignore_search)
+    {
+        return false;
+    }
+    options.ignore_vary
+        || matches!(
+            entry.response.response_type,
+            ResponseType::Opaque | ResponseType::OpaqueRedirect
+        )
+        || entry
+            .response
+            .headers
+            .get_all(header::VARY)
+            .iter()
+            .all(|value| {
+                value
+                    .as_bytes()
+                    .split(|byte| *byte == b',')
+                    .map(|name| name.trim_ascii())
+                    .filter(|name| !name.is_empty())
+                    .all(|name| {
+                        if name == b"*" {
+                            return false;
+                        }
+                        header::HeaderName::from_bytes(name).map_or(true, |name| {
+                            get_value_from_header_list(name.as_str(), &entry.request.headers)
+                                == get_value_from_header_list(name.as_str(), &request.headers)
+                        })
+                    })
+            })
 }
 
 pub trait CacheStorageThreadFactory {
-    fn new(config_dir: Option<PathBuf>, temporary_storage: bool) -> Self;
+    fn new(persistent_registry: Option<ClientStorageThreadHandle>) -> Self;
 }
 
 impl CacheStorageThreadFactory for CacheStorageThreadHandle {
-    fn new(config_dir: Option<PathBuf>, temporary_storage: bool) -> CacheStorageThreadHandle {
-        let (generic_sender, generic_receiver) = generic_channel::channel().unwrap();
-        let mut temp_dir: Option<tempfile::TempDir> = None;
-        let base_dir = config_dir
-            .unwrap_or_else(|| {
-                let tmp_dir = tempfile::tempdir().unwrap();
-                let path = tmp_dir.path().to_path_buf();
-                temp_dir = Some(tmp_dir);
-                path
-            })
-            .join("cachestorage");
-        let storage_dir = if temporary_storage {
-            let unique_id = uuid::Uuid::new_v4().to_string();
-            base_dir.join("temporary").join(unique_id)
-        } else {
-            base_dir.join("default_v1")
-        };
-        std::fs::create_dir_all(&storage_dir)
-            .expect("Failed to create CacheStorage storage directory");
-        let sender_clone = generic_sender.clone();
+    fn new(registry: Option<ClientStorageThreadHandle>) -> Self {
+        let (sender, receiver) = generic_channel::channel().unwrap();
         thread::Builder::new()
-            .name("CacheStorageThread".to_owned())
+            .name("CacheStorageThread".into())
             .spawn(move || {
-                // Keep temp_dir alive while the thread runs.
-                let _ = temp_dir;
-                let engine = MemCacheStorageEngine {
-                    name_to_cache_map: Default::default(),
-                };
-                let mut cache_storage_thread =
-                    CacheStorageThread::new(sender_clone, generic_receiver, engine);
-                cache_storage_thread.start();
+                let mut partitions = HashMap::<StoragePartition, PartitionCaches>::new();
+                while let Ok(message) = receiver.recv() {
+                    match message {
+                        CacheStorageThreadMessage::Operation {
+                            partition,
+                            operation,
+                            callback,
+                        } => {
+                            if !partitions.contains_key(&partition) {
+                                let create = matches!(*operation, CacheOperation::Open(_));
+                                match PartitionCaches::open(&partition, registry.as_ref(), create) {
+                                    Ok(Some(db)) => {
+                                        partitions.insert(partition.clone(), db);
+                                    },
+                                    Ok(None) => {
+                                        let result = match *operation {
+                                            CacheOperation::Has(_)
+                                            | CacheOperation::DeleteCache(_) => {
+                                                Ok(CacheResult::Bool(false))
+                                            },
+                                            CacheOperation::Names => {
+                                                Ok(CacheResult::Names(Vec::new()))
+                                            },
+                                            CacheOperation::MatchStorage { .. } => {
+                                                Ok(CacheResult::Responses(Vec::new()))
+                                            },
+                                            _ => Err(CacheError::Internal),
+                                        };
+                                        let _ = callback.send(result);
+                                        continue;
+                                    },
+                                    Err(StorageError(error)) => {
+                                        let _ = callback.send(Err(error));
+                                        continue;
+                                    },
+                                }
+                            }
+                            let db = partitions.get_mut(&partition).unwrap();
+                            let response = db.run(*operation).map_err(|StorageError(error)| error);
+                            let opened = match &response {
+                                Ok(CacheResult::Open(id)) => Some(*id),
+                                _ => None,
+                            };
+                            if callback.send(response).is_err()
+                                && let Some(id) = opened
+                            {
+                                db.release(id);
+                            }
+                            if db.persistent && db.handles.is_empty() {
+                                partitions.remove(&partition);
+                            }
+                        },
+                        CacheStorageThreadMessage::Release(partition, id) => {
+                            if let Some(db) = partitions.get_mut(&partition) {
+                                db.release(id);
+                                if db.persistent && db.handles.is_empty() {
+                                    partitions.remove(&partition);
+                                }
+                            }
+                        },
+                        CacheStorageThreadMessage::Exit(ack) => {
+                            partitions.clear();
+                            let _ = ack.send(());
+                            break;
+                        },
+                    }
+                }
             })
             .expect("Thread spawning failed");
-
-        CacheStorageThreadHandle::new(generic_sender)
+        CacheStorageThreadHandle::new(sender)
     }
 }
 
-struct CacheStorageThread<E: CacheStorageEngine> {
-    receiver: GenericReceiver<CacheStorageThreadMessage>,
-    // Note: a sender to self might be required later for the storage engine.
-    _sender: GenericSender<CacheStorageThreadMessage>,
-    engine: E,
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-impl<E> CacheStorageThread<E>
-where
-    E: CacheStorageEngine,
-{
-    pub fn new(
-        _sender: GenericSender<CacheStorageThreadMessage>,
-        receiver: GenericReceiver<CacheStorageThreadMessage>,
-        engine: E,
-    ) -> CacheStorageThread<E> {
-        CacheStorageThread {
-            _sender,
-            receiver,
-            engine,
-        }
-    }
+    #[test]
+    fn reads_legacy_cached_metadata_without_dropping_a_new_range_flag() {
+        let url = ServoUrl::parse("https://example.com/").unwrap();
+        let status = HttpStatus::default();
+        let headers = Serde(HeaderMap::new());
+        let legacy = (
+            status.clone(),
+            ResponseType::Basic,
+            headers.clone(),
+            Some(url.clone()),
+            vec![url.clone()],
+            false,
+            None::<Vec<u8>>,
+        );
+        let bytes = postcard::to_stdvec(&legacy).unwrap();
+        let decoded = decode_cached_response(&bytes).ok().unwrap();
+        assert_eq!(decoded.url.as_ref(), Some(&url));
+        assert!(!decoded.range_requested);
 
-    pub fn start(&mut self) {
-        while let Ok(message) = self.receiver.recv() {
-            match message {
-                CacheStorageThreadMessage::HasCache {
-                    cache_name,
-                    callback,
-                    proxy: _,
-                    origin,
-                } => {
-                    let result = self.engine.has_cache(origin.clone(), &cache_name);
-                    if callback
-                        .send(CacheStorageThreadResponse::HasCacheResult(
-                            result.map_err(|e| format!("{:?}", e)),
-                        ))
-                        .is_err()
-                    {
-                        error!("Failed to send response to script for HasCache message.");
-                    }
-                },
-                CacheStorageThreadMessage::OpenCache {
-                    cache_name,
-                    callback,
-                    proxy,
-                    origin,
-                } => {
-                    let result = self
-                        .engine
-                        .open_cache(origin.clone(), cache_name.clone(), &proxy);
-                    if callback
-                        .send(CacheStorageThreadResponse::OpenCacheResult {
-                            result: result.map_err(|e| format!("{:?}", e)),
-                            cache_name,
-                        })
-                        .is_err()
-                    {
-                        error!("Failed to send response to script for OpenCache message.");
-                    }
-                },
-                CacheStorageThreadMessage::Keys {
-                    cache_name,
-                    callback,
-                    origin,
-                } => {
-                    let result = self.engine.keys(origin.clone(), &cache_name);
-                    if callback
-                        .send(CacheStorageThreadResponse::KeysResult(
-                            result.map_err(|e| format!("{:?}", e)),
-                        ))
-                        .is_err()
-                    {
-                        error!("Failed to send response to script for Keys message.");
-                    }
-                },
-                CacheStorageThreadMessage::DeleteCache {
-                    cache_name,
-                    callback,
-                    proxy,
-                    origin,
-                } => {
-                    let result = self
-                        .engine
-                        .delete_cache(origin.clone(), &cache_name, &proxy);
-                    if callback
-                        .send(CacheStorageThreadResponse::DeleteCacheResult(
-                            result.map_err(|e| format!("{:?}", e)),
-                        ))
-                        .is_err()
-                    {
-                        error!("Failed to send response to script for DeleteCache message.");
-                    }
-                },
-                CacheStorageThreadMessage::Exit(sender) => {
-                    let _ = sender.send(());
-                    break;
-                },
-            }
-        }
+        let current = CachedResponse {
+            status,
+            response_type: ResponseType::Opaque,
+            headers,
+            url: Some(url),
+            url_list: Vec::new(),
+            redirected: false,
+            body: None,
+            range_requested: true,
+        };
+        let bytes = postcard::to_stdvec(&current).unwrap();
+        assert!(decode_cached_response(&bytes).ok().unwrap().range_requested);
+
+        let mut corrupt = bytes;
+        *corrupt.last_mut().unwrap() = 42;
+        assert!(decode_cached_response(&corrupt).is_err());
     }
 }

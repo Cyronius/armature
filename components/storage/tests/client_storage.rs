@@ -3,7 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::path::PathBuf;
+use std::time::SystemTime;
 
+use net_traits::pub_domains::{StoragePartition, TopLevelPartition};
 use rusqlite::Connection;
 use servo_base::generic_channel;
 use servo_base::generic_channel::GenericCallback;
@@ -15,6 +17,10 @@ use storage::ClientStorageThreadFactory;
 use storage_traits::client_storage::{
     ClientStorageThreadHandle, ClientStorageThreadMessage, StorageIdentifier, StorageProxyMap,
     StorageType,
+};
+use storage_traits::service_worker::{
+    ServiceWorkerScriptType, ServiceWorkerUpdateCache, StoredServiceWorker,
+    StoredServiceWorkerRegistration, StoredServiceWorkerScript,
 };
 
 fn install_test_namespace() {
@@ -62,6 +68,105 @@ fn test_exit() {
     // Workaround for https://github.com/servo/servo/issues/32912
     #[cfg(windows)]
     std::thread::sleep(std::time::Duration::from_millis(1000));
+}
+
+#[test]
+fn service_worker_scripts_and_lifecycle_survive_reopening_the_partition() {
+    let profile = tempfile::tempdir().unwrap();
+    let open = |temporary| {
+        <ClientStorageThreadHandle as ClientStorageThreadFactory>::new(
+            Some(profile.path().to_path_buf()),
+            temporary,
+        )
+    };
+    let close = |handle: ClientStorageThreadHandle| {
+        let (sender, receiver) = generic_channel::channel().unwrap();
+        handle.send(ClientStorageThreadMessage::Exit(sender)).unwrap();
+        receiver.recv().unwrap();
+    };
+    let scope = ServoUrl::parse("https://worker.example/app/").unwrap();
+    let partition = StoragePartition {
+        origin: scope.origin(),
+        top_level_partition: TopLevelPartition::for_top_level(&scope.origin()),
+    };
+    let another_top_level = ServoUrl::parse("https://top-level.example/").unwrap();
+    let other_partition = StoragePartition {
+        top_level_partition: TopLevelPartition::for_top_level(&another_top_level.origin()),
+        ..partition.clone()
+    };
+    let script_url = scope.join("sw.js").unwrap();
+    let module_url = scope.join("dependency.js").unwrap();
+    let resource = |url: &ServoUrl, body: &'static [u8]| {
+        let mut headers = http::HeaderMap::new();
+        headers.insert(http::header::CONTENT_TYPE, "text/javascript".parse().unwrap());
+        (url.clone(), StoredServiceWorkerScript {
+            final_url: url.clone(),
+            headers: Some(hyper_serde::Serde(headers)),
+            bytes: body.into(),
+            muted_errors: false,
+        })
+    };
+    let active = StoredServiceWorker {
+        script_url: script_url.clone(),
+        script_type: ServiceWorkerScriptType::Classic,
+        digest: [1; 32],
+        resources: vec![resource(&script_url, b"/* installed classic script */")],
+    };
+    let waiting = StoredServiceWorker {
+        script_url: script_url.clone(),
+        script_type: ServiceWorkerScriptType::Module,
+        digest: [2; 32],
+        resources: vec![
+            resource(&script_url, b"import './dependency.js';"),
+            resource(&module_url, b"export const ready = true;"),
+        ],
+    };
+    let checked = SystemTime::now();
+    let mut registration = StoredServiceWorkerRegistration {
+        scope_url: scope.clone(),
+        update_via_cache: ServiceWorkerUpdateCache::Imports,
+        last_update_check: Some(checked),
+        active: Some(active),
+        waiting: None,
+    };
+    let handle = open(false);
+    handle.store_service_worker_registration(partition.clone(), registration.clone())
+        .recv().unwrap().unwrap();
+    registration.update_via_cache = ServiceWorkerUpdateCache::None;
+    registration.waiting = Some(waiting);
+    handle.store_service_worker_registration(partition.clone(), registration)
+        .recv().unwrap().unwrap();
+    close(handle);
+
+    let temporary = open(true);
+    assert!(temporary.service_worker_registrations(partition.clone())
+        .recv().unwrap().unwrap().is_empty());
+    close(temporary);
+
+    let handle = open(false);
+    assert!(handle.service_worker_registrations(other_partition)
+        .recv().unwrap().unwrap().is_empty());
+    let mut records = handle.service_worker_registrations(partition.clone())
+        .recv().unwrap().unwrap();
+    assert_eq!(records.len(), 1);
+    let record = records.pop().unwrap();
+    assert_eq!(record.scope_url, scope);
+    assert_eq!(record.last_update_check, Some(checked));
+    assert_eq!(record.update_via_cache, ServiceWorkerUpdateCache::None);
+    assert_eq!(record.active.unwrap().digest, [1; 32]);
+    let waiting = record.waiting.unwrap();
+    assert_eq!(waiting.script_type, ServiceWorkerScriptType::Module);
+    assert_eq!(waiting.resources[1].0, module_url);
+    assert_eq!(waiting.resources[1].1.bytes.as_ref(), b"export const ready = true;");
+    assert_eq!(waiting.resources[1].1.headers.as_ref().unwrap().0[http::header::CONTENT_TYPE],
+        "text/javascript");
+    handle.delete_service_worker_registration(partition.clone(), scope)
+        .recv().unwrap().unwrap();
+    close(handle);
+
+    let handle = open(false);
+    assert!(handle.service_worker_registrations(partition).recv().unwrap().unwrap().is_empty());
+    close(handle);
 }
 
 #[test]

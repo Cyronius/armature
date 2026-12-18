@@ -10,7 +10,6 @@
 ./components/script/dom/audio/channelmergernode.rs 2
 ./components/script/dom/audio/channelsplitternode.rs 2
 ./components/script/dom/audio/iirfilternode.rs 3
-./components/script/dom/audio/mediastreamaudiosourcenode.rs 1
 ./components/script/dom/audio/offlineaudiocontext.rs 1
 ./components/script/dom/audio/oscillatornode.rs 1
 ./components/script/dom/audio/pannernode.rs 4
@@ -65,8 +64,8 @@
 ./components/script/dom/stream/writablestream.rs 1
 ./components/script/dom/timeranges.rs 2
 ./components/script/dom/webgl/webglrenderingcontext.rs 4
-./components/script/dom/webrtc/rtcdatachannel.rs 2
-./components/script/dom/webrtc/rtcpeerconnection.rs 2
+./components/script/dom/webrtc/rtcdatachannel.rs 3
+./components/script/dom/webrtc/rtcpeerconnection.rs 3
 ./components/script/dom/webvtt/texttrack.rs 1
 ./components/script/dom/webvtt/vttcue.rs 2
 ./components/script/dom/webvtt/vttregion.rs 5

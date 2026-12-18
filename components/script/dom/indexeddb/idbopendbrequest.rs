@@ -7,12 +7,7 @@ use js::context::JSContext;
 use js::conversions::ToJSValConvertible;
 use js::jsval::UndefinedValue;
 use js::rust::HandleValue;
-use profile_traits::generic_callback::GenericCallback;
 use script_bindings::reflector::reflect_dom_object;
-use servo_base::generic_channel::GenericSend;
-use servo_url::origin::ImmutableOrigin;
-use storage_traits::client_storage::StorageProxyMap;
-use storage_traits::indexeddb::{BackendResult, IndexedDBThreadMsg, SyncOperation};
 use stylo_atoms::Atom;
 use uuid::Uuid;
 
@@ -21,7 +16,6 @@ use crate::dom::bindings::codegen::Bindings::IDBOpenDBRequestBinding::IDBOpenDBR
 use crate::dom::bindings::codegen::Bindings::IDBTransactionBinding::IDBTransactionMode;
 use crate::dom::bindings::error::Error;
 use crate::dom::bindings::inheritance::Castable;
-use crate::dom::bindings::refcounted::Trusted;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{DomRoot, MutNullableDom};
 use crate::dom::event::{Event, EventBubbles, EventCancelable};
@@ -30,75 +24,7 @@ use crate::dom::indexeddb::idbdatabase::IDBDatabase;
 use crate::dom::indexeddb::idbrequest::IDBRequest;
 use crate::dom::indexeddb::idbtransaction::IDBTransaction;
 use crate::dom::indexeddb::idbversionchangeevent::IDBVersionChangeEvent;
-use crate::dom::indexeddb::key::map_backend_error_to_dom_error;
 use crate::realms::enter_auto_realm;
-
-#[derive(Clone)]
-struct OpenRequestListener {
-    open_request: Trusted<IDBOpenDBRequest>,
-}
-
-impl OpenRequestListener {
-    /// The continuation of the parallel steps of
-    /// <https://www.w3.org/TR/IndexedDB/#dom-idbfactory-deletedatabase>
-    fn handle_delete_db(&self, cx: &mut JSContext, result: BackendResult<u64>) {
-        // Step 4.1: Let result be the result of deleting a database, with storageKey, name, and request.
-        // Note: done with the `result` argument.
-
-        // Step 4.2: Set request’s processed flag to true.
-        // The backend tracks this flag for connection queue processing.
-
-        // Step 3: Queue a database task to run these steps:
-        // Note: we are in the queued task.
-
-        let open_request = self.open_request.root();
-        let global = open_request.global();
-
-        // Note: setting the done flag here as it is done in both branches below.
-        open_request.idbrequest.set_ready_state_done();
-
-        rooted!(&in(cx) let mut rval = UndefinedValue());
-
-        let mut realm = enter_auto_realm(cx, &*open_request);
-        let cx = &mut realm.current_realm();
-
-        match result {
-            Ok(version) => {
-                // Step 4.3.2: Otherwise,
-                // set request’s result to undefined,
-                // set request’s done flag to true,
-                // and fire a version change event named success at request with result and null.
-                open_request.set_result(rval.handle());
-                let _ = IDBVersionChangeEvent::fire_version_change_event(
-                    cx,
-                    &global,
-                    open_request.upcast(),
-                    Atom::from("success"),
-                    version,
-                    None,
-                );
-            },
-            Err(err) => {
-                // Step 4.3.1:
-                // If result is an error,
-                // set request’s error to result,
-                // set request’s done flag to true,
-                // and fire an event named error at request
-                // with its bubbles and cancelable attributes initialized to true.
-                let error = map_backend_error_to_dom_error(err);
-                open_request.set_error(cx, Some(error));
-                let event = Event::new(
-                    cx,
-                    &global,
-                    Atom::from("error"),
-                    EventBubbles::Bubbles,
-                    EventCancelable::Cancelable,
-                );
-                event.fire(cx, open_request.upcast());
-            },
-        }
-    }
-}
 
 #[dom_struct]
 pub struct IDBOpenDBRequest {
@@ -125,12 +51,6 @@ impl IDBOpenDBRequest {
 
     pub(crate) fn get_id(&self) -> Uuid {
         self.id
-    }
-
-    pub(crate) fn connection(&self) -> DomRoot<IDBDatabase> {
-        self.pending_connection
-            .get()
-            .expect("A connection should exist for the db.")
     }
 
     pub(crate) fn get_or_init_connection(
@@ -218,7 +138,7 @@ impl IDBOpenDBRequest {
             // Step 10.6.2: If didThrow is true, run abort a transaction with
             // transaction and a newly created "AbortError" DOMException.
             if did_throw {
-                transaction.initiate_abort(cx, Error::Abort(None));
+                transaction.initiate_abort(cx, Some(Error::Abort(None)));
                 transaction.request_backend_abort();
             } else {
                 // The upgrade transaction auto-commits once inactive and quiescent.
@@ -231,40 +151,17 @@ impl IDBOpenDBRequest {
         self.pending_connection.get()
     }
 
-    pub(crate) fn delete_database(
-        &self,
-        storage_key: ImmutableOrigin,
-        name: String,
-        proxy_map: StorageProxyMap,
-    ) -> Result<(), ()> {
-        let global = self.global();
-
-        let task_source = global
-            .task_manager()
-            .database_access_task_source()
-            .to_sendable();
-        let response_listener = OpenRequestListener {
-            open_request: Trusted::new(self),
-        };
-        let callback = GenericCallback::new(move |message| {
-            let response_listener = response_listener.clone();
-            task_source.queue(task!(request_callback: move |cx| {
-                response_listener.handle_delete_db(cx, message.unwrap());
-            }))
-        })
-        .expect("Could not create delete database callback");
-
-        let delete_operation =
-            SyncOperation::DeleteDatabase(callback, storage_key, name, proxy_map, self.get_id());
-
-        if global
-            .storage_threads()
-            .send(IndexedDBThreadMsg::Sync(delete_operation))
-            .is_err()
-        {
-            return Err(());
-        }
-        Ok(())
+    pub(crate) fn dispatch_delete_success(&self, cx: &mut JSContext, old_version: u64) {
+        self.set_result(HandleValue::undefined());
+        self.set_ready_state_done();
+        let _ = IDBVersionChangeEvent::fire_version_change_event(
+            cx,
+            &self.global(),
+            self.upcast(),
+            Atom::from("success"),
+            old_version,
+            None,
+        );
     }
 
     pub fn set_result(&self, result: HandleValue) {

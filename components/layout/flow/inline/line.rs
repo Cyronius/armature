@@ -27,7 +27,7 @@ use crate::fragment_tree::{
     BaseFragment, BaseFragmentInfo, BoxFragment, Fragment, FragmentFlags, TextFragment,
 };
 use crate::geom::{
-    LogicalRect, LogicalSides, LogicalVec2, PhysicalRect, PhysicalSize, ToLogical,
+    LogicalRect, LogicalSides, LogicalVec2, PhysicalRect, PhysicalSides, PhysicalSize, ToLogical,
     ToLogicalWithContainingBlock,
 };
 use crate::positioned::{
@@ -589,6 +589,22 @@ impl LineItemLayout<'_, '_> {
             margin.to_physical(containing_block_writing_mode),
             None, /* specific_layout_info */
         );
+
+        let trim = inline_box_state.base.text_box_trim_for_inline_box();
+        if !trim.start.is_zero() || !trim.end.is_zero() {
+            let (top, right, bottom, left) = if containing_block_writing_mode.is_vertical() {
+                if containing_block_writing_mode.is_vertical_lr() {
+                    (Au::zero(), trim.end, Au::zero(), trim.start)
+                } else {
+                    (Au::zero(), trim.start, Au::zero(), trim.end)
+                }
+            } else {
+                (trim.start, Au::zero(), trim.end, Au::zero())
+            };
+            fragment.ensure_rare_data().text_box_trim =
+                Some(PhysicalSides::new(top, right, bottom, left));
+        }
+
         if self.for_block_level {
             fragment.base.flags.insert(FragmentFlags::DO_NOT_PAINT);
         }

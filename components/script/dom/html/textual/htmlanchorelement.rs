@@ -35,6 +35,7 @@ use crate::dom::html::links::htmlhyperlinkelementutils::{
 };
 use crate::dom::html::links::relations::{LinkRelations, follow_hyperlink};
 use crate::dom::mouseevent::MouseEvent;
+use crate::dom::performanceresourcetiming::InitiatorType;
 use crate::dom::node::virtualmethods::VirtualMethods;
 use crate::dom::node::{Node, NodeTraits};
 use crate::fetch::fetch::RequestWithGlobalScope;
@@ -82,7 +83,10 @@ impl HTMLAnchorElement {
         .credentials_mode(net_traits::request::CredentialsMode::Include);
         global.fetch(
             request,
-            crate::dom::navigator::BeaconFetchListener { url },
+            crate::dom::navigator::BeaconFetchListener {
+                url,
+                initiator_type: InitiatorType::Beacon,
+            },
             global.task_manager().networking_task_source().into(),
         );
     }

@@ -60,8 +60,11 @@ impl Callback for RepresentationDataPromiseFulfillmentHandler {
             // 1.1 Let dataAsBytes be the result of UTF-8 encoding v.
             let data_as_bytes = match DOMString::from_jsval(cx, v, StringificationBehavior::Default)
             {
-                Ok(ConversionResult::Success(s)) => s.as_bytes(cx.no_gc()).to_owned(),
-                _ => return,
+                Ok(ConversionResult::Success(s)) => String::from(s).into_bytes(),
+                _ => {
+                    self.promise.reject_error(cx, Error::JSFailed);
+                    return;
+                },
             };
 
             // 1.2 Let blobData be a Blob created using dataAsBytes with its type set to mimeType, serialized.
@@ -80,6 +83,11 @@ impl Callback for RepresentationDataPromiseFulfillmentHandler {
         {
             // 2.1 Resolve p with v.
             self.promise.resolve(cx, v);
+        } else {
+            self.promise.reject_error(
+                cx,
+                Error::Type(c"Clipboard item data must be a string or Blob".to_owned()),
+            );
         }
     }
 }

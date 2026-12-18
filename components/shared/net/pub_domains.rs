@@ -219,3 +219,34 @@ impl Site {
         }
     }
 }
+
+/// The top-level site and whether the browsing context chain crosses sites.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, MallocSizeOf, PartialEq, Serialize)]
+pub struct TopLevelPartition {
+    pub site: Site,
+    pub cross_site_ancestor: bool,
+}
+
+impl TopLevelPartition {
+    pub fn for_top_level(origin: &ImmutableOrigin) -> Self {
+        Self {
+            site: Site::from_origin(origin),
+            cross_site_ancestor: false,
+        }
+    }
+
+    pub fn for_descendant(&self, origin: &ImmutableOrigin) -> Self {
+        Self {
+            site: self.site.clone(),
+            cross_site_ancestor: self.cross_site_ancestor ||
+                self.site != Site::from_origin(origin),
+        }
+    }
+}
+
+/// A browsing storage partition keyed by the resource origin and the top-level partition.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, MallocSizeOf, PartialEq, Serialize)]
+pub struct StoragePartition {
+    pub origin: ImmutableOrigin,
+    pub top_level_partition: TopLevelPartition,
+}

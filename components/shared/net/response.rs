@@ -50,13 +50,14 @@ pub enum ResponseBody {
     Receiving(Vec<u8>),
     #[serde(with = "serde_bytes")]
     Done(Vec<u8>),
+    Failed(NetworkError),
 }
 
 impl ResponseBody {
     pub fn is_done(&self) -> bool {
         match *self {
             ResponseBody::Done(..) => true,
-            ResponseBody::Empty | ResponseBody::Receiving(..) => false,
+            ResponseBody::Empty | ResponseBody::Receiving(..) | ResponseBody::Failed(_) => false,
         }
     }
 }
@@ -95,6 +96,7 @@ pub struct ResponseInit {
 /// A [Response](https://fetch.spec.whatwg.org/#concept-response) as defined by the Fetch spec
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
 pub struct Response {
+    pub service_worker_controller: Option<crate::ServiceWorkerController>,
     pub response_type: ResponseType,
     pub termination_reason: Option<TerminationReason>,
     url: Option<ServoUrl>,
@@ -139,6 +141,7 @@ pub struct Response {
 impl Response {
     pub fn new(url: ServoUrl, resource_timing: ResourceFetchTiming) -> Response {
         Response {
+            service_worker_controller: None,
             response_type: ResponseType::Default,
             termination_reason: None,
             url: Some(url),
@@ -173,6 +176,7 @@ impl Response {
 
     pub fn network_error(e: NetworkError) -> Response {
         Response {
+            service_worker_controller: None,
             response_type: ResponseType::Error(e),
             termination_reason: None,
             url: None,
@@ -337,10 +341,14 @@ impl Response {
         // TODO: Clean this up by only constructing necessary fields.
         fn init_metadata(response: &Response, url: &ServoUrl) -> Metadata {
             let mut metadata = Metadata::default(url.clone());
+            metadata.cache_state = response.cache_state;
+            metadata.service_worker_controller = response.service_worker_controller.clone();
             metadata.set_content_type(extract_mime_type_as_mime(&response.headers).as_ref());
             metadata.location_url.clone_from(&response.location_url);
             metadata.headers = Some(Serde(response.headers.clone()));
             metadata.status.clone_from(&response.status);
+            metadata.url_list.clone_from(&response.url_list);
+            metadata.range_requested = response.range_requested;
             metadata.referrer.clone_from(&response.referrer);
             metadata.referrer_policy = response.referrer_policy;
             metadata.redirected = response.actual_response().url_list.len() > 1;
@@ -362,13 +370,18 @@ impl Response {
                 Some(ref url) => {
                     let unsafe_metadata = init_metadata(response, url);
 
+                    let exposed = || {
+                        let mut exposed = crate::ExposedMetadata::from(metadata.unwrap());
+                        exposed.url_list.clone_from(&self.url_list);
+                        exposed
+                    };
                     match self.response_type {
                         ResponseType::Basic => Ok(FetchMetadata::Filtered {
-                            filtered: FilteredMetadata::Basic(metadata.unwrap().into()),
+                            filtered: FilteredMetadata::Basic(exposed()),
                             unsafe_: unsafe_metadata,
                         }),
                         ResponseType::Cors => Ok(FetchMetadata::Filtered {
-                            filtered: FilteredMetadata::Cors(metadata.unwrap().into()),
+                            filtered: FilteredMetadata::Cors(exposed()),
                             unsafe_: unsafe_metadata,
                         }),
                         ResponseType::Default => unreachable!(),

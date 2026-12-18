@@ -27,6 +27,7 @@ async function registerServiceWorker()
 
 promise_test(async (test) => {
     registration = await registerServiceWorker();
+    test.add_cleanup(() => registration.unregister());
 
     registration.active.postMessage("test");
     let result = await new Promise(resolve => navigator.serviceWorker.onmessage = e => resolve(e.data));

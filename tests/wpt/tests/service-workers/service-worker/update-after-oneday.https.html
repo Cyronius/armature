@@ -24,10 +24,12 @@ promise_test(function(t) {
           registration = r;
           return wait_for_state(t, registration.installing, 'activated');
         })
-      .then(function() { return with_iframe(scope); })
-      .then(function(f) {
-          frame = f;
-          return wait_for_update(t, registration);
+      .then(function() {
+          const update = wait_for_update(t, registration);
+          return with_iframe(scope).then(function(f) {
+            frame = f;
+            return update;
+          });
         })
       .then(function() {
           assert_equals(registration.installing.scriptURL, expected_url,
@@ -40,8 +42,9 @@ promise_test(function(t) {
         })
       .then(function() {
           // Trigger a non-navigation fetch event
+          const update = wait_for_update(t, registration);
           frame.contentWindow.load_image(normalizeURL('resources/update/sample'));
-          return wait_for_update(t, registration);
+          return update;
        })
        .then(function() {
           frame.remove();

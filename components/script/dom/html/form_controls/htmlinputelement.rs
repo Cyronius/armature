@@ -1781,7 +1781,7 @@ impl HTMLInputElementMethods<crate::DomTypeHolder> for HTMLInputElement {
             (supports_readonly && element.has_attribute(&local_name!("readonly")))
         {
             return Err(Error::InvalidState(Some(
-                "The input element is disabled or read-only".into(),
+                "The control is not mutable".into(),
             )));
         }
 
@@ -1793,7 +1793,7 @@ impl HTMLInputElementMethods<crate::DomTypeHolder> for HTMLInputElement {
             !matches!(self.input_type().as_str(), "file" | "color")
         {
             return Err(Error::Security(Some(
-                "showPicker() is not allowed in a cross-origin frame".into(),
+                "The control is in a cross-origin frame".into(),
             )));
         }
 
@@ -1801,7 +1801,7 @@ impl HTMLInputElementMethods<crate::DomTypeHolder> for HTMLInputElement {
         // a "NotAllowedError" DOMException.
         if !window.has_transient_activation() {
             return Err(Error::NotAllowed(Some(
-                "showPicker() needs a user gesture".into(),
+                "Showing a picker requires transient user activation".into(),
             )));
         }
 

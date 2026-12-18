@@ -40,7 +40,8 @@ pub(crate) struct ServiceWorker {
     script_url: DomRefCell<String>,
     #[no_trace]
     scope_url: ServoUrl,
-    state: Cell<ServiceWorkerState>,
+    #[no_trace]
+    state: Cell<ConstellationServiceWorkerState>,
     #[no_trace]
     worker_id: ServiceWorkerId,
 }
@@ -54,7 +55,7 @@ impl ServiceWorker {
         ServiceWorker {
             eventtarget: EventTarget::new_inherited(),
             script_url: DomRefCell::new(String::from(script_url)),
-            state: Cell::new(ServiceWorkerState::Installing),
+            state: Cell::new(ConstellationServiceWorkerState::Installing),
             scope_url,
             worker_id,
         }
@@ -87,27 +88,21 @@ impl ServiceWorker {
         ServoUrl::parse(&self.script_url.borrow().clone()).unwrap()
     }
 
-    pub(crate) fn set_state(&self, state: ConstellationServiceWorkerState) {
-        match state {
-            ConstellationServiceWorkerState::Parsed => {
-                debug_assert!(false, "An update is never for the parsed state.")
-            },
-            ConstellationServiceWorkerState::Installing => {
-                self.state.set(ServiceWorkerState::Installing);
-            },
-            ConstellationServiceWorkerState::Installed => {
-                self.state.set(ServiceWorkerState::Installed);
-            },
-            ConstellationServiceWorkerState::Activating => {
-                self.state.set(ServiceWorkerState::Activating);
-            },
-            ConstellationServiceWorkerState::Activated => {
-                self.state.set(ServiceWorkerState::Activated);
-            },
-            ConstellationServiceWorkerState::Redundant => {
-                self.state.set(ServiceWorkerState::Redundant);
-            },
+    pub(crate) fn controller_info(&self) -> net_traits::ServiceWorkerController {
+        net_traits::ServiceWorkerController {
+            worker_id: self.worker_id,
+            script_url: self.get_script_url(),
+            scope_url: self.scope_url.clone(),
+            top_level_partition: self.global().top_level_partition(),
         }
+    }
+
+    pub(crate) fn set_state(&self, state: ConstellationServiceWorkerState) -> bool {
+        if state <= self.state.get() {
+            return false;
+        }
+        self.state.set(state);
+        true
     }
 
     /// <https://w3c.github.io/ServiceWorker/#service-worker-postmessage>
@@ -118,20 +113,22 @@ impl ServiceWorker {
         transfer: CustomAutoRooterGuard<Vec<*mut JSObject>>,
     ) -> ErrorResult {
         // Step 1
-        if let ServiceWorkerState::Redundant = self.state.get() {
+        if self.state.get() == ConstellationServiceWorkerState::Redundant {
             return Err(Error::InvalidState(None));
         }
         // Step 7
         let data = structuredclone::write(cx, message, Some(transfer))?;
         let incumbent = GlobalScope::incumbent().expect("no incumbent global?");
-        let pipeline_id = incumbent.pipeline_id();
         let msg_vec = DOMMessage {
             origin: incumbent.origin().immutable().clone(),
-            pipeline_id,
             data,
         };
-        let _ = self.global().script_to_constellation_chan().send(
-            ScriptToConstellationMessage::ForwardDOMMessage(msg_vec, self.scope_url.clone()),
+        let _ = incumbent.script_to_constellation_chan().send(
+            ScriptToConstellationMessage::ForwardDOMMessage(
+                msg_vec,
+                self.scope_url.clone(),
+                self.worker_id,
+            ),
         );
         Ok(())
     }
@@ -140,7 +137,14 @@ impl ServiceWorker {
 impl ServiceWorkerMethods<crate::DomTypeHolder> for ServiceWorker {
     /// <https://w3c.github.io/ServiceWorker/#service-worker-state-attribute>
     fn State(&self) -> ServiceWorkerState {
-        self.state.get()
+        match self.state.get() {
+            ConstellationServiceWorkerState::Parsed |
+            ConstellationServiceWorkerState::Installing => ServiceWorkerState::Installing,
+            ConstellationServiceWorkerState::Installed => ServiceWorkerState::Installed,
+            ConstellationServiceWorkerState::Activating => ServiceWorkerState::Activating,
+            ConstellationServiceWorkerState::Activated => ServiceWorkerState::Activated,
+            ConstellationServiceWorkerState::Redundant => ServiceWorkerState::Redundant,
+        }
     }
 
     /// <https://w3c.github.io/ServiceWorker/#service-worker-url-attribute>

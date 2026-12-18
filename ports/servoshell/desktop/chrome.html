@@ -39,6 +39,7 @@
   #tag svg { width: 12px; height: 12px; color: var(--dim); }
   #tag .spin { width: 12px; height: 12px; }
   #tag[data-plain="true"] svg { color: var(--attention); }
+  #tag[data-privacy="true"] { color: var(--text); }
   #corner { display: grid; place-items: center; width: 40px; height: 40px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   #corner svg { width: 20px; height: 20px; }
   #corner:hover { background: var(--hover); }
@@ -751,8 +752,10 @@
     const tag = byId("tag");
     const plain = Boolean(tab?.url?.startsWith("http:"));
     tag.dataset.plain = String(plain);
+    tag.dataset.privacy = String(Boolean(browser.privacy));
     tag.innerHTML = tab?.loading ? SPIN : svg(plain ? "unlocked" : "lock");
     tag.append(hostOf(tab?.url) + (plain ? " (not encrypted)" : ""));
+    if (browser.privacy) tag.append(" · Privacy mode");
     if (hints > 0) tag.append(make("span", "hint", "Alt opens Armature"));
     tag.setAttribute("aria-label", "Site: " + hostOf(tab?.url) + ". Open the command bar");
   }
@@ -1106,6 +1109,7 @@
 
   const COMMANDS = [
     {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => send("newTab")},
+    {label: "New privacy window", key: "Ctrl+Shift+P", icon: "lock", run: () => { closeBar(); send("newPrivacyWindow"); }},
     {label: "Close this tab", key: "Ctrl+W", icon: "close", when: () => active(), run: () => { const tab = active(); closeBar(); send("closeTab", {tab: tab.id}); }},
     {label: "Reload", key: "Ctrl+R", icon: "reload", when: () => active(), run: () => { closeBar(); send("reload"); }},
     {label: "Back", key: "Alt+Left", icon: "back", when: () => active()?.back, run: () => { closeBar(); send("back"); }},
@@ -1402,6 +1406,7 @@
     const keys = view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       docked ? [leave, "Type for commands"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
+    if (browser.privacy) keys.push("Privacy mode: nothing is saved");
     byId("foot").replaceChildren(...(list.length || view === "edit" ? keys : []).map(hint => make("span", "", hint)));
     byId("bar").classList.toggle("blank", classic && !list.length && view !== "edit");
     report();
@@ -3506,6 +3511,7 @@
     const firstBookmark = bookmarkCount === 0 && (state.bookmarks || []).length > 0;
     bookmarkCount = (state.bookmarks || []).length;
     browser = state;
+    document.body.classList.toggle("privacy", Boolean(state.privacy));
     const [width, height] = state.window || [];
     windowWidth = width || windowWidth;
     windowHeight = height || windowHeight;

@@ -8,7 +8,7 @@ use net::http_cache::{CacheKey, HttpCache, HttpCacheAssignment, ValidationStatus
 use net_traits::blob_url_store::UrlWithBlobClaim;
 use net_traits::request::{Referrer, RequestBuilder};
 use net_traits::response::{Response, ResponseBody};
-use net_traits::{ResourceFetchTiming, ResourceTimingType};
+use net_traits::{NetworkError, ResourceFetchTiming, ResourceTimingType};
 use servo_base::id::TEST_PIPELINE_ID;
 use servo_config::prefs::Preferences;
 use servo_url::ServoUrl;
@@ -60,8 +60,39 @@ async fn test_refreshing_resource_sets_done_chan_the_appropriate_value() {
         match body {
             ResponseBody::Receiving(_) => assert!(done_chan.is_some()),
             ResponseBody::Empty | ResponseBody::Done(_) => assert!(done_chan.is_none()),
+            ResponseBody::Failed(_) => unreachable!(),
         }
     }
+}
+
+#[tokio::test]
+async fn test_failed_response_body_is_not_reused() {
+    let url = ServoUrl::parse("https://servo.org").unwrap();
+    let request = RequestBuilder::new(
+        None,
+        UrlWithBlobClaim::new(url.clone(), None),
+        Referrer::NoReferrer,
+    )
+    .pipeline_id(Some(TEST_PIPELINE_ID))
+    .origin(url.origin())
+    .build();
+    let timing = ResourceFetchTiming::new(ResourceTimingType::Navigation);
+    let mut response = Response::new(url, timing);
+    response
+        .headers
+        .insert(CACHE_CONTROL, HeaderValue::from_static("max-age=600"));
+    *response.body.lock() = ResponseBody::Receiving(vec![1, 2, 3]);
+
+    let cache = HttpCache::new(HttpCacheAssignment::Public);
+    cache.store(&request, &response).await;
+    let mut done_chan = None;
+    assert!(cache.construct_response(&request, &mut done_chan).await.is_some());
+    assert!(done_chan.is_some());
+
+    *response.body.lock() = ResponseBody::Failed(NetworkError::ConnectionFailure);
+    let mut next_done_chan = None;
+    assert!(cache.construct_response(&request, &mut next_done_chan).await.is_none());
+    assert!(next_done_chan.is_none());
 }
 
 #[tokio::test]

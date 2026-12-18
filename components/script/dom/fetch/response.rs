@@ -3,7 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::Cell;
+use std::rc::Rc;
 use std::str::FromStr;
+use std::sync::Arc;
 
 use bytes::Bytes;
 use dom_struct::dom_struct;
@@ -11,6 +13,9 @@ use http::header::HeaderMap as HyperHeaders;
 use hyper_serde::Serde;
 use js::rust::{HandleObject, HandleValue};
 use net_traits::http_status::HttpStatus;
+use net_traits::request::{RedirectMode, RequestMode};
+use net_traits::response::ResponseType;
+use net_traits::{ExposedMetadata, Metadata};
 use script_bindings::cell::DomRefCell;
 use script_bindings::cformat;
 use script_bindings::reflector::{Reflector, reflect_dom_object_with_proto};
@@ -31,13 +36,21 @@ use crate::dom::bindings::root::{DomRoot, MutNullableDom};
 use crate::dom::bindings::str::{ByteString, USVString, serialize_jsval_to_json_utf8};
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::headers::{Guard, Headers, is_obs_text, is_vchar};
+use crate::dom::serviceworkerglobalscope::ServiceWorkerEventActivity;
 use crate::dom::stream::readablestream::ReadableStream;
 use crate::dom::stream::underlyingsourcecontainer::UnderlyingSourceType;
 use crate::fetch::body::{
     BodyMixin, BodyType, Extractable, ExtractedBody, body_text_stream,
-    clone_body_stream_for_dom_body, consume_body,
+    clone_body_stream_for_dom_body, consume_body, stream_service_worker_response,
 };
 use crate::runtime::script_runtime::StreamConsumer;
+
+/// Headers and status of an opaque response for native Fetch consumers only.
+#[derive(Clone)]
+struct OpaqueResponse {
+    metadata: ExposedMetadata,
+    range_requested: bool,
+}
 
 #[dom_struct]
 pub(crate) struct Response {
@@ -55,6 +68,9 @@ pub(crate) struct Response {
     url_list: DomRefCell<Vec<ServoUrl>>,
     /// The stream of <https://fetch.spec.whatwg.org/#body>.
     body_stream: MutNullableDom<ReadableStream>,
+    #[no_trace]
+    #[ignore_malloc_size_of = "The headers are stored in the native HTTP header map"]
+    opaque_response: DomRefCell<Option<OpaqueResponse>>,
     /// The stream that receives network delivered bytes for Fetch responses.
     /// This must remain stable even if `body_stream` is replaced by `tee()` branches during `clone()`.
     fetch_body_stream: MutNullableDom<ReadableStream>,
@@ -76,6 +92,7 @@ impl Response {
             url: DomRefCell::new(None),
             url_list: DomRefCell::new(vec![]),
             body_stream: MutNullableDom::new(body_stream),
+            opaque_response: Default::default(),
             fetch_body_stream: MutNullableDom::new(body_stream),
             stream_consumer: DomRefCell::new(None),
             redirected: Cell::new(false),
@@ -101,11 +118,12 @@ impl Response {
     pub(crate) fn new_fetch_response(
         cx: &mut js::context::JSContext,
         global: &GlobalScope,
+        request_id: &Rc<Cell<Option<net_traits::request::RequestId>>>,
     ) -> DomRoot<Response> {
         let stream = ReadableStream::new_with_external_underlying_source(
             cx,
             global,
-            UnderlyingSourceType::FetchResponse,
+            UnderlyingSourceType::FetchResponse(request_id),
         )
         .expect("Failed to create ReadableStream with external underlying source");
         let response = reflect_dom_object_with_proto(
@@ -119,23 +137,94 @@ impl Response {
     }
 
     pub(crate) fn error_stream(&self, cx: &mut js::context::JSContext, error: Error) {
-        if let Some(body) = self.fetch_body_stream.get() {
+        if let Some(body) = self.fetch_body_stream.get()
+            && body.is_readable()
+        {
             body.error_native(cx, error);
+        }
+        let stream_consumer = self.stream_consumer.borrow_mut().take();
+        if let Some(stream_consumer) = stream_consumer {
+            stream_consumer.stream_error(0);
         }
     }
 
     pub(crate) fn is_disturbed(&self) -> bool {
-        let body_stream = self.body_stream.get();
-        body_stream
-            .as_ref()
-            .is_some_and(|stream| stream.is_disturbed())
+        self.body().is_some_and(|stream| stream.is_disturbed())
+    }
+
+    pub(crate) fn internal_body(&self) -> Option<DomRoot<ReadableStream>> {
+        self.body_stream.get()
+    }
+
+    pub(crate) fn service_worker_response(
+        &self,
+        cx: &mut js::context::JSContext,
+        request: &net_traits::request::Request,
+        activity: Option<Arc<ServiceWorkerEventActivity>>,
+    ) -> Result<net_traits::ServiceWorkerResponse, net_traits::NetworkError> {
+        let response_type = match self.Type() {
+            DOMResponseType::Default => ResponseType::Default,
+            DOMResponseType::Basic => ResponseType::Basic,
+            DOMResponseType::Cors => ResponseType::Cors,
+            DOMResponseType::Opaque => ResponseType::Opaque,
+            DOMResponseType::Opaqueredirect => ResponseType::OpaqueRedirect,
+            DOMResponseType::Error => return Err(net_traits::NetworkError::ConnectionFailure),
+        };
+        if self.is_unusable()
+            || response_type == ResponseType::Cors && request.mode == RequestMode::SameOrigin
+            || response_type == ResponseType::Opaque && request.mode != RequestMode::NoCors
+            || response_type == ResponseType::OpaqueRedirect
+                && request.redirect_mode != RedirectMode::Manual
+            || self.Redirected() && request.redirect_mode != RedirectMode::Follow
+        {
+            return Err(net_traits::NetworkError::ConnectionFailure);
+        }
+        let (status, headers, url_list, range_requested) = if matches!(
+            response_type,
+            ResponseType::Opaque | ResponseType::OpaqueRedirect
+        ) {
+            let opaque = self.opaque_response.borrow();
+            let opaque = opaque
+                .as_ref()
+                .ok_or(net_traits::NetworkError::ConnectionFailure)?;
+            (
+                opaque.metadata.status.clone(),
+                opaque.metadata.headers.clone().into_inner(),
+                if opaque.metadata.url_list.is_empty() {
+                    vec![opaque.metadata.final_url.clone()]
+                } else {
+                    opaque.metadata.url_list.clone()
+                },
+                opaque.range_requested,
+            )
+        } else {
+            (
+                self.status.borrow().clone(),
+                self.Headers(cx).get_headers_list(),
+                self.url_list.borrow().clone(),
+                false,
+            )
+        };
+        let body = if request.method == http::Method::HEAD {
+            None
+        } else {
+            self.internal_body()
+                .map(|stream| stream_service_worker_response(cx, &stream, activity))
+                .transpose()
+                .map_err(|_| net_traits::NetworkError::ConnectionFailure)?
+        };
+        Ok(net_traits::ServiceWorkerResponse {
+            status,
+            headers,
+            response_type,
+            range_requested,
+            url_list,
+            body,
+        })
     }
 
     pub(crate) fn is_locked(&self) -> bool {
-        let body_stream = self.body_stream.get();
-        body_stream
-            .as_ref()
-            .is_some_and(|stream| stream.is_locked())
+        self.body().is_some_and(|stream| stream.is_locked())
     }
 }
 
@@ -151,7 +240,10 @@ impl BodyMixin for Response {
     }
 
     fn body(&self) -> Option<DomRoot<ReadableStream>> {
-        self.body_stream.get()
+        if self.is_opaque() {
+            return None;
+        }
+        self.internal_body()
     }
 
     fn get_mime_type(&self, cx: &mut js::context::JSContext) -> Vec<u8> {
@@ -360,6 +452,11 @@ impl ResponseMethods<crate::DomTypeHolder> for Response {
             .url_list
             .borrow_mut()
             .clone_from(&self.url_list.borrow());
+        new_response.redirected.set(self.redirected.get());
+        new_response
+            .opaque_response
+            .borrow_mut()
+            .clone_from(&self.opaque_response.borrow());
 
         // Step 3. Return the result of creating a Response object,
         // given clonedResponse, this’s headers’s guard, and this’s relevant realm.
@@ -465,8 +562,8 @@ fn initialize_response(
 
         // 6.3 If body’s type is non-null and response’s header list does not contain `Content-Type`,
         // then append (`Content-Type`, body’s type) to response’s header list.
-        if let Some(content_type_contents) = &body.content_type &&
-            !response
+        if let Some(content_type_contents) = &body.content_type
+            && !response
                 .Headers(cx)
                 .Has(ByteString::new(b"Content-Type".to_vec()))
                 .unwrap()
@@ -489,6 +586,135 @@ fn serialize_without_fragment(url: &ServoUrl) -> &str {
 }
 
 impl Response {
+    pub(crate) fn is_opaque(&self) -> bool {
+        matches!(
+            self.Type(),
+            DOMResponseType::Opaque | DOMResponseType::Opaqueredirect
+        )
+    }
+
+    pub(crate) fn set_opaque_response(
+        &self,
+        cx: &mut js::context::JSContext,
+        response_type: DOMResponseType,
+        metadata: Metadata,
+    ) {
+        self.set_type(cx, response_type);
+        if response_type == DOMResponseType::Opaqueredirect {
+            self.set_final_url(metadata.final_url.clone());
+            self.set_redirected(metadata.redirected);
+        }
+        if is_null_body_status(metadata.status.raw_code()) {
+            self.body_stream.set(None);
+            self.fetch_body_stream.set(None);
+        }
+        *self.opaque_response.borrow_mut() = Some(OpaqueResponse {
+            range_requested: metadata.range_requested,
+            metadata: metadata.into(),
+        });
+    }
+
+    pub(crate) fn cache_snapshot(
+        &self,
+        cx: &mut js::context::JSContext,
+    ) -> storage_traits::cache_storage::CachedResponse {
+        let response_type = match *self.response_type.borrow() {
+            DOMResponseType::Basic => ResponseType::Basic,
+            DOMResponseType::Cors => ResponseType::Cors,
+            DOMResponseType::Default => ResponseType::Default,
+            DOMResponseType::Error => {
+                ResponseType::Error(net_traits::NetworkError::ConnectionFailure)
+            },
+            DOMResponseType::Opaque => ResponseType::Opaque,
+            DOMResponseType::Opaqueredirect => ResponseType::OpaqueRedirect,
+        };
+        if let Some(opaque) = self.opaque_response.borrow().as_ref() {
+            return storage_traits::cache_storage::CachedResponse {
+                status: opaque.metadata.status.clone(),
+                response_type,
+                headers: opaque.metadata.headers.clone(),
+                url: Some(opaque.metadata.final_url.clone()),
+                url_list: opaque.metadata.url_list.clone(),
+                redirected: opaque.metadata.redirected,
+                body: None,
+                range_requested: opaque.range_requested,
+            };
+        }
+        storage_traits::cache_storage::CachedResponse {
+            status: self.status.borrow().clone(),
+            response_type,
+            headers: Serde(self.Headers(cx).get_headers_list()),
+            url: self.url.borrow().clone(),
+            url_list: self.url_list.borrow().clone(),
+            redirected: self.redirected.get(),
+            body: None,
+            range_requested: false,
+        }
+    }
+
+    pub(crate) fn from_cached(
+        cx: &mut js::context::JSContext,
+        global: &GlobalScope,
+        cached: storage_traits::cache_storage::CachedResponse,
+    ) -> Fallible<DomRoot<Self>> {
+        let response_type = match cached.response_type {
+            ResponseType::Basic => DOMResponseType::Basic,
+            ResponseType::Cors => DOMResponseType::Cors,
+            ResponseType::Default => DOMResponseType::Default,
+            ResponseType::Error(_) => DOMResponseType::Error,
+            ResponseType::Opaque => DOMResponseType::Opaque,
+            ResponseType::OpaqueRedirect => DOMResponseType::Opaqueredirect,
+        };
+        let stream = cached
+            .body
+            .map(|bytes| {
+                ReadableStream::new_from_bytes_with_byte_reading_support(cx, global, bytes)
+            })
+            .transpose()?;
+        let response = reflect_dom_object_with_proto(
+            cx,
+            Box::new(Self::new_inherited(stream.as_deref())),
+            global,
+            None,
+        );
+        if matches!(
+            response_type,
+            DOMResponseType::Opaque | DOMResponseType::Opaqueredirect
+        ) {
+            if let Some(url) = cached.url.clone()
+                && cached.status.raw_code() != 0
+            {
+                let mut metadata = Metadata::default(url);
+                metadata.status = cached.status;
+                metadata.headers = Some(cached.headers);
+                metadata.url_list = cached.url_list;
+                metadata.redirected = cached.redirected;
+                metadata.range_requested = cached.range_requested;
+                response.set_opaque_response(cx, response_type, metadata);
+            } else {
+                // Entries created before opaque replay only have the exposed response.
+                response.set_type(cx, response_type);
+                if response_type == DOMResponseType::Opaqueredirect {
+                    *response.url.borrow_mut() = cached.url;
+                    response.set_redirected(cached.redirected);
+                }
+                response.body_stream.set(None);
+                response.fetch_body_stream.set(None);
+            }
+            response.Headers(cx).set_guard(Guard::Immutable);
+            return Ok(response);
+        }
+        *response.response_type.borrow_mut() = response_type;
+        *response.status.borrow_mut() = cached.status;
+        *response.url.borrow_mut() = cached.url;
+        response.set_url_list(cached.url_list);
+        response.set_redirected(cached.redirected);
+        let headers = response.Headers(cx);
+        headers.set_headers(cached.headers.into_inner());
+        headers.set_guard(Guard::Immutable);
+        Ok(response)
+    }
+
     pub(crate) fn set_type(
         &self,
         cx: &mut js::context::JSContext,
@@ -517,6 +743,10 @@ impl Response {
         *self.url.borrow_mut() = Some(final_url);
     }
 
+    pub(crate) fn set_url_list(&self, url_list: Vec<ServoUrl>) {
+        *self.url_list.borrow_mut() = url_list;
+    }
+
     pub(crate) fn set_redirected(&self, is_redirected: bool) {
         self.redirected.set(is_redirected);
     }
@@ -535,14 +765,12 @@ impl Response {
                 *self.url_list.borrow_mut() = vec![];
                 *self.status.borrow_mut() = HttpStatus::new_error();
                 self.set_headers(cx, None);
-                self.body_stream.set(None);
-                self.fetch_body_stream.set(None);
+                *self.url.borrow_mut() = None;
+                self.set_redirected(false);
             },
             DOMResponseType::Opaqueredirect => {
                 *self.status.borrow_mut() = HttpStatus::new_error();
                 self.set_headers(cx, None);
-                self.body_stream.set(None);
-                self.fetch_body_stream.set(None);
             },
             DOMResponseType::Default => {},
             DOMResponseType::Basic => {},
@@ -597,7 +825,9 @@ impl Response {
         // Note, are these two actually mutually exclusive?
         if let Some(stream_consumer) = self.stream_consumer.borrow().as_ref() {
             stream_consumer.consume_chunk(&chunk);
-        } else if let Some(body) = self.fetch_body_stream.get() {
+        } else if let Some(body) = self.fetch_body_stream.get()
+            && body.is_readable()
+        {
             body.enqueue_native(cx, chunk.to_vec());
         }
     }

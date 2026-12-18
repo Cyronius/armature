@@ -22,7 +22,7 @@ use servo_base::generic_channel::GenericCallback;
 use streams::capture::MediaTrackConstraintSet;
 use streams::device_monitor::MediaDeviceMonitor;
 use streams::registry::MediaStreamId;
-use streams::{MediaOutput, MediaSocket, MediaStreamType};
+use streams::{MediaOutput, MediaSocket, MediaStreamType, VideoFrameSource};
 pub use traits::*;
 use webrtc::{WebRtcController, WebRtcSignaller};
 
@@ -55,6 +55,9 @@ pub trait Backend: Send + Sync {
         &self,
         ty: MediaStreamType,
     ) -> (Box<dyn MediaSocket>, MediaStreamId);
+    fn create_video_frame_source(&self) -> Option<(MediaStreamId, Box<dyn VideoFrameSource>)> {
+        None
+    }
     fn create_audioinput_stream(&self, set: MediaTrackConstraintSet) -> Option<MediaStreamId>;
     fn create_videoinput_stream(&self, set: MediaTrackConstraintSet) -> Option<MediaStreamId>;
     fn create_audio_context(
@@ -64,6 +67,15 @@ pub trait Backend: Send + Sync {
     ) -> Result<Arc<Mutex<AudioContext>>, AudioSinkError>;
     fn create_webrtc(&self, signaller: Box<dyn WebRtcSignaller>) -> WebRtcController;
     fn can_play_type(&self, media_type: &str) -> SupportsMediaType;
+    fn supports_media_source(&self) -> bool {
+        false
+    }
+    fn supports_media_source_type(&self, _media_type: &str) -> bool {
+        false
+    }
+    fn create_media_source(&self) -> Option<Box<dyn player::mse::MediaSource>> {
+        None
+    }
     fn set_capture_mocking(&self, _mock: bool) {}
     /// Allow muting/unmuting the media instances associated with the given client context identifier.
     /// Backend implementations are responsible for keeping a match between client contexts

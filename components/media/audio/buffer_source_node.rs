@@ -10,7 +10,7 @@ use crate::audio_node::{
     AudioNodeEngine, AudioNodeType, AudioScheduledSourceNodeMessage, BlockInfo, ChannelInfo,
     OnEndedCallback, ShouldPlay,
 };
-use crate::block::{Block, Chunk, FRAMES_PER_BLOCK, Tick};
+use crate::block::{Block, Chunk, Tick};
 use crate::param::{Param, ParamType};
 
 /// Control messages directed to AudioBufferSourceNodes.
@@ -78,6 +78,7 @@ pub(crate) struct AudioBufferSourceNode {
     detune: Param,
     /// Whether we need to compute offsets from scratch.
     initialized_pos: bool,
+    finished: bool,
     /// Indicates if the region of audio data designated by loopStart and loopEnd
     /// should be played continuously in a loop.
     loop_enabled: bool,
@@ -114,6 +115,7 @@ impl AudioBufferSourceNode {
             buffer_pos: 0.,
             detune: Param::new_krate(options.detune),
             initialized_pos: false,
+            finished: false,
             loop_enabled: options.loop_enabled,
             loop_end: options.loop_end,
             loop_start: options.loop_start,
@@ -156,6 +158,14 @@ impl AudioNodeEngine for AudioBufferSourceNode {
         AudioNodeType::AudioBufferSourceNode
     }
 
+    fn output_is_active(&mut self, _active_input: bool, output: &Chunk) -> bool {
+        !output.blocks[0].is_silence()
+    }
+
+    fn has_pending_ended_event(&self) -> bool {
+        self.start_at.is_some() && self.onended_callback.is_some()
+    }
+
     fn input_count(&self) -> u32 {
         0
     }
@@ -163,14 +173,18 @@ impl AudioNodeEngine for AudioBufferSourceNode {
     fn process(&mut self, mut inputs: Chunk, info: &BlockInfo) -> Chunk {
         debug_assert!(inputs.is_empty());
 
-        if self.buffer.is_none() {
-            inputs.blocks.push(Default::default());
+        if self.finished ||
+            self.buffer
+                .as_ref()
+                .is_none_or(|buffer| buffer.chans() == 0)
+        {
+            inputs.blocks.push(Block::silence(info.frames));
             return inputs;
         }
 
-        let (start_at, stop_at) = match self.should_play_at(info.frame) {
+        let (start_at, stop_at) = match self.should_play_at(info.frame, info.frames) {
             ShouldPlay::No => {
-                inputs.blocks.push(Default::default());
+                inputs.blocks.push(Block::silence(info.frames));
                 return inputs;
             },
             ShouldPlay::Between(start, end) => (start.0 as usize, end.0 as usize),
@@ -277,16 +291,16 @@ impl AudioNodeEngine for AudioBufferSourceNode {
         // We will output at most this many frames (fewer if we run out of data).
         let frames_to_output = stop_at - start_at;
 
-        // Fast path for the case where we can just copy FRAMES_PER_BLOCK
+        // Fast path for the case where we can just copy a render quantum of
         // frames straight from the buffer.
-        if frames_to_output == FRAMES_PER_BLOCK.0 as usize &&
+        if frames_to_output == info.frames &&
             forward &&
             buffer_offset_per_tick == 1. &&
             self.buffer_pos.trunc() == self.buffer_pos &&
-            self.buffer_pos + (FRAMES_PER_BLOCK.0 as f64) <= actual_loop_end &&
-            FRAMES_PER_BLOCK.0 as f64 <= self.buffer_duration
+            self.buffer_pos + (info.frames as f64) <= actual_loop_end &&
+            info.frames as f64 <= self.buffer_duration
         {
-            let mut block = Block::empty();
+            let mut block = Block::empty(info.frames);
             let pos = self.buffer_pos as usize;
 
             for chan in 0..buffer.chans() {
@@ -294,11 +308,11 @@ impl AudioNodeEngine for AudioBufferSourceNode {
             }
 
             inputs.blocks.push(block);
-            self.buffer_pos += FRAMES_PER_BLOCK.0 as f64;
-            self.buffer_duration -= FRAMES_PER_BLOCK.0 as f64;
+            self.buffer_pos += info.frames as f64;
+            self.buffer_duration -= info.frames as f64;
         } else {
             // Slow path, with interpolation.
-            let mut block = Block::default();
+            let mut block = Block::silence(info.frames);
             block.repeat(buffer.chans());
             block.explicit_repeat();
 
@@ -345,6 +359,7 @@ impl AudioNodeEngine for AudioBufferSourceNode {
         if !self.loop_enabled && (self.buffer_pos < 0. || self.buffer_pos >= buffer.len() as f64) ||
             self.buffer_duration <= 0.
         {
+            self.finished = true;
             self.maybe_trigger_onended_callback();
         }
 
@@ -400,7 +415,7 @@ impl AudioBuffer {
     }
 
     pub fn len(&self) -> usize {
-        self.buffers[0].len()
+        self.buffers.first().map_or(0, Vec::len)
     }
 
     pub fn is_empty(&self) -> bool {

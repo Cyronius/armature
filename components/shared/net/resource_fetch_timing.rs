@@ -30,6 +30,21 @@ pub struct ResourceFetchTiming {
     pub connect_end: Option<CrossProcessInstant>,
     pub start_time: Option<CrossProcessInstant>,
     pub preloaded: bool,
+    /// The response status that Resource Timing exposes for the entry.
+    /// Zero for opaque (cross-origin no-cors) responses.
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-responsestatus>
+    #[serde(default)]
+    pub response_status: Option<u16>,
+    /// The minimized Content-Type that Resource Timing exposes for the entry.
+    /// Empty for opaque (cross-origin no-cors) responses.
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-contenttype>
+    #[serde(default)]
+    pub content_type: Option<String>,
+    /// The content encoding that Resource Timing exposes for the entry.
+    /// Empty for opaque (cross-origin no-cors) responses.
+    /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-contentencoding>
+    #[serde(default)]
+    pub content_encoding: Option<String>,
 }
 
 #[derive(Clone)]
@@ -96,6 +111,9 @@ impl ResourceFetchTiming {
             response_end: None,
             start_time: None,
             preloaded: false,
+            response_status: None,
+            content_type: None,
+            content_encoding: None,
         }
     }
 
@@ -160,6 +178,32 @@ impl ResourceFetchTiming {
         self.redirect_start = None;
         self.connect_start = None;
         self.connect_end = None;
+    }
+
+    /// Record the response status that Resource Timing exposes for one hop of
+    /// a fetch. A zero status (an opaque, cross-origin no-cors response) is
+    /// sticky: once a cross-origin hop masks the entry, later same-origin
+    /// hops in a redirect chain cannot unmask it.
+    pub fn record_response_status(&mut self, status: u16) {
+        if self.response_status != Some(0) {
+            self.response_status = Some(status);
+        }
+    }
+
+    /// Record the minimized Content-Type that Resource Timing exposes for one
+    /// hop of a fetch. An empty content type is sticky, like the zero status.
+    pub fn record_content_type(&mut self, content_type: String) {
+        if self.content_type.as_deref() != Some("") {
+            self.content_type = Some(content_type);
+        }
+    }
+
+    /// Record the content encoding that Resource Timing exposes for one hop of
+    /// a fetch. An empty encoding is sticky, like the zero status.
+    pub fn record_content_encoding(&mut self, content_encoding: String) {
+        if self.content_encoding.as_deref() != Some("") {
+            self.content_encoding = Some(content_encoding);
+        }
     }
 }
 

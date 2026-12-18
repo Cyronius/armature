@@ -62,6 +62,7 @@ use crate::dom::request::Request;
 use crate::dom::response::Response;
 use crate::dom::serviceworkerglobalscope::ServiceWorkerGlobalScope;
 use crate::dom::window::Window;
+use crate::fetch::abort::FetchAbortObservers;
 use crate::fetch::body::BodyMixin;
 use crate::fetch::network_listener::{
     self, FetchResponseListener, NetworkListener, ResourceTimingListener, submit_timing_data,
@@ -262,6 +263,7 @@ fn request_init_from_request(request: NetTraitsRequest, global: &GlobalScope) ->
     .headers(request.headers)
     .unsafe_request(request.unsafe_request)
     .body(request.body)
+    .keep_alive(request.keep_alive)
     .destination(request.destination)
     .synchronous(request.synchronous)
     .mode(request.mode)
@@ -307,7 +309,7 @@ fn abort_fetch_call(
         return;
     };
     // Step 5. If response’s body is non-null and is readable, then error response’s body with error.
-    if let Some(body) = response.body() &&
+    if let Some(body) = response.internal_body() &&
         body.is_readable()
     {
         body.error(cx, abort_reason);
@@ -327,15 +329,22 @@ pub(crate) fn Fetch(
 
     // Step 7. Let responseObject be null.
     // NOTE: We do initialize the object earlier so we can use it to track errors.
-    let response = Response::new_fetch_response(cx, global);
+    let response_request_id = Rc::new(Cell::new(None));
+    let response = Response::new_fetch_response(cx, global, &response_request_id);
     response.Headers(cx).set_guard(Guard::Immutable);
 
     // Step 2. Let requestObject be the result of invoking the initial value of Request as constructor
     //         with input and init as arguments. If this throws an exception, reject p with it and return p.
+    let worker_global = global.is::<ServiceWorkerGlobalScope>();
+    let can_abort = match &init.signal {
+        Some(signal) => signal.is_some(),
+        None => matches!(&input, RequestInfo::Request(_)),
+    };
     rooted!(&in(cx) let mut fetch_call_state = FetchCallState {
         promise: promise.to_traced(),
         response: response.as_traced(),
         locally_aborted: Cell::new(false),
+        abort_observers: (can_abort && !worker_global).then(FetchAbortObservers::new),
     });
     let request_object =
         match Request::constructor(cx, global, None, input, init, Some(&fetch_call_state)) {
@@ -349,6 +358,7 @@ pub(crate) fn Fetch(
     // Step 3. Let request be requestObject’s request.
     let request = request_object.request().clone();
     let request_id = request.id;
+    response_request_id.set(Some(request_id));
 
     // Step 4. If requestObject’s signal is aborted, then:
     let signal = request_object.Signal();
@@ -374,9 +384,13 @@ pub(crate) fn Fetch(
 
     // Step 6. If globalObject is a ServiceWorkerGlobalScope object, then set request’s
     //         service-workers mode to "none".
-    if global.is::<ServiceWorkerGlobalScope>() {
+    if worker_global {
         request_builder.service_workers_mode = ServiceWorkersMode::None;
     }
+    request_builder.service_worker_abort_observer = fetch_call_state
+        .abort_observers
+        .as_ref()
+        .and_then(FetchAbortObservers::subscription_channel);
 
     // Step 8. Let relevantRealm be this’s relevant realm.
     //
@@ -588,6 +602,9 @@ pub(crate) struct FetchCallState {
     pub promise: TracedPromise,
     pub response: Dom<Response>,
     pub locally_aborted: Cell<bool>,
+    #[no_trace]
+    #[ignore_malloc_size_of = "Shared with the IPC router"]
+    abort_observers: Option<FetchAbortObservers>,
 }
 
 impl Rootable for FetchCallState {}
@@ -611,6 +628,9 @@ impl FetchCallState {
         // the case that the `FetchRecord` is gone and the controller inaccessible.
 
         // Step 11.3. Abort controller with requestObject’s signal’s abort reason.
+        if let Some(observers) = &self.abort_observers {
+            observers.abort(cx, abort_reason);
+        }
         if let Some(controller) = global
             .fetch_group_mut()
             .fetch_controller(&request.request().id)
@@ -660,7 +680,7 @@ impl FetchCallState {
                     fill_headers_with_metadata(cx, &self.response, m.into());
                     self.response.set_type(cx, DOMResponseType::Default);
                 },
-                FetchMetadata::Filtered { filtered, .. } => match filtered {
+                FetchMetadata::Filtered { filtered, unsafe_ } => match filtered {
                     FilteredMetadata::Basic(m) => {
                         fill_headers_with_metadata(cx, &self.response, m);
                         self.response.set_type(cx, DOMResponseType::Basic);
@@ -670,11 +690,10 @@ impl FetchCallState {
                         self.response.set_type(cx, DOMResponseType::Cors);
                     },
                     FilteredMetadata::Opaque => {
-                        self.response.set_type(cx, DOMResponseType::Opaque);
+                        self.response.set_opaque_response(cx, DOMResponseType::Opaque, unsafe_);
                     },
-                    FilteredMetadata::OpaqueRedirect(url) => {
-                        self.response.set_type(cx, DOMResponseType::Opaqueredirect);
-                        self.response.set_final_url(url);
+                    FilteredMetadata::OpaqueRedirect(_) => {
+                        self.response.set_opaque_response(cx, DOMResponseType::Opaqueredirect, unsafe_);
                     },
                 },
             },
@@ -695,11 +714,12 @@ impl FetchCallState {
     ) {
         let mut realm = enter_auto_realm(cx, &*self.response);
         let cx = &mut realm.current_realm();
-        if let Err(NetworkError::DecompressionError) = response {
+        if response.is_err() {
             self.response
                 .error_stream(cx, Error::Type(c"Network error occurred".to_owned()));
+        } else {
+            self.response.finish(cx);
         }
-        self.response.finish(cx);
         // TODO
         // ... trailerObject is not supported in Servo yet.
     }
@@ -839,6 +859,7 @@ fn fill_headers_with_metadata(cx: &mut JSContext, r: &Response, m: ExposedMetada
     r.set_headers(cx, Some(m.headers));
     r.set_status(&m.status);
     r.set_final_url(m.final_url);
+    r.set_url_list(m.url_list);
     r.set_redirected(m.redirected);
 }
 
@@ -899,8 +920,13 @@ pub(crate) trait RequestWithGlobalScope {
 
 impl RequestWithGlobalScope for RequestBuilder {
     fn with_global_scope(self, global: &GlobalScope) -> Self {
-        self.client(global.request_client(None))
-            .pipeline_id(Some(global.pipeline_id()))
+        let builder = self.client(global.request_client(None))
+            .pipeline_id(Some(global.pipeline_id()));
+        if global.is::<ServiceWorkerGlobalScope>() {
+            builder.service_workers_mode(ServiceWorkersMode::None)
+        } else {
+            builder
+        }
     }
 }
 

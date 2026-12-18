@@ -6,7 +6,7 @@ use log::error;
 use num_traits::Zero;
 
 use crate::audio_node::{AudioNodeEngine, AudioNodeType, BlockInfo, ChannelInfo};
-use crate::block::{Chunk, FRAMES_PER_BLOCK_USIZE};
+use crate::block::Chunk;
 use crate::delay_node::{CachedUpmixedBlock, DelayBuffer};
 
 /// <https://webaudio.github.io/web-audio-api/#delaywriter>
@@ -80,7 +80,7 @@ impl AudioNodeEngine for DelayWriter {
         debug_assert!(inputs.len() == 1);
 
         let max_delay_frame = self.max_delay_time * info.sample_rate as f64;
-        let max_delay_block = (max_delay_frame / FRAMES_PER_BLOCK_USIZE as f64).ceil() as usize;
+        let max_delay_block = (max_delay_frame / info.frames as f64).ceil() as usize;
 
         // Update the delay line capacity if necessary, and write the input blocks to the internal buffer
         self.update_delay_line_capacity(max_delay_block + 1);
