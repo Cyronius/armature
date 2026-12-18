@@ -64,7 +64,7 @@ typedef sequence<CookieListItem> CookieList;
 // The spec declares the changed and deleted attributes as FrozenArray,
 // which the bindings do not generate yet; `any` + CachedFrozenArray
 // produces the same observable behavior for these readonly attributes.
-[Exposed=Window]
+[Exposed=Window, Pref="dom_cookiestore_enabled"]
 interface CookieChangeEvent : Event {
   constructor(DOMString type, optional CookieChangeEventInit eventInitDict = {});
   readonly attribute /* FrozenArray<CookieListItem> */ any changed;
