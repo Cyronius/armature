@@ -304,8 +304,8 @@ impl ImageResolver {
         result
     }
 
-    /// Armature: rasterize a native SVG tree, or queue a reflow of `node` for when its raster
-    /// is ready.
+    /// Armature: rasterize a native SVG tree. Until its raster is ready, this returns the
+    /// element's previous raster, if any, and queues a reflow of `node` for when it is.
     pub(crate) fn rasterize_svg_tree(
         &self,
         svg_id: Uuid,
@@ -314,10 +314,10 @@ impl ImageResolver {
         viewport: ViewportSize,
         node: OpaqueNode,
     ) -> Option<RasterImage> {
-        let (image_id, result) = self
+        let (image_id, result, is_current) = self
             .image_cache
             .rasterize_svg_tree(svg_id, tree, size, viewport);
-        if result.is_none() {
+        if !is_current {
             self.pending_rasterization_images
                 .lock()
                 .push(PendingRasterizationImage {

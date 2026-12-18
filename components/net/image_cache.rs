@@ -73,6 +73,9 @@ const FALLBACK_RIPPY: &[u8] = include_bytes!("resources/rippy.png");
 /// width/height of the pixmap allocated for rasterization.
 const MAX_SVG_PIXMAP_DIMENSION: u32 = 5000;
 
+/// Armature: native SVG rasters up to this many pixels are drawn on the calling thread.
+const MAX_SYNC_SVG_RASTER_PIXELS: u64 = 256 * 256;
+
 //
 // TODO(gw): Remaining work on image cache:
 //     * Make use of the prefetch support in various parts of the code.
@@ -976,6 +979,74 @@ impl PendingLoad {
     }
 }
 
+/// Armature: paints a native SVG tree at `width` by `height` pixels, scaled down to fit the
+/// tree's raster budget.
+fn render_native_svg_tree(
+    tree: &SvgTree,
+    viewport: ViewportSize,
+    width: u32,
+    height: u32,
+    image_id: PendingImageId,
+) -> RasterImage {
+    let max_pixels = servo_svg::max_raster_pixels(tree);
+    let requested_pixels = f64::from(width) * f64::from(height);
+    let downscale = (f64::from(max_pixels) / requested_pixels)
+        .sqrt()
+        .min(f64::from(MAX_SVG_PIXMAP_DIMENSION) / f64::from(width.max(height)))
+        .min(1.0);
+    let pixmap_width = ((f64::from(width) * downscale) as u32).clamp(1, max_pixels);
+    let pixmap_height =
+        ((f64::from(height) * downscale) as u32).clamp(1, max_pixels / pixmap_width);
+    let transform = tiny_skia::Transform::from_scale(
+        pixmap_width as f32 / viewport.width,
+        pixmap_height as f32 / viewport.height,
+    );
+    let mut bytes = vec![0; pixmap_width as usize * pixmap_height as usize * 4];
+    if let Some(mut pixmap) =
+        tiny_skia::PixmapMut::from_bytes(&mut bytes, pixmap_width, pixmap_height)
+    {
+        // Keep a panic while painting from terminating the engine.
+        SUPPRESS_ABORT_IN_PANIC_HOOK.set(true);
+        let painted = std::panic::catch_unwind(AssertUnwindSafe(|| {
+            servo_svg::render_svg_tree(tree, viewport, transform, &mut pixmap);
+        }));
+        SUPPRESS_ABORT_IN_PANIC_HOOK.set(false);
+        if painted.is_err() {
+            warn!("Painting native SVG tree {image_id:?} at {width}x{height} panicked");
+            pixmap.fill(tiny_skia::Color::TRANSPARENT);
+        }
+    }
+    RasterImage {
+        metadata: ImageMetadata {
+            width: pixmap_width,
+            height: pixmap_height,
+        },
+        format: PixelFormat::RGBA8,
+        frames: vec![ImageFrame {
+            delay: None,
+            byte_range: 0..bytes.len(),
+            width: pixmap_width,
+            height: pixmap_height,
+        }],
+        bytes: Arc::new(bytes),
+        id: None,
+        cors_status: CorsStatus::Safe,
+        load_time: None,
+        is_opaque: false,
+        loop_count: None,
+    }
+}
+
+/// Armature: an outer `<svg>` drawn by the native SVG pipeline.
+struct NativeSvgTree {
+    tree: Arc<SvgTree>,
+    viewport: ViewportSize,
+    /// The id of the rasters of `tree`.
+    image_id: PendingImageId,
+    /// The id of an older tree's finished rasters, painted until `image_id` has one.
+    previous: Option<PendingImageId>,
+}
+
 #[derive(Default, MallocSizeOf)]
 struct RasterizationTask {
     #[ignore_malloc_size_of = "Fn is difficult to measure"]
@@ -1110,6 +1181,13 @@ struct ImageCacheStore {
 }
 
 impl ImageCacheStore {
+    /// Armature: whether any raster of `image_id` has finished.
+    fn has_vector_raster(&self, image_id: PendingImageId) -> bool {
+        self.rasterized_vector_images
+            .iter()
+            .any(|((id, _), task)| *id == image_id && task.result.is_some())
+    }
+
     #[cfg(feature = "test-util")]
     fn number_of_rasterize_tasks(&self) -> usize {
         self.svg_rasterization_task_store.0.len()
@@ -1480,8 +1558,8 @@ pub struct ImageCacheImpl {
     /// Maps an SVGElement uuid to a pending image id in the store
     svg_id_image_id_map: Arc<Mutex<FxHashMap<Uuid, PendingImageId>>>,
     /// Armature: for each outer `<svg>` element drawn by the native SVG pipeline, the tree
-    /// last rasterized and the pending image id of its rasters.
-    native_svg_trees: Mutex<FxHashMap<Uuid, (Arc<SvgTree>, ViewportSize, PendingImageId)>>,
+    /// last rasterized and the ids of its rasters.
+    native_svg_trees: Mutex<FxHashMap<Uuid, NativeSvgTree>>,
     /// The data to use for the broken image icon used when images cannot load.
     broken_image_icon_data: Arc<Vec<u8>>,
     /// Thread pool for image decoding. This is shared with other [`ImageCache`]s in the
@@ -1968,47 +2046,45 @@ impl ImageCache for ImageCacheImpl {
         tree: Arc<SvgTree>,
         requested_size: DeviceIntSize,
         viewport: ViewportSize,
-    ) -> (PendingImageId, Option<RasterImage>) {
+    ) -> (PendingImageId, Option<RasterImage>, bool) {
         let mut store = self.store.lock();
 
-        // A changed tree or viewport gets a new id, and the old rasters are dropped.
-        let (image_id, replaced_id) = {
+        // A changed tree or viewport gets a new id. The newest finished raster stays, to paint
+        // until the new one is ready, so an animating SVG never goes blank.
+        let (image_id, previous, mut dropped_ids) = {
             let mut trees = self.native_svg_trees.lock();
-            match trees.get(&svg_id) {
-                Some((current, current_viewport, image_id))
-                    if Arc::ptr_eq(current, &tree) && *current_viewport == viewport =>
-                {
-                    (*image_id, None)
+            match trees.get_mut(&svg_id) {
+                Some(entry) if Arc::ptr_eq(&entry.tree, &tree) && entry.viewport == viewport => {
+                    (entry.image_id, entry.previous, Vec::new())
                 },
-                _ => {
+                Some(entry) => {
                     let image_id = store.pending_loads.keygen.next();
-                    let replaced = trees
-                        .insert(svg_id, (tree.clone(), viewport, image_id))
-                        .map(|(_, _, image_id)| image_id);
-                    (image_id, replaced)
+                    let (kept, dropped) = if store.has_vector_raster(entry.image_id) {
+                        (Some(entry.image_id), entry.previous)
+                    } else {
+                        (entry.previous, Some(entry.image_id))
+                    };
+                    entry.tree = tree.clone();
+                    entry.viewport = viewport;
+                    entry.image_id = image_id;
+                    entry.previous = kept;
+                    (image_id, kept, dropped.into_iter().collect())
+                },
+                None => {
+                    let image_id = store.pending_loads.keygen.next();
+                    trees.insert(
+                        svg_id,
+                        NativeSvgTree {
+                            tree: tree.clone(),
+                            viewport,
+                            image_id,
+                            previous: None,
+                        },
+                    );
+                    (image_id, None, Vec::new())
                 },
             }
         };
-        let mut evicted_listeners = Vec::new();
-        if let Some(replaced_id) = replaced_id {
-            let sizes = store
-                .rasterized_vector_images
-                .keys()
-                .filter(|(id, _)| *id == replaced_id)
-                .map(|(_, size)| *size)
-                .collect::<Vec<_>>();
-            for size in sizes {
-                evicted_listeners.extend(
-                    store
-                        .remove_rasterized_vector_image(&replaced_id, &size)
-                        .into_iter()
-                        .map(|(pipeline_id, callback)| (pipeline_id, callback, size)),
-                );
-            }
-            store
-                .svg_rasterization_task_store
-                .remove_all_for_id(replaced_id);
-        }
 
         let result = 'result: {
             let entry = store
@@ -2030,76 +2106,88 @@ impl ImageCache for ImageCacheImpl {
                 break 'result None;
             }
 
-            let store_for_task = self.store.clone();
-            self.thread_pool.spawn(move || {
-                let max_pixels = servo_svg::max_raster_pixels(&tree);
-                let requested_pixels = f64::from(width) * f64::from(height);
-                let downscale = (f64::from(max_pixels) / requested_pixels)
-                    .sqrt()
-                    .min(f64::from(MAX_SVG_PIXMAP_DIMENSION) / f64::from(width.max(height)))
-                    .min(1.0);
-                let pixmap_width = ((f64::from(width) * downscale) as u32).clamp(1, max_pixels);
-                let pixmap_height =
-                    ((f64::from(height) * downscale) as u32).clamp(1, max_pixels / pixmap_width);
-                let transform = tiny_skia::Transform::from_scale(
-                    pixmap_width as f32 / viewport.width,
-                    pixmap_height as f32 / viewport.height,
-                );
-                let Some(mut pixmap) = tiny_skia::Pixmap::new(pixmap_width, pixmap_height) else {
-                    return;
-                };
-                // Keep a panic while painting from terminating the engine.
-                SUPPRESS_ABORT_IN_PANIC_HOOK.set(true);
-                let painted = std::panic::catch_unwind(AssertUnwindSafe(|| {
-                    servo_svg::render_svg_tree(&tree, viewport, transform, &mut pixmap.as_mut());
-                }));
-                SUPPRESS_ABORT_IN_PANIC_HOOK.set(false);
+            // Small rasters are cheap enough to draw here, so each animation frame shows at once.
+            if u64::from(width) * u64::from(height) <= MAX_SYNC_SVG_RASTER_PIXELS {
+                let raster = render_native_svg_tree(&tree, viewport, width, height, image_id);
+                store.load_image_with_keycache(PendingKey::Svg((image_id, raster, requested_size)));
+                break 'result store
+                    .rasterized_vector_images
+                    .get(&(image_id, requested_size))
+                    .and_then(|entry| entry.result.clone());
+            }
 
-                if painted.is_err() {
-                    warn!("Painting native SVG tree {image_id:?} at {requested_size:?} panicked");
-                    pixmap.fill(tiny_skia::Color::TRANSPARENT);
-                }
-                let bytes = pixmap.take();
-                let raster = RasterImage {
-                    metadata: ImageMetadata {
-                        width: pixmap_width,
-                        height: pixmap_height,
-                    },
-                    format: PixelFormat::RGBA8,
-                    frames: vec![ImageFrame {
-                        delay: None,
-                        byte_range: 0..bytes.len(),
-                        width: pixmap_width,
-                        height: pixmap_height,
-                    }],
-                    bytes: Arc::new(bytes),
-                    id: None,
-                    cors_status: CorsStatus::Safe,
-                    load_time: None,
-                    is_opaque: false,
-                    loop_count: None,
-                };
+            let store_for_task = self.store.clone();
+            let tree = tree.clone();
+            self.thread_pool.spawn(move || {
+                let raster = render_native_svg_tree(&tree, viewport, width, height, image_id);
                 store_for_task
                     .lock()
                     .load_image_with_keycache(PendingKey::Svg((image_id, raster, requested_size)));
             });
             None
         };
-        drop(store);
 
-        // Rasters of the old tree will never finish. Wake script's bookkeeping for them.
-        for (pipeline_id, callback, size) in evicted_listeners {
-            if let Some(replaced_id) = replaced_id {
-                callback(ImageCacheResponseMessage::VectorImageRasterizationComplete(
-                    RasterizationCompleteResponse {
-                        pipeline_id,
-                        image_id: replaced_id,
-                        requested_size: size,
-                    },
-                ));
+        // Once the new raster is ready, the one kept for the meantime can go.
+        if result.is_some() &&
+            let Some(previous) = previous
+        {
+            dropped_ids.push(previous);
+            if let Some(entry) = self.native_svg_trees.lock().get_mut(&svg_id) {
+                entry.previous = None;
             }
         }
-        (image_id, result)
+        let is_current = result.is_some();
+        let result = result.or_else(|| {
+            // Until then, paint the newest finished raster, preferring one of the same size.
+            [image_id]
+                .into_iter()
+                .chain(previous)
+                .flat_map(|id| {
+                    store
+                        .rasterized_vector_images
+                        .iter()
+                        .filter(move |((raster_id, _), _)| *raster_id == id)
+                })
+                .filter_map(|((_, size), entry)| {
+                    Some((*size == requested_size, entry.result.clone()?))
+                })
+                .max_by_key(|(same_size, _)| *same_size)
+                .map(|(_, raster)| raster)
+        });
+
+        let mut evicted_listeners = Vec::new();
+        for dropped_id in dropped_ids {
+            let sizes = store
+                .rasterized_vector_images
+                .keys()
+                .filter(|(id, _)| *id == dropped_id)
+                .map(|(_, size)| *size)
+                .collect::<Vec<_>>();
+            for size in sizes {
+                evicted_listeners.extend(
+                    store
+                        .remove_rasterized_vector_image(&dropped_id, &size)
+                        .into_iter()
+                        .map(|(pipeline_id, callback)| (pipeline_id, callback, dropped_id, size)),
+                );
+            }
+            store
+                .svg_rasterization_task_store
+                .remove_all_for_id(dropped_id);
+        }
+        drop(store);
+
+        // Rasters of dropped trees will never finish. Wake script's bookkeeping for them.
+        for (pipeline_id, callback, image_id, requested_size) in evicted_listeners {
+            callback(ImageCacheResponseMessage::VectorImageRasterizationComplete(
+                RasterizationCompleteResponse {
+                    pipeline_id,
+                    image_id,
+                    requested_size,
+                },
+            ));
+        }
+        (image_id, result, is_current)
     }
 
     /// Add a new listener for the given pending image id. If the image is already present,
@@ -2123,12 +2211,16 @@ impl ImageCache for ImageCacheImpl {
         let (pending_listeners, rasterization_listeners) = {
             let mut store = self.store.lock();
             let mapped_image_id = self.svg_id_image_id_map.lock().remove(svg_id);
-            let native_image_id = self
-                .native_svg_trees
-                .lock()
-                .remove(svg_id)
-                .map(|(_, _, image_id)| image_id);
-            if mapped_image_id.is_none() && native_image_id.is_none() {
+            let native_image_ids =
+                self.native_svg_trees
+                    .lock()
+                    .remove(svg_id)
+                    .map_or_else(Vec::new, |entry| {
+                        std::iter::once(entry.image_id)
+                            .chain(entry.previous)
+                            .collect()
+                    });
+            if mapped_image_id.is_none() && native_image_ids.is_empty() {
                 return;
             }
             let pending_listeners = mapped_image_id
@@ -2140,7 +2232,7 @@ impl ImageCache for ImageCacheImpl {
             let images_to_remove = store
                 .rasterized_vector_images
                 .keys()
-                .filter(|(id, _size)| Some(*id) == mapped_image_id || Some(*id) == native_image_id)
+                .filter(|(id, _size)| Some(*id) == mapped_image_id || native_image_ids.contains(id))
                 .cloned()
                 .collect::<Vec<_>>();
             let mut rasterization_listeners = Vec::new();

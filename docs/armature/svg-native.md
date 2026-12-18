@@ -23,6 +23,10 @@ The optional `--pref=layout_servo_svg_enabled` makes layout build supported inli
 - **Step 2 is underway.** Shapes can use native sRGB linear and radial gradients defined in the same outer SVG.
   The renderer supports object-bounding-box and user-space coordinates, gradient templates, stop styles,
   spread methods, and gradient transforms. Changes to a gradient definition invalidate its cached raster.
+- **Animation** (18 December 2026). A changed tree gets a new raster, but the element keeps painting its newest
+  finished raster until the new one is ready, so a CSS animation inside an inline SVG no longer blanks it. Rasters
+  up to 256×256 device pixels are drawn on the layout thread, so small animated icons, such as the shell's loading
+  mark, show every frame. Larger ones are drawn by the worker and can trail by a frame.
 
 The image parser in `components/svg/parse` builds paths, gradients, pattern tiles, nested clip paths, alpha
 and luminance masks, blend modes, outlined text, embedded images, and filter graphs into the same
