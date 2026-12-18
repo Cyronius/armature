@@ -599,3 +599,9 @@ Each entry has this form (the check reads the `### AS-NNN` headings and the `Fil
 - Files: `style/values/generics/text.rs`, `style/values/specified/text.rs`
 - Why: Accept the initial-letter value forms used by Servo's inline formatting implementation.
 - Original commit: `af8dd0bb21b` landed before this entry was recorded.
+
+### AS-544: Convert absolute lengths in IntersectionObserver margins to pixels
+- Files: `style/values/specified/intersection_observer.rs`
+- Why: The "parse a margin" steps replace absolute length dimensions (cm, mm, Q, in, pt, pc) with the equivalent
+  pixel length, truncated toward zero.
+- Original commit: `c358a9cd13a` also contains the Cookie Store changes.

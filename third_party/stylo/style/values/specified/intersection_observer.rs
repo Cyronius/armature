@@ -23,9 +23,7 @@ fn parse_pixel_or_percent(
         Token::Dimension {
             value, ref unit, ..
         } => {
-            // Per https://w3c.github.io/IntersectionObserver/#parse-a-margin,
-            // an absolute length dimension token is replaced with an equivalent
-            // pixel length (1in == 96px), truncated toward zero.
+            // Armature (AS-544): Absolute lengths become truncated pixels, as "parse a margin" says.
             let pixels = match_ignore_ascii_case! { unit,
                 "px" => Some(value),
                 "in" => Some(value * 96.0),
