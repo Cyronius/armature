@@ -4,7 +4,7 @@ Notes on the table in the [README](../../README.md).
 
 ## 8 December 2026 navigation and resource timing
 
-Harvest's timesheet uses the page's server timestamp and `performance.timing.responseEnd`
+A time-tracking site's timer uses the page's server timestamp and `performance.timing.responseEnd`
 to estimate clock skew. A local HTTP reproduction applied that correction to a two-second
 timer. The installed Armature build returned zero for `responseEnd` and produced a duration
 of about 499,000 hours. The rebuilt browser returned Unix timestamps for the request and
@@ -36,7 +36,7 @@ remain unimplemented.
 
 ## 8 December 2026 desktop popovers
 
-The Armature desktop browser enables the Popover API by default. Harvest's browser
+The Armature desktop browser enables the Popover API by default. A site's browser
 warning checks for the `popover` property on HTML elements. A local replay of the
 warning script passed with the preference enabled and Armature's default user agent.
 The desktop preference test covered the default and the explicit off switch.

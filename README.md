@@ -874,6 +874,13 @@ combination of characters.
 The built-in authenticator uses ES256 keys stored in the browser profile. Sites can request these
 passkeys from top-level pages and same-origin frames.
 
+### Saved logins, addresses, and cards
+
+On Linux, open **Settings → Privacy and saved data**, or the **Passwords, cards and addresses** command, to add,
+edit, or delete entries. Armature stores each record in the desktop Secret Service keyring and scopes entries to the
+current browser profile. The OS provider handles unlocking the keyring. The manager is available in regular
+profiles and supports manual entry and lookup.
+
 ### Web Audio
 
 Live and offline audio graphs support dynamics compression, feedback loops through `DelayNode`,
