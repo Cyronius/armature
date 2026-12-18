@@ -990,10 +990,7 @@ fn render_native_svg_tree(
 ) -> RasterImage {
     let max_pixels = servo_svg::max_raster_pixels(tree);
     let requested_pixels = f64::from(width) * f64::from(height);
-    let downscale = (f64::from(max_pixels) / requested_pixels)
-        .sqrt()
-        .min(f64::from(MAX_SVG_PIXMAP_DIMENSION) / f64::from(width.max(height)))
-        .min(1.0);
+    let downscale = (f64::from(max_pixels) / requested_pixels).sqrt().min(1.0);
     let pixmap_width = ((f64::from(width) * downscale) as u32).clamp(1, max_pixels);
     let pixmap_height =
         ((f64::from(height) * downscale) as u32).clamp(1, max_pixels / pixmap_width);
@@ -2094,7 +2091,13 @@ impl ImageCache for ImageCacheImpl {
             if let Some(result) = entry.result.as_ref() {
                 break 'result Some(result.clone());
             }
-            let clamp = |length: i32| u32::try_from(length).unwrap_or(0);
+            // Apply the per-axis texture limit used for SVG images before enforcing the
+            // total raster budget. A wide image should keep its vertical detail.
+            let clamp = |length: i32| {
+                u32::try_from(length)
+                    .unwrap_or(0)
+                    .min(MAX_SVG_PIXMAP_DIMENSION)
+            };
             let (width, height) = (clamp(requested_size.width), clamp(requested_size.height));
             if width == 0 || height == 0 {
                 break 'result None;
