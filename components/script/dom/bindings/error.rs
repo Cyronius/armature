@@ -426,8 +426,7 @@ fn pending_exception_has_muted_errors(cx: &mut JSContext) -> bool {
             return false;
         }
 
-        // SpiderMonkey's SavedFrame stores the muted-errors bit alongside its principals
-        // in slot 7. This corresponds to SavedFrame::getMutedErrors in the pinned engine.
+        // Mirrors SavedFrame::getMutedErrors in mozjs_sys 153.6; recheck the slot on upgrade.
         const SAVED_FRAME_PRINCIPALS_SLOT: u32 = 7;
         let mut principals = UndefinedValue();
         JS_GetReservedSlot(frame.get(), SAVED_FRAME_PRINCIPALS_SLOT, &mut principals);
