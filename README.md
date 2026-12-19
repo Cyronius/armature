@@ -83,6 +83,7 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% |
 | WebNN | 598 | 0.43% | — | 1.84% |
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% |
+| EyeDropper | 1 | — | — | 100.00% |
 | **Total** | **62,223** | **83.99% (57,419/62,223)** | **66.5%** | **79.72%** |
 
 | Opt-in preview | Tests | Firefox 161.0 | Servo (fork point) | Armature, 6 Dec |
@@ -128,6 +129,10 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
   (off by default; enabled for the tests by `tests/wpt/meta/dom/observable/__dir__.ini`): `Observable`, `Subscriber`,
   `EventTarget.when()`, every operator, and `Observable.from()` for Observables, iterables, async iterables and
   promises. `tests/wpt/tests/dom/observable` went from 523 failing subtests to 1.
+- **WICG [EyeDropper API](https://wicg.github.io/eyedropper-api/)**: `EyeDropper` and `open()`. The abort
+  path is implemented (an already-aborted signal rejects `open()`'s promise immediately with the signal's
+  reason; a later abort rejects it via the registered abort algorithm). Color sampling is pending for want
+  of eye-tracking hardware. The tentative abort-signal WPT test passes both subtests.
 - **HTML reflecting attributes**: about 130 missing IDL attributes (table, table cell, row and column, heading and
   `body` colors, `ol`/`li`/`dl`, `embed`/`object`/`param`/`area`, frames, `marquee`, form controls, `meta.media`,
   `a.download`/`ping`, `enterKeyHint`, `inputMode` and more). The 11 automated `html/dom/reflection-*` files now

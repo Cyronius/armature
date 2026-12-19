@@ -2,6 +2,18 @@
 
 Notes on the table in the [README](../../README.md).
 
+## 18 December 2026 EyeDropper
+
+Armature implements the WICG [EyeDropper API](https://wicg.github.io/eyedropper-api/): the `EyeDropper`
+interface and its `open()` method. The abort path matches the Observable promise operators: an
+already-aborted `AbortSignal` rejects `open()`'s promise immediately with the signal's reason, and a signal
+aborted later rejects it via the registered abort algorithm. There is no eye-tracking hardware, so
+`open()`'s color-sampling path cannot resolve and is left pending; only the abort path is observable. The
+WICG tentative abort-signal test
+[eyedropper/eye-dropper-abort-signal.tentative.https.html](../../tests/wpt/tests/eyedropper/eye-dropper-abort-signal.tentative.https.html)
+passes both subtests. It is a tentative test not yet in `tests/wpt/include.ini`, so it is reported as a new
+area row and is not part of the 62,223-test 30 November full-run Total.
+
 ## 8 December 2026 navigation and resource timing
 
 A time-tracking site's timer uses the page's server timestamp and `performance.timing.responseEnd`
