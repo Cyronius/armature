@@ -218,7 +218,9 @@ other documents or the operating system, are not implemented. `DataTransfer.effe
   prefix itself (an open web-platform-tests change updates the tests). One more expects a redundant `xmlns=""` to be
   kept, which the spec drops.
 - Popover subtests still fail in the latest run: some focus navigation cases remain incomplete, four inactive-document cases expect
-  listeners to run despite the DOM Standard's fully active document check, and 6 other tests contradict the spec.
+  listeners to run despite the DOM Standard's fully active document check, and 6 other tests contradict the spec. The
+  four inactive-document subtests of `popover-hide-inactive-document.html` are recorded as expected failures in
+  `tests/wpt/meta/html/semantics/popovers/`.
 - The tentative ARIA reflection test still has 30 failing subtests.
 - Web fonts go through the OpenType sanitiser, which drops their `BASE` table, so canvas text uses estimated hanging
   and ideographic baselines for them. Canvas `direction: inherit` is resolved as left to right and canvas text is

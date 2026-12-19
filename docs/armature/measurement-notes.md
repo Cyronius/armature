@@ -2,6 +2,16 @@
 
 Notes on the table in the [README](../../README.md).
 
+## 19 December 2026 inactive-document popovers
+
+A targeted Windows release run of `html/semantics/popovers/popover-hide-inactive-document.html`
+in headless mode took about 15 seconds. Four subtests failed, the `hidePopover()` cases for
+`popover=auto` and `popover=manual` after the iframe is removed or navigates away: the popover is
+already hidden when its document becomes inactive, so the later `hidePopover()` fires no
+`beforetoggle` event. They are the four cases noted in the 8 December popover run, reproduced on
+the parent build there, and they are now recorded as expected failures. The `togglePopover()`
+cases pass. The conformance score is unchanged.
+
 ## 18 December 2026 EyeDropper
 
 Armature implements the WICG [EyeDropper API](https://wicg.github.io/eyedropper-api/): the `EyeDropper`
