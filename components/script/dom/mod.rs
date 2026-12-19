@@ -256,6 +256,7 @@ pub(crate) mod event;
 pub(crate) use self::event::*;
 pub(crate) mod eventsource;
 pub(crate) mod execcommand;
+pub(crate) mod eyedropper;
 pub(crate) mod fetch;
 pub(crate) use self::fetch::*;
 pub(crate) mod file;
