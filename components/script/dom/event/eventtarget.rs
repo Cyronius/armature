@@ -1183,8 +1183,13 @@ impl EventTargetMethods<crate::DomTypeHolder> for EventTarget {
 
     /// <https://dom.spec.whatwg.org/#dom-eventtarget-dispatchevent>
     fn DispatchEvent(&self, cx: &mut JSContext, event: &Event) -> Fallible<bool> {
-        if event.dispatching() || !event.initialized() {
-            return Err(Error::InvalidState(None));
+        if event.dispatching() {
+            return Err(Error::InvalidState(Some(
+                "Event is already being dispatched".into(),
+            )));
+        }
+        if !event.initialized() {
+            return Err(Error::InvalidState(Some("Event is not initialized".into())));
         }
         event.set_trusted(false);
         Ok(event.dispatch(cx, self, false))

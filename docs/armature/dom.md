@@ -45,6 +45,8 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
   modified after the result was created.
 - Cross-origin property denials throw a `SecurityError` whose message names the property and the access (`get`,
   `set`, `define`, `delete`, `call`) instead of leaving the message empty.
+- `EventTarget.dispatchEvent()` throws an `InvalidStateError` whose message says whether the event is already
+  being dispatched or is not initialized.
 
 ## What has not been done
 
