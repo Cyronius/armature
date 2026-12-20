@@ -41,10 +41,9 @@ Detail behind the Other directories row of the [README](../../README.md) conform
 
 ## What has not been done
 
-- 16 test files still record a crash. Of these, 11 hang until the harness kills them, including:
+- 15 test files still record a crash. Of these, 10 hang until the harness kills them, including:
   - an `<iframe srcdoc>` that is re-inserted from its own `load` handler reloads synchronously, so the loop never
     yields
-  - setting `options.length` to 100,000 rescans every option on each insertion
   - a `pattern` attribute with catastrophic backtracking runs without limit
   - several iframe navigation and unload cases
 

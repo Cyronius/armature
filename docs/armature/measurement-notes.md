@@ -1015,3 +1015,16 @@ run with `--pref dom_webrtc_enabled --pref dom_webrtc_transceiver_enabled`:
   so no expectation files were recorded for them.
 - Unit tests: `servo-media-rust` 12 passed (including chunked-push streaming-before-EOS, live
   video-stream BGRA delivery and Opus-ogg decode), `servo-media-ffmpeg` 1 passed.
+
+## 19-december-2026-select-options-length
+
+Targeted run on the release build, one WPT job at a time:
+
+- `html/select/options-length-too-large.html`: previously recorded as `CRASH` (the browser stopped responding
+  while setting `options.length` to 100,000); now passes all 5 subtests. The expectation file was removed.
+- `css/selectors/invalidation` (the whole directory, 145 test files): the `:has()` invalidation expectations that
+  exist still match. A rerun of `html/select/options-length-too-large.html`,
+  `css/selectors/invalidation/has-sibling-insertion-removal.html` and
+  `css/selectors/invalidation/has-in-adjacent-position.html` reports "3 ran as expected".
+
+The README conformance scores are unchanged: this was a targeted run, not a full-suite run.

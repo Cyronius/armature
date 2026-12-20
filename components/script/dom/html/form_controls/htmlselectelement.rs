@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::cell::Cell;
 use std::default::Default;
 use std::iter;
 
@@ -132,6 +133,9 @@ pub(crate) struct HTMLSelectElement {
     labels_node_list: MutNullableDom<NodeList>,
     validity_state: MutNullableDom<ValidityState>,
     shadow_tree: DomRefCell<Option<ShadowTree>>,
+    /// How many batches of option insertions are deferring this select's shadow tree and
+    /// validity updates. See `begin_options_batch`.
+    options_batch_depth: Cell<u32>,
 }
 
 /// Holds handles to all elements in the UA shadow tree
@@ -208,6 +212,7 @@ impl HTMLSelectElement {
             labels_node_list: Default::default(),
             validity_state: Default::default(),
             shadow_tree: Default::default(),
+            options_batch_depth: Cell::new(0),
         }
     }
 
@@ -406,6 +411,32 @@ impl HTMLSelectElement {
         } else {
             self.Size()
         }
+    }
+
+    /// Defer this select's shadow tree and validity updates until the matching
+    /// [`Self::end_options_batch`]. Inserting many options one by one would otherwise rescan
+    /// every option already in the select for each insertion.
+    pub(crate) fn begin_options_batch(&self) {
+        self.options_batch_depth
+            .set(self.options_batch_depth.get() + 1);
+    }
+
+    /// End a batch started by [`Self::begin_options_batch`], updating the select once the
+    /// outermost batch is done.
+    pub(crate) fn end_options_batch(&self, cx: &mut JSContext) {
+        let depth = self.options_batch_depth.get();
+        debug_assert!(depth > 0);
+        self.options_batch_depth.set(depth - 1);
+        if depth == 1 {
+            self.selectedness_setting_algorithm(cx.no_gc());
+            self.update_shadow_tree(cx);
+            self.validity_state(cx)
+                .perform_validation_and_update(cx, ValidationFlags::all());
+        }
+    }
+
+    pub(crate) fn is_batching_options(&self) -> bool {
+        self.options_batch_depth.get() > 0
     }
 
     pub(crate) fn update_shadow_tree(&self, cx: &mut JSContext) {
@@ -1071,7 +1102,9 @@ impl VirtualMethods for HTMLSelectElement {
             s.children_changed(cx, mutation);
         }
 
-        self.update_shadow_tree(cx);
+        if !self.is_batching_options() {
+            self.update_shadow_tree(cx);
+        }
     }
 
     fn parse_plain_attribute(&self, local_name: &LocalName, value: DOMString) -> AttrValue {

@@ -60,6 +60,14 @@ impl HTMLOptionsCollection {
         let root = self.upcast().root_node();
         let document = root.owner_document();
 
+        // Inserting options one by one would rescan the select for every insertion, so defer
+        // the select's updates until all of them are in.
+        let select = root.downcast::<HTMLSelectElement>();
+        if let Some(select) = select {
+            select.begin_options_batch();
+        }
+
+        let mut result = Ok(());
         for _ in 0..count {
             let element = Element::create(
                 cx,
@@ -71,9 +79,16 @@ impl HTMLOptionsCollection {
                 None,
             );
             let node = element.upcast::<Node>();
-            root.AppendChild(cx, node)?;
+            if let Err(error) = root.AppendChild(cx, node) {
+                result = Err(error);
+                break;
+            }
         }
-        Ok(())
+
+        if let Some(select) = select {
+            select.end_options_batch(cx);
+        }
+        result
     }
 }
 

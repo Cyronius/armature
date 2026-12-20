@@ -210,6 +210,12 @@ Drags of the selection, of text and of links that start a drag without a `dragga
 other documents or the operating system, are not implemented. `DataTransfer.effectAllowed` used to write to
 `dropEffect`; the setter now sets the right value.
 
+- **Growing a `<select>`**: `select.options.length` now inserts its options in linear time. Each inserted
+  option used to rescan the whole select (and each child mutation used to scan every child for `:has()` selector
+  flags), so setting the length to 100,000 hung. Child-mutation invalidation now remembers when a child carried a
+  relative selector flag instead of rescanning, and the options collection defers the select's shadow-tree and
+  validity updates until a batch of insertions is done. `html/select/options-length-too-large.html` passes.
+
 ## What has not been done
 
 - Four subtests (two in `XMLSerializer-serializeToString.html`, two doctype subtests in `xml-serialization.xhtml`)

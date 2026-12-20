@@ -240,6 +240,9 @@ pub struct Element {
     /// These flags are set by the style system to indicate the that certain
     /// operations may require restyling this element or its descendants.
     selector_flags: AtomicUsize,
+    /// Whether one of this element's children carried a relative selector flag. Sticky: once
+    /// set it stays set, only making later invalidations more conservative.
+    has_relative_selector_child: Cell<bool>,
     rare_data: DomRefCell<Option<Box<ElementRareData>>>,
 
     /// Style data for this node. This is accessed and mutated by style
@@ -309,6 +312,31 @@ impl FromStr for AdjacentPosition {
 // Element methods
 //
 impl Element {
+    /// The selector flags on a child that make a change to the parent's children relevant to
+    /// `:has()` invalidation.
+    fn flags_are_relative_selector(flags: ElementSelectorFlags) -> bool {
+        flags.intersects(
+            ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR_SIBLING |
+                ElementSelectorFlags::ANCHORS_RELATIVE_SELECTOR |
+                ElementSelectorFlags::ANCHORS_RELATIVE_SELECTOR_NON_SUBJECT,
+        )
+    }
+
+    /// Remember that a child carries a relative selector flag, so that later child changes
+    /// don't have to scan every child to find out.
+    fn note_relative_selector_flags(&self, flags: ElementSelectorFlags) {
+        if !Self::flags_are_relative_selector(flags) {
+            return;
+        }
+        let Some(parent) = self.upcast::<Node>().GetParentNode() else {
+            return;
+        };
+        let Some(parent) = parent.downcast::<Element>() else {
+            return;
+        };
+        parent.has_relative_selector_child.set(true);
+    }
+
     pub(crate) fn create(
         cx: &mut JSContext,
         name: QualName,
@@ -356,6 +384,7 @@ impl Element {
             class_list: Default::default(),
             state: Cell::new(state),
             selector_flags: Default::default(),
+            has_relative_selector_child: Cell::new(false),
             rare_data: Default::default(),
             style_data: Default::default(),
         }
@@ -3283,6 +3312,7 @@ impl Element {
     fn insert_selector_flags(&self, flags: ElementSelectorFlags) {
         self.selector_flags
             .fetch_or(flags.bits(), Ordering::Relaxed);
+        self.note_relative_selector_flags(flags);
     }
 
     #[inline]
@@ -5722,6 +5752,10 @@ impl VirtualMethods for Element {
         // The element takes the direction of its new parent unless it has its own.
         self.update_directionality(cx.no_gc());
 
+        // A child inserted with relative selector flags already set still has to count for its
+        // parent's `:has()` invalidation.
+        self.note_relative_selector_flags(self.get_selector_flags());
+
         if !context.is_in_tree() {
             return;
         }
@@ -5769,8 +5803,6 @@ impl VirtualMethods for Element {
         // The direction of an element can be the one of its text.
         self.update_directionality_of_content(cx.no_gc());
 
-        let flags = self.get_selector_flags();
-
         // A child that was inserted or removed may change whether a `:has()` selector of
         // an ancestor, or of a sibling of an ancestor, matches. The elements that `:has()`
         // matching visits are flagged with the direction of their anchors.
@@ -5779,15 +5811,9 @@ impl VirtualMethods for Element {
             ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR_SIBLING |
                 ElementSelectorFlags::ANCHORS_RELATIVE_SELECTOR |
                 ElementSelectorFlags::ANCHORS_RELATIVE_SELECTOR_NON_SUBJECT;
+        let flags = self.get_selector_flags();
         let in_relative_selector_search = flags.intersects(relative_selector_search) ||
-            self.upcast::<Node>()
-                .children_unrooted(cx.no_gc())
-                .filter_map(|child| {
-                    child
-                        .downcast::<Element>()
-                        .map(|element| element.get_selector_flags())
-                })
-                .any(|child_flags| child_flags.intersects(relative_selector_search));
+            self.has_relative_selector_child.get();
         if in_relative_selector_search &&
             let Some(root) = self.owner_document().GetDocumentElement()
         {

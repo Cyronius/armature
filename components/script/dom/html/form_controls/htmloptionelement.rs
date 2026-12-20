@@ -152,10 +152,12 @@ impl HTMLOptionElement {
 
         // This is not specified, but Servo needs to update the cached validity state and shadow
         // tree of select elements when their descendants change.
-        select
-            .validity_state(cx)
-            .perform_validation_and_update(cx, ValidationFlags::all());
-        select.update_shadow_tree(cx);
+        if !select.is_batching_options() {
+            select
+                .validity_state(cx)
+                .perform_validation_and_update(cx, ValidationFlags::all());
+            select.update_shadow_tree(cx);
+        }
     }
 
     fn pick_if_selected_in_cached_select(&self, cx: &mut JSContext) {
@@ -182,7 +184,9 @@ impl HTMLOptionElement {
     }
 
     fn update_select_validity(&self, cx: &mut JSContext) {
-        if let Some(select) = self.cached_nearest_ancestor_select() {
+        if let Some(select) = self.cached_nearest_ancestor_select() &&
+            !select.is_batching_options()
+        {
             select
                 .validity_state(cx)
                 .perform_validation_and_update(cx, ValidationFlags::all());
@@ -600,6 +604,11 @@ impl VirtualMethods for HTMLOptionElement {
         // This should ensure that all selected `<option>` elements outside of the inserted subtree
         // are unselected.
         if let Some(select) = self.nearest_ancestor_select() {
+            if select.is_batching_options() {
+                // The batch updates the select once after all its options are inserted.
+                self.cached_nearest_ancestor_select.set(Some(&select));
+                return;
+            }
             self.pick_if_selected_in_select_with(cx, &select, true);
         }
 
