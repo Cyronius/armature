@@ -2,6 +2,14 @@
 
 Notes on the table in the [README](../../README.md).
 
+## 19 December 2026 moveBefore children changed steps
+
+A targeted Windows release run of `dom/nodes/moveBefore/Node-moveBefore.html` in headless mode
+took about 12 seconds. Before the fix one subtest failed (`moveBefore() returns undefined`) because
+`childNodes` kept a stale cached order after a move within the same parent; after the fix the file
+passes all its subtests and its expectation file was deleted. The run was scoped to this one file,
+so the DOM row score in the README is left at its last full-run value.
+
 ## 19 December 2026 inactive-document popovers
 
 A targeted Windows release run of `html/semantics/popovers/popover-hide-inactive-document.html`

@@ -1538,6 +1538,16 @@ impl Node {
         // Step 13. Remove node from oldParent’s children.
         old_parent.move_child(cx, node);
 
+        // Run the children changed steps for oldParent, as removing a node does.
+        vtable_for(&old_parent).children_changed(
+            cx,
+            &ChildrenMutation::replace(
+                old_previous_sibling.as_deref(),
+                &Some(node),
+                old_next_sibling.as_deref(),
+            ),
+        );
+
         // Step 14. If node is assigned, then run assign slottables for node’s assigned slot.
         if let Some(slot) = node.assigned_slot() {
             slot.assign_slottables(cx);
@@ -1589,6 +1599,12 @@ impl Node {
         // Step 20. If child is null, then append node to newParent’s children.
         // Step 21. Otherwise, insert node into newParent’s children before child’s index.
         new_parent.add_child(cx, MoveOrInsert::Move, node, child);
+
+        // Run the children changed steps for newParent, as inserting a node does.
+        vtable_for(new_parent).children_changed(
+            cx,
+            &ChildrenMutation::insert(new_previous_sibling.as_deref(), child),
+        );
 
         // Step 22. If newParent is a shadow host whose shadow root’s slot assignment is "named" and
         // node is a slottable, then assign a slot for node.

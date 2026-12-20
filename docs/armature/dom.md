@@ -36,6 +36,9 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
   option-click test file passes all 11 subtests, including five that previously failed for single-select controls.
 - `AbortController.abort()` now rethrows an exception from an abort algorithm, and `Document.contentType` returns only
   the essence.
+- `Node.moveBefore()` now runs the children changed steps for both the old and the new parent, like removing and
+  inserting a node do. Live collections such as `childNodes` no longer keep stale cached entries after a move,
+  including a move within the same parent. `dom/nodes/moveBefore/Node-moveBefore.html` passes.
 
 ## What has not been done
 
