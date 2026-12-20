@@ -55,6 +55,8 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
   setters say which attribute must be between 0 and 100, and `removeCue()` says the cue is not in the track.
 - Transferring a `ReadableStream`, `WritableStream` or `TransformStream` that is locked throws a `DataCloneError`
   whose message names the stream instead of leaving the message empty.
+- `TimeRanges.start()` and `TimeRanges.end()` describe their `IndexSizeError`: the message names the out-of-range
+  index.
 
 ## What has not been done
 

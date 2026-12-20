@@ -157,17 +157,15 @@ impl TimeRangesMethods<crate::DomTypeHolder> for TimeRanges {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-timeranges-start>
     fn Start(&self, index: u32) -> Fallible<Finite<f64>> {
-        self.ranges
-            .start(index)
-            .map(Finite::wrap)
-            .map_err(|_| Error::IndexSize(None))
+        self.ranges.start(index).map(Finite::wrap).map_err(|_| {
+            Error::IndexSize(Some(format!("TimeRanges index {index} is out of range")))
+        })
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-timeranges-end>
     fn End(&self, index: u32) -> Fallible<Finite<f64>> {
-        self.ranges
-            .end(index)
-            .map(Finite::wrap)
-            .map_err(|_| Error::IndexSize(None))
+        self.ranges.end(index).map(Finite::wrap).map_err(|_| {
+            Error::IndexSize(Some(format!("TimeRanges index {index} is out of range")))
+        })
     }
 }
