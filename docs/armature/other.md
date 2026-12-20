@@ -6,6 +6,8 @@ Detail behind the Other directories row of the [README](../../README.md) conform
 
 - `./mach fmt` and the crown GC-rooting lint pass, and the tested directories have no unexpected results other than a
   few tests that also fail or are flaky on the unmodified tree.
+- `./mach test-tidy` no longer crashes on Windows when the console or pipe uses a legacy code page: characters its
+  progress markers or findings cannot encode are replaced instead of raising `UnicodeEncodeError`.
 - **WebAssembly, WebSockets, MathML, XMLHttpRequest, Shadow DOM and Web Audio**: about 700 recorded expected failures
   are cleared (WebAssembly 828 to 380 failing subtests, XMLHttpRequest 160 to 77, Web Audio 787 to 661, Shadow DOM
   344 to 316).

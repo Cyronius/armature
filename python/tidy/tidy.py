@@ -1254,6 +1254,12 @@ def collect_errors_for_files(
 
 
 def scan(only_changed_files: bool = False, progress: bool = False, github_annotations: bool = False) -> int:
+    # The progress markers and some file contents are not ASCII, but Windows
+    # consoles and pipes often use a legacy code page such as cp1252. Replace
+    # what the stream cannot encode instead of crashing on it.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     github_annotation_manager = GitHubAnnotationManager("test-tidy")
     # check config file for errors
     config_errors = check_config_file(CONFIG_FILE_PATH)
