@@ -395,7 +395,9 @@ impl VTTCueMethods<crate::DomTypeHolder> for VTTCue {
         if let VTTCueBinding::LineAndPositionSetting::Double(x) = value &&
             (*x < 0_f64 || *x > 100_f64)
         {
-            return Err(Error::IndexSize(None));
+            return Err(Error::IndexSize(Some(
+                "VTTCue position must be between 0 and 100".to_owned(),
+            )));
         }
 
         *self.position.borrow_mut() = value.into();
@@ -420,7 +422,9 @@ impl VTTCueMethods<crate::DomTypeHolder> for VTTCue {
     /// <https://w3c.github.io/webvtt/#dom-vttcue-size>
     fn SetSize(&self, value: Finite<f64>) -> ErrorResult {
         if *value < 0_f64 || *value > 100_f64 {
-            return Err(Error::IndexSize(None));
+            return Err(Error::IndexSize(Some(
+                "VTTCue size must be between 0 and 100".to_owned(),
+            )));
         }
 
         self.size.set(*value);

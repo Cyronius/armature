@@ -79,7 +79,9 @@ impl VTTRegionMethods<crate::DomTypeHolder> for VTTRegion {
     /// <https://w3c.github.io/webvtt/#dom-vttregion-width>
     fn SetWidth(&self, value: Finite<f64>) -> ErrorResult {
         if *value < 0_f64 || *value > 100_f64 {
-            return Err(Error::IndexSize(None));
+            return Err(Error::IndexSize(Some(
+                "VTTRegion width must be between 0 and 100".to_owned(),
+            )));
         }
 
         self.width.set(*value);
@@ -105,7 +107,9 @@ impl VTTRegionMethods<crate::DomTypeHolder> for VTTRegion {
     /// <https://w3c.github.io/webvtt/#dom-vttregion-regionanchorx>
     fn SetRegionAnchorX(&self, value: Finite<f64>) -> ErrorResult {
         if *value < 0_f64 || *value > 100_f64 {
-            return Err(Error::IndexSize(None));
+            return Err(Error::IndexSize(Some(
+                "VTTRegion region anchor X must be between 0 and 100".to_owned(),
+            )));
         }
 
         self.region_anchor_x.set(*value);
@@ -120,7 +124,9 @@ impl VTTRegionMethods<crate::DomTypeHolder> for VTTRegion {
     /// <https://w3c.github.io/webvtt/#dom-vttregion-regionanchory>
     fn SetRegionAnchorY(&self, value: Finite<f64>) -> ErrorResult {
         if *value < 0_f64 || *value > 100_f64 {
-            return Err(Error::IndexSize(None));
+            return Err(Error::IndexSize(Some(
+                "VTTRegion region anchor Y must be between 0 and 100".to_owned(),
+            )));
         }
 
         self.region_anchor_y.set(*value);
@@ -135,7 +141,9 @@ impl VTTRegionMethods<crate::DomTypeHolder> for VTTRegion {
     /// <https://w3c.github.io/webvtt/#dom-vttregion-viewportanchorx>
     fn SetViewportAnchorX(&self, value: Finite<f64>) -> ErrorResult {
         if *value < 0_f64 || *value > 100_f64 {
-            return Err(Error::IndexSize(None));
+            return Err(Error::IndexSize(Some(
+                "VTTRegion viewport anchor X must be between 0 and 100".to_owned(),
+            )));
         }
 
         self.viewport_anchor_x.set(*value);
@@ -150,7 +158,9 @@ impl VTTRegionMethods<crate::DomTypeHolder> for VTTRegion {
     /// <https://w3c.github.io/webvtt/#dom-vttregion-viewportanchory>
     fn SetViewportAnchorY(&self, value: Finite<f64>) -> ErrorResult {
         if *value < 0_f64 || *value > 100_f64 {
-            return Err(Error::IndexSize(None));
+            return Err(Error::IndexSize(Some(
+                "VTTRegion viewport anchor Y must be between 0 and 100".to_owned(),
+            )));
         }
 
         self.viewport_anchor_y.set(*value);

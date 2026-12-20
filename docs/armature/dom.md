@@ -51,6 +51,8 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
   parsed, instead of leaving the message empty. The `EventSource` constructor does the same.
 - `FileReader` and `FileReaderSync` describe their `InvalidStateError` and `NotReadableError`, and the Blob/File
   part processing no longer carries an error path that could never fail.
+- `VTTCue`, `VTTRegion` and `TextTrack` describe their `IndexSizeError` and `NotFoundError`: the cue and region
+  setters say which attribute must be between 0 and 100, and `removeCue()` says the cue is not in the track.
 
 ## What has not been done
 

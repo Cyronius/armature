@@ -324,7 +324,9 @@ impl TextTrackMethods<crate::DomTypeHolder> for TextTrack {
         let cues = self.text_track_cue_list(cx);
         let index = match cues.find(cue) {
             Some(i) => Ok(i),
-            None => Err(Error::NotFound(None)),
+            None => Err(Error::NotFound(Some(
+                "The cue is not in the text track".to_owned(),
+            ))),
         }?;
         // Step 2
         cue.set_text_track(None);
