@@ -57,6 +57,9 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
   whose message names the stream instead of leaving the message empty.
 - `TimeRanges.start()` and `TimeRanges.end()` describe their `IndexSizeError`: the message names the out-of-range
   index.
+- `StereoPannerNode` and `OscillatorNode` describe their constructor and setter errors: the stereo panner says
+  which channel count or mode it rejects, and setting the oscillator type to `custom` points at
+  `setPeriodicWave()`.
 
 ## What has not been done
 

@@ -73,10 +73,14 @@ impl StereoPannerNodeMethods<crate::DomTypeHolder> for StereoPannerNode {
             ))));
         }
         if node_options.mode == ChannelCountMode::Max {
-            return Err(Error::NotSupported(None));
+            return Err(Error::NotSupported(Some(String::from(
+                "Channel count mode Max is not supported",
+            ))));
         }
         if node_options.count > 2 || node_options.count == 0 {
-            return Err(Error::NotSupported(None));
+            return Err(Error::NotSupported(Some(String::from(
+                "Channel count must be between 1 and 2",
+            ))));
         }
         let audio_node_init = AudioNodeInit::StereoPannerNode(options.convert());
         let node_id =
