@@ -1074,7 +1074,9 @@ impl Transferable for TransformStream {
         // Step 4. If ! IsWritableStreamLocked(writable) is true, throw a
         // "DataCloneError" DOMException.
         if readable.is_locked() || writable.is_locked() {
-            return Err(Error::DataClone(None));
+            return Err(Error::DataClone(Some(
+                "Cannot transfer a locked TransformStream".into(),
+            )));
         }
 
         // First port pair (readable → proxy writable)

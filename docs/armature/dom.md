@@ -53,6 +53,8 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
   part processing no longer carries an error path that could never fail.
 - `VTTCue`, `VTTRegion` and `TextTrack` describe their `IndexSizeError` and `NotFoundError`: the cue and region
   setters say which attribute must be between 0 and 100, and `removeCue()` says the cue is not in the track.
+- Transferring a `ReadableStream`, `WritableStream` or `TransformStream` that is locked throws a `DataCloneError`
+  whose message names the stream instead of leaving the message empty.
 
 ## What has not been done
 

@@ -2515,7 +2515,9 @@ impl Transferable for ReadableStream {
         // Step 1. If ! IsReadableStreamLocked(value) is true, throw a
         // "DataCloneError" DOMException.
         if self.is_locked() {
-            return Err(Error::DataClone(None));
+            return Err(Error::DataClone(Some(
+                "Cannot transfer a locked ReadableStream".into(),
+            )));
         }
 
         let global = self.global();
