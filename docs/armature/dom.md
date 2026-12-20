@@ -60,6 +60,9 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
 - `StereoPannerNode` and `OscillatorNode` describe their constructor and setter errors: the stereo panner says
   which channel count or mode it rejects, and setting the oscillator type to `custom` points at
   `setPeriodicWave()`.
+- `PannerNode` describes its constructor and `coneOuterGain` setter errors: the constructor names the rejected
+  channel count or mode and the out-of-range `coneOuterGain`, and the setter says `coneOuterGain` must be in
+  `[0, 1]`.
 
 ## What has not been done
 
