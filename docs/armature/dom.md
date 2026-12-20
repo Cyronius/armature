@@ -43,6 +43,8 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
   cause, like the other XPath parse failures. `XPathExpression.evaluate()` and `XPathResult.iterateNext()` also
   describe their failures: an unsupported context node type, an expression that cannot be evaluated, and a document
   modified after the result was created.
+- Cross-origin property denials throw a `SecurityError` whose message names the property and the access (`get`,
+  `set`, `define`, `delete`, `call`) instead of leaving the message empty.
 
 ## What has not been done
 

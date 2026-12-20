@@ -82,4 +82,3 @@
 ./components/script/dom/xmlhttprequest/xmlhttprequest.rs 5
 ./components/script/drag/drag_data_store.rs 1
 ./components/script/scripting/script_execution.rs 1
-./components/script_bindings/proxyhandler.rs 1

@@ -685,19 +685,24 @@ pub fn report_cross_origin_denial<D: DomTypes>(
     id: HandleId,
     access: &str,
 ) -> bool {
-    if let Some(id) = id_to_source(cx, id) {
+    let source = id_to_source(cx, id);
+    let message = if let Some(id) = &source {
         debug!(
             "permission denied to {} property {} on cross-origin object",
             access,
             &*id.str(),
         );
+        format!(
+            "Permission denied to {access} property {} on cross-origin object",
+            &*id.str()
+        )
     } else {
         debug!("permission denied to {} on cross-origin object", access);
-    }
+        format!("Permission denied to {access} on cross-origin object")
+    };
     if !JS_IsExceptionPending(cx) {
         let global = D::GlobalScope::from_current_realm(cx);
-        // TODO: include `id` and `access` in the exception message
-        <D as DomHelpers<D>>::throw_dom_exception(cx, &global, Error::Security(None));
+        <D as DomHelpers<D>>::throw_dom_exception(cx, &global, Error::Security(Some(message)));
     }
     false
 }
