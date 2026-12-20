@@ -68,7 +68,9 @@ impl XPathExpression {
                 NodeTypeId::Element(_)
         );
         if !is_allowed_context_node_type {
-            return Err(Error::NotSupported(None));
+            return Err(Error::NotSupported(Some(
+                "Context node type is not supported for XPath evaluation".to_owned(),
+            )));
         }
 
         let result_type = XPathResultType::try_from(result_type_num)
@@ -82,7 +84,11 @@ impl XPathExpression {
             &self.parsed_expression,
             DomRoot::from_ref(context_node).into(),
         )
-        .map_err(|_| Error::Operation(None))?;
+        .map_err(|error| {
+            Error::Operation(Some(format!(
+                "Failed to evaluate XPath expression: {error:?}"
+            )))
+        })?;
 
         // Cast the result to the type we wanted
         let result_value: Value = match result_type {

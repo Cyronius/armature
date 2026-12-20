@@ -40,7 +40,9 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
   inserting a node do. Live collections such as `childNodes` no longer keep stale cached entries after a move,
   including a move within the same parent. `dom/nodes/moveBefore/Node-moveBefore.html` passes.
 - XPath expressions that fail to resolve a namespace prefix throw a `NamespaceError` with a message describing the
-  cause, like the other XPath parse failures.
+  cause, like the other XPath parse failures. `XPathExpression.evaluate()` and `XPathResult.iterateNext()` also
+  describe their failures: an unsupported context node type, an expression that cannot be evaluated, and a document
+  modified after the result was created.
 
 ## What has not been done
 

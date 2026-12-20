@@ -202,7 +202,9 @@ impl XPathResultMethods<crate::DomTypeHolder> for XPathResult {
         }
 
         if self.document_changed_since_creation() {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "The document has changed since the XPathResult was created".to_owned(),
+            )));
         }
 
         let XPathResultValue::Nodeset(nodes) = &*self.value.borrow() else {
