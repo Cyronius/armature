@@ -66,6 +66,9 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
 - `AnalyserNode` describes its `IndexSizeError`s: the constructor and `fftSize` setter say an FFT size must be a
   power of two between 32 and 32768, the decibel setters say how `minDecibels` and `maxDecibels` must relate, and
   `smoothingTimeConstant` must be between 0 and 1.
+- `AudioBuffer` describes its errors: the constructor says the channel count and length must be positive and the
+  sample rate must be supported, `getChannelData()` and the copy methods say which index is out of range, and the
+  copy methods also say when the channel data buffer is detached or cannot be copied.
 - The default abort reason is an `AbortError` DOMException whose message says the signal was aborted, and
   `AbortSignal.timeout()`'s reason is a `TimeoutError` whose message says the signal timed out, instead of both
   leaving the message empty.

@@ -1,4 +1,3 @@
-./components/script/dom/audio/audiobuffer.rs 7
 ./components/script/dom/audio/audiobuffersourcenode.rs 1
 ./components/script/dom/audio/audionode.rs 11
 ./components/script/dom/audio/audioparam.rs 1
