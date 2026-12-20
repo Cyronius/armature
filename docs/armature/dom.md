@@ -39,6 +39,8 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
 - `Node.moveBefore()` now runs the children changed steps for both the old and the new parent, like removing and
   inserting a node do. Live collections such as `childNodes` no longer keep stale cached entries after a move,
   including a move within the same parent. `dom/nodes/moveBefore/Node-moveBefore.html` passes.
+- XPath expressions that fail to resolve a namespace prefix throw a `NamespaceError` with a message describing the
+  cause, like the other XPath parse failures.
 
 ## What has not been done
 

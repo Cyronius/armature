@@ -316,7 +316,9 @@ pub(crate) fn parse_expression(
         is_in_html_document,
     )
     .map_err(|error| match error {
-        xpath::ParserError::FailedToResolveNamespacePrefix => Error::Namespace(None),
+        xpath::ParserError::FailedToResolveNamespacePrefix => {
+            Error::Namespace(Some("Failed to resolve namespace prefix".into()))
+        },
         _ => Error::Syntax(Some(format!("Failed to parse XPath expression: {error:?}"))),
     })
 }
