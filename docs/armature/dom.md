@@ -49,6 +49,8 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
   being dispatched or is not initialized.
 - The `Worker` and `SharedWorker` constructors throw a `SyntaxError` with a message when the script URL cannot be
   parsed, instead of leaving the message empty. The `EventSource` constructor does the same.
+- `FileReader` and `FileReaderSync` describe their `InvalidStateError` and `NotReadableError`, and the Blob/File
+  part processing no longer carries an error path that could never fail.
 
 ## What has not been done
 

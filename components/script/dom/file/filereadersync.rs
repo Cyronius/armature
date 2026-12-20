@@ -43,7 +43,8 @@ impl FileReaderSync {
     }
 
     fn get_blob_bytes(blob: &Blob) -> Result<Vec<u8>, Error> {
-        blob.get_bytes().map_err(|_| Error::NotReadable(None))
+        blob.get_bytes()
+            .map_err(|_| Error::NotReadable(Some("The blob could not be read".to_owned())))
     }
 }
 

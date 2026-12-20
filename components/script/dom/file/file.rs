@@ -20,7 +20,7 @@ use time::{Duration, OffsetDateTime};
 use crate::dom::bindings::codegen::Bindings::FileBinding;
 use crate::dom::bindings::codegen::Bindings::FileBinding::FileMethods;
 use crate::dom::bindings::codegen::UnionTypes::ArrayBufferOrArrayBufferViewOrBlobOrString;
-use crate::dom::bindings::error::{Error, Fallible};
+use crate::dom::bindings::error::Fallible;
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::str::{DOMString, USVString};
@@ -199,11 +199,7 @@ impl FileMethods<crate::DomTypeHolder> for File {
         filename: DOMString,
         filePropertyBag: &FileBinding::FilePropertyBag,
     ) -> Fallible<DomRoot<File>> {
-        let bytes: Vec<u8> =
-            match process_blob_parts(cx.no_gc(), fileBits, filePropertyBag.parent.endings) {
-                Ok(bytes) => bytes,
-                Err(_) => return Err(Error::InvalidCharacter(None)),
-            };
+        let bytes = process_blob_parts(cx.no_gc(), fileBits, filePropertyBag.parent.endings);
 
         let blobPropertyBag = &filePropertyBag.parent;
         let modified = filePropertyBag

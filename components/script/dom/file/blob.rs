@@ -28,7 +28,7 @@ use crate::dom::bindings::codegen::Bindings::BlobBinding::BlobMethods;
 use crate::dom::bindings::codegen::UnionTypes::{
     ArrayBufferOrArrayBufferViewOrBlobOrString, ArrayBufferViewOrArrayBuffer,
 };
-use crate::dom::bindings::error::{Error, Fallible};
+use crate::dom::bindings::error::Fallible;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::str::DOMString;
@@ -205,7 +205,7 @@ pub(crate) fn process_blob_parts(
     no_gc: &NoGC,
     blobparts: Vec<ArrayBufferOrArrayBufferViewOrBlobOrString>,
     endings: BlobBinding::EndingType,
-) -> Result<Vec<u8>, ()> {
+) -> Vec<u8> {
     // Step 1. Let bytes be an empty sequence of bytes.
     let mut bytes = vec![];
     // Step 2. For each blobpart in blobparts:
@@ -245,7 +245,7 @@ pub(crate) fn process_blob_parts(
     }
 
     // Step 3. Return bytes.
-    Ok(bytes)
+    bytes
 }
 
 impl BlobMethods<crate::DomTypeHolder> for Blob {
@@ -260,12 +260,7 @@ impl BlobMethods<crate::DomTypeHolder> for Blob {
     ) -> Fallible<DomRoot<Blob>> {
         let bytes: Vec<u8> = match blobParts {
             None => Vec::new(),
-            Some(blobparts) => {
-                match process_blob_parts(cx.no_gc(), blobparts, blobPropertyBag.endings) {
-                    Ok(bytes) => bytes,
-                    Err(_) => return Err(Error::InvalidCharacter(None)),
-                }
-            },
+            Some(blobparts) => process_blob_parts(cx.no_gc(), blobparts, blobPropertyBag.endings),
         };
 
         let type_string = normalize_type_string(&blobPropertyBag.type_.str());
