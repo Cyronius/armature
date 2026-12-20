@@ -63,6 +63,9 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
 - `PannerNode` describes its constructor and `coneOuterGain` setter errors: the constructor names the rejected
   channel count or mode and the out-of-range `coneOuterGain`, and the setter says `coneOuterGain` must be in
   `[0, 1]`.
+- `AnalyserNode` describes its `IndexSizeError`s: the constructor and `fftSize` setter say an FFT size must be a
+  power of two between 32 and 32768, the decibel setters say how `minDecibels` and `maxDecibels` must relate, and
+  `smoothingTimeConstant` must be between 0 and 1.
 
 ## What has not been done
 

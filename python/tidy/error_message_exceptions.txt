@@ -1,6 +1,5 @@
 ./components/script/dom/abort/abortsignal.rs 3
 ./components/script/dom/animations/keyframeeffect.rs 3
-./components/script/dom/audio/analysernode.rs 7
 ./components/script/dom/audio/audiobuffer.rs 7
 ./components/script/dom/audio/audiobuffersourcenode.rs 1
 ./components/script/dom/audio/audionode.rs 11
