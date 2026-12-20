@@ -69,6 +69,7 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
 - `AudioBuffer` describes its errors: the constructor says the channel count and length must be positive and the
   sample rate must be supported, `getChannelData()` and the copy methods say which index is out of range, and the
   copy methods also say when the channel data buffer is detached or cannot be copied.
+- `AudioBufferSourceNode.set buffer` says the buffer has already been set when it throws `InvalidStateError`.
 - The default abort reason is an `AbortError` DOMException whose message says the signal was aborted, and
   `AbortSignal.timeout()`'s reason is a `TimeoutError` whose message says the signal timed out, instead of both
   leaving the message empty.
