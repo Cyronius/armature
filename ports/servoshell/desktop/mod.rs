@@ -25,5 +25,6 @@ mod profile;
 mod protocols;
 pub(crate) mod session;
 mod tracing;
+pub(crate) mod viewers;
 #[cfg(feature = "webxr")]
 mod webxr;
