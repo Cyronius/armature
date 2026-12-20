@@ -47,6 +47,8 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
   `set`, `define`, `delete`, `call`) instead of leaving the message empty.
 - `EventTarget.dispatchEvent()` throws an `InvalidStateError` whose message says whether the event is already
   being dispatched or is not initialized.
+- The `Worker` and `SharedWorker` constructors throw a `SyntaxError` with a message when the script URL cannot be
+  parsed, instead of leaving the message empty.
 
 ## What has not been done
 

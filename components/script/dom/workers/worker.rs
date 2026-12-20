@@ -189,7 +189,7 @@ impl WorkerMethods<crate::DomTypeHolder> for Worker {
             .map(|url| ensure_blob_referenced_by_url_is_kept_alive(global, url))
         else {
             // Step 4. If workerURL is failure, then throw a "SyntaxError" DOMException.
-            return Err(Error::Syntax(None));
+            return Err(Error::Syntax(Some("Invalid worker script URL".into())));
         };
 
         let (sender, receiver) = unbounded();

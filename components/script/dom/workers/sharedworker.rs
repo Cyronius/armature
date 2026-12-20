@@ -412,7 +412,7 @@ impl SharedWorkerMethods<crate::DomTypeHolder> for SharedWorker {
             .encoding_parse_a_url(&compliant_script_url.str())
             .map(|url| ensure_blob_referenced_by_url_is_kept_alive(global, url))
         else {
-            return Err(Error::Syntax(None));
+            return Err(Error::Syntax(Some("Invalid worker script URL".into())));
         };
         let constructor_origin = global.origin().immutable().clone();
         let constructor_url = worker_url.url();
