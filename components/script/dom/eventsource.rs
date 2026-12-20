@@ -593,7 +593,7 @@ impl EventSourceMethods<crate::DomTypeHolder> for EventSource {
         let url_record = match global.encoding_parse_a_url(&url.str()) {
             Ok(u) => u,
             // Step 4 If urlRecord is failure, then throw a "SyntaxError" DOMException.
-            Err(_) => return Err(Error::Syntax(None)),
+            Err(_) => return Err(Error::Syntax(Some("Invalid EventSource URL".into()))),
         };
         // Step 1 Let ev be a new EventSource object.
         let event_source = EventSource::new(

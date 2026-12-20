@@ -48,7 +48,7 @@ Detail behind the DOM and web APIs row of the [README](../../README.md) conforma
 - `EventTarget.dispatchEvent()` throws an `InvalidStateError` whose message says whether the event is already
   being dispatched or is not initialized.
 - The `Worker` and `SharedWorker` constructors throw a `SyntaxError` with a message when the script URL cannot be
-  parsed, instead of leaving the message empty.
+  parsed, instead of leaving the message empty. The `EventSource` constructor does the same.
 
 ## What has not been done
 
