@@ -5812,8 +5812,8 @@ impl VirtualMethods for Element {
                 ElementSelectorFlags::ANCHORS_RELATIVE_SELECTOR |
                 ElementSelectorFlags::ANCHORS_RELATIVE_SELECTOR_NON_SUBJECT;
         let flags = self.get_selector_flags();
-        let in_relative_selector_search = flags.intersects(relative_selector_search) ||
-            self.has_relative_selector_child.get();
+        let in_relative_selector_search =
+            flags.intersects(relative_selector_search) || self.has_relative_selector_child.get();
         if in_relative_selector_search &&
             let Some(root) = self.owner_document().GetDocumentElement()
         {
