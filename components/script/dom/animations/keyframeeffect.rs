@@ -594,7 +594,9 @@ impl KeyframeEffectMethods<crate::DomTypeHolder> for KeyframeEffect {
                     if cfg!(debug_assertions) {
                         unreachable!("Setting a property on output_keyframe should never fail");
                     }
-                    return Err(Error::Operation(None));
+                    return Err(Error::Operation(Some(
+                        "Could not define a property of a keyframe".to_owned(),
+                    )));
                 }
             }
 
@@ -923,11 +925,12 @@ fn process_a_keyframe_like_object(
     //
     // Note: The property-indexed case, where allow lists is true, is in
     // `process_a_property_indexed_keyframe`.
-    let Ok(keyframe_output) = BaseKeyframe::new(cx, keyframe_input) else {
-        return Err(Error::JSFailed);
-    };
-    let ConversionResult::Success(keyframe_output) = keyframe_output else {
-        return Err(Error::Operation(None));
+    let keyframe_output = match BaseKeyframe::new(cx, keyframe_input) {
+        Ok(ConversionResult::Success(keyframe_output)) => keyframe_output,
+        Ok(ConversionResult::Failure(error_message)) => {
+            return Err(Error::Type(error_message.into_owned()));
+        },
+        Err(()) => return Err(Error::JSFailed),
     };
     rooted!(&in(cx) let offset_value = keyframe_output.offset.get());
     let css_offset = if offset_value.is_string() {
@@ -1167,7 +1170,9 @@ pub(crate) fn normalize_pseudo_selector(
             return Ok(Some(DOMString::from(canonical)));
         }
     }
-    Err(Error::Syntax(None))
+    Err(Error::Syntax(Some(
+        "Invalid pseudo-element selector".to_owned(),
+    )))
 }
 
 fn valid_functional_pseudo_selector(selector: &str) -> bool {

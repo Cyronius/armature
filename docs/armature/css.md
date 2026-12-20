@@ -183,7 +183,9 @@ Detail behind the CSS row of the [README](../../README.md) conformance table: wh
   and CSS event run matches expectations, and the full 207-test `web-animations` run has no new failures. Animation
   ticks now wait for the 120 Hz refresh interval when the previous frame was too recent, so finish events for CSS
   transitions, CSS animations and script animations arrive in composite order. All nine subtests of the focused event
-  timing test pass; the 225-test animation and frame-callback run has no new failures.
+  timing test pass; the 225-test animation and frame-callback run has no new failures. `KeyframeEffect` reports its
+  failures with messages: an invalid pseudo-element selector, a keyframe that cannot be converted to a dictionary or
+  offset, and a keyframe property that cannot be defined.
 - **`CSSAnimation`, `CSSTransition` and `getAnimations()`**: CSS animations and transitions are now `CSSAnimation`
   and `CSSTransition` objects that `Document`, `ShadowRoot` and `Element.getAnimations()` return in composite order,
   so script can pause, seek, reverse, finish or cancel them and read their timing and keyframes
