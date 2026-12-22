@@ -618,7 +618,7 @@ pub mod border {
     }
 }
 
-#[cfg(feature = "gecko")]
+// Armature (AS-546): Share the container shorthand parser and serializer with Servo.
 pub mod container {
     use super::*;
     pub use crate::properties::generated::shorthands::container::*;

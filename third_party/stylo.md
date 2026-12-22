@@ -610,3 +610,8 @@ Each entry has this form (the check reads the `### AS-NNN` headings and the `Fil
 - Files: `style/font_metrics.rs`, `style/values/specified/length.rs`
 - Why: Resolve input size and textarea columns after font selection. Use the primary font's
   average and maximum advances, retain a fallback for missing metrics and track font changes.
+
+### AS-546: Parse and serialize the container shorthand in Servo
+- Files: `style/properties/shorthands.toml`, `style/properties/shorthands.rs`
+- Why: A rule such as `container: panel / inline-size` should create the same named query container
+  as the separate name and type declarations. Use the same preference for both forms.
