@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Selection in a shared task list</title>
+<style>
+  body { margin: 12px; font: 16px system-ui; }
+  .entry { display: flex; padding: 3px; gap: 20px; }
+  .entry:has(:is(.active ~ .entry .badge)) { color: green; }
+  .entry:has(.badge.selected) { background-color: orange; }
+  .entry:has([class="selected badge"]) { border-left: 4px solid; }
+</style>
+<main>
+  <div class="active">Priorities</div>
+  <div class="entry">Post invoices <span class="badge">Due today</span></div>
+  <div id="queue"></div>
+</main>
+<script>
+const header = document.querySelector(".active");
+const entry = document.querySelector(".entry");
+const badge = document.querySelector(".badge");
+const queue = document.getElementById("queue");
+const green = () => getComputedStyle(entry).color === "rgb(0, 128, 0)";
+const checked = () => getComputedStyle(entry).backgroundColor === "rgb(255, 165, 0)";
+const strong = () => getComputedStyle(entry).borderLeftWidth === "4px";
+let valid = green() && !checked() && !strong();
+for (const size of [0, 500, 2000]) {
+  queue.innerHTML = '<div class="entry"><span>Follow up</span><span>In progress</span></div>'.repeat(size);
+  for (const change of ["transient", "active", "selected"]) {
+    const times = [];
+    document.body.offsetHeight;
+    for (let i = 0; i < 26; i++) {
+      const before = performance.now();
+      (change === "selected" ? badge : header).classList.toggle(change);
+      document.body.offsetHeight;
+      times.push(performance.now() - before);
+      valid &&= green() === (change !== "active" || i % 2 === 1) &&
+        checked() === (change === "selected" && i % 2 === 0);
+    }
+    times.splice(0, 2);
+    times.sort((a,b) => a - b);
+    console.log([size, change, times[11].toFixed(2), times[22].toFixed(2)].join(" "));
+  }
+}
+badge.className = "badge selected";
+valid &&= checked() && !strong();
+badge.className = "selected badge";
+valid &&= checked() && strong();
+badge.className = "badge";
+valid &&= !checked() && !strong();
+console.log(valid ? "PASS" : "FAIL");
+</script>

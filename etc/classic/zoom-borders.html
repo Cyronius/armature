@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Checklists at different zoom levels</title>
+<style>
+  body { font: 16px/1.6 system-ui; margin: 20px; }
+  section { height: 32px; white-space: nowrap; }
+  input, i { margin: 0 9px 0 0 !important; vertical-align: middle; }
+  i { display: inline-block; border: 1px solid gray; box-sizing: border-box;
+      width: 14px; height: 14px; background: white; }
+  .rounded i { border-radius: 2px; }
+  .filled i, .filled input { background: #efefea; }
+  .square input { border-radius: 0; }
+  .thick input, .thick i { border-width: 2px; }
+</style>
+<h2>Check the edges</h2>
+<main></main>
+<script>
+for (const [mode, label] of [["", "Default"], ["rounded", "Round"], ["filled rounded", "Shaded"],
+                            ["square", "Square"], ["rounded thick", "Heavy"]]) {
+  for (const offset of [0, 1, 2]) {
+    const row = document.createElement("section");
+    row.className = mode;
+    row.style.paddingLeft = offset + "px";
+    row.innerHTML = ('<input type="checkbox"><i></i>').repeat(6) + label + " " + offset;
+    document.querySelector("main").append(row);
+  }
+}
+</script>

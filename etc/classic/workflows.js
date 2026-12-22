@@ -204,6 +204,7 @@ updateChrome(remaining);
 updateBrowser({...state,reopenCount:2,reopenBatch:'1',canReopen:true});
 check("counted undo",menuRows().some(row=>row?.title==="Reopen 2 closed tabs"));
 check("visible undo",!byId("undo-tabs").hidden);
+check("undo names the batch size",byId("undo-tabs").textContent.includes("2 tabs"));
 check("dense recovery leaves the strip alone",byId("undo-tabs").parentNode===byId("toolbar"));
 check("main menu shows the full recovery command",menuRows().some(row=>row?.kind==="reopen" && row.key==="Ctrl+Shift+T"));
 byId("undo-tabs").click();
@@ -282,6 +283,10 @@ const second = {id:"two",url:"https://example.org/two",title:"Two"};
 const third = {id:"three",opener:"one",url:"https://example.org/three",title:"Three"};
 updateChrome([first,second]);
 const retained = strip.querySelector('[data-tab="two"]');
+const closeRow = tab => tabMenuRows(tab).find(row=>row?.title==="Close tab");
+check("only active menu advertises Ctrl+W",closeRow(first).key==="Ctrl+W" && !closeRow(second).key);
+closeRow(second).run();
+check("inactive menu closes its own target",messages.at(-1).op==="closeTab" && messages.at(-1).tab==="two");
 updateChrome([first,second,third]);
 check("stable node on background open",retained.isConnected);
 check("keyboard matches opener order",messages.filter(m=>m.op==="tabOrder").pop().visible.join(",")==="one,three,two");
@@ -442,6 +447,8 @@ check("no duplicate confirmation",!byId("foot").textContent.includes("Enter to f
 check("name selected on first save",view==="bookmarkName" && input.value==="Field notes" && input.selectionStart===0 && input.selectionEnd===11);
 check("saved star offers editing",byId("star").title==="Edit bookmark (Ctrl+D)");
 check("fragment visible on toolbar",byId("bookbar").textContent.includes("#s10"));
+check("sidebar sets aside a pending bookmark",sideRows("bookmarks","").some(row=>row.label?.includes("pending")) &&
+  sideRows("bookmarks","").every(row=>row.bookmark?.url!==first.url));
 typeText("Section zero");
 check("pending addition still offers cancel",byId("foot").textContent.includes("Esc to cancel"));
 check("pending rename explained",rows[0].title==="Save bookmark" && !results.textContent.includes("Bookmark saved"));
@@ -473,6 +480,7 @@ function editBookmarkForTest() {
   closeBar(false);
   check("outside click confirms default bookmark",byId("destination").textContent.includes("Saved to Bookmarks") &&
     edits()===before && cancellations()===2);
+  check("bookmark receipt leads to saved item",!viewSaved.hidden && sideRows("bookmarks","").some(row=>row.bookmark?.url===first.url));
   renameBookmark(notes[0]);
   typeText("Office");
   closeBar(false);
@@ -547,7 +555,10 @@ findState={text:"river",at:0,count:4};
 render();
 check("no current index after a page click",byId("find-count").textContent==="4 matches");
 updateStatus("https://example.org/preview");
-runFind(false);
+check("offer Enter after clearing selection",byId("find-source").textContent.includes("Show match") &&
+  byId("find-source").title.includes("Enter"));
+byId("find-source").click();
+check("reveal the match without changing the query",messages.at(-1).op==="find" && messages.at(-1).text==="river");
 check("Find removes the previous link preview",!hoveredDestination && !byId("destination").textContent.endsWith("/preview"));
 key(input,"Escape");
 updateChrome([{...first,active:false},{...second,active:true}]);
@@ -655,6 +666,23 @@ tabMenuRows(second).find(row=>row?.title==="Move 2 tabs to a new group").run();
 check("group selection leaves other opener children behind",!markedTabs.size &&
   placed.get(first.id).group===placed.get(second.id).group && placed.get(third.id).group!==placed.get(first.id).group &&
   !placed.get(third.id).parent);
+const chain = Array.from({length:32}, (_,i)=>({...first,id:"depth"+i,opener:i?"depth"+(i-1):null,active:i===31}));
+updateChrome(chain);
+const visibleIds = () => stripNodes().map(node=>node.dataset.tab).join();
+check("indentation never hides descendants",visibleIds()===chain.map(t=>t.id).join());
+const tailTab = {...first,id:"end",active:false};
+const nextTab = {...first,id:"next",active:false,opener:"one"};
+updateChrome([first,tailTab,nextTab]);
+check("later child precedes older root",visibleIds()==="one,next,end");
+updateChrome([{...tailTab,active:false},{...nextTab,active:true}]);
+check("promoted child keeps its slot",visibleIds()==="next,end");
+restoreTabPlacements([{old:"one",id:"recovered",placement:null}]);
+updateChrome([{...first,id:"recovered"},tailTab,nextTab]);
+check("undo keeps surviving order",visibleIds()==="recovered,next,end");
+const saved = messages.filter(m=>m.op==="lines").at(-1).data;
+adopt(saved);
+syncLines();
+check("saved order survives adoption",members(groups[0]).map(entry=>entry.tab.id).join()==="recovered,next,end");
 console.log("DONE");
 });
 });

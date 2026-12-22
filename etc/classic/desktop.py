@@ -22,18 +22,22 @@ if len(sys.argv) not in (3, 4) or (
         "--strip",
         "--boundary",
         "--selection",
+        "--order",
+        "--edges",
         "--links",
         "--ownership",
     )
 ):
     sys.exit(
         "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY "
-        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--selection|--links|--ownership]"
+        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--selection|--order|--edges|--links|--ownership]"
     )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
 editing = sys.argv[3:] == ["--editing"]
 selection = sys.argv[3:] == ["--selection"]
+edges = sys.argv[3:] == ["--edges"]
+order = sys.argv[3:] == ["--order"]
 links = sys.argv[3:] == ["--links"]
 ownership = sys.argv[3:] == ["--ownership"]
 boundary = sys.argv[3:] == ["--boundary"]
@@ -264,11 +268,11 @@ setInterval(() => {
 </script>"""
             )
             url = fixture.as_uri()
-        if selection:
+        if selection or order:
             names = "Atlas Birch Cedar Delta Elm Ford Glen Hill Iris Jet Knox Leaf Maple New Oak Pine Quay Rock Shore Tide Unity Vale West York".split()
-            choices = "".join(f'<a href="{number}.html">{name}</a>' for number, name in enumerate(names) if number)
             for number, name in enumerate(names):
                 title = f"{number + 1:02} {name}"
+                choices = "".join(f'<a href="{j}.html">{n}</a>' for j, n in enumerate(names) if j > number)
                 (test / f"{number}.html").write_text(f"""<!doctype html><meta charset=utf-8><title>{title}</title>
 <style>
 body {{font:18px system-ui;margin:40px;color:#203553}}
@@ -284,6 +288,8 @@ a {{color:#2255ca;padding:8px}}
                 (test / f"{name}.html").write_text(f"<!doctype html><title>{name}</title><h1>{name}</h1>")
             (test / "dispatch.html").write_bytes(Path(__file__).with_name("followed-links.html").read_bytes())
             url = (test / "dispatch.html").as_uri()
+        if edges:
+            url = Path(__file__).resolve().with_name("zoom-borders.html").as_uri()
         if ownership:
             url = Path(__file__).resolve().with_name("ownership.html").as_uri()
         if boundary:
@@ -481,7 +487,7 @@ a {{color:#2255ca;padding:8px}}
             if app.poll() is not None:
                 sys.exit("Browser exited during accessibility test")
             sys.exit(0)
-        if verify or editing or history or strip or boundary or selection or links or ownership:
+        if verify or editing or history or strip or boundary or selection or order or edges or links or ownership:
             failures = []
 
             def expect_title(frame, title):
@@ -501,6 +507,79 @@ a {{color:#2255ca;padding:8px}}
                 click(x, y)
                 xt.XTestFakeKeyEvent(d, code, 0, 0)
                 lib.XSync(d, 0)
+
+            if edges:
+                from PIL import Image, ImageDraw
+
+                # The first three rows alternate checkboxes and CSS boxes at
+                # shifted origins. Count enclosed interiors, independent of
+                # border radius and pixel rounding at the corners.
+                for step in range(1, 8):
+                    key(37, 21)
+                    if step not in (5, 7):
+                        continue
+                    frame = "150" if step == 5 else "170"
+                    shot(frame)
+                    crop = (15, 204, 434, 348) if step == 5 else (15, 220, 490, 384)
+                    with Image.open(test / (frame + ".png")) as image:
+                        mask = image.crop(crop).convert("L").point(lambda shade: 255 if shade >= 202 else 0)
+                    ImageDraw.floodfill(mask, (0, 0), 0)
+                    enclosed = 0
+                    while box := mask.getbbox():
+                        x = box[0]
+                        y = next(y for y in range(mask.height) if mask.getpixel((x, y)))
+                        before = mask.histogram()[255]
+                        ImageDraw.floodfill(mask, (x, y), 0)
+                        if before - mask.histogram()[255] > 75:
+                            enclosed += 1
+                    if enclosed != 36:
+                        failures.append(f"{frame}% zoom enclosed {enclosed}/36 controls and boxes")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS all 36 borders at both 150% and 170%")
+                sys.exit(0)
+
+            if order:
+                y = 256 if sys.argv[1] == "firefox" else 249
+                modified_click(37, 623, y)
+                expect_title("pair", "01 Atlas")
+                key(37, 25)
+                expect_title("elm", "05 Elm")
+                key(37, 50, 28)
+                expect_title("restored", "01 Atlas")
+                for x in (83, 263, 443):
+                    modified_click(37, x, y)
+                expect_title("before", "01 Atlas")
+                for step in range(2):
+                    key(37, 25)
+                    expect_title(f"closed{step}", "02 Birch")
+                    key(64, 10)
+                    expect_title(f"first{step}", "02 Birch")
+                    key(64, 18)
+                    expect_title(f"last{step}", "05 Elm")
+                    key(37, 50, 28)
+                    expect_title(f"undo{step}", "01 Atlas")
+                if failures:
+                    sys.exit("\n".join(failures))
+                for _ in range(4):
+                    key(64, 18)
+                    key(37, 25)
+                    time.sleep(0.3)
+                expect_title("clear", "01 Atlas")
+                for i in range(1, 12):
+                    modified_click(37, 83, y)
+                    key(37, 23)
+                    expect_title(f"level{i + 1}", f"{i + 1:02} {names[i]}")
+                    if failures:
+                        sys.exit("\n".join(failures))
+                key(64, 18)
+                expect_title("last", "12 Leaf")
+                key(37, 50, 23)
+                expect_title("back", "11 Knox")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS surviving tab order, repeated undo and twelve reachable levels")
+                sys.exit(0)
 
             if selection:
                 ff = sys.argv[1] == "firefox"
@@ -530,8 +609,8 @@ a {{color:#2255ca;padding:8px}}
                 expect_title("clear", "01 Atlas")
                 queue(0, 23)
                 expect_title("queue", "01 Atlas")
-                modified_click(37, 190 if ff else 330, 20)
-                modified_click(37, 287 if ff else 486, 20)
+                modified_click(37, 190 if ff else 250, 20)
+                modified_click(37, 287 if ff else 375, 20)
                 shot("three")
                 key(37, 25)
                 expect_title("neighbor", "04 Delta")
