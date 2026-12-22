@@ -11,7 +11,7 @@ use std::cell::{Cell, LazyCell, RefCell};
 use std::default::Default;
 use std::rc::Rc;
 use std::str::FromStr;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::{fmt, mem};
 
 use app_units::Au;
@@ -242,7 +242,7 @@ pub struct Element {
     selector_flags: AtomicUsize,
     /// Whether one of this element's children carried a relative selector flag. Sticky: once
     /// set it stays set, only making later invalidations more conservative.
-    has_relative_selector_child: Cell<bool>,
+    has_relative_selector_child: AtomicBool,
     rare_data: DomRefCell<Option<Box<ElementRareData>>>,
 
     /// Style data for this node. This is accessed and mutated by style
@@ -334,7 +334,35 @@ impl Element {
         let Some(parent) = parent.downcast::<Element>() else {
             return;
         };
-        parent.has_relative_selector_child.set(true);
+        parent
+            .has_relative_selector_child
+            .store(true, Ordering::Relaxed);
+    }
+
+    /// A child change can affect a :has() anchor on an ancestor or a
+    /// preceding sibling of an ancestor. Include the parent of every such
+    /// anchor, since the selector can also style its following siblings.
+    /// The sticky child flags are an overestimate and survive removals.
+    fn relative_selector_restyle_root(&self) -> Option<DomRoot<Element>> {
+        if self.node.is_in_a_shadow_tree() {
+            return self.owner_document().GetDocumentElement();
+        }
+        let mut root = DomRoot::from_ref(self);
+        for ancestor in self.node.inclusive_ancestors(ShadowIncluding::No) {
+            let Some(element) = ancestor.downcast::<Element>() else {
+                break;
+            };
+            // Slotted elements can have a different style traversal parent.
+            if element.is_shadow_host() {
+                return self.owner_document().GetDocumentElement();
+            }
+            if element.has_relative_selector_child.load(Ordering::Relaxed) ||
+                Self::flags_are_relative_selector(element.get_selector_flags())
+            {
+                root = DomRoot::from_ref(element);
+            }
+        }
+        Some(root)
     }
 
     pub(crate) fn create(
@@ -384,7 +412,7 @@ impl Element {
             class_list: Default::default(),
             state: Cell::new(state),
             selector_flags: Default::default(),
-            has_relative_selector_child: Cell::new(false),
+            has_relative_selector_child: AtomicBool::new(false),
             rare_data: Default::default(),
             style_data: Default::default(),
         }
@@ -2091,7 +2119,19 @@ impl<'dom> LayoutDom<'dom, Element> {
     #[inline]
     pub(crate) fn insert_selector_flags(self, flags: ElementSelectorFlags) {
         debug_assert!(thread_state::get().is_layout());
-        self.unsafe_get().insert_selector_flags(flags);
+        self.unsafe_get()
+            .selector_flags
+            .fetch_or(flags.bits(), Ordering::Relaxed);
+        // Multiple layout workers can encounter children of the same parent.
+        if Element::flags_are_relative_selector(flags) &&
+            let Some(node) = self.upcast::<Node>().parent_node_ref() &&
+            let Some(parent) = node.downcast::<Element>()
+        {
+            parent
+                .unsafe_get()
+                .has_relative_selector_child
+                .store(true, Ordering::Relaxed);
+        }
     }
 
     #[inline]
@@ -3306,13 +3346,6 @@ impl Element {
         }
 
         -1
-    }
-
-    #[inline]
-    fn insert_selector_flags(&self, flags: ElementSelectorFlags) {
-        self.selector_flags
-            .fetch_or(flags.bits(), Ordering::Relaxed);
-        self.note_relative_selector_flags(flags);
     }
 
     #[inline]
@@ -5803,19 +5836,11 @@ impl VirtualMethods for Element {
         // The direction of an element can be the one of its text.
         self.update_directionality_of_content(cx.no_gc());
 
-        // A child that was inserted or removed may change whether a `:has()` selector of
-        // an ancestor, or of a sibling of an ancestor, matches. The elements that `:has()`
-        // matching visits are flagged with the direction of their anchors.
-        // TODO: Only invalidate the anchors whose relative selectors depend on the change.
-        let relative_selector_search =
-            ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR_SIBLING |
-                ElementSelectorFlags::ANCHORS_RELATIVE_SELECTOR |
-                ElementSelectorFlags::ANCHORS_RELATIVE_SELECTOR_NON_SUBJECT;
         let flags = self.get_selector_flags();
-        let in_relative_selector_search =
-            flags.intersects(relative_selector_search) || self.has_relative_selector_child.get();
-        if in_relative_selector_search &&
-            let Some(root) = self.owner_document().GetDocumentElement()
+        if self.node.is_connected() &&
+            (Self::flags_are_relative_selector(flags) ||
+                self.has_relative_selector_child.load(Ordering::Relaxed)) &&
+            let Some(root) = self.relative_selector_restyle_root()
         {
             let doc = self.owner_document();
             doc.ensure_pending_restyle(&root)

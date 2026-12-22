@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Changing a local card beside a stable list</title>
+<style>
+body { margin: 0; }
+article { display: flex; }
+article section { display: block; min-width: 2px; padding: 0 3px; }
+.item:has(> .badge) { background: green; }
+.scoped:has(.badge) .title { color: green; }
+.scoped:has(> .item:empty) + aside { color: red; }
+</style>
+<header>
+  <article class="scoped"><div class="title">Queue</div><div class="item"></div></article>
+  <aside>Empty</aside>
+</header>
+<div id="large"></div>
+<script>
+const item = document.querySelector(".item");
+const leaf = document.createElement("span");
+leaf.className = "badge";
+leaf.textContent = "Review";
+const title = document.querySelector(".title");
+const count = document.querySelector("aside");
+const active = CSS.supports("selector(:has(+ *))");
+const green = "rgb(0, 128, 0)", red = "rgb(255, 0, 0)";
+function run(size) {
+    const rows = "<article><section>one</section><section>two</section><section>three</section></article>";
+    document.getElementById("large").innerHTML = rows.repeat(size);
+    document.body.offsetHeight;
+    const times = [];
+    let ok = true;
+    for (let i = 0; i < 26; i++) {
+        const on = i % 2 === 0;
+        const start = performance.now();
+        if (on) item.appendChild(leaf);
+        else leaf.remove();
+        const background = getComputedStyle(item).backgroundColor;
+        const foreground = getComputedStyle(title).color;
+        const adjacent = getComputedStyle(count).color;
+        document.body.offsetHeight;
+        if ((background === green) !== on || (foreground === green) !== on || (adjacent === red) === on) ok = false;
+        if (i >= 2) times.push(performance.now() - start);
+    }
+    times.sort((a, b) => a - b);
+    console.log([active ? ok ? "PASS" : "FAIL" : "off", size, times[11].toFixed(2), times[22].toFixed(2)].join(" "));
+}
+for (const size of [0, 500, 2000]) run(size);
+</script>
