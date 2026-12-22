@@ -33,7 +33,7 @@ use servo_media_player::audio::AudioRenderer;
 use servo_media_player::context::PlayerGLContext;
 use servo_media_player::video::VideoFrameRenderer;
 use servo_media_player::{Player, PlayerEvent, StreamType};
-use servo_media_rust::decode::DecodedMedia;
+use servo_media_rust::decode::{DecodedMedia, VideoReader, VideoTrack};
 use servo_media_rust::player::RustPlayer;
 use servo_media_rust::sink::CpalSink;
 use servo_media_rust::video::DecodedFrame;
@@ -215,8 +215,79 @@ impl FrameConverter {
     }
 }
 
-/// Decode a whole buffer with FFmpeg: first audio stream to interleaved
-/// f32 at native rate, first video stream to RGBA frames.
+/// A paused video only needs the first decoded picture. Keep its compressed
+/// packets for replay and seeking instead of retaining every frame in RGBA.
+struct PacketVideo {
+    packets: Vec<ffmpeg::Packet>,
+    decoder: ffmpeg::decoder::Video,
+    time_base: f64,
+    next: usize,
+    drained: bool,
+    pending: Option<(f64, ffmpeg::frame::Video)>,
+    position: Option<f64>,
+}
+
+impl PacketVideo {
+    fn read_picture(&mut self) -> Option<(f64, ffmpeg::frame::Video)> {
+        let mut frame = ffmpeg::frame::Video::empty();
+        loop {
+            if self.decoder.receive_frame(&mut frame).is_ok() {
+                let pts = frame
+                    .timestamp()
+                    .or_else(|| frame.pts())
+                    .unwrap_or_default();
+                return Some((pts as f64 * self.time_base, frame));
+            }
+            if let Some(packet) = self.packets.get(self.next) {
+                self.next += 1;
+                // A partial packet may become complete in the next prefix.
+                let _ = self.decoder.send_packet(packet);
+            } else if !self.drained {
+                self.drained = true;
+                let _ = self.decoder.send_eof();
+            } else {
+                return None;
+            }
+        }
+    }
+}
+
+impl VideoReader for PacketVideo {
+    fn frame_at(&mut self, seconds: f64) -> Result<Option<DecodedFrame>, String> {
+        let last = self.position.unwrap_or(0.0);
+        if seconds < last || seconds - last > 1.0 {
+            // Seek in decode order to the nearest preceding keyframe, then
+            // let the decoder put the pictures back in presentation order.
+            self.next = self
+                .packets
+                .iter()
+                .rposition(|packet| {
+                    packet.is_key() &&
+                        packet
+                            .pts()
+                            .is_some_and(|pts| pts as f64 * self.time_base <= seconds)
+                })
+                .unwrap_or(0);
+            self.decoder.flush();
+            self.drained = false;
+            self.pending = self.read_picture();
+        }
+        self.position = Some(seconds);
+        let mut due = None;
+        while self
+            .pending
+            .as_ref()
+            .is_some_and(|(pts, _)| *pts <= seconds)
+        {
+            due = self.pending.take();
+            self.pending = self.read_picture();
+        }
+        due.map(|(_, frame)| FrameConverter::default().convert(&frame))
+            .transpose()
+    }
+}
+
+/// Decode audio and prepare the first video track for on-demand playback.
 pub fn decode_ffmpeg(data: &[u8]) -> Result<DecodedMedia, String> {
     ffmpeg_init();
     let tmp = TempFile::write(data)?;
@@ -239,7 +310,7 @@ pub fn decode_ffmpeg(data: &[u8]) -> Result<DecodedMedia, String> {
         .map(|s| s.index());
 
     let mut audio_out: Option<(Vec<f32>, u32, u8)> = None;
-    let mut frames: Vec<(f64, DecodedFrame)> = Vec::new();
+    let mut video = None;
     let mut width = 0u32;
     let mut height = 0u32;
 
@@ -290,7 +361,7 @@ pub fn decode_ffmpeg(data: &[u8]) -> Result<DecodedMedia, String> {
     if let Some(vi) = video_index {
         let mut ictx2 =
             ffmpeg::format::input(&tmp.path).map_err(|e| format!("ffmpeg reopen failed: {e}"))?;
-        let (time_base, mut decoder) = {
+        let (time_base, decoder) = {
             let stream = ictx2.stream(vi).ok_or("video stream missing")?;
             let time_base = stream.time_base();
             let params = stream.parameters();
@@ -309,40 +380,45 @@ pub fn decode_ffmpeg(data: &[u8]) -> Result<DecodedMedia, String> {
         };
         width = decoder.width();
         height = decoder.height();
-        let mut converter = FrameConverter::default();
-        let mut frame = ffmpeg::frame::Video::empty();
         let tb = f64::from(time_base);
-        for item in ictx2.packets() {
-            let Ok((s, packet)) = item else { continue };
-            if s.index() != vi {
-                continue;
-            }
-            let pts = packet.pts().unwrap_or(0) as f64 * tb;
-            if decoder.send_packet(&packet).is_err() {
-                continue;
-            }
-            while decoder.receive_frame(&mut frame).is_ok() {
-                frames.push((pts, converter.convert(&frame)?));
+        let packets: Vec<_> = ictx2
+            .packets()
+            .filter_map(|item| {
+                let (stream, packet) = item.ok()?;
+                (stream.index() == vi).then_some(packet)
+            })
+            .collect();
+        if duration == 0.0 {
+            for packet in &packets {
+                if let Some(pts) = packet.pts() {
+                    duration = duration.max((pts as f64 + packet.duration() as f64) * tb);
+                }
             }
         }
-        let _ = decoder.send_eof();
-        while decoder.receive_frame(&mut frame).is_ok() {
-            frames.push((duration, converter.convert(&frame)?));
-        }
-        if let Some((_, first)) = frames.first() {
-            width = first.width;
-            height = first.height;
-        }
-        if duration == 0.0 &&
-            let Some((pts, _)) = frames.last()
-        {
-            duration = *pts;
+        let mut reader = PacketVideo {
+            packets,
+            decoder,
+            time_base: tb,
+            next: 0,
+            drained: false,
+            pending: None,
+            position: None,
+        };
+        if let Some((pts, first)) = reader.read_picture() {
+            width = first.width();
+            height = first.height();
+            reader.pending = Some((pts, first));
+            video = Some(VideoTrack {
+                reader: Arc::new(Mutex::new(reader)),
+                offset: 0.0,
+            });
         }
     }
 
     Ok(DecodedMedia {
         audio: audio_out,
-        frames,
+        frames: Vec::new(),
+        video,
         duration,
         width,
         height,
@@ -570,7 +646,18 @@ mod tests {
         let (samples, rate, _ch) = media.audio.unwrap();
         assert_eq!(rate, 48000);
         assert!(samples.len() > 10000, "samples={}", samples.len());
-        assert!(!media.frames.is_empty(), "expected video frames");
+        assert!(
+            media.frames.is_empty(),
+            "preload must not expand all video frames"
+        );
+        let video = media.video.expect("expected video reader");
+        let mut reader = video.reader.lock().unwrap();
+        let first = reader.frame_at(0.1).unwrap().expect("first picture");
+        assert_eq!(first.rgba.len(), 64 * 64 * 4);
+        assert!(reader.frame_at(0.1).unwrap().is_none());
+        assert!(reader.frame_at(0.4).unwrap().is_some());
+        let replay = reader.frame_at(0.1).unwrap().expect("seek back");
+        assert_eq!(first.rgba, replay.rgba);
         assert_eq!(media.width, 64);
     }
 }

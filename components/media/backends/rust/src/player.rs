@@ -79,6 +79,34 @@ struct Inner {
     live_gen: u64,
 }
 
+/// The DOM renderer uploads BGRA pixels. Notify the document after the
+/// upload so it can paint the new image, including the first paused frame.
+fn present_frame(
+    renderer: &Mutex<Option<Arc<Mutex<dyn VideoFrameRenderer>>>>,
+    observer: &Mutex<GenericCallback<PlayerEvent>>,
+    mut frame: crate::video::DecodedFrame,
+) {
+    let Some(renderer) = renderer.lock().unwrap().clone() else {
+        return;
+    };
+    for pixel in frame.rgba.chunks_exact_mut(4) {
+        pixel.swap(0, 2);
+    }
+    if let Some(video_frame) = VideoFrame::new(
+        frame.width as i32,
+        frame.height as i32,
+        Arc::new(RawBuffer {
+            data: Arc::new(frame.rgba),
+        }),
+    ) {
+        renderer.lock().unwrap().render(video_frame);
+        let _ = observer
+            .lock()
+            .unwrap()
+            .send(PlayerEvent::VideoFrameUpdated);
+    }
+}
+
 pub struct RustPlayer {
     id: ClientContextId,
     observer: Arc<Mutex<GenericCallback<PlayerEvent>>>,
@@ -202,6 +230,7 @@ impl RustPlayer {
                 None => return,
             }
         };
+        let pending_seek = self.inner.lock().unwrap().pending_seek.take();
         {
             let mut pb = self.playback.lock().unwrap();
             if !live_only {
@@ -210,13 +239,19 @@ impl RustPlayer {
             pb.rate = rate;
             pb.channels = channels.max(1);
             pb.playing = true;
-            if let Some(seek) = self.inner.lock().unwrap().pending_seek.take() {
+            if let Some(seek) = pending_seek {
                 pb.pos_frames = seek * rate as f64;
                 pb.wall_pos = seek;
                 self.notify(PlayerEvent::SeekDone(seek));
             }
         }
         self.inner.lock().unwrap().playback_started = true;
+        // The ticker advances the wall clock for video-only streams. An
+        // unavailable audio output must not prevent silent playback.
+        if rate == 0 {
+            self.spawn_ticker();
+            return;
+        }
         if self.inner.lock().unwrap().stream.is_none() {
             match self.build_stream() {
                 Ok(stream) => {
@@ -347,37 +382,47 @@ impl RustPlayer {
                         inner_g.live_video.is_some() || inner_g.live_audio.is_some(),
                     )
                 };
+                // Never hold the player state across a decoder or renderer call.
+                let track = inner
+                    .lock()
+                    .unwrap()
+                    .media
+                    .as_ref()
+                    .and_then(|m| m.video.clone());
+                if let Some(track) = track &&
+                    pos_sec >= track.offset
+                {
+                    let result = track
+                        .reader
+                        .lock()
+                        .unwrap()
+                        .frame_at(pos_sec - track.offset);
+                    match result {
+                        Ok(Some(frame)) => present_frame(&renderer, &observer, frame),
+                        Ok(None) => {},
+                        Err(error) => {
+                            let _ = observer.lock().unwrap().send(PlayerEvent::Error(error));
+                            break;
+                        },
+                    }
+                }
                 // Deliver due video frames, one at a time without
                 // holding locks across the render call.
                 loop {
                     let next_idx = playback.lock().unwrap().delivered_frames;
                     let frame = {
                         let inner_g = inner.lock().unwrap();
-                        match &inner_g.media {
-                            Some(media) if next_idx < media.frames.len() => {
-                                let (pts, f) = &media.frames[next_idx];
-                                Some((*pts, f.width, f.height, f.rgba.clone()))
-                            },
-                            _ => None,
-                        }
+                        inner_g
+                            .media
+                            .as_ref()
+                            .and_then(|media| media.frames.get(next_idx))
+                            .filter(|(pts, _)| *pts <= pos_sec)
+                            .map(|(_, frame)| frame.clone())
                     };
-                    let Some((pts, w, h, rgba)) = frame else {
+                    let Some(frame) = frame else {
                         break;
                     };
-                    if pts > pos_sec {
-                        break;
-                    }
-                    if let Some(renderer) = renderer.lock().unwrap().as_ref() &&
-                        let Some(vf) = VideoFrame::new(
-                            w as i32,
-                            h as i32,
-                            Arc::new(RawBuffer {
-                                data: Arc::new(rgba),
-                            }),
-                        )
-                    {
-                        renderer.lock().unwrap().render(vf);
-                    }
+                    present_frame(&renderer, &observer, frame);
                     let mut pb = playback.lock().unwrap();
                     if pb.delivered_frames <= next_idx {
                         pb.delivered_frames = next_idx + 1;
@@ -472,6 +517,7 @@ impl RustPlayer {
             let media = inner.media.get_or_insert_with(|| DecodedMedia {
                 audio: None,
                 frames: Vec::new(),
+                video: None,
                 duration: 0.0,
                 width: 0,
                 height: 0,
@@ -535,6 +581,19 @@ impl RustPlayer {
                             }
                         }
                     },
+                    DecodedChunk::VideoTrack {
+                        mut track,
+                        duration,
+                        width,
+                        height,
+                    } => {
+                        track.offset = timestamp_offset;
+                        media.video = Some(track);
+                        media.width = width;
+                        media.height = height;
+                        media.duration = media.duration.max(timestamp_offset + duration);
+                        buffer_duration = buffer_duration.max(media.duration);
+                    },
                     DecodedChunk::Video { pts, frame } => {
                         let pts = pts + timestamp_offset;
                         if media.width == 0 {
@@ -550,7 +609,7 @@ impl RustPlayer {
                 }
             }
             let has_data = if media.width > 0 {
-                !media.frames.is_empty()
+                media.video.is_some() || !media.frames.is_empty()
             } else {
                 media
                     .audio
@@ -580,6 +639,25 @@ impl RustPlayer {
         }
         if fire_info {
             self.fire_metadata();
+        }
+        if ready.is_some() {
+            let track = self
+                .inner
+                .lock()
+                .unwrap()
+                .media
+                .as_ref()
+                .and_then(|m| m.video.clone());
+            if let Some(track) = track &&
+                track.offset <= 0.0
+            {
+                let result = track.reader.lock().unwrap().frame_at(-track.offset);
+                match result {
+                    Ok(Some(frame)) => present_frame(&self.renderer, &self.observer, frame),
+                    Ok(None) => {},
+                    Err(error) => self.notify(PlayerEvent::Error(error)),
+                }
+            }
         }
         // A state signal after metadata tells the element the first sample
         // is available, even if play() was requested before decoding began.
@@ -621,6 +699,9 @@ impl RustPlayer {
                     let inner = player.inner.lock().unwrap();
                     (inner.mse_source.clone(), inner.buffer.clone())
                 };
+                // Script can be appending or pausing this player while the
+                // backend is reading the previous prefix.
+                drop(player);
                 let mut all_done = true;
                 let mut had_error: Option<String> = None;
                 if let Some(source) = &mse_source {
@@ -651,7 +732,10 @@ impl RustPlayer {
                             },
                         }
                         if !chunks.is_empty() {
-                            player.apply_chunks(chunks, offset, Some(state));
+                            player_arc
+                                .lock()
+                                .unwrap()
+                                .apply_chunks(chunks, offset, Some(state));
                         }
                     }
                     if !source.is_ended() {
@@ -674,10 +758,9 @@ impl RustPlayer {
                         },
                     }
                     if !chunks.is_empty() {
-                        player.apply_chunks(chunks, 0.0, None);
+                        player_arc.lock().unwrap().apply_chunks(chunks, 0.0, None);
                     }
                 }
-                drop(player);
                 // Start playback once media is available and wanted.
                 {
                     let Some(player_arc) = weak.upgrade() else {
@@ -1143,6 +1226,54 @@ mod tests {
             }
         })
         .unwrap()
+    }
+
+    #[test]
+    fn video_only_advances_without_an_audio_device() {
+        let frames = Arc::new(Mutex::new(Vec::new()));
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let player = RustPlayer::new(
+            ClientContextId::build(2, 2),
+            stub_callback(events.clone()),
+            Some(Arc::new(Mutex::new(RecordingRenderer {
+                frames: frames.clone(),
+            }))),
+            None,
+            Box::new(StubGl),
+            Arc::new(crate::decode::decode_rust),
+        );
+        let player = player.lock().unwrap();
+        player.apply_chunks(
+            vec![DecodedChunk::Video {
+                pts: 0.1,
+                frame: crate::video::DecodedFrame {
+                    width: 2,
+                    height: 2,
+                    rgba: [255, 110, 0, 255].repeat(4),
+                },
+            }],
+            0.0,
+            None,
+        );
+        player.start_playback();
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        while !events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| matches!(event, PlayerEvent::VideoFrameUpdated))
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "no video frame rendered"
+            );
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(player.inner.lock().unwrap().stream.is_none());
+        assert_eq!(
+            frames.lock().unwrap()[0],
+            (2, 2, [0, 110, 255, 255].repeat(4))
+        );
     }
 
     #[test]

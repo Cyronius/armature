@@ -18,12 +18,26 @@ use symphonia::core::meta::MetadataOptions;
 
 use crate::video::{DecodedFrame, decode_av1_track, mp4_video_track};
 
+/// A seekable video decoder. Only the ticker asks for pixels. An unchanged
+/// position need not produce another frame.
+pub trait VideoReader: Send {
+    fn frame_at(&mut self, seconds: f64) -> Result<Option<DecodedFrame>, String>;
+}
+
+/// A growing prefix replaces the previous reader for the same track.
+#[derive(Clone)]
+pub struct VideoTrack {
+    pub reader: Arc<std::sync::Mutex<dyn VideoReader>>,
+    pub offset: f64,
+}
+
 /// Media decoded from a whole in-memory buffer.
 pub struct DecodedMedia {
     /// Interleaved f32 samples at native rate.
     pub audio: Option<(Vec<f32>, u32, u8)>,
     /// (pts_seconds, frame) pairs.
     pub frames: Vec<(f64, DecodedFrame)>,
+    pub video: Option<VideoTrack>,
     pub duration: f64,
     pub width: u32,
     pub height: u32,
@@ -171,6 +185,7 @@ pub fn decode_rust(data: &[u8]) -> Result<DecodedMedia, String> {
     Ok(DecodedMedia {
         audio,
         frames,
+        video: None,
         duration,
         width,
         height,
@@ -252,6 +267,12 @@ pub enum DecodedChunk {
         pts: f64,
         frame: DecodedFrame,
     },
+    VideoTrack {
+        track: VideoTrack,
+        duration: f64,
+        width: u32,
+        height: u32,
+    },
 }
 
 #[derive(PartialEq)]
@@ -314,6 +335,9 @@ impl StreamingDecoder for PrefixDecoder {
         if self.done {
             return Ok(PollStatus::Done);
         }
+        if buffer.len() == self.last_len && !buffer.is_eos() {
+            return Ok(PollStatus::Working);
+        }
         let (data, eos) = buffer.snapshot();
         if data.len() == self.last_len && !eos {
             return Ok(PollStatus::Working);
@@ -351,14 +375,20 @@ impl StreamingDecoder for PrefixDecoder {
                         }
                     }
                 }
-                if media.frames.len() > self.frames_emitted {
-                    for (pts, frame) in media.frames[self.frames_emitted..].iter() {
-                        out.push(DecodedChunk::Video {
-                            pts: *pts,
-                            frame: frame.clone(),
-                        });
-                    }
+                if let Some(track) = media.video {
+                    out.push(DecodedChunk::VideoTrack {
+                        track,
+                        duration: media.duration,
+                        width: media.width,
+                        height: media.height,
+                    });
+                    self.frames_emitted = 1;
+                } else if media.frames.len() > self.frames_emitted {
+                    let previous = self.frames_emitted;
                     self.frames_emitted = media.frames.len();
+                    for (pts, frame) in media.frames.into_iter().skip(previous) {
+                        out.push(DecodedChunk::Video { pts, frame });
+                    }
                 }
                 if eos {
                     self.done = true;
