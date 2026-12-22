@@ -83,8 +83,7 @@ impl FontMetricsProvider for WorkerFontMetricsProvider {
             cap_height: None,
             ic_width: metrics.ic_horizontal_advance.map(CSSPixelLength::from),
             ascent: metrics.ascent.into(),
-            script_percent_scale_down: None,
-            script_script_percent_scale_down: None,
+            ..FontMetrics::default()
         }
     }
 
