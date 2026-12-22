@@ -67,6 +67,7 @@ pub struct AccessibilityTree {
     /// If any nodes were scrolled since the last update, they are tracked here so that the next
     /// update can update the tree accordingly.
     pending_scroll_updates: FxHashMap<ExternalScrollId, LayoutVector2D>,
+    has_labels: bool,
     /// Sent to the embedder alongside each [`accesskit::TreeUpdate`], so that the embedder can
     /// drop updates from documents which have been navigated away from.
     embedder_epoch: Epoch,
@@ -92,7 +93,7 @@ pub(super) struct AccessibilityUpdate<'update> {
     /// Nodes that changed their relation to the tree within the current update.
     tree_changes: FxHashMap<NodeId, TreeChange>,
     /// Recompute names after releasing borrows held during the ancestor walk.
-    pub(super) changed_labels: FxHashSet<NodeId>,
+    pub(super) labels_changed: bool,
     /// Whether the tree's focused node has changed in this update.
     focused_node_changed: bool,
     /// Counters to track how many nodes we've checked for changes or updated in this tree update.
@@ -149,6 +150,7 @@ impl AccessibilityTree {
             tree_id,
             root_node: None,
             pending_scroll_updates: FxHashMap::default(),
+            has_labels: false,
             embedder_epoch,
             pending_actions: vec![],
             debug: opts::get().debug.clone(),
@@ -247,10 +249,10 @@ impl AccessibilityTree {
         );
 
         damage_root.borrow().update_ancestors(local_damage, update);
-        for id in std::mem::take(&mut update.changed_labels) {
-            if let Some(label) = self.node_for_id(id) {
-                label.borrow().name_wrapped_control(update);
-            }
+        if (update.labels_changed || (self.has_labels && !update.tree_changes.is_empty())) &&
+            let Some(root) = &self.root_node
+        {
+            self.has_labels = AccessibilityNode::associate_labels(root, update);
         }
     }
 
@@ -666,7 +668,7 @@ impl<'update> AccessibilityUpdate<'update> {
             changed_nodes: FxHashSet::default(),
             accesskit_tree: None,
             tree_changes: FxHashMap::default(),
-            changed_labels: FxHashSet::default(),
+            labels_changed: false,
             focused_node_changed: false,
             counters: UpdateCounters::default(),
             damage_map,

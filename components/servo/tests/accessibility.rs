@@ -267,6 +267,63 @@ fn test_readable_paragraph_and_editor_text() {
 }
 
 #[test]
+fn test_accessibility_explicit_labels_follow_mutations() {
+    let url = "data:text/html,<!doctype html>\
+               <label for='cost'>Total</label><input id='cost'><input id='tax'>\
+               <label for='cost'>in dollars</label><input id='code' aria-label='Reference'>\
+               <label for='code'>Code</label>";
+    let (servo, delegate, view, mut tree) = build_webview_and_tree(url);
+    let names = |tree: &accesskit_consumer::Tree| {
+        assert_tree_structure_and_get_root_web_area(tree)
+            .children()
+            .filter(|node| node.role() == Role::TextInput)
+            .map(|node| {
+                (
+                    node.label().unwrap_or_default(),
+                    node.data().labelled_by().len(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names(&tree),
+        vec![
+            ("Total in dollars".into(), 2),
+            ("".into(), 0),
+            ("Reference".into(), 1)
+        ]
+    );
+    for (script, expected) in [
+        (
+            "document.querySelector('label').htmlFor = 'tax'",
+            [("in dollars", 1), ("Total", 1)],
+        ),
+        (
+            "document.querySelector('label').textContent = 'Sales tax'",
+            [("in dollars", 1), ("Sales tax", 1)],
+        ),
+        (
+            "document.querySelector('label').remove()",
+            [("in dollars", 1), ("", 0)],
+        ),
+        (
+            "document.getElementById('cost').id = 'other'",
+            [("", 0), ("", 0)],
+        ),
+    ] {
+        let _ = evaluate_javascript(&servo, view.clone(), script);
+        let update = expect_single_update(&servo, delegate.clone());
+        tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+        let actual = names(&tree);
+        assert_eq!(
+            &actual[..2],
+            &expected.map(|(name, count)| (name.to_owned(), count)),
+            "{script}"
+        );
+    }
+}
+
+#[test]
 fn test_accessibility_basic_name_from_contents() {
     let url = "data:text/html,<!DOCTYPE html><h1>Servo</h1>";
     let (_servo_test, _delegate, _webview, tree) = build_webview_and_tree(url);

@@ -5602,6 +5602,7 @@ impl VirtualMethods for Element {
                     }
                 });
                 *self.id_attribute.safe_borrow_mut(cx.no_gc()) = id;
+                node.add_pending_accessibility_damage(cx.no_gc(), AccessibilityDamage::Node);
                 if node.is_connected() {
                     // A `link rel=expect` may be waiting for an element with this id.
                     node.owner_document().element_was_parsed(self);
@@ -5691,6 +5692,7 @@ impl VirtualMethods for Element {
                     .add_pending_accessibility_damage(cx.no_gc(), AccessibilityDamage::Layout);
             },
             local_name!("role") |
+            local_name!("for") |
             local_name!("aria-label") |
             local_name!("aria-selected") |
             local_name!("aria-pressed") |

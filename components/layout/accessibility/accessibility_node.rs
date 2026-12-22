@@ -18,9 +18,10 @@ use log::trace;
 use num_traits::ToPrimitive;
 use rustc_hash::{FxHashMap, FxHashSet};
 use script::layout_dom::{ServoLayoutElement, ServoLayoutNode};
+use selectors::Element as _;
 use servo_base::print_tree::PrintTree;
 use servo_config::pref;
-use style::dom::{NodeInfo, OpaqueNode, TElement};
+use style::dom::{NodeInfo, OpaqueNode, TElement, TNode};
 use style::selector_parser::PseudoElement;
 use style_traits::CSSPixel;
 use web_atoms::{LocalName, local_name, ns};
@@ -90,6 +91,9 @@ pub(super) struct AccessibilityNode {
     accesskit_node: accesskit::Node,
     /// An explicit name takes precedence over descendants and wrapping labels.
     has_author_label: bool,
+    /// For label elements the target ID, for controls their own ID. Keep
+    /// shadow trees separate even when a component reuses the same ID.
+    label_key: Option<(Option<OpaqueNode>, String)>,
     /// This node's parent, if any.
     parent_node: Option<WeakRefCell<AccessibilityNode>>,
     /// All this node's children.
@@ -115,6 +119,7 @@ impl AccessibilityNode {
             id,
             accesskit_node: accesskit::Node::new(role),
             has_author_label: false,
+            label_key: None,
             parent_node: None,
             child_nodes: vec![],
             opaque_node: None,
@@ -258,7 +263,29 @@ impl AccessibilityNode {
         update.counters.nodes_updated_from_dom += 1;
 
         if dom_damage.intersects(AccessibilityDamage::Node) {
+            let was_named = self.has_author_label;
             local_damage.insert(self.update_properties_from_dom_node(dom_node));
+            if let Some(element) = dom_node.as_element() &&
+                (self.is_labelable_control() || self.html_tag() == Some("label"))
+            {
+                let key = if self.html_tag() == Some("label") {
+                    local_name!("for")
+                } else {
+                    local_name!("id")
+                };
+                let association = element.attribute_as_str(&ns!(), &key).map(|value| {
+                    // SAFETY: script is blocked throughout this layout update.
+                    #[expect(unsafe_code)]
+                    let host = unsafe { element.dangerous_style_element() }
+                        .containing_shadow_host()
+                        .map(|host| host.as_node().opaque());
+                    (host, value.to_owned())
+                });
+                if self.label_key != association || self.has_author_label != was_named {
+                    self.label_key = association;
+                    update.labels_changed = true;
+                }
+            }
         }
 
         if dom_damage.intersects(AccessibilityDamage::Children | AccessibilityDamage::Layout) {
@@ -629,40 +656,99 @@ impl AccessibilityNode {
                 }
             }
             if self.html_tag() == Some("label") {
-                update.changed_labels.insert(self.id);
+                update.labels_changed = true;
             }
         }
 
         new_damage
     }
 
-    /// The first labelable descendant is named by the wrapping label. Use
-    /// the updated subtree, including text changes after the initial render.
-    pub(super) fn name_wrapped_control(&self, update: &mut AccessibilityUpdate) {
+    fn is_labelable_control(&self) -> bool {
+        matches!(
+            self.html_tag(),
+            Some("input" | "textarea" | "select" | "button")
+        )
+    }
+
+    fn wrapped_control(&self) -> Option<NodeId> {
         let mut stack = Vec::from_iter(self.children().rev().cloned());
         while let Some(handle) = stack.pop() {
             let child = handle.borrow();
-            if matches!(
-                child.html_tag(),
-                Some("input" | "textarea" | "select" | "button")
-            ) {
-                if !child.has_author_label {
-                    let text = self.descendant_text();
-                    drop(child);
-                    let mut child = handle.borrow_mut();
-                    let change = if !text.is_empty() {
-                        child.set_label(&text)
-                    } else {
-                        child.clear_label()
-                    };
-                    if !change.is_empty() {
-                        update.add(&mut child);
-                    }
-                }
-                break;
+            if child.is_labelable_control() {
+                return Some(child.id);
             }
             stack.extend(child.children().rev().cloned());
         }
+        None
+    }
+
+    /// Resolve labels after the tree is complete. A label can follow its
+    /// control, several can name one input, and a removed label must cease
+    /// contributing its old name. Keep document order in both directions.
+    pub(super) fn associate_labels(
+        root: &ArcRefCell<Self>,
+        update: &mut AccessibilityUpdate,
+    ) -> bool {
+        let mut stack = vec![root.clone()];
+        let mut labels = Vec::new();
+        let mut controls = Vec::new();
+        let mut ids = FxHashMap::default();
+        while let Some(handle) = stack.pop() {
+            let node = handle.borrow();
+            if node.html_tag() == Some("label") {
+                labels.push(handle.clone());
+            } else if node.is_labelable_control() {
+                if let Some(key) = node.label_key.as_ref().filter(|(_, key)| !key.is_empty()) {
+                    ids.entry(key.clone()).or_insert(node.id);
+                }
+                controls.push(handle.clone());
+            }
+            stack.extend(node.children().rev().cloned());
+        }
+
+        let mut names: FxHashMap<NodeId, (Vec<NodeId>, Vec<String>)> = FxHashMap::default();
+        for label in &labels {
+            let label = label.borrow();
+            let target = match &label.label_key {
+                Some(key) => ids.get(key).copied(),
+                None => label.wrapped_control(),
+            };
+            if let Some(target) = target {
+                let (relations, parts) = names.entry(target).or_default();
+                relations.push(label.id);
+                let text = label.descendant_text();
+                if !text.trim().is_empty() {
+                    parts.push(text.trim().to_owned());
+                }
+            }
+        }
+        for control in controls {
+            let mut control = control.borrow_mut();
+            let (relations, parts) = names.remove(&control.id).unwrap_or_default();
+            let was_associated = !control.accesskit_node.labelled_by().is_empty();
+            let changed = control.accesskit_node.labelled_by() != relations.as_slice();
+            if changed {
+                control.accesskit_node.set_labelled_by(relations);
+            }
+            let text_changed = if control.has_author_label {
+                false
+            } else if !parts.is_empty() {
+                !control.set_label(&parts.join(" ")).is_empty()
+            } else if was_associated {
+                if control.role() == Role::Button {
+                    let text = control.descendant_text();
+                    !control.set_label(&text).is_empty()
+                } else {
+                    !control.clear_label().is_empty()
+                }
+            } else {
+                false
+            };
+            if changed || text_changed {
+                update.add(&mut control);
+            }
+        }
+        !labels.is_empty()
     }
 
     fn descendant_text(&self) -> String {
