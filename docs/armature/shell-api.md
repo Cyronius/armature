@@ -119,6 +119,9 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `resetZoom`, `zoomIn`, `zoomOut` | — | Reset the active page to 100% or change its zoom by ten percentage points. |
 | `stopNavigation` | `{tab}` | Cancel the provisional top-level navigation for the active tab. Committed documents and iframe loads remain intact. The engine checks the pending pipeline ID before cancellation. |
 | `tabOrder` | `{count, visible}` | Publish all-tab count and an ordered list of visible tab IDs for numbered shortcuts and cycling. Repeated or unknown IDs invalidate the snapshot. After creation or closing, the shell uses creation order until the next valid snapshot. |
+| `tabHistory` | `{id, tab, direction}` | Request up to 15 nearest history steps toward `back` or `forward` in the active tab. Returns an array of `{index, current, url}` in nearest-first order. Omits internal pages and strips web credentials. |
+| `traverseTab` | `{tab, index, current, url}` | Jump to a previously listed history entry. The tab, current index and sanitized destination must still match. |
+| `renameBookmark` | `{url, title}` | Rename an existing bookmark of the active page in a regular window. Blank titles are ignored. Saves up to 512 characters. |
 | `bookmark` | `{remove}` optional | Toggle a bookmark for the active tab. With `remove` set to the confirmed URL, only remove an existing bookmark if that URL is still active. Private windows may not change bookmarks. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one, and `bookmarked` whether it is already bookmarked. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
 | `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |

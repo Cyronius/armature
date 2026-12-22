@@ -286,6 +286,8 @@
   #urlbar { display: flex; align-items: center; flex: 0 1 760px; min-width: 120px; height: 32px; padding: 0 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); }
   #urlbar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   #urlbar .tool { width: 26px; height: 26px; border-radius: 6px; }
+  #opening { flex: none; font-size: 12px; color: var(--accent); padding: 0 6px; }
+  .finding #opening { display: none; }
   #urlbar .field { height: 100%; margin: 0 4px; }
   #urlbar #input, #urlbar #ghost { font-size: 14px; }
   #urlbar #crumb { height: 24px; margin-left: 2px; }
@@ -579,6 +581,7 @@
     <div id="toolbar" role="toolbar" aria-label="Navigation">
       <div id="nav"></div>
       <div id="urlbar">
+        <span id="opening" hidden>Opening</span>
         <button type="button" class="tool" id="site" aria-label="Site information"></button>
         <div id="find-controls" hidden>
           <span id="find-count" role="status" aria-live="polite"></span>
@@ -737,7 +740,24 @@
   const active = () => tabs.find(tab => tab.active);
   const SETTINGS_URL = "servo:newtab#settings";
   const addressOf = tab => !tab?.url || tab.url === "servo:newtab" || tab.url === SETTINGS_URL ? "" : tab.url;
-  const titleOf = tab => tab.url === SETTINGS_URL ? "Settings" : tab.url === "servo:newtab" ? "New tab" : tab.title || addressOf(tab) || "New tab";
+  const titleOf = tab => {
+    if (tab.url === SETTINGS_URL) return "Settings";
+    if (tab.url === "servo:newtab") return "New tab";
+    if (tab.title) return tab.title;
+    if (classic && tab.url?.startsWith("file:")) {
+      try {
+        const name = decodeURIComponent(new URL(tab.url).pathname.split("/").pop());
+        if (name) return name;
+      } catch {}
+    }
+    return addressOf(tab) || "New tab";
+  };
+  // A page-initiated request must never be able to replace the site's
+  // identity. Only echo a destination submitted from the address field,
+  // and only while the shell reports that exact sanitized request.
+  const submissions = new Map();
+  const openingAddress = tab => classic && tab?.pending && submissions.get(tab.id)?.url === tab.pending;
+  const editableAddress = tab => openingAddress(tab) ? tab.pending : addressOf(tab);
 
   // ---- surfaces
   let surface = "";       // "", "tag", "corner", "bar" or "dialog"
@@ -1066,14 +1086,17 @@
   const input = byId("input"), results = byId("results");
   let view = "root";      // "root", "history", "bookmarks", "downloads", "settings", "find" or "rename"
   let pristine = false;   // the input still holds the address it was opened with
+  let suggestionsDismissed = false;
   let opened = "";
   let rows = [], selected = 0;
   const VIEWS = {
+    bookmarkName: ["Rename bookmark", "pencil"],
     history: ["History", "clock"], bookmarks: ["Bookmarks", "bookmark"], downloads: ["Downloads", "download"],
     settings: ["Settings", "settings"], find: ["Find in page", "search"], rename: ["Rename line", "pencil"],
     commands: ["All commands", "search"], saved: ["Passwords and cards", "key"], edit: ["Edit", "pencil"], site: ["Site", "lock"],
   };
   const PLACEHOLDER = {
+    bookmarkName: "Bookmark name",
     root: "Search, type an address, or pick a tab", history: "Search history", bookmarks: "Search bookmarks",
     downloads: "Paste a file address to download it", settings: "Search settings", find: "Find in this page",
     rename: "Name this line", commands: "Search commands",
@@ -1093,7 +1116,7 @@
   let listTabs = false;   // the tab switcher lists the open tabs before anything is typed
   let otherTabs = [], tabQuery = 0;
   const otherTabRow = tab => ({
-    title: titleOf(tab), sub: addressOf(tab), key: "Window " + tab.window, site: tab.url,
+    title: titleOf(tab), sub: addressOf(tab), key: "Window " + tab.window, site: tab.url, switchTab: true,
     run: () => { closeBar(); send("switchWindowTab", {tab: tab.id}); },
   });
   function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, mark = true, tabs = false} = {}) {
@@ -1111,6 +1134,7 @@
       }).catch(() => {});
     }
     pristine = Boolean(address);
+    suggestionsDismissed = false;
     selected = 0;
     input.value = opened = address || value;
     docked = !classic && (dock || pinned);
@@ -1204,7 +1228,22 @@
     endDrag();
     send("release");
   });
-  const go = (text, newTab) => { closeBar(false); send(newTab ? "openTab" : "navigate", {url: searchUrl(text)}); };
+  function go(text, newTab) {
+    const url = searchUrl(text);
+    if (classic && !newTab && active()) {
+      const tab = active();
+      submissions.delete(tab.id);
+      try {
+        const candidate = new URL(/^(https?:\/\/)/i.test(url) ? url :
+          (/^(localhost|[\w.-]+:\d+)([/:]|$)/i.test(url) ? "http://" : "https://") + url);
+        if (looksLikeAddress(url) && !candidate.username && !candidate.password) {
+          submissions.set(tab.id, {url: candidate.href, seen: false, time: performance.now()});
+        }
+      } catch {}
+    }
+    closeBar(false);
+    send(newTab ? "openTab" : "navigate", {url});
+  }
 
   const COMMANDS = [
     {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => send("newTab")},
@@ -1348,6 +1387,10 @@
       if (!found.length && !remote.length) return [{empty: "No matching tabs"}];
       section("This window", found.map(tab => ({...tabRow(tab), sub: addressOf(tab), key: tab.active ? "You are here" : ""})));
       section("Other windows", remote.map(otherTabRow));
+    } else if (view === "bookmarkName") {
+      if (!text) return [{empty: "Enter a bookmark name"}];
+      list.push({title: "Save bookmark name", icon: "star", sub: text, key: "Enter",
+        run: () => { send("renameBookmark", {url: bookmarkBeingEdited, title: text}); closeBar(); }});
     } else if (view === "rename") {
       const group = currentGroup();
       if (group) list.push({icon: "pencil", title: text ? `Name this ${classic ? "tab group" : "line"} ${text}` : `Type a name for this ${classic ? "tab group" : "line"}`, key: "Enter",
@@ -1442,7 +1485,7 @@
       const pages = [...(browser.bookmarks || []).map(entry => [entry, "Bookmark"]), ...(browser.history || []).map(entry => [entry, "History"])]
         .filter(([entry]) => matches(query, entry.title, entry.url) && !seen.has(entry.url) && seen.add(entry.url)).slice(0, 6);
       section("Bookmarks and history", pages.map(([entry, key]) => pageRow(entry, key)));
-      section("Commands", COMMANDS.filter(available).filter(command => matches(query, labelOf(command))).slice(0, 6).map(commandRow));
+      if (!classic || query.length >= 2) section("Commands", COMMANDS.filter(available).filter(command => matches(query, labelOf(command))).slice(0, 6).map(commandRow));
     }
     return list;
   }
@@ -1540,7 +1583,7 @@
       classic && view === "root" && !searchingTabs ? "Search or enter address" : prompt;
     byId("ghost").hidden = Boolean(input.value);
     input.setAttribute("aria-label", prompt);
-    const list = build();
+    const list = suggestionsDismissed && view === "root" ? [] : build();
     rows = list.filter(row => row.run);
     selected = Math.min(selected, Math.max(rows.length - 1, 0));
     const fixed = byId("fixed");
@@ -1556,20 +1599,28 @@
     input.setAttribute("aria-expanded", String(list.length > 0));
     if (rows.length) input.setAttribute("aria-activedescendant", "row-" + selected);
     else input.removeAttribute("aria-activedescendant");
-    const leave = view === "root" ? "Esc to close" : "Backspace to go back";
-    const keys = searchingTabs ? ["Arrows to move", "Enter to switch", "Esc to close"] :
+    renderHints(list.length);
+    byId("bar").classList.toggle("blank", classic && !list.length && view !== "edit");
+    report();
+  }
+  function renderHints(hasResults) {
+    const searchingTabs = view === "root" && listTabs;
+    const switching = classic && (rows[selected]?.kind === "station" || rows[selected]?.switchTab);
+    const leave = view === "root" ? classic && !listTabs ? "Esc to hide suggestions" : "Esc to close" : "Backspace to go back";
+    const keys = searchingTabs && rows.length ? [`${selected + 1} of ${rows.length} tabs`, "Arrows to move", "Enter to switch", "Esc to close"] :
+      switching ? ["Arrows to move", "Enter to switch", leave] :
+      view === "bookmarkName" ? ["Enter to save", "Esc to cancel"] :
       view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       docked ? [leave, "Type for commands"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
     if (browser.privacy) keys.push("Privacy mode: nothing is saved");
-    byId("foot").replaceChildren(...(list.length || view === "edit" ? keys : []).map(hint => make("span", "", hint)));
-    byId("bar").classList.toggle("blank", classic && !list.length && view !== "edit");
-    report();
+    byId("foot").replaceChildren(...(hasResults || view === "edit" ? keys : []).map(hint => make("span", "", hint)));
   }
   function select(position) {
     if (position === selected || position < 0 || position >= rows.length) return;
     byId("row-" + selected)?.setAttribute("aria-selected", "false");
     selected = position;
+    if (classic && view === "root") renderHints(true);
     const row = byId("row-" + selected);
     row?.setAttribute("aria-selected", "true");
     row?.scrollIntoView({block: "nearest"});
@@ -1810,6 +1861,7 @@
       resetFind();
       if (!event.isComposing) findTimer = setTimeout(() => runFind(false, true), 140);
     }
+    suggestionsDismissed = false;
     pristine = false; selected = 0; render();
   };
   byId("crumb").onclick = () => classic && view === "find" ? closeBar() : openBar("root");
@@ -1842,6 +1894,11 @@
     const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
     if (step) {
       event.preventDefault();
+      if (suggestionsDismissed) {
+        suggestionsDismissed = false;
+        render();
+        return;
+      }
       if (rows.length) select((selected + step + rows.length) % rows.length);
     } else if (event.key === "Enter") {
       event.preventDefault();
@@ -1850,7 +1907,10 @@
       else activate(selected, event.ctrlKey || event.metaKey);
     } else if (event.key === "Escape") {
       event.preventDefault();
-      closeBar();
+      if (classic && view === "root" && !listTabs && rows.length && !pristine) {
+        suggestionsDismissed = true;
+        render();
+      } else closeBar();
     } else if (event.key === "Backspace" && !input.value && view !== "root" && !(classic && view === "find")) {
       event.preventDefault();
       openBar("root");
@@ -2577,7 +2637,7 @@
   function syncUrl() {
     if (!classic || surface === "bar") return;
     // At rest the address reads without its scheme, as a person would say it.
-    input.value = addressOf(active()).replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
+    input.value = openingAddress(active()) ? active().pending : addressOf(active()).replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
     byId("ghost").textContent = "Search or enter address";
     byId("ghost").hidden = Boolean(input.value);
     byId("crumb").hidden = true;
@@ -2593,7 +2653,7 @@
   input.addEventListener("focus", () => {
     if (!classic || surface === "bar") return;
     selectOnRelease = true;
-    openBar("root", {address: addressOf(active()), mark: false});
+    openBar("root", {address: editableAddress(active()), mark: false});
     // Focus from the keyboard selects at once; a press waits for its release, below.
     setTimeout(() => {
       if (pressed || !selectOnRelease || document.activeElement !== input) return;
@@ -2841,6 +2901,9 @@
     renderStrip();
     const plain = Boolean(browser.origin) && browser.scheme === "http";
     const site = byId("site");
+    const opening = Boolean(openingAddress(tab));
+    site.hidden = opening;
+    byId("opening").hidden = !opening;
     const siteIconName = home ? "search" : settingsTab ? "settings" : !browser.origin ? "page" : plain ? "unlocked" : "lock";
     if (site.dataset.icon !== siteIconName) {
       site.dataset.icon = siteIconName;
@@ -2856,7 +2919,7 @@
       zoom.setAttribute("aria-label", "Zoom " + browser.zoom + "%. Reset zoom");
     }
     const starLabel = browser.bookmarked ? "Remove bookmark" : "Bookmark this page";
-    star.hidden = !browser.canBookmark || home || settingsTab;
+    star.hidden = opening || !browser.canBookmark || home || settingsTab;
     star.title = starLabel + " (Ctrl+D)";
     star.setAttribute("aria-label", starLabel);
     star.setAttribute("aria-pressed", String(Boolean(browser.bookmarked)));
@@ -2905,12 +2968,19 @@
     byId("tabs").querySelector('.tab[aria-selected="true"]')?.scrollIntoView({block: "nearest", inline: "nearest"});
   }
   byId("zoom-level").onclick = () => send("resetZoom");
+  let bookmarkBeingEdited;
   function bookmarkPage() {
     if (!classic || !browser.bookmarked) { send("bookmark"); return; }
     const url = addressOf(active());
     const anchor = byId("star").getBoundingClientRect();
     openMenu([{label: "Page bookmarked"},
       {icon: "star", title: "Keep bookmark", run: () => {}},
+      {icon: "pencil", title: "Rename bookmark…", run: () => {
+        bookmarkBeingEdited = url;
+        const saved = browser.bookmarks?.find(item => item.url === url);
+        openBar("bookmarkName", {value: saved?.title || titleOf(active())});
+        input.select();
+      }},
       {icon: "close", title: "Remove bookmark", run: () => send("bookmark", {remove: url})}],
       {x: anchor.right - 300, y: 81, id: "remove-bookmark"}, byKeyboard);
   }
@@ -2975,6 +3045,33 @@
     ].filter(row => row !== false && row !== undefined);
   }
   let menuAt = null, menuOpener = null;
+  for (const direction of ["back", "forward"]) {
+    const button = byId(direction);
+    button.title += " · Right-click for tab history";
+    const showHistory = async keyboard => {
+      const tab = active()?.id;
+      if (!classic || !tab || button.disabled) return;
+      const rect = button.getBoundingClientRect();
+      const at = {x: rect.left, y: rect.bottom, id: "tab-history"};
+      openMenu([{label: "Loading tab history…"}], at);
+      const history = await request("tabHistory", {tab, direction}).catch(() => null);
+      if (menuAt !== at || active()?.id !== tab || byId("appmenu").hidden) return;
+      const entries = Array.isArray(history) ? history.map(entry => ({
+        title: entry.url, hint: entry.url, site: entry.url,
+        run: () => send("traverseTab", {tab, ...entry}),
+      })) : [];
+      openMenu([{label: entries.length ? "Tab history" : "No available entries"}, ...entries], at, keyboard);
+      if (keyboard) menuOpener = button;
+    };
+    button.oncontextmenu = event => event.preventDefault();
+    button.onmousedown = event => { if (event.button === 2) showHistory(false); };
+    button.onkeydown = event => {
+      if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+        event.preventDefault();
+        showHistory(true);
+      }
+    };
+  }
   function openMenu(list = menuRows(), at = null, keyboard = false) {
     menuOpener = keyboard ? document.activeElement?.closest("#strip .tab, #classic button") : null;
     closeBar(false);
@@ -2997,7 +3094,7 @@
     report();
     send("focusChrome");
     // A menu opened with the pointer shows no focus ring until an arrow key is pressed.
-    (keyboard ? menu.querySelector(".row") : menu)?.focus();
+    (keyboard && menu.querySelector(".row") || menu).focus();
   }
   function closeMenu(returnFocus = true) {
     if (byId("appmenu").hidden) return;
@@ -3026,7 +3123,8 @@
     else return;
     event.preventDefault();
   });
-  function openSettings() {
+  function openSettings(section) {
+    if (section === "appearance") settingsPage.section = section;
     closeBar(false);
     closeMenu(false);
     const open = tabs.find(tab => tab.url === SETTINGS_URL);
@@ -3352,7 +3450,7 @@
       settings.sidebar ?
         {icon: "drawer", label: "Hide the sidebar", hint: "Give pages the full width.", run: () => setSettings({sidebar: false})} :
         {icon: "drawer", label: "Open the sidebar", hint: "Tabs and history at the side.", run: () => setSettings({sidebar: true})},
-      {icon: "settings", label: "Choose a theme", hint: "Twelve looks, light to dark.", run: () => openSettings()},
+      {icon: "settings", label: "Choose a theme", hint: "Twelve looks, light to dark.", run: () => openSettings("appearance")},
     ];
   }
   function homeTile(entry) {
@@ -3885,6 +3983,13 @@
   const drafts = new Map();
   window.updateChrome = next => {
     const previous = active();
+    for (const [id, entry] of submissions) {
+      const tab = next.find(tab => tab.id === id);
+      if (tab?.pending === entry.url) entry.seen = true;
+      else if (!tab || entry.seen || tab.url === entry.url || performance.now() - entry.time > 3000) submissions.delete(id);
+    }
+    const creating = classic && next.some(tab => tab.active && (!tab.url || tab.url === "servo:newtab") &&
+      !tabs.some(old => old.id === tab.id));
     const newHome = next.some(tab => tab.active && tab.url === "servo:newtab" &&
       !tabs.some(old => old.id === tab.id && old.url === tab.url));
     tabs = Object.freeze(next.map(tab => Object.freeze(tab)));
@@ -3892,12 +3997,16 @@
     if (moved) dismissHint();
     shownTab = active()?.id ?? null;
     if (moved && classic) closeMenu(false);
+    if (classic && surface === "bar" && view === "bookmarkName" && (moved || addressOf(active()) !== bookmarkBeingEdited)) closeBar(false);
     if (moved && classic && surface === "bar" && (view === "find" || (view === "root" && !listTabs))) {
       if (previous && input.value && !pristine) {
         drafts.set(previous.id, {url: previous.url, view, value: input.value,
           start: input.selectionStart, end: input.selectionEnd, direction: input.selectionDirection, find: findState});
       }
-      closeBar(false);
+      // Do not blur and return focus to the page between consecutive Ctrl+T
+      // requests. A newly created view can be reported before its URL arrives.
+      if (creating && view === "root" && document.activeElement === input) openBar("root");
+      else closeBar(false);
     }
     if (drafts.size) {
       const urls = new Map(tabs.map(tab => [tab.id, tab.url]));
@@ -3933,8 +4042,8 @@
       }
     }
     // A focused, untouched address field follows the page when it navigates.
-    if (classic && surface === "bar" && view === "root" && pristine && addressOf(active()) && input.value === opened && opened !== addressOf(active())) {
-      input.value = opened = addressOf(active());
+    if (classic && surface === "bar" && view === "root" && pristine && input.value === opened && opened !== editableAddress(active())) {
+      input.value = opened = editableAddress(active());
       input.select();
     }
     if (surface === "bar" || boardHome()) render(); else updateTag();
@@ -4059,7 +4168,7 @@
     if (classic && surface === "bar" && view === "root" && document.activeElement === input) return;
     window.focusAddress();
   };
-  window.focusAddress = () => openBar("root", {address: addressOf(active())});
+  window.focusAddress = () => openBar("root", {address: editableAddress(active())});
   // Focus can scroll the body while the view is narrower than its new surface; undo that.
   document.body.addEventListener("scroll", () => document.body.scrollTo(0, 0));
   applySettings();

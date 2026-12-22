@@ -1768,6 +1768,59 @@ impl Chrome {
                     window.set_needs_update();
                 }
             },
+            Some("tabHistory") => {
+                let mut items = Vec::new();
+                if let Some(view) = window.active_webview() &&
+                    request["tab"] == view.id().to_string()
+                {
+                    let (urls, current) = view.navigation_history();
+                    let back = request["direction"] == "back";
+                    for step in 1..=15 {
+                        let index = if back {
+                            current.checked_sub(step)
+                        } else {
+                            current.checked_add(step)
+                        };
+                        let Some((index, url)) =
+                            index.and_then(|i| urls.get(i).map(|url| (i, url)))
+                        else {
+                            break;
+                        };
+                        if let Some(url) = bookmark_url(url.as_str()) {
+                            items.push(json!({"index": index, "url": url, "current": current}));
+                        }
+                    }
+                }
+                self.messages
+                    .replies
+                    .borrow_mut()
+                    .push(json!({"id": request["id"], "result": items}));
+            },
+            Some("traverseTab") => {
+                if let Some(view) = window.active_webview() &&
+                    request["tab"] == view.id().to_string() &&
+                    let Some(index) = request["index"]
+                        .as_u64()
+                        .and_then(|i| usize::try_from(i).ok())
+                {
+                    let (urls, current) = view.navigation_history();
+                    if request["current"] != current ||
+                        index == current ||
+                        !urls
+                            .get(index)
+                            .and_then(|url| bookmark_url(url.as_str()))
+                            .is_some_and(|url| request["url"] == url.as_str())
+                    {
+                        return;
+                    }
+                    if index < current {
+                        view.go_back(current - index);
+                    } else {
+                        view.go_forward(index - current);
+                    }
+                    focus_page(window);
+                }
+            },
             Some("otherTabs") => {
                 let mut tabs = Vec::new();
                 // Never transfer tab titles, URLs or focus between private and regular windows.
@@ -1805,6 +1858,25 @@ impl Chrome {
                         focus_page(other);
                         headed.winit_window().focus_window();
                         break;
+                    }
+                }
+            },
+            Some("renameBookmark") => {
+                if !window.is_privacy() &&
+                    let Some(view) = window.active_webview() &&
+                    let Some(url) = view.url().and_then(|url| bookmark_url(url.as_str())) &&
+                    request["url"] == url.as_str() &&
+                    let Some(title) = request["title"].as_str().map(str::trim) &&
+                    !title.is_empty()
+                {
+                    let mut data = state.browser_data.borrow_mut();
+                    if let Some(item) = data
+                        .bookmarks
+                        .iter_mut()
+                        .find(|entry| entry["url"] == url.as_str())
+                    {
+                        item["title"] = json!(title.chars().take(512).collect::<String>());
+                        data.save(false);
                     }
                 }
             },

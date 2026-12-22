@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Exercise the bundled frontend in the release engine with simulated bridge messages."""
 
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -35,11 +36,17 @@ with tempfile.TemporaryDirectory() as directory:
     )
 log = out.stdout + out.stderr
 print("\n".join(line for line in log.splitlines() if not line.startswith("armature-chrome")))
+requests = [
+    json.loads(line.removeprefix("armature-chrome:"))
+    for line in log.splitlines()
+    if line.startswith("armature-chrome:")
+]
+navigations = [request for request in requests if request["op"] == "navigate"]
 if (
     out.returncode
     or "DONE" not in log
     or "FAIL" in log
-    or '"op":"navigate"' in log
+    or navigations != [{"op": "navigate", "url": "https://example.org/wait"}]
     or '"op":"selectTab","tab":"10"' not in log
 ):
     sys.exit("Classic shell workflow regression")
