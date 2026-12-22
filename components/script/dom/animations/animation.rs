@@ -2232,11 +2232,7 @@ impl Animation {
         };
         if owner_a != owner_b {
             let (node_a, node_b) = (owner_a.upcast::<Node>(), owner_b.upcast::<Node>());
-            return if node_a.is_before(no_gc, node_b) {
-                CmpOrdering::Less
-            } else {
-                CmpOrdering::Greater
-            };
+            return node_a.compare_animation_targets(no_gc, node_b);
         }
         let rank = pseudo_element_rank(css_a.key.pseudo_element)
             .cmp(&pseudo_element_rank(css_b.key.pseudo_element));

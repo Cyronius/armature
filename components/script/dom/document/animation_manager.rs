@@ -381,13 +381,10 @@ impl AnimationManager {
                         };
                         if a_target == b_target {
                             a_order.cmp_same_target(b_order)
-                        } else if a_target
-                            .upcast::<Node>()
-                            .is_before(no_gc, b_target.upcast())
-                        {
-                            std::cmp::Ordering::Less
                         } else {
-                            std::cmp::Ordering::Greater
+                            a_target
+                                .upcast::<Node>()
+                                .compare_animation_targets(no_gc, b_target.upcast())
                         }
                     }),
                 (Some(_), None) => std::cmp::Ordering::Less,
@@ -1375,7 +1372,7 @@ impl AnimationManager {
                     (None, None) => std::cmp::Ordering::Equal,
                     (None, Some(_)) => std::cmp::Ordering::Less,
                     (Some(_), None) => std::cmp::Ordering::Greater,
-                    (Some(a), Some(b)) => a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal),
+                    (Some(a), Some(b)) => a.total_cmp(&b),
                 };
                 // Canceled animations sort before animations that have not been canceled.
                 let is_cancel = |event_type: TransitionOrAnimationEventType| {
@@ -1393,10 +1390,9 @@ impl AnimationManager {
                     .then_with(|| {
                         if a.1 == b.1 {
                             a.7.cmp_same_target(&b.7)
-                        } else if a.1.upcast::<Node>().is_before(no_gc, b.1.upcast()) {
-                            std::cmp::Ordering::Less
                         } else {
-                            std::cmp::Ordering::Greater
+                            a.1.upcast::<Node>()
+                                .compare_animation_targets(no_gc, b.1.upcast())
                         }
                     })
             });

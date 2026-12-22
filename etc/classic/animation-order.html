@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Playback events from disconnected trees</title>
+<style>
+@keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+span { animation: fade 120s linear }
+</style>
+<body>
+<script>
+"use strict";
+// Interleave six trees. Tree order within each group must survive detachment.
+// The choice of order between disconnected groups is implementation-specific.
+const groups = Array.from({length: 6}, () => document.body.appendChild(document.createElement("div")));
+const delivered = groups.map(() => []);
+for (let index = 0; index < 32; index++) {
+  groups.forEach((parent, group) => {
+    const child = parent.appendChild(document.createElement("span"));
+    child.addEventListener("animationcancel", () => delivered[group].push(index));
+  });
+}
+document.body.offsetWidth;
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  for (const parent of groups) parent.remove();
+  document.body.offsetWidth;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const ordered = delivered.every(list => list.length === 32 && list.every((value, index) => value === index));
+    const summary = (ordered ? "PASS" : "FAIL") + " animation order, " + delivered.flat().length + " cancellations";
+    document.body.textContent = summary;
+    console.log(summary);
+  }));
+}));
+</script>

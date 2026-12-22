@@ -760,6 +760,27 @@ impl Node {
         cmp & NodeConstants::DOCUMENT_POSITION_PRECEDING != 0
     }
 
+    /// Compare animation targets even after their subtrees have been detached.
+    /// A queue can contain several trees. Group disconnected nodes by their root,
+    /// so a third node cannot compare between two siblings in the same tree.
+    pub(crate) fn compare_animation_targets(&self, no_gc: &NoGC, other: &Node) -> Ordering {
+        if self == other {
+            return Ordering::Equal;
+        }
+        let position = other.CompareDocumentPosition(no_gc, self);
+        if position & NodeConstants::DOCUMENT_POSITION_DISCONNECTED != 0 {
+            let options = GetRootNodeOptions { composed: false };
+            let left = self.GetRootNode(&options);
+            let right = other.GetRootNode(&options);
+            return as_uintptr::<Node>(&left).cmp(&as_uintptr::<Node>(&right));
+        }
+        if position & NodeConstants::DOCUMENT_POSITION_PRECEDING != 0 {
+            Ordering::Less
+        } else {
+            Ordering::Greater
+        }
+    }
+
     /// Return all registered mutation observers for this node. Lazily initialize the
     /// raredata if it does not exist.
     pub(crate) fn registered_mutation_observers_mut(&self) -> RefMut<'_, Vec<RegisteredObserver>> {
