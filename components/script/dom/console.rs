@@ -90,7 +90,7 @@ impl Console {
         include_stacktrace: IncludeStackTrace,
     ) {
         #[cfg(feature = "devtools")]
-        let devtools_arguments: Vec<DebuggerValue>;
+        let mut devtools_arguments = None;
 
         // If the first argument is a string, apply sprintf-style substitutions per the
         // WHATWG Console spec formatter. The result is a single formatted string followed
@@ -100,7 +100,7 @@ impl Console {
             let remaining = &messages[consumed..];
 
             #[cfg(feature = "devtools")]
-            {
+            if global.devtools_chan().is_some() {
                 let mut arguments: Vec<DebuggerValue> =
                     vec![DebuggerValue::StringValue(formatted.clone())];
                 for msg in remaining {
@@ -110,7 +110,7 @@ impl Console {
                         &mut Vec::new(),
                     ));
                 }
-                devtools_arguments = arguments;
+                devtools_arguments = Some(arguments);
             }
 
             let embedder_msg = if remaining.is_empty() {
@@ -122,21 +122,21 @@ impl Console {
             embedder_msg.into()
         } else {
             #[cfg(feature = "devtools")]
-            {
+            if global.devtools_chan().is_some() {
                 let arguments: Vec<DebuggerValue> = messages
                     .iter()
                     .map(|msg| {
                         devtools::console_argument_from_handle_value(cx, *msg, &mut Vec::new())
                     })
                     .collect();
-                devtools_arguments = arguments;
+                devtools_arguments = Some(arguments);
             }
 
             stringify_handle_values(cx, &messages)
         };
 
         #[cfg(feature = "devtools")]
-        {
+        if let Some(devtools_arguments) = devtools_arguments {
             let stacktrace =
                 (include_stacktrace == IncludeStackTrace::Yes).then_some(get_js_stack(cx));
             Console::send_to_devtools(

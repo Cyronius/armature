@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Repeated references in console output</title>
+<script>
+let item = {a: 1, b: 2, c: 3};
+for (let i = 0; i < 10; i++) item = {left: item, right: item};
+const before = performance.now();
+console.log("item", item);
+console.log("time", performance.now() - before);
+</script>
