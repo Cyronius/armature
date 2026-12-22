@@ -749,3 +749,59 @@ round8-final · Armature	33	Twitch								headed	navigation: timed out	-	-	-
 round8-final · Armature	39	Commons								headed	navigation: timed out	-	-	-
 round8-final · Armature	47	Naver	1280x800	3070	True	32.2	True	True	744	driver	-	#shopping	0 > 844 > 0	True
 round8-final · Armature	49	Al Jazeera								headed	navigation: timed out	-	-	-
+round9 · Firefox	2	Bing	1280x800	663	True	62.9	True	True	1445	driver	-	no distant section link	-	-
+round9 · Firefox	7	MDN	1280x800	725	True	21.1	True	False	1375	driver	-	#guides	40.36666488647461 > 1271.9000244140625 > 41.03333282470703	True
+round9 · Firefox	12	GitLab	1280x800	1707	True	9.8		True	1484	driver	-	no distant section link	-	-
+round9 · Firefox	19	Guardian	1280x800	1131	True	23.0	True	True	1594	driver	-	no distant section link	-	-
+round9 · Firefox	20	AP								missing	navigation: exceeded 4096 MiB process tree limit	-	-	-
+round9 · Firefox	21	Reddit	1280x800	408	True	483.8	True	True	1257	driver	-	manual	-	-
+round9 · Firefox	26	Amazon	1280x800	616	True	20.6		True	1430	driver	-	no distant section link	-	-
+round9 · Firefox	29	IKEA	1280x800	1928	True	13.0	True	True	1544	driver	-	#hri-carousel__skip-btn-hri-explore-shelf-7qoW03Xc6YceOjbSsYn76y	0 > 1344.75 > 0	True
+round9 · Firefox	31	YouTube	1280x800	2072	True	24.3		True	1694	driver	-	no distant section link	-	-
+round9 · Firefox	33	Twitch	1280x800	1739	True	632.6		True	1598	driver	-	no distant section link	-	-
+round9 · Firefox	34	SoundCloud	1280x800	973	True	21.4	True	True	1651	driver	-	no distant section link	-	-
+round9 · Firefox	35	Internet Archive	1280x800	960		6.2	True	True	1372	driver	-	no distant section link	-	-
+round9 · Firefox	39	Commons	1280x800	1300	True	24.5	True	True	1470	driver	-	#Content	0 > 974.4666748046876 > 0	True
+round9 · Firefox	43	Figma	1280x800	819	True	74.5	True	False	1538	driver	-	no distant section link	-	-
+round9 · Firefox	44	Trello	1280x800	3032	True	16.7	True	True	2222	driver	-	no distant section link	-	-
+round9 · Firefox	47	Naver	1280x800		True	16.8		True	1086	driver	-	no distant section link	-	-
+round9 · Firefox	49	Al Jazeera	1280x800	3936	True	35.2	True	True	1656	driver	-	manual	-	-
+round9 · Armature	2	Bing	1280x800	477	True	10.5	True	True	495	driver	-	no distant section link	-	-
+round9 · Armature	7	MDN	1280x800	596	True	16.9	True	True	463	driver	-	#guides	0 > 1371 > 0	True
+round9 · Armature	12	GitLab	1280x800	9933	True	69.8		True	556	driver	-	no distant section link	-	-
+round9 · Armature	19	Guardian	1280x800		True	4081.9	True	True	970	headed	timed out	no distant section link	-	-
+round9 · Armature	20	AP	1280x800	610	True	15.1		True	393	driver	-	no distant section link	-	-
+round9 · Armature	21	Reddit	1280x800	118	True	5132.2	True	True	390	headed	timed out	manual	-	-
+round9 · Armature	26	Amazon	1280x800	420	True	961.4	True	True	315	driver	-	no distant section link	-	-
+round9 · Armature	29	IKEA	1280x800		True	254.4	True	True	660	driver	-	#hri-carousel__skip-btn-hri-explore-shelf-7qoW03Xc6YceOjbSsYn76y	0 > 1452 > 0	True
+round9 · Armature	31	YouTube	1280x800	3066	True	201.7		True	646	driver	-	no distant section link	-	-
+round9 · Armature	33	Twitch	1280x800	7281	True	25.2		True	717	driver	-	no distant section link	-	-
+round9 · Armature	34	SoundCloud	1280x800	1421	True	1344.1	True	True	481	driver	-	no distant section link	-	-
+round9 · Armature	35	Internet Archive	1280x800	1136		4.2		True	353	driver	-	no distant section link	-	-
+round9 · Armature	39	Commons	1280x800	1173	True	36.1	True	True	520	driver	-	#Content	0 > 979 > 0	True
+round9 · Armature	43	Figma	1280x800	1153	True	3870.4	True	True	505	headed	timed out	no distant section link	-	-
+round9 · Armature	44	Trello	1280x800	1312	True	13.1	True	True	490	driver	-	no distant section link	-	-
+round9 · Armature	47	Naver	1280x800	4886	True	1367.5	True	True	645	headed	timed out	#shopping	0 > 844 > 0	True
+round9 · Armature	49	Al Jazeera	1280x800	7506	True	134.6	True	True	875	driver	-	manual	-	-
+round9-before · Firefox	33	Twitch	1280x800	1361	True	27.3		True	1714	driver	-	no distant section link	-	-
+round9-before · Firefox	39	Commons	1280x800	984	True	28.6	True	True	1470	driver	-	#Content	0 > 974.4666748046876 > 0	True
+round9-before · Firefox	49	Al Jazeera	1280x800	3260	True	27.6	True	True	1692	driver	-	manual	-	-
+round9-before · Armature	33	Twitch								missing	navigation: exceeded 4096 MiB process tree limit	-	-	-
+round9-before · Armature	39	Commons								missing	navigation: exceeded 4096 MiB process tree limit	-	-	-
+round9-before · Armature	49	Al Jazeera	1280x800	8077	True	104.4	True	True	1368	driver	-	manual	-	-
+round9-final · Firefox	33	Twitch	1280x800	1383	True	237.4		True	1661	driver	-	no distant section link	-	-
+round9-final · Firefox	39	Commons	1280x800	1468	True	34.9	True	True	1462	driver	-	#Content	0 > 974.4666748046876 > 0	True
+round9-final · Firefox	49	Al Jazeera	1280x800	2114	True	45.3	True	True	1590	driver	-	manual	-	-
+round9-final · Armature	33	Twitch	1280x800	4114	True	13.3		True	715	driver	-	no distant section link	-	-
+round9-final · Armature	39	Commons	1280x800	1294	True	47.4	True	True	516	driver	-	#Content	0 > 979 > 0	True
+round9-final · Armature	49	Al Jazeera	1280x800	10009	True	155.5	True	True	858	driver	-	manual	-	-
+round9-verified · Firefox	19	Guardian	1280x800	1016	True	18.7	True	True	1503	driver	-	no distant section link	-	-
+round9-verified · Firefox	31	YouTube	1280x800	2271	True	27.5		True	1702	driver	-	no distant section link	-	-
+round9-verified · Firefox	33	Twitch	1280x800	3417	True	83.4		True	1883	driver	-	no distant section link	-	-
+round9-verified · Firefox	39	Commons	1280x800	964	True	25.6	True	True	1461	driver	-	#Content	0 > 974.4666748046876 > 0	True
+round9-verified · Firefox	49	Al Jazeera	1280x800	2862	True	30.5	True	True	1650	driver	-	manual	-	-
+round9-verified · Armature	19	Guardian	1280x800		True	4481.2	True	True	976	headed	timed out	no distant section link	-	-
+round9-verified · Armature	31	YouTube	1280x800	3078	True	10.4		True	610	driver	-	no distant section link	-	-
+round9-verified · Armature	33	Twitch	1280x800	8117	True	65.3		True	727	driver	-	no distant section link	-	-
+round9-verified · Armature	39	Commons	1280x800	905	True	39.2	True	True	506	driver	-	#Content	0 > 979 > 0	True
+round9-verified · Armature	49	Al Jazeera	1280x800	7354	True	110.6	True	True	883	driver	-	manual	-	-

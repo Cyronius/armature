@@ -462,14 +462,97 @@
           "evidence": 77
         }
       ]
+    },
+    {
+      "name": "Round 8",
+      "revision": "22b30c21d6c",
+      "scores": [
+        29,
+        33,
+        29,
+        33,
+        37,
+        35,
+        32
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 3 2 2 3 3 3 4 2",
+          "firefox": "33",
+          "text": "Reopened the stock page at its old position. Space after middle-click followed the link again in the original tab. Quick Escape missed the last Find edit.",
+          "evidence": 83
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 3 3 3",
+          "firefox": "35",
+          "text": "Saved and renamed a bookmark, then resumed typing. Bookmarks kept a blue search ring while input went to the draft. First save lacked Undo."
+        },
+        {
+          "heuristics": "3 4 4 3 2 3 3 4 2 1",
+          "firefox": "32",
+          "text": "Completed dispatch at 160%. Tabbing to Apply changed no pixels on the button. The user had to guess where Enter would act.",
+          "evidence": 84
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 3 3 4 3",
+          "firefox": "34",
+          "text": "Reopened an expense draft after recovering from a missing policy. Find missed visible input values and similar titles lost the distinguishing suffix.",
+          "evidence": 86
+        },
+        {
+          "heuristics": "4 4 4 4 3 4 3 4 4 3",
+          "firefox": "35",
+          "text": "Returned to a receipt, resumed a claim and recovered the finished draft and scroll after closing. Neither browser restored the reopened caret."
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 3 4 4",
+          "firefox": "36",
+          "text": "Handled 24 background proposals and two windows, found Aspen and recovered an edited proposal. Visited links still looked new. The first visible tab icon clipped.",
+          "evidence": 78
+        },
+        {
+          "heuristics": "4 4 4 3 2 3 3 4 3 2",
+          "firefox": "35",
+          "text": "Completed the stock lookup. At wraparound Next moved 46 px. Clicking the same point silently enabled Whole words.",
+          "evidence": 92
+        }
+      ]
     }
   ],
   "findings": [
-    "Round 7 scored 33.4 out of 40. All seven reviewers reached 32 for the first time since Round 5. The mean target is 36.",
-    "One of two consecutive reviews is clear of new critical and high-severity usability findings. Task choices vary by round. Use paired replays to compare the same task.",
-    "Draft recovery, active-tab clarity and the Find highlight helped. Several reviewers lost sight of the source or the end of the tab title."
+    "Round 8 scored 32.6 out of 40. Five of seven reviewers reached 32. The mean target is 36.",
+    "Four high-severity findings reset the clean review count to zero. Inspect keyboard focus, Space after middle-click, editable values in Find and the moving Next button.",
+    "Draft recovery, error guidance and the overflow tab count helped. These ratings are independent judgments of different tasks."
   ],
   "examples": [
+    [
+      "Play a silent clip",
+      "ux/95"
+    ],
+    [
+      "See keyboard focus",
+      "ux/84"
+    ],
+    [
+      "Space after middle-click",
+      "ux/83"
+    ],
+    [
+      "Find an input",
+      "ux/86"
+    ],
+    [
+      "Quick Escape",
+      "ux/89"
+    ],
+    [
+      "Keep Next still",
+      "ux/92"
+    ],
+    [
+      "Narrow bookmark",
+      "ux/93"
+    ],
     [
       "Find typo",
       "ux/67"

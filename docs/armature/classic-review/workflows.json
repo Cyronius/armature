@@ -491,6 +491,90 @@
       "Restore a five-card grid",
       "",
       "Compare default Classic with the :has() experiment. Only the experiment places the five cards correctly. Choose Firefox for the reference."
+    ],
+    [
+      "Keyboard",
+      "Scroll after opening a link",
+      "",
+      "Middle-click the route sheet, then press Space on the original page. Check which page is now active."
+    ],
+    [
+      "Keyboard",
+      "Know what Enter will do",
+      "",
+      "Tab from the ETA field to Apply. Look for a focus outline before pressing Enter."
+    ],
+    [
+      "Keyboard",
+      "Confirm the correct row",
+      "",
+      "Press Enter on Apply. Compare the confirmation near the notes box."
+    ],
+    [
+      "Find",
+      "Search visible fields",
+      "",
+      "After applying the first row, type taxi in Find. Look for the selection in the input and compare the total."
+    ],
+    [
+      "Find",
+      "Advance to the second value",
+      "",
+      "Press Enter to find taxi in the next input. Neither field should be edited."
+    ],
+    [
+      "Find",
+      "Select textarea text",
+      "",
+      "Press Enter again to find taxi in Notes."
+    ],
+    [
+      "Find",
+      "Escape while typing",
+      "",
+      "Start a second search for orb, then press Escape 100 ms after the b. Compare which dock is visible."
+    ],
+    [
+      "Find",
+      "Locate Next",
+      "",
+      "Search for copper and advance to 2 of 2. Keep the pointer over the Next button for both clicks."
+    ],
+    [
+      "Find",
+      "Wrap to the first result",
+      "",
+      "Click Next once. Check whether the wrap message displaced any controls."
+    ],
+    [
+      "Find",
+      "Repeat the same click",
+      "",
+      "Click again at exactly the same position. Compare the filter state and current result."
+    ],
+    [
+      "Bookmarks",
+      "Rename in a narrow window",
+      "",
+      "At a 360 px window width, press Ctrl+D and type river. Inspect name visibility and actions. Firefox may enforce its own minimum width."
+    ],
+    [
+      "Find",
+      "Search at a narrow width",
+      "",
+      "At 360 px, press Ctrl+F and type river. Check whether both navigation arrows fit."
+    ],
+    [
+      "Media",
+      "Play a silent clip",
+      "",
+      "Press Play on the 16 fps test pattern. Look for a picture and an advancing time counter."
+    ],
+    [
+      "Media",
+      "Seek in a silent clip",
+      "",
+      "Rewind the clip and check that the picture and playback clock update together."
     ]
   ],
   "series": {
@@ -1335,6 +1419,76 @@
         "image": "workflows/82-r8.png",
         "note": "Toggle Hall to repeat the test",
         "title": "Room index"
+      },
+      "83": {
+        "image": "workflows/83-r8.png",
+        "note": "Scroll after opening a link",
+        "title": "Scroll after opening a link"
+      },
+      "84": {
+        "image": "workflows/84-r8.png",
+        "note": "Know what Enter will do",
+        "title": "Know what Enter will do"
+      },
+      "85": {
+        "image": "workflows/85-r8.png",
+        "note": "Confirm the correct row",
+        "title": "Confirm the correct row"
+      },
+      "86": {
+        "image": "workflows/86-r8.png",
+        "note": "Search visible fields",
+        "title": "Search visible fields"
+      },
+      "87": {
+        "image": "workflows/87-r8.png",
+        "note": "Advance to the second value",
+        "title": "Advance to the second value"
+      },
+      "88": {
+        "image": "workflows/88-r8.png",
+        "note": "Select textarea text",
+        "title": "Select textarea text"
+      },
+      "89": {
+        "image": "workflows/89-r8.png",
+        "note": "Escape while typing",
+        "title": "Escape while typing"
+      },
+      "90": {
+        "image": "workflows/90-r8.png",
+        "note": "Locate Next",
+        "title": "Locate Next"
+      },
+      "91": {
+        "image": "workflows/91-r8.png",
+        "note": "Wrap to the first result",
+        "title": "Wrap to the first result"
+      },
+      "92": {
+        "image": "workflows/92-r8.png",
+        "note": "Repeat the same click",
+        "title": "Repeat the same click"
+      },
+      "93": {
+        "image": "workflows/93-r8.png",
+        "note": "Rename in a narrow window",
+        "title": "Rename in a narrow window"
+      },
+      "94": {
+        "image": "workflows/94-r8.png",
+        "note": "Search at a narrow width",
+        "title": "Search at a narrow width"
+      },
+      "95": {
+        "image": "workflows/95-r8.png",
+        "note": "Play a silent clip",
+        "title": "Play a silent clip"
+      },
+      "96": {
+        "image": "workflows/96-r8.png",
+        "note": "Seek in a silent clip",
+        "title": "Seek in a silent clip"
       }
     },
     "Round 8 · Classic (:has experiment)": {
@@ -1342,6 +1496,78 @@
         "image": "workflows/82-experiment.png",
         "note": "Toggle Hall to repeat the test",
         "title": "Room index"
+      }
+    },
+    "Round 9 · Classic": {
+      "83": {
+        "image": "workflows/83-r9.png",
+        "note": "Scroll after opening a link",
+        "title": "Scroll after opening a link"
+      },
+      "84": {
+        "image": "workflows/84-r9.png",
+        "note": "Know what Enter will do",
+        "title": "Know what Enter will do"
+      },
+      "85": {
+        "image": "workflows/85-r9.png",
+        "note": "Confirm the correct row",
+        "title": "Confirm the correct row"
+      },
+      "86": {
+        "image": "workflows/86-r9.png",
+        "note": "Search visible fields",
+        "title": "Search visible fields"
+      },
+      "87": {
+        "image": "workflows/87-r9.png",
+        "note": "Advance to the second value",
+        "title": "Advance to the second value"
+      },
+      "88": {
+        "image": "workflows/88-r9.png",
+        "note": "Select textarea text",
+        "title": "Select textarea text"
+      },
+      "89": {
+        "image": "workflows/89-r9.png",
+        "note": "Escape while typing",
+        "title": "Escape while typing"
+      },
+      "90": {
+        "image": "workflows/90-r9.png",
+        "note": "Locate Next",
+        "title": "Locate Next"
+      },
+      "91": {
+        "image": "workflows/91-r9.png",
+        "note": "Wrap to the first result",
+        "title": "Wrap to the first result"
+      },
+      "92": {
+        "image": "workflows/92-r9.png",
+        "note": "Repeat the same click",
+        "title": "Repeat the same click"
+      },
+      "93": {
+        "image": "workflows/93-r9.png",
+        "note": "Rename in a narrow window",
+        "title": "Rename in a narrow window"
+      },
+      "94": {
+        "image": "workflows/94-r9.png",
+        "note": "Search at a narrow width",
+        "title": "Search at a narrow width"
+      },
+      "95": {
+        "image": "workflows/95-r9.png",
+        "note": "Play a silent clip",
+        "title": "Play a silent clip"
+      },
+      "96": {
+        "image": "workflows/96-r9.png",
+        "note": "Seek in a silent clip",
+        "title": "Seek in a silent clip"
       }
     },
     "Firefox": {
@@ -1729,6 +1955,76 @@
         "image": "workflows/82-ff.png",
         "note": "Toggle Hall to repeat the test",
         "title": "Room index"
+      },
+      "83": {
+        "image": "workflows/83-ff.png",
+        "note": "Scroll after opening a link",
+        "title": "Scroll after opening a link"
+      },
+      "84": {
+        "image": "workflows/84-ff.png",
+        "note": "Know what Enter will do",
+        "title": "Know what Enter will do"
+      },
+      "85": {
+        "image": "workflows/85-ff.png",
+        "note": "Confirm the correct row",
+        "title": "Confirm the correct row"
+      },
+      "86": {
+        "image": "workflows/86-ff.png",
+        "note": "Search visible fields",
+        "title": "Search visible fields"
+      },
+      "87": {
+        "image": "workflows/87-ff.png",
+        "note": "Advance to the second value",
+        "title": "Advance to the second value"
+      },
+      "88": {
+        "image": "workflows/88-ff.png",
+        "note": "Select textarea text",
+        "title": "Select textarea text"
+      },
+      "89": {
+        "image": "workflows/89-ff.png",
+        "note": "Escape while typing",
+        "title": "Escape while typing"
+      },
+      "90": {
+        "image": "workflows/90-ff.png",
+        "note": "Locate Next",
+        "title": "Locate Next"
+      },
+      "91": {
+        "image": "workflows/91-ff.png",
+        "note": "Wrap to the first result",
+        "title": "Wrap to the first result"
+      },
+      "92": {
+        "image": "workflows/92-ff.png",
+        "note": "Repeat the same click",
+        "title": "Repeat the same click"
+      },
+      "93": {
+        "image": "workflows/93-ff.png",
+        "note": "Rename in a narrow window",
+        "title": "Rename in a narrow window"
+      },
+      "94": {
+        "image": "workflows/94-ff.png",
+        "note": "Search at a narrow width",
+        "title": "Search at a narrow width"
+      },
+      "95": {
+        "image": "workflows/95-ff.png",
+        "note": "Play a silent clip",
+        "title": "Play a silent clip"
+      },
+      "96": {
+        "image": "workflows/96-ff.png",
+        "note": "Seek in a silent clip",
+        "title": "Seek in a silent clip"
       }
     }
   }

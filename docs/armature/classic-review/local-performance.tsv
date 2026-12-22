@@ -1,0 +1,10 @@
+Run	Trial	First frame ms	Browser peak MiB	Console call ms
+Round 8	1	790	798.2	842.58
+Round 8	2	709	798.7	817.06
+Round 8	3	458	799.5	870.03
+Round 9 candidate	1	407	305.3	2.33
+Round 9 candidate	2	357	304.4	2.66
+Round 9 candidate	3	356	304.7	2.70
+Round 9 release	1	381	303.3	1.18
+Round 9 release	2	357	304.6	2.76
+Round 9 release	3	304	304.9	2.46

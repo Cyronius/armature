@@ -1,0 +1,17 @@
+2	Disruptive	The search box and photo render. The cards along the lower edge are missing.
+7	Similar	Headings and navigation align. The announcement banner and adverts differ.
+12	Disruptive	Content is confined to a narrow strip by a large white region. Navigation took nearly ten seconds.
+19	Variant	The desktop fallback shows a fundraiser over the front page. The automated capture failed and the response took over four seconds.
+20	Gated	Classic reached a verification page. Firefox exceeded the memory cutoff. No content comparison possible.
+21	Variant	The desktop fallback shows a text post in a dark theme. Firefox shows an image post. The response took over five seconds.
+26	Gated	Firefox got a continuation prompt and Classic got the storefront.
+29	Disruptive	A large gap replaces the gallery. A partial image starts below the offer.
+31	Similar	Both show the initial search prompt. Video playback untested.
+33	Variant	Classic shows a player, chat and channel tiles. The Firefox player is still a placeholder.
+34	Similar	The main banner and controls align. Classic took over a second to respond.
+35	Incomplete	Both captures show a mostly blank page below the header. Classic also lacks the Wayback panel.
+39	Similar	The lead picture, introduction and search controls align.
+43	Variant	The desktop capture shows the animated headline and a sign-in prompt. A driver response took nearly four seconds.
+44	Incomplete	The left column matches. Classic lacks the phone image on the right.
+47	Gated	Firefox shows a minimal Korean prompt. Classic shows an empty search field on the desktop fallback.
+49	Incomplete	Several lead images are missing despite the central story rendering.

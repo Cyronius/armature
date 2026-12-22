@@ -14,6 +14,7 @@ from pathlib import Path
 import signal
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.request
 
@@ -161,6 +162,23 @@ def visit(args, engine, url, stem, folder):
             stderr=log,
             start_new_session=True,
         )
+        stop = threading.Event()
+
+        def watch_memory():
+            while not stop.wait(0.25):
+                rss = memory(proc.pid)
+                result["peakRss"] = max(result.get("peakRss", 0), rss)
+                if rss > args.memory_limit_mib:
+                    result["memoryLimit"] = args.memory_limit_mib
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    return
+
+        monitor = threading.Thread(target=watch_memory) if args.memory_limit_mib else None
+        if monitor:
+            monitor.start()
         try:
             deadline = CLOCK() + 6
             while True:
@@ -250,6 +268,11 @@ def visit(args, engine, url, stem, folder):
         except Exception as exc:
             result["error"] = phase + ": " + str(exc)[:160]
         finally:
+            stop.set()
+            if monitor:
+                monitor.join()
+            if result.get("memoryLimit"):
+                result["error"] = f"{phase}: exceeded {args.memory_limit_mib} MiB process tree limit"
             if "/session/" in endpoint:
                 try:
                     urllib.request.urlopen(urllib.request.Request(endpoint, method="DELETE"), timeout=2).close()
@@ -278,6 +301,9 @@ def main():
         help="Separate diagnostic only. Measure focus without a screenshot request",
     )
     parser.add_argument("--sites", type=int, nargs="+")
+    parser.add_argument(
+        "--memory-limit-mib", type=int, help="Sample process tree RSS every 250 ms and stop above this limit"
+    )
     parser.add_argument("--baseline", action="store_true", help="Desktop prefs before CSS masking")
     parser.add_argument("--has-selector", action="store_true", help="Opt in to the experimental CSS :has() comparison")
     parser.add_argument("--pre-animations", action="store_true", help="Desktop prefs for rounds 1 to 4")
@@ -300,6 +326,8 @@ def main():
         "driver": subprocess.check_output([args.driver, "--version"], text=True).splitlines()[0],
     }
     meta["focusTiming"] = 2
+    if args.memory_limit_mib:
+        meta["memoryLimitMiB"] = args.memory_limit_mib
     if args.skip_capture:
         meta["skipCapture"] = True
     if args.sections:

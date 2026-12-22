@@ -332,7 +332,8 @@ function draw() {
     metrics.textContent=(auto && label ? label+"  ·  " : "")+(record?.note || (!record ? "" :
       ["Load "+metric(record.load," ms"),"Focus "+yes(record.focus?.[0])+" "+metric(record.response," ms"),
        Number.isFinite(record.pageMs) && ("Page probe "+record.pageMs+" ms · focus() "+record.focusMs+" ms"),
-       "Scroll "+yes(record.scroll),"Return "+yes(record.return),metric(record.rss," MiB RSS"),record.viewport?.join(" × "),
+       "Scroll "+yes(record.scroll),"Return "+yes(record.return),metric(record.rss," MiB RSS"),
+       record.peakRss && ("Peak sample "+record.peakRss+" MiB"),record.viewport?.join(" × "),
        record.fragment && ("Section "+record.fragment+(record.positions ? " · Back "+yes(record.restored)+" ("+record.positions.join(" → ")+" px)" : ""))].filter(Boolean).join("  ·  ")));
     const version=db.versions?.[label];
     panel.querySelector("select").title=version ? label+" · "+version : label || "";

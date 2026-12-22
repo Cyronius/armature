@@ -15,7 +15,7 @@ xdg-open docs/armature/classic-review/index.html
 Use **Visible problems** to browse captures with disrupted content, failed loads or
 access gates. These are visual judgments, independent of whether a driver call
 succeeded. Append `#sites/round8/visual` to the file URL to start there. Append
-`#ux/67` for Find or `#ux/82` for a reduced grid placement test.
+`#ux/84` for keyboard focus, `#ux/92` for Find or `#ux/95` for silent playback.
 
 To repeat the grid comparison, open `etc/classic/relational-grid.html` in
 Firefox and in Classic. Toggle Hall twice. Expect five, four and five distinct
@@ -82,6 +82,20 @@ the task timed inside the document and **focus()** for just the focus call. See
 `focus-timing.tsv` for both clocks alongside capture duration and failure information.
 All three measures end before confirming that pixels reached the screen.
 
+For a bounded repeat, add `--memory-limit-mib 4096` on both builds. The runner samples
+the driver process tree every 250 ms, records the largest sample and stops that
+attempt when a sample exceeds the limit. The process can exceed the threshold
+between samples. A stopped visit stays in the ledger. Keep it separate from a driver
+timeout and avoid retrying an unbounded desktop visit after a memory stop.
+
+For an isolated preload comparison, run
+`python etc/classic/media.py /path/to/previous/servoshell target/release/servoshell`
+on Linux with ffmpeg and libvpx installed. This generates one 12-second, 640 × 360
+WebM test pattern, loads it without pressing Play and waits six seconds per process.
+The first-frame column times the observed loadeddata event from process creation.
+Peak memory here is the browser process's Linux high-water mark. It is distinct
+from the sampled driver process tree on live sites.
+
 To investigate queuing, repeat selected sites in a fresh run directory with
 `--skip-capture`. The viewer excludes such diagnostic directories from its image selectors.
 Keep those timings separate. Regular comparisons always request images. PNGs are original captures. WebP files
@@ -122,3 +136,11 @@ Keep the original JSON and error. The viewer labels this separate visit. Copy th
 numbered run folders beside `workflows.json` to browse everything together. Regenerating
 the report there also refreshes `metrics.tsv` when website runs are present. Keep the raw
 screenshots, page excerpts, profiles and logs local.
+
+For the console test, run the command below three times with each release on
+Linux. Check that the long object string is still printed before comparing
+the final elapsed time in milliseconds. Leave the debugger disconnected.
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 ./target/release/servoshell --headless -x "file://$PWD/etc/classic/console-preview.html" | tail -c 96
+```

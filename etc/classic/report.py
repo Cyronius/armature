@@ -123,6 +123,7 @@ def write_focus_timings(root, data, versions):
                 "Driver ms",
                 "Page probe ms",
                 "Focus call ms",
+                "Peak sampled RSS MiB",
             ]
         )
         for label, entries in data.items():
@@ -139,6 +140,7 @@ def write_focus_timings(root, data, versions):
                             item.get("response"),
                             item.get("pageMs"),
                             item.get("focusMs", "-"),
+                            item.get("peakRss", "-"),
                         ]
                     )
 
