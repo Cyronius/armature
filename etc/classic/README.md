@@ -14,13 +14,17 @@ xdg-open docs/armature/classic-review/index.html
 
 Use **Visible problems** to browse captures with disrupted content, failed loads or
 access gates. These are visual judgments, independent of whether a driver call
-succeeded. Append `#sites/round15/visual` to the file URL to start there. Append
+succeeded. Append `#sites/round16/visual` to the file URL to start there. Append
 `#ux/112` for zoom reset, `#ux/117` for opened links, `#ux/123` for Find, `#ux/126`
 for the Python tutorial or `#ux/129` for the 25-tab picker. Round 12 adds
 `#ux/133` for reopening Find, `#ux/134` for the tab-only search,
 `#ux/136` for closing one tab and `#ux/142` for keyboard focus at 200%.
 Round 15 adds `#ux/181` for a blocked claim, `#ux/188` for an edited draft,
 `#ux/195` for a cleared page selection and `#ux/200` for detached layout.
+Round 16 adds `#ux/202` for duplicate paste, `#ux/206` for the context menu,
+`#ux/210` for repeated clicks at the end of a crowded strip, `#ux/213` for
+a window switch and `#ux/215` for a confirmation delivered to AT-SPI.
+Choose `round15-has` to inspect the separate CSS selector experiment.
 Open `#timing` to compare Ctrl+Tab medians, 95th percentiles and maxima.
 For Round 14, open `#ux/161` for Find in logs, `#ux/166` for Linux paragraph
 reading, `#ux/170` for tab search, `#ux/174` for bookmark names, `#ux/176`
@@ -225,6 +229,23 @@ Negative trial numbers are warm-ups. A wrong starting color or a two-second
 timeout fails the run. Keep the diagnostic image and partial measurements.
 Report median and nearest-rank p95 alongside machine load and browser builds.
 
+### Editing and clipboard
+
+Run `python etc/classic/desktop.py ./target/release/servoshell /tmp/classic-edit --editing`
+with the desktop prerequisites above. Substitute `firefox` for the executable to compare.
+The temporary page reports the textarea value and selection through the window title.
+Check every step from double paste through undo, redo, a canceled undo, retry,
+cut and restoration of the selection, grouped typing, a branched edit and a
+script reset. The page uses F2, F8 and F4 to stage cancellation, selection
+and a script update. The screenshots show the input event log as well.
+
+For event types, multiline UTF-16 offsets, readonly behavior and input type changes
+run `./mach test-wpt --release _mozilla/input-events/text-control-history.html`.
+For a pointer check paste twice into a note, right-click the editor, choose Undo,
+open the menu again and choose Redo. Check both the current value and the
+enabled commands. Each live control keeps at most 100 undo and redo operations
+and 1 MiB of inserted and removed text across both stacks.
+
 ### Keyboard focus through Linux accessibility
 
 Use a desktop Linux build, the Sway/XWayland tools required by `desktop.py`,
@@ -247,6 +268,9 @@ events. Classic should announce “No matches” then “1 of 1”. Firefox can 
 its own wording through a text change. The test requests the Record action via
 AT-SPI and checks that the window title changes to `Recorded 25`. An accepted
 action alone is insufficient. It also opens and closes a tab.
+The first Tab should announce Entrance before Find opens. The harness moves X
+focus away and back while the document link is focused. The browser must survive
+the switch and the plain `output` must announce “Key tag accepted” on submission.
 The screenshots are stored in the displayed session directory. The focus
 assertions exercise both the toolbar and the page. This checks the platform
 events available to assistive technology. Spoken output, virtual cursor

@@ -1312,14 +1312,214 @@
         }
       ],
       "cleanReviews": 0
+    },
+    {
+      "name": "Round 15",
+      "revision": "b1f11346756",
+      "scores": [
+        35,
+        30,
+        34,
+        35,
+        36,
+        33,
+        36
+      ],
+      "tasks": [
+        {
+          "heuristics": "4 4 4 3 3 3 3 4 4 3",
+          "firefox": "35",
+          "text": "Compared two storage limits, restored the scroll position and pasted the source URL. Ctrl-click and Ctrl+W closed only one of two intended tabs. The menu faded the title."
+        },
+        {
+          "heuristics": "3 4 2 2 3 3 3 4 3 3",
+          "firefox": "33",
+          "text": "Returned from a broken policy link and completed an expense note. Ctrl+Z failed to undo the second paste even without navigation. Firefox removed just the duplicate.",
+          "evidence": 202
+        },
+        {
+          "heuristics": "2 4 4 3 3 3 4 4 3 4",
+          "firefox": "31",
+          "text": "Found workshop room 312 and added it to a calendar at 160% and 200%. Tab after Back found the field. Initial focus events and the output confirmation were missing.",
+          "evidence": 212
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 4 4 3",
+          "firefox": "33",
+          "text": "Restored a shift handoff, the insertion point and navigation history. Visited link colors vanished on restore and a failed file load counted as visited."
+        },
+        {
+          "heuristics": "4 4 4 4 3 3 4 3 4 3",
+          "firefox": "32",
+          "text": "Resumed Find mid-task, finished the room and lunch note and recovered the caret after an interruption. The faded Undo cue was hard to locate again.",
+          "evidence": 211
+        },
+        {
+          "heuristics": "4 4 4 3 2 3 3 3 4 3",
+          "firefox": "33",
+          "text": "Managed 25 tabs and a policy in a second window. Cross-window search found the account. Two clicks at the last close target closed then reopened the same tab.",
+          "evidence": 210
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 4 4 4",
+          "firefox": "35",
+          "text": "Recovered the second Quartz mention, URL, note and caret. Enter after a middle-click and return navigated the draft tab away without a visible focus cue."
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P0",
+          "id": "UX-119",
+          "title": "Crash on window focus change",
+          "evidence": 213,
+          "result": "On Linux with AT-SPI active, focus a link after Ctrl+L and F6. Move to another window. The process reported Focused ID #30 is not in the node list and terminated."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-120",
+          "title": "Silent initial keyboard focus",
+          "evidence": 212,
+          "result": "Tab through two links, an amount and a button at startup. Only URLs were announced. Ctrl+L and F6 restored the missing focus events."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-121",
+          "title": "Silent submission result",
+          "evidence": 215,
+          "result": "Expose the implicit live status of an HTML output. An explicit status role worked. The plain output was silent in two review runs and on a separate expense form."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-122",
+          "title": "Cannot undo a second paste",
+          "evidence": 202,
+          "result": "Paste twice into the focused note. Support Ctrl+Z and redo with separate paste steps and restore selection. Verify beforeinput cancellation and input events."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-123",
+          "title": "Closing twice reopens the tab",
+          "evidence": 210,
+          "result": "At 25 tabs, keep the pointer at the rightmost close icon. Move Undo away from the next close target and preserve alignment."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-124",
+          "title": "Missing editor Undo and Redo",
+          "evidence": 206,
+          "result": "Show Undo and Redo with shortcut hints and availability tied to the field history."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-125",
+          "title": "Unmarked link focus on return",
+          "evidence": null,
+          "result": "Middle-click a source link, switch tabs and return. Indicate where Enter goes before the next key."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-126",
+          "title": "Menu name runs into shortcut",
+          "evidence": null,
+          "result": "Separate New tab from Ctrl+T in the accessible command name."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-127",
+          "title": "Visited colors lost on restore",
+          "evidence": null,
+          "result": "Test restoring the two visited local references in the same browsing context and profile."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-128",
+          "title": "Broken file counts as visited",
+          "evidence": null,
+          "result": "Check that a failed load and Back preserve the unvisited cue. Verify beyond local URLs."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-129",
+          "title": "No additive selection",
+          "evidence": null,
+          "result": "Ctrl-click two tabs, close the selection and restore both. Add a visible selection state before enabling grouped actions."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-115",
+          "title": "Reopen command hard to rediscover",
+          "evidence": 211,
+          "result": "Keep a direct menu cue with the shortcut and identifiable title. Casey missed it after a pause. Alex found a truncated title."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-77",
+          "title": "Titles and previews",
+          "evidence": 208,
+          "result": "Give the distinctive title more room and reduce path repetition and hover clipping in dense lists."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-113",
+          "title": "Find identity",
+          "evidence": null,
+          "result": "The source still cuts off mid-word. Check the filename at 1000 px."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-130",
+          "title": "Ambiguous highlight after Find",
+          "evidence": null,
+          "result": "Distinguish the copyable selection after Escape from a live search result. Reopening after a page click shows a total without a highlight."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-131",
+          "title": "Hover outshines selection",
+          "evidence": null,
+          "result": "Reduce the hover contrast on inactive tabs without losing the active edge."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-132",
+          "title": "Copy Link gives no confirmation",
+          "evidence": null,
+          "result": "Briefly confirm copying without covering content or shifting focus."
+        }
+      ],
+      "cleanReviews": 0
     }
   ],
   "findings": [
-    "Classic averaged 32.6/40. Firefox averaged 33.0. The lowest score was 25.",
-    "A visible Undo action and caret restoration helped on ordinary drafts. Undo lost edits when the textarea began with existing text.",
-    "An unnamed input, unexplained invalid submission and silent navigation still block nonvisual use. No clean reviews yet."
+    "Classic averaged 34.1/40. Firefox averaged 33.1. The lowest score was 30.",
+    "All seven finished their tasks. Six reached 32. Four recovered a draft or its caret after closing the tab.",
+    "Initial keyboard focus and plain output were silent. Ctrl+Z failed after paste. A window switch with a focused link crashed Classic with AT-SPI active. The clean streak remains zero."
   ],
   "examples": [
+    [
+      "Undo paste",
+      "ux/202"
+    ],
+    [
+      "Context menu",
+      "ux/206"
+    ],
+    [
+      "Repeat close",
+      "ux/210"
+    ],
+    [
+      "First link",
+      "ux/212"
+    ],
+    [
+      "Switch windows",
+      "ux/213"
+    ],
+    [
+      "Form result",
+      "ux/215"
+    ],
     [
       "Form errors",
       "ux/181"

@@ -1205,6 +1205,96 @@
       "Reveal a clipped button",
       "",
       "Zoom in six times, follow a link, return, reset zoom and tab to Save claim. Look for the lower edge of the focus outline."
+    ],
+    [
+      "Editing",
+      "Undo a duplicate paste",
+      "",
+      "Copy Birch. Paste twice in the note. Press Ctrl+Z once. The correct result is Birch with the caret after the h."
+    ],
+    [
+      "Editing",
+      "Cancel a history change",
+      "",
+      "Redo the second paste. The test page then cancels one undo request. Read the event trace below the note. The two copies stay put until the retry."
+    ],
+    [
+      "Editing",
+      "Recover a selection after Cut",
+      "",
+      "Undo the second paste. Select irc from right to left and cut. Undo the cut. Look for the original selection."
+    ],
+    [
+      "Editing",
+      "Undo a typing run",
+      "",
+      "Replace the selection with as. Try Redo after the edit, then Undo. The original word and its selection should return together."
+    ],
+    [
+      "Editing",
+      "Find Undo in the editor",
+      "",
+      "Paste twice and right-click in the note. Check the available commands, their shortcuts and the disabled state of Redo."
+    ],
+    [
+      "Editing",
+      "Find Redo after Undo",
+      "",
+      "Press Escape, Ctrl+Z, then right-click again. The note should have one copy and the menu should offer Redo."
+    ],
+    [
+      "Tabs",
+      "Close two tabs in a crowded window",
+      "",
+      "Open 24 accounts in background tabs. Press Alt+9 to select the last one. Note the position of the active close button."
+    ],
+    [
+      "Tabs",
+      "Keep the close target steady",
+      "",
+      "Click the last close icon once. Check the count, selected account, location of Undo and next close target."
+    ],
+    [
+      "Tabs",
+      "Repeat the same click",
+      "",
+      "Click the same coordinates again. The sequence should be Rainier, Seashell, Bloom. Round 15 returned to Rainier by reopening it."
+    ],
+    [
+      "Tabs",
+      "Recover from the menu",
+      "",
+      "Open the app menu after the second click. Check whether the closed account and shortcut can be identified. Firefox has History."
+    ],
+    [
+      "Accessibility",
+      "Hear the very first link",
+      "",
+      "Tab once when a new window opens. Compare the visible focus and the recorded Linux accessibility event above the image."
+    ],
+    [
+      "Accessibility",
+      "Leave a window and return",
+      "",
+      "Focus Receipts after Ctrl+L and F6. Move focus to the X root and back. Tab once. Round 15 left a frozen frame and logged a fatal missing node error."
+    ],
+    [
+      "Forms",
+      "Keep the submit button in view",
+      "",
+      "Tab to Amount and submit without typing. Check whether Send is still visible while the field has focus."
+    ],
+    [
+      "Accessibility",
+      "Hear the submission result",
+      "",
+      "Enter 23 and submit. A plain HTML output element shows the confirmation. The captions report what reached AT-SPI."
+    ],
+    [
+      "Layout",
+      "Compare default input size",
+      "",
+      "The same pair of text inputs appears in a standards frame and in a quirks frame. Both show the right text. Compare the measured box sizes and the baseline of copy_me."
     ]
   ],
   "series": {
@@ -3260,6 +3350,158 @@
         "image": "workflows/201-r15.png",
         "note": "Reveal a clipped button",
         "title": "Reveal a clipped button"
+      },
+      "202": {
+        "image": "workflows/202-r15.png",
+        "note": "Undo a duplicate paste",
+        "title": "Undo a duplicate paste"
+      },
+      "203": {
+        "image": "workflows/203-r15.png",
+        "note": "Cancel a history change",
+        "title": "Cancel a history change"
+      },
+      "204": {
+        "image": "workflows/204-r15.png",
+        "note": "Recover a selection after Cut",
+        "title": "Recover a selection after Cut"
+      },
+      "205": {
+        "image": "workflows/205-r15.png",
+        "note": "Undo a typing run",
+        "title": "Undo a typing run"
+      },
+      "206": {
+        "image": "workflows/206-r15.png",
+        "note": "Find Undo in the editor",
+        "title": "Find Undo in the editor"
+      },
+      "207": {
+        "image": "workflows/207-r15.png",
+        "note": "Find Redo after Undo",
+        "title": "Find Redo after Undo"
+      },
+      "208": {
+        "image": "workflows/208-r15.png",
+        "note": "Close two tabs in a crowded window",
+        "title": "Close two tabs in a crowded window"
+      },
+      "209": {
+        "image": "workflows/209-r15.png",
+        "note": "Keep the close target steady",
+        "title": "Keep the close target steady"
+      },
+      "210": {
+        "image": "workflows/210-r15.png",
+        "note": "Repeat the same click",
+        "title": "Repeat the same click"
+      },
+      "211": {
+        "image": "workflows/211-r15.png",
+        "note": "Recover from the menu",
+        "title": "Recover from the menu"
+      },
+      "212": {
+        "image": "workflows/212-r15.png",
+        "note": "AT-SPI  ·  URL only, no link focus",
+        "title": "Hear the very first link"
+      },
+      "213": {
+        "image": "workflows/213-r15.png",
+        "note": "AT-SPI  ·  Fatal focus error",
+        "title": "Leave a window and return"
+      },
+      "214": {
+        "image": "workflows/214-r15.png",
+        "note": "Keep the submit button in view",
+        "title": "Keep the submit button in view"
+      },
+      "215": {
+        "image": "workflows/215-r15.png",
+        "note": "AT-SPI  ·  No confirmation",
+        "title": "Hear the submission result"
+      },
+      "216": {
+        "image": "workflows/216-r15.png",
+        "note": "Compare default input size",
+        "title": "Compare default input size"
+      }
+    },
+    "Round 16 · Classic": {
+      "202": {
+        "image": "workflows/202-r16.png",
+        "note": "Undo a duplicate paste",
+        "title": "Undo a duplicate paste"
+      },
+      "203": {
+        "image": "workflows/203-r16.png",
+        "note": "Cancel a history change",
+        "title": "Cancel a history change"
+      },
+      "204": {
+        "image": "workflows/204-r16.png",
+        "note": "Recover a selection after Cut",
+        "title": "Recover a selection after Cut"
+      },
+      "205": {
+        "image": "workflows/205-r16.png",
+        "note": "Undo a typing run",
+        "title": "Undo a typing run"
+      },
+      "206": {
+        "image": "workflows/206-r16.png",
+        "note": "Find Undo in the editor",
+        "title": "Find Undo in the editor"
+      },
+      "207": {
+        "image": "workflows/207-r16.png",
+        "note": "Find Redo after Undo",
+        "title": "Find Redo after Undo"
+      },
+      "208": {
+        "image": "workflows/208-r16.png",
+        "note": "Close two tabs in a crowded window",
+        "title": "Close two tabs in a crowded window"
+      },
+      "209": {
+        "image": "workflows/209-r16.png",
+        "note": "Keep the close target steady",
+        "title": "Keep the close target steady"
+      },
+      "210": {
+        "image": "workflows/210-r16.png",
+        "note": "Repeat the same click",
+        "title": "Repeat the same click"
+      },
+      "211": {
+        "image": "workflows/211-r16.png",
+        "note": "Recover from the menu",
+        "title": "Recover from the menu"
+      },
+      "212": {
+        "image": "workflows/212-r16.png",
+        "note": "AT-SPI  ·  Receipts link",
+        "title": "Hear the very first link"
+      },
+      "213": {
+        "image": "workflows/213-r16.png",
+        "note": "AT-SPI  ·  Spending limits link",
+        "title": "Leave a window and return"
+      },
+      "214": {
+        "image": "workflows/214-r16.png",
+        "note": "Keep the submit button in view",
+        "title": "Keep the submit button in view"
+      },
+      "215": {
+        "image": "workflows/215-r16.png",
+        "note": "AT-SPI  ·  Announcement",
+        "title": "Hear the submission result"
+      },
+      "216": {
+        "image": "workflows/216-r16.png",
+        "note": "Compare default input size",
+        "title": "Compare default input size"
       }
     },
     "Firefox": {
@@ -4232,6 +4474,81 @@
         "image": "workflows/201-ff.png",
         "note": "Reveal a clipped button",
         "title": "Reveal a clipped button"
+      },
+      "202": {
+        "image": "workflows/202-ff.png",
+        "note": "Undo a duplicate paste",
+        "title": "Undo a duplicate paste"
+      },
+      "203": {
+        "image": "workflows/203-ff.png",
+        "note": "Cancel a history change",
+        "title": "Cancel a history change"
+      },
+      "204": {
+        "image": "workflows/204-ff.png",
+        "note": "Recover a selection after Cut",
+        "title": "Recover a selection after Cut"
+      },
+      "205": {
+        "image": "workflows/205-ff.png",
+        "note": "Undo a typing run",
+        "title": "Undo a typing run"
+      },
+      "206": {
+        "image": "workflows/206-ff.png",
+        "note": "Find Undo in the editor",
+        "title": "Find Undo in the editor"
+      },
+      "207": {
+        "image": "workflows/207-ff.png",
+        "note": "Find Redo after Undo",
+        "title": "Find Redo after Undo"
+      },
+      "208": {
+        "image": "workflows/208-ff.png",
+        "note": "Close two tabs in a crowded window",
+        "title": "Close two tabs in a crowded window"
+      },
+      "209": {
+        "image": "workflows/209-ff.png",
+        "note": "Keep the close target steady",
+        "title": "Keep the close target steady"
+      },
+      "210": {
+        "image": "workflows/210-ff.png",
+        "note": "Repeat the same click",
+        "title": "Repeat the same click"
+      },
+      "211": {
+        "image": "workflows/211-ff.png",
+        "note": "Recover from the menu",
+        "title": "Recover from the menu"
+      },
+      "212": {
+        "image": "workflows/212-ff.png",
+        "note": "AT-SPI  ·  Receipts link",
+        "title": "Hear the very first link"
+      },
+      "213": {
+        "image": "workflows/213-ff.png",
+        "note": "AT-SPI  ·  Spending limits link",
+        "title": "Leave a window and return"
+      },
+      "214": {
+        "image": "workflows/214-ff.png",
+        "note": "Keep the submit button in view",
+        "title": "Keep the submit button in view"
+      },
+      "215": {
+        "image": "workflows/215-ff.png",
+        "note": "AT-SPI  ·  Text insertion",
+        "title": "Hear the submission result"
+      },
+      "216": {
+        "image": "workflows/216-ff.png",
+        "note": "Compare default input size",
+        "title": "Compare default input size"
       }
     }
   }
