@@ -127,6 +127,47 @@ check(plan.value === "", "keep deliberate deletion");
 plan.defaultValue = "x".repeat(16384);
 plan.value = "small";
 check(!hasPlan(capture()), "include original note in capture budget");
+const label = document.body.appendChild(document.createElement("label"));
+label.textContent = "Purchase notes";
+const purchase = label.appendChild(document.createElement("input"));
+purchase.defaultValue = "Office printer ";
+const captured = () => capture()?.fields.some(field => field.identity[5] === label.textContent);
+check(!captured(), "skip an unedited prefilled text input");
+purchase.value += "elm 270";
+purchase.focus();
+purchase.setSelectionRange(18, 21, "backward");
+const quote = capture();
+purchase.blur();
+purchase.defaultValue = purchase.value = "Updated price";
+restore(quote);
+check(purchase.value === "Updated price", "skip a prefilled input with a changed default");
+purchase.defaultValue = "Office printer ";
+restore(quote);
+check(purchase.value === "Updated price", "respect a newer edit in a prefilled input");
+purchase.value = purchase.defaultValue;
+label.firstChild.data = "Something else";
+restore(quote);
+check(purchase.value === purchase.defaultValue, "respect a changed label");
+label.firstChild.data = "Purchase notes";
+purchase.autocomplete = "off";
+restore(quote);
+check(purchase.value === purchase.defaultValue, "respect a new opt-out on a prefilled input");
+purchase.removeAttribute("autocomplete");
+restore(quote);
+check(purchase.value === "Office printer elm 270" && document.activeElement === purchase &&
+    purchase.selectionStart === 18 && purchase.selectionEnd === 21 && purchase.selectionDirection === "backward",
+    "recover a labelled prefilled text input with its selection");
+purchase.value = "";
+const cleared = capture();
+purchase.value = purchase.defaultValue;
+restore(cleared);
+check(purchase.value === "", "preserve an explicit deletion in a prefilled input");
+purchase.defaultValue = "a".repeat(16384);
+purchase.value = "new";
+check(!captured(), "count the prefilled input and its edit against the same budget");
+purchase.defaultValue = "first\\nline";
+purchase.value = "firstline";
+check(!captured(), "ignore line breaks stripped from a single-line control");
 console.log("DONE");
 </script>"""
 with tempfile.TemporaryDirectory() as tmp:

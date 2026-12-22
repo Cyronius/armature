@@ -137,6 +137,12 @@ finishChromeRequest({id:stale,result:[1,8]});
 finishChromeRequest({id:nextId,result:[0,0]});
 Promise.resolve().then(()=>{
 check("no web fallback",!rows.length && byId("find-count").textContent==="No matches");
+check("offer to revise a miss",byId("find-source").textContent==="Edit search");
+byId("find-source").click();
+check("select the failed query",document.activeElement===input && input.selectionStart===0 && input.selectionEnd===7);
+byId("sidebar-button").focus();
+check("Tab beyond Find controls keeps search",surface==="bar" && view==="find" && input.value==="missing");
+input.focus();
 updateChrome(lastTab);
 check("Find belongs to first tab",byId("find-controls").hidden && input.value.includes("issues/13"));
 updateChrome(testTabs);
@@ -457,7 +463,7 @@ check("bookmark request guards URL",messages.some(m=>m.op==="bookmark" && m.add=
 updateBrowser({...state,canBookmark:true,bookmarked:true,bookmarks:notes});
 check("first save explained",byId("crumb").textContent.includes("Bookmark name") && rows[0].title==="Save bookmark" &&
   !results.textContent.includes("Bookmark saved") && byId("foot").textContent.includes("Esc to cancel") &&
-  rows.at(-1).key==="Esc" && rows.at(-1).title==="Cancel" && results.textContent.includes("View bookmarks"));
+  rows.at(-1).key==="Esc" && rows.at(-1).title==="Cancel" && results.textContent.includes("Save and view bookmarks"));
 check("saved destination beside bookmark",results.querySelector(".sub")?.textContent===tabLocation(first));
 check("no duplicate confirmation",!byId("foot").textContent.includes("Enter to finish"));
 check("name selected on first save",view==="bookmarkName" && input.value==="Field notes" && input.selectionStart===0 && input.selectionEnd===11);
@@ -507,7 +513,9 @@ function editBookmarkForTest() {
   check("outside click keeps bookmark name",edits()===before+1 && messages.some(m=>m.op==="renameBookmark" && m.title==="Office"));
   sideFilter.bookmarks="old filter";
   renameBookmark(notes[0]);
+  check("unchanged bookmark simply opens list",rows[1].title==="View bookmarks");
   typeText("Arrival");
+  check("edited title discloses save",rows[1].title==="Save and view bookmarks");
   rows[1].run();
   check("View bookmarks saves and clears filter",edits()===before+2 && !sideFilter.bookmarks &&
     messages.some(m=>m.op==="renameBookmark" && m.title==="Arrival"));

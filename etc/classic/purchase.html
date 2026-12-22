@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Purchase request</title>
+<style>
+  body { font: 20px/1.5 system-ui; color: #193656; margin: 40px }
+  h1 { font-size: 26px; margin: 0 }
+  nav { position: absolute; left: 42px; top: 64px }
+  a { display: inline-block; width: 220px }
+  label { position: absolute; left: 42px; top: 142px }
+  input { font: inherit; width: 470px; padding: 8px }
+  input:focus { outline: 4px solid #158860; background: #effff8 }
+  output { display: block; position: absolute; top: 212px; left: 42px }
+  #events { top: 266px; font-size: 16px }
+</style>
+<h1>Purchase request</h1>
+<nav><a href="purchase.html?elm">Elm Office</a> <a href="purchase.html?reed">Reed Print</a></nav>
+<label>Notes <input value="Office printer "></label>
+<output id="statusline"></output>
+<output id="events"></output>
+<script>
+const vendor = location.search.slice(1);
+if (vendor === "elm" || vendor === "reed") {
+  document.title = vendor === "elm" ? "Elm Office" : "Reed Print";
+  document.body.textContent = document.title + (vendor === "elm" ? " · $270" : " · $340");
+} else {
+  const input = document.querySelector("input");
+  const output = document.getElementById("statusline");
+  const events = document.getElementById("events");
+  let log = [];
+  input.oninput = () => output.textContent = input.value.endsWith("elm 270") ? "Within budget" : "";
+  for (const event of ["input", "change"]) {
+    input.addEventListener(event, e => {
+      log.push(event + (e.isTrusted ? "" : "*"));
+      events.textContent = log.join(" ");
+    });
+  }
+  function show() {
+    document.title = [input.value, input.selectionStart, document.activeElement === input, output.textContent].join(" / ");
+  }
+  addEventListener("pageshow", show);
+  for (const name of ["input", "focus", "blur", "selectionchange"]) document.addEventListener(name, show, true);
+}
+</script>

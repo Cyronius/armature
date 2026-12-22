@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Delivery method</title>
+<style>
+  body { font: 14px system-ui; color: #183650; margin: 40px }
+  h1 { font-size: 28px }
+  section { position: absolute; left: 42px; top: 152px }
+  div { background: #ecf3f8; margin-bottom: 22px; padding: 22px; width: 790px }
+  button { font: inherit; padding: 10px; margin-right: 22px }
+</style>
+<h1>Delivery method</h1>
+<p>Choose a row to compare pickup times.</p>
+<section>
+  <div id="standard"><button>Compare</button><output>Same day · 4 pm</output></div>
+  <div id="express"><button>Compare</button><output>Express · 2 pm</output></div>
+</section>
+<script>
+for (const row of document.querySelectorAll("div")) {
+  const log = [];
+  for (const name of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+    row.addEventListener(name, event => {
+      if (name === "pointerdown") {
+        log.length = 0;
+        if (row.id === "express") event.preventDefault();
+        row.setPointerCapture(event.pointerId);
+      }
+      const who = event.target === row ? "row" : "button";
+      log.push(name + " – " + who);
+      if (name === "click") {
+        row.style.background = who === "row" ? "#d5f7d9" : "#ffe8db";
+        row.querySelector("output").textContent = log.join("   /   ");
+        document.title = row.id + " " + log.join(", ");
+      }
+    });
+  }
+}
+</script>

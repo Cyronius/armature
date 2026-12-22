@@ -26,13 +26,15 @@ if len(sys.argv) not in (3, 4) or (
         "--edges",
         "--motion",
         "--resume",
+        "--purchase",
+        "--capture",
         "--links",
         "--ownership",
     )
 ):
     sys.exit(
         "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY "
-        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--selection|--order|--edges|--motion|--resume|--links|--ownership]"
+        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--selection|--order|--edges|--motion|--resume|--purchase|--capture|--links|--ownership]"
     )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
@@ -40,6 +42,8 @@ editing = sys.argv[3:] == ["--editing"]
 selection = sys.argv[3:] == ["--selection"]
 motion = sys.argv[3:] == ["--motion"]
 resume = sys.argv[3:] == ["--resume"]
+purchase = sys.argv[3:] == ["--purchase"]
+capture = sys.argv[3:] == ["--capture"]
 edges = sys.argv[3:] == ["--edges"]
 order = sys.argv[3:] == ["--order"]
 links = sys.argv[3:] == ["--links"]
@@ -116,12 +120,12 @@ with open(test / "session.log", "w") as log:
             lib.XSync(d, 0)
             time.sleep(0.1)
 
-        def click(x, y):
+        def click(x, y, button=1):
             xt.XTestFakeMotionEvent(d, -1, x, y, 0)
             lib.XSync(d, 0)
             time.sleep(0.1)
-            xt.XTestFakeButtonEvent(d, 1, 1, 0)
-            xt.XTestFakeButtonEvent(d, 1, 0, 0)
+            xt.XTestFakeButtonEvent(d, button, 1, 0)
+            xt.XTestFakeButtonEvent(d, button, 0, 0)
             lib.XSync(d, 0)
             time.sleep(0.3)
 
@@ -292,6 +296,10 @@ a {{color:#2255ca;padding:8px}}
                 (test / f"{name}.html").write_text(f"<!doctype html><title>{name}</title><h1>{name}</h1>")
             (test / "dispatch.html").write_bytes(Path(__file__).with_name("followed-links.html").read_bytes())
             url = (test / "dispatch.html").as_uri()
+        if capture:
+            url = Path(__file__).resolve().with_name("capture.html").as_uri()
+        if purchase:
+            url = Path(__file__).resolve().with_name("purchase.html").as_uri()
         if motion:
             url = Path(__file__).resolve().with_name("stationary-pointer.html").as_uri()
         if resume:
@@ -509,6 +517,8 @@ a {{color:#2255ca;padding:8px}}
             or edges
             or motion
             or resume
+            or purchase
+            or capture
             or links
             or ownership
         ):
@@ -549,6 +559,57 @@ a {{color:#2255ca;padding:8px}}
                 if failures:
                     sys.exit("\n".join(failures))
                 print("PASS hover follows reordered links without movement events")
+                sys.exit(0)
+
+            if capture:
+                for row, y in [("standard", 281), ("express", 395), ("standard", 281)]:
+                    click(106, y)
+                    if row == "standard":
+                        events = "pointerdown – button, mousedown – button, pointerup – row, mouseup – row, click – row"
+                    else:
+                        events = "pointerdown – button, pointerup – row, click – row"
+                    expect_title(row, row + " " + events)
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS mouse capture, canceled pointerdown and next press")
+                sys.exit(0)
+
+            if purchase:
+                ff = sys.argv[1] == "firefox"
+                click(327, 259 + 7 * ff)
+                key(115)
+                for code in (26, 46, 58, 65, 11, 16, 19):
+                    key(code)
+                prefix = "Office printer elm 270 / "
+                expect_title("quote", prefix + "22 / true / Within budget")
+                for x in (90, 315):
+                    modified_click(37, x, 164 + 7 * ff)
+                for code, vendor in ((11, "Elm Office"), (12, "Reed Print")):
+                    key(64, code)
+                    expect_title(vendor.split()[0], vendor)
+                key(64, 10)
+                click(381, 259 + 7 * ff)
+                key(115)
+                key(113)
+                expect_title("draft", prefix + "21 / true / Within budget")
+                if failures:
+                    sys.exit("\n".join(failures))
+                for method in ("shortcut", "middle"):
+                    if method == "shortcut":
+                        key(37, 25)
+                    else:
+                        click(91, 20, 2)
+                    expect_title(method + "-away", "Elm Office")
+                    key(37, 50, 28)
+                    expect_title(method + "-recovered", prefix if ff else prefix + "21 / true")
+                key(37, 27)
+                expect_title("reload", prefix if ff else prefix + "21 / true")
+                if not ff and not failures:
+                    key(38)
+                    expect_title("continue", "Office printer elm 27a0 / 22 / true")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS prefilled purchase note survives two closes, undo and reload")
                 sys.exit(0)
 
             if resume:
