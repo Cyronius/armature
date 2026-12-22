@@ -162,6 +162,59 @@ fn convert_audio_frame(frame: &ffmpeg::frame::Audio, channels: usize) -> Vec<f32
     out
 }
 
+/// Configure conversion only once a decoder has supplied an actual frame.
+/// Container headers (in particular a partial MP4) may have dimensions but no
+/// pixel format. Passing AV_PIX_FMT_NONE to libswscale can abort the process.
+#[derive(Default)]
+struct FrameConverter {
+    state: Option<(ffmpeg::software::scaling::Context, ffmpeg::frame::Video)>,
+}
+
+impl FrameConverter {
+    fn convert(&mut self, frame: &ffmpeg::frame::Video) -> Result<DecodedFrame, String> {
+        let (format, width, height) = (frame.format(), frame.width(), frame.height());
+        if format == ffmpeg::format::Pixel::None || width == 0 || height == 0 {
+            return Err("Video frame has no pixel format or dimensions".to_owned());
+        }
+        // Streams can change resolution or pixel format between frames.
+        if self.state.as_ref().is_none_or(|(scaler, _)| {
+            let input = scaler.input();
+            (input.format, input.width, input.height) != (format, width, height)
+        }) {
+            let scaler = ffmpeg::software::scaling::Context::get(
+                format,
+                width,
+                height,
+                ffmpeg::format::Pixel::RGBA,
+                width,
+                height,
+                ffmpeg::software::scaling::flag::Flags::BILINEAR,
+            )
+            .map_err(|e| format!("scaler: {e}"))?;
+            self.state = Some((scaler, ffmpeg::frame::Video::empty()));
+        }
+        let (scaler, rgba_frame) = self.state.as_mut().unwrap();
+        scaler
+            .run(frame, rgba_frame)
+            .map_err(|e| format!("scale: {e}"))?;
+        let stride = rgba_frame.stride(0);
+        let row_bytes = width as usize * 4;
+        let mut rgba = Vec::with_capacity(row_bytes * height as usize);
+        for row in rgba_frame
+            .data(0)
+            .chunks_exact(stride)
+            .take(height as usize)
+        {
+            rgba.extend_from_slice(&row[..row_bytes]);
+        }
+        Ok(DecodedFrame {
+            width,
+            height,
+            rgba,
+        })
+    }
+}
+
 /// Decode a whole buffer with FFmpeg: first audio stream to interleaved
 /// f32 at native rate, first video stream to RGBA frames.
 pub fn decode_ffmpeg(data: &[u8]) -> Result<DecodedMedia, String> {
@@ -256,46 +309,9 @@ pub fn decode_ffmpeg(data: &[u8]) -> Result<DecodedMedia, String> {
         };
         width = decoder.width();
         height = decoder.height();
-        let mut scaler = ffmpeg::software::scaling::Context::get(
-            decoder.format(),
-            decoder.width(),
-            decoder.height(),
-            ffmpeg::format::Pixel::RGBA,
-            decoder.width(),
-            decoder.height(),
-            ffmpeg::software::scaling::flag::Flags::BILINEAR,
-        )
-        .map_err(|e| format!("scaler: {e}"))?;
+        let mut converter = FrameConverter::default();
         let mut frame = ffmpeg::frame::Video::empty();
-        let mut rgba_frame = ffmpeg::frame::Video::empty();
         let tb = f64::from(time_base);
-        let drain_frame = |frame: &ffmpeg::frame::Video,
-                           rgba_frame: &mut ffmpeg::frame::Video,
-                           scaler: &mut ffmpeg::software::scaling::Context,
-                           frames: &mut Vec<(f64, DecodedFrame)>,
-                           pts: f64|
-         -> Result<(), String> {
-            scaler
-                .run(frame, rgba_frame)
-                .map_err(|e| format!("scale: {e}"))?;
-            let (w, h) = (rgba_frame.width() as usize, rgba_frame.height() as usize);
-            let stride = rgba_frame.stride(0);
-            let plane = rgba_frame.data(0);
-            let mut rgba = vec![0u8; w * h * 4];
-            for y in 0..h {
-                let row = &plane[y * stride..(y + 1) * stride];
-                rgba[y * w * 4..(y + 1) * w * 4].copy_from_slice(&row[..w * 4]);
-            }
-            frames.push((
-                pts,
-                DecodedFrame {
-                    width: w as u32,
-                    height: h as u32,
-                    rgba,
-                },
-            ));
-            Ok(())
-        };
         for item in ictx2.packets() {
             let Ok((s, packet)) = item else { continue };
             if s.index() != vi {
@@ -306,12 +322,16 @@ pub fn decode_ffmpeg(data: &[u8]) -> Result<DecodedMedia, String> {
                 continue;
             }
             while decoder.receive_frame(&mut frame).is_ok() {
-                drain_frame(&frame, &mut rgba_frame, &mut scaler, &mut frames, pts)?;
+                frames.push((pts, converter.convert(&frame)?));
             }
         }
         let _ = decoder.send_eof();
         while decoder.receive_frame(&mut frame).is_ok() {
-            drain_frame(&frame, &mut rgba_frame, &mut scaler, &mut frames, duration)?;
+            frames.push((duration, converter.convert(&frame)?));
+        }
+        if let Some((_, first)) = frames.first() {
+            width = first.width;
+            height = first.height;
         }
         if duration == 0.0 &&
             let Some((pts, _)) = frames.last()
@@ -519,6 +539,28 @@ impl WebRtcBackend for FfmpegBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn waits_for_a_frame_format_and_tracks_dimensions() {
+        use ffmpeg::format::Pixel;
+        use ffmpeg::frame::Video;
+
+        ffmpeg_init();
+        let mut converter = FrameConverter::default();
+        let mut header = Video::empty();
+        header.set_width(640);
+        header.set_height(360);
+        assert!(converter.convert(&header).is_err());
+        assert!(converter.state.is_none());
+        for (pixel, width) in [(Pixel::RGB24, 16), (Pixel::GRAY8, 16), (Pixel::GRAY8, 32)] {
+            let mut frame = Video::new(pixel, width, 16);
+            frame.data_mut(0).fill(0);
+            let result = converter.convert(&frame).unwrap();
+            assert_eq!((result.width, result.height), (width, 16));
+            assert_eq!(result.rgba.len(), width as usize * 16 * 4);
+            assert_eq!(&result.rgba[..4], &[0, 0, 0, 255]);
+        }
+    }
 
     #[test]
     fn decodes_webm_audio_and_video() {
