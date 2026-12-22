@@ -122,6 +122,9 @@ pub enum LengthUnit {
     Cqmax,
     /// HTML5 "character width", as defined in HTML5 § 14.5.4. Internal-only.
     ServoCharacterWidth,
+    // Armature (AS-545): Textareas reserve an average advance for every column.
+    /// Internal-only character count for the HTML textarea cols hint.
+    ServoTextAreaWidth,
 }
 
 impl LengthUnit {
@@ -251,7 +254,8 @@ impl LengthUnit {
             Self::Cqb => "cqb",
             Self::Cqmin => "cqmin",
             Self::Cqmax => "cqmax",
-            Self::ServoCharacterWidth => "",
+            // Armature (AS-545): Neither internal unit is exposed to CSS.
+            Self::ServoCharacterWidth | Self::ServoTextAreaWidth => "",
         }
     }
 
@@ -375,7 +379,8 @@ impl LengthUnit {
             Self::Cqb => SortKey::Cqb,
             Self::Cqmin => SortKey::Cqmin,
             Self::Cqmax => SortKey::Cqmax,
-            Self::ServoCharacterWidth => unreachable!(),
+            // Armature (AS-545): Neither internal unit is exposed to CSS.
+            Self::ServoCharacterWidth | Self::ServoTextAreaWidth => unreachable!(),
         }
     }
 }
@@ -553,7 +558,9 @@ impl NoCalcLength {
     /// Generally, font-dependent/relative units don't get text-only-zoomed,
     /// because the font they're relative to should be zoomed already.
     pub fn should_zoom_text(&self) -> bool {
-        !self.unit.is_font_relative() && self.unit != LengthUnit::ServoCharacterWidth
+        // Armature (AS-545): Both counts already use zoomed font metrics.
+        !self.unit.is_font_relative() &&
+            !matches!(self.unit, LengthUnit::ServoCharacterWidth | LengthUnit::ServoTextAreaWidth)
     }
 
     /// Returns the SortKey for this length. Must not be called on the internal
@@ -673,6 +680,13 @@ impl NoCalcLength {
     #[inline]
     pub fn from_servo_character_width(value: i32) -> Self {
         Self::new(LengthUnit::ServoCharacterWidth, value as CSSFloat)
+    }
+
+    // Armature (AS-545): Preserve textarea sizing through font selection and restyle.
+    /// Construct the internal presentational hint for a textarea column count.
+    #[inline]
+    pub fn from_servo_textarea_cols(cols: i32) -> Self {
+        Self::new(LengthUnit::ServoTextAreaWidth, cols as CSSFloat)
     }
 
     /// Compute a font-relative length against the given base sizes. Must only
@@ -984,18 +998,34 @@ impl NoCalcLength {
         CSSPixelLength::new((container_length.to_f64_px() * factor as f64 / 100.0) as f32).finite()
     }
 
-    /// Computes a ServoCharacterWidth length against a reference font size.
+    // Armature (AS-545): Apply the HTML character width algorithms to the primary font.
+    // https://html.spec.whatwg.org/multipage/rendering.html#converting-a-character-width-to-pixels
+    // https://html.spec.whatwg.org/multipage/rendering.html#textarea-effective-width
     fn servo_character_width_to_computed_value(
         &self,
-        reference_font_size: computed::Length,
+        context: &Context,
+        base_size: FontBaseSize,
     ) -> computed::Length {
-        debug_assert_eq!(self.unit, LengthUnit::ServoCharacterWidth);
-        let cols = self.value as i32 as CSSFloat;
-        // This applies the *converting a character width to pixels* algorithm
-        // as specified in HTML5 § 14.5.4.
-        let average_advance = reference_font_size * 0.5;
-        let max_advance = reference_font_size;
-        (average_advance * (cols - 1.0) + max_advance).finite()
+        let em = base_size.resolve(context).used_size();
+        let fallback = (em * 0.5, em);
+        #[cfg(feature = "servo")]
+        let (average, maximum) = context
+            .query_font_metrics(
+                base_size,
+                FontMetricsOrientation::Horizontal,
+                QueryFontMetricsFlags::empty(),
+            )
+            .character_advances
+            .unwrap_or(fallback);
+        #[cfg(not(feature = "servo"))]
+        let (average, maximum) = fallback;
+
+        let width = match self.unit {
+            LengthUnit::ServoCharacterWidth => average * (self.value - 1.0) + maximum,
+            LengthUnit::ServoTextAreaWidth => average * self.value,
+            _ => unreachable!(),
+        };
+        width.finite()
     }
 
     /// Computes a length with a given font-relative base size.
@@ -1020,14 +1050,8 @@ impl NoCalcLength {
         if unit.is_container_relative() {
             return self.container_relative_to_computed_value(context);
         }
-        debug_assert_eq!(unit, LengthUnit::ServoCharacterWidth);
-        self.servo_character_width_to_computed_value(
-            context
-                .style()
-                .get_font()
-                .slow_clone_font_size()
-                .computed_size(),
-        )
+        // Armature (AS-545): Resolve both HTML hints with the active font.
+        self.servo_character_width_to_computed_value(context, base_size)
     }
 }
 

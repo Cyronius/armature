@@ -605,3 +605,8 @@ Each entry has this form (the check reads the `### AS-NNN` headings and the `Fil
 - Why: The "parse a margin" steps replace absolute length dimensions (cm, mm, Q, in, pt, pc) with the equivalent
   pixel length, truncated toward zero.
 - Original commit: `c358a9cd13a` also contains the Cookie Store changes.
+
+### AS-545: Resolve HTML character widths using font advances
+- Files: `style/font_metrics.rs`, `style/values/specified/length.rs`
+- Why: Resolve input size and textarea columns after font selection. Use the primary font's
+  average and maximum advances, retain a fallback for missing metrics and track font changes.

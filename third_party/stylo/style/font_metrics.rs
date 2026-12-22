@@ -16,6 +16,10 @@ pub struct FontMetrics {
     pub x_height: Option<Length>,
     /// The zero advance. This is usually writing mode dependent
     pub zero_advance_measure: Option<Length>,
+    // Armature (AS-545): HTML text control widths use advances from the primary font.
+    /// Average and maximum advance for character-based sizing, if available.
+    #[cfg(feature = "servo")]
+    pub character_advances: Option<(Length, Length)>,
     /// The cap-height of the font.
     pub cap_height: Option<Length>,
     /// The ideographic-width of the font.
@@ -35,6 +39,9 @@ impl Default for FontMetrics {
         FontMetrics {
             x_height: None,
             zero_advance_measure: None,
+            // Armature (AS-545): Preserve em-based fallback when font metrics are unavailable.
+            #[cfg(feature = "servo")]
+            character_advances: None,
             cap_height: None,
             ic_width: None,
             ascent: Length::new(0.0),
