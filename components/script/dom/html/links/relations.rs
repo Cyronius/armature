@@ -486,14 +486,14 @@ pub(crate) fn follow_hyperlink(
     // Also allow the user to open links in a new WebView by pressing either the meta or
     // control key (depending on the platform).
     let document = subject.owner_document();
+    let modified_click = document
+        .event_handler()
+        .alternate_action_keyboard_modifier_active();
     let target_attribute_value = if subject.is::<HTMLAreaElement>() ||
         subject.is::<HTMLAnchorElement>() ||
         subject.is::<SVGAElement>()
     {
-        if document
-            .event_handler()
-            .alternate_action_keyboard_modifier_active()
-        {
+        if modified_click {
             Some(DOMString::from_static("_blank"))
         } else {
             get_element_target(subject, None)
@@ -521,7 +521,8 @@ pub(crate) fn follow_hyperlink(
     };
     let (maybe_chosen, history_handling) = match target_attribute_value {
         Some(name) => {
-            let (maybe_chosen, new) = source.choose_a_navigable(cx, name, noopener);
+            let background = modified_click && !document.event_handler().shift_pressed();
+            let (maybe_chosen, new) = source.choose_link_target(cx, name, noopener, background);
             let history_handling = if new {
                 NavigationHistoryBehavior::Replace
             } else {

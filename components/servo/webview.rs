@@ -263,9 +263,11 @@ impl WebView {
 
     pub(crate) fn request_create_new(
         &self,
+        background: bool,
         response_sender: GenericSender<Option<NewWebViewDetails>>,
     ) {
         let request = CreateNewWebViewRequest {
+            background,
             servo: self.servo(),
             responder: AutomaticResponder::new(response_sender, None),
         };
@@ -559,6 +561,15 @@ impl WebView {
         self.servo()
             .constellation_proxy()
             .send(EmbedderToConstellationMessage::Reload(self.id()))
+    }
+
+    /// Snapshot of the navigation URLs and current index for in-memory tab recovery.
+    pub fn navigation_history(&self) -> (Vec<Url>, usize) {
+        let inner = self.inner();
+        (
+            inner.back_forward_list.clone(),
+            inner.back_forward_list_index,
+        )
     }
 
     /// Whether or not this [`WebView`] can go backward in its navigation history.

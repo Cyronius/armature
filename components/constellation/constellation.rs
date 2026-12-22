@@ -4425,6 +4425,7 @@ where
     #[servo_tracing::instrument(skip_all)]
     fn handle_script_new_auxiliary(&mut self, load_info: AuxiliaryWebViewCreationRequest) {
         let AuxiliaryWebViewCreationRequest {
+            background,
             load_data,
             opener_webview_id,
             opener_pipeline_id,
@@ -4447,6 +4448,7 @@ where
         self.constellation_to_embedder_proxy
             .send(ConstellationToEmbedderMsg::AllowOpeningWebView(
                 opener_webview_id,
+                background,
                 webview_id_sender,
             ));
         let NewWebViewDetails {

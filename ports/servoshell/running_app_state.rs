@@ -865,6 +865,7 @@ impl WebViewDelegate for RunningAppState {
         }
 
         let platform_window = window.platform_window();
+        let background = request.background && self.servoshell_preferences.web_chrome;
         let webview = request
             .builder(platform_window.rendering_context())
             .hidpi_scale_factor(platform_window.hidpi_scale_factor())
@@ -879,7 +880,12 @@ impl WebViewDelegate for RunningAppState {
             .openers
             .insert(webview.id(), parent_webview.id());
         window.add_webview(webview.clone());
-        window.activate_webview(webview.id());
+        if background {
+            webview.set_focused(false);
+            webview.hide();
+        } else {
+            window.activate_webview(webview.id());
+        }
     }
 
     fn notify_closed(&self, webview: WebView) {

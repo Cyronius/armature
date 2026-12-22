@@ -405,6 +405,12 @@ impl DocumentEventHandler {
             ));
     }
 
+    pub(crate) fn shift_pressed(&self) -> bool {
+        self.active_keyboard_modifiers
+            .get()
+            .contains(Modifiers::SHIFT)
+    }
+
     pub(crate) fn alternate_action_keyboard_modifier_active(&self) -> bool {
         #[cfg(target_os = "macos")]
         {
@@ -3337,10 +3343,11 @@ impl DocumentEventHandler {
         else {
             return;
         };
-        let (browsing_context, new) = browsing_context.choose_a_navigable(
+        let (browsing_context, new) = browsing_context.choose_link_target(
             cx,
             DOMString::from_static("_blank"),
             true, /* noopener */
+            !self.shift_pressed(),
         );
         let Some(browsing_context) = browsing_context else {
             return;

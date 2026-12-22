@@ -329,6 +329,7 @@ impl WindowProxy {
         cx: &mut JSContext,
         name: DOMString,
         noopener: bool,
+        background: bool,
     ) -> Option<DomRoot<WindowProxy>> {
         let (response_sender, response_receiver) = generic_channel::channel().unwrap();
         let window = self
@@ -382,6 +383,7 @@ impl WindowProxy {
         );
         load_data.is_initial_about_blank = true;
         let load_info = AuxiliaryWebViewCreationRequest {
+            background,
             load_data: load_data.clone(),
             opener_webview_id: window.webview_id(),
             opener_pipeline_id: self.currently_active.get().unwrap(),
@@ -681,6 +683,17 @@ impl WindowProxy {
         name: DOMString,
         noopener: bool,
     ) -> (Option<DomRoot<WindowProxy>>, bool) {
+        self.choose_link_target(cx, name, noopener, false)
+    }
+
+    /// Preserve the user's tab preference through the normal sandbox and opener checks.
+    pub(crate) fn choose_link_target(
+        &self,
+        cx: &mut JSContext,
+        name: DOMString,
+        noopener: bool,
+        background: bool,
+    ) -> (Option<DomRoot<WindowProxy>>, bool) {
         // Step 1. Let chosen be null.
         // Step 2. Let windowType be "existing or none".
 
@@ -753,7 +766,7 @@ impl WindowProxy {
                 document.window().consume_user_activation();
             }
             (
-                self.create_auxiliary_browsing_context(cx, name, noopener),
+                self.create_auxiliary_browsing_context(cx, name, noopener, background),
                 true,
             )
         }

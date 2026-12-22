@@ -22,15 +22,19 @@ The chrome WebView is hidden from devtools and WebDriver.
 | `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, settings, systemTheme, bookmarks, history, downloads, closed, canReopen, canRestore, profileData, ...}` | Browser-wide state changed. `settings` is what the `settings` op last stored, or null. `systemTheme` is `"light"` or `"dark"`, and the state is sent again when the system changes it. `profileData` says whether this run keeps saved passwords, cards and addresses (see below). |
 | `chromeEvent(event)` | `{type}`: `summon` (lone Alt), `dismiss` (press on the page), `focusContent` (F6 from the chrome), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture | Input the shell saw outside the interface. |
 | `finishChromeRequest(reply)` | `{id, result}` or `{id, error}` | Answer to a request that carried an `id`. |
-| `openBrowserPanel(name)` | `find` (Ctrl+F), `switcher` (Ctrl+Shift+A), `bookmarks` (Ctrl+B), `history` (Ctrl+H) or `bookmarksBar` (Ctrl+Shift+B) | A shell shortcut asked for a panel, or to show or hide the bookmarks toolbar. The last three are sent only when the page did not use the key itself. |
+| `updateStatus(text)` | A string or null | The active view's status changed. Display hovered link destinations as text. Null clears the preview. |
+| `openBrowserPanel(name)` | `find` (Ctrl+F), `findNext` (F3, Ctrl+G), `findPrevious` (Shift+F3, Ctrl+Shift+G), `switcher` (Ctrl+Shift+A), `bookmarks` (Ctrl+B), `history` (Ctrl+H) or `bookmarksBar` (Ctrl+Shift+B) | A shell shortcut asked for a panel, or to show or hide the bookmarks toolbar. The last three are sent only when the page did not use the key itself. |
 | `focusAddress()` | — | Ctrl+L or F6 from the page. |
 | `restoreTabPlacements(entries)` | Array of `{old, id, placement}` | Before the next tab list, associate each restored tab ID with its old ID and the opaque placement supplied at close. Translate parent IDs through the same array. |
 
+The active view's `zoom` in `updateBrowser` is a rounded percentage, or null without an active view.
 For recovery, `updateBrowser` reports `reopenCount` (the number of recoverable tabs in the latest
 action) and `reopenBatch` (an opaque string for a bulk close, otherwise null). The `closed` list
 contains up to 20 individual HTTP(S) URLs. The undo stack is per window and keeps whole actions
 up to 20 tabs, retaining the newest action even if it exceeds 20 tabs. Private windows skip
-recovery. Bulk recovery uses the session URL rules and preserves available back and forward history.
+recovery. Single and bulk recovery retain position and available HTTP(S) back and forward URLs.
+Local files can be reopened from this in-memory stack. Their paths stay out of `closed` and
+the saved session. Reopening reloads the URL and can lose scroll position or form data.
 
 ### Page dialogs
 
@@ -102,7 +106,10 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `restoreTabs` | — | Restore the previous session. |
 | `fullscreen` | — | Toggle browser fullscreen. |
 | `pageScheme` | `{scheme: "light" \| "dark" \| "system"}` | The colour scheme pages see as `prefers-color-scheme`. `"system"` (or any other value) goes back to the system's. |
-| `bookmark` | — | Toggle a bookmark for the active tab. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one, and `bookmarked` whether it is already bookmarked. |
+| `otherTabs` | `{id}` | Reply with an array of `{id, window, title, url}` for tabs in other regular windows. Window numbers label this snapshot only. Private windows always receive an empty list. |
+| `switchWindowTab` | `{tab}` | Activate an ID from `otherTabs` and ask the window manager to focus its window. Ignore closed and private targets. |
+| `resetZoom` | — | Reset the active page to 100%. |
+| `bookmark` | `{remove}` optional | Toggle a bookmark for the active tab. With `remove` set to the confirmed URL, only remove an existing bookmark if that URL is still active. Private windows may not change bookmarks. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one, and `bookmarked` whether it is already bookmarked. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
 | `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |
 | `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. A value over 64 KB of JSON is ignored. |
@@ -125,7 +132,9 @@ rectangle. For it, ask for a surface the size of the window and say which parts 
 ```
 
 - `regions`: up to 8 rectangles `{x, y, width, height}` in CSS pixels from the surface's top-left corner, clipped to
-  the surface. Only they are drawn and take the pointer. The page shows, and gets the pointer, everywhere else. The
+  the surface. Add `passThrough: true` to draw a region without intercepting pointer input, for
+  example a link destination along the bottom edge. Interactive regions still take priority where
+  they overlap. The page shows and receives the pointer outside the regions. The
   interface is still laid out at the surface's full size, so a region shows what the document has at that place.
   Without `regions`, or with an empty list, the whole surface is drawn.
 - `inset`: `{top, left}` in CSS pixels, each 0 when left out. The page is laid out in the window without that much

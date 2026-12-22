@@ -661,6 +661,8 @@ pub trait ServiceWorkerManagerFactory {
 /// Specifies the information required to load an auxiliary browsing context.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct AuxiliaryWebViewCreationRequest {
+    /// Whether a link gesture requested a new background tab.
+    pub background: bool,
     /// Load data containing the url to load
     pub load_data: LoadData,
     /// The webview that caused this request.

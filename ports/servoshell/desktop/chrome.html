@@ -271,6 +271,10 @@
   .group-chip:hover { background: var(--hover); color: var(--text); }
   .group-chip i { width: 8px; height: 8px; flex: none; border-radius: 2px; }
   #strip .tool { width: 30px; height: 30px; margin-left: 2px; border-radius: 8px; }
+  #strip .scroll-tabs { width: 24px; }
+  #destination { position: absolute; bottom: 0; left: var(--side-inset); max-width: min(78vw, calc(100vw - var(--side-inset)));
+    padding: 4px 8px; font-size: 12px; color: var(--text); background: var(--toolbar); border: 1px solid var(--line-strong);
+    white-space: nowrap; text-overflow: ellipsis; overflow: hidden; direction: ltr; pointer-events: none; }
   #undo-tabs { display: flex; align-items: center; flex: none; gap: 6px; margin-left: auto; padding: 0 10px; height: 30px; color: var(--accent); font-weight: 600; border-radius: 6px; }
   #undo-tabs:hover { background: var(--hover); }
   #undo-tabs svg { width: 16px; height: 16px; }
@@ -288,7 +292,9 @@
   #find-controls { display: flex; align-items: center; gap: 2px; }
   #find-count { margin: 0 6px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--dim); }
   #find-previous svg { transform: rotate(180deg); }
-  .finding #site, .finding #star { display: none; }
+  #zoom-level { flex: none; padding: 3px 6px; border-radius: 6px; color: var(--text); background: var(--active); font-size: 12px; font-variant-numeric: tabular-nums; }
+  #zoom-level:hover { background: var(--hover); }
+  .finding #site, .finding #star, .finding #zoom-level { display: none; }
   @media (max-width: 640px) {
     .finding #nav, .finding #actions { display: none; }
     .finding #urlbar #crumb { font-size: 0; gap: 0; padding: 0 6px; }
@@ -560,7 +566,9 @@
   <div id="classic" hidden>
     <div id="strip">
       <button type="button" class="tool" id="tab-search" aria-label="Search open tabs" title="Search open tabs (Ctrl+Shift+A)"></button>
+      <button type="button" class="tool scroll-tabs" id="scroll-start" aria-label="Scroll tabs left" hidden></button>
       <div id="tabs" role="tablist" aria-label="Tabs"></div>
+      <button type="button" class="tool scroll-tabs" id="scroll-end" aria-label="Scroll tabs right" hidden></button>
       <button type="button" class="tool" id="newtab-button" aria-label="New tab" title="New tab (Ctrl+T)"></button>
       <button type="button" id="undo-tabs" hidden></button>
     </div>
@@ -573,6 +581,7 @@
           <button type="button" class="tool" id="find-previous" title="Previous match (Shift+Enter)" aria-label="Previous match"></button>
           <button type="button" class="tool" id="find-next" title="Next match (Enter)" aria-label="Next match"></button>
         </div>
+        <button type="button" id="zoom-level" hidden title="Reset zoom (Ctrl+0)"></button>
         <button type="button" class="tool star" id="star" hidden aria-pressed="false"></button>
       </div>
       <div id="actions">
@@ -583,6 +592,7 @@
     </div>
     <div id="bookbar" hidden role="toolbar" aria-label="Bookmarks"></div>
     <aside id="sidebar" hidden aria-label="Sidebar"></aside>
+    <div id="destination" hidden></div>
     <div id="appmenu" hidden role="menu" tabindex="-1" aria-label="Armature menu"></div>
   </div>
   <main id="homepage" hidden aria-label="New tab"></main>
@@ -1070,10 +1080,21 @@
   // `address` opens the bar on the page's address, selected. `dock` opens it as the drawer; left
   // out, the bar stays where it is, and a pinned drawer always stays docked.
   let listTabs = false;   // the tab switcher lists the open tabs before anything is typed
+  let otherTabs = [], tabQuery = 0;
   function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, mark = true, tabs = false} = {}) {
+    if (classic) closeMenu(false);
     if (classic && (name === "find" || view === "find")) resetFind();
     view = name;
     listTabs = tabs;
+    const query = ++tabQuery;
+    otherTabs = [];
+    if (classic && listTabs && !browser.privacy) {
+      request("otherTabs", {}).then(result => {
+        if (query !== tabQuery || surface !== "bar" || !Array.isArray(result)) return;
+        otherTabs = result;
+        render();
+      }).catch(() => {});
+    }
     pristine = Boolean(address);
     selected = 0;
     input.value = opened = address || value;
@@ -1178,7 +1199,7 @@
     {label: "Back", key: "Alt+Left", icon: "back", when: () => active()?.back, run: () => { closeBar(); send("back"); }},
     {label: "Forward", key: "Alt+Right", icon: "forward", when: () => active()?.forward, run: () => { closeBar(); send("forward"); }},
     {label: "Find in page", key: "Ctrl+F", icon: "search", when: () => active(), run: () => openBar("find")},
-    {label: () => browser.bookmarked ? "Remove bookmark" : "Bookmark this page", icon: "star", when: () => browser.canBookmark, run: () => send("bookmark")},
+    {label: () => browser.bookmarked ? "Remove bookmark" : "Bookmark this page", icon: "star", when: () => browser.canBookmark, run: () => bookmarkPage()},
     {label: "History", icon: "clock", more: true, run: () => openBar("history")},
     {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
     {label: "Downloads", icon: "download", more: true, run: () => openBar("downloads")},
@@ -1257,6 +1278,7 @@
   }
   // The page reports where the match is and how many there are, so a miss can say so.
   let findState = {text: "", at: 0, count: 0};
+  let lastFind = "";
   let findTimer, findVersion = 0;
   function resetFind() {
     clearTimeout(findTimer);
@@ -1273,6 +1295,7 @@
     if (!text && !restart) return;
     clearTimeout(findTimer);
     const version = ++findVersion;
+    if (text) lastFind = text;
     const tab = active()?.id;
     request("find", {text, backward, restart, tab}).then(result => {
       if (version !== findVersion || view !== "find" || tab !== active()?.id || text !== input.value) return;
@@ -1297,8 +1320,13 @@
     if (view === "root" && listTabs) {
       const matchesTab = tab => matches(query, titleOf(tab), tab.url);
       const found = tabs.filter(matchesTab);
-      if (!found.length) return [{empty: "No matching tabs"}];
-      section("Open tabs", found.map(tabRow));
+      const remote = otherTabs.filter(matchesTab);
+      if (!found.length && !remote.length) return [{empty: "No matching tabs"}];
+      section("This window", found.map(tab => ({...tabRow(tab), sub: addressOf(tab), key: tab.active ? "You are here" : ""})));
+      section("Other windows", remote.map(tab => ({
+        title: titleOf(tab), sub: addressOf(tab), key: "Window " + tab.window, site: tab.url,
+        run: () => { closeBar(); send("switchWindowTab", {tab: tab.id}); },
+      })));
     } else if (view === "rename") {
       const group = currentGroup();
       if (group) list.push({icon: "pencil", title: text ? `Name this ${classic ? "tab group" : "line"} ${text}` : `Type a name for this ${classic ? "tab group" : "line"}`, key: "Enter",
@@ -1384,7 +1412,9 @@
       const pinnedFoot = docked && (windowHeight || 800) >= 620;
       list.push(...always.map(row => pinnedFoot ? {...row, fixed: true} : row));
     } else {
-      list.push({icon: /^[^\s]+\.[^\s]+$|^[a-z][a-z0-9+.-]*:/i.test(text) ? "globe" : "search", title: text, sub: "Open or search", key: "Enter", run: newTab => go(text, newTab)});
+      const address = looksLikeAddress(text);
+      const provider = ENGINES[settings.search]?.[0] || "DuckDuckGo";
+      list.push({icon: address ? "globe" : "search", title: text, sub: address ? "Open address" : "Search with " + provider, key: "Enter", run: newTab => go(text, newTab)});
       section("Open tabs", tabs.filter(tab => matches(query, tab.title, tab.url)).map(tabRow));
       const seen = new Set();
       const pages = [...(browser.bookmarks || []).map(entry => [entry, "Bookmark"]), ...(browser.history || []).map(entry => [entry, "History"])]
@@ -1440,7 +1470,7 @@
       star.title = label;
       star.setAttribute("aria-label", label);
       star.setAttribute("aria-pressed", String(row.star));
-      star.onclick = event => { event.stopPropagation(); send("bookmark"); };
+      star.onclick = event => { event.stopPropagation(); bookmarkPage(); };
       element.append(star);
     }
     if (row.reveal !== undefined) {
@@ -1484,7 +1514,8 @@
     }
     const searchingTabs = view === "root" && listTabs;
     const prompt = searchingTabs ? "Search open tabs" : PLACEHOLDER[view];
-    byId("ghost").textContent = classic && view === "root" && !searchingTabs ? "Search or enter address" : prompt;
+    byId("ghost").textContent = classic && view === "find" ? "Type to find" :
+      classic && view === "root" && !searchingTabs ? "Search or enter address" : prompt;
     byId("ghost").hidden = Boolean(input.value);
     input.setAttribute("aria-label", prompt);
     const list = build();
@@ -2487,9 +2518,9 @@
     if (!home && !settingsTab) {
       regions = [{x: 0, y: 0, width, height: top}];
       if (left) regions.push({x: 0, y: top, width: left, height: height - top});
-      for (const id of ["bar", "dialog", "appmenu"]) {
+      for (const id of ["bar", "dialog", "appmenu", "destination"]) {
         const rect = byId(id).getBoundingClientRect();
-        if (rect.width && rect.height) regions.push({x: Math.floor(rect.left), y: Math.floor(rect.top), width: Math.ceil(rect.width), height: Math.ceil(rect.height)});
+        if (rect.width && rect.height) regions.push({x: Math.floor(rect.left), y: Math.floor(rect.top), width: Math.ceil(rect.width), height: Math.ceil(rect.height), passThrough: id === "destination"});
       }
     }
     const wanted = {anchor: "left", width, height: "full", reserve: false, inset: {top, left}, regions};
@@ -2590,6 +2621,29 @@
         !(view === "find" && byId("urlbar").contains(event.target))) closeBar(false);
   });
   let stripDrawn = "", stripTabs = null, stripWidth = 0;
+  const scrollStart = byId("scroll-start"), scrollEnd = byId("scroll-end");
+  scrollStart.innerHTML = svg("back");
+  scrollEnd.innerHTML = svg("forward");
+  function updateArrows() {
+    const strip = byId("tabs");
+    scrollStart.disabled = strip.scrollLeft <= 1;
+    scrollEnd.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+  }
+  function fitStrip() {
+    const strip = byId("tabs");
+    const room = strip.clientWidth + (scrollStart.hidden ? 0 : 56);
+    scrollStart.hidden = scrollEnd.hidden = strip.scrollWidth <= room + 1;
+    strip.querySelector('.tab[aria-selected="true"]')?.scrollIntoView({block: "nearest", inline: "nearest"});
+    updateArrows();
+  }
+  byId("tabs").onscroll = updateArrows;
+  for (const button of [scrollStart, scrollEnd]) {
+    button.onclick = () => {
+      const strip = byId("tabs");
+      strip.scrollLeft += Math.max(116, strip.clientWidth - 116) * (button === scrollStart ? -1 : 1);
+      updateArrows();
+    };
+  }
   function tabElement(tab, colour) {
     const element = make("div", "tab");
     const title = titleOf(tab);
@@ -2637,7 +2691,7 @@
     const resized = stripWidth !== windowWidth;
     stripWidth = windowWidth;
     if (signature === stripDrawn) {
-      if (resized) strip.querySelector('.tab[aria-selected="true"]')?.scrollIntoView({block: "nearest", inline: "nearest"});
+      if (resized) fitStrip();
       if (stripTabs === tabs) return;
       stripTabs = tabs;
       // A background title update must not move the strip or replace a pressed tab.
@@ -2672,7 +2726,7 @@
       }
     }
     if (held) strip.querySelector(`[data-tab="${held}"]`)?.focus();
-    strip.querySelector('.tab[aria-selected="true"]')?.scrollIntoView({block: "nearest", inline: "nearest"});
+    fitStrip();
   }
   let bookbarDrawn = "";
   function renderBookbar() {
@@ -2731,6 +2785,12 @@
     site.style.color = plain ? "var(--attention)" : "";
     site.title = home || settingsTab || !browser.origin ? "Armature" : plain ? "This connection is not encrypted" : "Encrypted connection";
     const star = byId("star");
+    const zoom = byId("zoom-level");
+    zoom.hidden = home || settingsTab || !browser.zoom || browser.zoom === 100;
+    if (!zoom.hidden && zoom.textContent !== browser.zoom + "%") {
+      zoom.textContent = browser.zoom + "%";
+      zoom.setAttribute("aria-label", "Zoom " + browser.zoom + "%. Reset zoom");
+    }
     const starLabel = browser.bookmarked ? "Remove bookmark" : "Bookmark this page";
     star.hidden = !browser.canBookmark || home || settingsTab;
     star.title = starLabel + " (Ctrl+D)";
@@ -2780,8 +2840,18 @@
     }, 10000);
     byId("tabs").querySelector('.tab[aria-selected="true"]')?.scrollIntoView({block: "nearest", inline: "nearest"});
   }
+  byId("zoom-level").onclick = () => send("resetZoom");
+  function bookmarkPage() {
+    if (!classic || !browser.bookmarked) { send("bookmark"); return; }
+    const url = addressOf(active());
+    const anchor = byId("star").getBoundingClientRect();
+    openMenu([{label: "Page bookmarked"},
+      {icon: "star", title: "Keep bookmark", run: () => {}},
+      {icon: "close", title: "Remove bookmark", run: () => send("bookmark", {remove: url})}],
+      {x: anchor.right - 300, y: 81, id: "remove-bookmark"}, byKeyboard);
+  }
   byId("star").innerHTML = svg("star");
-  byId("star").onclick = () => send("bookmark");
+  byId("star").onclick = bookmarkPage;
   byId("site").onclick = () => surface === "bar" && view === "site" ? closeBar() : openBar("site", {focus: false});
   byId("downloads-button").innerHTML = svg("download");
   // The newest downloads drop from their button; the full list stays a view of the address field.
@@ -2806,7 +2876,7 @@
   // The menu holds what the toolbar does not: one place for history, bookmarks, downloads and settings.
   function menuRows() {
     const command = label => COMMANDS.find(entry => entry.label === label);
-    const side = (panel, title, icon) => ({icon, title, run: () => openSidebar(panel)});
+    const side = (panel, title, icon) => ({icon, title, key: panel === "history" ? "Ctrl+H" : "Ctrl+B", run: () => openSidebar(panel)});
     return [
       command("New tab"), {icon: "route", title: "New tab group", run: newLine}, command(reopenLabel), command("Restore previous windows"), null,
       side("bookmarks", "Bookmarks", "bookmark"), side("history", "History", "clock"),
@@ -2980,7 +3050,7 @@
       const all = browser.bookmarks || [];
       const found = all.filter(entry => entry?.url && matches(query, entry.title, entry.url));
       if (browser.canBookmark && !query) {
-        list.push({icon: "star", title: browser.bookmarked ? "Remove this page from bookmarks" : "Bookmark this page", key: "Ctrl+D", run: () => send("bookmark")});
+        list.push({icon: "star", title: browser.bookmarked ? "Remove bookmark" : "Bookmark this page", key: "Ctrl+D", run: bookmarkPage});
       }
       if (found.length) {
         list.push({label: query ? `${found.length} of ${all.length} match` : all.length === 1 ? "1 bookmark" : all.length + " bookmarks"});
@@ -3685,6 +3755,12 @@
   }
 
   // ---- messages from the shell
+  window.updateStatus = text => {
+    const destination = byId("destination");
+    destination.textContent = text || "";
+    destination.hidden = !classic || !text || home || settingsTab;
+    if (classic) reportClassic();
+  };
   let shownTab = null;
   // Keep unfinished edits in memory only. Never restore them onto another URL.
   const drafts = new Map();
@@ -3693,6 +3769,7 @@
     tabs = Object.freeze(next.map(tab => Object.freeze(tab)));
     const moved = shownTab !== (active()?.id ?? null);
     shownTab = active()?.id ?? null;
+    if (moved && classic) closeMenu(false);
     if (moved && classic && surface === "bar" && (view === "find" || (view === "root" && !listTabs))) {
       if (previous && input.value && !pristine) {
         drafts.set(previous.id, {url: previous.url, view, value: input.value,
@@ -3828,7 +3905,11 @@
   window.openBrowserPanel = name => {
     if (name === "bookmarksBar") { if (classic) setSettings({bookmarksBar: !settings.bookmarksBar}); }
     else if (name === "settings") openSettings();
-    else if (name === "bookmark") { if (browser.canBookmark) send("bookmark"); }
+    else if (name === "bookmark") { if (browser.canBookmark) bookmarkPage(); }
+    else if (name === "findNext" || name === "findPrevious") {
+      if (view !== "find" || surface !== "bar") openBar("find", {value: lastFind});
+      if (input.value) runFind(name === "findPrevious");
+    }
     else if (classic && (name === "history" || name === "bookmarks")) {
       if (settings.sidebar && settings.sidebarPanel === name) {
         setSettings({sidebar: false});

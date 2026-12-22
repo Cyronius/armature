@@ -57,8 +57,8 @@ pub struct Gui {
     page_origin: Vector2D<f32, DeviceIndependentPixel>,
     /// The rectangle the web chrome is drawn in, or `Rect::NOTHING` while it shows nothing.
     chrome_rect: egui::Rect,
-    /// The parts of `chrome_rect` that are drawn over the window and take the pointer.
-    chrome_regions: Vec<egui::Rect>,
+    /// Drawn regions and whether they take the pointer.
+    chrome_regions: Vec<(egui::Rect, bool)>,
 
     /// AccessKit tree updates pending the next egui tick.
     /// This allows us to ensure that graft nodes are sent before the subtrees they graft.
@@ -253,7 +253,7 @@ impl Gui {
         let position = pos2(position.x, position.y);
         self.chrome_regions
             .iter()
-            .any(|region| region.contains(position))
+            .any(|(region, interactive)| *interactive && region.contains(position))
     }
 
     /// The top-left corner of the surface the web chrome is currently drawing.
@@ -345,10 +345,13 @@ impl Gui {
                         surface
                             .regions_in(available.width(), available.height())
                             .into_iter()
-                            .map(|(x, y, width, height)| {
-                                egui::Rect::from_min_size(
-                                    pos2(available.min.x + x, available.min.y + y),
-                                    egui::vec2(width, height),
+                            .map(|(x, y, width, height, interactive)| {
+                                (
+                                    egui::Rect::from_min_size(
+                                        pos2(available.min.x + x, available.min.y + y),
+                                        egui::vec2(width, height),
+                                    ),
+                                    interactive,
                                 )
                             }),
                     );
@@ -429,7 +432,7 @@ impl Gui {
             if chrome_surface_rect.is_positive() &&
                 let Some(chrome) = headed_window.chrome().as_ref()
             {
-                for region in chrome_regions.iter() {
+                for (region, _) in chrome_regions.iter() {
                     if *region == *chrome_surface_rect {
                         paint_webview(ctx, *region, &chrome.context);
                     } else {

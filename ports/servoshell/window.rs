@@ -280,7 +280,7 @@ impl ServoShellWindow {
             let Some(chrome) = headed.chrome().as_ref() &&
             let Some(view) = self.webview_by_id(webview_id)
         {
-            chrome.record_closed(&view, self.is_privacy());
+            chrome.record_closed(&view, self);
         }
         self.remove_webview(webview_id);
     }

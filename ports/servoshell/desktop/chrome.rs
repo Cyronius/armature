@@ -59,7 +59,7 @@ pub(crate) struct Surface {
     /// Lay the page out beside the surface instead of drawing the surface over the page.
     pub(crate) reserve: bool,
     /// The parts of the surface that are drawn, as `(x, y, width, height)` from its corner.
-    pub(crate) regions: [Option<(f32, f32, f32, f32)>; MAX_REGIONS],
+    pub(crate) regions: [Option<(f32, f32, f32, f32, bool)>; MAX_REGIONS],
     /// Space the page stays clear of at the top and left of the window, as `(top, left)`.
     pub(crate) inset: (f32, f32),
 }
@@ -93,7 +93,13 @@ impl Surface {
         if let Some(list) = request["regions"].as_array() {
             for (slot, region) in regions.iter_mut().zip(list) {
                 let side = |name: &str| length(&region[name]).unwrap_or_default();
-                *slot = Some((side("x"), side("y"), side("width"), side("height")));
+                *slot = Some((
+                    side("x"),
+                    side("y"),
+                    side("width"),
+                    side("height"),
+                    region["passThrough"] != true,
+                ));
             }
         }
         let inset = &request["inset"];
@@ -138,27 +144,27 @@ impl Surface {
         (x, 0.0, width, height)
     }
 
-    /// The rectangles of the window this surface draws in and takes the pointer in.
+    /// The visible rectangles and whether each participates in pointer hit testing.
     pub(crate) fn regions_in(
         &self,
         window_width: f32,
         window_height: f32,
-    ) -> Vec<(f32, f32, f32, f32)> {
+    ) -> Vec<(f32, f32, f32, f32, bool)> {
         let (x, y, width, height) = self.rect_in(window_width, window_height);
         if width <= 0.0 || height <= 0.0 {
             return Vec::new();
         }
         if self.regions[0].is_none() {
-            return vec![(x, y, width, height)];
+            return vec![(x, y, width, height, true)];
         }
         self.regions
             .iter()
             .flatten()
-            .filter_map(|&(left, top, region_width, region_height)| {
+            .filter_map(|&(left, top, region_width, region_height, interactive)| {
                 let right = (left + region_width).min(width);
                 let bottom = (top + region_height).min(height);
                 (right > left && bottom > top)
-                    .then(|| (x + left, y + top, right - left, bottom - top))
+                    .then(|| (x + left, y + top, right - left, bottom - top, interactive))
             })
             .collect()
     }
@@ -934,6 +940,7 @@ pub(crate) struct Chrome {
     last_state: RefCell<Value>,
     last_browser: RefCell<Value>,
     visits: RefCell<HashMap<String, String>>,
+    last_status: RefCell<Option<String>>,
     recently_closed: RefCell<Vec<Vec<ClosedTab>>>,
     /// Where the interface asked to be drawn.
     pub(crate) surface: Cell<Surface>,
@@ -1001,6 +1008,7 @@ impl Chrome {
             last_state: RefCell::new(Value::Null),
             last_browser: RefCell::new(Value::Null),
             visits: RefCell::new(HashMap::new()),
+            last_status: RefCell::new(None),
             recently_closed: RefCell::new(Vec::new()),
             surface: Cell::default(),
             window_size: Cell::default(),
@@ -1087,6 +1095,11 @@ impl Chrome {
             return;
         }
         let active = window.active_webview().map(|view| view.id());
+        let status = window.active_webview().and_then(|view| view.status_text());
+        if *self.last_status.borrow() != status {
+            self.deliver("updateStatus", &json!(status));
+            self.last_status.replace(status);
+        }
         let openers = state.browser_data.borrow().openers.clone();
         // Dropping a dialog whose tab closed gives the page its default answer. A popup closes
         // when its tab stops being the active one.
@@ -1216,7 +1229,7 @@ impl Chrome {
         let batch = closed
             .last()
             .and_then(|tabs| tabs.first())
-            .filter(|tab| tab.index.is_some());
+            .filter(|tab| !tab.placement.is_null());
         let closed_urls: Vec<_> = closed
             .iter()
             .rev()
@@ -1229,7 +1242,8 @@ impl Chrome {
             "privacy":privacy, "history":data.history, "bookmarks":data.bookmarks,
             "origin":url.as_ref().map(|url|url.origin().ascii_serialization()),
             "scheme":url.as_ref().map(Url::scheme),
-            "canBookmark":bookmark.is_some(),
+            "zoom":window.active_webview().map(|view| (view.page_zoom() * 100.0).round() as u32),
+            "canBookmark":!privacy && bookmark.is_some(),
             "bookmarked":bookmark.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
             "downloads":*self.transfers.borrow(),
             "profileData":profile_data,
@@ -1265,20 +1279,26 @@ impl Chrome {
         }
     }
 
-    pub(crate) fn record_closed(&self, view: &WebView, privacy: bool) {
-        if !privacy && let Some(url) = view.url().and_then(|url| web_url(url.as_str())) {
-            self.remember_closed(vec![ClosedTab {
-                id: view.id(),
-                index: None,
-                selected: true,
-                history: Rc::new(SavedTab {
-                    url,
-                    past: Vec::new(),
-                    future: Vec::new(),
-                }),
-                placement: Value::Null,
-            }]);
+    pub(crate) fn record_closed(&self, view: &WebView, window: &ServoShellWindow) {
+        if window.is_privacy() {
+            return;
         }
+        let Some(url) = view.url().and_then(|url| bookmark_url(url.as_str())) else {
+            return;
+        };
+        let (entries, current) = view.navigation_history();
+        let history = SavedTab::from_history(&entries, current).unwrap_or_else(|| SavedTab {
+            url,
+            past: Vec::new(),
+            future: Vec::new(),
+        });
+        self.remember_closed(vec![ClosedTab {
+            id: view.id(),
+            index: window.webview_ids().iter().position(|id| *id == view.id()),
+            selected: true,
+            history: Rc::new(history),
+            placement: Value::Null,
+        }]);
     }
 
     fn close_tabs(
@@ -1311,6 +1331,13 @@ impl Chrome {
                 .flatten();
             let history = saved.or_else(|| {
                 let url = window.webview_by_id(id)?.url()?;
+                if url.scheme() == "file" {
+                    return Some(Rc::new(SavedTab {
+                        url,
+                        past: Vec::new(),
+                        future: Vec::new(),
+                    }));
+                }
                 SavedTab::from_history(&[url], 0).map(Rc::new)
             });
             if let Some(history) = history {
@@ -1347,10 +1374,14 @@ impl Chrome {
         let mut selected = window.active_webview().map(|view| view.id());
         let mut restored = Vec::new();
         for tab in tabs {
-            let view = window.create_toplevel_webview(
-                state.clone(),
-                crate::window::TopLevelWebViewCreationRequest::Restored(tab.history),
-            );
+            use crate::window::TopLevelWebViewCreationRequest;
+            // A local path may be reopened in memory, but must never enter persisted session data.
+            let creation = if tab.history.url.scheme() == "file" {
+                TopLevelWebViewCreationRequest::WithUrl(tab.history.url.clone())
+            } else {
+                TopLevelWebViewCreationRequest::Restored(tab.history)
+            };
+            let view = window.create_toplevel_webview(state.clone(), creation);
             if tab.selected || selected.is_none() {
                 selected = Some(view.id());
             }
@@ -1640,6 +1671,52 @@ impl Chrome {
                     headed.toggle_browser_fullscreen();
                 }
             },
+            Some("resetZoom") => {
+                if let Some(view) = window.active_webview() {
+                    view.set_page_zoom(1.0);
+                    window.set_needs_update();
+                }
+            },
+            Some("otherTabs") => {
+                let mut tabs = Vec::new();
+                // Never transfer tab titles, URLs or focus between private and regular windows.
+                if !window.is_privacy() {
+                    for (number, other) in state
+                        .windows()
+                        .iter()
+                        .filter(|other| {
+                            !other.should_close() &&
+                                !other.is_privacy() &&
+                                other.id() != window.id()
+                        })
+                        .enumerate()
+                    {
+                        for (id, view) in other.webviews() {
+                            tabs.push(json!({"id":id.to_string(), "window":number+1,
+                                "url":view.url().map(|url|url.to_string()), "title":view.page_title()}));
+                        }
+                    }
+                }
+                self.messages
+                    .replies
+                    .borrow_mut()
+                    .push(json!({"id":request["id"], "result":tabs}));
+            },
+            Some("switchWindowTab") if !window.is_privacy() => {
+                for other in state.windows().iter() {
+                    if other.id() == window.id() || other.is_privacy() || other.should_close() {
+                        continue;
+                    }
+                    if let Some(view) = target_view(other, &request["tab"]) &&
+                        let Some(headed) = other.platform_window().as_headed_window()
+                    {
+                        other.activate_webview(view.id());
+                        focus_page(other);
+                        headed.winit_window().focus_window();
+                        break;
+                    }
+                }
+            },
             Some("bookmark") => {
                 // Bookmarks are profile data, so a privacy window cannot add to them.
                 if window.is_privacy() {
@@ -1648,6 +1725,11 @@ impl Chrome {
                 if let Some(view) = window.active_webview() &&
                     let Some(url) = view.url().and_then(|url| bookmark_url(url.as_str()))
                 {
+                    if let Some(expected) = request["remove"].as_str() &&
+                        expected != url.as_str()
+                    {
+                        return;
+                    }
                     let mut data = state.browser_data.borrow_mut();
                     if let Some(index) = data
                         .bookmarks
@@ -1655,7 +1737,7 @@ impl Chrome {
                         .position(|item| item["url"] == url.as_str())
                     {
                         data.bookmarks.remove(index);
-                    } else {
+                    } else if request["remove"].is_null() {
                         data.bookmarks
                             .insert(0, json!({"url":url.as_str(),"title":view.page_title()}));
                     }

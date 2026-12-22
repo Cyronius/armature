@@ -953,6 +953,8 @@ impl PromptDialog {
 ///
 /// Refer to the documentation of [`WebViewDelegate::request_create_new`] for more information.
 pub struct CreateNewWebViewRequest {
+    /// The user requested a background tab. Embedders decide whether to honor it.
+    pub background: bool,
     pub(crate) servo: Servo,
     pub(crate) responder: AutomaticResponder<Option<NewWebViewDetails>>,
 }

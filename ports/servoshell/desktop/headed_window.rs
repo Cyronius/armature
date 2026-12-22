@@ -620,6 +620,11 @@ impl HeadedWindow {
                 window.activate_webview_by_index((index + len - 1) % len);
             }
         };
+        let repeat_find = |panel| {
+            self.focus_chrome(window, true);
+            self.open_chrome_panel(panel);
+        };
+        let can_find = self.visible_chrome_view().is_some() && !self.page_has_dialog(window);
         let mut handled = true;
         ShortcutMatcher::from_event(key_event.event.clone())
             .shortcut(CMD_OR_CONTROL, 'W', || {
@@ -648,6 +653,19 @@ impl HeadedWindow {
                     }
                 },
             )
+            .optional_shortcut(
+                can_find,
+                Modifiers::empty(),
+                Key::Named(NamedKey::F3),
+                || repeat_find("findNext"),
+            )
+            .optional_shortcut(can_find, Modifiers::SHIFT, Key::Named(NamedKey::F3), || {
+                repeat_find("findPrevious")
+            })
+            .optional_shortcut(can_find, CMD_OR_CONTROL, 'G', || repeat_find("findNext"))
+            .optional_shortcut(can_find, CMD_OR_CONTROL | Modifiers::SHIFT, 'G', || {
+                repeat_find("findPrevious")
+            })
             .optional_shortcut(
                 self.chrome.borrow().is_some(),
                 CMD_OR_CONTROL | Modifiers::SHIFT,
