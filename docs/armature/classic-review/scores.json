@@ -517,14 +517,97 @@
           "evidence": 92
         }
       ]
+    },
+    {
+      "name": "Round 9",
+      "revision": "ad99b21d09f",
+      "scores": [
+        36,
+        33,
+        33,
+        37,
+        33,
+        36,
+        32
+      ],
+      "tasks": [
+        {
+          "heuristics": "4 4 4 4 4 3 3 4 3 3",
+          "firefox": "35",
+          "text": "Compared two fare sheets and resumed the budget. Undo restored prices but no caret. The tab menu did not identify what would reopen.",
+          "evidence": 101
+        },
+        {
+          "heuristics": "3 3 4 3 3 3 4 3 4 3",
+          "firefox": "33",
+          "text": "Recovered from a mistyped bookmark search. The filter still looked focused while Page Down scrolled the page. Saving and renaming were hard to distinguish.",
+          "evidence": 107
+        },
+        {
+          "heuristics": "3 4 4 4 3 3 4 3 3 2",
+          "firefox": "35",
+          "text": "Located and checked a dispatch route at 160%. Its checkmark looked like an empty square. The zoom action was unexplained from the keyboard.",
+          "evidence": 98
+        },
+        {
+          "heuristics": "3 4 4 3 4 4 4 4 3 4",
+          "firefox": "34",
+          "text": "Reconciled two charges, recovered from a typo and restored the invoice with its comment. Escape kept the yellow highlight after leaving Find."
+        },
+        {
+          "heuristics": "4 4 3 3 3 3 4 4 3 2",
+          "firefox": "32",
+          "text": "Retained a note across task switches. Reopening preserved text but lost editing focus. Hovering the close button showed only a page title.",
+          "evidence": 103
+        },
+        {
+          "heuristics": "4 4 4 4 3 3 4 3 4 3",
+          "firefox": "33",
+          "text": "Managed 24 background quotes and another window. Filtering worked. Visited links, hidden query IDs and repeated window labels made scanning harder."
+        },
+        {
+          "heuristics": "3 4 3 3 3 3 3 4 3 3",
+          "firefox": "33",
+          "text": "Recovered a handover and reopened the schedule. Quick Enter wrapped to the earlier deadline and Ctrl+F cleared the active query.",
+          "evidence": 104
+        }
+      ]
     }
   ],
   "findings": [
-    "Round 8 scored 32.6 out of 40. Five of seven reviewers reached 32. The mean target is 36.",
-    "Four high-severity findings reset the clean review count to zero. Inspect keyboard focus, Space after middle-click, editable values in Find and the moving Next button.",
-    "Draft recovery, error guidance and the overflow tab count helped. These ratings are independent judgments of different tasks."
+    "Round 9 reached 34.3 out of 40. All seven reviewers reached 32. The mean target is 36.",
+    "One new high-severity issue resets the clean review count. A checked box looked empty at 160% and 200%.",
+    "Two reviewers lost the typing position after reopening a draft. Find, bookmarks and tab search also need attention."
   ],
   "examples": [
+    [
+      "Check at 160%",
+      "ux/98"
+    ],
+    [
+      "Resume typing",
+      "ux/103"
+    ],
+    [
+      "Quick Enter",
+      "ux/104"
+    ],
+    [
+      "Repeat Ctrl+F",
+      "ux/105"
+    ],
+    [
+      "Zoom hint",
+      "ux/100"
+    ],
+    [
+      "Bookmark name",
+      "ux/107"
+    ],
+    [
+      "Close a tab",
+      "ux/109"
+    ],
     [
       "Play a silent clip",
       "ux/95"

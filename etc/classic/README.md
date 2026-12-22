@@ -144,3 +144,21 @@ the final elapsed time in milliseconds. Leave the debugger disconnected.
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 ./target/release/servoshell --headless -x "file://$PWD/etc/classic/console-preview.html" | tail -c 96
 ```
+
+## Local style measurements
+
+Use the two previous release binaries on the same Linux desktop with software
+rendering. For each binary run this command three times, alternating versions.
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 ./target/release/servoshell --headless -x \
+  --pref layout_css_has_selector_enabled=true \
+  "file://$PWD/etc/classic/selector-mutations.html"
+```
+
+The fixture changes a single badge next to 0, 500 and 2,000 unrelated rows.
+It checks styling on the item, its title and the following summary after every
+insertion and removal, then forces layout. Each line gives the check result,
+row count, lower median and 23rd fastest update of 24 in milliseconds after
+two warmups. A run with the preference disabled prints `off` and is useful
+only as a performance reference. It cannot pass the styling checks.

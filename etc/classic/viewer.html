@@ -44,7 +44,15 @@ dialog::backdrop{background:#080c12cc}
 dialog h2{font-size:22px;margin:0 0 14px}
 dialog table{border-collapse:collapse;text-align:left;width:100%;font-variant-numeric:tabular-nums}
 dialog td,dialog th{padding:6px;border-bottom:1px solid var(--line)}
-#review meter{display:block;width:86px;max-width:8vw}
+#review meter{display:block;width:100%;min-width:46px;max-width:80px}
+#scores tr>:first-child{position:sticky;left:0;background:#171f2b;z-index:1}
+#scores tr:last-child{font-weight:650}
+#scores .selected{background:#283b54}
+#scores button{color:#b1d8ff;border:none;background:none;padding:3px 0;font-size:inherit}
+#scores button:hover{text-decoration:underline}
+#review #findings p{line-height:1.5;margin:6px 0 12px;max-width:90ch}
+#review #findings p:first-child{color:inherit;font-weight:600}
+#review .older{margin:8px 0}
 dialog p{max-width:76ch;color:var(--muted)}
 #review table{font-size:13px}
 #review th{white-space:nowrap}
@@ -68,7 +76,7 @@ dialog p{max-width:76ch;color:var(--muted)}
 #results .muted{color:var(--muted)}
 #results a{display:block;min-height:32px;padding:6px}
 #examples{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
-#examples a{background:#222d3e;padding:7px 10px;border-radius:6px}
+#examples a,.older a{display:inline-block;margin:2px;background:#222d3e;padding:7px 10px;border-radius:6px}
 [hidden]{display:none!important}
 @media(min-width:781px) and (max-width:1130px){header{gap:5px;padding:10px}header button,header select{padding:4px 7px}header strong{font-size:15px}}
 @media(max-width:780px){main{grid-template-columns:1fr;grid-template-rows:1fr 1fr}header,nav,footer{padding:6px 10px}#site{max-width:60vw}.metrics{font-size:12px}.heading{padding:6px 10px}#keys{display:none}}
@@ -116,6 +124,7 @@ dialog p{max-width:76ch;color:var(--muted)}
 <dialog id="review" aria-labelledby="review-title">
 <button style="float:right" id="closeReview">Close</button>
 <h2 id="review-title">Classic usability</h2>
+<div id="findings"></div>
 <div class="trend"><table id="scores" aria-label="Classic scores out of 40"></table></div>
 <div id="examples"></div>
 <section class="walkthroughs" id="walkthroughs" hidden>
@@ -126,7 +135,6 @@ dialog p{max-width:76ch;color:var(--muted)}
 <p>Each reviewer gives 0–4 points for ten usability heuristics. In order, they cover system status, familiar language, control and undo, consistency, error prevention, recognition, efficiency, visual clarity, recovery and help. Each score describes the tasks tried in that round. A dash means a reviewer supplied no Firefox score.</p>
 </details>
 </section>
-<div id="findings"></div>
 </dialog>
 <script type="application/json" id="data"><!--DATA--></script>
 <script>
@@ -137,10 +145,24 @@ if (db.reviews) {
   const {personas,rounds,findings}=db.reviews;
   const table=$("scores");
   const header=table.insertRow();
-  for(const name of ["Reviewer",...rounds.map(r=>r.name)]){
+  const label=document.createElement("th");
+  label.textContent="Reviewer"; header.append(label);
+  rounds.forEach(({name,tasks},index)=>{
     const th=document.createElement("th");
-    th.textContent=name; header.append(th);
-  }
+    if(tasks){
+      const button=document.createElement("button");
+      button.textContent=index ? "R"+index : "Initial";
+      button.title="Show "+name+" workflows";
+      button.setAttribute("aria-label",button.title);
+      button.onclick=()=>{
+        roundMenu.value=String(index);
+        roundMenu.onchange();
+        $("walkthroughs").scrollIntoView({block:"start"});
+      };
+      th.append(button);
+    } else th.textContent=name;
+    header.append(th);
+  });
   [...personas,"Mean / 40"].forEach((name,i)=>{
     const row=table.insertRow();
     row.insertCell().textContent=name;
@@ -161,7 +183,11 @@ if (db.reviews) {
     $("walkthroughs").hidden=false;
     roundMenu.selectedIndex=roundMenu.options.length-1;
     const showReview=()=>{
-      const {revision,scores,tasks}=rounds[Number(roundMenu.value)];
+      const index=Number(roundMenu.value);
+      const {revision,scores,tasks}=rounds[index];
+      for (const row of table.rows) {
+        Array.from(row.cells).forEach((cell,i)=>cell.classList.toggle("selected",i===index+1));
+      }
       const grid=$("taskList");
       grid.replaceChildren();
       $("reviewCommit").textContent=revision+" · "+(scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1)+
@@ -200,14 +226,24 @@ if (db.reviews) {
     p.textContent=text; $("findings").append(p);
   }
   $("report").hidden=false;
+  const older=document.createElement("details");
+  older.className="older";
+  const summary=document.createElement("summary");
+  summary.textContent="More comparisons"; older.append(summary);
   for (const [label,hash] of db.reviews.examples || []) {
     if (hash.startsWith("web/") && !Object.keys(db.series).length) continue;
     const link=document.createElement("a");
     link.textContent=label;
     link.href="#"+hash;
     link.onclick=()=> $("review").close();
-    $("examples").append(link);
+    ($("examples").children.length<7 ? $("examples") : older).append(link);
   }
+  if(older.children.length>1) $("examples").after(older);
+  $("review").addEventListener("toggle",()=>{
+    if(!$("review").open) return;
+    const cell=header.querySelector(".selected");
+    if (cell) table.parentNode.scrollLeft=Math.max(0,cell.offsetLeft - table.parentNode.clientWidth/2);
+  });
   $("report").onclick=()=>$("review").showModal();
   $("closeReview").onclick=()=>$("review").close();
 }

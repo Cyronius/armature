@@ -1,0 +1,11 @@
+7	Similar	Both the banner and article text align.
+12	Disruptive	A white area still hides most of the GitLab project.
+19	Variant	The desktop fallback shows a fundraising panel. The response after capture timeout took 4.1 seconds.
+21	Variant	The page theme and posts differ. The response after capture timeout took 5.8 seconds.
+26	Gated	Firefox received a continuation page. Classic showed the holiday storefront in a separate desktop capture.
+29	Disruptive	The product grid still collapses. A single photo is visible midway down the right-hand side.
+31	Similar	The prompt and search box match. Firefox has additional navigation icons.
+33	Variant	Both browsers show channel tiles. Classic shows a video frame where Firefox has a gray placeholder.
+39	Similar	The lead photograph, article and navigation match.
+43	Similar	The headline and gallery align. Their animation phases differ slightly.
+49	Incomplete	The center news report shows a frame, but pictures in both sidebars are missing.

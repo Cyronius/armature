@@ -575,6 +575,96 @@
       "Seek in a silent clip",
       "",
       "Rewind the clip and check that the picture and playback clock update together."
+    ],
+    [
+      "Forms",
+      "Can you see the tick?",
+      "",
+      "Tab to West route and press Space. The page title confirms the value. Compare the selected box with the partial and disabled states."
+    ],
+    [
+      "Forms",
+      "Check at larger text sizes",
+      "",
+      "Zoom in six steps. Compare the West route tick, the partial bar and the disabled row."
+    ],
+    [
+      "Forms",
+      "Verify that a tick cleared",
+      "",
+      "Press Space again. West route should have a focus ring and no tick."
+    ],
+    [
+      "Keyboard",
+      "Know what the zoom button does",
+      "",
+      "Tab from the address after zooming. Compare the focused control and its instruction."
+    ],
+    [
+      "Recovery",
+      "Identify the tab to reopen",
+      "",
+      "Close the delivery note, then open the surviving tab’s context menu. Look for the title of the most recent tab."
+    ],
+    [
+      "Recovery",
+      "Resume a saved draft",
+      "",
+      "Reopen the delivery note. Check focus and caret position before the final b."
+    ],
+    [
+      "Recovery",
+      "Type after undoing a close",
+      "",
+      "Type a without clicking or pressing Tab. The final delivery code should read ab."
+    ],
+    [
+      "Find",
+      "Meet the right deadline",
+      "",
+      "Click within the first Cutoff. Type cutoff in Find and immediately press Enter. The second deadline is 17:00."
+    ],
+    [
+      "Find",
+      "Select the current query",
+      "",
+      "Press Ctrl+F again. Compare the selected term, count and page highlight."
+    ],
+    [
+      "Find",
+      "Reverse direction after refocusing",
+      "",
+      "Press Shift+Enter. Expect the 15:00 deadline and a live result counter."
+    ],
+    [
+      "Bookmarks",
+      "Identify what is editable",
+      "",
+      "Press Ctrl+D. Can you tell whether this page is saved and what typing changes?"
+    ],
+    [
+      "Bookmarks",
+      "Change the saved name",
+      "",
+      "Type river. Check that the action now describes saving the updated name."
+    ],
+    [
+      "Tabs",
+      "Identify the close action",
+      "",
+      "Hover over the × on the active tab. Compare the tooltip text."
+    ],
+    [
+      "Bookmarks",
+      "Confirm the destination from the keyboard",
+      "",
+      "After saving river, open a new tab, press Ctrl+B, type river, then press Down. Compare focus and the destination hint."
+    ],
+    [
+      "Bookmarks",
+      "Read after opening a bookmark",
+      "",
+      "Press Enter, then Page Down. Confirm that the document and keyboard focus agree."
     ]
   ],
   "series": {
@@ -1568,6 +1658,158 @@
         "image": "workflows/96-r9.png",
         "note": "Seek in a silent clip",
         "title": "Seek in a silent clip"
+      },
+      "97": {
+        "image": "workflows/97-r9.png",
+        "note": "Can you see the tick?",
+        "title": "Can you see the tick?"
+      },
+      "98": {
+        "image": "workflows/98-r9.png",
+        "note": "Check at larger text sizes",
+        "title": "Check at larger text sizes"
+      },
+      "99": {
+        "image": "workflows/99-r9.png",
+        "note": "Verify that a tick cleared",
+        "title": "Verify that a tick cleared"
+      },
+      "100": {
+        "image": "workflows/100-r9.png",
+        "note": "Know what the zoom button does",
+        "title": "Know what the zoom button does"
+      },
+      "101": {
+        "image": "workflows/101-r9.png",
+        "note": "Identify the tab to reopen",
+        "title": "Identify the tab to reopen"
+      },
+      "102": {
+        "image": "workflows/102-r9.png",
+        "note": "Resume a saved draft",
+        "title": "Resume a saved draft"
+      },
+      "103": {
+        "image": "workflows/103-r9.png",
+        "note": "Type after undoing a close",
+        "title": "Type after undoing a close"
+      },
+      "104": {
+        "image": "workflows/104-r9.png",
+        "note": "Meet the right deadline",
+        "title": "Meet the right deadline"
+      },
+      "105": {
+        "image": "workflows/105-r9.png",
+        "note": "Select the current query",
+        "title": "Select the current query"
+      },
+      "106": {
+        "image": "workflows/106-r9.png",
+        "note": "Reverse direction after refocusing",
+        "title": "Reverse direction after refocusing"
+      },
+      "107": {
+        "image": "workflows/107-r9.png",
+        "note": "Identify what is editable",
+        "title": "Identify what is editable"
+      },
+      "108": {
+        "image": "workflows/108-r9.png",
+        "note": "Change the saved name",
+        "title": "Change the saved name"
+      },
+      "109": {
+        "image": "workflows/109-r9.png",
+        "note": "Identify the close action",
+        "title": "Identify the close action"
+      },
+      "110": {
+        "image": "workflows/110-r9.png",
+        "note": "Confirm the destination from the keyboard",
+        "title": "Confirm the destination from the keyboard"
+      },
+      "111": {
+        "image": "workflows/111-r9.png",
+        "note": "Read after opening a bookmark",
+        "title": "Read after opening a bookmark"
+      }
+    },
+    "Round 10 · Classic": {
+      "97": {
+        "image": "workflows/97-r10.png",
+        "note": "Can you see the tick?",
+        "title": "Can you see the tick?"
+      },
+      "98": {
+        "image": "workflows/98-r10.png",
+        "note": "Check at larger text sizes",
+        "title": "Check at larger text sizes"
+      },
+      "99": {
+        "image": "workflows/99-r10.png",
+        "note": "Verify that a tick cleared",
+        "title": "Verify that a tick cleared"
+      },
+      "100": {
+        "image": "workflows/100-r10.png",
+        "note": "Know what the zoom button does",
+        "title": "Know what the zoom button does"
+      },
+      "101": {
+        "image": "workflows/101-r10.png",
+        "note": "Identify the tab to reopen",
+        "title": "Identify the tab to reopen"
+      },
+      "102": {
+        "image": "workflows/102-r10.png",
+        "note": "Resume a saved draft",
+        "title": "Resume a saved draft"
+      },
+      "103": {
+        "image": "workflows/103-r10.png",
+        "note": "Type after undoing a close",
+        "title": "Type after undoing a close"
+      },
+      "104": {
+        "image": "workflows/104-r10.png",
+        "note": "Meet the right deadline",
+        "title": "Meet the right deadline"
+      },
+      "105": {
+        "image": "workflows/105-r10.png",
+        "note": "Select the current query",
+        "title": "Select the current query"
+      },
+      "106": {
+        "image": "workflows/106-r10.png",
+        "note": "Reverse direction after refocusing",
+        "title": "Reverse direction after refocusing"
+      },
+      "107": {
+        "image": "workflows/107-r10.png",
+        "note": "Identify what is editable",
+        "title": "Identify what is editable"
+      },
+      "108": {
+        "image": "workflows/108-r10.png",
+        "note": "Change the saved name",
+        "title": "Change the saved name"
+      },
+      "109": {
+        "image": "workflows/109-r10.png",
+        "note": "Identify the close action",
+        "title": "Identify the close action"
+      },
+      "110": {
+        "image": "workflows/110-r10.png",
+        "note": "Confirm the destination from the keyboard",
+        "title": "Confirm the destination from the keyboard"
+      },
+      "111": {
+        "image": "workflows/111-r10.png",
+        "note": "Read after opening a bookmark",
+        "title": "Read after opening a bookmark"
       }
     },
     "Firefox": {
@@ -2025,6 +2267,81 @@
         "image": "workflows/96-ff.png",
         "note": "Seek in a silent clip",
         "title": "Seek in a silent clip"
+      },
+      "97": {
+        "image": "workflows/97-ff.png",
+        "note": "Can you see the tick?",
+        "title": "Can you see the tick?"
+      },
+      "98": {
+        "image": "workflows/98-ff.png",
+        "note": "Check at larger text sizes",
+        "title": "Check at larger text sizes"
+      },
+      "99": {
+        "image": "workflows/99-ff.png",
+        "note": "Verify that a tick cleared",
+        "title": "Verify that a tick cleared"
+      },
+      "100": {
+        "image": "workflows/100-ff.png",
+        "note": "Know what the zoom button does",
+        "title": "Know what the zoom button does"
+      },
+      "101": {
+        "image": "workflows/101-ff.png",
+        "note": "Identify the tab to reopen",
+        "title": "Identify the tab to reopen"
+      },
+      "102": {
+        "image": "workflows/102-ff.png",
+        "note": "Resume a saved draft",
+        "title": "Resume a saved draft"
+      },
+      "103": {
+        "image": "workflows/103-ff.png",
+        "note": "Type after undoing a close",
+        "title": "Type after undoing a close"
+      },
+      "104": {
+        "image": "workflows/104-ff.png",
+        "note": "Meet the right deadline",
+        "title": "Meet the right deadline"
+      },
+      "105": {
+        "image": "workflows/105-ff.png",
+        "note": "Select the current query",
+        "title": "Select the current query"
+      },
+      "106": {
+        "image": "workflows/106-ff.png",
+        "note": "Reverse direction after refocusing",
+        "title": "Reverse direction after refocusing"
+      },
+      "107": {
+        "image": "workflows/107-ff.png",
+        "note": "Identify what is editable",
+        "title": "Identify what is editable"
+      },
+      "108": {
+        "image": "workflows/108-ff.png",
+        "note": "Change the saved name",
+        "title": "Change the saved name"
+      },
+      "109": {
+        "image": "workflows/109-ff.png",
+        "note": "Identify the close action",
+        "title": "Identify the close action"
+      },
+      "110": {
+        "image": "workflows/110-ff.png",
+        "note": "Confirm the destination from the keyboard",
+        "title": "Confirm the destination from the keyboard"
+      },
+      "111": {
+        "image": "workflows/111-ff.png",
+        "note": "Read after opening a bookmark",
+        "title": "Read after opening a bookmark"
       }
     }
   }

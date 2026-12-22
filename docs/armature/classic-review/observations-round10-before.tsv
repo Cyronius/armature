@@ -1,0 +1,7 @@
+12	Disruptive	The overlay is gone with :has(). The details still stack above the file list, pushing it below the fold.
+19	Variant	Classic desktop capture shows a yellow fundraising panel. The follow-up driver call took 4.2 seconds.
+21	Variant	Sign-in controls appear on both pages. Classic shows a dark background and took 5.6 seconds to respond.
+29	Disruptive	The cards occupy different positions, but their photos are still missing. The focus probe timed out.
+31	Similar	The search prompt is present in both captures. The Firefox sidebar has extra icons.
+33	Disruptive	Video is visible in the desktop capture. The focus command timed out.
+43	Similar	The slideshow, heading and navigation line up.

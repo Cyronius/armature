@@ -1,0 +1,7 @@
+12	Disruptive	The project is visible, but details stack above the file list and the language bar.
+19	Similar	Both show a fundraiser. The Classic driver capture timed out. The image is from a separate desktop visit.
+21	Variant	The desktop fallback shows a dark theme and different content. Driver response took 5.7 seconds.
+29	Disruptive	The grid has five separate areas but no product photos in the desktop fallback. The screenshot timed out. Focus took 217 ms inside the document.
+31	Similar	The initial search prompt is visible. Firefox shows extra navigation controls.
+33	Disruptive	A video frame is visible. The scroll command timed out after the focus check succeeded.
+43	Variant	The animated message is at a different stage and Classic shows a sign-in overlay. The driver capture timed out.

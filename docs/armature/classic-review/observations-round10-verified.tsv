@@ -1,0 +1,5 @@
+7	Similar	The article and menus align. The banner and advertisement differ.
+12	Disruptive	The white panel obscures most of the project. No load event before measurement.
+29	Disruptive	The gallery shows one partial picture. Focus is slow and the load event is missing.
+31	Similar	The initial search box renders. Firefox shows more icons in the navigation column.
+33	Variant	The player and channel tiles appear in Classic. Firefox still shows a gray player placeholder.
