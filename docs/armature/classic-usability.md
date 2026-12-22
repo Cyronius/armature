@@ -4523,6 +4523,170 @@ a document refuses script, the application replaces its state, a
 navigation is superseded or the window is private.
 
 
+### Independent review of Round 28 · 14587a5b96a
+
+Method: dual-agent (A: alex28, jordan28, sam28, riley28, casey28, heavy28, convert28 · B: detector28)
+
+Verified `14587a5b96a2219f1d910faec23ebb326a9f3710` on the feature branch.
+Classic averaged **35.43/40** (248/7) after 36.86.
+Firefox averaged 34.14. The clean-review count returns to zero. Casey lost two choices on the same checklist in two attempts. All seven used independent local fixtures and temporary desktop profiles. The heavy user explicitly activated new windows. Actual screen reader speech, restart persistence and a full working day were outside this sample.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 4 4 4 3 4 3 3 4 4 3 | 36 | 35 | Compared report totals using background tabs and recovered both scroll positions and a draft after bulk undo. Confirming two untouched tabs added a click. |
+| Jordan | 4 3 4 3 3 3 4 3 4 4 | 35 | 34 | Recovered a lunch note from a missing page and returned through a bookmark. The broken link looked visited and save feedback was scattered. |
+| Sam | 3 4 4 4 3 4 3 3 4 3 | 35 | 32 | Used the keyboard at 200% to save a pickup draft and reopen a notice. Zoom reset on a new local file in both browsers. Two toolbar outlines competed. |
+| Riley | 4 4 4 3 4 3 4 3 4 4 | 37 | 34 | Kept hold 11 and focus after a broken archive, undo, reload and history traversal. A bulletin’s distinguishing date disappeared after the other tab closed. |
+| Casey | 3 4 3 3 2 4 4 4 2 4 | 33 | 36 | Switched to a gate reference, returned and closed the checklist. Keyboard and pointer undo kept the first box but lost another check and South gate. Firefox kept all three. |
+| Heavy daily driver | 3 4 4 3 4 3 4 3 4 4 | 36 | 34 | Compared venues across 26 tabs and two windows. Tab search and undo returned to York. Ctrl+9 and Ctrl+1 left the current row outside the sidebar viewport. |
+| Firefox convert | 4 4 4 4 3 3 4 3 4 3 | 36 | 34 | Returned to a shift handover with Alt+1 and finished Mary 8 after undo and Back. A tab tooltip covered Reload and cut off its own local path. |
+
+The independent Impeccable detector flagged vertical padding in #urlbar at line 760. The text looked centered in the running browser. At 110% the last letter of december.html disappeared and Undo removal covered more of the path. Find correctly narrowed six matches to four whole words and three exact-case words. No CDP scan or overlay was available.
+
+#### Next priorities
+
+| Priority | ID | Reported by | Problem and action |
+|---|---|---|---|
+| P1 | UX-258 | Casey twice and desktop replay | Partial recovery of a delivery checklist. Choose two checkboxes and South gate, close and reopen. One box and the gate silently reset on both keyboard and pointer undo. The earlier anonymous-row fix did not cover either case. |
+| P2 | UX-196 | Jordan and earlier reviews | A failed link still looks visited. Follow a missing menu link and one that works. Both turn purple after Back. A failed file should keep its original color. |
+| P2 | UX-255 | Jordan and previous Firefox convert | Clicking outside creates the bookmark. Press Ctrl+D and then click a blank part of the page. Provide Undo with the receipt and keep the action near the star. |
+| P2 | UX-229 | Sam and earlier reviews | Local zoom must be set for each file. Follow a new local link at 200%. Both browsers start at 100%. Explore an optional default for all pages. |
+| P2 | UX-256 | Alex | Closing two untouched tabs needs confirmation. From a checklist choose Close other tabs. Investigate one-step undo for small batches while protecting modified pages. |
+| P2 | UX-259 | Heavy daily driver | Sidebar leaves the active tab out of view. With 25 tabs open use Ctrl+9 and then Ctrl+1 in the Tabs sidebar. Reveal the new selection without undoing a manual scroll on unrelated updates. |
+| P2 | UX-254 | Detector in two rounds | Controls hide the end of a resting address. At 110% a filename loses its final letter. Undo removal cuts off most of the path. Signal truncation and keep the filename available. |
+| P3 | UX-257 | Sam | Two bright outlines in keyboard navigation. At 200% press F6 and Tab to Reset zoom. The address outline competes with the button. Emphasize the actual focus target. |
+| P3 | UX-249 | Alex | Selected tab menu opens lower. Right-click one tab, then two selected tabs. Retain a consistent anchor while keeping Clear visible. Explain Shift+click in Help. |
+| P3 | UX-10 | Riley | The distinguishing date vanishes. Open bulletins with long matching prefixes. Close one. The survivor changes from a date to a truncated prefix. |
+| P3 | UX-260 | Firefox convert | Hover covers navigation. Hover the first tab. The tooltip covers Reload while cutting off the file path. |
+
+#### Checks on the pushed revision
+
+The release rebuild matched the reviewed binary (SHA-256 prefix
+`03f2b6dc392b`). All 298 shell, 50 recovery and 23 Find checks passed.
+Ten desktop workflows covered keyboard replacement, both missing-file
+cases, temporary codes, reading position, painted selections, visited
+links, field editing, window recovery and tab overflow. The 35,427
+selection and 4,552 regression outcomes matched the pre-push run.
+Two of 1,320 focus and input outcomes changed from fail to pass, both
+known to vary. They were padding clicks and focusing across iframe
+origins. The other failures, including scrollTo-zoom, remained.
+
+[All 50 sites](classic-review/index.html#sites/round28-post/visual) ·
+[Observations](classic-review/observations-round28-post.tsv)
+
+| Browser | Driver captures | Focus | Scroll | Return | All three | Median peak RSS |
+|---|---:|---:|---:|---:|---:|---:|
+| Classic | 44 | 42 | 31 | 47 | 31 | 572 MiB |
+| Firefox | 49 | 47 | 35 | 45 | 31 | 1,540.5 MiB |
+
+Trello regained a full probe. Reuters, Mastodon and Reddit lost one.
+Separate desktop visits supplied Classic pictures for 19, 20, 21, 26,
+33 and 43 without altering the timing or interaction results. AP
+exceeded 4 GiB in Firefox. Of 50 comparisons, 22 looked similar, five
+had cosmetic differences and seven served variants. Eight were
+incomplete, four gated, two disruptive and two unusable. npm lost
+styles again and Discourse still showed a plain list.
+
+[GitLab](classic-review/index.html#web/12/original-armature/round28-post-armature)
+now uses the available width for the repository list and an adjacent
+project summary. The sidebar still lacks icons (WEB-39). On
+[IKEA](classic-review/index.html#web/29/original-armature/round28-post-armature)
+five product tiles occupy five positions instead of overlapping in one
+cell. The headline still wraps differently. Compare the
+[reduced grid test](classic-review/index.html#ux/82) to isolate the
+selector change from live page variation.
+
+On 43 matched loads Classic took a median 1,361 ms against 1,284
+originally, faster on 17. Over 38 shared response probes 11.6 ms became
+12.4, faster on 19. RSS rose from 457 to 506 MiB on 49 pairs.
+Against the preceding full visit the load median rose from 1,225 to
+1,361 ms across 43 sites, faster on nine. Over 47 shared probes median
+response rose from 12.9 to 13.5 ms. RSS fell from 518.5 to 501 MiB on
+48 pairs. Live delivery differences and background load complicate
+attribution. The 14-move link timing test above isolates another part
+of the experience and does not imply faster overall page loads.
+
+### Round 29 · Finish a delivery checklist after an interruption
+
+Start with the [reopened checklist](classic-review/index.html#ux/464).
+Choose Show Firefox to see the reference. Use the right arrow to step
+through the pre-close state, address editing and sidebar. Ten new cases
+bring the historical comparison to 473.
+
+| Priority | ID | Task and result |
+|---|---|---|
+| P1 | UX-258 | On the [new desktop fixture](../../etc/classic/README.md#recover-choices-in-a-delivery-checklist) the old build returned 1000. The new build and Firefox returned 1101. In Casey’s original task, Check handoff displayed Checklist complete after undo. |
+| P2 | UX-259 | Open the sidebar with the last of 24 tabs active, press Ctrl+1 and then [Ctrl+9](classic-review/index.html#ux/472). Report 23 appears at the bottom of the list. [Reopen](classic-review/index.html#ux/473) the sidebar to reveal it again. Changing a title preserves manual scrolling. |
+| P2 | UX-254 | At 110% the [resting address](classic-review/index.html#ux/466) leaves space for loading-schedule.html. The input still contains the complete value. [F6](classic-review/index.html#ux/467) selects the exact URL. A very long filename can itself be truncated. Only local files get this presentation. |
+| P3 | UX-257 | From F6 press Tab to [Reset zoom](classic-review/index.html#ux/468). One ring identifies the button. Focusing the field still outlines the address. |
+
+#### What recovery covers
+
+Radio buttons are mutually exclusive. Classic had skipped them. The
+checkbox filter also interpreted “loading pass” as a credential. A
+standalone word in a longer checkbox caption can now qualify. The
+stricter checks still apply to text, control names, values and credential
+terms. Verify the [snapshot rules](shell-api.md) with the recovery suite.
+A radio group is checked in full, including form owner, option position,
+defaults, labels and values. A new choice takes precedence. No synthetic
+input or change events are sent. Anonymous or duplicate options,
+ineligible siblings and large groups can still prevent recovery. There
+is no general warning when a page supplies too little information to
+recover a field.
+
+#### Limitations and comparisons
+
+**UX-261 · P2.** On the repeated test both releases showed
+[empty space](classic-review/index.html#ux/469) in the sidebar at the
+first capture, about 850 ms after the pointer action. The
+[next picture](classic-review/index.html#ux/470) showed the list. On
+the first run the older version had rows at both samples. Measure first
+paint separately from selection. The sidebar sequence compares Classic
+versions. The Firefox replay used a horizontal strip and did not switch
+tabs with Ctrl+1 and Ctrl+9 on this Linux session.
+
+[16 sites](classic-review/index.html#sites/round29/visual) ·
+[Visual observations](classic-review/observations-round29.tsv)
+
+All 32 screenshots were captured. Focus, scroll and return stayed at
+16, 11 and 16 in Classic and 16, 11 and 14 in Firefox. npm had styles
+and a provenance warning. The crates.io description loaded again.
+Discourse still showed a plain list. The preceding 50-site run includes
+these pages. On 15 matched Classic loads the median moved from 1,009 ms
+to 1,111 ms despite lower times on 11 pages. Baidu had no load time in
+Classic. On 16 shared response probes the median fell from 12.8 to
+12.4 ms, faster on six. Resident memory fell from 488 to 468 MiB, lower
+on 15, still above the original 414 MiB. This shell change makes no
+general performance claim.
+
+#### Verification
+
+Branch `origin/improvement/classic-daily-driver`. Commits
+`3fe4ad82b60` checklist recovery, `8c1539cb7e5` sidebar and toolbar,
+`eebf8b14560` comparisons. The release built in 17 seconds using
+`./mach build --release -j 8` (SHA-256 prefix `53d26caeccc1`).
+The unrelated local change in `components/script/coop.rs` was excluded.
+
+* All 306 shell, 61 snapshot and 23 Find checks passed. The new tests
+  also protect page choices, hidden and disabled siblings and private
+  data. The release passed 32 text editing, 44 shell and three embedding
+  unit tests, one navigation target, 38 accessibility and four context
+  menu checks.
+* All 4,552 WPT outcomes across 363 files matched the last pushed
+  release, including existing failures. The scrollTo-zoom reference
+  still failed. There was no engine change or new conformance score.
+* The 18 general desktop cases, receiving, invoice, history, handoff,
+  overflow, tab search, two window replays and the AT-SPI test passed.
+  Firefox opened the regular and portable comparisons.
+* Python lint, formatting and whitespace checks passed. Tidy still
+  flags EyeDropper spec comments and WebIDL line endings, FFmpeg
+  license checks, duplicate dependencies and advisories.
+
+The next review should assess normal workflows independently. Outstanding
+limitations include failed links that look visited, bookmark confirmation
+away from the star, zoom per local document, interface scale, spelling
+and live tab transfer across windows.
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`
