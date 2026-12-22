@@ -1,5 +1,53 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 counter layout and keyboard scrolling
+
+Compare Linux release binaries `b6a987591d66` (Round 18) and
+`71b77c807720` (Round 19). A final Classic menu and wheel change
+produced `4852282e4a99`. These are SHA-256 prefixes. Use two software
+WebDriver processes with both binary arguments pointing to the same
+release. Each row uses the mean of per-file passing subtest fractions
+or one result per file without subtests. The [Firefox 161.0
+reference][timing-firefox-report] covers every standard ID in this table.
+The full-suite total and broad CSS and HTML rows still describe 30 November.
+
+| Directory or selection | Files | Round 18 | Round 19 | Firefox |
+|---|---:|---:|---:|---:|
+| `css/css-lists` | 225 | 76.41% | 76.41% | 99.02% |
+| `css/css-counter-styles` | 259 | 85.56% | 85.56% | 95.60% |
+| `css/css-content` | 80 | 84.17% | 84.17% | 85.42% |
+| `css/CSS2/generated-content` | 226 | 99.56% | 99.56% | 97.35% |
+| `css/CSS2/lists` | 156 | 98.08% | 98.08% | 100.00% |
+| `focus` | 43 | 98.84% | 98.84% | 90.70% |
+| `html/interaction/focus` | 208 | 80.94% | 80.94% | 55.19% |
+| ↳ [keyboard subset](#22-december-2026-documents-and-keyboard-interaction) | 11 | 90.91% | 90.91% | 100.00% |
+| `html/browsers/browsing-the-web/scroll-to-fragid` | 25 | 77.33% | 77.33% | 88.00% |
+| Keyboard overscroll pair | 2 | 16.67% | 16.67% | 8.33% |
+| `css/css-overflow/keyboard-scroll.html` | 1 | 0.00% | 0.00% | 100.00% |
+| `_mozilla/input-events` | 41 | 95.12% | 95.12% | — |
+
+The first five directories include all 946 files from explicit paths,
+including `css-counter-styles` which the suite configuration skips.
+All 2,325 file and subtest results matched, including existing failures.
+No expectations changed. Each reflow can now skip the document-order
+counter walk unless a worker needs a marker, counter or quote. See
+[local focus timings](../../etc/classic/README.md#cost-of-moving-focus).
+
+For the 320-file keyboard run, include both `overscroll-behavior-keyboard-scroll.html`
+and `overscroll-behavior-keyboard-scroll-child-frame.html` under
+`css/css-overscroll-behavior`. The keyboard subset above is part of HTML focus.
+The first Round 19 run matched 1,319 of 1,320 outcomes. The root focus
+score was 98.26%. In `focus/focus-event-after-switching-iframes.sub.html`
+the log sometimes lacked the first frame's blur after switching from a
+same-site frame to another site. Ten isolated Round 18 runs passed.
+One of five isolated Round 19 runs missed the blur. The identical assertion
+also failed in the archived Round 15 run. The test switches frames by
+script and click without using Ctrl+Home. The complete final
+320-file rerun matched all 1,320 Round 18 outcomes including the
+pre-existing keyboard overscroll failures.
+The separate 363-file regression run matched all 4,552 file and subtest
+results from Round 18. The existing scrollTo-zoom failure remains.
+
 ## 22 December 2026 forms, focus and text overflow
 
 Linux release binaries, SHA-256 prefixes `8768278fe8ce` for Round 17 and

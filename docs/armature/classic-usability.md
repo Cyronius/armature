@@ -2663,6 +2663,198 @@ Open items include UX-145 moving a live tab between windows, UX-113 and
 UX-81 Find crowding, UX-147 missing-file recovery, UX-150 bookmark help
 and WEB-29. The score and clean-review gates are still open.
 
+### Independent review of Round 18 · 3f1bae4469a
+
+Method: dual-agent (A: alex18, jordan18, sam18, riley18, casey18, heavy18, convert18 · B: detector18)
+
+The verified feature tip was `3f1bae4469ac7b8dcd814cc5f5dbe8c7a4d0ef36`.
+Classic averaged **34.00/40** (238/7), unchanged since
+Round 17. Firefox averaged 33.57. Six reviewers reached 32. The
+minimum fell from 31 to 30. Two high-severity findings leave the clean
+streak at **zero**. Tasks varied between rounds.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 3 4 4 3 3 3 4 3 4 3 | 34 | 33 | Recovered both reports, restored the draft caret and completed a release decision. Hover looked stronger than the active tab, and the × for deselect looked like Close. |
+| Jordan | 3 3 3 3 3 3 4 3 4 3 | 32 | 35 | Recovered a visitor form, saved a directory and returned with desk 42. Save guidance conflicted and clicking × kept the default name with an empty address field. |
+| Sam | 3 4 3 3 3 3 3 4 3 4 | 33 | 33 | Found the ninth desk at 200% and completed the note by keyboard. After Back and Ctrl+Home, Tab jumped to the old link. Nine reverse steps regained the input. |
+| Riley | 3 4 4 3 4 4 4 4 4 4 | 38 | 33 | Kept the incident reply and the reading position at row 74 across closing and reopening. The two previously purple reference links returned to blue. |
+| Casey | 3 4 3 3 4 3 3 4 4 4 | 35 | 33 | Reopened the draft and confirmed a reservation for 11 after an interruption. Dismissing the tab menu left a highlight without Find. |
+| Heavy daily driver | 3 4 3 3 3 3 3 3 2 3 | 30 | 35 | Managed 24 checks and a second window. Ctrl+Shift+T recovered the checklist draft. Ctrl+Shift+N reopened the other window without the note. |
+| Firefox convert | 3 4 4 3 4 3 4 4 4 3 | 36 | 33 | Reopened a weekly update, continued typing at the caret and copied a match. The old links lost color and the F3 hint omitted the search term. |
+
+Each reviewer independently used both browsers in disposable Linux
+profiles at 1000 × 740. All seven finished a local workflow. Alex
+verified closing and reopening two reports together, and three reviewers
+lost the visited cues on reopening. The heavy user explicitly focused
+each window. Sam relied on keyboard and visual feedback at 200%.
+Timing and speech output were outside this review. In a supplemental
+Firefox check Riley inadvertently activated a search suggestion for
+“b2601 kubota” after typing the synthetic code “b26”. The reviewer
+stopped that check and excluded the interrupted reload comparison.
+
+The independent static detector flagged URL bar padding. At 32 px
+the text appeared centered in the actual frames. The reviewer found
+a clipped sidebar when resizing and confirmed that Clear retried the
+filtered search correctly at 470 px. No CDP or live overlay was available.
+In independent replays, Classic jumped 1,304 px back to a link after
+Ctrl+Home and lost “urgent” after window undo. Firefox returned to the
+first input and preserved the note.
+
+| Priority | ID | Reports | Action |
+|---|---|---|---|
+| P1 | UX-151 | Heavy | Window undo loses a draft. Shift+click a desk link, type a note, Ctrl+W on the final tab, then Ctrl+Shift+N in the first window. Recover eligible fields without writing them to the session file. |
+| P1 | UX-152 | Sam | Tab jumps after Ctrl+Home. Find Garden, follow the ninth link, go Back, press Ctrl+Home then Tab. Start from the first control when the document has focus. Preserve editing behavior. |
+| P2 | UX-34 | Jordan | Conflicting save state. A new star says Bookmark saved and Enter to keep. The × abandons the edit, keeps the original bookmark and empties the address. Make Save and Cancel explicit. |
+| P2 | UX-127 | Alex, Riley, convert and earlier rounds | Visited ink resets on undo. Follow two local references. Reopen the draft tab. Both cues vanish. Limit recovery to that document and its actual links. |
+| P2 | UX-156 | Alex | Hover competes with the current tab. Select Amber then Ctrl+click Blue. The inactive tab appears brighter and Clear looks like Close. Distinguish the current document and name Clear. |
+| P2 | UX-137 | Casey | Find disappears behind a menu. Right-click a tab with Find open, then Escape. The highlight outlives its controls. Restore the same query, count and focus. |
+| P2 | UX-153 | Sam and convert | Missing prior query. After a round trip Ctrl+F gives an empty field. Let the user verify and edit the last search with one shortcut. |
+| P2 | UX-154 | Detector | Sidebar width goes stale. Resize from 1000 to 470 px and back with Bookmarks open. Keep the sidebar aligned with the page and its close button reachable. |
+| P2 | UX-136 | Jordan and prior rounds | Focus lost after Back. Open the directory bookmark and return to the draft. Check the caret as well as the text. |
+| P2 | UX-129 | Heavy | Selection offers only close and clear. Right-click a range of three references. Offer group, pin and move actions for the whole selection. |
+| P2 | UX-77 | Heavy | Crowded current title. At 25 tabs only a few letters of the active title fit. Reserve more space and expose the full title on focus. |
+| P3 | UX-155 | Casey | Undo close lacks visible title. The shortcut teaches recovery but the tab name is in the menu. Make the target readable without opening it. |
+
+### Round 19 · Return to work after a detour
+
+[Seven independent reviews](classic-review/index.html#review/18) ·
+[Check the first field](classic-review/index.html#ux/246) ·
+[Reopen the second window](classic-review/index.html#ux/247) ·
+[Inspect the 50 websites](classic-review/index.html#sites/round19/visual)
+
+Both high-severity failures from Round 18 now pass the
+[desktop regression](../../etc/classic/README.md#returning-to-the-first-control-and-reopening-a-window)
+on the new release and Firefox. Classic's latest independent score before
+the changes was **34/40**, with a low of **30**. A reproduction passing
+does not change a reviewer's score.
+
+#### What changed
+
+* **UX-151 · Window recovery.** Shift+click the first station, type
+  `urgent` in the new window, close its last tab and reopen the
+  window with Ctrl+Shift+N. Round 18 lost the note. Firefox restored
+  the text. Classic restored the text and caret. With two tabs at the
+  **same address**, both browsers recovered [urgent in the first](classic-review/index.html#ux/249)
+  and [west in the second](classic-review/index.html#ux/250). Classic
+  retains zoom, scroll and eligible edits separately from disk sessions.
+  A password page with autocomplete off reopened empty. Neither test
+  string appeared in the disposable Classic profile files. The ten-minute
+  restore limit, regular-window restriction and matching-field rules
+  still apply. Private windows do not enter the undo stack.
+* **UX-152 · Start at the top.** Find Garden, follow Check key 9, go
+  Back and use Ctrl+Home then Tab. The old link at y=1304 used to
+  reclaim focus. Classic now focuses Handover at y=0, as Firefox does.
+  This clears a stale navigation starting point only for a viewport
+  return with no element focused. Editors and nested scrollers retain
+  their own keyboard handling.
+* **UX-137 and UX-153 · Find.** [Escape in a tab menu](classic-review/index.html#ux/251)
+  restores the focused Find field and its count. An intermediate build
+  let Escape bubble to the bar and dismissed both. A new assertion
+  catches that. After a trip away and back, [Ctrl+F selects the previous
+  query](classic-review/index.html#ux/252) and refreshes the count.
+  Another tab still opens empty.
+* **UX-34 and UX-154 · Bookmarks.** Save and Cancel replace conflicting
+  guidance. Clicking [× beside Bookmark name](classic-review/index.html#ux/254)
+  now retracts a new bookmark and leaves an existing one alone.
+  Shrink a 1000 px window to 470 px with Bookmarks open. The [close
+  control](classic-review/index.html#ux/255) now fits. On widening, the
+  original width returns without reopening the panel.
+* **UX-129, UX-156 and UX-77 · Many tabs.** The [selection menu](classic-review/index.html#ux/258)
+  offers Pin, Unpin and Move to a new group. Verified all three
+  on the actual strip. An unselected child stays behind when its
+  parent moves. **Clear** replaces the × on the count. The active
+  tab gets a stronger top rule and heavier title. Crowded strips
+  [reserve more title width](classic-review/index.html#ux/260) at
+  the cost of fitting fewer tabs. Both ordinary and pinned tabs
+  scroll with the wheel. Live moves between windows remain open.
+* **UX-155 · Recovery target.** [Undo close](classic-review/index.html#ux/259)
+  now includes the page name when space permits. The menu and
+  Ctrl+Shift+T remain available after the hint disappears.
+
+#### Website visits and speed
+
+[Individual measurements](classic-review/metrics.tsv) ·
+[Focus latency](classic-review/focus-timing.tsv) ·
+[Visual observations](classic-review/observations-round19.tsv)
+
+| Count or median (available samples) | Original Classic | Round 18 | Round 19 | Firefox 162.0.2 |
+|---|---:|---:|---:|---:|
+| Screenshots | 39 | 43 | 44 | 49 |
+| Focused target | 34 | 43 | 44 | 46 |
+| Moved down | 24 | 31 | 33 | 35 |
+| Returned, including short pages | 39 | 48 | 49 | 45 |
+| Focused, moved down and returned | 24 | 31 | 33 | 30 |
+| Load, ms | 1,264.5 (46) | 1,488 (47) | 1,242 (47) | 1,108 (49) |
+| Driver response, ms | 11.6 (39) | 18.2 (48) | 14.3 (49) | 21.3 (49) |
+| Page probe, ms | — | 9.8 (43) | 5.5 (44) | 10.0 (46) |
+| Focus call, ms | — | 6.8 (43) | 3.9 (44) | 9.0 (46) |
+| RSS, MiB | 458.5 (50) | 493.5 (50) | 506 (49) | 1,467 (49) |
+| Peak sampled RSS, MiB | — | 582 (50) | 575.5 (50) | 1,540.5 (50) |
+
+Of 43 sites with a focus measurement on both builds, 36 got faster.
+The paired medians fell from 6.8 to 4.0 ms. GitLab took 51.5 then
+37.3 ms, IKEA 93.4 then 83.0. On 46 common loads the median fell
+from 1,392 to 1,231 ms, with 31 faster. Of 45 shared with the original
+only 22 got faster, with medians of 1,284 and 1,220 ms. Driver response
+on the original 39 shared sites was 11.6 then 11.8 ms. RSS rose on
+38 of 49 shared with Round 18. Live content varied, compilation and tests
+overlapped visits, and the original driver used a different timing method.
+Mastodon and Trello were long enough to scroll this time. **WEB-29**
+remains open because both have varied between visits.
+
+**Layout cost.** A focus change used to recompute list counters for
+the whole document even when no marker, counter or quote needed them.
+Workers now share a snapshot computed once on demand per reflow.
+On the [2,000-row test](../../etc/classic/README.md#cost-of-moving-focus)
+the median focus and geometry read fell from 5.64 to 1.06 ms with
+`:has()` off, from 5.10 to 0.98 ms with it on. A class toggle fell
+from 4.89 to 0.73 ms with it off. These are medians of three alternating
+launches per configuration on a shared host.
+[All trials](classic-review/focus-layout.tsv) include the slower samples.
+No selector defaults changed.
+
+**Visual review.** Fourteen similar pairs, ten cosmetic differences,
+twelve variants, three disruptive layouts, four incomplete pages,
+five gates and two unusable results. Compare the same URL at
+1280 × 800 in the viewer. Check GitLab's narrow project column (12),
+the plain Discourse table (24), IKEA's blank region (29) and the
+missing Internet Archive search (35). eBay (27) returned an error.
+The six failed Classic captures were Guardian, AP, Reddit, Amazon,
+SoundCloud and Figma. Separate desktop frames at eight seconds are
+labeled separately. Firefox exceeded 4096 MiB on AP. The automated
+tests cover read-only public pages and simple navigation. They cannot
+establish that authenticated editing, payment or video playback works.
+
+#### Verification and remaining risks
+
+Both release builds succeeded with `./mach build --release`. The
+50-site headless comparison used `71b77c807720` (SHA-256 prefix).
+The final desktop release `4852282e4a99` also fixes menu Escape and
+wheel scrolling over pins. The changed code in between is in the
+browser controls. The [WPT comparison](measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling)
+covers 946 list and generated-content files, 320 keyboard and focus
+files and 363 regression files. All final comparisons matched the
+baseline. One intermediate run missed an iframe blur. The same failure
+appeared in Round 15.
+
+All 44 shell, three Servo, 38 accessibility and four context menu tests
+passed. Classic passed 206 frontend, 20 recovery and 22 Find assertions.
+Both browsers passed the new window and keyboard test. Desktop selection,
+history, editing, reload, Find and Linux AT-SPI checks passed. Python
+lint, formatting and diff checks passed. Repository tidy still reports
+EyeDropper comments and EOF, licensing, duplicates and advisories.
+
+On `origin/improvement/classic-daily-driver`, `727ef819290` defers
+counter snapshots, `00a80497e59` resets the keyboard starting point,
+`9d5e25d86c2` adds per-tab window recovery, `0b5eaca8583` updates
+Classic controls, `97a181f1c54` adds regression cases and `5b7ce5cd1ee`
+records comparisons. Open items include visited cues on tab undo
+(UX-127), caret recovery after sidebar navigation (UX-136), moves between
+windows (UX-145), recovery after a missing file (UX-147), crowded Find
+controls (UX-81 and UX-113) and late content (WEB-29). The score
+and clean-round criteria still require independent reviews.
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

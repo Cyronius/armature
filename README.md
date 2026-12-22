@@ -79,7 +79,7 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | [DOM Parsing](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 94 | 78.69% (58/94) | 43.5% | 49.31% |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% |
 | Clipboard | 61 | 71.50% | 25.8% | 93.40% |
-| [Focus](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 43 | 90.70% | 60.9% | 98.84% |
+| [Focus](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 43 | 90.70% | 60.9% | 98.84% |
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% |
 | WebNN | 598 | 0.43% | — | 1.84% |
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% |
@@ -105,12 +105,21 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [CSS lists](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 225 | 99.02% | 76.41% |
+| [Counter styles, explicit run](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 259 | 95.60% | 85.56% |
+| [Generated content](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 80 | 85.42% | 84.17% |
+| [CSS2 generated content](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 226 | 97.35% | 99.56% |
+| [CSS2 lists](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 156 | 100.00% | 98.08% |
+| [Fragment scrolling](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 25 | 88.00% | 77.33% |
+| [Keyboard overscroll](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 2 | 8.33% | 16.67% |
+| [Overflow keyboard scrolling](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 1 | 100.00% | 0.00% |
+| [Servo input events](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 41 | — | 95.12% |
 | [Text overflow](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 95 | 83.16% | 41.05% |
 | [Input elements](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 187 | 92.01% (184/187) | 96.32% |
 | [Textarea elements](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 28 | 99.55% | 98.21% |
 | [HTML widgets](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 89 | 94.02% (85/89) | 70.38% |
-| [HTML focus](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 208 | 55.19% | 80.94% |
-| [Keyboard and sequential focus](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 11 | 100.00% | 90.91% |
+| [HTML focus](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 208 | 55.19% | 80.94% |
+| [Keyboard and sequential focus](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 11 | 100.00% | 90.91% |
 | [Quirks](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 51 | 81.63% | 85.65% |
 | [Form constraints](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 31 | 87.25% | 93.55% |
 | [HTML labels](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 16 | 94.32% | 100.00% |
@@ -311,7 +320,7 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
   the source element's fill box when `transform-box: fill-box` is selected. All 46
   `svg-origin-relative-length` reftests and one `transform-box` reftest now pass.
 - **CSS counters and counter styles**: Layout resolves `counter-reset`, `counter-increment`, `counter-set`, implicit
-  `list-item` increments and generated counter content in tree order before parallel box construction. It renders
+  `list-item` increments and generated counter content in tree order on first use during box construction. It renders
   common built-in styles, `symbols()` and named `@counter-style` systems, including additive systems, named fallbacks,
   marker prefixes and suffixes, negative, range, and pad descriptors, styles scoped to shadow roots, and declarations
   from `::part` rules. Negative `calc()` additive weights compute as zero. Predefined Greek,
@@ -1042,19 +1051,23 @@ nearby history entries, or focus the button and press Shift+F10. Ctrl/Cmd+Shift+
 asks first if it contains multiple tabs. Ctrl/Cmd+Shift+N reopens a closed regular window
 while the browser is running. Ctrl/Cmd+Shift+T also reopens a window when it was closed
 more recently than this window’s last recoverable tab. Window recovery retains up to ten
-windows with their tab histories and selected tab. It excludes private windows and form text.
+regular windows with their tab histories and selected tab. In Classic, reopening a window
+can also recover zoom, scroll position and eligible edits for each tab under the same
+limits as tab undo. That includes closing the final tab while another window stays open.
+Recovery data for fields never enters the saved session. Private windows skip undo.
 
 - **Tabs** scroll with the wheel when there are more than fit. A right-click on a tab offers Reload, Close, Close
   other tabs and Move to a new group. Tab groups show a name and a coloured mark in the strip.
   In Classic, choose **Pin tab** to keep a tab at the left. Ctrl/Cmd+click adds
   another tab to the selection. Shift+click selects a range from the active tab.
-  Escape clears the selection. Ctrl/Cmd+W closes the selected tabs together.
+  Right-click a selected tab to pin or unpin the selection, move it to a new group or
+  close it. Escape clears the selection. Ctrl/Cmd+W closes the selected tabs together.
   Tabs with long matching title prefixes can show the distinguishing end first. Hover for the full title.
   Classic asks before closing a group or all other tabs. Click **Undo close** or press Ctrl/Cmd+Shift+T
   once to reopen the recoverable tabs together, including their groups and navigation history.
   Closing the selected tab chooses its right neighbor when available, then the left.
   Single tabs reopen in position. A temporary **Undo close** button also appears
-  for a single recoverable close. On crowded strips the button moves to the navigation
+  for a single recoverable close and includes the title when space allows. On crowded strips the button moves to the navigation
   toolbar, keeping the last close target in place. The main menu identifies the last closed
   tab and lists Ctrl/Cmd+Shift+T. Undo retains page zoom and adjacent same-document anchor steps.
   In Classic, closing the page after a draft, reopening it and going Back can also
@@ -1073,7 +1086,8 @@ windows with their tab histories and selected tab. It excludes private windows a
   commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter or Alt+Enter in a new tab). The
   star or Ctrl/Cmd+D saves the page and selects its name for editing. Press Enter, choose
   **View bookmarks** or click outside the editor to keep a new name.
-  In Classic, Escape cancels a new save or leaves an existing bookmark unchanged.
+  In Classic, press Escape or click × beside **Bookmark name** to cancel a new save
+  or leave an existing bookmark unchanged.
   After removing a bookmark, click **Undo removal** within 12 seconds to restore it.
   Hover a bookmark or focus it from the keyboard to inspect its title and destination.
   To rename or remove a saved bookmark, use the star or right-click its toolbar or sidebar entry.
@@ -1097,7 +1111,10 @@ windows with their tab histories and selected tab. It excludes private windows a
   Escape cancels an address edit and resumes Find. Escape in Find returns to the page.
   If the match is in a link, press Enter to open it. Escape again clears the match
   unless the page handles Escape.
-  F3 and Ctrl+G repeat the last Find.
+  F3 and Ctrl+G repeat the last Find. In Classic, Ctrl+F selects the previous
+  query after returning to the same address in the same tab. Escape in a tab menu
+  returns to Find. With the document itself focused, Ctrl+Home followed by Tab
+  starts from the first control, even after returning to a match with Back.
   Hold Shift to move backwards. After a match, Escape then Tab moves to the next focusable element
   from the match. F6 switches between page and toolbar. In Classic, Tab after the
   last page control reaches the tab strip. Shift+Tab before the first page
