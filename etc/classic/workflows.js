@@ -39,6 +39,17 @@ check("close tooltip",original[0].querySelector(".close").title==="Close tab (Ct
 check("stable tabs",original.every(t=>t.isConnected));
 check("title changed",original[9].querySelector(".title").textContent==="Audited tab");
 check("scroll preserved",previousScroll>0 && strip.scrollLeft===previousScroll);
+updateArrows();
+check("arrow points to scrolled away tab",scrollStart.classList.contains("current-side") &&
+  scrollStart.getAttribute("aria-label").includes("active tab") && !scrollEnd.classList.contains("current-side"));
+strip.scrollLeft=0;
+updateArrows();
+check("visible tab clears indicator",!scrollStart.classList.contains("current-side"));
+const reports=testTabs.map((tab,i)=>({...tab,title:"Review "+["Bridge","Station","Library"][i%3]+" | Evening news"}));
+updateChrome(reports);
+check("crowded strip leads with the topic",original[0].querySelector(".title").textContent.startsWith("Bridge") &&
+  original[1].getAttribute("aria-label")===reports[1].title && original[1].title.includes("Review Station"));
+check("roomy strip keeps full title",!stripLabels(reports.slice(0,3)).get("1").label);
 const surveys=testTabs.map((tab,i)=>({...tab,title:"Site survey · "+(i?"Baltimore":"Atlas")+" · Expenses"}));
 updateChrome(surveys);
 check("narrow tabs distinguish cities",original[0].querySelector(".title").textContent.startsWith("… Atlas") &&
@@ -166,6 +177,16 @@ openBrowserPanel("bookmarks");
 openBrowserPanel("bookmarks");
 check("reopening resets both bookmark text and list",!bookmarkField.value &&
   !sidePart(".side-filter").classList.contains("filled") && sidePart(".side-list [data-bookmark]"));
+const minutes=["January","February"].map((month,i)=>({title:sharedTitle+month,url:"https://example.org/m/"+i}));
+updateBrowser({...state,bookmarks:minutes});
+check("bookmarks expose both months",sidePart(".side-list").textContent.includes("… January") &&
+  sidePart(".side-list").textContent.includes("… February"));
+filterBookmarks("feb");
+check("filtered bookmark exposes the matching text",sidePart(".side-list mark")?.textContent==="Feb" &&
+  sidePart(".side-list [data-bookmark]")?.getAttribute("aria-label")===minutes[1].title);
+filterBookmarks("operations");
+check("search can match the hidden prefix",sidePart(".side-list mark")?.textContent==="Operations");
+updateBrowser(state);
 filterBookmarks("ORG/44");
 check("address-only match shows its source",sidePart(".address-match mark")?.textContent==="org/44");
 filterBookmarks("Article 44");
@@ -462,7 +483,7 @@ byId("star").click();
 check("bookmark request guards URL",messages.some(m=>m.op==="bookmark" && m.add===first.url));
 updateBrowser({...state,canBookmark:true,bookmarked:true,bookmarks:notes});
 check("first save explained",byId("crumb").textContent.includes("Bookmark name") && rows[0].title==="Save bookmark" &&
-  !results.textContent.includes("Bookmark saved") && byId("foot").textContent.includes("Esc to cancel") &&
+  !results.textContent.includes("Bookmark saved") && byId("foot").textContent.includes("Clicking outside also saves") &&
   rows.at(-1).key==="Esc" && rows.at(-1).title==="Cancel" && results.textContent.includes("Save and view bookmarks"));
 check("saved destination beside bookmark",results.querySelector(".sub")?.textContent===tabLocation(first));
 check("no duplicate confirmation",!byId("foot").textContent.includes("Enter to finish"));
@@ -473,7 +494,8 @@ check("fragment visible on toolbar",byId("bookbar").textContent.includes("#s10")
 check("sidebar sets aside a pending bookmark",sideRows("bookmarks","").some(row=>row.label?.includes("pending")) &&
   sideRows("bookmarks","").every(row=>row.bookmark?.url!==first.url));
 typeText("Section zero");
-check("pending addition still offers cancel",byId("foot").textContent.includes("Esc to cancel"));
+check("pending addition still offers cancel",rows.at(-1).key==="Esc" && rows.at(-1).title==="Cancel");
+check("no repeated bookmark shortcuts",!byId("foot").textContent.match(/Enter|Esc/));
 check("pending rename explained",rows[0].title==="Save bookmark" && !results.textContent.includes("Bookmark saved"));
 key(input,"Enter");
 updateBrowser({...state,canBookmark:true,bookmarked:true,bookmarks:[{...notes[0],title:"Section zero"},notes[1]]});
@@ -507,6 +529,13 @@ function editBookmarkForTest() {
   check("outside click confirms default bookmark",byId("destination").textContent.includes("Saved to Bookmarks") &&
     edits()===before && cancellations()===2);
   check("bookmark receipt leads to saved item",!viewSaved.hidden && sideRows("bookmarks","").some(row=>row.bookmark?.url===first.url));
+  const savedTabs=tabs;
+  updateChrome([{...first,url:"https://example.org/next"},second]);
+  check("receipt identifies the previous page after following a link",!viewSaved.hidden &&
+    byId("destination").textContent.includes("Saved to Bookmarks · “Field notes”"));
+  updateChrome([{...first,active:false},{...second,active:true}]);
+  check("switching tabs clears the receipt",viewSaved.hidden && !byId("destination").textContent.includes("Saved to Bookmarks"));
+  updateChrome(savedTabs);
   renameBookmark(notes[0]);
   typeText("Office");
   closeBar(false);
@@ -621,6 +650,22 @@ updateChrome([first,second]);
 restoreTabPlacements([{id:"restored",old:"child",placement:null}]);
 updateChrome([first,second,{...childTab,id:"restored",opener:null}]);
 check("undo restores opener",placed.get("restored").parent===first.id);
+const beforeProof=tabs;
+const proofUrl="file:///home/editor/S%C3%A3o%20Vicente%201.html?draft%201#page%202";
+const proofName="São Vicente 1.html";
+updateStatus(proofUrl);
+check("local preview reads naturally",byId("destination").textContent.includes(proofName+"?draft%201#page%202"));
+updateStatus(null);
+for (const bytes of ["%2F","%3F","%23","%25","%0A","%E2%80%AE","%E2%80%8B","%ff","%E0%A4"]) {
+  check("preserve "+bytes,displayedAddress("file:///in/a"+bytes+"b").endsWith("a"+bytes+"b"));
+}
+check("network locations are verbatim",displayedAddress("https://example.org/a%20b").endsWith("/a%20b"));
+updateChrome([{...beforeProof[0],url:proofUrl,title:proofUrl},...beforeProof.slice(1)]);
+check("local file at rest",input.value.includes(proofName) && titleOf(active())===proofName);
+focusAddress();
+check("editable address retains the exact URL",input.value===proofUrl && input.selectionEnd===proofUrl.length);
+key(input,"Escape");
+updateChrome(beforeProof);
 check("file locations keep their anchor",tabLocation({url:"file:///a/home/note.html#s5"}).endsWith("/note.html#s5"));
 check("file locations keep query IDs",tabLocation({url:"file:///a/home/note.html?id=38#s5"}).endsWith("/note.html?id=38#s5"));
 updateBrowser({...state,reopenCount:1,reopenBatch:"dropped",reopenTitle:"River crossing",canReopen:true});
@@ -640,12 +685,28 @@ closeMenu();
 updateBrowser(state);
 check("small strip hides count",!byId("tab-search").classList.contains("counted"));
 check("roomy background tabs show close controls",getComputedStyle(strip.querySelector('.tab[aria-selected="false"] .close')).display==="grid");
-menuRows().find(row=>row?.title==="Commands and shortcuts").run();
+menuRows().find(row=>row?.title==="Help and shortcuts").run();
+check("grouped commands",results.querySelectorAll(".label").length>=3);
+check("empty commands explain Backspace",byId("foot").textContent.includes("Backspace"));
+typeText("find");
+check("Find directions discoverable",rows.some(r=>r.title==="Find next"&&r.key==="Ctrl+G") &&
+  rows.some(r=>r.title==="Find previous"&&r.key==="Ctrl+Shift+G"));
+check("filtered commands explain Escape",byId("foot").textContent.includes("Esc to close") &&
+  !byId("foot").textContent.includes("Backspace"));
 typeText("ctrl+shift+a");
 check("search shortcuts by chord",rows.length===1 && rows[0].title==="Search open tabs");
 key(input,"Escape");
 openBrowserPanel("find");
 input.value="misspelt";
+findState={text:input.value,count:0,at:0};
+render();
+const matchButton=byId("matchCase");
+matchButton.focus();
+matchButton.click();
+check("toggle retains focus",document.activeElement===matchButton && findOptions.matchCase);
+matchButton.click();
+check("second toggle retains focus",document.activeElement===matchButton && !findOptions.matchCase && input.value==="misspelt");
+input.focus();
 findState={text:input.value,count:0,at:0};
 render();
 check("miss at caret",input.getAttribute("aria-invalid")==="true" && byId("find-count").classList.contains("miss"));

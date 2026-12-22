@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Shipping choices</title>
+<style>
+  body { font: 18px/1.5 system-ui; color: #233452; margin: 32px }
+  h1 { font-size: 24px; margin: 0 0 12px }
+  section { display: flex; gap: 14px }
+  article { width: 132px }
+  label { display: flex; height: 62px; align-items: center }
+  input { margin: 0 10px 0 0 }
+  input:focus { outline: 3px solid #8f0032; outline-offset: 3px }
+  .wide input { width: 22px; height: 22px; padding: 6px }
+  .poster input { width: 32px; height: 32px }
+  .small input { width: 11px; height: 11px }
+  .rect input { width: 32px; height: 18px }
+  .custom input { appearance: none; width: 24px; height: 24px; border: 2px solid #0b634c }
+  .custom input:checked { background: #c1f1d3 }
+  output { display: block; font-size: 14px }
+</style>
+<h1>Shipping choices</h1>
+<section></section>
+<p id="status"></p>
+<script>
+const sizes = [];
+for (const [name, value] of Object.entries({normal:"Default", wide:"22 + padding", poster:"32 px", small:"11 px", rect:"32 × 18", custom:"Custom"})) {
+  const column = document.createElement("article");
+  column.className = name;
+  column.textContent = value;
+  document.querySelector("section").append(column);
+  for (const [type, text] of [["checkbox","Email"],["checkbox","SMS"],["checkbox","Both"],["radio","Home"],["radio","Office"]]) {
+    const field = document.createElement("input");
+    const label = document.createElement("label");
+    field.type = type;
+    field.name = name + (type === "radio" ? "" : text);
+    field.checked = text === "SMS" || text === "Home";
+    field.indeterminate = text === "Both";
+    field.oninput = () => {
+      const status = name + " " + text + " " + field.checked;
+      document.getElementById("status").textContent = status;
+      document.title = status + " " + sizes.join(" ");
+    };
+    label.append(field, text);
+    column.append(label);
+  }
+  for (const input of column.querySelectorAll("label:first-of-type input, label:last-of-type input")) {
+    const out = document.createElement("output");
+    const {width, height} = input.getBoundingClientRect();
+    sizes.push(width + "x" + height);
+    out.textContent = input.type + " " + width + " × " + height;
+    column.append(out);
+  }
+}
+</script>

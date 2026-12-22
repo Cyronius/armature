@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset=utf-8>
+<title>Files</title>
+<style>
+body {font: 16px/1.5 system-ui; margin: 24px;}
+section {width: 890px; border: 1px solid #c0c9d2;}
+.short {container: panel / inline-size;}
+.long {container-name: panel; container-type: inline-size;}
+article {display: grid; gap: 16px; background: #f2f4fa;}
+main,aside {padding: 12px; border: 2px solid #ccc;}
+@container panel (min-width: 768px) {
+ article {grid-template-columns: minmax(0, 1fr) 290px}
+ aside {border-color: #00845a;}
+}
+h2 {font-size:18px;}
+</style>
+<h2>Shorthand</h2>
+<section class="short"><article><main>Files</main><aside>Project details</aside></article></section>
+<h2>Longhand</h2>
+<section class="long"><article><main>Files</main><aside>Project details</aside></article></section>
+<pre></pre>
+<script>
+function sample() {
+ const rows = [...document.querySelectorAll('section')].map(s => {
+   const style=getComputedStyle(s);
+   const widths=[...s.firstChild.children].map(el=>el.offsetWidth);
+   return [s.className,style.getPropertyValue('container-name'),style.getPropertyValue('container-type'),widths.join(' and ')].join(' · ');
+ });
+ const support = ["container: panel / inline-size","container-type: inline-size"].map(prop=>prop+" = "+CSS.supports(prop));
+ document.querySelector("pre").textContent=rows.concat(support).join("\n");
+ console.log(document.querySelector("pre").textContent);
+}
+sample();
+addEventListener('load',sample)
+</script>

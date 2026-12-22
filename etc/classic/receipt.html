@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Receipt</title>
+<style>
+  body { font: 18px/1.5 system-ui; margin: 32px; color: #1d3046 }
+  h1 { margin: 0; font-size: 28px }
+  form { position: absolute; left: 32px; top: 92px }
+  label { display: inline-block; width: 230px; line-height: 48px }
+  input[type=text] { font: inherit; padding: 4px 8px }
+  input:focus { outline: 2px solid #1c57c5; outline-offset: 2px }
+</style>
+<h1>Receipt</h1>
+<form>
+  <label for="name">Customer name</label><input id="name" type="text"><br>
+  <label><input type="checkbox" id="paper"> Paper copy</label><br>
+  <label for="express">Express delivery</label><input type="checkbox" id="express" disabled><br>
+  <label for="mail" onclick="event.preventDefault()">Contact by mail</label><input type="checkbox" id="mail"><br>
+  <label for="save"><a href="#terms">Terms of service</a></label><input type="checkbox" id="save">
+</form>
+<script>
+function report() {
+  const selection = Array.from(document.querySelectorAll(":checked"), input => input.id).join(",") || "none";
+  document.title = [document.activeElement.id || "page", document.querySelector("#name").value || "empty",
+    selection, location.hash || "-"].join(" ");
+}
+for (const event of ["input", "click", "focusin", "focusout", "hashchange"]) {
+  addEventListener(event, () => setTimeout(report, 0));
+}
+</script>

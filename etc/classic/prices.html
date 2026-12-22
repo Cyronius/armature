@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8"><title>Business cards</title>
+<style>
+body {color:#1d3046;font:20px/1.5 system-ui;margin:34px 42px}
+nav{position:absolute;top:64px;left:42px}
+a{display:inline-block;width:218px}
+h1{font-size:28px;margin:0}
+p{padding:6px}
+</style>
+<h1>Business cards</h1><nav><a href="?oak">Oak prices</a> <a href="?elm">Elm prices</a></nav>
+<script>
+const vendor = location.search === "?oak" ? "Oak" : location.search === "?elm" ? "Elm" : "Index";
+if(vendor !== "Index"){
+ document.querySelector("h1").textContent=vendor+" prices";
+ document.querySelector("nav").remove();
+ for(let i=1;i<90;i++) {
+  const p=document.createElement("p");
+  p.textContent="Line "+i+" · "+(i%10===0?"Mint":"Kraft")+" · $"+i+" per box";
+  document.body.append(p);
+ }
+ const report=()=>document.title=vendor+" · "+Math.round(scrollY)+" · "+document.hasFocus();
+ for (let e of ["scroll","focus","blur","load"])addEventListener(e,report);
+}
+</script>

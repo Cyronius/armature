@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Delivery</title>
+<style>
+  body { color: #1d3046; font: 18px/1.5 system-ui; margin: 32px }
+  h1 { font-size: 28px; margin: 0 0 20px }
+  label { display: flex; align-items: center; gap: 10px; height: 58px }
+  input { height: 22px; width: 22px }
+  input:focus-visible { outline: solid 2px #013a80; outline-offset: 3px }
+  section { border-left: 3px solid #7b8891; padding-left: 16px; line-height: 2 }
+</style>
+<h1>Delivery</h1>
+<label><input type="radio" name="method" value="bike">Bike courier</label>
+<label><input type="radio" name="method" value="parcel">Parcel service</label>
+<h2>Rates by destination</h2>
+<section></section>
+<label><input type="radio" name="method" value="pickup">Collect at the office</label>
+<p>Bring the receipt with you.</p>
+<script>
+const rates = document.querySelector("section");
+for (let i = 1; i <= 40; ++i) {
+  const row = document.createElement("div");
+  row.textContent = "Zone " + i + " · " + (10 + i * 2) + " per parcel";
+  rates.append(row);
+}
+function describe() {
+  const choice = document.activeElement;
+  if (choice.type !== "radio") return;
+  const rect = choice.getBoundingClientRect();
+  const visible = rect.top >= 0 && rect.bottom <= innerHeight;
+  document.title = [choice.value, choice.checked, visible, Math.round(scrollY)].join(" ");
+}
+for (const event of ["change", "focusin", "scroll"]) addEventListener(event, describe);
+</script>

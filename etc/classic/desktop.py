@@ -27,6 +27,10 @@ if len(sys.argv) not in (3, 4) or (
         "--motion",
         "--resume",
         "--purchase",
+        "--marks",
+        "--choices",
+        "--radios",
+        "--labels",
         "--capture",
         "--links",
         "--ownership",
@@ -34,7 +38,7 @@ if len(sys.argv) not in (3, 4) or (
 ):
     sys.exit(
         "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY "
-        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--selection|--order|--edges|--motion|--resume|--purchase|--capture|--links|--ownership]"
+        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--selection|--order|--edges|--motion|--resume|--purchase|--marks|--choices|--radios|--labels|--capture|--links|--ownership]"
     )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
@@ -42,6 +46,10 @@ editing = sys.argv[3:] == ["--editing"]
 selection = sys.argv[3:] == ["--selection"]
 motion = sys.argv[3:] == ["--motion"]
 resume = sys.argv[3:] == ["--resume"]
+marks = sys.argv[3:] == ["--marks"]
+labels = sys.argv[3:] == ["--labels"]
+radios = sys.argv[3:] == ["--radios"]
+choices_test = sys.argv[3:] == ["--choices"]
 purchase = sys.argv[3:] == ["--purchase"]
 capture = sys.argv[3:] == ["--capture"]
 edges = sys.argv[3:] == ["--edges"]
@@ -298,6 +306,14 @@ a {{color:#2255ca;padding:8px}}
             url = (test / "dispatch.html").as_uri()
         if capture:
             url = Path(__file__).resolve().with_name("capture.html").as_uri()
+        if marks:
+            url = Path(__file__).resolve().with_name("prices.html").as_uri()
+        if labels:
+            url = Path(__file__).resolve().with_name("receipt.html").as_uri()
+        if radios:
+            url = Path(__file__).resolve().with_name("delivery.html").as_uri()
+        if choices_test:
+            url = Path(__file__).resolve().with_name("choices.html").as_uri()
         if purchase:
             url = Path(__file__).resolve().with_name("purchase.html").as_uri()
         if motion:
@@ -518,6 +534,10 @@ a {{color:#2255ca;padding:8px}}
             or motion
             or resume
             or purchase
+            or marks
+            or choices_test
+            or radios
+            or labels
             or capture
             or links
             or ownership
@@ -535,6 +555,7 @@ a {{color:#2255ca;padding:8px}}
                 else:
                     failures.append(f"{frame} expected {title}, got {value.strip()}")
                 shot(frame)
+                return value
 
             def modified_click(code, x, y):
                 xt.XTestFakeKeyEvent(d, code, 1, 0)
@@ -542,6 +563,87 @@ a {{color:#2255ca;padding:8px}}
                 xt.XTestFakeKeyEvent(d, code, 0, 0)
                 lib.XSync(d, 0)
 
+            if labels:
+                # The initial click was on the label, outside its text input.
+                expect_title("name", "name empty none")
+                key(26)
+                key(46)
+                key(58)
+                expect_title("typed", "name elm none")
+                click(118, 248)
+                expect_title("paper", "paper elm paper")
+                key(65)
+                expect_title("clear", "paper elm none")
+                click(120, 296)
+                expect_title("disabled", " elm none")
+                click(120, 344)
+                expect_title("prevented", " elm none")
+                click(120, 392)
+                expect_title("link", " elm none #terms")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS type after a label click, Space, disabled and canceled controls, nested link")
+                sys.exit(0)
+            if radios:
+                # Stay put while both choices are on screen. Exercise a move
+                # over a long price list and wrap in both directions.
+                expect_title("first", "bike true true 0")
+                key(116)
+                expect_title("visible", "parcel true true 0")
+                key(116)
+                expect_title("below", "pickup true true ")
+                key(116)
+                expect_title("wrap", "bike true true ")
+                key(111)
+                expect_title("reverse", "pickup true true ")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS arrow keys keep each radio choice in view in both directions")
+                sys.exit(0)
+            if choices_test:
+                # Browser defaults vary. Each pair after the first records
+                # an author-sized checkbox and radio, in CSS pixels.
+                sizes = "22x22 22x22 32x32 32x32 11x11 11x11 32x18 32x18 24x24 24x24"
+                value = expect_title("before", sizes)
+                offset = 7 if sys.argv[1] == "firefox" else 0
+                click(195, 216 + offset)
+                expect_title("outer", "wide Email true")
+                key(65)
+                expect_title("toggle", "wide Email false")
+                click(195, 462 + offset)
+                expect_title("radio", "wide Office true")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS checkbox and radio sizes, edge click, Space and group change", value.strip())
+                sys.exit(0)
+            if marks:
+                firefox = sys.argv[1] == "firefox"
+                for x in (82, 311):
+                    modified_click(37, x, 175 if firefox else 168)
+                key(64, 11)
+                time.sleep(0.4)
+                click(592, 244)
+                key(117)
+                expect_title("content", "Oak · ")
+                key(37, 41)
+                for code in (58, 31, 57, 28):
+                    key(code)
+                time.sleep(0.5)
+                key(9)
+                before = expect_title("result", " · true")
+                modified_click(50, 508 if firefox else 667, 20)
+                expect_title("range", " · true")
+                key(117)
+                after = expect_title("down", " · true")
+                key(37, 25)
+                expect_title("survivor", "Business cards")
+                if failures:
+                    sys.exit("\n".join(failures))
+                start, end = (int(title.split("Oak · ")[1].split(" · ")[0]) for title in (before, after))
+                if end <= start:
+                    sys.exit(f"Page Down did not scroll after selecting tabs ({start} to {end})")
+                print(f"PASS Find, Shift-click, Page Down ({start} to {end}) and close selected tabs")
+                sys.exit(0)
             if motion:
                 xt.XTestFakeMotionEvent(d, -1, 164, 305, 0)
                 lib.XSync(d, 0)
