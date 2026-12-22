@@ -1151,9 +1151,10 @@ impl ServoInner {
                 webview_id,
                 new_back_forward_list,
                 current_list_index,
+                fragment_steps,
             ) => {
                 if let Some(webview) = self.get_webview_handle(webview_id) {
-                    webview.set_history(new_back_forward_list, current_list_index);
+                    webview.set_history(new_back_forward_list, current_list_index, fragment_steps);
                 }
             },
             ConstellationToEmbedderMsg::Panic(webview_id, reason, backtrace) => {

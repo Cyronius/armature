@@ -19,6 +19,9 @@ pub(crate) struct SavedTab {
     pub(crate) url: Url,
     pub(crate) past: Vec<Url>,
     pub(crate) future: Vec<Url>,
+    /// Only carried across an in-memory undo in this window.
+    #[serde(skip)]
+    pub(crate) fragment_steps: (usize, usize),
 }
 
 fn session_url(input: &str) -> Option<Url> {
@@ -41,7 +44,12 @@ impl SavedTab {
             .take(MAX_HISTORY_EACH_WAY)
             .filter_map(|url| session_url(url.as_str()))
             .collect();
-        Some(Self { url, past, future })
+        Some(Self {
+            url,
+            past,
+            future,
+            fragment_steps: (0, 0),
+        })
     }
 
     /// Only for undo in the current window. A local tab can navigate among
@@ -50,15 +58,22 @@ impl SavedTab {
         let url = view.url()?;
         let (entries, current) = view.navigation_history();
         if url.scheme() != "file" {
-            return Self::from_history(&entries, current).or_else(|| Self::from_history(&[url], 0));
+            let mut tab =
+                Self::from_history(&entries, current).or_else(|| Self::from_history(&[url], 0))?;
+            if entries.get(current) == Some(&tab.url) {
+                tab.fragment_steps = view.fragment_history_steps();
+            }
+            return Some(tab);
         }
 
         let mut tab = Self {
             url,
             past: Vec::new(),
             future: Vec::new(),
+            fragment_steps: (0, 0),
         };
         if entries.get(current) == Some(&tab.url) {
+            tab.fragment_steps = view.fragment_history_steps();
             tab.past.extend(
                 entries[..current]
                     .iter()
@@ -103,6 +118,7 @@ impl SavedTab {
             url,
             past: urls("past"),
             future: urls("future"),
+            fragment_steps: (0, 0),
         })
     }
 }

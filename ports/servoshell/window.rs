@@ -123,7 +123,8 @@ impl ServoShellWindow {
                 let builder =
                     WebViewBuilder::new(state.servo(), self.platform_window.rendering_context())
                         .url(tab.url.clone())
-                        .restored_history(tab.past.clone(), tab.future.clone());
+                        .restored_history(tab.past.clone(), tab.future.clone())
+                        .restored_fragment_steps(tab.fragment_steps);
                 if tab.url.scheme() != "file" {
                     restored = Some(tab);
                 }
@@ -281,6 +282,24 @@ impl ServoShellWindow {
 
     /// Bulk closes have already recorded their undo entry for the entire set.
     pub(crate) fn remove_webview(&self, webview_id: WebViewId) {
+        // Classic's visible order includes opener placement and collapsed groups.
+        // Closing a tab should keep the next task under the pointer, even after
+        // reordering. Fall back to the collection's policy for a stale strip.
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        if self
+            .active_webview()
+            .is_some_and(|view| view.id() == webview_id) &&
+            let Some(headed) = self.platform_window.as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref()
+        {
+            let order = chrome.strip_order.borrow();
+            if order.0 == self.webview_ids() &&
+                let Some(index) = order.1.iter().position(|id| *id == webview_id) &&
+                let Some(next) = order.1.get(index + 1).or_else(|| order.1[..index].last())
+            {
+                self.activate_webview(*next);
+            }
+        }
         let Some(view) = self.webview_collection.borrow_mut().remove(webview_id) else {
             return;
         };

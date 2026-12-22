@@ -16,6 +16,7 @@ use script_traits::{ConstellationInputEvent, ScriptThreadMessage, WebViewState};
 use servo_base::Epoch;
 use servo_base::id::{BrowsingContextId, PipelineId, WebViewId};
 use servo_constellation_traits::{ScreenshotReadinessResponse, SessionHistoryTraversalRequest};
+use servo_url::ServoUrl;
 use style_traits::CSSPixel;
 
 use crate::browsingcontext::{BrowsingContext, FullyActiveBrowsingContextsIterator};
@@ -63,6 +64,9 @@ pub(crate) struct ConstellationWebView {
 
     /// The joint session history for this webview.
     pub session_history: JointSessionHistory,
+
+    /// Consume only on initial activation, when the final URL is known.
+    pub restored_fragments: Option<(ServoUrl, (usize, usize))>,
 
     /// <https://html.spec.whatwg.org/multipage/#tn-session-history-traversal-queue>
     ///
@@ -128,6 +132,7 @@ impl ConstellationWebView {
             hovered_browsing_context_id: None,
             last_mouse_move_point: Default::default(),
             session_history: JointSessionHistory::new(),
+            restored_fragments: None,
             session_history_traversal_request_queue: Default::default(),
             ongoing_history_traversal_request: None,
             pending_viewport_details: Default::default(),

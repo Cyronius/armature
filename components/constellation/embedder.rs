@@ -41,7 +41,7 @@ pub enum ConstellationToEmbedderMsg {
     /// A top-level request started or left the pending list, before history commits.
     PendingNavigation(WebViewId, PipelineId, Option<ServoUrl>),
     /// The history state has changed.
-    HistoryChanged(WebViewId, Vec<ServoUrl>, usize),
+    HistoryChanged(WebViewId, Vec<ServoUrl>, usize, (usize, usize)),
     /// A pipeline exited, whether cleanly or because its content process died.
     PipelineExited(PipelineId),
 }

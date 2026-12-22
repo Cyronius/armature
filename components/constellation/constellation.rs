@@ -4105,6 +4105,9 @@ where
         );
         // Reuse the ordinary evicted-document traversal path. Only the selected
         // entry gets a live pipeline until the user traverses to another entry.
+        if history.fragment_steps != (0, 0) {
+            new_webview.restored_fragments = Some((load_data.url.clone(), history.fragment_steps));
+        }
         let dormant = |url| {
             NeedsToReload::Yes(
                 PipelineId::new(),
@@ -6211,11 +6214,23 @@ where
                 .rev()
                 .scan(current, project(false)),
         );
+        let fragment_count =
+            |diffs: &[SessionHistoryDiff]| {
+                diffs.iter().rev().take_while(|diff| matches!(diff,
+                SessionHistoryDiff::Hash { pipeline_reloader: NeedsToReload::No(id), .. }
+                    if *id == browsing_context.pipeline_id
+            )).count()
+            };
+        let fragment_steps = (
+            fragment_count(&session_history.past),
+            fragment_count(&session_history.future),
+        );
         self.constellation_to_embedder_proxy
             .send(ConstellationToEmbedderMsg::HistoryChanged(
                 webview_id,
                 entries,
                 current_index,
+                fragment_steps,
             ));
     }
 
@@ -6518,6 +6533,18 @@ where
             let _ = parent_pipeline.event_loop.send(msg);
         }
 
+        if change.browsing_context_id == BrowsingContextId::from(webview_id) &&
+            let Some(webview) = self.webviews.get_mut(&webview_id) &&
+            let Some((expected, steps)) = webview.restored_fragments.take() &&
+            change.new_browsing_context_info.is_some() &&
+            self.pipelines
+                .get(&pipeline_id)
+                .is_some_and(|pipeline| pipeline.url == expected)
+        {
+            webview
+                .session_history
+                .restore_fragments(pipeline_id, &expected, steps);
+        }
         self.change_session_history(change);
 
         if let Some(webview) = self.webviews.get_mut(&webview_id) {

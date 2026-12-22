@@ -53,7 +53,8 @@ pub(crate) struct History {
     state_id: Cell<Option<HistoryStateId>>,
     scroll_restoration: Cell<ScrollRestoration>,
     // Indexed by same-document entry, including repeated URLs and fragments.
-    scroll_entries: DomRefCell<Vec<(f32, f32, ScrollRestoration)>>,
+    // Restored fragment entries have no saved position until first visited.
+    scroll_entries: DomRefCell<Vec<Option<(f32, f32, ScrollRestoration)>>>,
     scroll_index: Cell<usize>,
     /// Whether the document pushed a state of its own, which it can traverse back to.
     pushed_state: Cell<bool>,
@@ -67,7 +68,7 @@ impl History {
             state: Heap::default(),
             state_id: Cell::new(None),
             scroll_restoration: Cell::new(ScrollRestoration::Auto),
-            scroll_entries: DomRefCell::new(vec![(0.0, 0.0, ScrollRestoration::Auto)]),
+            scroll_entries: DomRefCell::new(vec![None]),
             scroll_index: Cell::new(0),
             pushed_state: Cell::new(false),
         }
@@ -112,7 +113,7 @@ impl History {
     fn save_scroll_position(&self) {
         let offset = self.window.scroll_offset();
         self.scroll_entries.borrow_mut()[self.scroll_index.get()] =
-            (offset.x, offset.y, self.scroll_restoration.get());
+            Some((offset.x, offset.y, self.scroll_restoration.get()));
     }
 
     /// <https://html.spec.whatwg.org/multipage/#persisted-user-state>
@@ -121,7 +122,7 @@ impl History {
         let next = self.scroll_index.get() + 1;
         let mut entries = self.scroll_entries.borrow_mut();
         entries.truncate(next);
-        entries.push((0.0, 0.0, self.scroll_restoration.get()));
+        entries.push(None);
         self.scroll_index.set(next);
     }
 
@@ -135,13 +136,28 @@ impl History {
         steps: isize,
     ) {
         self.save_scroll_position();
-        let target = self.scroll_index.get().checked_add_signed(steps);
-        let saved = target.and_then(|index| {
-            let entry = self.scroll_entries.borrow().get(index).copied()?;
+        // The initial entry of a reopened tab can have predecessors as well
+        // as successors. Reserve their slots lazily. The constellation counts
+        // the actual diffs traversed, including skipped anchors.
+        let saved = {
+            let mut entries = self.scroll_entries.borrow_mut();
+            let target = self.scroll_index.get() as isize + steps;
+            if target < 0 {
+                let extra = target.unsigned_abs();
+                let size = entries.len() + extra;
+                entries.resize(size, None);
+                entries.rotate_right(extra);
+            }
+            let index = target.max(0) as usize;
+            if index >= entries.len() {
+                entries.resize(index + 1, None);
+            }
             self.scroll_index.set(index);
+            entries[index]
+        };
+        if let Some(entry) = saved {
             self.scroll_restoration.set(entry.2);
-            Some(entry)
-        });
+        }
 
         // Steps 5
         let document = self.window.Document();
@@ -152,10 +168,8 @@ impl History {
         let hash_changed = old_url.fragment() != url.fragment();
 
         // Step 8
-        if saved.is_none() &&
-            let Some(fragment) = url.fragment()
-        {
-            document.scroll_to_the_fragment(cx, fragment);
+        if saved.is_none() && self.scroll_restoration.get() == ScrollRestoration::Auto {
+            document.scroll_to_the_fragment(cx, url.fragment().unwrap_or(""));
         }
 
         // Step 11

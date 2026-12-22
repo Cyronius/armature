@@ -34,6 +34,62 @@ impl JointSessionHistory {
         }
     }
 
+    /// An undo initially creates a dormant document for every entry. Join only
+    /// the consecutive anchor steps from the original active document. Matching
+    /// URLs alone are insufficient evidence that two visits shared a document.
+    pub fn restore_fragments(
+        &mut self,
+        pipeline: PipelineId,
+        current: &ServoUrl,
+        steps: (usize, usize),
+    ) {
+        for (past, diffs, count) in [
+            (true, &mut self.past, steps.0),
+            (false, &mut self.future, steps.1),
+        ] {
+            let mut url = current.clone();
+            for (index, diff) in diffs.iter_mut().rev().enumerate() {
+                let SessionHistoryDiff::BrowsingContext {
+                    old_reloader,
+                    new_reloader,
+                    ..
+                } = diff
+                else {
+                    break;
+                };
+                let (near, far) = if past {
+                    (new_reloader, old_reloader)
+                } else {
+                    (old_reloader, new_reloader)
+                };
+                // The boundary to the next separate document must also lead back
+                // to the live pipeline, not the dormant anchor we just removed.
+                *near = NeedsToReload::No(pipeline);
+                if index >= count {
+                    break;
+                }
+                let NeedsToReload::Yes(_, load) = far else {
+                    break;
+                };
+                if !url.is_equal_excluding_fragments(&load.url) {
+                    break;
+                }
+                let adjacent = load.url.clone();
+                let (old_url, new_url) = if past {
+                    (adjacent.clone(), url)
+                } else {
+                    (url, adjacent.clone())
+                };
+                *diff = SessionHistoryDiff::Hash {
+                    pipeline_reloader: NeedsToReload::No(pipeline),
+                    old_url,
+                    new_url,
+                };
+                url = adjacent;
+            }
+        }
+    }
+
     pub fn history_length(&self) -> usize {
         self.past.len() + 1 + self.future.len()
     }

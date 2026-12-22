@@ -57,6 +57,8 @@ pub enum JavaScriptEvaluationScope {
 pub struct RestoredHistory {
     pub past: Vec<ServoUrl>,
     pub future: Vec<ServoUrl>,
+    /// Nearest consecutive fragment traversals in the active document, back and forward.
+    pub fragment_steps: (usize, usize),
 }
 
 /// Messages to the Constellation from the embedding layer, whether from `ServoRenderer` or

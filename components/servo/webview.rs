@@ -142,6 +142,7 @@ pub(crate) struct WebViewInner {
 
     /// The current index in the back / forward list.
     back_forward_list_index: usize,
+    fragment_steps: (usize, usize),
 }
 
 impl Drop for WebViewInner {
@@ -195,6 +196,7 @@ impl WebView {
             cursor: Cursor::Pointer,
             back_forward_list: Default::default(),
             back_forward_list_index: 0,
+            fragment_steps: (0, 0),
             user_content_manager: builder.user_content_manager.clone(),
         })));
 
@@ -606,6 +608,12 @@ impl WebView {
         );
     }
 
+    /// How many immediately adjacent back and forward steps in this document
+    /// are fragment navigations. Does not count child frames or pushState.
+    pub fn fragment_history_steps(&self) -> (usize, usize) {
+        self.inner().fragment_steps
+    }
+
     /// Snapshot of the navigation URLs and current index for in-memory tab recovery.
     pub fn navigation_history(&self) -> (Vec<Url>, usize) {
         let inner = self.inner();
@@ -857,10 +865,16 @@ impl WebView {
             .request_screenshot(self.id(), rect, Box::new(callback));
     }
 
-    pub(crate) fn set_history(self, new_back_forward_list: Vec<ServoUrl>, new_index: usize) {
+    pub(crate) fn set_history(
+        self,
+        new_back_forward_list: Vec<ServoUrl>,
+        new_index: usize,
+        fragment_steps: (usize, usize),
+    ) {
         {
             let mut inner_mut = self.inner_mut();
             inner_mut.back_forward_list_index = new_index;
+            inner_mut.fragment_steps = fragment_steps;
             inner_mut.back_forward_list = new_back_forward_list
                 .into_iter()
                 .map(ServoUrl::into_url)
@@ -1259,7 +1273,16 @@ impl WebViewBuilder {
         self.restored_history = servo_constellation_traits::RestoredHistory {
             past: past.into_iter().map(Into::into).collect(),
             future: future.into_iter().map(Into::into).collect(),
+            fragment_steps: (0, 0),
         };
+        self
+    }
+
+    /// After restored_history, retain the original document for adjacent anchor
+    /// traversals recorded by WebView::fragment_history_steps. Other entries
+    /// still load on demand, including a second visit to the same URL.
+    pub fn restored_fragment_steps(mut self, steps: (usize, usize)) -> Self {
+        self.restored_history.fragment_steps = steps;
         self
     }
 
