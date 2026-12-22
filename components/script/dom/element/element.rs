@@ -11,7 +11,7 @@ use std::cell::{Cell, LazyCell, RefCell};
 use std::default::Default;
 use std::rc::Rc;
 use std::str::FromStr;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::{fmt, mem};
 
 use app_units::Au;
@@ -240,9 +240,9 @@ pub struct Element {
     /// These flags are set by the style system to indicate the that certain
     /// operations may require restyling this element or its descendants.
     selector_flags: AtomicUsize,
-    /// Whether one of this element's children carried a relative selector flag. Sticky: once
-    /// set it stays set, only making later invalidations more conservative.
-    has_relative_selector_child: AtomicBool,
+    /// Relative selector flags ever seen on children. Retain bits after removal
+    /// so a removed anchor can still invalidate its siblings.
+    child_relative_selector_flags: AtomicUsize,
     rare_data: DomRefCell<Option<Box<ElementRareData>>>,
 
     /// Style data for this node. This is accessed and mutated by style
@@ -322,27 +322,26 @@ impl Element {
         )
     }
 
-    /// Remember that a child carries a relative selector flag, so that later child changes
-    /// don't have to scan every child to find out.
-    fn note_relative_selector_flags(&self, flags: ElementSelectorFlags) {
-        if !Self::flags_are_relative_selector(flags) {
-            return;
+    /// Layout workers can visit different children of the same parent.
+    fn record_child_selector_flags(&self, flags: ElementSelectorFlags) {
+        let bits = flags.bits();
+        if self.child_relative_selector_flags.load(Ordering::Relaxed) & bits != bits {
+            self.child_relative_selector_flags
+                .fetch_or(bits, Ordering::Relaxed);
         }
-        let Some(parent) = self.upcast::<Node>().GetParentNode() else {
-            return;
-        };
-        let Some(parent) = parent.downcast::<Element>() else {
-            return;
-        };
-        parent
-            .has_relative_selector_child
-            .store(true, Ordering::Relaxed);
+    }
+
+    fn child_selector_flags(&self) -> ElementSelectorFlags {
+        ElementSelectorFlags::from_bits_retain(
+            self.child_relative_selector_flags.load(Ordering::Relaxed),
+        )
     }
 
     /// A child change can affect a :has() anchor on an ancestor or a
-    /// preceding sibling of an ancestor. Include the parent of every such
-    /// anchor, since the selector can also style its following siblings.
-    /// The sticky child flags are an overestimate and survive removals.
+    /// preceding sibling of an ancestor. A subject like .card:has(img)
+    /// doesn't by itself require restyling all the other cards in a list.
+    /// Keep the parent for sibling searches, non-subject anchors (which
+    /// can style following siblings), and filtered :nth-child() counts.
     fn relative_selector_restyle_root(&self) -> Option<DomRoot<Element>> {
         if self.node.is_in_a_shadow_tree() {
             return self.owner_document().GetDocumentElement();
@@ -356,8 +355,15 @@ impl Element {
             if element.is_shadow_host() {
                 return self.owner_document().GetDocumentElement();
             }
-            if element.has_relative_selector_child.load(Ordering::Relaxed) ||
-                Self::flags_are_relative_selector(element.get_selector_flags())
+            let flags = element.get_selector_flags();
+            let children = element.child_selector_flags();
+            if Self::flags_are_relative_selector(flags) ||
+                children.intersects(
+                    ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_SIBLING |
+                        ElementSelectorFlags::ANCHORS_RELATIVE_SELECTOR_NON_SUBJECT,
+                ) ||
+                (!children.is_empty() &&
+                    flags.contains(ElementSelectorFlags::HAS_SLOW_SELECTOR_NTH_OF))
             {
                 root = DomRoot::from_ref(element);
             }
@@ -412,7 +418,7 @@ impl Element {
             class_list: Default::default(),
             state: Cell::new(state),
             selector_flags: Default::default(),
-            has_relative_selector_child: AtomicBool::new(false),
+            child_relative_selector_flags: Default::default(),
             rare_data: Default::default(),
             style_data: Default::default(),
         }
@@ -2119,6 +2125,11 @@ impl<'dom> LayoutDom<'dom, Element> {
     #[inline]
     pub(crate) fn insert_selector_flags(self, flags: ElementSelectorFlags) {
         debug_assert!(thread_state::get().is_layout());
+        // Flags only accumulate. Rebinding an already marked node updates
+        // its new parent's summary separately in bind_to_tree.
+        if self.get_selector_flags().contains(flags) {
+            return;
+        }
         self.unsafe_get()
             .selector_flags
             .fetch_or(flags.bits(), Ordering::Relaxed);
@@ -2127,10 +2138,7 @@ impl<'dom> LayoutDom<'dom, Element> {
             let Some(node) = self.upcast::<Node>().parent_node_ref() &&
             let Some(parent) = node.downcast::<Element>()
         {
-            parent
-                .unsafe_get()
-                .has_relative_selector_child
-                .store(true, Ordering::Relaxed);
+            parent.unsafe_get().record_child_selector_flags(flags);
         }
     }
 
@@ -5787,7 +5795,13 @@ impl VirtualMethods for Element {
 
         // A child inserted with relative selector flags already set still has to count for its
         // parent's `:has()` invalidation.
-        self.note_relative_selector_flags(self.get_selector_flags());
+        let flags = self.get_selector_flags();
+        if Self::flags_are_relative_selector(flags) &&
+            let Some(parent) = self.upcast::<Node>().GetParentNode() &&
+            let Some(parent) = parent.downcast::<Element>()
+        {
+            parent.record_child_selector_flags(flags);
+        }
 
         if !context.is_in_tree() {
             return;
@@ -5838,8 +5852,7 @@ impl VirtualMethods for Element {
 
         let flags = self.get_selector_flags();
         if self.node.is_connected() &&
-            (Self::flags_are_relative_selector(flags) ||
-                self.has_relative_selector_child.load(Ordering::Relaxed)) &&
+            (Self::flags_are_relative_selector(flags) || !self.child_selector_flags().is_empty()) &&
             let Some(root) = self.relative_selector_restyle_root()
         {
             let doc = self.owner_document();

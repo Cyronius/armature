@@ -5187,6 +5187,13 @@ impl Document {
         if attr.local_name() == &local_name!("style") {
             entry.hint.insert(RestyleHint::RESTYLE_STYLE_ATTRIBUTE);
         }
+        // Descendants can match a different :lang() without any change to
+        // their own attributes or to the computed style of this element.
+        if attr.local_name() == &local_name!("lang") &&
+            (attr.namespace() == &ns!() || attr.namespace() == &ns!(xml))
+        {
+            entry.hint.insert(RestyleHint::RESTYLE_DESCENDANTS);
+        }
 
         if vtable_for(el.upcast()).attribute_affects_presentational_hints(attr) ||
             el.check_style_on_self_or_eager_pseudos(|style| {
