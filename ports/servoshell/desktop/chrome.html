@@ -267,8 +267,8 @@
   .tab[aria-current] { min-width: 156px; --row: var(--toolbar); color: var(--text); box-shadow: inset 0 3px 0 var(--accent), 0 0 0 1px var(--line); }
   #tabs.tiled .tab { flex: none; width: var(--tab-cell); min-width: 0; }
   .tab .close { display: none; width: 24px; height: 24px; color: var(--dim); margin-left: -4px; }
-  .tab.marked { --row: var(--active); color: var(--text); box-shadow: inset 0 0 0 2px var(--accent); }
-  .tab.marked[aria-current] { --row: var(--toolbar); box-shadow: inset 0 0 0 2px var(--accent), inset 0 5px 0 var(--accent); }
+  .tab.marked { --row: var(--toolbar); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+  .tab.marked[aria-current] { --row: var(--active); font-weight: 600; box-shadow: inset 0 4px 0 var(--accent); }
   #strip.selecting .tab:focus-visible { outline: 1px dashed var(--text); outline-offset: -5px; }
   .tab.menu-target { outline: 2px solid var(--accent); outline-offset: -2px; }
   #selection-count { flex: none; padding: 0 8px; height: 30px; border-radius: 6px; color: var(--accent); font-weight: 600; }
@@ -306,6 +306,8 @@
   #undo-tabs { display: flex; align-items: center; flex: none; gap: 6px; margin-left: auto; padding: 0 10px; height: 30px; color: var(--accent); font-weight: 600; border-radius: 6px; }
   /* Recovery must never displace another tab's close target. */
   #undo-tabs .shortcut { font-size: 11px; font-weight: 400; color: var(--dim); }
+  #undo-tabs .closed-title { display: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 400; }
+  #strip #undo-tabs.named .closed-title { display: block; }
   #toolbar #undo-tabs .shortcut, #toolbar.finding #undo-tabs { display: none; }
   @media (max-width: 700px) {
     #toolbar #undo-tabs { padding: 0 6px; }
@@ -1636,17 +1638,18 @@
       for (const [number, members] of windows) section("Window " + number, members);
     } else if (view === "bookmarkName") {
       if (!text) return [{empty: "Enter a bookmark name"}];
-      const unchanged = classic && justBookmarked && text === opened;
-      list.push({title: unchanged ? "Bookmark saved" : "Save bookmark name", icon: "star",
+      list.push({title: classic && justBookmarked ? "Save bookmark" : "Save bookmark name", icon: "star",
         sub: classic ? tabLocation({url: bookmarkBeingEdited}) : text, key: "Enter",
         run: () => {
+          const unchanged = classic && justBookmarked && input.value === opened;
           saveBookmarkName();
           closeBar();
-          confirmName();
+          if (unchanged) showNotice("Bookmark saved");
+          else confirmName();
         }});
       list.push({icon: "bookmark", title: "View bookmarks", sub: classic ? "" : tabLocation({url: bookmarkBeingEdited}),
         key: "Ctrl+B", run: () => openSidebar("bookmarks")});
-      if (classic && justBookmarked) list.push({icon: "undo", title: "Undo bookmark", key: "Esc", run: cancelNewBookmark});
+      if (classic) list.push({icon: "close", title: "Cancel", key: "Esc", run: cancelBookmarkEdit});
     } else if (view === "rename") {
       const group = currentGroup();
       if (group) list.push({icon: "pencil", title: text ? `Name this ${classic ? "tab group" : "line"} ${text}` : `Type a name for this ${classic ? "tab group" : "line"}`, key: "Enter",
@@ -1863,6 +1866,7 @@
     const tabMode = classic && searchingTabs;
     crumb.hidden = view === "root" && !tabMode;
     if (classic && view === "find") crumb.title = "Close Find (Esc)";
+    else if (classic && view === "bookmarkName") crumb.title = justBookmarked ? "Cancel bookmark (Esc)" : "Cancel rename (Esc)";
     else if (tabMode) crumb.title = "Leave tab search";
     else crumb.removeAttribute("title");
     if (view !== "root" || tabMode) {
@@ -1870,11 +1874,12 @@
       const label = tabMode ? "Tabs" : classic && view === "rename" ? "Rename tab group" :
         classic && view === "bookmarkName" ? "Bookmark name" : VIEWS[view][0];
       crumb.prepend(label);
-      crumb.setAttribute("aria-label", tabMode ? "Leave tab search" : "Leave " + label);
+      crumb.setAttribute("aria-label", classic && view === "bookmarkName" ? crumb.title :
+        tabMode ? "Leave tab search" : "Leave " + label);
     }
     const prompt = searchingTabs ? "Search open tabs" : PLACEHOLDER[view];
     byId("ghost").textContent = classic && view === "find" ?
-      (lastFind && windowWidth >= 970 ? "Find · F3 to repeat" : "Find") :
+      (lastFind && windowWidth >= 970 ? "Find · F3 repeats “" + lastFind.slice(0, 32) + "”" : "Find") :
       classic && view === "root" && !searchingTabs ? "Search or enter address" : prompt;
     byId("ghost").hidden = Boolean(input.value);
     input.setAttribute("aria-label", prompt);
@@ -1925,7 +1930,7 @@
       ["Try part of the title or address", "Esc to close"]) :
       switching ? ["Arrows to move", "Enter to switch", leave] :
       view === "bookmarkName" ? (justBookmarked ?
-        ["Enter to keep bookmark", "Esc to cancel"] : ["Enter to save name", "Esc keeps the original name"]) :
+        ["Enter to save", "Esc to cancel"] : ["Enter to save name", "Esc keeps the original name"]) :
       view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       docked ? [leave, "Type for commands"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
@@ -2199,7 +2204,11 @@
     suggestionsDismissed = false;
     pristine = false; selected = 0; render();
   };
-  byId("crumb").onclick = () => classic && view === "find" ? closeBar() : openBar("root");
+  byId("crumb").onclick = () => {
+    if (classic && view === "bookmarkName") cancelBookmarkEdit();
+    else if (classic && view === "find") closeBar();
+    else openBar("root");
+  };
   byId("entry").onsubmit = event => event.preventDefault();
   // On the board, Tab leaves the field for the tiles, and the field goes back to rest.
   byId("bar").addEventListener("focusout", () => setTimeout(() => {
@@ -2252,8 +2261,8 @@
       }
     } else if (event.key === "Escape") {
       event.preventDefault();
-      if (classic && view === "bookmarkName" && justBookmarked) {
-        cancelNewBookmark();
+      if (classic && view === "bookmarkName") {
+        cancelBookmarkEdit();
       } else if (pristine && returnToFind && returnToFind.tab === active()?.id && returnToFind.url === active()?.url) {
         const {text, state} = returnToFind;
         openBar("find", {value: text});
@@ -2266,7 +2275,8 @@
       } else closeBar();
     } else if (event.key === "Backspace" && !input.value && view !== "root" && !(classic && view === "find")) {
       event.preventDefault();
-      openBar("root");
+      if (classic && view === "bookmarkName") cancelBookmarkEdit();
+      else openBar("root");
     }
   });
 
@@ -2909,6 +2919,12 @@
       applySettings();
     }
   }
+  function syncSidebarWidth() {
+    const width = sideWidth();
+    const style = document.documentElement.style;
+    style.setProperty("--side-inset", width + "px");
+    if (width) style.setProperty("--side-width", width + "px");
+  }
   function applySettings() {
     const themed = applyTheme();
     const next = settings.layout !== "chromeless";
@@ -2919,8 +2935,7 @@
     }
     const style = document.documentElement.style;
     style.setProperty("--top", topHeight() + "px");
-    style.setProperty("--side-inset", sideWidth() + "px");
-    if (sideWidth()) style.setProperty("--side-width", sideWidth() + "px");
+    syncSidebarWidth();
     if (themed) { stripDrawn = bookbarDrawn = ""; render(); renderBoard(); }
     renderClassic();
     renderPages();
@@ -3103,7 +3118,8 @@
     downloadsWereOpen = !byId("appmenu").hidden && menuAt?.id === "downloads" && inside("downloads-button");
     if (!byId("appmenu").hidden && !inside("appmenu") && !inside("menu-button")) closeMenu(false);
     // Keep edits live until the shell confirms which tab actually became active.
-    if (surface === "bar" && !inside("bar") && !inside("urlbar") && !inside("strip"))
+    if (surface === "bar" && !inside("bar") && !inside("urlbar") && !inside("strip") &&
+        !(view === "find" && (inside("menu-button") || inside("appmenu"))))
       closeBar(false, inside("menu-button"));
   }, true);
   document.addEventListener("keydown", event => {
@@ -3128,7 +3144,7 @@
   document.addEventListener("focusin", event => {
     clearPageHint();
     if (classic && surface === "bar" && event.target !== input && !byId("bar").contains(event.target) &&
-        !(view === "find" && byId("urlbar").contains(event.target)))
+        !(view === "find" && (byId("urlbar").contains(event.target) || byId("appmenu").contains(event.target))))
       closeBar(false, byId("menu-button").contains(event.target));
   });
   let stripDrawn = "", stripTabs = null, stripWidth = 0, lastOrder = "";
@@ -3167,7 +3183,7 @@
     strip.classList.toggle("tiled", tiled);
     if (tiled) {
       const available = strip.clientWidth + 2;
-      const count = Math.max(1, Math.floor(available / 118));
+      const count = Math.max(1, Math.floor(available / 146));
       const pitch = Math.max(118, available / count);
       const cell = (pitch - 2) + "px";
       if (strip.style.getPropertyValue("--tab-cell") !== cell) strip.style.setProperty("--tab-cell", cell);
@@ -3237,7 +3253,7 @@
     selectionOwner = markedTabs.size ? current : null;
     selectionCount.hidden = !markedTabs.size;
     byId("strip").classList.toggle("selecting", markedTabs.size > 0);
-    selectionCount.textContent = markedTabs.size ? markedTabs.size + " selected ×" : "";
+    selectionCount.textContent = markedTabs.size ? markedTabs.size + " selected · Clear" : "";
     for (const node of nodes) {
       const selected = markedTabs.has(node.dataset.tab);
       const foreground = node.dataset.tab === current;
@@ -3297,6 +3313,23 @@
     saveLines();
     renderStrip();
     if (pin) byId("pins").querySelector(`[data-tab="${id}"]`)?.scrollIntoView({inline:"nearest"});
+  }
+  function changeMarkedTabs(action) {
+    if (!markedTabs.size) return;
+    if (action === "group") {
+      const group = newGroup();
+      // Only move selected tabs. Detach branches crossing the boundary
+      // in either direction, preserving opener order inside the selection.
+      for (const [id, entry] of placed) {
+        if (markedTabs.has(id)) entry.group = group;
+        if (entry.parent && markedTabs.has(id) !== markedTabs.has(entry.parent)) entry.parent = null;
+      }
+    } else {
+      for (const id of markedTabs) placed.get(id).pin = action === "pin";
+    }
+    clearSelection();
+    syncLines();
+    renderClassic();
   }
   function updateTabLabel(element, {title, label = title, tab}) {
     const location = tabLocation(tab);
@@ -3588,6 +3621,7 @@
     // Only use the trailing space once all ungrouped tabs fit at their
     // full width, including the gap, the controls and the shortcut hint.
     const roomy = groups.length <= 1 && !groups[0]?.name && tabs.length * 266 + 320 <= windowWidth;
+    undoTabs.classList.toggle("named", roomy && tabs.length * 266 + 500 <= windowWidth);
     if (roomy && undoTabs.parentNode !== byId("strip")) byId("strip").append(undoTabs);
     if (!roomy && undoTabs.parentNode !== byId("toolbar")) byId("actions").before(undoTabs);
   }
@@ -3597,6 +3631,9 @@
     if (!batch) return;
     placeUndo();
     undoTabs.replaceChildren(iconNode("undo"), make("span", "", "Undo close"), make("span", "shortcut", "Ctrl+Shift+T"));
+    if (browser.reopenCount === 1 && browser.reopenTitle) {
+      undoTabs.lastChild.before(make("span", "closed-title", browser.reopenTitle));
+    }
     undoTabs.title = reopenLabel() + " (Ctrl+Shift+T)";
     undoTabs.setAttribute("aria-label", undoTabs.title);
     undoTabs.onclick = () => send("reopenTab", {batch});
@@ -3612,9 +3649,9 @@
   }
   byId("zoom-level").onclick = () => send("resetZoom");
   let bookmarkBeingEdited, bookmarkSource, pendingBookmark, pendingName;
-  function cancelNewBookmark() {
-    if (!justBookmarked || view !== "bookmarkName") return;
-    send("bookmark", {remove: bookmarkBeingEdited, cancel: true});
+  function cancelBookmarkEdit() {
+    if (view !== "bookmarkName") return;
+    if (justBookmarked) send("bookmark", {remove: bookmarkBeingEdited, cancel: true});
     closeBar();
   }
   function saveBookmarkName() {
@@ -3745,10 +3782,17 @@
     const group = groups.find(entry => entry.id === placed.get(tab.id)?.group);
     const pin = placed.get(tab.id)?.pin;
     const others = tabs.filter(other => other.id !== tab.id && !placed.get(other.id)?.pin);
-    if (markedTabs.has(tab.id)) return [
-      {icon: "close", title: "Close " + markedTabs.size + " tabs", key: "Ctrl+W", run: () => closeInStrip(tab.id)},
-      {icon: "undo", title: "Clear selection", key: "Esc", run: clearSelection},
-    ];
+    if (markedTabs.has(tab.id)) {
+      const pinned = [...markedTabs].every(id => placed.get(id)?.pin);
+      const count = markedTabs.size + " tabs";
+      return [
+        {icon: "pin", title: (pinned ? "Unpin " : "Pin ") + count, run: () => changeMarkedTabs(pinned ? "unpin" : "pin")},
+        {icon: "route", title: "Move " + count + " to a new group", run: () => changeMarkedTabs("group")},
+        null,
+        {icon: "close", title: "Close " + count, key: "Ctrl+W", run: () => closeInStrip(tab.id)},
+        {icon: "undo", title: "Clear selection", key: "Esc", run: clearSelection},
+      ];
+    }
     return [
       {icon: "pin", title: pin ? "Unpin tab" : "Pin tab", run: () => setTabPin(tab.id, !pin)},
       {icon: "reload", title: "Reload tab", key: tab.active ? "Ctrl+R" : "", run: () => send("reload", {tab: tab.id})},
@@ -3799,7 +3843,8 @@
   function openMenu(list = menuRows(), at = null, keyboard = false) {
     dismissHint();
     menuOpener = keyboard ? document.activeElement?.closest("#strip .tab, #classic button") : null;
-    closeBar(false, true);
+    if (classic && surface === "bar" && view === "find") menuOpener = input;
+    else closeBar(false, true);
     menuAt = at;
     const menu = byId("appmenu");
     menu.classList.toggle("recovery", Boolean(at) && list.some(row => row?.kind === "reopen"));
@@ -3867,7 +3912,12 @@
   byId("strip").onclick = event => {
     if (event.target === byId("strip") || event.target === byId("tabs")) document.elementFromPoint(event.clientX, 20)?.closest?.("#tabs .tab")?.click();
   };
-  byId("tabs").addEventListener("wheel", event => { byId("tabs").scrollLeft += event.deltaY || event.deltaX; event.preventDefault(); }, {passive: false});
+  for (const list of [byId("tabs"), byId("pins")]) {
+    list.addEventListener("wheel", event => {
+      list.scrollLeft += event.deltaY || event.deltaX;
+      event.preventDefault();
+    }, {passive: false});
+  }
   byId("appmenu").oncontextmenu = event => event.preventDefault();
   byId("appmenu").addEventListener("keydown", event => {
     const items = [...byId("appmenu").querySelectorAll(".row")];
@@ -3881,7 +3931,11 @@
     }
     const at = items.indexOf(zoom?.firstElementChild || document.activeElement);
     const next = {ArrowDown: at + 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: items.length - 1}[event.key];
-    if (event.key === "Escape") closeMenu();
+    if (event.key === "Escape") {
+      // The document also handles Escape for the Find field under this menu.
+      event.stopPropagation();
+      closeMenu();
+    }
     else if (next !== undefined) items[(next + items.length) % items.length]?.focus();
     else return;
     event.preventDefault();
@@ -4873,7 +4927,12 @@
       const current = new Map(tabs.map(tab => [tab.id, tab]));
       for (const [id, item] of closedFind) {
         const tab = current.get(id);
-        if (!tab || tab.loading || tab.url !== item.url) closedFind.delete(id);
+        if (!tab) closedFind.delete(id);
+        else if (tab.loading || tab.url !== item.url) {
+          // A navigation invalidates every match position. Keep only a
+          // same-tab hint in case Back returns to this document.
+          item.state = null;
+        }
       }
     }
     if (drafts.size) {
@@ -4928,8 +4987,10 @@
     if (batchChanged) showUndo(state.reopenBatch);
     document.body.classList.toggle("privacy", Boolean(state.privacy));
     const [width, height] = state.window || [];
+    const resized = width && width !== windowWidth;
     windowWidth = width || windowWidth;
     windowHeight = height || windowHeight;
+    if (resized && classic && settings.sidebar) syncSidebarWidth();
     if (width) document.documentElement.style.setProperty("--bar-width", Math.min(640, width) + "px");
     if (height) {
       document.documentElement.style.setProperty("--bar-height", Math.max(160, Math.min(520, height - 80)) + "px");
@@ -5051,11 +5112,12 @@
     else if (name === "bookmark") { if (browser.canBookmark) bookmarkPage(); }
     else if (classic && name === "find") {
       if (view !== "find" || surface !== "bar") {
-        const saved = closedFind.get(active()?.id);
+        const previous = closedFind.get(active()?.id);
+        const saved = previous?.url === active()?.url ? previous : null;
         if (saved) Object.assign(findOptions, saved.options);
         openBar("find", {value: saved?.text || ""});
         // Recount without changing the user's selection or reading position.
-        if (saved && saved.state.text === saved.text) {
+        if (saved && (!saved.state || saved.state.text === saved.text)) {
           runFind(false, false, false, true);
         } else if (saved) {
           // Escape can finish the search before the count reaches the toolbar.
