@@ -1900,8 +1900,8 @@ impl ScriptThread {
                 new_pipeline_id,
                 reason,
             ),
-            ScriptThreadMessage::UpdateHistoryState(pipeline_id, history_state_id, url) => {
-                self.handle_update_history_state_msg(cx, pipeline_id, history_state_id, url)
+            ScriptThreadMessage::UpdateHistoryState(pipeline_id, history_state_id, url, steps) => {
+                self.handle_update_history_state_msg(cx, pipeline_id, history_state_id, url, steps)
             },
             ScriptThreadMessage::RemoveHistoryStates(pipeline_id, history_states) => {
                 self.handle_remove_history_states(cx, pipeline_id, history_states)
@@ -3258,11 +3258,14 @@ impl ScriptThread {
         pipeline_id: PipelineId,
         history_state_id: Option<HistoryStateId>,
         url: ServoUrl,
+        steps: isize,
     ) {
         let Some(window) = self.documents.borrow().find_window(pipeline_id) else {
             return warn!("update history state after pipeline {pipeline_id} closed.",);
         };
-        window.History(cx).activate_state(cx, history_state_id, url);
+        window
+            .History(cx)
+            .activate_state(cx, history_state_id, url, steps);
     }
 
     fn handle_remove_history_states(

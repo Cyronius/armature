@@ -12,6 +12,7 @@ use js::jsval::{JSVal, NullValue, UndefinedValue};
 use js::rust::{HandleValue, MutableHandleValue};
 use net_traits::CoreResourceMsg;
 use profile_traits::generic_channel;
+use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 use servo_base::generic_channel::GenericSend;
 use servo_base::id::HistoryStateId;
@@ -23,7 +24,7 @@ use servo_url::ServoUrl;
 
 use crate::dom::bindings::codegen::Bindings::HistoryBinding::{HistoryMethods, ScrollRestoration};
 use crate::dom::bindings::codegen::Bindings::LocationBinding::Location_Binding::LocationMethods;
-use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
+use crate::dom::bindings::codegen::Bindings::WindowBinding::{ScrollBehavior, WindowMethods};
 use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::reflector::DomGlobal;
@@ -51,6 +52,9 @@ pub(crate) struct History {
     #[no_trace]
     state_id: Cell<Option<HistoryStateId>>,
     scroll_restoration: Cell<ScrollRestoration>,
+    // Indexed by same-document entry, including repeated URLs and fragments.
+    scroll_entries: DomRefCell<Vec<(f32, f32, ScrollRestoration)>>,
+    scroll_index: Cell<usize>,
     /// Whether the document pushed a state of its own, which it can traverse back to.
     pushed_state: Cell<bool>,
 }
@@ -63,6 +67,8 @@ impl History {
             state: Heap::default(),
             state_id: Cell::new(None),
             scroll_restoration: Cell::new(ScrollRestoration::Auto),
+            scroll_entries: DomRefCell::new(vec![(0.0, 0.0, ScrollRestoration::Auto)]),
+            scroll_index: Cell::new(0),
             pushed_state: Cell::new(false),
         }
     }
@@ -103,6 +109,22 @@ impl History {
         Ok(())
     }
 
+    fn save_scroll_position(&self) {
+        let offset = self.window.scroll_offset();
+        self.scroll_entries.borrow_mut()[self.scroll_index.get()] =
+            (offset.x, offset.y, self.scroll_restoration.get());
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#persisted-user-state>
+    pub(crate) fn push_scroll_entry(&self) {
+        self.save_scroll_position();
+        let next = self.scroll_index.get() + 1;
+        let mut entries = self.scroll_entries.borrow_mut();
+        entries.truncate(next);
+        entries.push((0.0, 0.0, self.scroll_restoration.get()));
+        self.scroll_index.set(next);
+    }
+
     /// <https://html.spec.whatwg.org/multipage/#history-traversal>
     /// Steps 5-16
     pub(crate) fn activate_state(
@@ -110,7 +132,17 @@ impl History {
         cx: &mut JSContext,
         state_id: Option<HistoryStateId>,
         url: ServoUrl,
+        steps: isize,
     ) {
+        self.save_scroll_position();
+        let target = self.scroll_index.get().checked_add_signed(steps);
+        let saved = target.and_then(|index| {
+            let entry = self.scroll_entries.borrow().get(index).copied()?;
+            self.scroll_index.set(index);
+            self.scroll_restoration.set(entry.2);
+            Some(entry)
+        });
+
         // Steps 5
         let document = self.window.Document();
         let old_url = document.url();
@@ -120,7 +152,9 @@ impl History {
         let hash_changed = old_url.fragment() != url.fragment();
 
         // Step 8
-        if let Some(fragment) = url.fragment() {
+        if saved.is_none() &&
+            let Some(fragment) = url.fragment()
+        {
             document.scroll_to_the_fragment(cx, fragment);
         }
 
@@ -174,6 +208,12 @@ impl History {
                 &self.window,
                 self.state.as_handle_value(),
             );
+        }
+
+        // Restore after popstate and before hashchange. An explicit manual
+        // policy belongs to the destination entry and suppresses anchor jumps.
+        if let Some((x, y, ScrollRestoration::Auto)) = saved {
+            self.window.scroll(cx, x, y, ScrollBehavior::Instant);
         }
 
         // Step 16.3
@@ -271,6 +311,7 @@ impl History {
         // Step 8
         let state_id = match push_or_replace {
             PushOrReplace::Push => {
+                self.push_scroll_entry();
                 let state_id = HistoryStateId::new();
                 self.state_id.set(Some(state_id));
                 let msg = ScriptToConstellationMessage::PushHistoryState(state_id, new_url.clone());

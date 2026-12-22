@@ -345,6 +345,9 @@ fn navigate_to_fragment(
     // Step 10. Let scriptHistoryLength be history's length.
     // Step 11. If historyHandling is "push", then:
     // Step 13. Set navigable's active session history entry to historyEntry.
+    if history_handling != NavigationHistoryBehavior::Replace {
+        window.History(cx).push_scroll_entry();
+    }
     window.send_to_constellation(ScriptToConstellationMessage::NavigatedToFragment(
         url.clone(),
         history_handling,

@@ -264,7 +264,7 @@ pub enum ScriptThreadMessage {
         UpdatePipelineIdReason,
     ),
     /// Updates the history state and url of a given pipeline.
-    UpdateHistoryState(PipelineId, Option<HistoryStateId>, ServoUrl),
+    UpdateHistoryState(PipelineId, Option<HistoryStateId>, ServoUrl, isize),
     /// Removes inaccesible history states.
     RemoveHistoryStates(PipelineId, Vec<HistoryStateId>),
     /// Focus a `Document` as part of the focusing steps which focuses all parent `Document`s of a

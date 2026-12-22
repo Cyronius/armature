@@ -1672,9 +1672,9 @@ where
             EmbedderToConstellationMessage::AllowNavigationResponse(pipeline_id, allowed) => {
                 self.handle_allow_navigation_response(pipeline_id, allowed);
             },
-            // Load a new page from a typed url
-            // If there is already a pending page (self.pending_changes), it will not be overridden;
-            // However, if the id is not encompassed by another change, it will be.
+            // An explicit embedder load supersedes a previous top-level navigation.
+            // Resolve the pending ID here so even two loads in one turn work before
+            // the embedder receives the first pending-navigation notification.
             EmbedderToConstellationMessage::LoadUrl(webview_id, url_request) => {
                 let mut load_data = LoadData::new_for_new_unrelated_webview(url_request.url);
 
@@ -1689,6 +1689,9 @@ where
                         return warn!("{}: LoadUrl for unknown browsing context", webview_id);
                     },
                 };
+                if let Some(pending) = self.pending_top_level_navigation(webview_id) {
+                    self.handle_abort_load_url_msg(webview_id, pending);
+                }
                 // Since this is a top-level load, initiated by the embedder, go straight to load_url,
                 // bypassing schedule_navigation.
                 self.load_url(
@@ -1761,14 +1764,7 @@ where
             EmbedderToConstellationMessage::CancelNavigation(webview_id, pipeline_id) => {
                 // A delayed Stop must never cancel an iframe, a replacement request or
                 // a document that has already committed.
-                let pending = self.webviews.get(&webview_id).is_some_and(|view| {
-                    view.pending_changes.iter().any(|change| {
-                        change.new_pipeline_id == pipeline_id &&
-                            change.browsing_context_id == BrowsingContextId::from(webview_id) &&
-                            change.new_browsing_context_info.is_none()
-                    })
-                });
-                if pending {
+                if self.pending_top_level_navigation(webview_id) == Some(pipeline_id) {
                     self.handle_abort_load_url_msg(webview_id, pipeline_id);
                 }
             },
@@ -5116,6 +5112,18 @@ where
         }
     }
 
+    fn pending_top_level_navigation(&self, webview_id: WebViewId) -> Option<PipelineId> {
+        self.webviews
+            .get(&webview_id)?
+            .pending_changes
+            .iter()
+            .find(|change| {
+                change.browsing_context_id == BrowsingContextId::from(webview_id) &&
+                    change.new_browsing_context_info.is_none()
+            })
+            .map(|change| change.new_pipeline_id)
+    }
+
     #[servo_tracing::instrument(skip_all)]
     fn handle_abort_load_url_msg(&mut self, webview_id: WebViewId, new_pipeline_id: PipelineId) {
         if self
@@ -5230,6 +5238,10 @@ where
         let mut browsing_context_changes = FxHashMap::<BrowsingContextId, NeedsToReload>::default();
         let mut pipeline_changes =
             FxHashMap::<PipelineId, (Option<HistoryStateId>, ServoUrl)>::default();
+        // A single go(delta) can traverse several entries of the same document
+        // interleaved with changes in other frames. Each document keeps its own
+        // scroll positions, so count only the steps in that pipeline.
+        let mut steps = FxHashMap::<PipelineId, isize>::default();
         let mut url_to_load = FxHashMap::<PipelineId, ServoUrl>::default();
         let webview_id = traversal_request.webview_id;
 
@@ -5269,6 +5281,7 @@ where
                                 ..
                             } => match *pipeline_reloader {
                                 NeedsToReload::No(pipeline_id) => {
+                                    *steps.entry(pipeline_id).or_default() += 1;
                                     pipeline_changes.insert(
                                         pipeline_id,
                                         (Some(new_history_state_id), new_url.clone()),
@@ -5284,6 +5297,7 @@ where
                                 ..
                             } => match *pipeline_reloader {
                                 NeedsToReload::No(pipeline_id) => {
+                                    *steps.entry(pipeline_id).or_default() += 1;
                                     let state = pipeline_changes
                                         .get(&pipeline_id)
                                         .and_then(|change| change.0);
@@ -5326,6 +5340,7 @@ where
                                 ..
                             } => match *pipeline_reloader {
                                 NeedsToReload::No(pipeline_id) => {
+                                    *steps.entry(pipeline_id).or_default() -= 1;
                                     pipeline_changes.insert(
                                         pipeline_id,
                                         (old_history_state_id, old_url.clone()),
@@ -5341,6 +5356,7 @@ where
                                 ..
                             } => match *pipeline_reloader {
                                 NeedsToReload::No(pipeline_id) => {
+                                    *steps.entry(pipeline_id).or_default() -= 1;
                                     let state = pipeline_changes
                                         .get(&pipeline_id)
                                         .and_then(|change| change.0);
@@ -5373,7 +5389,12 @@ where
             .collect();
 
         for (pipeline_id, (history_state_id, url)) in pipeline_changes.drain() {
-            self.update_pipeline_history_state(pipeline_id, history_state_id, url);
+            self.update_pipeline_history_state(
+                pipeline_id,
+                history_state_id,
+                url,
+                steps[&pipeline_id],
+            );
         }
 
         self.notify_history_changed(webview_id);
@@ -5607,12 +5628,14 @@ where
         pipeline_id: PipelineId,
         history_state_id: Option<HistoryStateId>,
         url: ServoUrl,
+        steps: isize,
     ) {
         if let Some(pipeline) = self.pipelines.get_mut(&pipeline_id) {
             pipeline.history_state_id = history_state_id;
             pipeline.url = url.clone();
         }
-        let msg = ScriptThreadMessage::UpdateHistoryState(pipeline_id, history_state_id, url);
+        let msg =
+            ScriptThreadMessage::UpdateHistoryState(pipeline_id, history_state_id, url, steps);
         self.send_message_to_pipeline(pipeline_id, msg, "History state updated after closure");
     }
 
