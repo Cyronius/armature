@@ -38,6 +38,7 @@ use unicode_bidi::Level;
 use webrender_api as wr;
 use webrender_api::units::LayoutTransform;
 
+use crate::dom::NodeExt;
 use crate::dom_traversal::{Contents, NodeAndStyleInfo};
 use crate::fragment_tree::FragmentFlags;
 use crate::geom::{
@@ -83,7 +84,14 @@ impl DisplayGeneratingBox {
         // > When the display property of a replaced element computes to one of
         // > the layout-internal values, it is handled as having a used value of
         // > inline.
-        if matches!(self, Self::LayoutInternal(_)) && contents.is_replaced() {
+        //
+        // HTML breaks also participate in the surrounding line regardless of display.
+        // A separate block would add a second break around the newline in br::before.
+        // https://html.spec.whatwg.org/multipage/#phrasing-content-3
+        if (matches!(self, Self::LayoutInternal(_)) && contents.is_replaced()) ||
+            info.node.is_html_br_element() ||
+            info.node.is_html_wbr_element()
+        {
             Self::OutsideInside {
                 outside: DisplayOutside::Inline,
                 inside: DisplayInside::Flow {
