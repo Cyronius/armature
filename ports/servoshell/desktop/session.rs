@@ -171,9 +171,19 @@ impl SavedWindow {
     }
 
     pub(crate) fn open(self, state: &Rc<RunningAppState>, platform: Rc<dyn PlatformWindow>) {
+        self.open_with(state, platform, |_, _, _, _| {});
+    }
+
+    pub(super) fn open_with(
+        self,
+        state: &Rc<RunningAppState>,
+        platform: Rc<dyn PlatformWindow>,
+        mut restore: impl FnMut(&crate::window::ServoShellWindow, usize, &servo::WebView, usize),
+    ) {
         let lines = self.lines;
         let mut tabs = self.tabs.into_iter();
         let Some(first) = tabs.next() else { return };
+        let past = first.past.len();
         let window = state.open_window(
             platform,
             TopLevelWebViewCreationRequest::Restored(first),
@@ -184,11 +194,16 @@ impl SavedWindow {
         {
             chrome.lines.replace(lines);
         }
-        for tab in tabs {
-            window.create_toplevel_webview(
+        if let Some(view) = window.active_webview() {
+            restore(&window, 0, &view, past);
+        }
+        for (index, tab) in tabs.enumerate() {
+            let past = tab.past.len();
+            let view = window.create_toplevel_webview(
                 state.clone(),
                 TopLevelWebViewCreationRequest::Restored(tab),
             );
+            restore(&window, index + 1, &view, past);
         }
         window.activate_webview_by_index(self.selected);
     }

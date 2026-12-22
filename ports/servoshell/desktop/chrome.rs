@@ -607,7 +607,7 @@ pub(crate) struct BrowserData {
     sessions: Vec<SavedWindow>,
     /// Same-process window undo. Separate from the persisted session, since
     /// these may contain local files. Never collect from privacy windows.
-    closed_windows: Vec<(Instant, SavedWindow)>,
+    closed_windows: Vec<(Instant, ClosedWindow)>,
     pub(crate) tab_history: HashMap<servo::WebViewId, Option<Rc<SavedTab>>>,
     /// The tab that opened each tab, for tabs opened by a page.
     pub(crate) openers: HashMap<servo::WebViewId, servo::WebViewId>,
@@ -722,6 +722,7 @@ impl BrowserData {
         };
         let mut tabs = Vec::new();
         let mut selected = 0;
+        let mut recovery = Vec::new();
         let active = window.active_webview().map(|view| view.id());
         for id in window.webview_ids() {
             if let Some(view) = window.webview_by_id(id) &&
@@ -730,15 +731,17 @@ impl BrowserData {
                 if Some(id) == active {
                     selected = tabs.len();
                 }
+                recovery.push(TabRecovery::capture(chrome, &view, &tab));
                 tabs.push(Rc::new(tab));
             }
         }
         // Ctrl+W removes the final view before the window closes. Use only
         // that view. A closing blank tab must not recycle a previous close.
         if tabs.is_empty() &&
-            let Some(tab) = chrome.last_tab.take()
+            let Some((tab, state)) = chrome.last_tab.take()
         {
             tabs.push(tab);
+            recovery.push(state);
         }
         if !tabs
             .iter()
@@ -749,10 +752,13 @@ impl BrowserData {
         let lines = chrome.lines.borrow().clone();
         self.closed_windows.push((
             Instant::now(),
-            SavedWindow {
-                tabs,
-                selected,
-                lines,
+            ClosedWindow {
+                history: SavedWindow {
+                    tabs,
+                    selected,
+                    lines,
+                },
+                recovery,
             },
         ));
         if self.closed_windows.len() > 10 {
@@ -760,7 +766,7 @@ impl BrowserData {
         }
     }
 
-    pub(crate) fn take_closed_window(&mut self) -> Option<SavedWindow> {
+    pub(crate) fn take_closed_window(&mut self) -> Option<ClosedWindow> {
         self.closed_windows.pop().map(|(_, window)| window)
     }
 
@@ -990,8 +996,8 @@ fn open_with_desktop(path: &std::path::Path) {
     }
 }
 
-// This object never enters BrowserData, a disk session or the chrome bridge.
-// Only an explicit undo or reload in the same regular window can consume it.
+// Available only to regular-window reload and undo in this process. Window
+// undo keeps these separate from SavedWindow, disk sessions and the chrome bridge.
 struct TabResume {
     url: Url,
     snapshot: Rc<Cell<Option<String>>>,
@@ -1052,12 +1058,68 @@ impl TabResume {
     }
 }
 
-struct ClosedTab {
-    title: Option<String>,
-    closed_at: Instant,
+/// Ephemeral state is never part of SavedWindow or SavedTab. Only an
+/// explicit undo in this process can associate it with a new WebView.
+pub(crate) struct ClosedWindow {
+    pub(crate) history: SavedWindow,
+    recovery: Vec<TabRecovery>,
+}
+
+impl ClosedWindow {
+    pub(crate) fn open(
+        mut self,
+        state: &Rc<RunningAppState>,
+        platform: Rc<dyn crate::window::PlatformWindow>,
+    ) {
+        self.history
+            .open_with(state, platform, |window, index, view, past| {
+                if let Some(recovery) = self.recovery.get_mut(index) &&
+                    let Some(headed) = window.platform_window().as_headed_window() &&
+                    let Some(chrome) = headed.chrome().as_ref()
+                {
+                    recovery.restore(chrome, view, past);
+                }
+            });
+    }
+}
+
+struct TabRecovery {
     resume: Option<TabResume>,
     previous: Option<TabResume>,
     zoom: f32,
+}
+
+impl TabRecovery {
+    fn capture(chrome: &Chrome, view: &WebView, history: &SavedTab) -> Self {
+        Self {
+            resume: TabResume::capture(view),
+            previous: chrome.take_previous(view, history),
+            zoom: view.page_zoom(),
+        }
+    }
+
+    fn restore(&mut self, chrome: &Chrome, view: &WebView, past: usize) {
+        if view.page_zoom() != self.zoom {
+            view.set_page_zoom(self.zoom);
+        }
+        if let Some(snapshot) = self.previous.take() &&
+            past > 0
+        {
+            chrome
+                .awaiting_back
+                .borrow_mut()
+                .insert(view.id(), (past - 1, snapshot));
+        }
+        if let Some(resume) = self.resume.take() {
+            chrome.resuming.borrow_mut().insert(view.id(), resume);
+        }
+    }
+}
+
+struct ClosedTab {
+    title: Option<String>,
+    closed_at: Instant,
+    recovery: TabRecovery,
     id: WebViewId,
     index: Option<usize>,
     selected: bool,
@@ -1081,7 +1143,7 @@ pub(crate) struct Chrome {
     recently_closed: RefCell<Vec<Vec<ClosedTab>>>,
     /// Clear the one-click offer on restore, even if older entries remain.
     undo_offer: Cell<Option<WebViewId>>,
-    last_tab: Cell<Option<Rc<SavedTab>>>,
+    last_tab: Cell<Option<(Rc<SavedTab>, TabRecovery)>>,
     resuming: RefCell<HashMap<WebViewId, TabResume>>,
     /// One outgoing entry per regular tab. Match both the URL and its exact
     /// history position before carrying it into an explicit undo.
@@ -1574,8 +1636,9 @@ impl Chrome {
             return;
         }
         let history = Rc::new(history);
+        let recovery = TabRecovery::capture(self, view, &history);
         if window.webview_ids().len() == 1 {
-            self.last_tab.set(Some(history));
+            self.last_tab.set(Some((history, recovery)));
             return;
         }
         self.remember_closed(vec![ClosedTab {
@@ -1583,9 +1646,7 @@ impl Chrome {
                 .page_title()
                 .map(|title| title.chars().take(128).collect()),
             closed_at: Instant::now(),
-            resume: TabResume::capture(view),
-            previous: self.take_previous(view, &history),
-            zoom: view.page_zoom(),
+            recovery,
             id: view.id(),
             index: window.webview_ids().iter().position(|id| *id == view.id()),
             selected: true,
@@ -1638,9 +1699,7 @@ impl Chrome {
                         .page_title()
                         .map(|title| title.chars().take(128).collect()),
                     closed_at: Instant::now(),
-                    resume: TabResume::capture(&view),
-                    previous: self.take_previous(&view, &history),
-                    zoom: view.page_zoom(),
+                    recovery: TabRecovery::capture(self, &view, &history),
                     id,
                     index: Some(index),
                     selected: Some(id) == active,
@@ -1696,24 +1755,12 @@ impl Chrome {
         self.undo_offer.set(None);
         let mut selected = window.active_webview().map(|view| view.id());
         let mut restored = Vec::new();
-        for tab in tabs {
+        for mut tab in tabs {
             use crate::window::TopLevelWebViewCreationRequest;
             let past = tab.history.past.len();
             let creation = TopLevelWebViewCreationRequest::Restored(tab.history);
             let view = window.create_toplevel_webview(state.clone(), creation);
-            if view.page_zoom() != tab.zoom {
-                view.set_page_zoom(tab.zoom);
-            }
-            if let Some(snapshot) = tab.previous &&
-                past > 0
-            {
-                self.awaiting_back
-                    .borrow_mut()
-                    .insert(view.id(), (past - 1, snapshot));
-            }
-            if let Some(resume) = tab.resume {
-                self.resuming.borrow_mut().insert(view.id(), resume);
-            }
+            tab.recovery.restore(self, &view, past);
             if tab.selected || selected.is_none() {
                 selected = Some(view.id());
             }

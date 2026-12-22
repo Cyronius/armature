@@ -70,8 +70,12 @@ includes its selection. Restore focus only in a visible document with no other a
 The snapshot lasts at most ten minutes in
 memory, requires the exact page URL and excludes credential URLs, password forms,
 sensitive fields and non-default autocomplete policies. It never
-submits a form or dispatches input events. Changing content and script-managed forms
-can still lose work.
+submits a form or dispatches input events. The same rules apply to a regular
+window restored with `reopenWindow`, including one closed via its last tab.
+Each recoverable tab has its own zoom and recovery state in history order,
+even when several tabs have identical addresses. Field data is separate
+from the serialized session and unavailable to shell frontends. Changing
+content and script-managed forms can still lose work.
 
 For Classic, a pending top-level navigation can also capture the outgoing document.
 The shell holds at most one such preceding entry per open tab. On close it attaches
@@ -151,7 +155,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `reload` | `{tab}` optional | Reload the named tab without selecting it. Omit the ID to reload the active tab. A stale ID is ignored. |
 | `closeWindow` | `{count}` | Close this window only when its current tab count matches. Classic asks for confirmation with multiple tabs. |
 | `closeTabs` | `{tabs}` | Map tab IDs to opaque placement data. Close the matching tabs as one action. Stale IDs are ignored. If all tabs close, open a new tab to keep the window available. |
-| `reopenWindow` | none | Restore the most recently closed regular window when `canReopenWindow` is true. Up to ten in-memory entries include tab histories and selection. No field snapshots or private windows. |
+| `reopenWindow` | none | Restore the most recently closed regular window when `canReopenWindow` is true. Up to ten in-memory entries include tab histories, selection, zoom and eligible per-tab recovery data as described above. Excludes private windows. |
 | `reopenTab` | `{batch}` optional | Reopen the last close action. Supply the `reopenBatch` token to limit Undo to that specific action. A stale token does nothing. A regular window can restore eligible text and the reading position in the same URL for ten minutes. Content state stays out of the chrome messages and disk session. |
 | `restoreTabs` | — | Restore the previous session. |
 | `fullscreen` | — | Toggle browser fullscreen. |

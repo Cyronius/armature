@@ -434,7 +434,9 @@ impl ServoShellWindow {
                     {
                         let saved = state.browser_data.borrow_mut().take_closed_window();
                         if let Some(saved) = saved {
-                            let platform = create_window(saved.tabs[saved.selected].url.clone());
+                            let platform = create_window(
+                                saved.history.tabs[saved.history.selected].url.clone(),
+                            );
                             saved.open(state, platform);
                         }
                     }
