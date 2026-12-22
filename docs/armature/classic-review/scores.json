@@ -1644,14 +1644,210 @@
         }
       ],
       "cleanReviews": 0
+    },
+    {
+      "name": "Round 17",
+      "revision": "21e9480b614",
+      "scores": [
+        34,
+        31,
+        32,
+        34,
+        36,
+        35,
+        36
+      ],
+      "tasks": [
+        {
+          "heuristics": "4 4 4 3 3 3 3 3 4 3",
+          "firefox": "35",
+          "text": "Finished the QA handoff with two logs and restored the right reading position. Ctrl+click and Ctrl+W closed just one log.",
+          "evidence": 236
+        },
+        {
+          "heuristics": "3 3 3 3 3 3 3 4 3 3",
+          "firefox": "32",
+          "text": "Saved, searched, recovered and renamed a visitor guide. Escape saved the original name. Ctrl+Z did not restore a removed bookmark in either browser.",
+          "evidence": 244
+        },
+        {
+          "heuristics": "3 4 3 2 3 4 3 4 3 3",
+          "firefox": "34",
+          "text": "Reserved a room with the keyboard twice, including 200% and a validation error. Ten Tabs after Reserve left focus on Reserve. Shift+Tab still worked.",
+          "evidence": 230
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 3 4 3",
+          "firefox": "35",
+          "text": "Completed release sign-off after a missing file. The draft survived Back, reload and reopening. The visited color disappeared.",
+          "evidence": 238
+        },
+        {
+          "heuristics": "4 4 4 3 3 3 4 3 4 4",
+          "firefox": "33",
+          "text": "Recovered a closed shift handover and typed 24 directly into the restored insertion point. Find crowded out the location.",
+          "evidence": 237
+        },
+        {
+          "heuristics": "4 4 4 3 3 3 3 3 4 4",
+          "firefox": "34",
+          "text": "Kept the draft with 24 background references, switched windows and recovered an edited ticket. Needed pinning, window moves and cleaner labels.",
+          "evidence": 241
+        },
+        {
+          "heuristics": "4 4 4 3 3 4 4 3 4 3",
+          "firefox": "34",
+          "text": "Finished a support reply, including pasting the policy URL. Both tabs recovered. Escape kept the new bookmark unexpectedly.",
+          "evidence": 243
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P1",
+          "id": "UX-142",
+          "title": "Tab stops at the last control",
+          "evidence": 230,
+          "result": "Tab from the final Reserve button ten times. Classic stays there and Firefox reaches its controls. Support entry and exit in both directions, including through frames."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-82",
+          "title": "Misleading page focus hint",
+          "evidence": 233,
+          "result": "Returning from the toolbar recommends Tab even when stuck. Give an accurate shortcut and move to an available control."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-143",
+          "title": "Unnamed focus after Find",
+          "evidence": null,
+          "result": "Escape after finding the room. A named document is in the tree but an unnamed section gets the focus event."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-129",
+          "title": "Additive tab selection",
+          "evidence": 236,
+          "result": "Ctrl+click a second log and Ctrl+W. Both should close and reopen together. Include the earlier Shift+click case."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-77",
+          "title": "Truncated tab labels",
+          "evidence": 238,
+          "result": "Mid-glyph clipping affects active and background tabs, especially with 25 open. Mark elision and preserve the full title."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-34",
+          "title": "Esc kept a new bookmark",
+          "evidence": 244,
+          "result": "Cancel the initial save with Escape. Do not delete a pre-existing bookmark during rename."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-144",
+          "title": "No recovery after removal",
+          "evidence": 245,
+          "result": "Remove a named bookmark and press Ctrl+Z. Neither browser restored it. Offer a visible undo that restores its title."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-140",
+          "title": "No Pin Tab command",
+          "evidence": 241,
+          "result": "Keep a working queue visible while cycling through 24 tickets."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-145",
+          "title": "Missing tab move",
+          "evidence": null,
+          "result": "Move an existing report to another window without reloading it."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-146",
+          "title": "Unclear menu target",
+          "evidence": 240,
+          "result": "Right-click the background log. The menu overlaps its title while a different tab remains accented. Place it below and mark the target."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-113",
+          "title": "Find source truncation",
+          "evidence": null,
+          "result": "With Find open, the source is reduced to a short filename, sometimes cut mid-extension. Make room for the location and query."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-147",
+          "title": "Retrying a missing file",
+          "evidence": null,
+          "result": "Give Back priority for a missing local file with a referring page. Clarify that retry helps after the file is restored."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-81",
+          "title": "Find query clipped",
+          "evidence": null,
+          "result": "Part of a 44-character query disappeared with space remaining before the count."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-148",
+          "title": "Low contrast close icon",
+          "evidence": null,
+          "result": "Strengthen the resting close glyph and increase the hit area."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-149",
+          "title": "Tab location hint",
+          "evidence": null,
+          "result": "Include a distinguishing location with the hovered title."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-150",
+          "title": "Bookmark help",
+          "evidence": null,
+          "result": "Make saving and retrieving a page easier to discover through Commands and shortcuts."
+        }
+      ],
+      "cleanReviews": 0
     }
   ],
   "findings": [
-    "Classic averaged 33.7/40. Firefox averaged 33.4. The lowest score was 32.",
-    "All seven reached 32. Immediate undo preserved text and the caret. Both browsers lost a draft when the reviewer closed an error page, reopened and went Back.",
-    "An accessibility tree walk missed most toolbar controls despite working focus announcements. Two high-severity findings keep the clean streak at zero."
+    "Classic averaged 34.0/40. Firefox averaged 33.9. The lowest score was 31.",
+    "All seven completed their main tasks. Classic preserved the caret when reopening a draft. A keyboard user could not tab out of the page.",
+    "The clean streak remains at zero. One P1 issue, bookmark cancellation and tab management still need work."
   ],
   "examples": [
+    [
+      "Fit every digit",
+      "ux/229"
+    ],
+    [
+      "Tab from the page",
+      "ux/230"
+    ],
+    [
+      "Select two logs",
+      "ux/236"
+    ],
+    [
+      "Reopen both logs",
+      "ux/238"
+    ],
+    [
+      "Keep the queue",
+      "ux/241"
+    ],
+    [
+      "Cancel a bookmark",
+      "ux/244"
+    ],
     [
       "Toolbar tree",
       "ux/218"

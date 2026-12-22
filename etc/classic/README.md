@@ -14,7 +14,7 @@ xdg-open docs/armature/classic-review/index.html
 
 Use **Visible problems** to browse captures with disrupted content, failed loads or
 access gates. These are visual judgments, independent of whether a driver call
-succeeded. Append `#sites/round17/visual` to the file URL to start there. Append
+succeeded. Append `#sites/round18/visual` to the file URL to start there. Append
 `#ux/112` for zoom reset, `#ux/117` for opened links, `#ux/123` for Find, `#ux/126`
 for the Python tutorial or `#ux/129` for the 25-tab picker. Round 12 adds
 `#ux/133` for reopening Find, `#ux/134` for the tab-only search,
@@ -27,6 +27,8 @@ a window switch and `#ux/215` for a confirmation delivered to AT-SPI.
 Round 17 adds `#ux/217` through `#ux/219` for expandable Linux accessibility
 trees above the pictures. Use F for the Firefox reference. Try `#ux/223` for
 Back after undo, `#ux/224` for zoom, `#ux/226` for Find and `#ux/228` for bookmarks.
+Round 18 starts at `#ux/229` with form widths. Continue to `#ux/230` for keyboard
+focus, `#ux/236` for multiple tabs, `#ux/241` for pinning and `#ux/243` for bookmarks.
 Choose `round15-has` to inspect the separate CSS selector experiment.
 Open `#timing` to compare Ctrl+Tab medians, 95th percentiles and maxima.
 For Round 14, open `#ux/161` for Find in logs, `#ux/166` for Linux paragraph
@@ -216,6 +218,27 @@ LIBGL_ALWAYS_SOFTWARE=1 target/release/servoshell --headless -x "file://$PWD/etc
 For the separate paint check, open the fixture in a window and follow the
 third link. Move the pointer away. Both words of the followed link should
 be purple while its neighbors stay blue.
+
+### Page boundaries and tab selection
+
+```sh
+python etc/classic/desktop.py ./target/release/servoshell /tmp/classic-strip --strip
+python etc/classic/desktop.py firefox /tmp/firefox-strip --strip
+LIBGL_ALWAYS_SOFTWARE=1 target/release/servoshell --headless -x "file://$PWD/etc/classic/typography.html"
+```
+
+The dispatch exercise reads the active element and focus indication from
+the window title. Tab and Shift+Tab must cross both ends of the page.
+Typing x in Room cancels the next Tab. Backspace releases it. Reserve
+creates a frame with its own button. The second half opens three links
+and tests selection, close, undo and the original order by tab number.
+Firefox can return both tabs in a different order. Retain the title
+mismatch and inspect the `undo` screenshot. The final pinning steps use
+Classic's menu order. Check `dense` and `queue` at native resolution.
+
+Open `typography.html` in both browsers and compare the writing area
+and last digit in each row. The headless checks also change `size`,
+`cols` and the font after layout and inspect the full scroll width.
 
 ### Visible tab switch timing
 

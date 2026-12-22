@@ -258,6 +258,9 @@ def visit(args, engine, url, stem, folder):
             y, height, vh = js(SCROLL)
             time.sleep(0.35)
             after = js("return scrollY")
+            # A short document or an initial position at the bottom cannot
+            # exercise downward scrolling. Keep the geometry for replay.
+            result["scrollProbe"] = {"before": y, "height": height, "viewport": vh, "after": after}
             result["scroll"] = (after > y) if height > y + vh + 1 else None
             js(f"window.scrollTo(0,{y}); return true")
             time.sleep(0.25)

@@ -1367,6 +1367,108 @@
       "Reopen bookmark search",
       "",
       "Close the sidebar and press Ctrl+B. Inspect the field above the empty list. Round 16 puts the old text over the prompt."
+    ],
+    [
+      "Forms",
+      "Read the whole code",
+      "",
+      "Each field has 20 columns and the same 20 digits. Check the trailing 9 in both monospace rows. The width under the route name should include the hidden text."
+    ],
+    [
+      "Keyboard",
+      "Leave the last button",
+      "",
+      "Click Send handover, then Tab. Look for the outline on the active tab."
+    ],
+    [
+      "Keyboard",
+      "Return to the last button",
+      "",
+      "Reverse through the start of the browser controls with Shift+Tab. Check the visible focus ring on Send handover. Classic includes the tab search button in this direction."
+    ],
+    [
+      "Keyboard",
+      "Leave the first field",
+      "",
+      "Click Room, then Shift+Tab. The keyboard leaves the page. Look for the ring on the final toolbar button."
+    ],
+    [
+      "Keyboard",
+      "Return to the first field",
+      "",
+      "Press Tab from the last browser control. Look for the caret and the blue outline on Room."
+    ],
+    [
+      "Keyboard",
+      "Enter a frame",
+      "",
+      "Activate Reserve with Enter. Click Send handover and press Tab to reach Check reservation in the new frame."
+    ],
+    [
+      "Keyboard",
+      "Leave a frame",
+      "",
+      "From Check reservation, Tab should move through the outer document to the browser controls."
+    ],
+    [
+      "Tabs",
+      "Select two logs",
+      "",
+      "Open three links in background tabs. Use Alt+3, then Ctrl+click the second tab. West should stay active with East selected too."
+    ],
+    [
+      "Tabs",
+      "Close both logs",
+      "",
+      "Ctrl+W then Alt+2. Only Night dispatch and Shift report should remain. Compare tab titles and the undo affordance."
+    ],
+    [
+      "Tabs",
+      "Restore both logs",
+      "",
+      "Ctrl+Shift+T, Alt+2, Alt+3. Compare the tab order. In Firefox West returned in fourth place. Classic should put it third again."
+    ],
+    [
+      "Tabs",
+      "Select a range",
+      "",
+      "Alt+1 and Shift+click the third tab. Check the count and distinguish the current page from the other selected tabs."
+    ],
+    [
+      "Tabs",
+      "Know the target",
+      "",
+      "Press Escape and right-click the first tab. Check that the title remains readable and the target stays marked."
+    ],
+    [
+      "Tabs",
+      "Keep the queue in reach",
+      "",
+      "Choose the first context action and open ten new tabs. Round 17 had no Pin tab action. Compare the left edge and tab labels. This step is specific to Classic."
+    ],
+    [
+      "Tabs",
+      "Return to the queue",
+      "",
+      "Alt+1 should bring the pinned queue back from ten tabs away. Check the address and the pinned marker."
+    ],
+    [
+      "Bookmarks",
+      "Name a new bookmark",
+      "",
+      "Ctrl+D then type wed. Compare how the new name, save and cancel actions appear."
+    ],
+    [
+      "Bookmarks",
+      "Cancel a new bookmark",
+      "",
+      "Escape, then Ctrl+B. Inspect the bookmark list. The test used an isolated profile. Firefox may include its default bookmarks."
+    ],
+    [
+      "Bookmarks",
+      "Recover a removed bookmark",
+      "",
+      "Save the name wed, open Ctrl+D again and choose Remove. In Firefox and Round 17 try Ctrl+Z. In Round 18 click Undo removal within 12 seconds. Open Ctrl+B and look for wed."
     ]
   ],
   "series": {
@@ -3991,6 +4093,178 @@
         "image": "workflows/228-r17.png",
         "note": "Reopen bookmark search",
         "title": "Reopen bookmark search"
+      },
+      "229": {
+        "image": "workflows/229-r17.png",
+        "note": "Read the whole code",
+        "title": "Read the whole code"
+      },
+      "230": {
+        "image": "workflows/230-r17.png",
+        "note": "Leave the last button",
+        "title": "Leave the last button"
+      },
+      "231": {
+        "image": "workflows/231-r17.png",
+        "note": "Return to the last button",
+        "title": "Return to the last button"
+      },
+      "232": {
+        "image": "workflows/232-r17.png",
+        "note": "Leave the first field",
+        "title": "Leave the first field"
+      },
+      "233": {
+        "image": "workflows/233-r17.png",
+        "note": "Return to the first field",
+        "title": "Return to the first field"
+      },
+      "234": {
+        "image": "workflows/234-r17.png",
+        "note": "Enter a frame",
+        "title": "Enter a frame"
+      },
+      "235": {
+        "image": "workflows/235-r17.png",
+        "note": "Leave a frame",
+        "title": "Leave a frame"
+      },
+      "236": {
+        "image": "workflows/236-r17.png",
+        "note": "Select two logs",
+        "title": "Select two logs"
+      },
+      "237": {
+        "image": "workflows/237-r17.png",
+        "note": "Close both logs",
+        "title": "Close both logs"
+      },
+      "238": {
+        "image": "workflows/238-r17.png",
+        "note": "Restore both logs",
+        "title": "Restore both logs"
+      },
+      "239": {
+        "image": "workflows/239-r17.png",
+        "note": "Select a range",
+        "title": "Select a range"
+      },
+      "240": {
+        "image": "workflows/240-r17.png",
+        "note": "Know the target",
+        "title": "Know the target"
+      },
+      "241": {
+        "image": "workflows/241-r17.png",
+        "note": "Keep the queue in reach",
+        "title": "Keep the queue in reach"
+      },
+      "242": {
+        "image": "workflows/242-r17.png",
+        "note": "Return to the queue",
+        "title": "Return to the queue"
+      },
+      "243": {
+        "image": "workflows/243-r17.png",
+        "note": "Name a new bookmark",
+        "title": "Name a new bookmark"
+      },
+      "244": {
+        "image": "workflows/244-r17.png",
+        "note": "Cancel a new bookmark",
+        "title": "Cancel a new bookmark"
+      },
+      "245": {
+        "image": "workflows/245-r17.png",
+        "note": "Recover a removed bookmark",
+        "title": "Recover a removed bookmark"
+      }
+    },
+    "Round 18 · Classic": {
+      "229": {
+        "image": "workflows/229-r18.png",
+        "note": "Read the whole code",
+        "title": "Read the whole code"
+      },
+      "230": {
+        "image": "workflows/230-r18.png",
+        "note": "Leave the last button",
+        "title": "Leave the last button"
+      },
+      "231": {
+        "image": "workflows/231-r18.png",
+        "note": "Return to the last button",
+        "title": "Return to the last button"
+      },
+      "232": {
+        "image": "workflows/232-r18.png",
+        "note": "Leave the first field",
+        "title": "Leave the first field"
+      },
+      "233": {
+        "image": "workflows/233-r18.png",
+        "note": "Return to the first field",
+        "title": "Return to the first field"
+      },
+      "234": {
+        "image": "workflows/234-r18.png",
+        "note": "Enter a frame",
+        "title": "Enter a frame"
+      },
+      "235": {
+        "image": "workflows/235-r18.png",
+        "note": "Leave a frame",
+        "title": "Leave a frame"
+      },
+      "236": {
+        "image": "workflows/236-r18.png",
+        "note": "Select two logs",
+        "title": "Select two logs"
+      },
+      "237": {
+        "image": "workflows/237-r18.png",
+        "note": "Close both logs",
+        "title": "Close both logs"
+      },
+      "238": {
+        "image": "workflows/238-r18.png",
+        "note": "Restore both logs",
+        "title": "Restore both logs"
+      },
+      "239": {
+        "image": "workflows/239-r18.png",
+        "note": "Select a range",
+        "title": "Select a range"
+      },
+      "240": {
+        "image": "workflows/240-r18.png",
+        "note": "Know the target",
+        "title": "Know the target"
+      },
+      "241": {
+        "image": "workflows/241-r18.png",
+        "note": "Keep the queue in reach",
+        "title": "Keep the queue in reach"
+      },
+      "242": {
+        "image": "workflows/242-r18.png",
+        "note": "Return to the queue",
+        "title": "Return to the queue"
+      },
+      "243": {
+        "image": "workflows/243-r18.png",
+        "note": "Name a new bookmark",
+        "title": "Name a new bookmark"
+      },
+      "244": {
+        "image": "workflows/244-r18.png",
+        "note": "Cancel a new bookmark",
+        "title": "Cancel a new bookmark"
+      },
+      "245": {
+        "image": "workflows/245-r18.png",
+        "note": "Recover a removed bookmark",
+        "title": "Recover a removed bookmark"
       }
     },
     "Firefox": {
@@ -5453,6 +5727,81 @@
         "image": "workflows/228-ff.png",
         "note": "Reopen bookmark search",
         "title": "Reopen bookmark search"
+      },
+      "229": {
+        "image": "workflows/229-ff.png",
+        "note": "Read the whole code",
+        "title": "Read the whole code"
+      },
+      "230": {
+        "image": "workflows/230-ff.png",
+        "note": "Leave the last button",
+        "title": "Leave the last button"
+      },
+      "231": {
+        "image": "workflows/231-ff.png",
+        "note": "Return to the last button",
+        "title": "Return to the last button"
+      },
+      "232": {
+        "image": "workflows/232-ff.png",
+        "note": "Leave the first field",
+        "title": "Leave the first field"
+      },
+      "233": {
+        "image": "workflows/233-ff.png",
+        "note": "Return to the first field",
+        "title": "Return to the first field"
+      },
+      "234": {
+        "image": "workflows/234-ff.png",
+        "note": "Enter a frame",
+        "title": "Enter a frame"
+      },
+      "235": {
+        "image": "workflows/235-ff.png",
+        "note": "Leave a frame",
+        "title": "Leave a frame"
+      },
+      "236": {
+        "image": "workflows/236-ff.png",
+        "note": "Select two logs",
+        "title": "Select two logs"
+      },
+      "237": {
+        "image": "workflows/237-ff.png",
+        "note": "Close both logs",
+        "title": "Close both logs"
+      },
+      "238": {
+        "image": "workflows/238-ff.png",
+        "note": "Restore both logs",
+        "title": "Restore both logs"
+      },
+      "239": {
+        "image": "workflows/239-ff.png",
+        "note": "Select a range",
+        "title": "Select a range"
+      },
+      "240": {
+        "image": "workflows/240-ff.png",
+        "note": "Know the target",
+        "title": "Know the target"
+      },
+      "243": {
+        "image": "workflows/243-ff.png",
+        "note": "Name a new bookmark",
+        "title": "Name a new bookmark"
+      },
+      "244": {
+        "image": "workflows/244-ff.png",
+        "note": "Cancel a new bookmark",
+        "title": "Cancel a new bookmark"
+      },
+      "245": {
+        "image": "workflows/245-ff.png",
+        "note": "Recover a removed bookmark",
+        "title": "Recover a removed bookmark"
       }
     }
   }

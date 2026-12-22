@@ -1,0 +1,29 @@
+series	trial	release	browser	site	text overflow pref	extra settle s	load ms	links	viewport px	height px	before px	after px	down	returned	error
+repeat18	1	r18e	Classic	23	default	0	2599	19	800	800	0	0		True	-
+repeat18	1	162.0.2	Firefox	23	-	0	1526	0	800	800	0	0		True	-
+repeat18	1	r18e	Classic	44	default	0	2188	2	800	800	0	0		True	-
+repeat18	1	162.0.2	Firefox	44	-	0	1945	94	800	4495	0	400	True	True	-
+repeat18	2	r17c	Classic	23	default	0	839	148	800	11828	0	400	True	True	-
+repeat18	2	162.0.2	Firefox	23	-	0	740	148	800	11467	0	400	True	True	-
+repeat18	2	r17c	Classic	44	default	0	976	92	800	4593	0	400	True	True	-
+repeat18	2	162.0.2	Firefox	44	-	0	3053	94	800	4495	0	400	True	True	-
+repeat18	3	r17c	Classic	23	default	0	772	148	800	11828	0	400	True	True	-
+repeat18	3	162.0.2	Firefox	23	-	0	1547	24	800	11468	0	400	True	True	-
+repeat18	3	r17c	Classic	44	default	0	1030	92	800	4593	0	400	True	True	-
+repeat18	3	162.0.2	Firefox	44	-	0	2206	94	800	4495	0	400	True	True	-
+repeat18	4	r18e	Classic	23	default	0	709	148	800	11828	0	400	True	True	-
+repeat18	4	162.0.2	Firefox	23	-	0	992	148	800	11468	0	400	True	True	-
+repeat18	4	r18e	Classic	44	default	0	1006	92	800	4593	0	400	True	True	-
+repeat18	4	162.0.2	Firefox	44	-	0	3116	94	800	4495	0	400	True	True	-
+compare18	1	r18e	Classic	23	false	0	724	148	800	11828	0	400	True	True	-
+compare18	1	r18e	Classic	44	false	0	975	92	800	4593	0	400	True	True	-
+compare18	2	r17c	Classic	23	true	0	3405	69	800	11604	0	400	True	True	-
+compare18	2	r17c	Classic	44	true	0	3679	94	800	4466	0	400	True	True	-
+compare18	3	r18e	Classic	23	default	6	670	29	800	11604	0	400	True	True	-
+compare18	3	r18e	Classic	44	default	6	654	92	800	4593	0	400	True	True	-
+compare18	4	r17c	Classic	23	default	6	759	29	800	11604	0	400	True	True	-
+compare18	4	r17c	Classic	44	default	6	2343	94	800	4466	0	400	True	True	-
+compare18	5	r17c	Classic	23	true	0	942	0	800	800	0	0		True	-
+compare18	5	r17c	Classic	44	true	0	1238	92	800	4593	0	400	True	True	-
+compare18	6	r18e	Classic	23	false	0	969	148	800	11828	0	400	True	True	-
+compare18	6	r18e	Classic	44	false	0	2190	2	800	800	0	0		True	-
