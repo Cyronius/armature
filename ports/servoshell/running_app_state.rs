@@ -799,6 +799,13 @@ impl WebViewDelegate for RunningAppState {
     fn notify_history_changed(&self, webview: WebView, _entries: Vec<Url>, _current: usize) {
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
         if self.servoshell_preferences.web_chrome {
+            if let Some(headed) = self
+                .platform_window_for_webview(&webview)
+                .as_headed_window() &&
+                let Some(chrome) = headed.chrome().as_ref()
+            {
+                chrome.history_changed(webview.id(), &_entries, _current);
+            }
             let history = crate::desktop::session::SavedTab::from_history(&_entries, _current);
             self.browser_data
                 .borrow_mut()
@@ -904,7 +911,14 @@ impl WebViewDelegate for RunningAppState {
     }
 
     fn notify_pending_navigation_changed(&self, webview: WebView) {
-        self.window_for_webview(&webview).set_needs_update();
+        let window = self.window_for_webview(&webview);
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        if let Some(headed) = window.platform_window().as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref()
+        {
+            chrome.leaving_page(&webview, &window);
+        }
+        window.set_needs_update();
     }
 
     fn notify_load_status_changed(&self, webview: WebView, status: LoadStatus) {

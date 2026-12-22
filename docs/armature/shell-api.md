@@ -57,7 +57,7 @@ recoverable tab, `reopenTitle` is its page title, capped at 128 characters, or n
 missing or identical to its address. Treat it as untrusted text. The `closed` list
 contains up to 20 individual HTTP(S) URLs. The undo stack is per window and keeps whole actions
 up to 20 tabs, retaining the newest action even if it exceeds 20 tabs. Private windows skip
-recovery. Single and bulk recovery retain position and available HTTP(S) back and forward URLs.
+recovery. Single and bulk recovery retain tab position, zoom and available HTTP(S) back and forward URLs.
 Local files can be reopened from this in-memory stack. Their paths stay out of `closed` and
 the saved session. In regular windows reopening a tab and reloading it in Classic can recover scroll position
 and eligible edits in matching fields. A text input must have an empty default. A
@@ -71,6 +71,14 @@ memory, requires the exact page URL and excludes credential URLs, password forms
 sensitive fields and non-default autocomplete policies. It never
 submits a form or dispatches input events. Changing content and script-managed forms
 can still lose work.
+
+For Classic, a pending top-level navigation can also capture the outgoing document.
+The shell holds at most one such preceding entry per open tab. On close it attaches
+that snapshot only if the URL and index match the immediately preceding history
+entry. After an explicit undo, Back to that entry can restore eligible fields,
+even when the closed page was a load error. The same ten-minute limit and field
+rules apply. The data stays out of the chrome messages, saved session and profile.
+The capture is asynchronous. It can miss a document that has already gone away.
 
 ### Page dialogs
 

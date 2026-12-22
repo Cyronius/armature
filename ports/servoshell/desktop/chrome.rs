@@ -1048,6 +1048,8 @@ struct ClosedTab {
     title: Option<String>,
     closed_at: Instant,
     resume: Option<TabResume>,
+    previous: Option<TabResume>,
+    zoom: f32,
     id: WebViewId,
     index: Option<usize>,
     selected: bool,
@@ -1073,6 +1075,11 @@ pub(crate) struct Chrome {
     undo_offer: Cell<Option<WebViewId>>,
     last_tab: Cell<Option<Rc<SavedTab>>>,
     resuming: RefCell<HashMap<WebViewId, TabResume>>,
+    /// One outgoing entry per regular tab. Match both the URL and its exact
+    /// history position before carrying it into an explicit undo.
+    previous: RefCell<HashMap<WebViewId, (usize, TabResume)>>,
+    /// A restored tab may still be showing the page after the draft.
+    awaiting_back: RefCell<HashMap<WebViewId, (usize, TabResume)>>,
     /// Where the interface asked to be drawn.
     pub(crate) surface: Cell<Surface>,
     /// The size of the window's content area, which the interface needs to size its surfaces.
@@ -1148,6 +1155,8 @@ impl Chrome {
             undo_offer: Cell::new(None),
             last_tab: Cell::new(None),
             resuming: RefCell::default(),
+            previous: RefCell::default(),
+            awaiting_back: RefCell::default(),
             surface: Cell::default(),
             window_size: Cell::default(),
             lines: RefCell::new(Value::Null),
@@ -1225,6 +1234,12 @@ impl Chrome {
     }
 
     pub(crate) fn tick(&self, window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>) {
+        let keep = |id: &WebViewId, entry: &mut (usize, TabResume)| {
+            entry.1.captured_at.elapsed() <= std::time::Duration::from_secs(600) &&
+                window.webview_by_id(*id).is_some()
+        };
+        self.previous.borrow_mut().retain(keep);
+        self.awaiting_back.borrow_mut().retain(keep);
         self.resuming.borrow_mut().retain(|id, resume| {
             let Some(view) = window.webview_by_id(*id) else {
                 return false;
@@ -1466,6 +1481,72 @@ impl Chrome {
         }
     }
 
+    pub(crate) fn leaving_page(&self, view: &WebView, window: &ServoShellWindow) {
+        if window.is_privacy() ||
+            self.strip_order.borrow().1.is_empty() ||
+            !self.strip_order.borrow().1.contains(&view.id())
+        {
+            return;
+        }
+        let Some(destination) = view.pending_navigation() else {
+            return;
+        };
+        let id = view.id();
+        if self
+            .awaiting_back
+            .borrow()
+            .get(&id)
+            .is_some_and(|(_, entry)| entry.url == destination)
+        {
+            return;
+        }
+        self.awaiting_back.borrow_mut().remove(&id);
+        self.previous.borrow_mut().remove(&id);
+        if !matches!(destination.scheme(), "http" | "https" | "file") {
+            return;
+        }
+        // Request the old page while its pipeline is still active. Navigation
+        // does not wait for script. If it has already left, the URL guard in
+        // tab_state.js discards the request.
+        if let Some(snapshot) = TabResume::capture(view) {
+            let (_, index) = view.navigation_history();
+            self.previous.borrow_mut().insert(id, (index, snapshot));
+        }
+    }
+
+    pub(crate) fn history_changed(&self, id: WebViewId, entries: &[Url], current: usize) {
+        let mut waiting = self.awaiting_back.borrow_mut();
+        let Some((index, snapshot)) = waiting.get(&id) else {
+            return;
+        };
+        // On traversal to an evicted entry the history cursor can move
+        // before the replacement pipeline is ready. Its first projection
+        // reports the outgoing URL at both positions. Wait for the real URL.
+        if current == *index && entries.get(current) == entries.get(current + 1) {
+            return;
+        }
+        if entries.get(*index) != Some(&snapshot.url) || current > *index + 1 {
+            waiting.remove(&id);
+        } else if current == *index &&
+            let Some((_, snapshot)) = waiting.remove(&id)
+        {
+            self.resuming.borrow_mut().insert(id, snapshot);
+        }
+    }
+
+    fn take_previous(&self, view: &WebView, history: &SavedTab) -> Option<TabResume> {
+        let (index, snapshot) = self
+            .previous
+            .borrow_mut()
+            .remove(&view.id())
+            .or_else(|| self.awaiting_back.borrow_mut().remove(&view.id()))?;
+        let (entries, current) = view.navigation_history();
+        (current == index + 1 &&
+            entries.get(index) == Some(&snapshot.url) &&
+            history.past.last() == Some(&snapshot.url))
+        .then_some(snapshot)
+    }
+
     pub(crate) fn record_closed(&self, view: &WebView, window: &ServoShellWindow) {
         if window.is_privacy() {
             return;
@@ -1487,6 +1568,8 @@ impl Chrome {
                 .map(|title| title.chars().take(128).collect()),
             closed_at: Instant::now(),
             resume: TabResume::capture(view),
+            previous: self.take_previous(view, &history),
+            zoom: view.page_zoom(),
             id: view.id(),
             index: window.webview_ids().iter().position(|id| *id == view.id()),
             selected: true,
@@ -1540,6 +1623,8 @@ impl Chrome {
                         .map(|title| title.chars().take(128).collect()),
                     closed_at: Instant::now(),
                     resume: TabResume::capture(&view),
+                    previous: self.take_previous(&view, &history),
+                    zoom: view.page_zoom(),
                     id,
                     index: Some(index),
                     selected: Some(id) == active,
@@ -1597,8 +1682,19 @@ impl Chrome {
         let mut restored = Vec::new();
         for tab in tabs {
             use crate::window::TopLevelWebViewCreationRequest;
+            let past = tab.history.past.len();
             let creation = TopLevelWebViewCreationRequest::Restored(tab.history);
             let view = window.create_toplevel_webview(state.clone(), creation);
+            if view.page_zoom() != tab.zoom {
+                view.set_page_zoom(tab.zoom);
+            }
+            if let Some(snapshot) = tab.previous &&
+                past > 0
+            {
+                self.awaiting_back
+                    .borrow_mut()
+                    .insert(view.id(), (past - 1, snapshot));
+            }
             if let Some(resume) = tab.resume {
                 self.resuming.borrow_mut().insert(view.id(), resume);
             }
