@@ -1,12 +1,96 @@
 {
-  "personas": ["Alex", "Jordan", "Sam", "Riley", "Casey", "Heavy daily driver", "Firefox convert"],
+  "personas": [
+    "Alex",
+    "Jordan",
+    "Sam",
+    "Riley",
+    "Casey",
+    "Heavy daily driver",
+    "Firefox convert"
+  ],
   "rounds": [
-    {"name":"Initial Classic","revision":"66a630e6e20 + strip and recovery changes","scores":[26,24,21,25,25,21,25]},
-    {"name":"Round 1","revision":"9b59093f1e2","scores":[31,28,27,27,29,27,25]}
+    {
+      "name": "Initial Classic",
+      "revision": "66a630e6e20 + strip and recovery changes",
+      "scores": [
+        26,
+        24,
+        21,
+        25,
+        25,
+        21,
+        25
+      ]
+    },
+    {
+      "name": "Round 1",
+      "revision": "9b59093f1e2",
+      "scores": [
+        31,
+        28,
+        27,
+        27,
+        29,
+        27,
+        25
+      ]
+    },
+    {
+      "name": "Round 2",
+      "revision": "d3e2db5c15c",
+      "scores": [
+        31,
+        27,
+        29,
+        26,
+        29,
+        30,
+        28
+      ]
+    }
   ],
   "findings": [
-    "Find now leaves the matching text visible. A miss clears the selection. Search in the sidebar no longer edits a page form.",
-    "A tab switch retains an unfinished address and its caret. After closing a tab, HTTP recovery still loses form edits.",
-    "Reviewers still found high-severity issues with navigation, recovery and keyboard focus. The target is 36 overall with every reviewer at 32 or above."
+    "The seven reviewers averaged 28.6 out of 40. Riley scored Classic lowest at 26. The target is 36 with every reviewer at 32 or higher.",
+    "Middle-click now keeps the page in front. Reopening a local tab works. Four reviewers still lost a form draft after reopening.",
+    "Round 3 now stops slow requests and resumes keyboard navigation from the match. The third new tab can still lose typed input.",
+    "Websites contains two full runs and three focused repeats. Compare the MDN and Rust fixes below. Twitch still times out and the third round needed a desktop retry for Reddit."
+  ],
+  "examples": [
+    [
+      "Stop before headers",
+      "ux/17"
+    ],
+    [
+      "Find at 200%",
+      "ux/18"
+    ],
+    [
+      "Lost query",
+      "ux/20"
+    ],
+    [
+      "Find without covering the page",
+      "ux/1"
+    ],
+    [
+      "Background links",
+      "ux/5"
+    ],
+    [
+      "Reopen a draft",
+      "ux/7"
+    ],
+    [
+      "MDN icons",
+      "web/7/original-armature/round1-armature"
+    ],
+    [
+      "Rust spacing",
+      "web/8/original-armature/round1-armature"
+    ],
+    [
+      "Twitch crash",
+      "web/33/round1-armature/round2-armature"
+    ]
   ]
 }

@@ -46,6 +46,8 @@ footer{border-top:1px solid var(--line)}
 #review td,#review th{padding:6px;border-bottom:1px solid var(--line)}
 #review meter{width:90px;max-width:10vw;margin-left:8px}
 #review p{max-width:76ch;color:var(--muted)}
+#examples{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+#examples a{background:#222d3e;padding:7px 10px;border-radius:6px}
 [hidden]{display:none!important}
 @media(max-width:780px){main{grid-template-columns:1fr;grid-template-rows:1fr 1fr}header,nav,footer{padding:6px 10px}#site{max-width:60vw}.metrics{font-size:12px}.heading{padding:6px 10px}#keys{display:none}}
 </style>
@@ -80,6 +82,7 @@ footer{border-top:1px solid var(--line)}
 <button style="float:right" id="closeReview">Close</button>
 <h2 id="review-title">Classic usability</h2>
 <table id="scores"></table>
+<div id="examples"></div>
 <div id="findings"></div>
 </dialog>
 <script type="application/json" id="data"><!--DATA--></script>
@@ -112,6 +115,14 @@ if (db.reviews) {
     p.textContent=text; $("findings").append(p);
   }
   $("report").hidden=false;
+  for (const [label,hash] of db.reviews.examples || []) {
+    if (hash.startsWith("web/") && !Object.keys(db.series).length) continue;
+    const link=document.createElement("a");
+    link.textContent=label;
+    link.href="#"+hash;
+    link.onclick=()=> $("review").close();
+    $("examples").append(link);
+  }
   $("report").onclick=()=>$("review").showModal();
   $("closeReview").onclick=()=>$("review").close();
 }
@@ -229,7 +240,21 @@ document.addEventListener("keydown",event=>{
   if(event.key==="/"){event.preventDefault();$("query").focus()}
 });
 $("mode").options[0].disabled=!Object.keys(db.series).length;
-if (db.workflows) $("mode").value="ux";
-chooseMode();
+// Plain fragment links work locally, including in a folder opened without a server.
+function openCase() {
+  const [mode,number,left,right]=location.hash.slice(1).split("/");
+  $("mode").value=mode==="web" && Object.keys(db.series).length || !db.workflows ? "web" : "ux";
+  chooseMode();
+  if (Number(number)>=1 && Number(number)<=cases.length) $("site").value=number;
+  [left,right].forEach((label,i)=>{
+    if(!label) return;
+    const select=panels[i].querySelector("select");
+    const option=[...select.options].find(o=>o.value.toLowerCase().replaceAll(" · ","-").replaceAll(" ","")===label);
+    if(option) select.value=option.value;
+  });
+  draw();
+}
+window.addEventListener("hashchange",openCase);
+openCase();
 </script>
 </html>

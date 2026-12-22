@@ -83,6 +83,54 @@
       "Search other windows",
       "",
       "In a second window, search for Field with Ctrl+Shift+A. This comparison uses Classic only."
+    ],
+    [
+      "Loading",
+      "Waiting for a slow page",
+      "",
+      "Navigate from /base to /slow. Look for a way to stop before the first byte arrives."
+    ],
+    [
+      "Loading",
+      "Escape during connection",
+      "",
+      "Press Escape before headers and wait 3.7 seconds. The heading should still say /base."
+    ],
+    [
+      "Loading",
+      "Click Stop",
+      "",
+      "Click Stop before headers and wait 3.8 seconds. The delayed response should never replace /base."
+    ],
+    [
+      "Find",
+      "Tab after a match at 200%",
+      "",
+      "Find Section 88. Press Escape and Tab. The outline should be beside the match."
+    ],
+    [
+      "Tabs",
+      "Choose the second visible tab",
+      "",
+      "After reopening a tab and Ctrl+clicking another link, press Ctrl+2. The middle tab should activate."
+    ],
+    [
+      "Tabs",
+      "A third tab loses typed input",
+      "",
+      "Type rain in the second new address field, then open a third tab and type maps. Check whether maps appears."
+    ],
+    [
+      "Tabs",
+      "A burst of 22 more tabs",
+      "",
+      "Inspect the strip and toolbar roughly 660 ms after the burst. Check the icons and selected tab."
+    ],
+    [
+      "Recovery",
+      "Missing local file",
+      "",
+      "Open an absent local file. Check for an explanation that fits a file and an accessible way to retry."
     ]
   ],
   "series": {
@@ -225,6 +273,88 @@
         "image": "workflows/14-r2.png",
         "note": "Search other windows",
         "title": "Search other windows"
+      },
+      "15": {
+        "image": "workflows/15-r2.png",
+        "note": "Waiting for a slow page",
+        "title": "Waiting for a slow page"
+      },
+      "16": {
+        "image": "workflows/16-r2.png",
+        "note": "Escape during connection",
+        "title": "Escape during connection"
+      },
+      "17": {
+        "image": "workflows/17-r2.png",
+        "note": "Click Stop",
+        "title": "Click Stop"
+      },
+      "18": {
+        "image": "workflows/18-r2.png",
+        "note": "Tab after a match at 200%",
+        "title": "Tab after a match at 200%"
+      },
+      "19": {
+        "image": "workflows/19-r2.png",
+        "note": "Choose the second visible tab",
+        "title": "Choose the second visible tab"
+      },
+      "20": {
+        "image": "workflows/20-r2.png",
+        "note": "A third tab loses typed input",
+        "title": "A third tab loses typed input"
+      },
+      "21": {
+        "image": "workflows/21-r2.png",
+        "note": "A burst of 22 more tabs",
+        "title": "A burst of 22 more tabs"
+      },
+      "22": {
+        "image": "workflows/22-r2.png",
+        "note": "Missing local file",
+        "title": "Missing local file"
+      }
+    },
+    "Round 3 · Classic": {
+      "15": {
+        "image": "workflows/15-r3.png",
+        "note": "Waiting for a slow page",
+        "title": "Waiting for a slow page"
+      },
+      "16": {
+        "image": "workflows/16-r3.png",
+        "note": "Escape during connection",
+        "title": "Escape during connection"
+      },
+      "17": {
+        "image": "workflows/17-r3.png",
+        "note": "Click Stop",
+        "title": "Click Stop"
+      },
+      "18": {
+        "image": "workflows/18-r3.png",
+        "note": "Tab after a match at 200%",
+        "title": "Tab after a match at 200%"
+      },
+      "19": {
+        "image": "workflows/19-r3.png",
+        "note": "Choose the second visible tab",
+        "title": "Choose the second visible tab"
+      },
+      "20": {
+        "image": "workflows/20-r3.png",
+        "note": "A third tab loses typed input",
+        "title": "A third tab loses typed input"
+      },
+      "21": {
+        "image": "workflows/21-r3.png",
+        "note": "A burst of 22 more tabs",
+        "title": "A burst of 22 more tabs"
+      },
+      "22": {
+        "image": "workflows/22-r3.png",
+        "note": "Missing local file",
+        "title": "Missing local file"
       }
     },
     "Firefox": {
@@ -292,6 +422,41 @@
         "image": "workflows/13-ff.png",
         "note": "Second bookmark action",
         "title": "Second bookmark action"
+      },
+      "15": {
+        "image": "workflows/15-ff.png",
+        "note": "Waiting for a slow page",
+        "title": "Waiting for a slow page"
+      },
+      "16": {
+        "image": "workflows/16-ff.png",
+        "note": "Escape during connection",
+        "title": "Escape during connection"
+      },
+      "17": {
+        "image": "workflows/17-ff.png",
+        "note": "Click Stop",
+        "title": "Click Stop"
+      },
+      "18": {
+        "image": "workflows/18-ff.png",
+        "note": "Tab after a match at 200%",
+        "title": "Tab after a match at 200%"
+      },
+      "20": {
+        "image": "workflows/20-ff.png",
+        "note": "A third tab loses typed input",
+        "title": "A third tab loses typed input"
+      },
+      "21": {
+        "image": "workflows/21-ff.png",
+        "note": "A burst of 22 more tabs",
+        "title": "A burst of 22 more tabs"
+      },
+      "22": {
+        "image": "workflows/22-ff.png",
+        "note": "Missing local file",
+        "title": "Missing local file"
       }
     }
   }

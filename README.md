@@ -105,7 +105,9 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
-| [Media readiness and event order](docs/armature/measurement-notes.md#21-december-2026-media-readiness) | 8 | 100.00% | 50.00% |
+| [Media readiness and event order](docs/armature/measurement-notes.md#21-december-2026-focus-stop-and-media) | 8 | 100.00% | 100.00% |
+| [Sequential focus and selection](docs/armature/measurement-notes.md#21-december-2026-focus-stop-and-media) | 4 | 100.00% | 30.00% |
+| [Stopping document loads](docs/armature/measurement-notes.md#21-december-2026-focus-stop-and-media) | 2 | 50.00% | 50.00% |
 | [Animation event order and cancellation](docs/armature/measurement-notes.md#21-december-2026-animation-order-and-link-navigation) | 5 | 94.75% | 93.33% |
 | [Link targets and activation](docs/armature/measurement-notes.md#21-december-2026-animation-order-and-link-navigation) | 5 | 100.00% | 91.00% |
 | [HTML line breaks](docs/armature/measurement-notes.md#20-december-2026-line-breaks-and-image-masks) | 4 | 75.00% | 75.00% |
@@ -939,7 +941,10 @@ The arrow at the left of the tab strip opens tab search (Ctrl+Shift+A). Type par
 then press Enter to switch. Regular windows also list matches from other regular windows.
 The desktop controls whether another window can take focus. The wheel and arrows scroll the strip.
 Middle-click or Ctrl+click a link to open it in the background. Adding Shift brings the new tab forward.
-Ctrl+Tab and Ctrl+Shift+Tab cycle forward and backward through the tabs.
+Ctrl+Tab and Ctrl+Shift+Tab cycle through the strip in display order. Ctrl+1 through Ctrl+8 select
+by position and Ctrl+9 selects the last tab. On Linux the Alt+number shortcuts work too.
+When connecting to another page, the bottom edge shows the destination. Press Escape or click
+Stop to cancel before it arrives. The address field identifies the current document.
 
 - **Tabs** scroll with the wheel when there are more than fit. A right-click on a tab offers Reload, Close, Close
   other tabs and Move to a new group. Tab groups show a name and a coloured mark in the strip.
@@ -953,7 +958,8 @@ Ctrl+Tab and Ctrl+Shift+Tab cycle forward and backward through the tabs.
   The zoom percentage resets page zoom when clicked. Switching tabs preserves an unfinished edit. Escape cancels it.
 - **Find** (Ctrl/Cmd+F) shows the current match and count inside the toolbar as you type. Enter and
   Shift+Enter move between matches. Escape returns to the page. F3 and Ctrl+G repeat the last Find.
-  Hold Shift to move backwards. F6 switches between page and toolbar.
+  Hold Shift to move backwards. After a match, Escape then Tab moves to the next focusable element
+  from the match. F6 switches between page and toolbar.
 - [Classic usability report](docs/armature/classic-usability.md) and [paired browser tests](etc/classic/README.md).
 - **The bookmarks toolbar** (Ctrl/Cmd+Shift+B) shows bookmarks under the toolbar.
 - **The sidebar** holds Tabs, Bookmarks and History panels (Ctrl/Cmd+B and Ctrl/Cmd+H). Drag its edge to resize it.

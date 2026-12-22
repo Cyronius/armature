@@ -1,5 +1,26 @@
 # Armature: how the conformance numbers were measured
 
+## 21 December 2026 focus, Stop and media
+
+Linux release `f59e72399044` (executable SHA-256 prefix), two WPT workers, software rendering.
+All 30 IDs matched expectations in 44.6 seconds. The eight media files listed below passed
+32/32 subtests in both Armature and [Firefox 161.0][timing-firefox-report]. This covers
+readiness and dispatch, including without autoplay. It does not measure sustained playback.
+The 16 animation, link, break and mask results were unchanged. No expectations or whole-suite
+totals changed.
+
+* `html/interaction/focus/` includes `focus-selection.html` (0/2),
+  `sequential-focus-navigation-after-disabled.html` (0/1),
+  `sequential-focus-navigation-starting-point.tentative.html` (4/20) and
+  `sequential-focus-navigation-and-the-tabindex-attribute/focus-tabindex-order.html` (1/1).
+  The equal-file mean is 30.00%. Firefox passed all 24 subtests.
+* `html/browsers/browsing-the-web/navigating-across-documents/` includes
+  `abort-document-load.html` (expected CRASH, browser unresponsive) and
+  `form-submit-and-window-stop.html` (1/1). Firefox scored 0/1 and 1/1. Both means are 50.00%.
+
+Those tests exercise content. Separate Classic desktop checks in the [report](classic-usability.md)
+exercise the privileged Stop and Find paths.
+
 ## 21 December 2026 media readiness
 
 The final Round 2 release ran the 16 cases below plus eight explicit IDs under

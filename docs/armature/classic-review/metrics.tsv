@@ -227,3 +227,25 @@ round2a · Armature	8	Rust	1280x800	859	True	4.6	True	True	360	driver	-
 round2a · Armature	11	GitHub	1280x800	4142	True	13.9	True	True	556	driver	-
 round2a · Armature	16	Hacker News	1280x800	703	True	5.9	True	True	317	driver	-
 round2a · Armature	33	Twitch								headed	navigation: timed out
+round3 · Firefox	6	Wikipedia	1280x800	804	True	11.1	True	True	1379	driver	-
+round3 · Firefox	7	MDN	1280x800	528	True	30.2	True	False	1379	driver	-
+round3 · Firefox	8	Rust	1280x800	614	True	18.6	True	True	1356	driver	-
+round3 · Firefox	11	GitHub	1280x800	1675	True	33.0	True	False	1520	driver	-
+round3 · Firefox	16	Hacker News	1280x800	761	True	15.1	True	True	1279	driver	-
+round3 · Firefox	21	Reddit	1280x800	329	True	249.6	True	True	1366	driver	-
+round3 · Firefox	31	YouTube	1280x800	1985	True	41.6		True	1684	driver	-
+round3 · Firefox	32	Vimeo	1280x800	1505	True	26.8	True	False	1831	driver	-
+round3 · Firefox	33	Twitch	1280x800	1235	True	513.1		True	1661	driver	-
+round3 · Firefox	34	SoundCloud	1280x700	1057	True	52.2	True	True	1500	driver	-
+round3 · Firefox	43	Figma	1280x800	1111	True	23.0	True	False	1459	driver	-
+round3 · Armature	6	Wikipedia	1280x800	464	True	8.8	True	True	415	driver	-
+round3 · Armature	7	MDN	1280x800	566	True	10.2	True	True	460	driver	-
+round3 · Armature	8	Rust	1280x800	559	True	5.3	True	True	374	driver	-
+round3 · Armature	11	GitHub	1280x800	2692	True	20.6	True	True	559	driver	-
+round3 · Armature	16	Hacker News	1280x800	714	True	4.4	True	True	332	driver	-
+round3 · Armature	21	Reddit	1280x800	116	True	3171.0	True	True	389	headed	timed out
+round3 · Armature	31	YouTube	1280x800	4141	True	7.6		True	702	driver	-
+round3 · Armature	32	Vimeo	1280x800	2461	True	35.4	True	True	767	driver	-
+round3 · Armature	33	Twitch								headed	navigation: timed out
+round3 · Armature	34	SoundCloud	1280x800	1356	True	19.5	True	True	466	driver	-
+round3 · Armature	43	Figma	1280x800	1446	True	74.2	True	True	504	driver	-

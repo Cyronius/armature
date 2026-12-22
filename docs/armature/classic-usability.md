@@ -30,7 +30,7 @@ The compact frame, simple home, visible focus rings, menu grouping and shortcut 
 The static detector reported zero flags on the frozen HTML copy. No overlay or screen reader
 was attached. The Firefox scores are context for these reviews. The target stays fixed.
 
-### Ranked backlog
+### Initial backlog and Round 1 status
 
 Frequency is the number of reviewers who reproduced a symptom, not a prevalence estimate.
 Within severity, prioritize unintended edits or lost work, then repeated interruptions.
@@ -183,10 +183,77 @@ checks. Reviewers will score the published build independently.
 The final 24-file WPT run matched 16 expectations. All eight new media probes timed out on
 both this release and the previous release. WEB-07 (P1) tracks the media input queue.
 Loading the local movie_5.webm and sound_5.oga fixtures showed download progress and
-suspend, then readyState 0 after 2.2 seconds in both browsers under test (Classic rounds
-1 and 2). Both decoder unit tests passed, including format and dimension changes. Tidy
+suspend, then readyState 0 after 2.2 seconds in Classic rounds 1 and 2. Both decoder unit tests passed, including format and dimension changes. Tidy
 reported existing EyeDropper documentation and EOF issues, dependency licenses, duplicates
 and advisories. All five comparison scripts passed Ruff.
+
+### Round 2 recheck · d3e2db5c15c
+
+Method: dual-agent (A: alex2, jordan2, sam2, riley2, casey2, heavy2, convert2 · B: detector2)
+
+Verified the remote tip before this independent seven-persona evaluation. Each reviewer
+used fresh windows of each browser. The static detector reported no flags. Its separate
+desktop inspection caught blank content under the previous address roughly 650 ms after
+Ctrl+T, twice. No CDP overlay was available. No accessibility tree inspection was performed.
+
+| Reviewer | Classic H1–10 | Classic | Firefox | Observation |
+|---|---|---:|---:|---|
+| Alex | 3 4 3 3 2 4 3 4 2 3 | 31 | 33 | Finished a keyboard workflow in under a minute. Correcting a failed Find reset the match. Reopen lost Notes. |
+| Jordan | 3 3 2 3 3 3 3 4 1 2 | 27 | 35 | Retrieved a bookmark. Back twice left section 2 in place after removing its fragment. Missing files got network guidance. |
+| Sam | 3 4 2 3 3 2 3 4 3 2 | 29 | 33 | Reflowed at 200%. After finding Section 88, Escape and Tab returned to the first link. Gray highlight had low contrast. |
+| Riley | 2 3 2 2 2 3 3 4 3 2 | 26 | 37 | Both Escape and the idle Reload button failed to interrupt a delayed response. Ctrl+R recovered after refusal. |
+| Casey | 3 4 2 3 2 3 3 4 2 3 | 29 | 33 | Kept caret and draft on switching. Typing into the third new tab lost the query three times. Reopen lost the draft and scroll. |
+| Heavy daily driver | 2 4 3 3 3 3 3 4 2 3 | 30 | 35 | The tab switcher found another window. After a burst of 23 tabs, content and address disagreed. Reopen lost a note. |
+| Firefox convert | 3 4 2 2 2 3 3 4 2 3 | 28 | 35 | Background gestures worked. After recovery and opening a link, Ctrl+2 chose visible tab three. A local page lost its history and draft. |
+
+Classic **28.6/40** (200/7), Firefox **34.4/40** (241/7). Minimum Classic score **26**.
+The streak remains zero. The latest three Classic means are 23.9, 27.7 and 28.6.
+The target remains 36 with every persona at 32 or higher.
+
+| Priority | ID | Reports this round | Next step |
+|---|---|---:|---|
+| P1 | UX-02 | 4 | Recover appropriate non-sensitive form edits and reading position without keeping a closed document running. |
+| P1 | UX-23 | 2 plus detector | Keep tab selection, visible address, content and icons in sync through successive Ctrl+T actions. Check immediately typed input. |
+| P1 | UX-24 | 1 | Match numbered shortcuts to rendered tab order after recovery and Ctrl+click. |
+| P1 | UX-06 | 1 | Show and cancel a pending navigation before response headers. Test both Escape and Stop. |
+| P1 | UX-17 | 1 | Resume keyboard traversal at the match. Repeat at 200% zoom. |
+| P1 | UX-18 | 1 | Preserve each same-document history entry’s scroll position. |
+| P1 | WEB-07 | 8 tests | Make the player accept input after response headers and signal availability of the first samples. |
+| P2 | UX-25 | 1 | Preserve the last successful match when correcting a typo. |
+| P2 | UX-26 | 1 | Refresh the hovered link preview after scrolling. |
+| P2 | UX-09, UX-11, UX-12 | 3 | Teach controls on hover, distinguish local file and server failures, expose zoom in the menu. |
+
+Questions skipped: ongoing autonomous evaluation authorized by the user.
+
+### Round 3 · Keep control while waiting
+
+Release `f59e72399044` (binary SHA-256 prefix). Changes in `f2f0e56d1c7` (media),
+`464e0f8ec35` (embedding) and `d9a0e5a5059` (Classic). The prior verified remote was
+`d3e2db5c15c`. Use the Review links or choose Browser workflows 15–22 to compare images.
+
+| ID | What changed and what the desktop check showed |
+|---|---|
+| UX-06 | With a 3.5 s server delay, [pending](classic-review/workflows/15-r3.png) shows the destination and Stop while the original address stays visible. [Escape](classic-review/workflows/16-r3.png) and [click](classic-review/workflows/17-r3.png) both kept /base after the wait. The next navigation succeeded. Round 2 failed both. Firefox stopped both. |
+| UX-17 | At 200%, find Section 88, press Escape and Tab. [Classic](classic-review/workflows/18-r3.png) now outlines the nearby Next section link like Firefox. [Previously](classic-review/workflows/18-r2.png) this jumped to the header. |
+| UX-24 | Reopen, Ctrl+click a link, then Ctrl+2. [Second visible tab](classic-review/workflows/19-r3.png) selected. Alt+1 also worked on Linux. |
+| UX-23 | Reusing controls kept the icons visible [0.67 s after the burst](classic-review/workflows/21-r3.png). Ctrl+1 displayed Field notes at 0.21 s against 0.46 s previously, sampled under load. The initial Ctrl+T still showed a blank page under the old address at 0.77 s. Typing maps on the third tab [still failed](classic-review/workflows/20-r3.png) twice. P1 remains open. |
+| UX-09, UX-11, UX-12 | A hover on the star showed Bookmark this page and its shortcut. Missing files [identify the filename](classic-review/workflows/22-r3.png). The menu exposes Zoom and page controls. |
+| WEB-07 | Response headers now start byte delivery. The first decoded sample signals readiness. Both local samples reached readyState 4 from 0. Playback time stayed at zero with an ALSA output configuration error. Sustained playback remains open. |
+
+The release built in 10m48s and rebuilt in 57s. A read-only mount excluded the unrelated
+local script edit. All 62 frontend checks, 15 release media tests and the detached animation
+fixture passed. The [30 WPT results](measurement-notes.md#21-december-2026-focus-stop-and-media)
+matched expectations, including existing focus failures and a nonresponsive document abort test.
+The eight media files improved from 16/32 to 32/32 subtests. Ruff passed. Tidy still flags
+EyeDropper documentation and EOF, dependency licenses, duplicates and advisories.
+
+Repeated 11 public pairs in `round3`. Nine Classic driver images, two additional desktop images
+and 11 Firefox driver images. Both browsers delivered similar YouTube and Figma first views.
+Figma focus took 74.2 ms after 1546.8 ms last round. Reddit's capture timed out, focus took
+3171 ms and the retry shows many missing images. Twitch timed out again. Its desktop retry
+shows channel names with empty video tiles. Vimeo's top banner is clipped. SoundCloud supplied
+different content and Firefox used 1280 × 700. GitHub took 2692 ms against 1675 in Firefox.
+These single samples on a shared machine cannot establish a speed trend.
 
 ## Earlier investigation
 
