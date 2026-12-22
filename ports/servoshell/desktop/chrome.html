@@ -311,6 +311,10 @@
   #bar.show-tabs #results > .label { height: 30px; padding: 0 10px; line-height: 30px; position: sticky; top: 0; background: var(--ground); z-index: 1; }
   #bar.show-tabs #results { max-height: var(--tab-list-height, 480px); padding-block: 0; scrollbar-color: var(--line-strong) var(--ground); scrollbar-width: auto; }
   #bar.show-tabs mark { color: var(--accent); font-weight: 650; background: transparent; }
+  #bar.show-tabs .sub { flex: 0 1 auto; min-width: 0; max-width: 48%; text-overflow: ellipsis; }
+  #bar.show-tabs .sub.file { display: flex; }
+  #bar.show-tabs .file .directory { overflow: hidden; text-overflow: ellipsis; }
+  #bar.show-tabs .file .basename { flex: none; }
   #bar.show-tabs #foot span:first-child { color: var(--text); }
   #page-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
   #validation { position: absolute; z-index: 3; max-width: min(340px, calc(100vw - var(--side-inset) - 16px));
@@ -429,6 +433,7 @@
     padding: 5px 9px; color: var(--text); background: var(--toolbar); border: 1px solid var(--line-strong);
     border-radius: 5px; font-size: 12px; line-height: 18px; pointer-events: none; overflow-wrap: anywhere; }
   #control-hint.bookmark, #control-hint.filename { max-height: 120px; white-space: pre-line; }
+  #control-hint .location { display: block; margin-top: 5px; color: var(--dim); }
   #zoom-level { flex: none; padding: 3px 6px; border-radius: 6px; color: var(--text); background: var(--active); font-size: 12px; font-variant-numeric: tabular-nums; }
   #zoom-level:hover { background: var(--hover); }
   #view-saved { flex: none; height: 24px; padding: 0 6px; color: var(--accent); font-weight: 600; white-space: nowrap; }
@@ -1776,16 +1781,19 @@
     // On a new tab the board already shows everything, so the resting field lists nothing.
     if ((home || classic) && !docked && view === "root" && !query && !searchingOpenTabs()) return list;
     if (searchingOpenTabs()) {
-      const matchesTab = tab => matches(query, titleOf(tab), tab.url);
+      const matchesTab = tab => matches(query, titleOf(tab), tab.url) ||
+        (classic && tab.url?.startsWith("file:") && matches(query, tabLocation(tab)));
       const found = tabs.filter(matchesTab);
       const remote = otherTabs.filter(matchesTab);
       if (!found.length && !remote.length) return [{empty: "No matching tabs"}];
       const labels = stripLabels([...found, ...remote]);
       const distinguish = tab => {
         const {label, title} = labels.get(String(tab.id));
-        return {match: query, ...(label ? {title: label, hint: title} : {})};
+        const location = tabLocation(tab);
+        const sub = classic && query && !matches(query, location, title) ? addressOf(tab) : location;
+        return {match: query, sub, ...(label ? {title: label, hint: title} : {})};
       };
-      section("This window", found.map(tab => ({...tabRow(tab), ...distinguish(tab), sub: tabLocation(tab), key: tab.active ? "You are here" : ""})));
+      section("This window", found.map(tab => ({...tabRow(tab), ...distinguish(tab), key: tab.active ? "You are here" : ""})));
       const windows = new Map();
       for (const tab of remote) {
         if (!windows.has(tab.window)) windows.set(tab.window, []);
@@ -1986,11 +1994,33 @@
     else if (row.site !== undefined) element.append(siteIcon(row.site));
     else if (row.icon) element.insertAdjacentHTML("beforeend", svg(row.icon));
     function appendText(kind, text) {
-      const span = make("span", kind, text);
+      const span = make("span", kind);
+      if (classic && row.match) {
+        // Keep the distinguishing suffix when the query occurs only in
+        // the shared part of a title that the tab strip abbreviates.
+        if (kind === "title" && row.hint && !matches(row.match, text)) {
+          const at = row.hint.toLowerCase().indexOf(row.match);
+          if (at >= 0) text = row.hint.slice(at, at + row.match.length) + " " + text;
+        }
+        const at = text.toLowerCase().indexOf(row.match);
+        const basename = kind === "sub" && text.startsWith("…/") && at > text.lastIndexOf("/") && at - text.lastIndexOf("/") <= 18;
+        if (at > 18 && !basename) text = "…" + Array.from(text.slice(0, at)).slice(-6).join("") + text.slice(at);
+      }
+      if (classic && kind === "sub" && row.match !== undefined && text.startsWith("…/")) {
+        const slash = text.lastIndexOf("/");
+        if (!row.match || !matches(row.match, text) || matches(row.match, text.slice(slash + 1))) {
+          span.classList.add("file");
+          span.append(make("span", "directory", text.slice(0, slash)));
+          text = text.slice(slash);
+        }
+      }
+      const part = span.firstChild ? make("span", "basename") : span;
+      if (part !== span) span.append(part);
+      part.textContent = text;
       const at = row.match ? text.toLowerCase().indexOf(row.match) : -1;
       if (at >= 0 && text.slice(at, at + row.match.length).toLowerCase() === row.match) {
         const end = at + row.match.length;
-        span.replaceChildren(text.slice(0, at), make("mark", "", text.slice(at, end)), text.slice(end));
+        part.replaceChildren(text.slice(0, at), make("mark", "", text.slice(at, end)), text.slice(end));
       }
       element.append(span);
     }
@@ -3541,8 +3571,16 @@
     }
     return true;
   }
-  function closeInStrip(id) {
-    if (!markedTabs.has(id)) return send("closeTab", {tab: id});
+  function closeInStrip(id, single = false) {
+    if (single || !markedTabs.has(id)) {
+      send("closeTab", {tab: id});
+      // A strip press temporarily directs keyboard input to browser chrome.
+      // Return it to the untouched page unless a browser editor is open.
+      if (classic && active()?.id !== id && !surface && !home && !settingsTab && byId("appmenu").hidden) {
+        send("focusPage");
+      }
+      return;
+    }
     const batch = tabs.filter(tab => markedTabs.has(tab.id));
     clearSelection();
     closeBatch(batch);
@@ -3616,7 +3654,7 @@
       if (active()?.id === tab.id) closeBar(false);
       send("selectTab", {tab: tab.id});
     };
-    element.onauxclick = event => { if (event.button === 1) send("closeTab", {tab: tab.id}); };
+    element.onauxclick = event => { if (event.button === 1) closeInStrip(tab.id, true); };
     element.oncontextmenu = event => event.preventDefault();
     const contextMenu = keyboard => {
       const target = tabs.find(item => item.id === tab.id);
@@ -5142,10 +5180,13 @@
         text.slice(0, limit / 2) + "…" + text.slice(-limit / 2);
       const tab = control.classList.contains("tab") && tabs.find(tab => tab.id === control.dataset.tab);
       const location = tab && tabLocation(tab);
-      hint.textContent = bookmark ? shorten(bookmark, 96) + "\n" + shorten(address, 100) :
-        tab && location && title.endsWith(" · " + location) ?
-          shorten(title.slice(0, -location.length - 3), 96) + "\n" + shorten(location, 100) :
-        filename ? shorten(title, 240) : shorten(title, 84);
+      if (tab && location && title.endsWith(" · " + location)) {
+        hint.replaceChildren(shorten(title.slice(0, -location.length - 3), 96),
+          make("span", "location", shorten(location, 100)));
+      } else {
+        hint.textContent = bookmark ? shorten(bookmark, 96) + "\n" + shorten(address, 100) :
+          filename ? shorten(title, 240) : shorten(title, 84);
+      }
       hint.style.left = hint.style.top = "0";
       hint.hidden = false;
       const side = byId("sidebar").contains(control);

@@ -2214,7 +2214,7 @@ impl Chrome {
                         target.focus_window();
                         #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
                         if let Some(source) = window.platform_window().as_headed_window() {
-                            request_activation(source.winit_window(), target);
+                            request_activation(source.winit_window(), target, true);
                         }
                         selected = true;
                         break;
@@ -2605,11 +2605,30 @@ impl Chrome {
     }
 }
 
+/// A newly mapped foreground window can cover the window that still receives
+/// keystrokes on standalone X servers. Leave managed desktops to their WM.
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+pub(crate) fn transfer_window_focus(
+    source: &ServoShellWindow,
+    target: &dyn crate::window::PlatformWindow,
+) {
+    if let Some(from) = source.platform_window().as_headed_window() &&
+        let Some(to) = target.as_headed_window() &&
+        from.chrome().is_some()
+    {
+        request_activation(from.winit_window(), to.winit_window(), false);
+    }
+}
+
 /// winit sends _NET_ACTIVE_WINDOW on X11. Without a window manager there is
 /// no receiver, so perform the user's explicit tab switch ourselves. Never
 /// override a manager's focus policy or take focus away from another app.
 #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
-fn request_activation(source: &winit::window::Window, target: &winit::window::Window) {
+fn request_activation(
+    source: &winit::window::Window,
+    target: &winit::window::Window,
+    notify: bool,
+) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use winit::window::UserAttentionType;
     use x11rb::connection::Connection;
@@ -2623,7 +2642,9 @@ fn request_activation(source: &winit::window::Window, target: &winit::window::Wi
     let (RawWindowHandle::Xlib(from), RawWindowHandle::Xlib(to)) = (from.as_raw(), to.as_raw())
     else {
         // On Wayland focus_window is a no-op. Let the compositor handle xdg-activation.
-        target.request_user_attention(Some(UserAttentionType::Informational));
+        if notify {
+            target.request_user_attention(Some(UserAttentionType::Informational));
+        }
         return;
     };
     let activate = || -> Result<(), Box<dyn std::error::Error>> {
@@ -2720,11 +2741,6 @@ const MUTATE: &str = r#"function(operations) {
 
 const FIND: &str = r#"function(text, backward, restart, resume, advance, matchCase, wholeWords, inspect) {
     const selection = getSelection();
-    if (!text || !document.body) {
-        if (restart && !inspect) selection.removeAllRanges();
-        return [0, 0];
-    }
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     const matches = [];
     const field = node => node?.nodeType === Node.ELEMENT_NODE;
     // Only fields with visible, selectable text. Never search passwords or
@@ -2736,6 +2752,14 @@ const FIND: &str = r#"function(text, backward, restart, resume, advance, matchCa
     function clearField() {
         if (selectedField) active.setSelectionRange(active.selectionEnd, active.selectionEnd);
     }
+    if (!text || !document.body) {
+        if (restart && !inspect) {
+            clearField();
+            selection.removeAllRanges();
+        }
+        return [0, 0];
+    }
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     // Match the literal query on the original string. Lowercasing the whole
     // node can change UTF-16 offsets before a match (for instance, U+0130).
     const literal = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

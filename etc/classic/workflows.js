@@ -29,6 +29,18 @@ updateChrome([{...testTabs[0],url:"https://example.org/return"},...testTabs.slic
 updateChrome([{...testTabs[0],url:"https://example.org/return",title:"Return to work"},...testTabs.slice(1)]);
 check("wait for the restored page title",byId("page-announcement").textContent==="Return to work");
 updateChrome(testTabs);
+const longFile = "file:///reports/February/Quotes-for-Venue-Comparisons-2026/Denver%20budget.html";
+updateChrome(testTabs.map((tab,i)=>i?tab:{...tab,url:longFile}));
+focusAddress();
+typeText("% Issue 0");
+check("title-only search keeps the full filename",byId("row-0").querySelector(".basename")?.textContent==="/Denver budget.html");
+typeText("% budget");
+check("keep matching filename",rows.length===1 && byId("row-0").querySelector(".sub mark")?.textContent==="budget" &&
+  byId("row-0").querySelector(".sub").textContent.endsWith("Denver budget.html"));
+typeText("% February");
+check("show a match hidden in an earlier directory",byId("row-0").querySelector(".sub mark")?.textContent==="February");
+key(input,"Escape");
+updateChrome(testTabs);
 const strip = byId("tabs");
 const original = [...strip.children];
 strip.scrollLeft=300;
@@ -69,6 +81,8 @@ focusAddress();
 typeText("% worksheet");
 check("tab prefix distinguishes titles",rows.length===2 && rows[0].title==="… East" && rows[1].title==="… West" &&
   byId("row-1").getAttribute("aria-label")===sharedTitle+"West");
+check("tab search shows why a shortened title matched",byId("row-1").querySelector(".title mark")?.textContent==="worksheet" &&
+  byId("row-1").querySelector(".title").textContent.endsWith("West"));
 typeText("% absent");
 key(input,"Enter");
 check("missing tab query never leaves the browser",surface==="bar" && !rows.length);

@@ -359,6 +359,13 @@ impl ServoShellWindow {
         self.pending_commands.borrow_mut().push(command)
     }
 
+    fn focus_new_tab_address(&self) {
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        if let Some(headed) = self.platform_window.as_headed_window() {
+            headed.focus_new_tab_address(self);
+        }
+    }
+
     /// Takes any events generated during UI updates and performs their actions.
     pub(crate) fn handle_interface_commands(
         self: &Rc<Self>,
@@ -411,10 +418,7 @@ impl ServoShellWindow {
                         state.clone(),
                         TopLevelWebViewCreationRequest::WithUrl(url),
                     );
-                    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
-                    if let Some(headed) = self.platform_window.as_headed_window() {
-                        headed.focus_new_tab_address(self);
-                    }
+                    self.focus_new_tab_address();
                 },
                 #[cfg(not(any(target_os = "android", target_env = "ohos")))]
                 UserInterfaceCommand::RestoreSession => {
@@ -437,6 +441,8 @@ impl ServoShellWindow {
                             let platform = create_window(
                                 saved.history.tabs[saved.history.selected].url.clone(),
                             );
+                            #[cfg(target_os = "linux")]
+                            crate::desktop::chrome::transfer_window_focus(self, &*platform);
                             saved.open(state, platform);
                         }
                     }
@@ -454,12 +460,26 @@ impl ServoShellWindow {
                         },
                     };
                     let platform_window = create_platform_window(url);
+                    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+                    if match &creation_request {
+                        TopLevelWebViewCreationRequest::WithCreateRequest(request) => {
+                            request.new_window && !request.background
+                        },
+                        _ => true,
+                    } {
+                        crate::desktop::chrome::transfer_window_focus(self, &*platform_window);
+                    }
+                    let new_tab = matches!(&creation_request, TopLevelWebViewCreationRequest::WithUrl(url) if url.as_str() == "servo:newtab");
                     let inherit_privacy = self.is_privacy() &&
                         matches!(
                             creation_request,
                             TopLevelWebViewCreationRequest::WithCreateRequest(..)
                         );
-                    state.open_window(platform_window, creation_request, inherit_privacy);
+                    let window =
+                        state.open_window(platform_window, creation_request, inherit_privacy);
+                    if new_tab {
+                        window.focus_new_tab_address();
+                    }
                 },
                 UserInterfaceCommand::NewPrivacyWindow => {
                     let Some(create_platform_window) = create_platform_window else {
@@ -467,11 +487,14 @@ impl ServoShellWindow {
                     };
                     let url = Url::parse("servo:newtab").expect("Should always be able to parse");
                     let platform_window = create_platform_window(url.clone());
-                    state.open_window(
+                    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+                    crate::desktop::chrome::transfer_window_focus(self, &*platform_window);
+                    let window = state.open_window(
                         platform_window,
                         TopLevelWebViewCreationRequest::WithUrl(url),
                         true,
                     );
+                    window.focus_new_tab_address();
                 },
             }
         }

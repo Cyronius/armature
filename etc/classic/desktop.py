@@ -21,6 +21,7 @@ if len(sys.argv) not in (3, 4) or (
         "--history",
         "--strip",
         "--boundary",
+        "--fields",
         "--selection",
         "--order",
         "--edges",
@@ -40,7 +41,7 @@ if len(sys.argv) not in (3, 4) or (
 ):
     sys.exit(
         "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY "
-        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--selection|--order|--edges|--motion|--resume|--purchase|--marks|--handoff|--pan|--choices|--radios|--labels|--capture|--links|--ownership]"
+        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--fields|--selection|--order|--edges|--motion|--resume|--purchase|--marks|--handoff|--pan|--choices|--radios|--labels|--capture|--links|--ownership]"
     )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
@@ -60,6 +61,7 @@ edges = sys.argv[3:] == ["--edges"]
 order = sys.argv[3:] == ["--order"]
 links = sys.argv[3:] == ["--links"]
 ownership = sys.argv[3:] == ["--ownership"]
+fields = sys.argv[3:] == ["--fields"]
 boundary = sys.argv[3:] == ["--boundary"]
 strip = sys.argv[3:] == ["--strip"]
 history = sys.argv[3:] == ["--history"]
@@ -338,6 +340,25 @@ a {{color:#2255ca;padding:8px}}
             url = Path(__file__).resolve().with_name("zoom-borders.html").as_uri()
         if ownership:
             url = Path(__file__).resolve().with_name("ownership.html").as_uri()
+        if fields:
+            (test / "budget.html").write_text("<!doctype html><title>Budget</title><h2>Room allowance</h2>")
+            (test / "quote.html").write_text("""<!doctype html><meta charset=utf-8><title>Venue quote</title>
+<style>
+body {margin:70px 36px;font:20px system-ui}
+a {display:block;padding:28px 0}
+textarea,input {display:block;font:21px system-ui;width:540px;margin-top:30px;padding:12px}
+</style>
+<h2>Joliet · venue quotes</h2><a href="budget.html">Review budget</a>
+<textarea rows="3">Request a shared table for six guests.</textarea>
+<input value="Include audio equipment" oninput="document.title = 'Quote ' + this.value">
+<script>
+for (const field of document.querySelectorAll("input,textarea")) {
+    field.onmouseup = () => {
+        if (field.selectionStart !== field.selectionEnd) document.title = "Selected " + field.localName;
+    };
+}
+</script>""")
+            url = (test / "quote.html").as_uri()
         if boundary:
             fixture = Path(__file__).with_name("register.html").read_bytes()
             for name in ("register.html", "desk.html"):
@@ -538,6 +559,7 @@ a {{color:#2255ca;padding:8px}}
             or editing
             or history
             or strip
+            or fields
             or boundary
             or selection
             or order
@@ -992,22 +1014,91 @@ a {{color:#2255ca;padding:8px}}
                 print("PASS link state privacy and recovery")
                 sys.exit(0)
 
+            if fields:
+                from PIL import Image
+
+                ff = sys.argv[1] == "firefox"
+                for attempt, action in enumerate(("middle", "button"), 1):
+                    click(100, 258, 2)
+                    click(310, 474 + (7 if ff else 0))
+                    key(115)
+                    key(26)  # e
+                    shot(action + "-draft")
+                    if action == "middle":
+                        click(360, 21, 2)
+                    else:
+                        click(478 if ff else 552, 29 if ff else 21)
+                    key(24)  # q
+                    expect_title(action, "equipment" + "eq" * attempt)
+                click(140, 625)
+                for word, codes in (("shared", (39, 43, 38, 27, 26, 40)), ("audio", (38, 30, 40, 31, 32))):
+                    key(37, 41)
+                    for code in codes:
+                        key(code)
+                    shot(word)
+                    key(9)
+                    shot(word + "-escape")
+                    key(37, 41)
+                    shot(word + "-reopen")
+                    key(37, 38)
+                    key(22)
+                    shot(word + "-clear")
+                    key(9)
+                    if not ff:
+                        for suffix, active in (("", True), ("-escape", False), ("-reopen", True), ("-clear", False)):
+                            frame = word + suffix
+                            with Image.open(test / (frame + ".png")) as image:
+                                box = (35, 315, 610, 416) if word == "shared" else (35, 437, 610, 504)
+                                colors = dict((rgb, n) for n, rgb in image.convert("RGB").crop(box).getcolors(65536))
+                                if (colors.get((255, 218, 79), 0) > 80) != active:
+                                    failures.append("Unexpected field highlight in " + frame)
+                # A live drag can ask for layout while the field's editor is
+                # updating the selection. Exercise both editors after Find.
+                for kind, top in (("input", 470), ("textarea", 350)):
+                    y = top + (20 if ff and kind == "input" else 7 if ff else 0)
+                    # Collapse any selection left by the browser, so this is
+                    # a fresh selection rather than a drag of selected text.
+                    click(350, y)
+                    xt.XTestFakeMotionEvent(d, -1, 60, y, 0)
+                    xt.XTestFakeButtonEvent(d, 1, 1, 0)
+                    lib.XSync(d, 0)
+                    time.sleep(0.12)
+                    for x in range(70, 220, 15):
+                        xt.XTestFakeMotionEvent(d, -1, x, y, 0)
+                        lib.XSync(d, 0)
+                        time.sleep(0.04)
+                    xt.XTestFakeButtonEvent(d, 1, 0, 0)
+                    lib.XSync(d, 0)
+                    if app.poll() is not None:
+                        sys.exit("Browser exited during drag in " + kind)
+                    expect_title("drag-" + kind, "Selected " + kind)
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS typing after background close and Find in fields")
+                sys.exit(0)
+
             if boundary:
                 ff = sys.argv[1] == "firefox"
                 delta = 7 if ff else 0
                 first_window = child.value
 
                 def focus_window(original):
-                    # No window manager is present on the private X display.
-                    # Give the topmost window focus after an actual open or close.
+                    # Standalone XWayland provides no focus policy. Check
+                    # Classic before sending input. Firefox needs a handoff
+                    # to the surviving window after closing the new one.
                     for _ in range(30):
                         time.sleep(0.1)
                         lib.XQueryPointer(
                             d, lib.XDefaultRootWindow(d), byref(host), byref(child), *[byref(c) for c in coords]
                         )
                         if child.value and (child.value == first_window) == original:
-                            lib.XSetInputFocus(d, child, 1, 0)
-                            lib.XSync(d, 0)
+                            actual = c_ulong()
+                            lib.XGetInputFocus(d, byref(actual), byref(c_int()))
+                            if actual.value != child.value:
+                                if not (ff and original):
+                                    continue
+                                lib.XSetInputFocus(d, child, 1, 0)
+                                lib.XSync(d, 0)
                             time.sleep(0.55)
                             return
                     sys.exit("Window transition did not complete")

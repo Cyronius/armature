@@ -63,6 +63,8 @@ check(inspect("river")[0] === 0 && selectedText() === "Ri", "keep a partial sele
 check(inspect("riverz")[1] === 0 && selectedText() === "Ri", "inspection miss keeps the selection");
 search("taxi");
 check(inspect("taxi")[0] === 1 && document.activeElement === draft, "retain the current field");
+find("",false,true);
+check(draft.selectionStart===draft.selectionEnd && draft.value==="taxi 51", "clearing Find removes the field highlight without editing");
 console.log("DONE");
 </script>"""
 with tempfile.TemporaryDirectory() as tmp:
@@ -79,5 +81,5 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     log = run.stdout + run.stderr
     print(log)
-    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 22:
+    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 23:
         sys.exit("Check Find results and selection")

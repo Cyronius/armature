@@ -451,6 +451,21 @@ impl RunningAppState {
 
     /// Close any [`ServoShellWindow`] that doesn't have an open [`WebView`].
     fn close_empty_windows(&self) {
+        // Perform the handoff before the old X window is destroyed. Only an
+        // unmanaged display with input still on that window may accept it.
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+        if self.servoshell_preferences.web_chrome &&
+            !self.exit_scheduled.get() &&
+            let Some(source) = self.focused_window() &&
+            source.should_close() &&
+            let Some(target) = self
+                .windows()
+                .iter()
+                .rev()
+                .find(|window| !window.should_close())
+        {
+            crate::desktop::chrome::transfer_window_focus(&source, &*target.platform_window());
+        }
         let mut move_focus = false;
         self.windows.borrow_mut().retain(|window| {
             if !self.exit_scheduled.get() && !window.should_close() {
