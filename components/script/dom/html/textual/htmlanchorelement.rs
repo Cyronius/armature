@@ -53,7 +53,8 @@ pub(crate) struct HTMLAnchorElement {
 
 impl HTMLAnchorElement {
     /// Give feedback on this particular link. Never query the history database,
-    /// share state between documents or decorate arbitrary URLs supplied by script.
+    /// or decorate arbitrary URLs supplied by script. Explicit tab recovery
+    /// matches the original document and anchor before restoring this cue.
     pub(crate) fn mark_followed(&self, no_gc: &NoGC) {
         let element = self.upcast::<Element>();
         if element.state().contains(ElementState::VISITED) ||
@@ -63,6 +64,7 @@ impl HTMLAnchorElement {
         {
             return;
         }
+        self.owner_document().note_followed_link();
         element.set_state(no_gc, ElementState::UNVISITED, false);
         element.set_state(no_gc, ElementState::VISITED, true);
         element.restyle(no_gc, NodeDamage::Other);

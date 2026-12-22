@@ -49,10 +49,10 @@ use servo_bluetooth_traits::BluetoothRequest;
 use servo_canvas_traits::webgl::WebGLPipeline;
 use servo_config::prefs::PrefValue;
 use servo_constellation_traits::{
-    KeyboardScroll, LoadData, NavigationHistoryBehavior, PaintMetricEvent, RemoteFocusOperation,
-    ScriptToConstellationSender, ScrollStateUpdate, ServiceWorkerClientMessage,
-    ServiceWorkerLifecycleUpdate, ServiceWorkerState, StructuredSerializedData,
-    TargetSnapshotParams, WindowSizeType,
+    FollowedLinkRequest, KeyboardScroll, LoadData, NavigationHistoryBehavior, PaintMetricEvent,
+    RemoteFocusOperation, ScriptToConstellationSender, ScrollStateUpdate,
+    ServiceWorkerClientMessage, ServiceWorkerLifecycleUpdate, ServiceWorkerState,
+    StructuredSerializedData, TargetSnapshotParams, WindowSizeType,
 };
 use servo_url::{ImmutableOrigin, OriginSnapshot, ServoUrl};
 use storage_traits::StorageThreads;
@@ -318,6 +318,8 @@ pub enum ScriptThreadMessage {
     Reload(PipelineId),
     /// Move the sequential focus navigation starting point to the selected text.
     ResumeFocusAtSelection(PipelineId, bool),
+    /// Save or restore paint cues for a matching top-level document.
+    FollowedLinks(PipelineId, ServoUrl, FollowedLinkRequest),
     /// Notifies the script thread about a new recorded paint metric.
     PaintMetric(PipelineId, PaintMetricEvent),
     /// Notifies the media session about a user requested media session action.

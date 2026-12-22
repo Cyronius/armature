@@ -1787,6 +1787,20 @@ where
                     );
                 }
             },
+            EmbedderToConstellationMessage::FollowedLinks(webview_id, url, request) => {
+                if let Some(context) = self
+                    .browsing_contexts
+                    .get(&BrowsingContextId::from(webview_id)) &&
+                    !context.is_private
+                {
+                    let pipeline = context.pipeline_id;
+                    self.send_message_to_pipeline(
+                        pipeline,
+                        ScriptThreadMessage::FollowedLinks(pipeline, url, request),
+                        "Link recovery in a closed document",
+                    );
+                }
+            },
             EmbedderToConstellationMessage::Reload(webview_id) => {
                 self.handle_reload_msg(webview_id);
             },

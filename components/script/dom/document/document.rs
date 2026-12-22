@@ -74,8 +74,8 @@ use servo_base::id::{ContainerTimingID, LCPCandidateID, PipelineId, WebViewId};
 use servo_base::{Epoch, generic_channel};
 use servo_config::pref;
 use servo_constellation_traits::{
-    NavigationHistoryBehavior, PaintMetricEvent, PermissionsPolicy, PolicyFeature,
-    ScriptToConstellationMessage,
+    FollowedAnchor, FollowedLinkRequest, NavigationHistoryBehavior, PaintMetricEvent,
+    PermissionsPolicy, PolicyFeature, ScriptToConstellationMessage,
 };
 use servo_media::{ClientContextId, ServoMedia};
 use servo_url::{ImmutableOrigin, MutableOrigin, ServoUrl};
@@ -204,6 +204,7 @@ use crate::dom::intersectionobserver::IntersectionObserver;
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::keyboardevent::KeyboardEvent;
 use crate::dom::largestcontentfulpaint::LargestContentfulPaint;
+use crate::dom::links::htmlhyperlinkelementutils::HyperlinkElementTraits;
 use crate::dom::location::Location;
 use crate::dom::messageevent::MessageEvent;
 use crate::dom::mouseevent::MouseEvent;
@@ -495,6 +496,7 @@ pub(crate) struct Document {
     images: MutNullableDom<HTMLCollection>,
     embeds: MutNullableDom<HTMLCollection>,
     links: MutNullableDom<HTMLCollection>,
+    has_followed_links: Cell<bool>,
     forms: MutNullableDom<HTMLCollection>,
     scripts: MutNullableDom<HTMLCollection>,
     anchors: MutNullableDom<HTMLCollection>,
@@ -1875,6 +1877,78 @@ impl Document {
     pub(crate) fn send_to_embedder(&self, msg: EmbedderMsg) {
         let window = self.window();
         window.send_to_embedder(msg);
+    }
+
+    pub(crate) fn note_followed_link(&self) {
+        self.has_followed_links.set(true);
+    }
+
+    /// Preserve individual paint cues without querying history or passing
+    /// any visited data through the page's JavaScript environment.
+    pub(crate) fn handle_followed_links(&self, no_gc: &NoGC, request: FollowedLinkRequest) {
+        let anchors = self
+            .upcast::<Node>()
+            .traverse_preorder(ShadowIncluding::No)
+            .take(65_536)
+            .filter_map(DomRoot::downcast::<HTMLAnchorElement>)
+            .enumerate();
+        match request {
+            FollowedLinkRequest::Capture(sender) => {
+                if !self.has_followed_links.get() {
+                    return;
+                }
+                let mut links = Vec::new();
+                let mut remaining = 16_384usize;
+                for (index, anchor) in anchors {
+                    let element = anchor.upcast::<Element>();
+                    if !element.state().contains(ElementState::VISITED) {
+                        continue;
+                    }
+                    let Some(destination) = anchor.full_href_url_for_user_interface() else {
+                        continue;
+                    };
+                    if !destination.username().is_empty() || destination.password().is_some() {
+                        continue;
+                    }
+                    let id = element.get_id();
+                    let size = destination.as_str().len() + id.as_ref().map_or(0, |id| id.len());
+                    if size > remaining {
+                        continue;
+                    }
+                    remaining -= size;
+                    links.push(FollowedAnchor {
+                        index,
+                        id: id.map(|id| id.to_string()),
+                        destination,
+                    });
+                    if links.len() == 128 {
+                        break;
+                    }
+                }
+                if !links.is_empty() {
+                    sender.send_or_ignore(links);
+                }
+            },
+            FollowedLinkRequest::Restore(receiver) => {
+                let Ok(links) = receiver.try_recv() else {
+                    return;
+                };
+                let mut links = links.into_iter().peekable();
+                for (index, anchor) in anchors {
+                    let Some(link) = links.peek() else { break };
+                    if index != link.index {
+                        continue;
+                    }
+                    if anchor.upcast::<Element>().get_id().as_deref() == link.id.as_deref() &&
+                        anchor.full_href_url_for_user_interface().as_ref() ==
+                            Some(&link.destination)
+                    {
+                        anchor.mark_followed(no_gc);
+                    }
+                    links.next();
+                }
+            },
+        }
     }
 
     pub(crate) fn dirty_all_nodes(&self, no_gc: &NoGC) {
@@ -4607,6 +4681,7 @@ impl Document {
             images: Default::default(),
             embeds: Default::default(),
             links: Default::default(),
+            has_followed_links: Cell::new(false),
             forms: Default::default(),
             scripts: Default::default(),
             anchors: Default::default(),

@@ -60,6 +60,7 @@ mod from_embedder {
                 Self::Reload(..) => target!("Reload"),
                 Self::FocusSequentially(..) => target!("FocusSequentially"),
                 Self::ResumeFocusAtSelection(..) => target!("ResumeFocusAtSelection"),
+                Self::FollowedLinks(..) => target!("FollowedLinks"),
                 Self::CancelNavigation(..) => target!("CancelNavigation"),
                 Self::LogEntry(..) => target!("LogEntry"),
                 Self::NewWebView(..) => target!("NewWebView"),

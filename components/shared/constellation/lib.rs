@@ -33,7 +33,7 @@ use profile_traits::mem::MemoryReportResult;
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 use servo_base::cross_process_instant::CrossProcessInstant;
-use servo_base::generic_channel::GenericCallback;
+use servo_base::generic_channel::{GenericCallback, GenericReceiver, GenericSender};
 use servo_base::id::{
     ContainerTimingID, LCPCandidateID, MessagePortId, PipelineId, ScriptEventLoopId, WebViewId,
 };
@@ -59,6 +59,23 @@ pub struct RestoredHistory {
     pub future: Vec<ServoUrl>,
     /// Nearest consecutive fragment traversals in the active document, back and forward.
     pub fragment_steps: (usize, usize),
+}
+
+/// A paint cue for one HTML anchor in an explicitly recovered document.
+/// Never used for general history lookup or exposed to page script.
+#[derive(Deserialize, Serialize)]
+pub struct FollowedAnchor {
+    pub index: usize,
+    pub id: Option<String>,
+    pub destination: ServoUrl,
+}
+
+/// Pass the channel ends to the old and replacement documents respectively.
+/// The embedder holds the receiving end without reading the contents.
+#[derive(Deserialize, Serialize)]
+pub enum FollowedLinkRequest {
+    Capture(GenericSender<Vec<FollowedAnchor>>),
+    Restore(GenericReceiver<Vec<FollowedAnchor>>),
 }
 
 /// Messages to the Constellation from the embedding layer, whether from `ServoRenderer` or
@@ -94,6 +111,8 @@ pub enum EmbedderToConstellationMessage {
     FocusSequentially(WebViewId, SequentialFocusDirection),
     /// Resume keyboard navigation at a browser-selected search result.
     ResumeFocusAtSelection(WebViewId, bool),
+    /// Save or restore one regular top-level document's link paint cues.
+    FollowedLinks(WebViewId, ServoUrl, FollowedLinkRequest),
     /// Cancel only the named provisional top-level navigation.
     CancelNavigation(WebViewId, PipelineId),
     /// A log entry, with the top-level browsing context id and thread name

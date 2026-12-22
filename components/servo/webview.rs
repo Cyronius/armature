@@ -23,12 +23,12 @@ use log::debug;
 use paint_api::WebViewTrait;
 use paint_api::rendering_context::RenderingContext;
 use servo_base::Epoch;
-use servo_base::generic_channel::GenericSender;
+use servo_base::generic_channel::{self, GenericReceiver, GenericSender};
 use servo_base::id::{PipelineId, WebViewId};
 use servo_config::pref;
 use servo_constellation_traits::{
-    EmbedderToConstellationMessage, HistoryTraversalSource, JavaScriptEvaluationScope,
-    SessionHistoryTraversalRequest, TraversalDirection,
+    EmbedderToConstellationMessage, FollowedAnchor, FollowedLinkRequest, HistoryTraversalSource,
+    JavaScriptEvaluationScope, SessionHistoryTraversalRequest, TraversalDirection,
 };
 use servo_geometry::DeviceIndependentPixel;
 use servo_url::ServoUrl;
@@ -49,6 +49,12 @@ use crate::{
 };
 
 pub(crate) const MINIMUM_WEBVIEW_SIZE: Size2D<i32, DevicePixel> = Size2D::new(1, 1);
+
+/// Opaque, in-memory paint state for one explicitly reopened document.
+pub struct FollowedLinks {
+    url: ServoUrl,
+    rx: GenericReceiver<Vec<FollowedAnchor>>,
+}
 
 /// A handle to a Servo webview. If you clone this handle, it does not create a new webview,
 /// but instead creates a new handle to the webview. Once the last handle is dropped, Servo
@@ -625,6 +631,43 @@ impl WebView {
                 self.id(),
                 direction,
             ));
+    }
+
+    /// Request an opaque, single-use set of link paint cues before an explicit
+    /// reload or close. Private browsing contexts ignore the request.
+    pub fn capture_followed_links(&self) -> Option<FollowedLinks> {
+        let url = self.url()?;
+        if !matches!(url.scheme(), "file" | "http" | "https") ||
+            !url.username().is_empty() ||
+            url.password().is_some() ||
+            url.as_str().len() > 8192
+        {
+            return None;
+        }
+        let (tx, rx) = generic_channel::channel()?;
+        let url = ServoUrl::from(url);
+        self.servo()
+            .constellation_proxy()
+            .send(EmbedderToConstellationMessage::FollowedLinks(
+                self.id(),
+                url.clone(),
+                FollowedLinkRequest::Capture(tx),
+            ));
+        Some(FollowedLinks { url, rx })
+    }
+
+    /// Apply cues only to the same page after load. Neither document waits
+    /// for the other and the embedder never sees the link destinations.
+    pub fn restore_followed_links(&self, cues: FollowedLinks) {
+        if self.url().as_ref() == Some(cues.url.as_url()) && !self.has_network_error() {
+            self.servo()
+                .constellation_proxy()
+                .send(EmbedderToConstellationMessage::FollowedLinks(
+                    self.id(),
+                    cues.url,
+                    FollowedLinkRequest::Restore(cues.rx),
+                ));
+        }
     }
 
     /// Resume sequential keyboard navigation at the current selection after a browser Find.

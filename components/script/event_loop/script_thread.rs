@@ -1977,6 +1977,14 @@ impl ScriptThread {
                     }
                 }
             },
+            ScriptThreadMessage::FollowedLinks(pipeline, expected, request) => {
+                if let Some(document) = self.documents.borrow().find_document(pipeline) &&
+                    document.url() == expected &&
+                    document.is_fully_active()
+                {
+                    document.handle_followed_links(cx.no_gc(), request);
+                }
+            },
             ScriptThreadMessage::Reload(pipeline_id) => self.handle_reload(cx, pipeline_id),
             ScriptThreadMessage::Resize(id, size, size_type) => {
                 let window = self.documents.borrow().find_window(id);
