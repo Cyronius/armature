@@ -429,3 +429,23 @@ round12-probe · Armature	5c89ad9d3f8e	31	YouTube	514.6		49.7	5.7	4.3	688
 round12-probe · Armature	5c89ad9d3f8e	33	Twitch	602.8		55.7	7.6	6.2	857
 round12-probe · Armature	5c89ad9d3f8e	43	Figma	6006.4	timed out	4031.3	6.9	5.5	1428
 round12-probe · Armature	5c89ad9d3f8e	49	Al Jazeera	1992.8		120.6	104.4	97.1	890
+round13 · Firefox	Mozilla Firefox 162.0.2	2	Bing	419.9		116.7	4	4	1649
+round13 · Firefox	Mozilla Firefox 162.0.2	7	MDN	156.3		23.3	10	8	1394
+round13 · Firefox	Mozilla Firefox 162.0.2	9	Python	91.1		13.5	5	5	1352
+round13 · Firefox	Mozilla Firefox 162.0.2	11	GitHub	152.2		25.0	13	12	1519
+round13 · Firefox	Mozilla Firefox 162.0.2	12	GitLab	100.7		14.0	3	1	1502
+round13 · Firefox	Mozilla Firefox 162.0.2	29	IKEA	355.4		13.7	6	2	1561
+round13 · Firefox	Mozilla Firefox 162.0.2	31	YouTube	114.3		75.0	9	9	1807
+round13 · Firefox	Mozilla Firefox 162.0.2	33	Twitch	283.1		71.9	15	7	2014
+round13 · Firefox	Mozilla Firefox 162.0.2	43	Figma	162.4		40.2	10	7	1963
+round13 · Firefox	Mozilla Firefox 162.0.2	49	Al Jazeera	173.3		97.6	14	12	1664
+round13 · Armature	108ec2091eb0	2	Bing	484.7		112.5	11.6	10.7	840
+round13 · Armature	108ec2091eb0	7	MDN	104.3		12.4	9.1	5.7	458
+round13 · Armature	108ec2091eb0	9	Python	160.1		6.6	3.6	1.6	358
+round13 · Armature	108ec2091eb0	11	GitHub	1194.5		121.2	89.0	9.4	558
+round13 · Armature	108ec2091eb0	12	GitLab	68.2		41.7	37.5	33.2	554
+round13 · Armature	108ec2091eb0	29	IKEA	3938.2		400.4	116.0	111.4	639
+round13 · Armature	108ec2091eb0	31	YouTube	415.9		12.4	5.8	5.1	636
+round13 · Armature	108ec2091eb0	33	Twitch	217.9		20.1	11.8	8.0	853
+round13 · Armature	108ec2091eb0	43	Figma	6007.1	timed out	4031.7	9.6	7.3	1542
+round13 · Armature	108ec2091eb0	49	Al Jazeera	213.3		145.5	122.3	108.4	1016

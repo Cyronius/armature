@@ -10,9 +10,10 @@ import time
 import sys
 import tempfile
 
-if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--verify"):
-    sys.exit("usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY [--verify]")
-verify = len(sys.argv) == 4
+if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] not in ("--verify", "--accessibility")):
+    sys.exit("usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY [--verify|--accessibility]")
+verify = sys.argv[3:] == ["--verify"]
+accessibility = sys.argv[3:] == ["--accessibility"]
 root = Path(sys.argv[2]).resolve()
 root.mkdir(parents=True, exist_ok=True)
 test = Path(tempfile.mkdtemp(dir=root, prefix="session-"))
@@ -103,6 +104,17 @@ with open(test / "session.log", "w") as log:
             '<!doctype html><title>Line spacing</title><p>One<br style="display:block">Two</p>'
         )
         url = (test / "demo.html").as_uri()
+        if accessibility:
+            (test / "demo.html").write_text(
+                """<!doctype html><meta charset=utf-8><title>Facilities rota</title>
+<style>body{font:18px/1.5 system-ui;margin:40px}input,button{font:inherit}</style>
+<h1>Facilities</h1><p>Choose an area and record the key tag.</p>
+<a href="lines.html">Entrance</a><div style="height:800px"></div>
+<p><a href="lines.html">Staff lockers</a></p>
+<label>Key tag <input size=6></label>
+<button onclick="document.title = this.textContent = 'Recorded ' + document.querySelector('input').value">Record</button>"""
+            )
+            (test / "lines.html").write_text("<!doctype html><title>Keys</title>Pick up key tag 25.")
         if verify:
             # Report the observed field value through the window title. Read the
             # native window, not the JS globals of the browser under test.
@@ -181,6 +193,48 @@ setInterval(() => {
         assert child.value
         lib.XSetInputFocus(d, child, 1, 0)
         lib.XSync(d, 0)
+        if accessibility:
+            key(23)
+            shot("first-link")
+            key(37, 41)
+            for code in [46, 32, 54, 45]:  # lock
+                key(code)
+            shot("find")
+            key(9)
+            shot("link")
+            key(36)
+            shot("details")
+            key(64, 113)
+            shot("back")
+            key(37, 41)
+            key(37, 38)
+            for code in [46, 32, 54, 45]:
+                key(code)
+            time.sleep(0.5)
+            key(9)
+            key(23)
+            shot("entry")
+            key(11)
+            key(14)
+            key(23)
+            for _ in range(20):
+                title = sp.check_output(
+                    ["xprop", "-id", str(child.value), "_NET_WM_NAME"], env=appenv, timeout=3, text=True
+                )
+                if "Recorded 25" in title:
+                    break
+                time.sleep(0.1)
+            shot("record")
+            print("Record action", title.strip(), flush=True)
+            key(72)
+            shot("address")
+            key(37, 28)
+            shot("new-tab")
+            key(37, 25)
+            shot("return")
+            if app.poll() is not None:
+                sys.exit("Browser exited during accessibility test")
+            sys.exit(0)
         if verify:
             failures = []
 

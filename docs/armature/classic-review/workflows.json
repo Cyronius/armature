@@ -869,6 +869,96 @@
       "Compare title suffixes",
       "",
       "Open two long January schedule names in background tabs. Check the tab strip before opening the list."
+    ],
+    [
+      "Keyboard",
+      "Find Staff lockers by keyboard",
+      "",
+      "Ctrl+F and type lock. Inspect the actual AT-SPI events for this workflow below each frame."
+    ],
+    [
+      "Keyboard",
+      "Follow the matched link",
+      "",
+      "Escape selects the result. Enter opens the key desk. Return with Alt+Left."
+    ],
+    [
+      "Keyboard",
+      "Read the key tag",
+      "",
+      "Check the key desk for tag 25, then go back to the rota."
+    ],
+    [
+      "Keyboard",
+      "Enter the key tag",
+      "",
+      "Repeat the search, Escape, then Tab to the key tag field."
+    ],
+    [
+      "Keyboard",
+      "Move from the entry to Record",
+      "",
+      "Enter 25 and Tab. Compare the focus event stream for the browser and document."
+    ],
+    [
+      "Keyboard",
+      "Focus the address with F6",
+      "",
+      "Check which controls still have focus styling on screen after F6."
+    ],
+    [
+      "Tabs",
+      "Search across windows",
+      "",
+      "Middle-click Delivery 01, Shift-click Delivery 02 and search for % notes from the new window."
+    ],
+    [
+      "Tabs",
+      "Return to the selected window",
+      "",
+      "Choose the only matching tab with Enter. The original dispatch list should come to the foreground."
+    ],
+    [
+      "Tabs",
+      "Hover New tab with 14 tabs open",
+      "",
+      "Keep the pointer stationary over the plus at the end of the crowded Classic strip."
+    ],
+    [
+      "Tabs",
+      "Close a tab without moving the pointer",
+      "",
+      "Press Ctrl+W. Check which button now occupies the spot previously occupied by the plus."
+    ],
+    [
+      "Tabs",
+      "Click after closing a tab",
+      "",
+      "Click at the same position. Compare an unexpected reopen with the intended new tab."
+    ],
+    [
+      "Bookmarks",
+      "Ctrl+D while filtering bookmarks",
+      "",
+      "Open bookmarks with Ctrl+B and press Ctrl+D. Inspect the save affordance and the field that has focus."
+    ],
+    [
+      "Bookmarks",
+      "Type the name plan",
+      "",
+      "Type plan without moving focus. Check for a filter or a bookmark name."
+    ],
+    [
+      "Bookmarks",
+      "Save the new name",
+      "",
+      "Press Enter. Check the name in the sidebar."
+    ],
+    [
+      "Layout",
+      "Article cards and form baselines",
+      "",
+      "Five column flex cards have a 3:2 image region. Only the third permits visible overflow. Both form controls specify 54 px height."
     ]
   ],
   "series": {
@@ -2358,6 +2448,158 @@
         "image": "workflows/145-r12.png",
         "note": "Compare title suffixes",
         "title": "Compare title suffixes"
+      },
+      "146": {
+        "image": "workflows/146-r12.png",
+        "note": "AT-SPI ⋅ No focus events from this browser",
+        "title": "Find Staff lockers by keyboard"
+      },
+      "147": {
+        "image": "workflows/147-r12.png",
+        "note": "AT-SPI ⋅ No focus events from this browser",
+        "title": "Follow the matched link"
+      },
+      "148": {
+        "image": "workflows/148-r12.png",
+        "note": "AT-SPI ⋅ No focus events from this browser",
+        "title": "Read the key tag"
+      },
+      "149": {
+        "image": "workflows/149-r12.png",
+        "note": "AT-SPI ⋅ No focus events from this browser",
+        "title": "Enter the key tag"
+      },
+      "150": {
+        "image": "workflows/150-r12.png",
+        "note": "AT-SPI ⋅ No focus events from this browser",
+        "title": "Move from the entry to Record"
+      },
+      "151": {
+        "image": "workflows/151-r12.png",
+        "note": "AT-SPI ⋅ No focus events from this browser",
+        "title": "Focus the address with F6"
+      },
+      "152": {
+        "image": "workflows/152-r12.png",
+        "note": "Search across windows",
+        "title": "Search across windows"
+      },
+      "153": {
+        "image": "workflows/153-r12.png",
+        "note": "Return to the selected window",
+        "title": "Return to the selected window"
+      },
+      "154": {
+        "image": "workflows/154-r12.png",
+        "note": "Hover New tab with 14 tabs open",
+        "title": "Hover New tab with 14 tabs open"
+      },
+      "155": {
+        "image": "workflows/155-r12.png",
+        "note": "Close a tab without moving the pointer",
+        "title": "Close a tab without moving the pointer"
+      },
+      "156": {
+        "image": "workflows/156-r12.png",
+        "note": "Click after closing a tab",
+        "title": "Click after closing a tab"
+      },
+      "157": {
+        "image": "workflows/157-r12.png",
+        "note": "Ctrl+D while filtering bookmarks",
+        "title": "Ctrl+D while filtering bookmarks"
+      },
+      "158": {
+        "image": "workflows/158-r12.png",
+        "note": "Type the name plan",
+        "title": "Type the name plan"
+      },
+      "159": {
+        "image": "workflows/159-r12.png",
+        "note": "Save the new name",
+        "title": "Save the new name"
+      },
+      "160": {
+        "image": "workflows/160-r12.png",
+        "note": "Article cards and form baselines",
+        "title": "Article cards and form baselines"
+      }
+    },
+    "Round 13 · Classic": {
+      "146": {
+        "image": "workflows/146-r13.png",
+        "note": "AT-SPI ⋅ frame Facilities rota → section  → combo box Find in this page → link Staff lockers → panel  → entry Key tag → button Record → combo box Search, type an address, or pick a tab → frame Recorded 25 → button Recorded 25",
+        "title": "Find Staff lockers by keyboard"
+      },
+      "147": {
+        "image": "workflows/147-r13.png",
+        "note": "AT-SPI ⋅ frame Facilities rota → section  → combo box Find in this page → link Staff lockers → panel  → entry Key tag → button Record → combo box Search, type an address, or pick a tab → frame Recorded 25 → button Recorded 25",
+        "title": "Follow the matched link"
+      },
+      "148": {
+        "image": "workflows/148-r13.png",
+        "note": "AT-SPI ⋅ frame Facilities rota → section  → combo box Find in this page → link Staff lockers → panel  → entry Key tag → button Record → combo box Search, type an address, or pick a tab → frame Recorded 25 → button Recorded 25",
+        "title": "Read the key tag"
+      },
+      "149": {
+        "image": "workflows/149-r13.png",
+        "note": "AT-SPI ⋅ frame Facilities rota → section  → combo box Find in this page → link Staff lockers → panel  → entry Key tag → button Record → combo box Search, type an address, or pick a tab → frame Recorded 25 → button Recorded 25",
+        "title": "Enter the key tag"
+      },
+      "150": {
+        "image": "workflows/150-r13.png",
+        "note": "AT-SPI ⋅ frame Facilities rota → section  → combo box Find in this page → link Staff lockers → panel  → entry Key tag → button Record → combo box Search, type an address, or pick a tab → frame Recorded 25 → button Recorded 25",
+        "title": "Move from the entry to Record"
+      },
+      "151": {
+        "image": "workflows/151-r13.png",
+        "note": "AT-SPI ⋅ frame Facilities rota → section  → combo box Find in this page → link Staff lockers → panel  → entry Key tag → button Record → combo box Search, type an address, or pick a tab → frame Recorded 25 → button Recorded 25",
+        "title": "Focus the address with F6"
+      },
+      "152": {
+        "image": "workflows/152-r13.png",
+        "note": "Search across windows",
+        "title": "Search across windows"
+      },
+      "153": {
+        "image": "workflows/153-r13.png",
+        "note": "Return to the selected window",
+        "title": "Return to the selected window"
+      },
+      "154": {
+        "image": "workflows/154-r13.png",
+        "note": "Hover New tab with 14 tabs open",
+        "title": "Hover New tab with 14 tabs open"
+      },
+      "155": {
+        "image": "workflows/155-r13.png",
+        "note": "Close a tab without moving the pointer",
+        "title": "Close a tab without moving the pointer"
+      },
+      "156": {
+        "image": "workflows/156-r13.png",
+        "note": "Click after closing a tab",
+        "title": "Click after closing a tab"
+      },
+      "157": {
+        "image": "workflows/157-r13.png",
+        "note": "Ctrl+D while filtering bookmarks",
+        "title": "Ctrl+D while filtering bookmarks"
+      },
+      "158": {
+        "image": "workflows/158-r13.png",
+        "note": "Type the name plan",
+        "title": "Type the name plan"
+      },
+      "159": {
+        "image": "workflows/159-r13.png",
+        "note": "Save the new name",
+        "title": "Save the new name"
+      },
+      "160": {
+        "image": "workflows/160-r13.png",
+        "note": "Article cards and form baselines",
+        "title": "Article cards and form baselines"
       }
     },
     "Firefox": {
@@ -3060,6 +3302,81 @@
         "image": "workflows/145-ff.png",
         "note": "Compare title suffixes",
         "title": "Compare title suffixes"
+      },
+      "146": {
+        "image": "workflows/146-ff.png",
+        "note": "AT-SPI ⋅ panel  → frame Mozilla Firefox → document web  → document web Facilities rota → link Entrance → entry  → link Staff lockers → document web Keys → entry Find in page → entry Key tag → button Record → combo box Search with Google or enter address",
+        "title": "Find Staff lockers by keyboard"
+      },
+      "147": {
+        "image": "workflows/147-ff.png",
+        "note": "AT-SPI ⋅ panel  → frame Mozilla Firefox → document web  → document web Facilities rota → link Entrance → entry  → link Staff lockers → document web Keys → entry Find in page → entry Key tag → button Record → combo box Search with Google or enter address",
+        "title": "Follow the matched link"
+      },
+      "148": {
+        "image": "workflows/148-ff.png",
+        "note": "AT-SPI ⋅ panel  → frame Mozilla Firefox → document web  → document web Facilities rota → link Entrance → entry  → link Staff lockers → document web Keys → entry Find in page → entry Key tag → button Record → combo box Search with Google or enter address",
+        "title": "Read the key tag"
+      },
+      "149": {
+        "image": "workflows/149-ff.png",
+        "note": "AT-SPI ⋅ panel  → frame Mozilla Firefox → document web  → document web Facilities rota → link Entrance → entry  → link Staff lockers → document web Keys → entry Find in page → entry Key tag → button Record → combo box Search with Google or enter address",
+        "title": "Enter the key tag"
+      },
+      "150": {
+        "image": "workflows/150-ff.png",
+        "note": "AT-SPI ⋅ panel  → frame Mozilla Firefox → document web  → document web Facilities rota → link Entrance → entry  → link Staff lockers → document web Keys → entry Find in page → entry Key tag → button Record → combo box Search with Google or enter address",
+        "title": "Move from the entry to Record"
+      },
+      "151": {
+        "image": "workflows/151-ff.png",
+        "note": "AT-SPI ⋅ panel  → frame Mozilla Firefox → document web  → document web Facilities rota → link Entrance → entry  → link Staff lockers → document web Keys → entry Find in page → entry Key tag → button Record → combo box Search with Google or enter address",
+        "title": "Focus the address with F6"
+      },
+      "152": {
+        "image": "workflows/152-ff.png",
+        "note": "Search across windows",
+        "title": "Search across windows"
+      },
+      "153": {
+        "image": "workflows/153-ff.png",
+        "note": "Return to the selected window",
+        "title": "Return to the selected window"
+      },
+      "154": {
+        "image": "workflows/154-ff.png",
+        "note": "Hover New tab with 14 tabs open",
+        "title": "Hover New tab with 14 tabs open"
+      },
+      "155": {
+        "image": "workflows/155-ff.png",
+        "note": "Close a tab without moving the pointer",
+        "title": "Close a tab without moving the pointer"
+      },
+      "156": {
+        "image": "workflows/156-ff.png",
+        "note": "Click after closing a tab",
+        "title": "Click after closing a tab"
+      },
+      "157": {
+        "image": "workflows/157-ff.png",
+        "note": "Ctrl+D while filtering bookmarks",
+        "title": "Ctrl+D while filtering bookmarks"
+      },
+      "158": {
+        "image": "workflows/158-ff.png",
+        "note": "Type the name plan",
+        "title": "Type the name plan"
+      },
+      "159": {
+        "image": "workflows/159-ff.png",
+        "note": "Save the new name",
+        "title": "Save the new name"
+      },
+      "160": {
+        "image": "workflows/160-ff.png",
+        "note": "Article cards and form baselines",
+        "title": "Article cards and form baselines"
       }
     }
   }

@@ -297,19 +297,23 @@ if (db.reviews) {
   $("report").onclick=()=>$("review").showModal();
   $("closeReview").onclick=()=>$("review").close();
 }
-// Full cohorts are comparable. Keep partial runs available in the image panes.
-const complete=Object.keys(db.series).filter(name=>name.endsWith(" · Armature") &&
-  [name,name.replace(/Armature$/, "Firefox")].every(key=>db.sites.every((_,i)=>db.series[key]?.[i+1])));
+// Count attempted pairs, including failed captures. Keep full runs as the default.
+const pairedCount=name=>db.sites.filter((_,i)=>db.series[name][i+1] &&
+  db.series[name.replace(/Armature$/, "Firefox")]?.[i+1]).length;
+const trials=Object.keys(db.series).filter(name=>name.endsWith(" · Armature") && pairedCount(name));
+const complete=trials.filter(name=>pairedCount(name)===db.sites.length);
 const runSlug=name=>name.toLowerCase().replaceAll(" · ","-").replaceAll(" ","");
 function resultTable() {
   const right=$("trial").value;
   const left=$("comparison").value==="history" ? complete[0] : right.replace(/Armature$/, "Firefox");
   const samples=[db.series[left],db.series[right]];
-  const rows=db.sites.map(([,name],i)=>({id:i+1,name,pair:samples.map(run=>run[i+1])}));
+  const rows=db.sites.map(([,name],i)=>({id:i+1,name,pair:samples.map(run=>run[i+1])}))
+    .filter(row=>row.pair.every(Boolean));
   const issue=item=>item.error || item.captureError || !item.image || item.warning ||
     !item.focus?.[0] || item.scroll===false || item.return===false || item.restored===false;
-  const summary=[left+" → "+right+".",db.experiments?.[right],...samples.map((run,i)=>{
-    const all=Object.values(run);
+  const summary=[left+" → "+right+".",rows.length+" of "+db.sites.length+" sites compared.",
+    db.experiments?.[right],...samples.map((_,i)=>{
+    const all=rows.map(row=>row.pair[i]);
     const count=fn=>all.filter(fn).length;
     return (i ? "Right" : "Left")+" · "+count(t=>t.focus?.[0])+" focused, "+
       count(t=>t.scroll && t.return)+" scrolled and returned, "+
@@ -350,10 +354,11 @@ function resultTable() {
   }
   $("totals").textContent=summary.join(" ")+" Showing "+$("sites").rows.length+" of "+rows.length+".";
 }
-if(complete.length){
+if(trials.length){
   $("showResults").hidden=false;
-  $("trial").replaceChildren(...complete.map(name=>new Option(name.split(" · ")[0]+(db.experiments?.[name]?" · experimental":""),name)));
-  $("trial").value=complete.filter(run=>!db.experiments[run]).at(-1) || complete.at(-1);
+  $("comparison").querySelector('[value="history"]').disabled=!complete.length;
+  $("trial").replaceChildren(...trials.map(name=>new Option(name.split(" · ")[0]+" · "+pairedCount(name)+"/"+db.sites.length+(db.experiments?.[name]?" · experimental":""),name)));
+  $("trial").value=complete.filter(run=>!db.experiments[run]).at(-1) || complete.at(-1) || trials.at(-1);
   for(const id of ["trial","comparison","subset"]) $(id).onchange=resultTable;
   $("showResults").onclick=()=>{resultTable();$("results").showModal()};
   $("closeResults").onclick=()=>$("results").close();
@@ -559,8 +564,8 @@ function openCase() {
     if(option) select.value=option.value;
   });
   draw();
-  if (mode==="sites" && complete.length && !$("results").open) {
-    const run=complete.find(key=>key.split(" · ")[0]===number);
+  if (mode==="sites" && trials.length && !$("results").open) {
+    const run=trials.find(key=>key.split(" · ")[0]===number);
     if (run) $("trial").value=run;
     if ([...$("subset").options].some(option=>option.value===left)) $("subset").value=left;
     $("showResults").click();

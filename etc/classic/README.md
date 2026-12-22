@@ -200,3 +200,26 @@ LIBGL_ALWAYS_SOFTWARE=1 target/release/servoshell --headless -x "file://$PWD/etc
 For the separate paint check, open the fixture in a window and follow the
 third link. Move the pointer away. Both words of the followed link should
 be purple while its neighbors stay blue.
+
+### Keyboard focus through Linux accessibility
+
+Use a desktop Linux build, the Sway/XWayland tools required by `desktop.py`,
+the system Python with PyGObject and Atspi 2.0, `dbus-run-session`, `gdbus`
+and the AT-SPI registry daemon. The helper uses the Arch Linux service
+paths. Run one browser at a time from the repository root.
+
+```sh
+python etc/classic/accessibility.py firefox /tmp/ff-focus
+python etc/classic/accessibility.py ./target/release/servoshell /tmp/classic-focus
+```
+
+The test enables `org.a11y.Status.IsEnabled` on a private bus with a temporary
+configuration. It records focus from a real AT-SPI event listener while
+finding Staff lockers, following it, going Back, entering a key tag, moving
+to Record and invoking the address bar. It requests the Record action via
+AT-SPI and checks that the window title changes to `Recorded 25`. An accepted
+action alone is insufficient. It also opens and closes a tab.
+The screenshots are stored in the displayed session directory. The focus
+assertions exercise both the toolbar and the page. This checks the platform
+events available to assistive technology. Spoken output, virtual cursor
+navigation and actions other than a click need separate testing.

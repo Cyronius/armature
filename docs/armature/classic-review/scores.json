@@ -824,13 +824,199 @@
         }
       ],
       "cleanReviews": 1
+    },
+    {
+      "name": "Round 12",
+      "revision": "a404d573dad",
+      "scores": [
+        35,
+        32,
+        28,
+        34,
+        35,
+        32,
+        35
+      ],
+      "tasks": [
+        {
+          "heuristics": "4 4 4 3 3 3 3 4 4 3",
+          "firefox": "34",
+          "text": "Compared deployment plans, recovered a tab and pasted its address back into the draft. Ctrl-click switched tabs instead of selecting a group. F3 worked across tabs but was hard to discover.",
+          "evidence": 133
+        },
+        {
+          "heuristics": "3 4 3 3 3 3 3 3 3 4",
+          "firefox": "32",
+          "text": "Saved the commute as bus, recovered from a typo and reopened it. Ctrl+D failed from bookmark search twice. Removing it required recreating the bookmark.",
+          "evidence": 157
+        },
+        {
+          "heuristics": "2 4 4 2 3 3 2 3 3 2",
+          "firefox": "32",
+          "text": "Found Staff lockers at 200% and recorded key tag 25 by keyboard. The enabled Linux accessibility registry found no Classic application. Address and page both appeared focused after F6.",
+          "evidence": 150
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 3 4 3",
+          "firefox": "34",
+          "text": "Recovered a broken reference and restored the 600 ms decision. A long hover preview lost its fragment. Similar tabs began with a number stripped of its context.",
+          "evidence": 143
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 4 4 3",
+          "firefox": "34",
+          "text": "Reopened and saved meet 3 with the caret restored. Visited color disappeared. The adjacent Save button sat 30 px below the input and a click missed.",
+          "evidence": 160
+        },
+        {
+          "heuristics": "2 4 3 3 2 4 3 4 3 4",
+          "firefox": "33",
+          "text": "Managed 27 tabs across two windows. The right issue opened behind the current window. Undo displaced New tab under a stationary pointer.",
+          "evidence": 153
+        },
+        {
+          "heuristics": "4 4 3 3 3 4 4 3 4 3",
+          "firefox": "35",
+          "text": "Found the Oregon shipping price and resumed the order. Escape kept a new bookmark that Firefox discarded. Three cues competed to explain completion.",
+          "evidence": 157
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P0",
+          "id": "UX-88",
+          "title": "Missing Linux accessibility tree",
+          "evidence": 146,
+          "result": "Register Classic when AT-SPI is enabled. Expose the toolbar, active document and actual focus changes."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-89",
+          "title": "Tab search left a different window in front",
+          "evidence": 153,
+          "result": "Raise the selected tab’s window on an explicit switch. If the desktop denies activation, explain where to look."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-83",
+          "title": "Undo displaced New tab",
+          "evidence": 155,
+          "result": "Keep the plus at its edge when the strip overflows. The named undo tooltip already exists."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-90",
+          "title": "Ctrl+D ignored in bookmark search",
+          "evidence": 157,
+          "result": "Honor the advertised shortcut while the toolbar or sidebar has focus."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-82",
+          "title": "Stale page focus feedback",
+          "evidence": 142,
+          "result": "Clear the page hint on F6. Investigate retained CSS focus outlines independently."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-48",
+          "title": "Reopen lost visited color",
+          "evidence": 138,
+          "result": "Preserve the visual mark without exposing destinations to pages, other tabs or disk."
+        },
+        {
+          "priority": "P2",
+          "id": "WEB-20",
+          "title": "Misaligned inline controls",
+          "evidence": 160,
+          "result": "Reduce to a form-control baseline test. Check vertical alignment with matching heights."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-34",
+          "title": "Esc kept a new bookmark",
+          "evidence": 157,
+          "result": "State explicitly that Escape keeps it, remove repeated completion instructions and clarify the saved destination."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-91",
+          "title": "No undo after removal",
+          "evidence": null,
+          "result": "Allow recovering a deleted bookmark with its original title and position."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-92",
+          "title": "Ctrl-click could not select several tabs",
+          "evidence": null,
+          "result": "Design selection, batch close and undo together. Test shift ranges and groups."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-81",
+          "title": "Find repeat shortcut hidden",
+          "evidence": null,
+          "result": "Hint F3 on a new tab when the last search is available."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-93",
+          "title": "Long destinations clipped",
+          "evidence": null,
+          "result": "Retain origin and fragment in hover previews. Indicate overflow in the resting address."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-77",
+          "title": "A leading number lost its label",
+          "evidence": 143,
+          "result": "Keep a distinguishing phrase such as Draft 2 together in compact titles."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-86",
+          "title": "Reload shortcut missing",
+          "evidence": null,
+          "result": "Teach Ctrl+R for the current tab without suggesting that it reloads a background tab."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-56",
+          "title": "Old Find highlight",
+          "evidence": null,
+          "result": "Check when the highlight should clear after Escape."
+        }
+      ],
+      "cleanReviews": 0
     }
   ],
   "findings": [
-    "Firefox averaged 33.3 on the same tasks. Classic rose from 34.7 to 35.1. All seven reviewers reached the minimum.",
-    "Reviewers recovered their notes and reading positions. Compare the changes to Find, tab search and Undo below. Link colors still reset after a tab is reopened."
+    "Classic averaged 33.0 out of 40. The lowest score was 28. Firefox averaged 33.4 on the same tasks.",
+    "A missing Linux accessibility tree and failed cross-window activation reset the clean review streak to zero.",
+    "The reviewers completed their visual tasks. Draft recovery, keyboard zoom, error recovery and explicit Find counts stood out."
   ],
   "examples": [
+    [
+      "Linux focus",
+      "ux/146"
+    ],
+    [
+      "Switch windows",
+      "ux/153"
+    ],
+    [
+      "New tab",
+      "ux/156"
+    ],
+    [
+      "Save bookmark",
+      "ux/157"
+    ],
+    [
+      "Layout tests",
+      "ux/160"
+    ],
     [
       "Reopen Find",
       "ux/133"

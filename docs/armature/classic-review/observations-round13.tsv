@@ -1,0 +1,10 @@
+2	Disruptive	The news cards fall below the screen. The first thumbnail starts at y=1132 in Classic and 610 in Firefox.
+7	Similar	The CSS article, navigation and contents align. The advertising differs.
+9	Similar	The index and side navigation remain legible in both browsers.
+11	Similar	The repository files, actions and About panel align.
+12	Disruptive	The sidebar occupies its usual width but the repository is still squeezed into a narrow strip.
+29	Disruptive	A lone displaced photo appears in the collapsed promotional grid.
+31	Cosmetic	Both show a signed-out prompt. The search field and navigation differ.
+33	Variant	The channel grid appears in both browsers. Classic shows player controls and a black video frame while Firefox has a gray placeholder.
+43	Variant	Classic needed the eight-second desktop fallback. Animation frames and the Google prompt differ.
+49	Similar	Both photos beside the lead video are visible again. The live frame and story timestamps differ.
