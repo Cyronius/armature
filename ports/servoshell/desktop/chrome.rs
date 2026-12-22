@@ -1749,6 +1749,16 @@ impl Chrome {
         for id in remove {
             window.remove_webview(id);
         }
+        // A range selected with the pointer leaves keyboard ownership in
+        // the strip. When the selection closes, return it to the surviving
+        // page, just as a direct tab activation does. A new tab keeps its
+        // address editor, and background closes leave focus alone.
+        if let Some(view) = window.active_webview() &&
+            active != Some(view.id()) &&
+            ids.contains(&view.id())
+        {
+            focus_page(window);
+        }
     }
 
     pub(crate) fn reopen_latest(&self, window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>) {

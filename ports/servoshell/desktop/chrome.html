@@ -117,6 +117,10 @@
   .sub, .key { flex: none; max-width: 220px; overflow: hidden; white-space: nowrap; color: var(--faint); font-variant-numeric: tabular-nums; }
   .row:hover .sub, .row:hover .key, .row:hover .count, .row:hover .close,
   .row[aria-selected="true"] .sub, .row[aria-selected="true"] .key, .row[aria-selected="true"] .count, .row[aria-selected="true"] .close { color: var(--text-on-active); }
+  #bar.naming .save-bookmark { font-weight: 600; }
+  #bar.naming .save-bookmark[aria-selected="true"] { --row: var(--accent-fill); color: var(--on-accent); }
+  #bar.naming .save-bookmark[aria-selected="true"] :is(.sub, .key, svg) { color: var(--on-accent); }
+  #bar.naming .save-bookmark .sub { font-weight: 400; }
   .star[aria-pressed="true"] svg { fill: currentColor; color: var(--accent); }
   .icon { display: grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1; color: var(--on-tint); }
   img.icon { border-radius: 3px; }
@@ -262,6 +266,8 @@
   #tabs { display: flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; height: 100%; overflow: hidden; }
   .tab { --row: var(--frame); position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 264px; width: 264px; min-width: 116px; height: 32px; padding: 0 6px 0 10px; border-radius: 8px; background: var(--row); color: var(--dim); cursor: default; }
   .tab:hover { --row: color-mix(in srgb, var(--hover) 55%, var(--frame)); color: var(--text); }
+  .tab .title { font-size: 14px; }
+  .tab:not([aria-current]):not(:hover):not(.marked) { color: color-mix(in srgb, var(--dim) 54%, var(--text)); }
   .tab .title, #appmenu .title { text-overflow: ellipsis; }
   .tab .title::after, #appmenu .title::after { display: none; }
   .tab[aria-current] { min-width: 156px; --row: var(--toolbar); color: var(--text); box-shadow: inset 0 3px 0 var(--accent), 0 0 0 1px var(--line); }
@@ -310,7 +316,7 @@
   #undo-tabs { display: flex; align-items: center; flex: none; gap: 6px; margin-left: auto; padding: 0 10px; height: 30px; color: var(--accent); font-weight: 600; border-radius: 6px; white-space: nowrap; }
   #undo-tabs > :not(.closed-title) { flex: none; }
   /* Recovery must never displace another tab's close target. */
-  #undo-tabs .shortcut { font-size: 13px; font-weight: 400; color: var(--text); }
+  #undo-tabs .shortcut { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--text); }
   #undo-tabs .closed-title { display: none; min-width: 0; max-width: min(32vw, 360px); overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 400; }
   #strip #undo-tabs.named .closed-title { display: block; }
   #toolbar.finding #undo-tabs, #toolbar.naming #undo-tabs { display: none; }
@@ -354,14 +360,10 @@
     #find-count { flex-basis: 92px; font-size: 0; }
     #find-count::before { content: attr(data-compact); font-size: 12px; }
   }
-  @media (max-width: 1100px) {
+  /* Keep each control stationary as the query and match state change. */
+  @media (max-width: 969px) {
     #find-controls .option { font-size: 0; padding: 0 5px; }
     #find-controls .option::after { content: attr(data-short); font-size: 12px; }
-  }
-  @media (min-width: 970px) {
-    #find-controls:not(.long-query) .option { font-size: 12px; }
-    #find-controls:not(.long-query) .option::after { content: none; }
-    #find-controls.long-query #find-source:not(.clear) { flex-basis: 84px; width: 84px; }
   }
   @media (max-width: 840px) {
     .finding #nav, .finding #actions { display: none; }
@@ -1460,7 +1462,10 @@
       syncUrl();
     }
     // On a new tab this view is the page, so the keyboard stays with it.
-    if (pending) renderSidebar();
+    if (pending) {
+      syncBookmarkStar();
+      renderSidebar();
+    }
     if (returnFocus && !home && !settingsTab) send("focusPage");
     updateTag();
     syncDialog();
@@ -1537,7 +1542,7 @@
     {label: "Find in page", key: "Ctrl+F", icon: "search", when: () => active(), run: () => window.openBrowserPanel("find")},
     {label: "Search open tabs", key: "Ctrl+Shift+A", icon: "search", when: () => classic, run: () => openBar("root", {tabs: true})},
     {label: "Select address", key: "Ctrl+L", icon: "globe", when: () => classic, run: () => window.focusAddress()},
-    {label: () => browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page", icon: "star", when: () => browser.canBookmark, run: () => bookmarkPage()},
+    {label: () => browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page", aliases: "save for later", icon: "star", when: () => browser.canBookmark, run: () => bookmarkPage()},
     {label: "History", icon: "clock", more: true, run: () => openBar("history")},
     {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
     {label: "Downloads", icon: "download", more: true, run: () => openBar("downloads")},
@@ -1716,7 +1721,7 @@
       for (const [number, members] of windows) section("Window " + number, members);
     } else if (view === "bookmarkName") {
       if (!text) return [{empty: "Enter a bookmark name"}];
-      list.push({title: classic && justBookmarked ? "Save bookmark" : "Save bookmark name", icon: "star",
+      list.push({kind: classic ? "save-bookmark" : "", title: classic && justBookmarked ? "Save bookmark" : "Save bookmark name", icon: "star",
         sub: classic ? tabLocation({url: bookmarkBeingEdited}) : text, key: "Enter",
         run: () => {
           const unchanged = classic && justBookmarked && input.value === opened;
@@ -1736,7 +1741,6 @@
       const counted = findState.text === input.value && input.value;
       if (classic) {
         const {at, count, failed} = findState;
-        byId("find-controls").classList.toggle("long-query", input.value.length > 18);
         const status = !input.value ? "" : !counted ? "Finding…" : failed ? "Unavailable" :
           !count ? "No matches" : !at ? (count === 1 ? "1 match" : count + (count >= 1000 ? "+" : "") + " matches") :
           (findState.wrapped ? "Wrapped · " : "") + at + " of " + count + (count >= 1000 ? "+" : "");
@@ -1753,7 +1757,7 @@
         } catch {}
         const filteredMiss = miss && (findOptions.matchCase || findOptions.wholeWords);
         const reveal = Boolean(counted && count && !at && !failed);
-        source.hidden = !filteredMiss && !reveal && !identity;
+        source.style.visibility = !filteredMiss && !reveal && !identity ? "hidden" : "";
         source.classList.toggle("clear", filteredMiss || reveal);
         source.classList.toggle("reveal", reveal);
         const label = filteredMiss ? "Clear filters" : reveal ? "Show match ↵" : identity;
@@ -1794,7 +1798,7 @@
       if (!transfers.length) list.push({empty: "No downloads yet."});
       if (active()) list.push({icon: "download", title: "Save this page as HTML", run: () => send("savePage")});
     } else if (view === "commands") {
-      const found = COMMANDS.filter(available).filter(command => matches(query, labelOf(command), classic && command.key));
+      const found = COMMANDS.filter(available).filter(command => matches(query, labelOf(command), classic && command.key, classic && command.aliases));
       if (found.length) section("Commands", found.map(commandRow));
       else list.push({empty: "No command matches."});
     } else if (view === "saved") {
@@ -1848,7 +1852,7 @@
       const pages = [...(browser.bookmarks || []).map(entry => [entry, "Bookmark"]), ...(browser.history || []).map(entry => [entry, "History"])]
         .filter(([entry]) => matches(query, entry.title, entry.url) && !seen.has(entry.url) && seen.add(entry.url)).slice(0, 6);
       section("Bookmarks and history", pages.map(([entry, key]) => pageRow(entry, key)));
-      if (!classic || query.length >= 2) section("Commands", COMMANDS.filter(available).filter(command => matches(query, labelOf(command))).slice(0, 6).map(commandRow));
+      if (!classic || query.length >= 2) section("Commands", COMMANDS.filter(available).filter(command => matches(query, labelOf(command), classic && command.aliases)).slice(0, 6).map(commandRow));
     }
     return list;
   }
@@ -1954,14 +1958,15 @@
     if (view !== "root" || tabMode) {
       crumb.innerHTML = svg("close");
       const label = tabMode ? "Tabs" : classic && view === "rename" ? "Rename tab group" :
-        classic && view === "bookmarkName" ? "Bookmark name" : VIEWS[view][0];
+        classic && view === "bookmarkName" ? "Bookmark name" :
+        classic && view === "find" ? "Find" : VIEWS[view][0];
       crumb.prepend(label);
       crumb.setAttribute("aria-label", classic && view === "bookmarkName" ? crumb.title :
         tabMode ? "Leave tab search" : "Leave " + label);
     }
     const prompt = searchingTabs ? "Search open tabs" : PLACEHOLDER[view];
     byId("ghost").textContent = classic && view === "find" ?
-      (lastFind && windowWidth >= 970 ? "Find · F3 repeats “" + lastFind.slice(0, 32) + "”" : "Find") :
+      (lastFind && windowWidth >= 970 ? "F3 repeats “" + lastFind.slice(0, 32) + "”" : "Search this page") :
       classic && view === "root" && !searchingTabs ? "Search or enter address" : prompt;
     byId("ghost").hidden = Boolean(input.value);
     input.setAttribute("aria-label", prompt);
@@ -2001,6 +2006,7 @@
     const rect = row.getBoundingClientRect();
     if (rect.top < top) results.scrollTop += rect.top - top;
     else if (rect.bottom > box.bottom) results.scrollTop += rect.bottom - box.bottom;
+    updateTabScrollCue();
   }
   function renderHints(hasResults) {
     const searchingTabs = searchingOpenTabs();
@@ -2027,7 +2033,11 @@
   function updateTabScrollCue() {
     const cue = byId("foot").querySelector(".remaining");
     if (!cue) return;
-    const up = results.scrollTop > 1;
+    // The initial scroll into view can be applied before scrollTop
+    // catches up, especially after restoring a group of tabs.
+    const box = results.getBoundingClientRect();
+    const first = results.querySelector(".row");
+    const up = results.scrollTop > 1 || first?.getBoundingClientRect().top < box.top;
     const down = results.scrollTop + results.clientHeight < results.scrollHeight - 7;
     cue.hidden = !up && !down;
     cue.textContent = up && down ? "↑ More above · ↓ More below" : up ? "↑ More above" : "↓ More below";
@@ -3293,7 +3303,10 @@
     const seen = new Map();
     for (const tab of candidates) {
       const title = titleOf(tab);
-      const key = title.slice(0, 18);
+      // A short shared project name can fill a narrow tab by itself.
+      // Group on a leading segment only at a visible separator.
+      const segment = classic && title.match(/^.{6,15}?\s[·|–—-]\s/);
+      const key = segment ? segment[0] : title.slice(0, 18);
       const entry = {title, key, tab};
       labels.set(String(tab.id), entry);
       if (classic && seen.has(title)) {
@@ -3483,6 +3496,16 @@
     };
     return element;
   }
+  function stripTitles() {
+    if (undoTabs.hidden || browser.reopenCount !== 1 || !browser.reopenTitle) return stripLabels();
+    // Keep the distinguishing parts visible until the undo offer expires.
+    const closed = {id: "closed", title: browser.reopenTitle};
+    const titles = stripLabels([...tabs, closed]);
+    const description = undoTabs.querySelector(".closed-title");
+    const label = titles.get(closed.id).label || closed.title;
+    if (description && description.textContent !== label) description.textContent = label;
+    return titles;
+  }
   function renderStrip() {
     const named = groups.length > 1 || groups.some(group => group.name);
     const signature = JSON.stringify([themeId, named, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.loading, tab.icon?.length, placed.get(tab.id)?.group, placed.get(tab.id)?.pin])]);
@@ -3495,7 +3518,7 @@
       if (stripTabs === tabs) return;
       stripTabs = tabs;
       // A background title update must not move the strip or replace a pressed tab.
-      const titles = stripLabels();
+      const titles = stripTitles();
       for (const element of stripNodes()) {
         updateTabLabel(element, titles.get(element.dataset.tab));
       }
@@ -3503,7 +3526,7 @@
     }
     stripTabs = tabs;
     stripDrawn = signature;
-    const titles = stripLabels();
+    const titles = stripTitles();
     const held = document.activeElement?.closest?.("#strip .tab")?.dataset.tab;
     // Retain the live buttons, SVG images and keyboard focus of unchanged tabs.
     // A burst of Ctrl+T should create one tab node per key, not rebuild every icon.
@@ -3668,11 +3691,8 @@
     }
     const percent = byId("menu-percent");
     if (percent) percent.textContent = (browser.zoom || 100) + "%";
-    const starLabel = browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page";
     star.hidden = opening || !browser.canBookmark || home || settingsTab;
-    star.title = starLabel + " (Ctrl+D)";
-    star.setAttribute("aria-label", starLabel);
-    star.setAttribute("aria-pressed", String(Boolean(browser.bookmarked)));
+    syncBookmarkStar();
     const transfers = browser.downloads || [];
     byId("downloads-button").hidden = !transfers.length;
     const busy = transfers.some(transfer => transfer.active);
@@ -3705,12 +3725,13 @@
     // full width, including the gap, the controls and the shortcut hint.
     const spare = windowWidth - tabs.length * 266;
     const roomy = groups.length <= 1 && !groups[0]?.name && spare >= 380;
-    undoTabs.classList.toggle("named", roomy && spare >= 500);
+    undoTabs.classList.toggle("named", roomy && spare >= 440);
     undoTabs.style.maxWidth = roomy ? (spare - 96) + "px" : "";
     if (roomy && undoTabs.parentNode !== byId("strip")) byId("strip").append(undoTabs);
     if (!roomy && undoTabs.parentNode !== byId("toolbar")) byId("actions").before(undoTabs);
   }
   function showUndo(batch) {
+    stripTabs = null;
     clearTimeout(undoTimer);
     undoTabs.hidden = !batch;
     if (!batch) return;
@@ -3729,6 +3750,8 @@
         undoTimer = setTimeout(hideUndo, 1000);
       } else {
         undoTabs.hidden = true;
+        stripTabs = null;
+        renderStrip();
         fitStrip();
       }
     }, 10000);
@@ -3753,6 +3776,16 @@
         viewSaved.hidden = true;
       }
     }, 6000);
+  }
+  function syncBookmarkStar() {
+    const star = byId("star");
+    const pending = provisionalBookmark();
+    const saved = browser.bookmarked && !pending;
+    const label = pending ? "Bookmark pending" :
+      saved ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page";
+    star.title = pending ? "Press Enter to save or Esc to cancel" : label + " (Ctrl+D)";
+    star.setAttribute("aria-label", label);
+    star.setAttribute("aria-pressed", String(Boolean(saved)));
   }
   function provisionalBookmark() {
     return classic && surface === "bar" && view === "bookmarkName" && justBookmarked ? bookmarkBeingEdited : null;
@@ -3781,7 +3814,10 @@
     bookmarkSource = addressOf(active());
     send("focusChrome");
     openBar("bookmarkName", {value: titleOf(entry)});
-    if (created) renderSidebar();
+    if (created) {
+      syncBookmarkStar();
+      renderSidebar();
+    }
     input.select();
   }
   let removedTimer;
@@ -4165,7 +4201,7 @@
       if (found.length) {
         list.push({label: query ? `${found.length} of ${all.length} match` : all.length === 1 ? "1 bookmark" : all.length + " bookmarks"});
         list.push(...found.map(entry => ({...pageRow(entry), bookmark: entry, title: bookmarkTitle(entry), hint: entry.url,
-          addressMatch: query && !matches(query, bookmarkTitle(entry))})));
+          current: classic && entry.url === addressOf(active()), addressMatch: query && !matches(query, bookmarkTitle(entry))})));
       } else if (!pending || query) {
         list.push({empty: query ? "No bookmark matches. Try a shorter word, or part of the address." : "No bookmarks yet. Use the star in the address bar to keep a page."});
       }
@@ -4201,7 +4237,7 @@
   function sideKey(panel, query) {
     const head = [panel, query, themeId, browser.origin, browser.canBookmark, browser.bookmarked, [...iconOf].map(([host, icon]) => host + icon.length).join()].join("\u0001");
     if (panel === "tabs") return head + JSON.stringify(lineRows(), (name, value) => name === "closeLine" ? undefined : value);
-    if (panel === "bookmarks") return head + JSON.stringify([provisionalBookmark(), browser.bookmarks || []]);
+    if (panel === "bookmarks") return head + JSON.stringify([addressOf(active()), provisionalBookmark(), browser.bookmarks || []]);
     const history = browser.history || [];
     return head + JSON.stringify([history.length, history[0], history[history.length - 1], browser.closed, browser.reopenCount, browser.canReopen, new Date().toDateString()]);
   }
@@ -4924,7 +4960,11 @@
       hint.classList.toggle("filename", filename);
       const shorten = (text, limit) => text.length <= limit ? text :
         text.slice(0, limit / 2) + "…" + text.slice(-limit / 2);
+      const tab = control.classList.contains("tab") && tabs.find(tab => tab.id === control.dataset.tab);
+      const location = tab && tabLocation(tab);
       hint.textContent = bookmark ? shorten(bookmark, 96) + "\n" + shorten(address, 100) :
+        tab && location && title.endsWith(" · " + location) ?
+          shorten(title.slice(0, -location.length - 3), 96) + "\n" + shorten(location, 100) :
         filename ? shorten(title, 240) : shorten(title, 84);
       hint.style.left = hint.style.top = "0";
       hint.hidden = false;
