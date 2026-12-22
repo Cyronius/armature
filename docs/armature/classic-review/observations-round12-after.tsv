@@ -1,0 +1,10 @@
+2	Disruptive	The hero image fills the space where news cards appeared in Firefox.
+7	Similar	The header, sidebars and CSS introduction are readable in both browsers.
+9	Similar	The documentation index keeps the same two-column hierarchy.
+11	Similar	File navigation, repository controls and the About column are present.
+12	Disruptive	The project name and description are readable. Project details fill the main column and displace the file list.
+29	Incomplete	The grid has separate cards again. Photos and the cookie panel are missing in the headed capture. Driver focus timed out.
+31	Cosmetic	Both show the logged-out search prompt. Classic lacks the navigation labels on the left.
+33	Variant	The channel preview shows a video frame only in Classic. The carousel and channel cards appear in both.
+43	Similar	Both landing pages have an animated headline and five cards. The Firefox capture has a different partial word.
+49	Incomplete	White spaces replace the photographs in the left and right columns. The lead image appears in both.

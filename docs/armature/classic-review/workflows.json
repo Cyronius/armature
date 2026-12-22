@@ -779,6 +779,96 @@
       "Resume a keyboard lookup",
       "",
       "Zoom in and find section 54. Restore normal zoom, then press Ctrl+Enter. Check the focused link and the new background tab."
+    ],
+    [
+      "Tabs",
+      "Two delivery tabs in the background",
+      "",
+      "Middle-click Delivery 01 and Delivery 02. Compare the visible close buttons and marks for opened links."
+    ],
+    [
+      "Find",
+      "Read the second Express delivery",
+      "",
+      "Leave the pointer above Delivery 01. Find expr and press Enter to reach row 24. Look for a stale link preview at the bottom."
+    ],
+    [
+      "Find",
+      "Reopen a completed search",
+      "",
+      "Press Escape then Ctrl+F. Look for the selected text, 2 of 3 count and the same highlighted row."
+    ],
+    [
+      "Tabs",
+      "Search only open tabs",
+      "",
+      "Press Escape, Ctrl+L and type % delivery 02. Which action would Enter take?"
+    ],
+    [
+      "Tabs",
+      "Switch to the delivery sheet",
+      "",
+      "Press Enter in Round 12. Firefox needs Down then Enter. In Round 11 cancel web search and use Ctrl+Tab twice."
+    ],
+    [
+      "Recovery",
+      "Undo a single close",
+      "",
+      "Close Delivery 02 with Ctrl+W. Look for an immediate way to undo the close."
+    ],
+    [
+      "Recovery",
+      "Return to the right sheet",
+      "",
+      "Press Ctrl+Shift+T. Check which sheet opens and whether the temporary button goes away."
+    ],
+    [
+      "Links",
+      "Return to the list after reopening",
+      "",
+      "Select the original notes, close and reopen the tab, then return to the top. Compare the link colors to the first step."
+    ],
+    [
+      "Keyboard",
+      "Inspect the zoom shortcut",
+      "",
+      "Enlarge text to 200%. Use Ctrl+L and one Tab. Look for a reset hint in Classic. Firefox has its own focus order."
+    ],
+    [
+      "Keyboard",
+      "Identify the sidebar icon",
+      "",
+      "Press Tab twice more and wait for a keyboard hint. Compare keyboard focus positions."
+    ],
+    [
+      "Keyboard",
+      "Identify the main menu",
+      "",
+      "Press Tab again. Look for a label and shortcut for the outlined button."
+    ],
+    [
+      "Keyboard",
+      "Leave the toolbar",
+      "",
+      "Tab past the last button. Check for page focus or a visible control in each browser."
+    ],
+    [
+      "Tabs",
+      "Distinguish long schedule names",
+      "",
+      "Open the two schedule links in the background with Tab and Ctrl+Enter. Press Ctrl+Shift+A in Classic or use the % prefix in Firefox. Compare the two names."
+    ],
+    [
+      "Keyboard",
+      "Follow the first page link",
+      "",
+      "Press Tab again from the page boundary. Check that the first visible link is outlined."
+    ],
+    [
+      "Tabs",
+      "Compare title suffixes",
+      "",
+      "Open two long January schedule names in background tabs. Check the tab strip before opening the list."
     ]
   ],
   "series": {
@@ -2116,6 +2206,158 @@
         "image": "workflows/130-r11.png",
         "note": "Resume a keyboard lookup",
         "title": "Resume a keyboard lookup"
+      },
+      "131": {
+        "image": "workflows/131-r11.png",
+        "note": "Two delivery tabs in the background",
+        "title": "Two delivery tabs in the background"
+      },
+      "132": {
+        "image": "workflows/132-r11.png",
+        "note": "Read the second Express delivery",
+        "title": "Read the second Express delivery"
+      },
+      "133": {
+        "image": "workflows/133-r11.png",
+        "note": "Reopen a completed search",
+        "title": "Reopen a completed search"
+      },
+      "134": {
+        "image": "workflows/134-r11.png",
+        "note": "Search only open tabs",
+        "title": "Search only open tabs"
+      },
+      "135": {
+        "image": "workflows/135-r11.png",
+        "note": "Switch to the delivery sheet",
+        "title": "Switch to the delivery sheet"
+      },
+      "136": {
+        "image": "workflows/136-r11.png",
+        "note": "Undo a single close",
+        "title": "Undo a single close"
+      },
+      "137": {
+        "image": "workflows/137-r11.png",
+        "note": "Return to the right sheet",
+        "title": "Return to the right sheet"
+      },
+      "138": {
+        "image": "workflows/138-r11.png",
+        "note": "Return to the list after reopening",
+        "title": "Return to the list after reopening"
+      },
+      "139": {
+        "image": "workflows/139-r11.png",
+        "note": "Inspect the zoom shortcut",
+        "title": "Inspect the zoom shortcut"
+      },
+      "140": {
+        "image": "workflows/140-r11.png",
+        "note": "Identify the sidebar icon",
+        "title": "Identify the sidebar icon"
+      },
+      "141": {
+        "image": "workflows/141-r11.png",
+        "note": "Identify the main menu",
+        "title": "Identify the main menu"
+      },
+      "142": {
+        "image": "workflows/142-r11.png",
+        "note": "Leave the toolbar",
+        "title": "Leave the toolbar"
+      },
+      "143": {
+        "image": "workflows/143-r11.png",
+        "note": "Distinguish long schedule names",
+        "title": "Distinguish long schedule names"
+      },
+      "144": {
+        "image": "workflows/144-r11.png",
+        "note": "Follow the first page link",
+        "title": "Follow the first page link"
+      },
+      "145": {
+        "image": "workflows/145-r11.png",
+        "note": "Compare title suffixes",
+        "title": "Compare title suffixes"
+      }
+    },
+    "Round 12 · Classic": {
+      "131": {
+        "image": "workflows/131-r12.png",
+        "note": "Two delivery tabs in the background",
+        "title": "Two delivery tabs in the background"
+      },
+      "132": {
+        "image": "workflows/132-r12.png",
+        "note": "Read the second Express delivery",
+        "title": "Read the second Express delivery"
+      },
+      "133": {
+        "image": "workflows/133-r12.png",
+        "note": "Reopen a completed search",
+        "title": "Reopen a completed search"
+      },
+      "134": {
+        "image": "workflows/134-r12.png",
+        "note": "Search only open tabs",
+        "title": "Search only open tabs"
+      },
+      "135": {
+        "image": "workflows/135-r12.png",
+        "note": "Switch to the delivery sheet",
+        "title": "Switch to the delivery sheet"
+      },
+      "136": {
+        "image": "workflows/136-r12.png",
+        "note": "Undo a single close",
+        "title": "Undo a single close"
+      },
+      "137": {
+        "image": "workflows/137-r12.png",
+        "note": "Return to the right sheet",
+        "title": "Return to the right sheet"
+      },
+      "138": {
+        "image": "workflows/138-r12.png",
+        "note": "Return to the list after reopening",
+        "title": "Return to the list after reopening"
+      },
+      "139": {
+        "image": "workflows/139-r12.png",
+        "note": "Inspect the zoom shortcut",
+        "title": "Inspect the zoom shortcut"
+      },
+      "140": {
+        "image": "workflows/140-r12.png",
+        "note": "Identify the sidebar icon",
+        "title": "Identify the sidebar icon"
+      },
+      "141": {
+        "image": "workflows/141-r12.png",
+        "note": "Identify the main menu",
+        "title": "Identify the main menu"
+      },
+      "142": {
+        "image": "workflows/142-r12.png",
+        "note": "Leave the toolbar",
+        "title": "Leave the toolbar"
+      },
+      "143": {
+        "image": "workflows/143-r12.png",
+        "note": "Distinguish long schedule names",
+        "title": "Distinguish long schedule names"
+      },
+      "144": {
+        "image": "workflows/144-r12.png",
+        "note": "Follow the first page link",
+        "title": "Follow the first page link"
+      },
+      "145": {
+        "image": "workflows/145-r12.png",
+        "note": "Compare title suffixes",
+        "title": "Compare title suffixes"
       }
     },
     "Firefox": {
@@ -2743,6 +2985,81 @@
         "image": "workflows/130-ff.png",
         "note": "Resume a keyboard lookup",
         "title": "Resume a keyboard lookup"
+      },
+      "131": {
+        "image": "workflows/131-ff.png",
+        "note": "Two delivery tabs in the background",
+        "title": "Two delivery tabs in the background"
+      },
+      "132": {
+        "image": "workflows/132-ff.png",
+        "note": "Read the second Express delivery",
+        "title": "Read the second Express delivery"
+      },
+      "133": {
+        "image": "workflows/133-ff.png",
+        "note": "Reopen a completed search",
+        "title": "Reopen a completed search"
+      },
+      "134": {
+        "image": "workflows/134-ff.png",
+        "note": "Search only open tabs",
+        "title": "Search only open tabs"
+      },
+      "135": {
+        "image": "workflows/135-ff.png",
+        "note": "Switch to the delivery sheet",
+        "title": "Switch to the delivery sheet"
+      },
+      "136": {
+        "image": "workflows/136-ff.png",
+        "note": "Undo a single close",
+        "title": "Undo a single close"
+      },
+      "137": {
+        "image": "workflows/137-ff.png",
+        "note": "Return to the right sheet",
+        "title": "Return to the right sheet"
+      },
+      "138": {
+        "image": "workflows/138-ff.png",
+        "note": "Return to the list after reopening",
+        "title": "Return to the list after reopening"
+      },
+      "139": {
+        "image": "workflows/139-ff.png",
+        "note": "Inspect the zoom shortcut",
+        "title": "Inspect the zoom shortcut"
+      },
+      "140": {
+        "image": "workflows/140-ff.png",
+        "note": "Identify the sidebar icon",
+        "title": "Identify the sidebar icon"
+      },
+      "141": {
+        "image": "workflows/141-ff.png",
+        "note": "Identify the main menu",
+        "title": "Identify the main menu"
+      },
+      "142": {
+        "image": "workflows/142-ff.png",
+        "note": "Leave the toolbar",
+        "title": "Leave the toolbar"
+      },
+      "143": {
+        "image": "workflows/143-ff.png",
+        "note": "Distinguish long schedule names",
+        "title": "Distinguish long schedule names"
+      },
+      "144": {
+        "image": "workflows/144-ff.png",
+        "note": "Follow the first page link",
+        "title": "Follow the first page link"
+      },
+      "145": {
+        "image": "workflows/145-ff.png",
+        "note": "Compare title suffixes",
+        "title": "Compare title suffixes"
       }
     }
   }

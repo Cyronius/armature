@@ -1,0 +1,10 @@
+2	Disruptive	The photo fills the space below the search box where the news cards belong.
+7	Similar	Three columns of navigation and CSS text align. The advertisement and banner messages differ.
+9	Similar	Side navigation, documentation links and headings remain readable.
+11	Similar	The file list, controls and About panel align. The Classic load event took over five seconds.
+12	Disruptive	The project is squeezed into a thin strip. The experimental trial uncovered the description, but still stacked the details above the file list.
+29	Disruptive	One photo appears in the wrong place. The grid collapses. Compare the separate experimental timed frames.
+31	Cosmetic	The signed-out prompt appears. The navigation and search controls differ.
+33	Variant	A video is playing in Classic. Firefox has a gray placeholder. Both show the channel grid.
+43	Variant	Heading animation and login prompts differ. Classic needed a separate eight-second desktop capture.
+49	Incomplete	Both show the central video frame. The surrounding photos are missing in Classic.

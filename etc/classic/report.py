@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 
 def report(root, portable=None):
     data = {}
+    timelines = {}
     experiments = {}
     versions = {}
     sites = list(csv.reader((HERE / "sites.tsv").read_text().splitlines(), delimiter="\t"))
@@ -68,6 +69,22 @@ def report(root, portable=None):
                         item["error"] = " · ".join(filter(None, ["Process crash", cause, item.get("error")]))
                 entries[item["site"]] = item
             data[label] = entries
+        # Timed frames are a separate visit, never part of the scored cohort.
+        for seconds in (3, 8, 15, 25, 40):
+            for frame in sorted((folder / "timeline").glob(f"??-armature-headed-{seconds}.webp")):
+                site_id = int(frame.name[:2])
+                if site_id not in data[folder.name + " · Armature"]:
+                    continue
+                name = f"{folder.name} · {seconds}s"
+                versions[name] = info["binary"][:12]
+                experiments[name] = experiments.get(folder.name + " · Armature", "Separate desktop visit")
+                timelines.setdefault(name, {})[site_id] = {
+                    "image": frame.relative_to(root).as_posix(),
+                    "note": f"Classic · {seconds} seconds after launch",
+                    "timeline": folder.name,
+                    "seconds": seconds,
+                    "title": sites[site_id - 1][1],
+                }
     payload = {"sites": sites, "series": data, "experiments": experiments, "versions": versions}
     extra = root / "workflows.json"
     if extra.exists():
@@ -85,6 +102,7 @@ def report(root, portable=None):
     if data:
         write_metrics(root, data)
         write_focus_timings(root, data, versions)
+        data.update(timelines)
     # The JSON includes untrusted text such as website titles. Keep it inert.
     serialized = json.dumps(payload, ensure_ascii=False).replace("<", r"\u003c")
     html = (HERE / "viewer.html").read_text().replace("<!--DATA-->", serialized)

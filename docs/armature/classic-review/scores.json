@@ -687,14 +687,178 @@
           "result": "Open. The name confirmation remains at the bottom of the window. A long Find source can still clip."
         }
       ]
+    },
+    {
+      "name": "Round 11",
+      "revision": "1d61447ba5d",
+      "scores": [
+        35,
+        32,
+        36,
+        36,
+        36,
+        35,
+        36
+      ],
+      "tasks": [
+        {
+          "heuristics": "4 4 4 3 3 3 4 4 3 3",
+          "firefox": "34",
+          "text": "Recovered the gate and a focused dispatch note. Two links reverted to blue after reopening the list.",
+          "evidence": 138
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 3 4 3 2",
+          "firefox": "31",
+          "text": "Corrected a meal search, chose meal B and finished the note. Reopening Find left the old highlight under an empty query. Could not find Help.",
+          "evidence": 133
+        },
+        {
+          "heuristics": "3 4 4 3 4 3 4 4 4 3",
+          "firefox": "32",
+          "text": "Found Zoe, followed the handover link at 200% and returned. Tabbing past Menu gave no focus cue. The sidebar icon had no keyboard hint.",
+          "evidence": 140
+        },
+        {
+          "heuristics": "3 4 4 3 4 3 4 4 4 3",
+          "firefox": "34",
+          "text": "A 99-row lookup, reopen, reload and Back preserved the handoff text. Reopening lost the visited color. Closing offered no visible Undo.",
+          "evidence": 136
+        },
+        {
+          "heuristics": "3 4 4 4 4 3 4 4 3 3",
+          "firefox": "34",
+          "text": "Found the second shipment after an interruption. Find focus and the note survived. A link preview remained after scrolling, and Undo was hard to find.",
+          "evidence": 132
+        },
+        {
+          "heuristics": "4 4 4 3 3 3 3 4 4 3",
+          "firefox": "35",
+          "text": "Worked through 24 reports and a two-window schedule. The tab list filtered immediately. The % prefix offered a web search. Reopen moved a neighbor out of view.",
+          "evidence": 134
+        },
+        {
+          "heuristics": "4 4 4 3 4 3 4 4 3 3",
+          "firefox": "33",
+          "text": "Copied the deadline URL, restored the source and resumed the note at its caret. Background close buttons were hidden. Wanted a next step on a Find miss.",
+          "evidence": 131
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P2",
+          "id": "UX-80",
+          "title": "Tab query could become a web search",
+          "evidence": 134,
+          "result": "Use % and a space to search open tabs. A miss should stay local."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-81",
+          "title": "Reopening Find lost the query",
+          "evidence": 133,
+          "result": "Restore the selected term, settings and count on this page. Avoid scrolling on reopen."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-82",
+          "title": "No cue from toolbar to page",
+          "evidence": 142,
+          "result": "Label toolbar controls and indicate when the page receives focus."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-83",
+          "title": "Missing one-click Undo",
+          "evidence": 136,
+          "result": "Show a short-lived button tied to the newest single close. Keep the menu and Ctrl+Shift+T."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-84",
+          "title": "Stale link preview after Find",
+          "evidence": 132,
+          "result": "Clear the old destination on Find and when leaving a tab."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-48",
+          "title": "Reopening lost visited colors",
+          "evidence": 138,
+          "result": "Still open. Preserve visual history without exposing destinations through script or shared storage."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-85",
+          "title": "Hidden background close button",
+          "evidence": 131,
+          "result": "Show close buttons when the strip has room."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-77",
+          "title": "Tab search hid distinguishing words",
+          "evidence": 143,
+          "result": "Show the title differences in the tab list as well as the strip."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-86",
+          "title": "Hard to discover shortcuts",
+          "evidence": null,
+          "result": "Make the command list searchable by chord. A full Help guide remains open."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-87",
+          "title": "Neighbor slid out of view",
+          "evidence": null,
+          "result": "Investigate strip scroll anchoring when reopening near the end of a long list."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-74",
+          "title": "No next step after a plain Find miss",
+          "evidence": null,
+          "result": "Clear filters is available for restricted searches. Test short recovery advice for ordinary misses."
+        }
+      ],
+      "cleanReviews": 1
     }
   ],
   "findings": [
-    "Classic reached 34.7 out of 40 across seven workflows. Firefox averaged 34.3. Sam scored 30, below the minimum of 32.",
-    "One new high-severity issue resets the clean review count. Resetting zoom lost the focused passage.",
-    "Four reviewers could not tell which links they opened. Find labels and near-identical tab titles also slowed people down."
+    "Firefox averaged 33.3 on the same tasks. Classic rose from 34.7 to 35.1. All seven reviewers reached the minimum.",
+    "Reviewers recovered their notes and reading positions. Compare the changes to Find, tab search and Undo below. Link colors still reset after a tab is reopened."
   ],
   "examples": [
+    [
+      "Reopen Find",
+      "ux/133"
+    ],
+    [
+      "Tab search",
+      "ux/134"
+    ],
+    [
+      "Undo close",
+      "ux/136"
+    ],
+    [
+      "Keyboard focus",
+      "ux/142"
+    ],
+    [
+      "Long titles",
+      "ux/143"
+    ],
+    [
+      "Visited history",
+      "ux/138"
+    ],
+    [
+      "IKEA at 8 and 25 s",
+      "web/29/round12-after-8s/round12-after-25s"
+    ],
     [
       "Stay on section 54",
       "ux/112"

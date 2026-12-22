@@ -16,7 +16,10 @@ Use **Visible problems** to browse captures with disrupted content, failed loads
 access gates. These are visual judgments, independent of whether a driver call
 succeeded. Append `#sites/round11/visual` to the file URL to start there. Append
 `#ux/112` for zoom reset, `#ux/117` for opened links, `#ux/123` for Find, `#ux/126`
-for the Python tutorial or `#ux/129` for the 25-tab picker.
+for the Python tutorial or `#ux/129` for the 25-tab picker. Round 12 adds
+`#ux/133` for reopening Find, `#ux/134` for the tab-only search,
+`#ux/136` for closing one tab and `#ux/142` for keyboard focus at 200%.
+Press **F** to swap the left image between Firefox and the Classic reference.
 
 To repeat the grid comparison, open `etc/classic/relational-grid.html` in
 Firefox and in Classic. Toggle Hall twice. Expect five, four and five distinct
@@ -139,6 +142,13 @@ For failed website screenshots run
 `python etc/classic/capture.py /tmp/classic/candidate --binary target/release/servoshell`.
 This captures the page area of a Classic window after eight seconds without waiting for driver screenshot
 readiness. It checks the executable hash and passes the driver's preference list to the window.
+
+Add `--timeline 29 49` to collect separate desktop frames at 3, 8, 15, 25 and
+40 seconds from launch. These are additional visits. They do not replace any
+driver records or feed the measurement tables. Rebuild the viewer and choose
+**Compare loading** on a recorded page. **Next frame** advances the right
+side, keeping the left image fixed. For the Round 12 experimental IKEA run,
+open `#web/29/round12-after-8s/round12-after-25s`.
 Keep the original JSON and error. The viewer labels this separate visit. Copy the
 numbered run folders beside `workflows.json` to browse everything together. Regenerating
 the report there also refreshes `metrics.tsv` when website runs are present. Keep the raw
@@ -169,6 +179,12 @@ insertion and removal, then forces layout. Each line gives the check result,
 row count, lower median and 23rd fastest update of 24 in milliseconds after
 two warmups. A run with the preference disabled prints `off` and is useful
 only as a performance reference. It cannot pass the styling checks.
+
+Append `?list` to the file URL to test a card that sets its own color.
+Its title inherits that color. The summary should stay unchanged.
+The large sibling contains equally styled cards, each of which also
+uses a relative selector. Repeat the original fixture as a control to
+cover a selector that can change the next sibling.
 
 ## Rebuild a dense list of links
 

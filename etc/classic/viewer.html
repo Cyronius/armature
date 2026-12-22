@@ -52,6 +52,9 @@ dialog td,dialog th{padding:6px;border-bottom:1px solid var(--line)}
 #scores button:hover{text-decoration:underline}
 #review #findings p{line-height:1.5;margin:6px 0 12px;max-width:90ch}
 #review #findings p:first-child{color:inherit;font-weight:600}
+#targets{display:flex;flex-wrap:wrap;gap:6px 26px;margin:8px 0 14px;padding:10px 0;border-block:1px solid var(--line);color:var(--muted)}
+#targets b{color:#ffcb82;font-variant-numeric:tabular-nums}
+#targets b.met{color:#86e2bf}
 #review .older{margin:8px 0}
 #review #issues{margin:14px 0}
 #review #issues summary{color:var(--blue);font-weight:600}
@@ -101,13 +104,14 @@ dialog p{max-width:76ch;color:var(--muted)}
 <span id="count"></span>
 <select id="site" aria-label="Select comparison"></select>
 <input type="search" id="query" placeholder="Filter cases" aria-label="Filter cases">
+<button id="timeline" hidden>Compare loading</button>
 <a target="_blank" rel="noopener noreferrer" class="space" id="source">Visit page ↗</a>
 </nav>
 <main>
-<article><div class="heading"><select aria-label="Left capture"></select><div class="metrics"></div><div class="info"></div></div><div tabindex="0" aria-label="Left image" class="viewport"></div></article>
+<article><div class="heading"><select aria-label="Left capture"></select><button id="reference" aria-keyshortcuts="F" title="Change the left capture (F)">Firefox</button><div class="metrics"></div><div class="info"></div></div><div tabindex="0" aria-label="Left image" class="viewport"></div></article>
 <article><div class="heading"><select aria-label="Right capture"></select><div class="metrics"></div><div class="info"></div></div><div tabindex="0" aria-label="Right image" class="viewport"></div></article>
 </main>
-<footer><span id="keys">← → change case &nbsp; · &nbsp; + − zoom &nbsp; · &nbsp; 0 fit &nbsp; · &nbsp; 1 actual size &nbsp; · &nbsp; / filter</span>
+<footer><span id="keys">← → change case &nbsp; · &nbsp; F switch reference &nbsp; · &nbsp; + − zoom &nbsp; · &nbsp; 0 fit &nbsp; · &nbsp; 1 actual size &nbsp; · &nbsp; / filter</span>
 <span class="space" id="caption" aria-live="polite"></span></footer>
 <section id="notes" hidden>
 <h2>Read the picture first</h2>
@@ -130,6 +134,7 @@ dialog p{max-width:76ch;color:var(--muted)}
 <dialog id="review" aria-labelledby="review-title">
 <button style="float:right" id="closeReview">Close</button>
 <h2 id="review-title">Classic usability</h2>
+<div id="targets" aria-label="Latest review progress"></div>
 <div id="findings"></div>
 <div class="trend"><table id="scores" aria-label="Classic scores out of 40"></table></div>
 <div id="examples"></div>
@@ -156,6 +161,18 @@ const $ = id => document.getElementById(id);
 const db = JSON.parse($("data").textContent);
 if (db.reviews) {
   const {personas,rounds,findings}=db.reviews;
+  const latest=rounds.at(-1);
+  const target=(label,value,minimum)=>{
+    const entry=document.createElement("span"), number=document.createElement("b");
+    number.textContent=value+" / "+minimum;
+    if (Number(value)>=minimum) number.className="met";
+    entry.append(label+" ",number);
+    $("targets").append(entry);
+  };
+  $("targets").append(latest.name+" targets");
+  target("Average",(latest.scores.reduce((a,b)=>a+b,0)/latest.scores.length).toFixed(1),36);
+  target("Lowest score",Math.min(...latest.scores),32);
+  if (Number.isInteger(latest.cleanReviews)) target("Reviews without new major issues",latest.cleanReviews,2);
   const table=$("scores");
   const header=table.insertRow();
   const label=document.createElement("th");
@@ -344,11 +361,13 @@ if(complete.length){
 const panels = [...document.querySelectorAll("article")];
 const views = panels.map(panel => panel.querySelector(".viewport"));
 let cases, series, scale = 0, locked = false;
+let previousReference;
 const metric = (value,unit) => value == null ? "—" : value + unit;
 const yes = v => v == null ? "—" : v ? "yes" : "no";
 const value = () => Number($("site").value);
 function chooseMode() {
   const ux = $("mode").value === "ux";
+  previousReference=ux ? "earliest" : "original · Armature";
   cases = ux ? db.workflows.sites : db.sites;
   series = ux ? db.workflows.series : db.series;
   const labels = Object.keys(series);
@@ -384,6 +403,57 @@ function draw() {
   $("source").hidden=!item?.[2];
   if(item?.[2]) $("source").href=item[2];
   const captions=[];
+  // A loading sequence exists only for the pages actually recorded.
+  // Leave both panes usable when advancing to an ordinary comparison.
+  if (cases===db.sites) {
+    for(const [i,panel] of panels.entries()) {
+      const selector=panel.querySelector("select");
+      for(const option of selector.options) {
+        if(!/ · \d+s$/.test(option.value)) continue;
+        option.hidden=!series[option.value]?.[value()]?.timeline;
+        option.disabled=option.hidden;
+        if(option.hidden && option.selected) selector.value=i ? "armature" : "firefox";
+      }
+    }
+  }
+  const left=panels[0].querySelector("select").value;
+  const right=panels[1].querySelector("select").value;
+  const reference=$("reference");
+  const timed=series[right]?.[value()]?.timeline;
+  const firefox=cases===db.workflows?.sites ? "Firefox" : timed ? timed+" · Firefox" :
+    right.endsWith(" · Armature") ? right.replace(/Armature$/, "Firefox") : "firefox";
+  const showingFirefox=left==="firefox" || left==="Firefox" || left.endsWith(" · Firefox");
+  if(!showingFirefox) previousReference=left;
+  const alternate=showingFirefox ? previousReference : firefox;
+  reference.hidden=!(alternate in series || alternate==="earliest" || alternate==="firefox") ||
+    alternate===right || right==="Firefox" || right==="firefox" || right.endsWith(" · Firefox");
+  reference.textContent=showingFirefox ? "Show Classic" : "Show Firefox";
+  const frames=Object.keys(series).filter(key=>series[key][value()]?.timeline);
+  const group=timed || series[frames.at(-1)]?.[value()]?.timeline;
+  const times=frames.filter(key=>series[key][value()].timeline===group);
+  $("timeline").hidden=times.length<2;
+  $("timeline").textContent=timed ? "Next frame" : "Compare loading";
+  $("timeline").onclick=()=>{
+    const at=seconds=>times.find(key=>series[key][value()].seconds===seconds);
+    if(!timed) panels[0].querySelector("select").value=at(8) || times[0];
+    const next=(times.indexOf(right)+1)%times.length;
+    const nextFrame=times[next]===left ? times[(next+1)%times.length] : times[next];
+    panels[1].querySelector("select").value=timed ? nextFrame : at(25) || times.at(-1);
+    draw();
+  };
+  reference.onclick=()=>{
+    const [x,y]=[views[1].scrollLeft,views[1].scrollTop];
+    panels[0].querySelector("select").value=alternate;
+    draw();
+    for (const box of views) {
+      const img=box.querySelector("img");
+      if(img) {
+        const restore=()=>box.scrollTo(x,y);
+        if(img.complete) restore();
+        else img.addEventListener("load",restore,{once:true});
+      }
+    }
+  };
   panels.forEach((panel,i)=>{
     const selected=panel.querySelector("select").value;
     const paired=selected==="firefox" || selected==="armature";
@@ -469,6 +539,7 @@ document.addEventListener("keydown",event=>{
     if(event.key==="Escape")event.target.blur();
     return;
   }
+  if(event.key.toLowerCase()==="f" && !$("reference").hidden){event.preventDefault();$("reference").click();return}
   const action={ArrowRight:"next",ArrowLeft:"prev","+":"in","=":"in","-":"out","0":"fit","1":"pixel"}[event.key];
   if(action){event.preventDefault();$(action).click()}
   if(event.key==="/"){event.preventDefault();$("query").focus()}
