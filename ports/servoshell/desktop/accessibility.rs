@@ -12,6 +12,7 @@ use accesskit::{Affine, Node, NodeId, Role, Tree, TreeId, TreeUpdate};
 use accesskit_winit::Adapter;
 use euclid::Vector2D;
 use servo::{DeviceIndependentPixel, WebViewId};
+use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::Window;
 
@@ -36,7 +37,7 @@ struct Frame {
 }
 
 pub(super) struct WindowAccessibility {
-    pub(super) adapter: Adapter,
+    adapter: Adapter,
     active: bool,
     current_page: Option<WebViewId>,
     ready: HashSet<TreeId>,
@@ -58,6 +59,34 @@ impl WindowAccessibility {
             frame: None,
             pending: Vec::new(),
         }
+    }
+
+    pub(super) fn process_event(&mut self, window: &Window, event: &WindowEvent) {
+        // accesskit_consumer 0.38 handles a host focus change by feeding the
+        // *effective* focus ID back to the root tree. A document's local ID
+        // can alias the window or be absent from that tree altogether. Keep
+        // the document's own focus intact and park the root on a local node
+        // while the adapter changes host focus.
+        let graft = self.frame.as_ref().and_then(|frame| {
+            (self.active && matches!(event, WindowEvent::Focused(_)) && frame.focus != WINDOW)
+                .then_some(frame.focus)
+        });
+        if graft.is_some() {
+            self.update_root_focus(WINDOW);
+        }
+        self.adapter.process_event(window, event);
+        if let Some(graft) = graft {
+            self.update_root_focus(graft);
+        }
+    }
+
+    fn update_root_focus(&mut self, focus: NodeId) {
+        self.adapter.update_if_active(|| TreeUpdate {
+            nodes: Vec::new(),
+            tree: None,
+            tree_id: TreeId::ROOT,
+            focus,
+        });
     }
 
     pub(super) fn set_active(&mut self, active: bool) {
@@ -169,12 +198,7 @@ impl WindowAccessibility {
                 .find(|item| Some(item.tree) == target && self.ready.contains(&item.tree))
         {
             frame.focus = surface.graft;
-            self.adapter.update_if_active(|| TreeUpdate {
-                nodes: Vec::new(),
-                tree: None,
-                tree_id: TreeId::ROOT,
-                focus: frame.focus,
-            });
+            self.update_root_focus(frame.focus);
         }
         self.frame = Some(frame);
     }

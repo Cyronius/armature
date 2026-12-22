@@ -1049,7 +1049,6 @@ impl HeadedWindow {
         self.gui
             .borrow_mut()
             .accessibility
-            .adapter
             .process_event(&self.winit_window, &event);
         if matches!(
             &event,
