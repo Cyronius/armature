@@ -2277,6 +2277,9 @@ fn invalidate_relative_selectors(
     snapshot_map: &SnapshotMap,
     elements: &[ServoLayoutElement<'_>],
 ) -> bool {
+    use selectors::Element as _;
+    use selectors::attr::CaseSensitivity;
+    use smallvec::SmallVec;
     use style::invalidation::element::element_wrapper::{ElementSnapshot, Snapshots};
     use style::invalidation::element::invalidation_map::{
         DependencyInvalidationKind, NormalDependencyInvalidationKind,
@@ -2326,9 +2329,24 @@ fn invalidate_relative_selectors(
             .map_or(element.state() ^ element.state(), |state| {
                 state ^ element.state()
             });
-        let mut old_classes = Vec::new();
+        // As in Stylo's StateAndAttrInvalidationProcessor, only class
+        // membership changes can affect a class selector. An unrelated
+        // toggle on an anchor's sibling must not invalidate the entire
+        // subtree. Keep attribute selectors on the raw attribute path.
+        let mut changed = SmallVec::<[Atom; 8]>::new();
+        let mut removed = 0;
         if snapshot.class_changed() {
-            snapshot.each_class(|class| old_classes.push(class.0.clone()));
+            snapshot.each_class(|class| {
+                if !element.has_class(class, CaseSensitivity::CaseSensitive) {
+                    changed.push(class.0.clone());
+                }
+            });
+            removed = changed.len();
+            element.each_class(|class| {
+                if !snapshot.has_class(class, CaseSensitivity::CaseSensitive) {
+                    changed.push(class.0.clone());
+                }
+            });
         }
         let old_id = if snapshot.id_changed() {
             snapshot.id_attr()
@@ -2370,8 +2388,8 @@ fn invalidate_relative_selectors(
                     map.state_affecting_selectors.lookup_with_additional(
                         *element,
                         quirks_mode,
-                        None,
-                        &[],
+                        old_id,
+                        &changed[..removed],
                         state_changes,
                         |dependency| {
                             if dependency.state.intersects(state_changes) {
@@ -2390,14 +2408,10 @@ fn invalidate_relative_selectors(
                         }
                     }
                 }
-                if snapshot.class_changed() {
-                    let mut classes = old_classes.clone();
-                    element.each_class(|class| classes.push(class.0.clone()));
-                    for class in &classes {
-                        if let Some(dependencies) = map.class_to_selector.get(class, quirks_mode) {
-                            for dependency in dependencies {
-                                add(dependency);
-                            }
+                for class in &changed {
+                    if let Some(dependencies) = map.class_to_selector.get(class, quirks_mode) {
+                        for dependency in dependencies {
+                            add(dependency);
                         }
                     }
                 }
