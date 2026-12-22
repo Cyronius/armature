@@ -29,6 +29,22 @@
         return text.trim();
     }
 
+    // Some forms put the only editor immediately after a short prompt.
+    // Treat that prompt as part of the identity, never as a general search
+    // for nearby text. A second control makes the association ambiguous.
+    function precedingPrompt(control) {
+        if (controls.length !== 1) return "";
+        const prompt = control.previousElementSibling;
+        if (!prompt || !prompt.matches("p, label:not([for])") || prompt.childElementCount ||
+            prompt.isContentEditable || prompt.closest("[inert], [hidden]") ||
+            !prompt.getClientRects().length || getComputedStyle(prompt).visibility !== "visible") return "";
+        for (let node = control.previousSibling; node !== prompt; node = node.previousSibling) {
+            if (node.nodeType === Node.TEXT_NODE && node.data.trim()) return "";
+        }
+        const text = prompt.textContent.trim();
+        return text.length <= 160 ? text : "";
+    }
+
     // In an unlabelled checklist the row may be the only stable identifier.
     // Never rely on the ordinal alone or guess between identical entries.
     // Limit discovery to small forms and one control per row.
@@ -78,7 +94,9 @@
             if (!key) continue;
             identity.push(key);
         } else if (!identified && el.type !== "textarea" && el.defaultValue) {
-            continue;
+            const prompt = precedingPrompt(el);
+            if (!prompt) continue;
+            identity.push(prompt);
         }
         if (checkbox) {
             if (el.indeterminate) continue;
@@ -121,9 +139,23 @@
             }
         }
     }
+    // The next Tab should continue from a keyboard-focused link, even when
+    // the old page was closed far below the fold. Do not focus a replacement
+    // link or run an activation. The tab snapshot is short-lived and local.
+    function linkIdentity(el) {
+        if (hasPassword || !el?.matches("a[href]") || el.tabIndex < 0 || el.isContentEditable ||
+            el.closest("[inert], [hidden]") || !el.getClientRects().length ||
+            getComputedStyle(el).visibility !== "visible" ||
+            !["http:", "https:", "file:"].includes(el.protocol) || el.username || el.password ||
+            el.href.length > 2048 || el.id.length > 256) return null;
+        const index = Array.prototype.indexOf.call(page.links, el);
+        return index < 0 ? null : {index, id: el.id, href: el.href};
+    }
     if (collecting) {
-        if (!fields.length && !this.scrollX && !this.scrollY) return null;
-        return JSON.stringify({fields, x: this.scrollX, y: this.scrollY});
+        const active = page.activeElement;
+        const link = active?.matches("a:focus-visible") ? linkIdentity(active) : null;
+        if (!link && !fields.length && !this.scrollX && !this.scrollY) return null;
+        return JSON.stringify({fields, link, x: this.scrollX, y: this.scrollY});
     }
     // Keep a new focus choice or an edited value. Reopening in the
     // background should never take the keyboard away from another tab.
@@ -136,6 +168,15 @@
             if (page.activeElement === el && el.value === match.value) {
                 el.setSelectionRange(start, end, direction);
             }
+        }
+    }
+    if (!editor && saved.link && page.visibilityState === "visible" &&
+        page.activeElement === page.body && this.history.scrollRestoration !== "manual" &&
+        !this.scrollX && !this.scrollY && Number.isInteger(saved.link.index)) {
+        const target = page.links[saved.link.index];
+        const current = linkIdentity(target);
+        if (current && current.id === saved.link.id && current.href === saved.link.href) {
+            target.focus({preventScroll: true});
         }
     }
     if (this.history.scrollRestoration !== "manual" && !this.scrollX && !this.scrollY) {

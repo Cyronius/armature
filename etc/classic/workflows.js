@@ -502,9 +502,18 @@ check("empty help explains how to recover",!rows.length && !byId("foot").textCon
 typeText("save");
 check("save finds bookmarks and files",rows.some(row=>row.title==="Bookmark this page") &&
   rows.some(row=>row.title==="Save this page as HTML"));
+check("help distinguishes a shortcut from a file",rows.some(row=>row.sub==="Keep a link to this page") &&
+  rows.some(row=>row.sub==="Download an HTML file"));
+typeText("ctrl+d");
+check("help recognizes the star shortcut",rows.length===1 && rows[0].key==="Ctrl+D" && rows[0].title==="Bookmark this page");
 closeBar();
+bookmarkReceipt("Saved to Bookmarks");
+const starPosition = byId("star").getBoundingClientRect().x;
 removeBookmark(notes[0]);
 check("removal provides a recovery action",!byId("undo-bookmark").hidden);
+check("removal retires the save confirmation",viewSaved.hidden && !bookmarkNotice &&
+  !byId("destination").textContent.includes("Saved to Bookmarks"));
+check("undo leaves the star where it was",byId("star").getBoundingClientRect().x === starPosition);
 byId("star").click();
 check("a fresh save retires obsolete undo",byId("undo-bookmark").hidden && !byId("undo-bookmark").onclick);
 check("bookmark request guards URL",messages.some(m=>m.op==="bookmark" && m.add===first.url));
@@ -834,6 +843,26 @@ updateChrome([{...first,active:false},tailTab,{...reportA,active:true},reportB])
 updateChrome([first,tailTab,reportA,reportB]);
 updateChrome([first,tailTab,reportA,reportB,reportC,reportD]);
 check("after switching back new tabs follow their opener",visibleIds()==="one,report-c,report-d,report-a,report-b,end");
+const queryTab = {...first,id:"query"};
+updateChrome([queryTab,second]);
+openBrowserPanel("find");
+typeText("payroll");
+key(input,"Escape");
+updateChrome([first,second]);
+const requestsBeforeUndo = messages.filter(m=>m.op==="find").length;
+restoreTabPlacements([{old:"query",id:"same",placement:null}]);
+updateChrome([{...queryTab,id:"same"},second]);
+check("undo does not run a search",messages.filter(m=>m.op==="find").length===requestsBeforeUndo && surface!=="bar");
+openBrowserPanel("find");
+check("explicit Find can reuse a closed query",input.value==="payroll" && !findState.count && input.selectionEnd===7);
+key(input,"Escape");
+updateChrome([first,second]);
+restoreTabPlacements([{old:"same",id:"changed",placement:null}]);
+updateChrome([{...queryTab,id:"changed",url:second.url},second]);
+openBrowserPanel("find");
+check("do not offer the query on a different page",!input.value);
+key(input,"Escape");
+updateChrome([first,second]);
 console.log("DONE");
 });
 });

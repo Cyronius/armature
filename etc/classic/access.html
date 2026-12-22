@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Workshop access</title>
+<style>
+  body { font: 18px/1.5 system-ui; max-width: 720px; margin: 58px auto; color: #202d3f }
+  input, textarea, p { display: block; border: 0; padding: 12px 18px; margin: 8px 0 24px;
+    font: bold 24px/1.5 system-ui; color: white; background: #26364a; width: 640px }
+  input::selection, textarea::selection, p::selection { color: #132335; background: #ffee80 }
+</style>
+<h1>Workshop access</h1>
+<label>Venue<input value="Main entrance · East hall"></label>
+<label>Instructions<textarea>Use the lift by the front desk</textarea></label>
+<p tabindex="0">Check in by Friday</p>
+<script>
+  for (const element of document.querySelectorAll("input, textarea, p")) {
+    element.addEventListener("focus", () => {
+      if (element.localName === "p") {
+        getSelection().setBaseAndExtent(element.firstChild, 6, element.firstChild, 11);
+      } else {
+        element.setSelectionRange(5, 13);
+      }
+      document.title = "Workshop " + element.localName;
+    });
+  }
+</script>

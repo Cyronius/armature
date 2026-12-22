@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Office handbook</title>
+<style>
+  body { font: 18px/1.6 system-ui; margin: 46px auto; max-width: 680px; color: #1c2434 }
+  a { display: block; margin: 16px 0 }
+  :focus { outline: 3px solid #d45020 }
+  section { min-height: 160vh }
+</style>
+<section>
+  <h1>Office handbook</h1>
+  <a id="contents" href="#contents">Overview</a>
+  <p>Team members can submit expenses and check their weekly record.</p>
+</section>
+<section>
+  <h2>Payroll</h2>
+  <p>Check the timesheet before 4pm on Friday.</p>
+  <a id="limits" href="#exceptions">See exceptions</a>
+  <a href="#contact">Contact payroll</a>
+  <p>Late submissions will be included in the next payment.</p>
+</section>
+<h2 id="exceptions">Expenses from last month</h2>
+<h2 id="contact">Contact</h2>
+<script>
+  document.addEventListener("focusin", e => document.title = "Reading " + e.target.innerText);
+</script>

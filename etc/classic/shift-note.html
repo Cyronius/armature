@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Shift handoff</title>
+<style>
+  body { font: 18px/1.4 system-ui; margin: 40px auto; max-width: 820px; color: #1c2434 }
+  a { display: block; margin: 12px 0 }
+  input { font: inherit; padding: 8px; width: 540px }
+  :focus { outline: 3px solid #214bc9 }
+</style>
+<h1>Shift handoff</h1>
+<p>Review both dispatch logs before leaving a note for the morning shift.</p>
+<a href="#east">East region</a>
+<a href="#west">West region</a>
+<p>Draft for the morning shift</p>
+<input value="Lines ">
+<section id="east"><h2>East region</h2>Line e44 is on hold.</section>
+<section id="west"><h2>West region</h2>Line w38 is on hold.</section>
+<script>
+  const note = document.querySelector("input");
+  function update() {
+    document.title = "Handoff " + note.value + (document.activeElement === note ? " · editing" : " · inactive");
+  }
+  for (const name of ["input", "blur", "focus"]) note.addEventListener(name, update);
+  setInterval(update, 120);
+</script>

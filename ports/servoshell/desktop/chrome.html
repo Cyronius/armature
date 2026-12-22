@@ -282,6 +282,8 @@
      outline costs more than a word in an overflowing strip. */
   #tabs.tiled .tab > .generic-page { display: none; }
   .tab .close { display: none; width: 24px; height: 24px; color: var(--dim); margin-left: -4px; }
+  .tab .close svg, .show-tabs .close svg { width: 15px; height: 15px; }
+  .show-tabs .close { color: var(--dim); }
   .tab.marked { --row: var(--toolbar); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
   .tab.marked[aria-current] { --row: var(--active); font-weight: 600; box-shadow: inset 0 4px 0 var(--accent); }
   #strip.selecting .tab:focus-visible { outline: 1px dashed var(--text); outline-offset: -5px; }
@@ -405,7 +407,7 @@
   @media (max-width: 365px) {
     #toolbar { padding: 0 2px; }
     #urlbar { min-width: 94px; }
-    #undo-bookmark:not([hidden]) ~ #actions #sidebar-button { display: none; }
+    #urlbar:has(#undo-bookmark:not([hidden])) ~ #actions #sidebar-button { display: none; }
     .finding #urlbar .field { min-width: 40px; }
     #find-controls { gap: 0; }
     #find-count { flex-basis: 65px; }
@@ -495,6 +497,10 @@
   #sidebar.wide .side-tab span, .side-tab[aria-selected="true"] span { display: inline; }
   #sidebar.mid .side-tab span { display: inline; }
   #sidebar.mid .side-tab:not([aria-selected="true"]) svg { display: none; }
+  @media (max-width: 540px) {
+    #sidebar .bookmark-action .row { padding-inline: 4px; gap: 5px; }
+    #sidebar .bookmark-action .key { font-size: 11px; }
+  }
   #sidebar .side-list .row:not(:hover):not([aria-current="true"]):not(:focus-visible):not(:focus-within) .close { visibility: hidden; }
   .tile::after { content: ""; position: absolute; right: 0; bottom: 0; left: 0; height: 10px; background: linear-gradient(to bottom, transparent, var(--raised)); pointer-events: none; }
   #sidebar[data-panel="history"]:not(.wide) .side-list .key { display: none; }
@@ -758,11 +764,11 @@
         </div>
         <button type="button" id="zoom-level" hidden title="Reset zoom (Ctrl+0)"></button>
         <button type="button" id="view-saved" hidden title="Open Bookmarks (Ctrl+B)">View bookmarks</button>
+        <button type="button" id="undo-bookmark" hidden>Undo removal</button>
         <button type="button" class="tool star" id="star" hidden aria-pressed="false"></button>
       </div>
       <!-- The count must never shift a tab's close target under the pointer. -->
       <button type="button" id="selection-count" aria-live="polite" title="Clear tab selection (Esc)" hidden></button>
-      <button type="button" id="undo-bookmark" hidden>Undo removal</button>
       <div id="actions">
         <button type="button" class="tool" id="downloads-button" hidden aria-label="Downloads" title="Downloads"></button>
         <button type="button" class="tool" id="sidebar-button" aria-pressed="false" aria-label="Sidebar" title="Sidebar"></button>
@@ -1333,6 +1339,12 @@
     for (const entry of entries) {
       entry.placement ??= closedPlacements.get(entry.old);
       closedPlacements.delete(entry.old);
+      const query = undoneFind.get(entry.old);
+      if (query) {
+        undoneFind.delete(entry.old);
+        clearTimeout(query.timer);
+        if (classic && !browser.privacy) closedFind.set(entry.id, query.hint);
+      }
     }
     entries = entries.filter(entry => entry.placement);
     entries.sort((a, b) => a.placement.index - b.placement.index);
@@ -1612,7 +1624,7 @@
     {group: "Find on this page", label: "Find previous", key: "Ctrl+Shift+G", aliases: "Shift+F3", icon: "up", when: () => classic && active(), run: () => window.openBrowserPanel("findPrevious")},
     {group: "Tabs and windows", label: "Search open tabs", key: "Ctrl+Shift+A", icon: "search", when: () => classic, run: () => openBar("root", {tabs: true})},
     {group: "Navigation", label: "Select address", key: "Ctrl+L", icon: "globe", when: () => classic, run: () => window.focusAddress()},
-    {group: "Bookmarks, history and files", label: () => browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page", aliases: "save for later", icon: "star", when: () => browser.canBookmark, run: () => bookmarkPage()},
+    {group: "Bookmarks, history and files", label: () => browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page", aliases: "save for later", get key() { return classic ? "Ctrl+D" : undefined; }, help: "Keep a link to this page", icon: "star", when: () => browser.canBookmark, run: () => bookmarkPage()},
     {group: "Bookmarks, history and files", label: "History", icon: "clock", more: true, run: () => openBar("history")},
     {group: "Bookmarks, history and files", label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
     {group: "Bookmarks, history and files", label: "Downloads", icon: "download", more: true, run: () => openBar("downloads")},
@@ -1621,7 +1633,7 @@
     {group: "Tabs and windows", label: "Reopen closed window", key: "Ctrl+Shift+N", icon: "undo", when: () => classic && browser.canReopenWindow, run: () => { closeBar(); send("reopenWindow"); }},
     {group: "Tabs and windows", label: reopenLabel, aliases: "undo close reopen closed tab", key: "Ctrl+Shift+T", icon: "undo", when: () => browser.canReopen, run: () => { closeBar(); send("reopenTab"); }},
     {group: "Tabs and windows", label: "Restore previous windows", icon: "undo", when: () => browser.canRestore, run: () => { closeBar(); send("restoreTabs"); }},
-    {group: "Bookmarks, history and files", label: "Save this page as HTML", icon: "download", when: () => active(), run: () => { send("savePage"); openBar("downloads"); }},
+    {group: "Bookmarks, history and files", label: "Save this page as HTML", help: "Download an HTML file", icon: "download", when: () => active(), run: () => { send("savePage"); openBar("downloads"); }},
     {label: "Browser preferences", icon: "settings", run: () => go("servo:preferences")},
     {label: "AI", icon: "settings", run: () => go("servo:preferences#ai")},
     {label: "Passwords, cards and addresses", icon: "key", when: () => browser.profileData, run: () => { openBar("saved"); loadSaved(); }},
@@ -1694,6 +1706,23 @@
   let findState = {text: "", at: 0, count: 0};
   let lastFind = "", lastMatch = null, returnToFind = null;
   const closedFind = new Map();
+  // An explicit undo can return the last query to the same document.
+  // Never restore a previous match index or run a search on tab creation.
+  const undoneFind = new Map();
+  function rememberClosedQuery(id, item) {
+    if (!classic || browser.privacy || !item?.text || item.text.length > 1024) return;
+    let url;
+    try { url = new URL(item.url); } catch { return; }
+    if (!["http:", "https:", "file:"].includes(url.protocol) || url.username || url.password) return;
+    if (undoneFind.size >= 32) {
+      const first = undoneFind.keys().next().value;
+      clearTimeout(undoneFind.get(first).timer);
+      undoneFind.delete(first);
+    }
+    const hint = {url: item.url, text: item.text, state: null, options: item.options};
+    const timer = setTimeout(() => undoneFind.delete(id), 600000);
+    undoneFind.set(id, {hint, timer});
+  }
   const findOptions = {matchCase: false, wholeWords: false};
   for (const id of Object.keys(findOptions)) {
     const tick = make("i", "");
@@ -1890,7 +1919,7 @@
       const words = classic ? query.replace(/^how (?:to|(?:can|do) i)\s+/, "").replace(/\?$/, "")
         .split(/\s+/).filter(word => word && !["a", "the", "my", "this"].includes(word)) : [];
       const found = COMMANDS.filter(available).filter(command => {
-        const fields = [labelOf(command), classic && command.key, classic && command.aliases];
+        const fields = [labelOf(command), classic && command.key, classic && command.aliases, classic && command.help];
         return matches(query, ...fields) || (words.length && words.every(word => matches(word, ...fields)));
       });
       if (classic && found.length) {
@@ -1898,7 +1927,7 @@
         for (const command of found) {
           const group = command.group || "Settings and tools";
           if (!groups.has(group)) groups.set(group, []);
-          groups.get(group).push(commandRow(command));
+          groups.get(group).push({...commandRow(command), sub: command.help});
         }
         for (const [label, items] of groups) section(label, items);
       } else if (found.length) section("Commands", found.map(commandRow));
@@ -2102,6 +2131,7 @@
     const prompt = searchingTabs ? "Search open tabs" : PLACEHOLDER[view];
     byId("ghost").textContent = classic && view === "find" ?
       (lastFind && windowWidth >= 970 ? "F3 repeats “" + lastFind.slice(0, 32) + "”" : "Search this page") :
+      classic && searchingTabs && windowWidth >= 800 ? "Search open tabs (Ctrl+Shift+A)" :
       classic && view === "root" && !searchingTabs ? "Search or enter address" : prompt;
     byId("ghost").hidden = Boolean(input.value);
     input.setAttribute("aria-label", prompt);
@@ -3422,7 +3452,7 @@
     if (search.dataset.count !== (overflow ? count : "")) {
       search.dataset.count = overflow ? count : "";
       search.classList.toggle("counted", overflow);
-      search.innerHTML = svg("down");
+      search.innerHTML = svg("search");
       if (overflow) search.prepend(count);
       search.setAttribute("aria-label", overflow ? `Search ${count} open tabs` : "Search open tabs");
     }
@@ -3897,7 +3927,7 @@
     renderSidebar();
   }
   const tabSearch = byId("tab-search");
-  tabSearch.innerHTML = svg("down");
+  tabSearch.innerHTML = svg("search");
   tabSearch.onclick = () => openBar("root", {tabs: true});
   const newTabButton = byId("newtab-button");
   newTabButton.innerHTML = svg("plus");
@@ -4016,13 +4046,31 @@
   function removeBookmark(entry) {
     const undo = byId("undo-bookmark");
     const url = entry.url;
+    // An immediate removal can overlap the preceding save confirmation.
+    clearTimeout(receiptTimer);
+    viewSaved.hidden = true;
+    if (pendingName?.url === url) pendingName = null;
+    if (bookmarkNotice) {
+      clearTimeout(noticeTimer);
+      savedNotice = "";
+      bookmarkNotice = false;
+      showDestination();
+      reportClassic();
+    }
     send("removeSavedBookmark", {url});
     undo.hidden = false;
     undo.title = "Restore “" + bookmarkTitle(entry) + "”";
     undo.setAttribute("aria-label", undo.title);
     clearTimeout(removedTimer);
     removedURL = url;
-    removedTimer = setTimeout(clearBookmarkUndo, 12000);
+    // Find covers this action on narrow and wide toolbars. Only count
+    // seconds in which the user could see it and was not interacting.
+    let seconds = 12;
+    removedTimer = setTimeout(function expire() {
+      if (undo.getClientRects().length && !undo.matches(":hover, :focus") &&
+          document.visibilityState === "visible" && --seconds === 0) clearBookmarkUndo();
+      else removedTimer = setTimeout(expire, 1000);
+    }, 1000);
     undo.onclick = () => {
       clearBookmarkUndo();
       send("restoreBookmark", {url});
@@ -4598,7 +4646,7 @@
     const save = sidePart(".bookmark-action");
     save.hidden = !(classic && panel === "bookmarks" && browser.canBookmark && !provisionalBookmark());
     if (!save.hidden) {
-      save.replaceChildren(rowElement({icon: "star", title: browser.bookmarked ? "Edit bookmark" : "Bookmark this page",
+      save.replaceChildren(rowElement({icon: "star", title: browser.bookmarked ? "Edit bookmark" : "Bookmark page",
         key: "Ctrl+D", run: (_, trigger) => bookmarkPage(trigger)}));
     }
     const list = sidePart(".side-list");
@@ -5170,6 +5218,11 @@
     hintDelay = setTimeout(() => {
       if (!control.isConnected || !control.title ||
           (keyboard ? control !== document.activeElement : !control.matches(":hover"))) return;
+      if (control === undoTabs && control.querySelector(".shortcut")?.clientWidth) {
+        const name = control.querySelector(".closed-title");
+        if (!name || (name.clientWidth && name.textContent === browser.reopenTitle &&
+            name.scrollWidth <= name.clientWidth)) return;
+      }
       const rect = control.getBoundingClientRect();
       const title = control.title.trim().replace(/\s+/g, " ");
       const {bookmark, address} = control.dataset;
@@ -5331,7 +5384,10 @@
       const current = new Map(tabs.map(tab => [tab.id, tab]));
       for (const [id, item] of closedFind) {
         const tab = current.get(id);
-        if (!tab) closedFind.delete(id);
+        if (!tab) {
+          if (drafts.get(id)?.view !== "find") rememberClosedQuery(id, item);
+          closedFind.delete(id);
+        }
         else if (tab.loading || tab.url !== item.url) {
           // A navigation invalidates every match position. Keep only a
           // same-tab hint in case Back returns to this document.
@@ -5341,7 +5397,10 @@
     }
     if (drafts.size) {
       const urls = new Map(tabs.map(tab => [tab.id, tab.url]));
-      for (const [id, draft] of drafts) if (!urls.has(id) || urls.get(id) !== draft.url) drafts.delete(id);
+      for (const [id, draft] of drafts) {
+        if (!urls.has(id) && draft.view === "find") rememberClosedQuery(id, {...draft, text: draft.value});
+        if (!urls.has(id) || urls.get(id) !== draft.url) drafts.delete(id);
+      }
     }
     iconOf.clear();
     for (const tab of tabs) if (tab.icon && hostOf(tab.url)) iconOf.set(hostOf(tab.url), tab.icon);

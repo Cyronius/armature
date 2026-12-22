@@ -21,6 +21,9 @@ if len(sys.argv) not in (3, 4) or (
         "--history",
         "--strip",
         "--boundary",
+        "--reading",
+        "--dispatch",
+        "--contrast",
         "--fields",
         "--selection",
         "--order",
@@ -41,7 +44,7 @@ if len(sys.argv) not in (3, 4) or (
 ):
     sys.exit(
         "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY "
-        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--fields|--selection|--order|--edges|--motion|--resume|--purchase|--marks|--handoff|--pan|--choices|--radios|--labels|--capture|--links|--ownership]"
+        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--reading|--dispatch|--contrast|--fields|--selection|--order|--edges|--motion|--resume|--purchase|--marks|--handoff|--pan|--choices|--radios|--labels|--capture|--links|--ownership]"
     )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
@@ -62,6 +65,9 @@ order = sys.argv[3:] == ["--order"]
 links = sys.argv[3:] == ["--links"]
 ownership = sys.argv[3:] == ["--ownership"]
 fields = sys.argv[3:] == ["--fields"]
+dispatch = sys.argv[3:] == ["--dispatch"]
+contrast = sys.argv[3:] == ["--contrast"]
+reading = sys.argv[3:] == ["--reading"]
 boundary = sys.argv[3:] == ["--boundary"]
 strip = sys.argv[3:] == ["--strip"]
 history = sys.argv[3:] == ["--history"]
@@ -340,6 +346,16 @@ a {{color:#2255ca;padding:8px}}
             url = Path(__file__).resolve().with_name("zoom-borders.html").as_uri()
         if ownership:
             url = Path(__file__).resolve().with_name("ownership.html").as_uri()
+        if dispatch:
+            url = Path(__file__).resolve().with_name("shift-note.html").as_uri()
+        if reading:
+            url = Path(__file__).resolve().with_name("handbook.html").as_uri()
+        if contrast:
+            url = Path(__file__).resolve().with_name("access.html").as_uri()
+            if sys.argv[1] != "firefox":
+                theme = "slate" if os.environ.get("CLASSIC_THEME") == "slate" else "daylight"
+                (test / "profile").mkdir()
+                (test / "profile/armature-chrome.json").write_text('{"settings":{"theme":"' + theme + '"}}')
         if fields:
             (test / "budget.html").write_text("<!doctype html><title>Budget</title><h2>Room allowance</h2>")
             (test / "quote.html").write_text("""<!doctype html><meta charset=utf-8><title>Venue quote</title>
@@ -561,6 +577,9 @@ for (const field of document.querySelectorAll("input,textarea")) {
             or strip
             or fields
             or boundary
+            or reading
+            or dispatch
+            or contrast
             or selection
             or order
             or edges
@@ -986,7 +1005,9 @@ for (const field of document.querySelectorAll("input,textarea")) {
                     if ff:
                         return  # Firefox can paint other links to the same destination.
                     with Image.open(test / (frame + ".png")) as image:
-                        for index, visited in enumerate(expected):
+                        # Empty and explicit self-references resolve to this
+                        # document. A link with an empty fragment is distinct.
+                        for index, visited in enumerate([*expected, True, True, False]):
                             y = 218 + 58 * index
                             region = image.crop((34, y, 284, y + 54)).convert("RGB")
                             palette = {rgb: n for n, rgb in region.getcolors(65536)}
@@ -1075,6 +1096,89 @@ for (const field of document.querySelectorAll("input,textarea")) {
                 if failures:
                     sys.exit("\n".join(failures))
                 print("PASS typing after background close and Find in fields")
+                sys.exit(0)
+
+            if contrast:
+                from PIL import Image
+
+                for name in ("input", "textarea", "p"):
+                    key(23)
+                    expect_title(name, "Workshop " + name)
+                    with Image.open(test / (name + ".png")) as image:
+                        pixels = dict((rgb, n) for n, rgb in image.convert("RGB").getcolors(65536))
+                        if pixels.get((255, 238, 128), 0) < 800 or pixels.get((19, 35, 53), 0) < 80:
+                            failures.append("Missing selection background or foreground in " + name)
+                key(37, 41)
+                for code in (46, 31, 41, 28, 53):  # liftx
+                    key(code)
+                shot("miss")
+                key(9)
+                key(37, 41)
+                shot("selected")
+                if sys.argv[1] != "firefox":
+                    with Image.open(test / "selected.png") as image:
+                        query = image.convert("RGB").crop((192, 48, 236, 72))
+                        pixels = dict((rgb, n) for n, rgb in query.getcolors(65536))
+                        ink, paper = (
+                            ((31, 34, 37), (192, 217, 253)) if theme == "daylight" else ((243, 244, 249), (61, 86, 138))
+                        )
+                        if pixels.get(ink, 0) < 5 or pixels.get(paper, 0) < 100:
+                            failures.append("Unreadable selected query in " + theme)
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS selected text colors and failed query")
+                sys.exit(0)
+
+            if dispatch:
+                key(37, 28)
+                time.sleep(0.5)
+                key(37, 50, 23)
+                expect_title("start", "Handoff Lines")
+                for _ in range(3):
+                    key(23)
+                if "editing" not in expect_title("focused", "editing"):
+                    sys.exit("Did not reach the draft")
+                key(115)  # End
+                for code in (26, 13, 13, 65, 25, 12, 17):  # e44 w38
+                    key(code)
+                expect_title("draft", "Lines e44 w38")
+                key(37, 25)
+                time.sleep(0.8)
+                key(37, 50, 28)
+                time.sleep(1)
+                title = expect_title("reopened", "Lines e44 w38")
+                if sys.argv[1] != "firefox" and "editing" not in title:
+                    failures.append("The reopened draft did not have focus")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS prefilled draft with a separate prompt")
+                sys.exit(0)
+
+            if reading:
+                ff = sys.argv[1] == "firefox"
+                key(37, 28)
+                time.sleep(0.5)
+                key(37, 50, 23)
+                expect_title("start", "Office handbook")
+                key(37, 41)
+                for code in (33, 38, 29, 27, 32, 46, 46):  # payroll
+                    key(code)
+                shot("find")
+                key(9)
+                key(23)
+                expect_title("exceptions", "Reading See exceptions")
+                key(37, 25)
+                time.sleep(0.7)
+                key(37, 50, 28)
+                time.sleep(1)
+                expect_title("restored", "Office handbook" if ff else "Reading See exceptions")
+                key(23)
+                expect_title("next", "Reading Overview" if ff else "Reading Contact payroll")
+                key(37, 41)
+                shot("query")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS reading after undo")
                 sys.exit(0)
 
             if boundary:
