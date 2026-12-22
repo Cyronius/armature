@@ -274,8 +274,8 @@
   #strip .scroll-tabs { width: 24px; }
   #strip #tab-search.counted { width: auto; display: flex; align-items: center; gap: 3px; padding: 0 7px; font-variant-numeric: tabular-nums; color: var(--accent); }
   #strip #tab-search.counted svg { width: 14px; }
-  #bar.show-tabs #results > .label { position: sticky; top: 0; background: var(--ground); z-index: 1; }
-  #bar.show-tabs #results { scrollbar-color: var(--line-strong) var(--ground); scrollbar-width: auto; }
+  #bar.show-tabs #results > .label { height: 30px; padding: 0 10px; line-height: 30px; position: sticky; top: 0; background: var(--ground); z-index: 1; }
+  #bar.show-tabs #results { max-height: var(--tab-list-height, 480px); padding-block: 0; scrollbar-color: var(--line-strong) var(--ground); scrollbar-width: auto; }
   #bar.show-tabs #foot span:first-child { color: var(--text); }
   #destination { position: absolute; z-index: 3; bottom: 0; left: var(--side-inset); max-width: min(78vw, calc(100vw - var(--side-inset)));
     padding: 4px 8px; font-size: 12px; color: var(--text); background: var(--toolbar); border: 1px solid var(--line-strong);
@@ -304,7 +304,7 @@
   #find-count.long { font-size: 0; }
   #find-count.long::before { content: attr(data-compact); font-size: 12px; }
   #find-count.miss { color: var(--attention); }
-  #find-controls .option { height: 24px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 5px; font-size: 12px; color: var(--text); white-space: nowrap; }
+  #find-controls .option { height: 26px; padding: 0 5px; border-radius: 5px; font-size: 12px; color: var(--text); white-space: nowrap; }
   #find-controls .option:hover { background: var(--hover); color: var(--text); }
   #find-controls .option[aria-pressed="true"] { background: var(--active); color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
   #find-source { flex: 1 0 104px; width: 104px; min-width: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; text-align: right; color: var(--dim); font-size: 12px; margin: 0 5px; }
@@ -326,6 +326,22 @@
     #find-count::before, #find-count.long::before { content: attr(data-compact); font-size: 11px; }
   }
   #find-previous svg { transform: rotate(180deg); }
+  #find-controls .tool svg { width: 21px; height: 21px; }
+  .finding #crumb svg { width: 16px; height: 16px; color: var(--text); }
+  #find-controls .option { display: flex; align-items: center; gap: 5px; }
+  #find-controls .option i { display: grid; place-items: center; width: 13px; height: 13px;
+    border: 1px solid var(--dim); border-radius: 3px; }
+  #find-controls .option i svg { visibility: hidden; width: 12px; height: 12px; }
+  #find-controls .option[aria-pressed="true"] i { background: var(--accent-fill); border-color: var(--accent-fill); }
+  #find-controls .option[aria-pressed="true"] i svg { visibility: visible; color: var(--on-accent); }
+  #find-source.clear { color: var(--accent); text-decoration: underline; }
+  @media (min-width: 741px) {
+    #find-controls #find-next { margin-right: 6px; }
+    #urlbar #find-controls .tool { width: 30px; height: 28px; }
+  }
+  @media (max-width: 540px) {
+    #find-controls .option i { display: none; }
+  }
   #control-hint { position: fixed; z-index: 30; max-width: min(360px, 100vw - 20px); box-sizing: border-box;
     overflow: hidden; max-height: 48px;
     padding: 5px 9px; color: var(--text); background: var(--toolbar); border: 1px solid var(--line-strong);
@@ -355,6 +371,10 @@
   body.classic #entry { display: none; }
   body.classic #dialog { position: absolute; z-index: 7; margin: 0; border: 1px solid var(--line-strong); border-radius: 0; background: var(--ground); box-shadow: none; }
   #appmenu { position: absolute; z-index: 6; width: 300px; max-height: calc(100vh - 100px); overflow-y: auto; padding: 4px; border: 1px solid var(--line-strong); background: var(--ground); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  #appmenu.recovery { width: min(430px, 100vw); }
+  #appmenu .reopen { height: auto; min-height: 30px; padding-block: 5px; }
+  #appmenu .reopen .title { white-space: normal; overflow-wrap: anywhere; }
+  #appmenu .reopen .title::after { display: none; }
   #appmenu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
   #appmenu:focus { outline: none; }
   #menu-zoom { display: flex; align-items: center; gap: 2px; }
@@ -362,7 +382,7 @@
   #menu-zoom button { min-width: 30px; height: 28px; border-radius: 5px; font-size: 18px; }
   #menu-zoom button:hover { background: var(--hover); }
   #menu-zoom #menu-percent { min-width: 52px; font-size: 13px; font-variant-numeric: tabular-nums; }
-  #bar.show-tabs #results .row { scroll-margin-top: 28px; }
+  #bar.show-tabs #results .row { scroll-margin-top: 30px; }
   #bar.show-tabs #foot .remaining { color: var(--accent); }
   #menu-button svg { width: 18px; height: 18px; }
   #appmenu .menu-label { padding: 8px 10px 4px; color: var(--dim); font-size: 12px; }
@@ -628,10 +648,10 @@
         <button type="button" class="tool" id="site" aria-label="Site information"></button>
         <div id="find-controls" hidden>
           <span id="find-count" role="status" aria-live="polite"></span>
-          <button type="button" class="option" id="matchCase" aria-pressed="false" aria-keyshortcuts="Alt+C" data-short="Aa" title="Match case (Alt+C)">Match case</button>
-          <button type="button" class="option" id="wholeWords" aria-pressed="false" aria-keyshortcuts="Alt+W" data-short="Word" title="Whole words only (Alt+W)">Whole words</button>
           <button type="button" class="tool" id="find-previous" title="Previous match (Shift+Enter)" aria-label="Previous match"></button>
           <button type="button" class="tool" id="find-next" title="Next match (Enter)" aria-label="Next match"></button>
+          <button type="button" class="option" id="matchCase" aria-pressed="false" aria-keyshortcuts="Alt+C" data-short="Aa" title="Match case (Alt+C)">Match case</button>
+          <button type="button" class="option" id="wholeWords" aria-pressed="false" aria-keyshortcuts="Alt+W" data-short="Word" title="Whole words only (Alt+W)">Whole words</button>
           <button type="button" id="find-source" aria-label="Show page address"></button>
         </div>
         <button type="button" id="zoom-level" hidden title="Reset zoom (Ctrl+0)"></button>
@@ -1449,6 +1469,10 @@
   let lastFind = "", lastMatch = null, returnToFind = null;
   const findOptions = {matchCase: false, wholeWords: false};
   for (const id of Object.keys(findOptions)) {
+    const tick = make("i", "");
+    tick.setAttribute("aria-hidden", "true");
+    tick.innerHTML = svg("check");
+    byId(id).prepend(tick);
     byId(id).onclick = () => {
       findOptions[id] = !findOptions[id];
       lastMatch = null;
@@ -1458,7 +1482,15 @@
       input.focus();
     };
   }
-  byId("find-source").onclick = () => window.focusAddress();
+  byId("find-source").onclick = () => {
+    if (!byId("find-source").classList.contains("clear")) return window.focusAddress();
+    findOptions.matchCase = findOptions.wholeWords = false;
+    lastMatch = null;
+    resetFind();
+    render();
+    runFind(false, true);
+    input.focus();
+  };
   let findTimer, findVersion = 0;
   function resetFind() {
     clearTimeout(findTimer);
@@ -1522,7 +1554,7 @@
       if (!text) return [{empty: "Enter a bookmark name"}];
       const unchanged = classic && justBookmarked && text === opened;
       list.push({title: unchanged ? "Bookmark saved" : "Save bookmark name", icon: "star",
-        sub: unchanged ? "Edit the name above or press Enter to finish" : text, key: "Enter",
+        sub: unchanged ? "Done" : text, key: "Enter",
         run: () => {
           pendingName = {url: bookmarkBeingEdited, title: Array.from(text.trim()).slice(0, 512).join("")};
           send("renameBookmark", pendingName);
@@ -1556,9 +1588,13 @@
           const url = new URL(address);
           identity = url.protocol === "file:" ? decodeURIComponent(url.pathname.split("/").pop()) : url.host;
         } catch {}
-        source.hidden = !identity;
-        if (source.textContent !== identity) source.textContent = identity;
-        source.title = identity + " · Show address (Ctrl+L)";
+        const filteredMiss = miss && (findOptions.matchCase || findOptions.wholeWords);
+        source.hidden = !filteredMiss && !identity;
+        source.classList.toggle("clear", filteredMiss);
+        const label = filteredMiss ? "Clear filters" : identity;
+        if (source.textContent !== label) source.textContent = label;
+        source.title = filteredMiss ? "Try again without Match case or Whole words" : identity + " · Show address (Ctrl+L)";
+        source.setAttribute("aria-label", filteredMiss ? "Clear Find filters" : "Show page address");
         const compact = status.replace("Wrapped · ", "Wrap ").replace(" of ", "/");
         byId("find-count").dataset.compact = compact.length > 12 ? compact.replace("Wrap ", "↻ ") : compact;
         byId("find-count").classList.toggle("long", status.length > 18);
@@ -1733,6 +1769,8 @@
     byId("editor").hidden = view !== "edit";
     const crumb = byId("crumb");
     crumb.hidden = view === "root";
+    if (classic && view === "find") crumb.title = "Close Find (Esc)";
+    else crumb.removeAttribute("title");
     if (view !== "root") {
       crumb.innerHTML = svg("close");
       const label = classic && view === "rename" ? "Rename tab group" :
@@ -1793,7 +1831,7 @@
     const up = results.scrollTop > 1;
     const down = results.scrollTop + results.clientHeight < results.scrollHeight - 7;
     cue.hidden = !up && !down;
-    cue.textContent = up && down ? "Scroll" : up ? "↑ More above" : "↓ More below";
+    cue.textContent = up && down ? "↑ More above · ↓ More below" : up ? "↑ More above" : "↓ More below";
   }
   results.addEventListener("scroll", updateTabScrollCue);
   function select(position) {
@@ -2963,11 +3001,41 @@
       updateArrows();
     };
   }
-  function updateTabLabel(element, title) {
+  // When a project or folder name fills the whole tab, lead with the
+  // distinctive part. Retain the original title for hover and assistive tech.
+  function stripLabels() {
+    const prefixes = new Map();
+    const labels = new Map();
+    for (const tab of tabs) {
+      const title = titleOf(tab);
+      const key = title.slice(0, 18);
+      labels.set(String(tab.id), {title, key});
+      const group = prefixes.get(key);
+      if (!group) {
+        prefixes.set(key, {prefix: title, shared: false});
+      } else if (group.prefix !== title) {
+        group.shared = true;
+        let end = key.length;
+        while (end < title.length && group.prefix[end] === title[end]) ++end;
+        group.prefix = group.prefix.slice(0, end);
+      }
+    }
+    for (const entry of labels.values()) {
+      const {prefix, shared} = prefixes.get(entry.key);
+      if (!shared || prefix === entry.title) continue;
+      const start = prefix.lastIndexOf(" ") + 1;
+      if (start < 12) continue;
+      entry.label = "… " + entry.title.slice(start);
+    }
+    return labels;
+  }
+  function updateTabLabel(element, {title, label = title}) {
+    const text = element.querySelector(".title");
+    if (text.textContent !== label) text.textContent = label;
     if (element.title === title) return;
     if (hintOwner === element) dismissHint();
     element.title = title;
-    element.querySelector(".title").textContent = title;
+    element.setAttribute("aria-label", title);
     element.querySelector(".close").setAttribute("aria-label", "Close " + title);
   }
   function tabElement(tab, colour) {
@@ -2977,6 +3045,7 @@
     element.setAttribute("aria-selected", String(Boolean(tab.active)));
     element.tabIndex = tab.active ? 0 : -1;
     element.title = title;
+    element.setAttribute("aria-label", title);
     element.dataset.tab = tab.id;
     element.append(tab.loading ? spinner() : tab.url === SETTINGS_URL ? iconNode("settings") : siteIcon(tab.url), make("span", "title", title));
     const close = make("button", "close");
@@ -3027,7 +3096,7 @@
       if (stripTabs === tabs) return;
       stripTabs = tabs;
       // A background title update must not move the strip or replace a pressed tab.
-      const titles = new Map(tabs.map(tab => [String(tab.id), titleOf(tab)]));
+      const titles = stripLabels();
       for (const element of strip.querySelectorAll(".tab")) {
         updateTabLabel(element, titles.get(element.dataset.tab));
       }
@@ -3035,6 +3104,7 @@
     }
     stripTabs = tabs;
     stripDrawn = signature;
+    const titles = stripLabels();
     const held = document.activeElement?.closest?.("#tabs .tab")?.dataset.tab;
     // Retain the live buttons, SVG images and keyboard focus of unchanged tabs.
     // A burst of Ctrl+T should create one tab node per key, not rebuild every icon.
@@ -3065,12 +3135,12 @@
           node = tabElement(tab, colour);
           node.graphic = key;
         } else {
-          updateTabLabel(node, titleOf(tab));
           if (node.getAttribute("aria-selected") !== String(Boolean(tab.active))) {
             node.setAttribute("aria-selected", String(Boolean(tab.active)));
             node.tabIndex = tab.active ? 0 : -1;
           }
         }
+        updateTabLabel(node, titles.get(String(tab.id)));
         place(node);
       }
     }
@@ -3335,7 +3405,7 @@
       group && members(group).length > 1 && {icon: "route", title: "Move to a new group", run: () => moveTab(tab.id, 0)},
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
       {icon: "close", title: "Close tab", key: "Ctrl+W", run: () => send("closeTab", {tab: tab.id})},
-      browser.canReopen && {icon: "undo", title: reopenLabel(), key: "Ctrl+Shift+T", run: () => send("reopenTab")},
+      browser.canReopen && {icon: "undo", kind: "reopen", title: reopenLabel(), key: "Ctrl+Shift+T", run: () => send("reopenTab")},
       browser.canReopenWindow && {icon: "undo", title: "Reopen closed window", key: "Ctrl+Shift+N", run: () => send("reopenWindow")},
       others.length > 0 && null,
       others.length > 0 && {icon: "close", title: "Close other tabs (" + others.length + ")…", run: () => confirmCloseTabs(others)},
@@ -3382,6 +3452,7 @@
     closeBar(false);
     menuAt = at;
     const menu = byId("appmenu");
+    menu.classList.toggle("recovery", list.some(row => row?.kind === "reopen"));
     menu.replaceChildren();
     for (const row of list) {
       if (!row) { menu.append(document.createElement("hr")); continue; }
@@ -4307,7 +4378,7 @@
     scheduleHint(event.target.closest?.("#classic [title], #toolbar [title]"), false);
   });
   document.addEventListener("focusin", event => {
-    if (event.target.matches?.("#zoom-level, [data-bookmark]")) scheduleHint(event.target, true);
+    if (event.target.matches?.("#zoom-level, [data-bookmark], #find-controls button, .finding #crumb")) scheduleHint(event.target, true);
   });
   document.addEventListener("focusout", event => {
     if (hintOwner === event.target) dismissHint();
@@ -4443,7 +4514,13 @@
     windowWidth = width || windowWidth;
     windowHeight = height || windowHeight;
     if (width) document.documentElement.style.setProperty("--bar-width", Math.min(640, width) + "px");
-    if (height) document.documentElement.style.setProperty("--bar-height", Math.max(160, Math.min(520, height - 80)) + "px");
+    if (height) {
+      document.documentElement.style.setProperty("--bar-height", Math.max(160, Math.min(520, height - 80)) + "px");
+      // Reserve the footer and borders inside the Classic popup. Both window
+      // headings and tab rows are 30px so an initial selection reveals whole rows.
+      const available = Math.min(520, height - 100) - 32;
+      document.documentElement.style.setProperty("--tab-list-height", Math.max(60, Math.floor(available / 30) * 30) + "px");
+    }
     adoptSettings(state.settings);
     if (!tileDrag) adoptBoard(state.board);
     if (adopting === "waiting") {

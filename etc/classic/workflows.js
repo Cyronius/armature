@@ -19,8 +19,22 @@ check("close tooltip",original[0].querySelector(".close").title==="Close tab (Ct
 check("stable tabs",original.every(t=>t.isConnected));
 check("title changed",original[9].querySelector(".title").textContent==="Audited tab");
 check("scroll preserved",previousScroll>0 && strip.scrollLeft===previousScroll);
+const sharedTitle="Operations desk — allocation worksheet — ";
+updateChrome(testTabs.map((tab,i)=>i>1?tab:{...tab,title:sharedTitle+(i?"West":"East")}));
+check("similar titles show the difference",original[0].querySelector(".title").textContent==="… East" &&
+  original[1].querySelector(".title").textContent==="… West" && original[0].getAttribute("aria-label")===sharedTitle+"East");
+updateChrome(testTabs.map((tab,i)=>i===0?{...tab,title:sharedTitle+"East"}:i===9?{...tab,title:"Audited tab"}:tab));
+check("unique title restored in place",original[0].querySelector(".title").textContent===sharedTitle+"East");
 byId("tab-search").click();
 check("all tabs",rows.length===14);
+updateBrowser({...state,window:[720,470]});
+select(12);
+updateTabScrollCue();
+check("whole rows below window header",results.clientHeight>0 && results.clientHeight%30===0 &&
+  byId("row-12").getBoundingClientRect().bottom<=results.getBoundingClientRect().bottom+1);
+check("more tabs in each direction",byId("foot").textContent.includes("More above") && byId("foot").textContent.includes("More below"));
+select(0);
+updateBrowser(state);
 check("overflow count",byId("tab-search").textContent.includes("14"));
 check("unfiltered position",byId("foot").textContent.includes("1 of 14 tabs"));
 typeText("Audited");
@@ -288,6 +302,7 @@ check("bookmark request guards URL",messages.some(m=>m.op==="bookmark" && m.add=
 updateBrowser({...state,canBookmark:true,bookmarked:true,bookmarks:notes});
 check("first save explained",byId("crumb").textContent.includes("Bookmark name") && results.textContent.includes("Bookmark saved") &&
   byId("foot").textContent.includes("Esc keeps the original name") && results.textContent.includes("View bookmarks"));
+check("explicit completion",results.querySelector(".sub")?.textContent==="Done");
 check("name selected on first save",view==="bookmarkName" && input.value==="Field notes" && input.selectionStart===0 && input.selectionEnd===11);
 check("saved star offers editing",byId("star").title==="Edit bookmark (Ctrl+D)");
 check("fragment visible on toolbar",byId("bookbar").textContent.includes("#s10"));
@@ -332,6 +347,12 @@ check("file locations keep their anchor",tabLocation({url:"file:///a/home/note.h
 check("file locations keep query IDs",tabLocation({url:"file:///a/home/note.html?id=38#s5"}).endsWith("/note.html?id=38#s5"));
 updateBrowser({...state,reopenCount:1,reopenTitle:"River crossing",canReopen:true});
 check("reopen names the last tab",reopenLabel().includes("River crossing"));
+openMenu(tabMenuRows(first),{x:100,y:20});
+check("room for recovery title",byId("appmenu").classList.contains("recovery") && byId("appmenu").querySelector(".reopen").textContent.includes("River crossing"));
+closeMenu();
+openMenu(menuRows(),null);
+check("main menu remains compact",!byId("appmenu").classList.contains("recovery"));
+closeMenu();
 updateBrowser(state);
 check("small strip hides count",!byId("tab-search").classList.contains("counted"));
 openBrowserPanel("find");
@@ -342,6 +363,12 @@ check("miss at caret",input.getAttribute("aria-invalid")==="true" && byId("find-
 byId("matchCase").click();
 byId("wholeWords").click();
 check("search options",messages.some(m=>m.op==="find"&&m.matchCase&&m.wholeWords&&m.restart));
+findState={text:input.value,count:0,at:0};
+render();
+check("offer less restrictive search",byId("find-source").textContent==="Clear filters");
+byId("find-source").click();
+check("retry without filters",messages.some(m=>m.op==="find" && m.text==="misspelt" && !m.matchCase && !m.wholeWords && m.restart) &&
+  byId("wholeWords").getAttribute("aria-pressed")==="false" && byId("find-source").textContent!=="Clear filters");
 key(input,"Escape");
 check("address has no search error",!input.hasAttribute("aria-invalid"));
 check("address accessible name restored",input.getAttribute("aria-label")==="Search or enter address");

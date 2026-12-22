@@ -122,6 +122,41 @@ setInterval(() => {
 }, 100);
 </script>"""
             )
+            (test / "lines.html").write_text(
+                """<!doctype html><meta charset=utf-8><title>Line spacing</title>
+<style>
+body {font:22px/1.5 system-ui;margin:40px auto;max-width:780px}
+a {color:rgb(10,50,130)} a:visited {color:purple;font-size:70px}
+</style>"""
+                + "".join(
+                    f'<p>Section {i} — <a href="demo.html#s{i}">Next section</a> — Watch for the river bend near the old bridge.</p>'
+                    for i in range(1, 101)
+                )
+                + """<script>
+const link = document.links[53];
+let simulated = false;
+let keyboard = false;
+link.addEventListener("click", event => {
+  event.preventDefault();
+  simulated = !event.isTrusted && !event.ctrlKey;
+}, {once: true});
+link.click();
+link.addEventListener("click", event => {
+  keyboard = event.isTrusted && event.ctrlKey;
+});
+setInterval(() => {
+  const rect = link.getBoundingClientRect();
+  const visible = rect.top >= 0 && rect.bottom <= innerHeight;
+  const style = getComputedStyle(link);
+  const privateStyle = !document.querySelector(":visited") && link.matches(":link") &&
+    !link.matches(":visited") && style.color === "rgb(10, 50, 130)" && style.fontSize === "22px";
+  const title = "Line spacing " + (visible ? "visible" : "away") +
+    (document.activeElement === link ? " focused" : "") + (privateStyle ? " private" : "") +
+    (simulated ? " script" : "") + (keyboard ? " keyboard" : "");
+  if (document.title !== title) document.title = title;
+}, 100);
+</script>"""
+            )
             url = fixture.as_uri()
         if sys.argv[1] == "firefox":
             profile = test / "ff"
@@ -180,11 +215,25 @@ setInterval(() => {
             expect_title("dismissed", "Departures")
             key(36)
             expect_title("followed", "Line spacing")
+            for _ in range(6):
+                key(37, 21)  # Ctrl+=
+            key(37, 41)
+            key(14)  # 5
+            key(13)  # 4
+            time.sleep(0.4)
+            key(9)
+            key(23)  # focus the next link
+            expect_title("enlarged", "visible focused private script")
+            key(37, 19)  # Ctrl+0
+            expect_title("reset", "visible focused private script")
+            key(37, 36)  # Ctrl+Enter on the link
+            time.sleep(0.5)
+            expect_title("opened", "visible focused private script keyboard")
             key(64, 113)
             expect_title("back", "Departures")
             if failures:
                 sys.exit("\n".join(failures))
-            print("PASS draft reload, Find link activation and return")
+            print("PASS draft reload, Find, link activation, zoom, selector privacy and return")
             sys.exit(0)
         # X11 keycodes for a US keyboard. Keep the search case independent of tab order.
         key(37, 41)  # Ctrl+F
