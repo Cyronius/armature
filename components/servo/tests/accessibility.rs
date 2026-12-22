@@ -245,6 +245,40 @@ fn test_accessibility_control_names_and_states() {
 }
 
 #[test]
+fn test_accessibility_siblings_after_hidden_branch() {
+    let url = "data:text/html,<!DOCTYPE html><title>Staff guide</title>\
+        <button>One</button> <div id='branch' hidden><button id='middle'>Two</button></div>\
+        <button>Three</button>";
+    let (servo, delegate, view, mut tree) = build_webview_and_tree(url);
+    let check = |tree: &accesskit_consumer::Tree, title: &str, expected: &[&str]| {
+        let root = assert_tree_structure_and_get_root_web_area(tree);
+        assert_eq!(root.label().as_deref(), Some(title));
+        let names: Vec<_> = root
+            .filtered_children(&accesskit_consumer::common_filter)
+            .map(|node| node.label().unwrap_or_default())
+            .collect();
+        assert_eq!(names, expected);
+    };
+    check(&tree, "Staff guide", &["One", "Three"]);
+    for (script, expected) in [
+        (
+            "document.title = 'Shift'; branch.hidden = false; middle.focus()",
+            &["One", "Two", "Three"][..],
+        ),
+        ("branch.hidden = true", &["One", "Three"]),
+        (
+            "middle.textContent = 'New'; branch.hidden = false",
+            &["One", "New", "Three"],
+        ),
+    ] {
+        let _ = evaluate_javascript(&servo, view.clone(), script);
+        let update = expect_single_update(&servo, delegate.clone());
+        tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+        check(&tree, "Shift", expected);
+    }
+}
+
+#[test]
 fn test_live_output_changes() {
     use accesskit::Live;
 

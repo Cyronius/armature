@@ -238,7 +238,10 @@ impl AccessibilityTree {
             return;
         };
         let damage_root = self.assert_node_for_id(&damage_root_id);
-        let hidden = false;
+        let hidden = damage_root
+            .borrow()
+            .parent()
+            .is_some_and(|parent| parent.borrow().effectively_hidden());
         let local_damage = damage_root.borrow_mut().update_subtree(
             damage_root.clone(),
             AccessibilityDamage::empty(),
@@ -249,6 +252,9 @@ impl AccessibilityTree {
         );
 
         damage_root.borrow().update_ancestors(local_damage, update);
+        if let Some(root) = &self.root_node {
+            root.borrow().update_document_name(update);
+        }
         if (update.labels_changed || (self.has_labels && !update.tree_changes.is_empty())) &&
             let Some(root) = &self.root_node
         {
@@ -403,6 +409,12 @@ impl AccessibilityTree {
             }
         }
 
+        // A focused control can disappear before the DOM blur event. Never
+        // send the adapter a reference into a pruned or removed subtree.
+        focused_node_id = focused_node_id.filter(|id| {
+            self.node_for_id(*id)
+                .is_some_and(|node| !node.borrow().effectively_hidden())
+        });
         if focused_node_id == self.focused_node_id {
             return;
         }

@@ -89,6 +89,9 @@ pub(super) struct AccessibilityNode {
     /// The computed [`accesskit::Node`] data. This will be copied and serialized into a
     /// [`accesskit::TreeUpdate`] whenever it is changed during an update.
     accesskit_node: accesskit::Node,
+    /// A hidden node remains in the platform tree as a leaf. Its descendants
+    /// stay in our cache so that showing the node can republish the branch.
+    hidden_by_ancestor: bool,
     /// An explicit name takes precedence over descendants and wrapping labels.
     has_author_label: bool,
     /// For label elements the target ID, for controls their own ID. Keep
@@ -118,6 +121,7 @@ impl AccessibilityNode {
         Self {
             id,
             accesskit_node: accesskit::Node::new(role),
+            hidden_by_ancestor: false,
             has_author_label: false,
             label_key: None,
             parent_node: None,
@@ -151,7 +155,14 @@ impl AccessibilityNode {
         let mut local_damage = LocalAccessibilityDamage::empty();
 
         let dom_node = update.take_dom_node(&self.id);
-        let damage = update.take_damage(&self.id) | damage_from_parent;
+        let mut damage = update.take_damage(&self.id) | damage_from_parent;
+        if self.hidden_by_ancestor != hidden {
+            self.hidden_by_ancestor = hidden;
+            // Restore unchanged descendants too, including text runs. An
+            // ancestor may have been moved into or out of a hidden subtree.
+            damage |= AccessibilityDamage::Layout;
+            self.dirty_state |= DirtyState::Updated;
+        }
         let mut children_changed = false;
 
         if let Some(dom_node) = dom_node {
@@ -756,6 +767,41 @@ impl AccessibilityNode {
         !labels.is_empty()
     }
 
+    /// The document body is the web area exposed to assistive technology.
+    /// Its HTML title lives in a separate, non-rendered branch. Use the
+    /// cached tree so title edits and Back update the same accessible object.
+    pub(super) fn update_document_name(&self, update: &mut AccessibilityUpdate) {
+        let Some(body) = self
+            .children()
+            .find(|node| node.borrow().role() == Role::RootWebArea)
+        else {
+            return;
+        };
+        if body.borrow().has_author_label {
+            return;
+        }
+        let title = self.children().find_map(|child| {
+            let head = child.borrow();
+            if head.html_tag() != Some("head") {
+                return None;
+            }
+            head.children().find_map(|node| {
+                let title = node.borrow();
+                (title.html_tag() == Some("title")).then(|| title.descendant_text())
+            })
+        });
+        let mut body = body.borrow_mut();
+        let damage = match title.filter(|text| !text.is_empty()) {
+            Some(title) => {
+                body.set_label(&title.split_ascii_whitespace().collect::<Vec<_>>().join(" "))
+            },
+            None => body.clear_label(),
+        };
+        if !damage.is_empty() {
+            update.add(&mut body);
+        }
+    }
+
     fn descendant_text(&self) -> String {
         let mut children = VecDeque::from_iter(self.children().cloned());
         let mut text = String::new();
@@ -812,7 +858,18 @@ impl AccessibilityNode {
     /// their ranges directly, and controls named by their contents already
     /// expose that text. Preserve the original paragraph and link semantics.
     pub(super) fn append_platform_nodes(&self, nodes: &mut Vec<(NodeId, accesskit::Node)>) {
+        if self.hidden_by_ancestor {
+            return;
+        }
         let mut node = self.clone_accesskit_node();
+        if node.is_hidden() {
+            // A hidden subtree is opaque to platform clients. In particular,
+            // AccessKit's filtered sibling walk can enter a hidden node after
+            // an ignored text run and stop before its next visible sibling.
+            node.clear_children();
+            nodes.push((self.id, node));
+            return;
+        }
         if self.role() == Role::TextRun {
             let mut standalone = self.value().is_some_and(|v| !v.trim().is_empty());
             for ancestor in self.ancestors() {
@@ -973,6 +1030,10 @@ impl AccessibilityNode {
         self.accesskit_node.set_value(value);
         self.dirty_state |= DirtyState::Updated;
         LocalAccessibilityDamage::TextChanged
+    }
+
+    pub(super) fn effectively_hidden(&self) -> bool {
+        self.hidden_by_ancestor || self.is_hidden()
     }
 
     fn is_hidden(&self) -> bool {
