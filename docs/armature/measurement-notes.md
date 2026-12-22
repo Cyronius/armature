@@ -1,5 +1,53 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 selection in text controls
+
+The change lets the browser show a Find result while the toolbar has
+focus. It uses the value's text run in the control's shadow tree.
+The public DOM selection and the control's own selection remain distinct.
+
+Run `./mach test-wpt --release --processes 3 selection html/semantics/forms/textfieldselection`.
+On the Linux software renderer, the pre-change release `789045bf2442`
+and the release with the updated engine `2b5ee367984b` produced
+identical results for all 35,427 records across 212 IDs. Each ID
+contributes its share of passing subtests, or the overall file result
+if there are none. The [Firefox 161.0 report][timing-firefox-report]
+contains all 212 IDs. Desktop checks use Firefox 162.0.2.
+
+| Selection | IDs | Before | After | Firefox |
+|---|---:|---:|---:|---:|
+| `selection` | 192 | 80.91% | 80.91% | 94.18% |
+| `html/semantics/forms/textfieldselection` | 20 | 100.00% | 100.00% | 98.99% |
+
+The Selection API row now includes the directory, expanding the earlier
+four-file sample. In the two selection directories, the 278 failing subtests, one subtest timeout, three
+unrun subtests, three file timeouts and one file error occurred on both
+builds. Keep the existing expectations. In particular,
+`selection/stringifier_editable_element.tentative.html` still times out.
+
+Check browser paint separately with [the desktop field workflow](../../etc/classic/README.md#editing-with-another-tab-open).
+The browser must highlight both a textarea and an input, remove the
+highlight on Escape, restore it on reopening Find and clear it with an
+empty query. A script-only selection check cannot distinguish these states.
+
+The [focus and input set](#22-december-2026-stationary-hover-and-history-focus)
+uses the same 320 IDs as before. The 43 root focus IDs measured
+97.67% against 90.70% on Firefox. The change from the earlier 98.84% is the intermittent iframe test described [in the pointer capture notes](#22-december-2026-mouse-release-and-pointer-capture). The 208 HTML focus IDs measured
+80.94% against 55.19%. The 363-file group covers focus styles,
+navigation and keyboard behavior. All 1,320 focus and 4,552 browser outcomes matched the pushed Round 25. Whole-suite totals still use the last
+full measurement.
+
+**Development regression.** On the first implementation
+(`ea1da995871b`) a drag in
+`_mozilla/input-events/mouse-text-selection-input-text.html` crashed
+during layout. Two isolated repeats on `febe7142c1f5` both reproduced
+it. The script thread tried to read the editor to find a paint target
+while updating the selection for a mouse move. The new release retains
+the target outside the editor. Four repetitions of that file with
+`mouse-text-selection-textarea-001.html` and
+`mouse-text-selection-textarea-002.html` under the same directory
+passed all 24 subtests and 12 file checks. No expectations changed.
+
 ## 22 December 2026 container shorthand and project columns
 
 Use the same Linux host, software rendering and three WPT workers. Release

@@ -79,7 +79,7 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | [DOM Parsing](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 94 | 78.69% (58/94) | 43.5% | 49.31% |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% |
 | Clipboard | 61 | 71.50% | 25.8% | 93.40% |
-| [Focus](docs/armature/measurement-notes.md#22-december-2026-mouse-release-and-pointer-capture) | 43 | 90.70% | 60.9% | 98.84% |
+| [Focus](docs/armature/measurement-notes.md#22-december-2026-selection-in-text-controls) | 43 | 90.70% | 60.9% | 97.67% |
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% |
 | WebNN | 598 | 0.43% | — | 1.84% |
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% |
@@ -124,7 +124,7 @@ in-flight responses.
 | [Input elements](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 187 | 92.01% (184/187) | 96.85% |
 | [Textarea elements](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 28 | 99.55% | 98.21% |
 | [HTML widgets](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 89 | 94.02% (85/89) | 71.53% |
-| [HTML focus](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 208 | 55.19% | 80.94% |
+| [HTML focus](docs/armature/measurement-notes.md#22-december-2026-selection-in-text-controls) | 208 | 55.19% | 80.94% |
 | [Keyboard and sequential focus](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 11 | 100.00% | 90.91% |
 | [Quirks](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 51 | 81.63% | 85.65% |
 | [Form constraints](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 31 | 87.25% | 93.55% |
@@ -159,7 +159,8 @@ in-flight responses.
 | [Keyboard activation](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 1 | 100.00% | 25.00% |
 | [Escape and dialog cancellation](docs/armature/measurement-notes.md#21-december-2026-escape-and-dialog-cancellation) | 10 | 100.00% | 100.00% |
 | [Selector invalidation](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 145 | 96.87% | 86.69% |
-| [Selection API](docs/armature/measurement-notes.md#21-december-2026-selector-invalidation-and-find) | 4 | 100.00% | 75.00% |
+| [Selection API](docs/armature/measurement-notes.md#22-december-2026-selection-in-text-controls) | 192 | 94.18% | 80.91% |
+| [Text field selection](docs/armature/measurement-notes.md#22-december-2026-selection-in-text-controls) | 20 | 98.99% | 100.00% |
 | [Relational selectors](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 26 | 100.00% | 96.15% |
 | [Keyboard scrolling and fragment focus](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 2 | 100.00% | 50.00% |
 | [Form control placeholders](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 8 | 100.00% | 100.00% |
@@ -1058,12 +1059,15 @@ to see shortcuts for the next and previous matches.
 Local file paths show readable names in the toolbar and link preview.
 Ctrl+L still selects the exact URL, including percent escapes.
 The tab search button shows the tab count when the strip overflows.
+The list keeps the matching words visible when tabs have similar titles.
 The desktop controls whether another window can take focus. The wheel and arrows scroll the strip.
 Use a tab number shortcut again to bring the active tab back into view. Clicking the
 strip arrows while typing in the page keeps the editor ready for the next keystroke.
+You can also close a background tab with its × or the middle mouse button and keep typing.
 Middle-click or Ctrl+click a link to open it in the background. Adding Shift brings the new tab forward.
 Consecutive background tabs open in order. Switch away and return to open the next set beside the parent.
-Shift+click a link to open a separate window.
+Shift+click a link to open a separate window. Ctrl+N opens a new window
+with the address ready for typing.
 Opening an HTML link can change its text and underline color in that document.
 When Back restores a live document, Tab can continue from the link you followed.
 Use Ctrl+Home on a link to resume navigation at the top of the page.
@@ -1161,7 +1165,8 @@ Recovery data for fields never enters the saved session. Private windows skip un
   the other toolbar controls without ending the search.
   Use Match case (Alt+C) and Whole words (Alt+W) to refine the search. Find looks within
   individual text nodes and visible, enabled text, search, telephone and URL inputs
-  and textareas. It skips passwords and counts up to 1,000 matches. Ctrl/Cmd+L lets you inspect the address.
+  and textareas. A match in a field stays highlighted while typing in Find.
+  Find skips passwords and counts up to 1,000 matches. Ctrl/Cmd+L lets you inspect the address.
   Escape cancels an address edit and resumes Find. Escape in Find returns to the page
   and leaves the matched text selected in the usual selection colors.
   If the match is in a link, press Enter to open it. Escape again clears the match
