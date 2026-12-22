@@ -119,12 +119,12 @@ in-flight responses.
 | [Flexbox baseline files](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 62 | 100.00% | 65.65% |
 | [Column and row flex ratios](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 58 | 96.55% | 94.83% |
 | [Flex items in aspect-ratio sizing](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 58 | 98.28% | 75.86% |
-| [ARIA roles](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 24 | 88.43% | 55.60% |
-| [HTML role mapping](docs/armature/measurement-notes.md#22-december-2026-editing-and-live-feedback) | 3 | 75.66% | 53.65% |
+| [ARIA roles](docs/armature/measurement-notes.md#22-december-2026-accessible-navigation) | 24 | 88.43% | 55.60% |
+| [HTML role mapping](docs/armature/measurement-notes.md#22-december-2026-accessible-navigation) | 3 | 75.66% | 53.65% |
 | [Input events](docs/armature/measurement-notes.md#22-december-2026-editing-and-live-feedback) | 35 | 69.27% | 36.62% |
 | [Text areas](docs/armature/measurement-notes.md#22-december-2026-editing-and-live-feedback) | 28 | 99.55% | 98.21% |
 | [Output element](docs/armature/measurement-notes.md#22-december-2026-editing-and-live-feedback) | 4 | 100.00% | 100.00% |
-| [Accessible names, selected files](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 5 | 95.11% | 0.00% |
+| [Accessible names, selected files](docs/armature/measurement-notes.md#22-december-2026-accessible-navigation) | 5 | 95.11% | 0.00% |
 | [Language selectors](docs/armature/measurement-notes.md#21-december-2026-language-and-relational-selectors) | 45 | 97.78% | 100.00% |
 | [Visited selectors and inheritance](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 9 | 88.89% | 88.89% |
 | [CSSOM zoom and resize](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 7 | 100.00% | 85.71% |
@@ -998,6 +998,9 @@ document through AccessKit. The [Linux focus check](etc/classic/README.md) exerc
 the first link after launch, a window focus change, Find, an externally labeled entry,
 form validation, button activation and the address field. HTML `output` exposes a polite
 status by default. An explicit `aria-live` can change the announcement priority.
+The browser controls and page have distinct document names. A hidden branch no
+longer cuts off the [remaining controls](docs/armature/classic-review/index.html#ux/217)
+when a Linux accessibility client walks the tree.
 Use `--pref=accessibility_enabled=false` to disable this integration.
 
 Classic keeps a tab strip and a toolbar at the top of the window: Back, Forward, Reload, one field for addresses and
@@ -1042,7 +1045,9 @@ windows with their tab histories and selected tab. It excludes private windows a
   Single tabs reopen in position. A temporary **Undo close** button also appears
   for a single recoverable close. On crowded strips the button moves to the navigation
   toolbar, keeping the last close target in place. The main menu identifies the last closed
-  tab and lists Ctrl/Cmd+Shift+T. Undo retains adjacent same-document anchor steps.
+  tab and lists Ctrl/Cmd+Shift+T. Undo retains page zoom and adjacent same-document anchor steps.
+  In Classic, closing the page after a draft, reopening it and going Back can also
+  [recover the preceding draft](docs/armature/classic-review/index.html#ux/223).
   For ten minutes, Undo or an ordinary reload can restore a reading position and
   text in eligible blank fields at the same URL. Edits to a prefilled textarea, including deletions,
   can also be restored if the original text is unchanged and the page has left it untouched.
@@ -1193,7 +1198,7 @@ numbers above were measured.
   External HTML labels can name controls. The Linux bridge does not expose the label
   relationship separately, and WebDriver still lacks the computed name command.
   The [AT-SPI test](etc/classic/README.md#keyboard-focus-through-linux-accessibility)
-  checks events and text ranges. Screen reader speech and virtual cursor movement remain unverified.
+  checks traversal, events and text ranges. Screen reader speech and virtual cursor movement remain unverified.
 - Relative selectors remain experimental. A card matching `.card:has(img)` can restyle
   without changing its neighbors. Some dynamic matches still fail. Enabling the preference
   can cause long pauses on large pages. See the [desktop trials](docs/armature/classic-usability.md#web-11--the-missing-style-path).

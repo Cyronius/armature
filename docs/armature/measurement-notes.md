@@ -1,5 +1,50 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 accessible navigation
+
+Compare Round 16 (`02f2abca34f3`) and Round 17 (`8768278fe8ce`). These
+are SHA-256 prefixes of Linux release binaries used for both WPT and its
+WebDriver endpoint. Use one worker, software rendering and
+`--pref accessibility_enabled=true`. Repeat the [32 role and name probes](#22-december-2026-flex-ratios-and-accessibility)
+and the ten local `_mozilla/accessibility-tree` files. Use the same per-ID
+weighting and [Firefox 161.0 results][timing-firefox-report]. The interactive
+comparisons used Firefox 162.0.2.
+
+| Scope | IDs | Round 16 | Round 17 | Firefox |
+|---|---:|---:|---:|---:|
+| ARIA roles | 24 | 55.60% | 55.60% | 88.43% |
+| HTML role mapping | 3 | 53.65% | 53.65% | 75.66% |
+| Accessible names | 5 | 0.00% | 0.00% | 95.11% |
+
+All 724 public file and subtest results matched. WebDriver's computed
+label command remains unsupported. A separate [Linux comparison](classic-review/index.html#ux/217)
+measures actual accessibility traversal. A page with three pairs of
+buttons separated by hidden controls exposed one visible button in
+Round 16, all six in Round 17 and all six in Firefox.
+
+**Local instrumentation.** Keep every DOM, tree and visible bounds count.
+All ten fixtures originally counted descendants of hidden nodes among the
+nodes delivered to the platform. After pruning these descendants, nine
+previously passing cases failed the first payload-size check. The last
+file also stopped there before reaching its old failing assertion.
+The hidden head and final script are retained as leaves. The two external
+scripts and whitespace inside the head plus the final script's text
+account for five omitted nodes. A style element, its text and the extra
+whitespace account for three more in the layout-root fixtures.
+Update only the initial payload counts. Keep the subsequent mutation
+assertions unchanged, including the failure in
+`accessibility-update-children-of-heading-change.html`, which still
+receives three changed nodes where it expects one.
+
+After `./mach update-manifest`, the ten local files again passed nine
+of ten. A new integration test checks the actual visible names, focus,
+title change and reappearance of a hidden branch. Run the 41 local
+`_mozilla/input-events` files alongside those ten. All 71 editing
+subtests passed. The existing copy-paste reference mismatch remained.
+With two workers the 363-file regression set repeated all 4,552 results
+from Round 16. The existing unexpected zoom scroll failure persisted.
+No WPT expectations or full-run aggregates changed.
+
 ## 22 December 2026 editing and live feedback
 
 Compare the Round 15 and 16 Linux release builds (SHA-256 prefixes
