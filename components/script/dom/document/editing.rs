@@ -908,6 +908,30 @@ pub(crate) fn editing_action_from_keyboard_event(
                 update_selection,
             ))
         })
+        .optional_shortcut(
+            !cfg!(target_os = "macos"),
+            Modifiers::CONTROL,
+            Key::Named(NamedKey::Home),
+            || {
+                Some(EditingAction::MoveCursor(
+                    EditingDirection::Backward,
+                    EditingMotion::DocumentStartOrEnd,
+                    update_selection,
+                ))
+            },
+        )
+        .optional_shortcut(
+            !cfg!(target_os = "macos"),
+            Modifiers::CONTROL,
+            Key::Named(NamedKey::End),
+            || {
+                Some(EditingAction::MoveCursor(
+                    EditingDirection::Forward,
+                    EditingMotion::DocumentStartOrEnd,
+                    update_selection,
+                ))
+            },
+        )
         .shortcut(Modifiers::empty(), Key::Named(NamedKey::Home), || {
             Some(EditingAction::MoveCursor(
                 EditingDirection::Backward,

@@ -597,9 +597,13 @@ impl<T: ClipboardProvider> TextInput<T> {
             return;
         }
 
-        // When moving by lines or if we do not have a selection, we do actually move
-        // the edit point from its position.
-        if matches!(movement, RopeMovement::Line) || !self.has_uncollapsed_selection() {
+        // Line movements and Home/End target their destination even with
+        // an existing selection.
+        if matches!(
+            movement,
+            RopeMovement::Line | RopeMovement::LineStartOrEnd | RopeMovement::RopeStartOrEnd
+        ) || !self.has_uncollapsed_selection()
+        {
             self.clear_selection();
             self.edit_point = self.rope.move_by(self.edit_point, movement, amount);
             return;

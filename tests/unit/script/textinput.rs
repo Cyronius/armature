@@ -41,6 +41,21 @@ fn make_text_input(lines: Lines, s: &str) -> TextInput<DummyClipboardContext> {
 }
 
 #[test]
+fn text_boundaries_move_past_an_existing_selection() {
+    let mut field = make_text_input(Lines::Multiple, "north\nsouth");
+    field.modify_edit_point(2, RopeMovement::Grapheme);
+    field.modify_selection(1, RopeMovement::Grapheme);
+    field.modify_edit_point(1, RopeMovement::LineStartOrEnd);
+    assert_eq!(field.edit_point(), RopeIndex::new(0, 5));
+    field.modify_selection(-1, RopeMovement::Grapheme);
+    field.modify_edit_point(1, RopeMovement::RopeStartOrEnd);
+    assert_eq!(field.edit_point(), RopeIndex::new(1, 5));
+    field.modify_selection(-2, RopeMovement::Grapheme);
+    field.modify_edit_point(-1, RopeMovement::RopeStartOrEnd);
+    assert_eq!(field.edit_point(), RopeIndex::new(0, 0));
+}
+
+#[test]
 fn test_set_content_ignores_max_length() {
     let mut text_input = TextInput::new(
         Lines::Single,
