@@ -644,7 +644,6 @@ impl TraversalState {
             &TextDecorationLine::NONE => propagated_text_decorations,
             line => {
                 let mut new_vector = (*propagated_text_decorations).clone();
-                let color = &style.get_inherited_text().color;
                 // <https://drafts.csswg.org/css-text-decor-4/#text-decoration-inset-property>
                 let content_rect = box_fragment.content_rect();
                 let width = content_rect.size.width;
@@ -662,7 +661,7 @@ impl TraversalState {
                 let start = self.origin.x + content_rect.origin.x;
                 new_vector.push(FragmentTextDecoration {
                     line: *line,
-                    color: style.get_text_decoration_color().resolve_to_absolute(color),
+                    color: super::decoration_paint_color(&style),
                     style: style.slow_clone_text_decoration_style(),
                     thickness: style.slow_clone_text_decoration_thickness(),
                     extent: Some((start, start + width)),

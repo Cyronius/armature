@@ -16,6 +16,7 @@ use stylo_atoms::Atom;
 use stylo_dom::ElementState;
 
 use crate::dom::activation::Activatable;
+use crate::dom::bindings::codegen::Bindings::EventBinding::EventMethods;
 use crate::dom::bindings::codegen::Bindings::HTMLAnchorElementBinding::HTMLAnchorElementMethods;
 use crate::dom::bindings::codegen::Bindings::MouseEventBinding::MouseEventMethods;
 use crate::dom::bindings::codegen::Bindings::NodeBinding::NodeMethods;
@@ -36,7 +37,7 @@ use crate::dom::html::links::htmlhyperlinkelementutils::{
 use crate::dom::html::links::relations::{LinkRelations, follow_hyperlink};
 use crate::dom::mouseevent::MouseEvent;
 use crate::dom::node::virtualmethods::VirtualMethods;
-use crate::dom::node::{Node, NodeTraits};
+use crate::dom::node::{Node, NodeDamage, NodeTraits};
 use crate::dom::performanceresourcetiming::InitiatorType;
 use crate::fetch::fetch::RequestWithGlobalScope;
 
@@ -51,6 +52,32 @@ pub(crate) struct HTMLAnchorElement {
 }
 
 impl HTMLAnchorElement {
+    /// Give feedback on this particular link. Never query the history database,
+    /// share state between documents or decorate arbitrary URLs supplied by script.
+    pub(crate) fn mark_followed(&self, no_gc: &NoGC) {
+        let element = self.upcast::<Element>();
+        if element.state().contains(ElementState::VISITED) ||
+            !self
+                .full_href_url_for_user_interface()
+                .is_some_and(|url| matches!(url.scheme(), "http" | "https" | "file"))
+        {
+            return;
+        }
+        element.set_state(no_gc, ElementState::UNVISITED, false);
+        element.set_state(no_gc, ElementState::VISITED, true);
+        element.restyle(no_gc, NodeDamage::Other);
+    }
+
+    fn reset_link_state(&self, no_gc: &NoGC, has_href: bool) {
+        let element = self.upcast::<Element>();
+        let followed = element.state().contains(ElementState::VISITED);
+        element.set_state(no_gc, ElementState::VISITED, false);
+        element.set_state(no_gc, ElementState::UNVISITED, has_href);
+        if followed && self.upcast::<Node>().is_connected() {
+            element.restyle(no_gc, NodeDamage::Other);
+        }
+    }
+
     /// <https://html.spec.whatwg.org/multipage/#downloading-hyperlinks>
     ///
     /// The response is fetched but not kept, as there is no place to save it to.
@@ -143,6 +170,14 @@ impl VirtualMethods for HTMLAnchorElement {
         }
     }
 
+    fn adopting_steps(&self, cx: &mut JSContext, old_doc: &Document) {
+        self.super_type().unwrap().adopting_steps(cx, old_doc);
+        self.reset_link_state(
+            cx.no_gc(),
+            self.upcast::<Element>().has_attribute(&local_name!("href")),
+        );
+    }
+
     fn attribute_mutated(
         &self,
         cx: &mut js::context::JSContext,
@@ -160,11 +195,7 @@ impl VirtualMethods for HTMLAnchorElement {
         // > links must be created for the keywords of the rel attribute
         // > as defined for those keywords in the link types section.
         match *attr.local_name() {
-            local_name!("href") => self.upcast::<Element>().set_state(
-                cx.no_gc(),
-                ElementState::UNVISITED,
-                !mutation.is_removal(),
-            ),
+            local_name!("href") => self.reset_link_state(cx.no_gc(), !mutation.is_removal()),
             local_name!("rel") | local_name!("rev") => {
                 self.relations
                     .set(LinkRelations::for_element(self.upcast()));
@@ -428,6 +459,9 @@ impl Activatable for HTMLAnchorElement {
         if element.has_attribute(&local_name!("download")) {
             self.download_the_hyperlink(element);
             return;
+        }
+        if event.IsTrusted() && !element.cannot_navigate() {
+            self.mark_followed(cx.no_gc());
         }
         follow_hyperlink(cx, element, self.relations.get(), ismap_suffix);
     }

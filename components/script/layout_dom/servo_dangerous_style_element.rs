@@ -203,6 +203,10 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
         )
     }
 
+    fn is_visited_link(&self) -> bool {
+        self.state().contains(ElementState::VISITED)
+    }
+
     fn state(&self) -> ElementState {
         self.element.get_state_for_layout()
     }
@@ -814,12 +818,18 @@ impl<'dom> ::selectors::Element for ServoDangerousStyleElement<'dom> {
     fn match_non_ts_pseudo_class(
         &self,
         pseudo_class: &NonTSPseudoClass,
-        _: &mut MatchingContext<Self::Impl>,
+        context: &mut MatchingContext<Self::Impl>,
     ) -> bool {
         match *pseudo_class {
-            // https://github.com/servo/servo/issues/8718
-            NonTSPseudoClass::Link | NonTSPseudoClass::AnyLink => self.is_link(),
-            NonTSPseudoClass::Visited => false,
+            // Based on GeckoElement::match_non_ts_pseudo_class in Stylo. The mode
+            // selects a cascade, never reveal the actual link state to selectors.
+            NonTSPseudoClass::AnyLink => self.is_link(),
+            NonTSPseudoClass::Link => {
+                self.is_link() && context.visited_handling().matches_unvisited()
+            },
+            NonTSPseudoClass::Visited => {
+                self.is_link() && context.visited_handling().matches_visited()
+            },
 
             NonTSPseudoClass::CustomState(ref state) => self.has_custom_state(&state.0),
             NonTSPseudoClass::Lang(ref lang) => self.match_element_lang(None, lang),

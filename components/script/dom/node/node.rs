@@ -617,6 +617,19 @@ impl Node {
         cx: &mut JSContext,
         event_type: Atom,
     ) {
+        self.fire_synthetic_pointer_event(cx, event_type, None);
+    }
+
+    /// A click from the keyboard's default action inherits the originating
+    /// event's trust and modifiers. HTMLElement.click() has no such event.
+    pub(crate) fn fire_synthetic_pointer_event(
+        &self,
+        cx: &mut JSContext,
+        event_type: Atom,
+        keyboard: Option<&KeyboardEvent>,
+    ) {
+        let trusted = keyboard.is_some_and(|key| key.upcast::<Event>().IsTrusted());
+        let modifiers = keyboard.map_or_else(Modifiers::empty, KeyboardEvent::modifiers);
         // Spec says the choice of which global to create the pointer event
         // on is not well-defined,
         // and refers to heycam/webidl#135
@@ -627,14 +640,14 @@ impl Node {
             cx,
             &window, // ambiguous in spec
             event_type,
-            EventBubbles::Bubbles,              // Step 3: bubbles
-            EventCancelable::Cancelable,        // Step 3: cancelable
-            Some(&window),                      // Step 7: view
-            0,                                  // detail uninitialized
-            Point2D::zero(),                    // coordinates uninitialized
-            Point2D::zero(),                    // coordinates uninitialized
-            Point2D::zero(),                    // coordinates uninitialized
-            Modifiers::empty(),                 // empty modifiers
+            EventBubbles::Bubbles,       // Step 3: bubbles
+            EventCancelable::Cancelable, // Step 3: cancelable
+            Some(&window),               // Step 7: view
+            0,                           // detail uninitialized
+            Point2D::zero(),             // coordinates uninitialized
+            Point2D::zero(),             // coordinates uninitialized
+            Point2D::zero(),             // coordinates uninitialized
+            modifiers,
             MouseButton::Primary,               // button, primary mouse button
             MouseButtons::empty(),              // buttons
             None,                               // related_target
@@ -659,9 +672,7 @@ impl Node {
         pointer_event.upcast::<Event>().set_composed(true);
 
         // Step 5. If the not trusted flag is set, initialize event's isTrusted attribute to false.
-        pointer_event.upcast::<Event>().set_trusted(false);
-
-        // Step 6,8. TODO keyboard modifiers
+        pointer_event.upcast::<Event>().set_trusted(trusted);
 
         pointer_event
             .upcast::<Event>()

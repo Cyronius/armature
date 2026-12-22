@@ -23,6 +23,7 @@ use servo_config::{pref, prefs};
 use servo_url::ServoUrl;
 use style::Zero;
 use style::color::{AbsoluteColor, ColorSpace};
+use style::computed_value_flags::ComputedValueFlags;
 use style::computed_values::background_blend_mode::SingleComputedValue as BackgroundBlendMode;
 use style::computed_values::border_image_outset::T as BorderImageOutset;
 use style::computed_values::mix_blend_mode::T as ComputedMixBlendMode;
@@ -84,6 +85,34 @@ mod paint_timing_handler;
 mod paint_traversal;
 mod painted_region;
 mod stacking_context;
+
+/// Resolve link colors only at paint time. Keep the unvisited alpha channel,
+/// including when the visited rule specifies a fully transparent color.
+fn text_paint_color(
+    style: &ComputedValues,
+    resolve: impl Fn(&ComputedValues) -> AbsoluteColor,
+) -> AbsoluteColor {
+    let normal = resolve(style);
+    if style
+        .flags
+        .contains(ComputedValueFlags::IS_RELEVANT_LINK_VISITED) &&
+        let Some(visited) = style.visited_style()
+    {
+        let mut ink = resolve(visited);
+        if ink.alpha != 0.0 {
+            ink.alpha = normal.alpha;
+            return ink;
+        }
+    }
+    normal
+}
+
+fn decoration_paint_color(style: &ComputedValues) -> AbsoluteColor {
+    text_paint_color(style, |s| {
+        s.get_text_decoration_color()
+            .resolve_to_absolute(s.get_color())
+    })
+}
 
 pub(crate) use hit_test::{ClosestFragmentSearch, HitTest};
 pub(crate) use paint_timing_handler::{
@@ -1544,7 +1573,7 @@ impl Fragment {
             glyph_bounds,
             &builder.glyph_buffer,
             fragment.font_key,
-            rgba(color),
+            rgba(text_paint_color(&parent_style, |s| s.slow_clone_color())),
             None,
         );
 

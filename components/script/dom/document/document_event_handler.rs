@@ -2490,7 +2490,7 @@ impl DocumentEventHandler {
             return;
         }
 
-        node.fire_synthetic_pointer_event_not_trusted(cx, atom!("click"));
+        node.fire_synthetic_pointer_event(cx, atom!("click"), Some(event));
         event.upcast::<Event>().mark_as_handled();
     }
 
@@ -3364,6 +3364,7 @@ impl DocumentEventHandler {
             .inclusive_ancestors_unrooted(no_gc, ShadowIncluding::Yes)
             .find_map(|node| {
                 if let Some(anchor) = node.downcast::<HTMLAnchorElement>() {
+                    anchor.mark_followed(no_gc);
                     return anchor.full_href_url_for_user_interface();
                 }
                 if let Some(area) = node.downcast::<HTMLAreaElement>() {

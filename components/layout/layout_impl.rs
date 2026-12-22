@@ -1012,7 +1012,7 @@ impl LayoutThread {
             stylist: &self.stylist,
             options: GLOBAL_STYLE_DATA.options.clone(),
             guards,
-            visited_styles_enabled: false,
+            visited_styles_enabled: true,
             animations: animations.clone(),
             registered_speculative_painters: &self.registered_painters,
             current_time_for_animations: animation_timeline_value,
