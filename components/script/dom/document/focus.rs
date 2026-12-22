@@ -26,6 +26,7 @@ use crate::dom::focusevent::FocusEventType;
 use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
 use crate::dom::html::htmltextareaelement::HTMLTextAreaElement;
 use crate::dom::node::focus::{FocusNavigationScopeOwner, FocusTrigger};
+use crate::dom::text_control::TextControlElement;
 use crate::dom::types::{Element, EventTarget, FocusEvent, HTMLElement, HTMLIFrameElement, Window};
 use crate::dom::{Document, Event, EventBubbles, EventCancelable, Node, NodeTraits};
 use crate::event_loop::script_thread::ScriptThread;
@@ -738,6 +739,18 @@ impl DocumentFocusHandler {
                 // Step 4.1.2: Designate entry as the focused area of the document.
                 if !for_system_focus_change {
                     self.set_focused_area(cx.no_gc(), entry.clone());
+                    // Apply the step 3 convention once the control owns the selection,
+                    // before focus handlers can choose a different range. Returning to
+                    // a window, clicking and script focus must keep the existing caret.
+                    if focus_trigger == FocusTrigger::Keyboard &&
+                        let Some(input) = entry
+                            .element()
+                            .and_then(|e| e.downcast::<HTMLInputElement>()) &&
+                        input.selection_api_applies() &&
+                        input.has_selectable_text()
+                    {
+                        input.select_full_range();
+                    }
                 }
             }
 

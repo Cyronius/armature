@@ -239,6 +239,11 @@ pub(crate) trait TextControlElement {
             .run_the_focusing_steps(cx, None, FocusTrigger::Script);
 
         // Step 2 : Set the selection range with 0 and infinity.
+        self.select_full_range();
+    }
+
+    /// Select the value without running the focusing steps again.
+    fn select_full_range(&self) {
         self.set_range(
             Some(Utf16CodeUnits(0)),
             Some(Utf16CodeUnits(u32::MAX)),
