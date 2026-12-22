@@ -1100,7 +1100,9 @@ impl DocumentEventHandler {
         let Some(element) = target.downcast::<Element>() else {
             return;
         };
-        if element.as_maybe_activatable().is_none() ||
+        if element.is::<HTMLAnchorElement>() ||
+            element.is::<HTMLAreaElement>() ||
+            element.as_maybe_activatable().is_none() ||
             element.disabled_state() ||
             element
                 .downcast::<HTMLInputElement>()
@@ -2460,6 +2462,13 @@ impl DocumentEventHandler {
         event: &KeyboardEvent,
     ) {
         if event.key() != Key::Named(NamedKey::Enter) && event.original_code() != Some(Code::Space)
+        {
+            return;
+        }
+        // A focused hyperlink activates on Enter. Space and Shift+Space
+        // still scroll, including after opening a link in a background tab.
+        if event.original_code() == Some(Code::Space) &&
+            (node.is::<HTMLAnchorElement>() || node.is::<HTMLAreaElement>())
         {
             return;
         }

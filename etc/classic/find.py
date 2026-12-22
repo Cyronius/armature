@@ -15,6 +15,12 @@ fixture = """<!doctype html><meta charset="utf-8"><title>Find controls</title>
 <p>İstanbul · River river riverbank driver RIVER river2 _river</p>
 <p>Água água águas</p><p>Cost [a+b]* per item</p>
 <p hidden>river</p>
+<input value="taxi 51" id="draft">
+<textarea id="memo">old words</textarea>
+<input type="password" value="taxi">
+<input type="hidden" value="taxi">
+<input style="visibility:hidden" value="taxi">
+<input hidden value="taxi">
 <script>
 const find = SCRIPT;
 const check = (result, message) => console.log((result ? "PASS " : "FAIL ") + message);
@@ -33,6 +39,14 @@ check(search("riverz")[1] === 0 && getSelection().rangeCount === 0, "miss clears
 search("river", false, true);
 const previous = find("river", true, false, 0, false, false, true);
 check(previous[0] === 3 && previous[2] && String(getSelection()) === "RIVER", "backward wrap with filters");
+memo.value="Second taxi";
+check(search("taxi")[1] === 2, "only visible, non-password values");
+check(document.activeElement===draft && draft.selectionStart===0 && draft.selectionEnd===4, "select live input match");
+check(find("taxi", false, false)[0] === 2 && document.activeElement===memo &&
+  memo.selectionStart===7 && memo.selectionEnd===11, "advance to edited textarea");
+check(find("taxi", true, false)[0] === 1 && document.activeElement===draft, "return to previous field");
+check(search("old words")[1] === 0, "ignore obsolete textarea default");
+check(draft.value==="taxi 51" && memo.value==="Second taxi", "search preserves drafts");
 console.log("DONE");
 </script>"""
 with tempfile.TemporaryDirectory() as tmp:
@@ -49,5 +63,5 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     log = run.stdout + run.stderr
     print(log)
-    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 9:
+    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 15:
         sys.exit("Check Find results and selection")

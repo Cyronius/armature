@@ -299,14 +299,19 @@
   #find-controls { display: flex; align-items: center; gap: 2px; flex: 1 0 auto; }
   .finding #urlbar .field { flex: 0 1 210px; min-width: 64px; }
   .finding #input[aria-invalid="true"] { background: var(--danger-fill); color: var(--on-danger); caret-color: currentColor; border-radius: 5px; }
-  #find-count { margin: 0 6px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--dim); }
+  /* A wrap or a miss must not move the pointer targets during repeated clicks. */
+  #find-count { flex: 0 0 140px; min-width: 0; margin: 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--dim); text-align: right; }
+  #find-count.long { font-size: 0; }
+  #find-count.long::before { content: attr(data-compact); font-size: 12px; }
   #find-count.miss { color: var(--attention); }
-  #find-controls .option { height: 24px; padding: 0 7px; border-radius: 5px; font-size: 12px; color: var(--dim); white-space: nowrap; }
+  #find-controls .option { height: 24px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 5px; font-size: 12px; color: var(--text); white-space: nowrap; }
   #find-controls .option:hover { background: var(--hover); color: var(--text); }
   #find-controls .option[aria-pressed="true"] { background: var(--active); color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
   #find-source { flex: 1 0 104px; width: 104px; min-width: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; text-align: right; color: var(--dim); font-size: 12px; margin: 0 5px; }
   #find-source:hover { color: var(--text); text-decoration: underline; }
   @media (max-width: 924px) {
+    #find-count { flex-basis: 112px; font-size: 0; }
+    #find-count::before { content: attr(data-compact); font-size: 12px; }
     #find-controls .option { font-size: 0; padding: 0 5px; }
     #find-controls .option::before { content: attr(data-short); font-size: 12px; }
   }
@@ -317,8 +322,8 @@
   }
   @media (max-width: 414px) {
     #find-controls .option { padding: 0 3px; }
-    #find-count { font-size: 0; margin: 0 3px; }
-    #find-count::before { content: attr(data-compact); font-size: 11px; }
+    #find-count { flex-basis: 72px; margin: 0 3px; }
+    #find-count::before, #find-count.long::before { content: attr(data-compact); font-size: 11px; }
   }
   #find-previous svg { transform: rotate(180deg); }
   #control-hint { position: fixed; z-index: 30; max-width: min(360px, 100vw - 20px); box-sizing: border-box;
@@ -329,7 +334,9 @@
   #zoom-level:hover { background: var(--hover); }
   .finding #site, .finding #star, .finding #zoom-level { display: none; }
   @media (max-width: 640px) {
-    .finding #nav, .finding #actions { display: none; }
+    .finding #nav, .finding #actions, .naming #nav, .naming #actions, .naming #site, .naming #zoom-level { display: none; }
+    .naming #urlbar .field { flex: 1 1 0; min-width: 84px; }
+    #bar.naming .sub { display: none; }
     .finding #urlbar #crumb { font-size: 0; gap: 0; padding: 0 6px; }
   }
   #downloads-button { position: relative; }
@@ -620,8 +627,8 @@
         <button type="button" class="tool" id="site" aria-label="Site information"></button>
         <div id="find-controls" hidden>
           <span id="find-count" role="status" aria-live="polite"></span>
-          <button type="button" class="option" id="matchCase" aria-pressed="false" data-short="Aa" title="Match case">Match case</button>
-          <button type="button" class="option" id="wholeWords" aria-pressed="false" data-short="Word" title="Whole words only">Whole words</button>
+          <button type="button" class="option" id="matchCase" aria-pressed="false" aria-keyshortcuts="Alt+C" data-short="Aa" title="Match case (Alt+C)">Match case</button>
+          <button type="button" class="option" id="wholeWords" aria-pressed="false" aria-keyshortcuts="Alt+W" data-short="Word" title="Whole words only (Alt+W)">Whole words</button>
           <button type="button" class="tool" id="find-previous" title="Previous match (Shift+Enter)" aria-label="Previous match"></button>
           <button type="button" class="tool" id="find-next" title="Next match (Enter)" aria-label="Next match"></button>
           <button type="button" id="find-source" aria-label="Show page address"></button>
@@ -863,6 +870,9 @@
     surface = name;
     const finding = classic && name === "bar" && view === "find";
     byId("toolbar").classList.toggle("finding", finding);
+    const naming = classic && name === "bar" && view === "bookmarkName";
+    byId("toolbar").classList.toggle("naming", naming);
+    byId("bar").classList.toggle("naming", naming);
     byId("find-controls").hidden = !finding;
     if (!finding) input.removeAttribute("aria-invalid");
     if (name !== "bar" && !boardHome()) {
@@ -1246,7 +1256,8 @@
   function closeBar(returnFocus = true) {
     if (surface !== "bar") return;
     if (classic && view === "find") {
-      if (returnFocus && findState.count && input.value === findState.text) send("finishFind", {tab: active()?.id});
+      if (returnFocus && findTimer != null) runFind(false, true, true);
+      else if (returnFocus && findState.count && input.value === findState.text) send("finishFind", {tab: active()?.id});
       resetFind();
     }
     input.blur();
@@ -1449,7 +1460,7 @@
     button.innerHTML = svg("down");
     button.onclick = () => { runFind(id === "find-previous"); input.focus(); };
   }
-  function runFind(backward, restart = false) {
+  function runFind(backward, restart = false, finish = false) {
     const text = input.value;
     if (!text && !restart) return;
     // Enter during the incremental delay should advance from the same
@@ -1463,7 +1474,7 @@
     const tab = active()?.id;
     const resume = restart && lastMatch && lastMatch.tab === tab && lastMatch.url === active()?.url &&
       lastMatch.text === text ? lastMatch.at : 0;
-    request("find", {text, backward, restart, tab, resume, advance, ...(classic ? findOptions : {})}).then(result => {
+    request("find", {text, backward, restart, tab, resume, advance, finish, ...(classic ? findOptions : {})}).then(result => {
       if (version !== findVersion || view !== "find" || tab !== active()?.id || text !== input.value) return;
       const [at, count, wrapped] = Array.isArray(result) ? result : [0, 0];
       findState = {text, at, count, wrapped, failed: !Array.isArray(result)};
@@ -1502,6 +1513,10 @@
         }});
       list.push({icon: "bookmark", title: "View bookmarks", sub: tabLocation({url: bookmarkBeingEdited}),
         key: "Ctrl+B", run: () => openSidebar("bookmarks")});
+      if (classic && justBookmarked) list.push({icon: "undo", title: "Undo bookmark", run: () => {
+        send("bookmark", {remove: bookmarkBeingEdited});
+        closeBar();
+      }});
     } else if (view === "rename") {
       const group = currentGroup();
       if (group) list.push({icon: "pencil", title: text ? `Name this ${classic ? "tab group" : "line"} ${text}` : `Type a name for this ${classic ? "tab group" : "line"}`, key: "Enter",
@@ -1526,7 +1541,9 @@
         source.hidden = !identity;
         if (source.textContent !== identity) source.textContent = identity;
         source.title = identity + " · Show address (Ctrl+L)";
-        byId("find-count").dataset.compact = status.replace("Wrapped · ", "Wrap ").replace(" of ", "/");
+        const compact = status.replace("Wrapped · ", "Wrap ").replace(" of ", "/");
+        byId("find-count").dataset.compact = compact.length > 12 ? compact.replace("Wrap ", "↻ ") : compact;
+        byId("find-count").classList.toggle("long", status.length > 18);
         if (byId("find-count").textContent !== status) byId("find-count").textContent = status;
         for (const id of ["find-previous", "find-next"]) byId(id).disabled = !input.value || Boolean(counted && !count);
         return list;
@@ -2033,6 +2050,12 @@
       return;
     }
     if (surface !== "bar" || onBoard || event.isComposing) return;
+    if (classic && view === "find" && event.altKey && !event.ctrlKey && !event.metaKey &&
+        (event.code === "KeyC" || event.code === "KeyW")) {
+      event.preventDefault();
+      byId(event.code === "KeyC" ? "matchCase" : "wholeWords").click();
+      return;
+    }
     if (classic && event.target !== input && view !== "edit" && event.key !== "Escape") return;
     if (view === "edit") {
       if (event.key === "Escape") { event.preventDefault(); leaveEditor(); }
@@ -4306,7 +4329,10 @@
       pendingBookmark = pendingName = null;
       savedNotice = "";
     }
-    if (moved && classic) closeMenu(false);
+    if (moved && classic) {
+      closeMenu(false);
+      if (byId("sidebar").contains(document.activeElement)) document.activeElement.blur();
+    }
     if (classic && surface === "bar" && view === "bookmarkName" && (moved || addressOf(active()) !== bookmarkSource)) closeBar(false);
     if (moved && classic && surface === "bar" && (view === "find" || (view === "root" && !listTabs))) {
       if (previous && input.value && !pristine) {

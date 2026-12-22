@@ -2098,6 +2098,7 @@ impl Chrome {
                     let Some(text) = request["text"].as_str()
                 {
                     let id = request["id"].clone();
+                    let finish = request["finish"] == true;
                     let messages = Rc::downgrade(&self.messages);
                     let searched_view = view.clone();
                     view.evaluate_javascript(
@@ -2118,6 +2119,9 @@ impl Chrome {
                                 let result = result.map_or(Value::Null, json_value);
                                 if result[0].as_f64().is_some_and(|index| index > 0.0) {
                                     searched_view.resume_focus_at_selection();
+                                    if finish {
+                                        searched_view.finish_find();
+                                    }
                                 }
                                 messages
                                     .replies
@@ -2348,8 +2352,18 @@ const FIND: &str = r#"function(text, backward, restart, resume, advance, matchCa
         if (restart) selection.removeAllRanges();
         return [0, 0];
     }
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     const matches = [];
+    const field = node => node?.nodeType === Node.ELEMENT_NODE;
+    // Only fields with visible, selectable text. Never search passwords or
+    // hidden values. A textarea's child text is its default, not its live value.
+    const searchable = node => node instanceof HTMLTextAreaElement ||
+        (node instanceof HTMLInputElement && ["text", "search", "tel", "url"].includes(node.type));
+    const active = document.activeElement;
+    const selectedField = searchable(active) && active.selectionStart !== active.selectionEnd;
+    function clearField() {
+        if (selectedField) active.setSelectionRange(active.selectionEnd, active.selectionEnd);
+    }
     // Match the literal query on the original string. Lowercasing the whole
     // node can change UTF-16 offsets before a match (for instance, U+0130).
     const literal = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -2357,20 +2371,24 @@ const FIND: &str = r#"function(text, backward, restart, resume, advance, matchCa
     const pattern = new RegExp(wholeWords ? "(?<!" + word + ")" + literal + "(?!" + word + ")" : literal,
         matchCase ? "gu" : "giu");
     for (let node; matches.length < 1000 && (node = walker.nextNode());) {
+        const control = field(node);
+        if (control ? !searchable(node) || node.disabled : node.parentElement instanceof HTMLTextAreaElement) continue;
         pattern.lastIndex = 0;
-        const content = node.textContent;
+        const content = control ? node.value : node.textContent;
         let hit = pattern.exec(content);
-        if (!hit || !node.parentElement?.getClientRects().length) continue;
+        const box = control ? node : node.parentElement;
+        if (!hit || !box?.getClientRects().length || getComputedStyle(box).visibility !== "visible") continue;
         for (; hit && matches.length < 1000; hit = pattern.exec(content)) {
             matches.push([node, hit.index]);
         }
     }
     if (!matches.length) {
+        clearField();
         selection.removeAllRanges();
         return [0, 0];
     }
-    const anchor = selection.anchorNode;
-    const offset = selection.anchorOffset;
+    const anchor = selectedField ? active : selection.anchorNode;
+    const offset = selectedField ? active.selectionStart : selection.anchorOffset;
     const current = matches.findIndex(([node, index]) => anchor === node && offset === index);
     const direction = backward ? -1 : 1;
     const range = document.createRange();
@@ -2380,6 +2398,7 @@ const FIND: &str = r#"function(text, backward, restart, resume, advance, matchCa
         return rect.height ? rect : range.startContainer.parentElement?.getBoundingClientRect();
     }
     function bounds([node, index]) {
+        if (field(node)) return node.getBoundingClientRect();
         range.setStart(node, index);
         range.setEnd(node, index + text.length);
         return rectangle(range);
@@ -2390,7 +2409,8 @@ const FIND: &str = r#"function(text, backward, restart, resume, advance, matchCa
     } else if (restart) {
         // Keep the reading position across a new query. A visible selection
         // is a better starting point than the top of the viewport.
-        const rect = selection.rangeCount && rectangle(selection.getRangeAt(0));
+        const rect = selectedField ? active.getBoundingClientRect() :
+            selection.rangeCount && rectangle(selection.getRangeAt(0));
         if (rect && rect.bottom > 0 && rect.top < innerHeight) {
             base = matches.findIndex(([node, index]) => anchor === node ? index >= offset :
                 anchor.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -2403,10 +2423,17 @@ const FIND: &str = r#"function(text, backward, restart, resume, advance, matchCa
     const wrapped = raw < 0 || raw >= matches.length || (restart && base < 0);
     const next = (raw + matches.length) % matches.length;
     const [target,start] = matches[next];
-    selection.setBaseAndExtent(target,start,target,start + text.length);
+    if (target !== active) clearField();
+    if (field(target)) {
+        selection.removeAllRanges();
+        target.focus({preventScroll:true});
+        target.setSelectionRange(start, start + text.length);
+    } else {
+        selection.setBaseAndExtent(target,start,target,start + text.length);
+    }
     const rect = bounds(matches[next]);
     if (rect.top < 24 || rect.bottom > innerHeight - 24 || rect.left < 0 || rect.right > innerWidth) {
-        target.parentElement.scrollIntoView({block:"center",inline:"nearest"});
+        (field(target) ? target : target.parentElement).scrollIntoView({block:"center",inline:"nearest"});
         // The parent can be much taller than the viewport.
         const hit = bounds(matches[next]);
         if (hit.top < 0 || hit.bottom > innerHeight) scrollBy(0, hit.top - innerHeight / 2);
