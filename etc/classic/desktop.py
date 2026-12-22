@@ -11,15 +11,17 @@ import sys
 import tempfile
 
 if len(sys.argv) not in (3, 4) or (
-    len(sys.argv) == 4 and sys.argv[3] not in ("--verify", "--accessibility", "--timing", "--editing", "--history")
+    len(sys.argv) == 4
+    and sys.argv[3] not in ("--verify", "--accessibility", "--timing", "--editing", "--history", "--strip")
 ):
     sys.exit(
         "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY "
-        "[--verify|--accessibility|--timing|--editing|--history]"
+        "[--verify|--accessibility|--timing|--editing|--history|--strip]"
     )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
 editing = sys.argv[3:] == ["--editing"]
+strip = sys.argv[3:] == ["--strip"]
 history = sys.argv[3:] == ["--history"]
 timing = sys.argv[3:] == ["--timing"]
 root = Path(sys.argv[2]).resolve()
@@ -111,6 +113,9 @@ with open(test / "session.log", "w") as log:
         (test / "lines.html").write_text(
             '<!doctype html><title>Line spacing</title><p>One<br style="display:block">Two</p>'
         )
+        if strip:
+            for name in ("demo", "east", "west", "report"):
+                (test / f"{name}.html").write_text(Path(__file__).with_name("dispatch.html").read_text())
         url = (test / "demo.html").as_uri()
         if history:
             (test / "demo.html").write_text(
@@ -433,7 +438,7 @@ setInterval(() => {
             if app.poll() is not None:
                 sys.exit("Browser exited during accessibility test")
             sys.exit(0)
-        if verify or editing or history:
+        if verify or editing or history or strip:
             failures = []
 
             def expect_title(frame, title):
@@ -447,6 +452,88 @@ setInterval(() => {
                 else:
                     failures.append(f"{frame} expected {title}, got {value.strip()}")
                 shot(frame)
+
+            if strip:
+                ff = sys.argv[1] == "firefox"
+                delta = 6 if ff else 0
+                click(95, 428 + delta)
+                expect_title("last", "[finish]")
+                key(23)
+                expect_title("edge", "[outside]")
+                key(50, 23)
+                if not ff:
+                    # Classic has a tab search button before its active tab.
+                    key(50, 23)
+                expect_title("reverse", "[finish] ring")
+                click(150, 193 + delta)
+                key(50, 23)
+                expect_title("back", "[outside]")
+                key(23)
+                expect_title("return", "[room]")
+                click(150, 193 + delta)
+                key(53)
+                key(23)
+                expect_title("cancelled", "[room]")
+                key(22)
+                key(23)
+                expect_title("reserve", "[reserve]")
+
+                key(36)
+                time.sleep(0.4)
+                click(95, 428 + delta)
+                key(23)
+                expect_title("frame", "[status]")
+                key(23)
+                expect_title("past-frame", "[outside]")
+
+                def chord(code, x, y):
+                    xt.XTestFakeKeyEvent(d, code, 1, 0)
+                    click(x, y)
+                    xt.XTestFakeKeyEvent(d, code, 0, 0)
+                    lib.XSync(d, 0)
+                    time.sleep(0.25)
+
+                for y in (275, 328, 381):
+                    chord(37, 91, y + delta)
+                shot("opened")
+                key(64, 12)
+                expect_title("third", "West dispatch")
+                chord(37, 325, 21)
+                expect_title("add", "West dispatch")
+                key(37, 25)
+                time.sleep(0.5)
+                key(64, 11)
+                expect_title("closed", "Shift report")
+                key(37, 50, 28)
+                time.sleep(1)
+                key(64, 11)
+                expect_title("restored-second", "East dispatch")
+                key(64, 12)
+                expect_title("undo", "West dispatch")
+                key(64, 10)
+                expect_title("first", "Night dispatch")
+                chord(50, 580, 21)
+                shot("range")
+                key(9)
+                shot("cleared")
+                xt.XTestFakeMotionEvent(d, -1, 130, 20, 0)
+                xt.XTestFakeButtonEvent(d, 3, 1, 0)
+                xt.XTestFakeButtonEvent(d, 3, 0, 0)
+                lib.XSync(d, 0)
+                shot("context")
+                if not ff:
+                    click(115, 60)
+                    shot("pin")
+                    for _ in range(10):
+                        key(37, 28)
+                    time.sleep(1)
+                    shot("dense")
+                    key(64, 10)
+                    expect_title("queue", "Night dispatch")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS focus handoff, prevented Tab and selected tabs")
+                sys.exit(0)
 
             if history:
                 click(120, 255)

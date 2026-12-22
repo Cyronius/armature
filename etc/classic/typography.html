@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Dispatch codes and character widths</title>
+<style>
+  body { margin: 44px auto; width: 820px; color: #203247; font: 16px/1.5 system-ui; }
+  h1 { font-size: 27px; margin: 0; }
+  p { margin: 4px 0 24px; }
+  table { width: 100%; border-collapse: collapse; text-align: left; table-layout: fixed; }
+  th { font-size: 14px; }
+  td, th { border-bottom: 1px solid #bfcfda; padding: 12px 0; vertical-align: middle; }
+  input, textarea { font: inherit; padding: 4px 7px; color: #172636; border: 1px solid #90a5b6; }
+  textarea { vertical-align: middle; }
+  small { display: block; margin-top: 3px; color: #48627a; font: 13px system-ui; }
+  #route { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 280px;
+    font: 16px/1.5 monospace; padding: 6px 0; border-bottom: 1px solid #90a5b6; }
+  section { margin-top: 24px; }
+</style>
+<h1>Dispatch codes</h1>
+<p>Each field holds the same 20 digits. Check that the last digit is 9.</p>
+<table>
+  <thead><tr><th>Font</th><th>Single line · size 20</th><th>Notes · 20 columns</th></tr></thead>
+  <tbody id="examples"></tbody>
+</table>
+<section>
+  <strong>Route name</strong>
+  <div id="route">Terminal North to Central Station via Market Street</div>
+  <small id="summary"></small>
+</section>
+<script>
+  const code = "01234567890123456789";
+  const rows = document.getElementById("examples");
+  const check = (condition, label) => console.log((condition ? "PASS " : "FAIL ") + label);
+  const cases = ["16px monospace", "13px monospace", "16px sans-serif", "16px system-ui"];
+  for (const font of cases) {
+    const row = rows.insertRow();
+    row.insertCell().textContent = font;
+    for (const tag of ["input", "textarea"]) {
+      const cell = row.insertCell();
+      const field = document.createElement(tag);
+      field.setAttribute("aria-label", tag + " in " + font);
+      field.style.font = font;
+      field.value = code;
+      if (tag === "input") field.size = 20;
+      else {
+        field.cols = 20;
+        field.rows = 1;
+      }
+      cell.append(field);
+      const info = document.createElement("small");
+      const width = () => parseFloat(getComputedStyle(field).width);
+      const actual = width();
+      info.textContent = Math.round(actual) + " px of writing space";
+      cell.append(info);
+      if (font.includes("monospace")) {
+        const sample = document.createElement("span");
+        sample.style.font = font;
+        sample.textContent = code;
+        cell.append(sample);
+        const measured = sample.getBoundingClientRect().width;
+        sample.remove();
+        check(actual >= measured - 1, tag + " fits 20 digits in " + font);
+        if (tag === "input") field.size = 10;
+        else field.cols = 10;
+        check(Math.abs(width() * 2 - actual) < 1, tag + " resizes when columns change");
+        if (tag === "input") field.size = 20;
+        else field.cols = 20;
+        field.style.fontSize = "24px";
+        check(width() > actual, tag + " follows font changes");
+        field.style.font = font;
+        check(Math.abs(width() - actual) < 1, tag + " restores the original width");
+      }
+    }
+  }
+  const probe = document.createElement("input");
+  probe.size = 30;
+  probe.style.font = "16px monospace";
+  document.body.append(probe);
+  const initial = probe.offsetWidth;
+  probe.setAttribute("type", "CHECKBOX");
+  check(probe.offsetWidth < initial / 2, "checkbox drops text size hint");
+  probe.type = "text";
+  check(probe.offsetWidth === initial, "text restores the size hint");
+  probe.removeAttribute("size");
+  check(probe.offsetWidth < initial, "removing size restores the default");
+  probe.style.width = "140px";
+  probe.size = 45;
+  check(getComputedStyle(probe).width === "140px", "author width still wins");
+  probe.remove();
+  const notes = document.createElement("textarea");
+  document.body.append(notes);
+  const short = notes.offsetHeight;
+  notes.rows = 8;
+  check(notes.offsetHeight > short, "rows restyle a live textarea");
+  notes.removeAttribute("rows");
+  check(notes.offsetHeight === short, "reset rows");
+  notes.remove();
+  const route = document.getElementById("route");
+  const text = route.textContent;
+  const width = route.scrollWidth;
+  route.style.textOverflow = "clip";
+  const full = route.scrollWidth;
+  route.style.textOverflow = "ellipsis";
+  document.getElementById("summary").textContent =
+    route.clientWidth + " px visible of " + width + " px · " + route.innerText.length + " characters";
+  check(getComputedStyle(route).textOverflow === "ellipsis", "ellipsis available in the default browser");
+  check(width === full && width > route.clientWidth, "ellipsis preserves scrollable width");
+  check(route.innerText === text, "ellipsis preserves the text");
+  const range = document.createRange();
+  range.selectNodeContents(route);
+  const selection = getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  check(selection.toString() === text, "ellipsis preserves the selection");
+  selection.removeAllRanges();
+  console.log("DONE");
+</script>

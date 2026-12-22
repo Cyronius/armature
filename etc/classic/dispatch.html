@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Night dispatch · Crew assignments and shift handover</title>
+<style>
+  body { margin: 40px 52px; font: 17px/1.45 sans-serif; color: #253747; }
+  h1 { font-size: 25px; margin: 0 0 10px; }
+  input, button { font: inherit; margin: 7px; padding: 4px 12px; }
+  a { display: block; line-height: 53px; }
+  section { position: absolute; top: 164px; }
+  :focus-visible { outline: 3px solid #1962a9; outline-offset: 4px; }
+  iframe { border: 1px solid #b6c7cc; display: block; height: 90px; width: 580px; margin-top: 14px; }
+</style>
+<h1>Night dispatch</h1>
+<form>
+  <label>Room <input id="room"></label>
+  <button id="reserve" type="button">Reserve</button>
+</form>
+<section>
+  <a id="east" href="east.html">East dispatch</a>
+  <a id="west" href="west.html">West dispatch</a>
+  <a id="report" href="report.html">Shift report</a>
+  <button id="finish">Send handover</button>
+</section>
+<script>
+  const page = location.pathname.split("/").pop().split(".")[0];
+  const heading = {east: "East dispatch", west: "West dispatch", report: "Shift report"}[page];
+  if (heading) {
+    document.querySelector("h1").textContent = heading;
+    document.title = heading + " · Shift report and vehicle allocation for Tuesday";
+  }
+  const title = document.title;
+  // Expose the actual state to the desktop runner, including the loss of
+  // system focus when keyboard navigation enters the browser controls.
+  setInterval(() => {
+    const focus = document.hasFocus() ? document.activeElement.id || "page" : "outside";
+    const ring = document.activeElement.matches(":focus-visible") ? " ring" : "";
+    const next = title + " [" + focus + "]" + ring;
+    if (document.title !== next) document.title = next;
+  }, 80);
+  document.getElementById("room").onkeydown = event => {
+    if (event.key === "Tab" && event.target.value === "x") event.preventDefault();
+  };
+  document.getElementById("reserve").onclick = () => {
+    const panel = document.createElement("iframe");
+    panel.id = "status";
+    panel.title = "Reservation status";
+    panel.srcdoc = "<button>Check reservation</button>";
+    document.querySelector("section").append(panel);
+  };
+</script>

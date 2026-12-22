@@ -91,6 +91,8 @@ def desktop(binary, output):
         if binary != "firefox":
             if "Key tag accepted" not in feedback:
                 raise SystemExit("Missing implicit output announcement")
+            if ("document web", "Facilities rota") not in seen:
+                raise SystemExit("Missing named document at viewport focus")
             if "Keys" not in feedback or "Facilities rota" not in feedback[feedback.index("Keys") + 1 :]:
                 raise SystemExit("Missing document announcements after navigation or Back")
             if not any("This field is required." in value for value in feedback):
