@@ -310,6 +310,7 @@ struct ServoInner {
     net_embedder_receiver: Receiver<NetToEmbedderMsg>,
     constellation_embedder_receiver: Receiver<ConstellationToEmbedderMsg>,
     network_manager: Rc<RefCell<NetworkManager>>,
+    tls_prewarm: Option<std::thread::JoinHandle<()>>,
     site_data_manager: SiteDataManager,
     clipboard_generation: Arc<AtomicU64>,
     pending_clipboard_write: RefCell<Option<PendingClipboardWrite>>,
@@ -1212,6 +1213,13 @@ impl Drop for ServoInner {
         while self.spin_event_loop() {
             std::thread::sleep(Duration::from_micros(500));
         }
+        // A short-lived embedder can exit while the provider is still
+        // initializing. Only wait at shutdown, after draining the event loop.
+        if let Some(worker) = self.tls_prewarm.take() &&
+            worker.join().is_err()
+        {
+            warn!("TLS prewarm worker panicked");
+        }
     }
 }
 
@@ -1359,7 +1367,7 @@ impl Servo {
             service_worker_lookup_receiver,
         );
 
-        net::connector::prewarm_tls();
+        let tls_prewarm = net::connector::prewarm_tls();
 
         #[cfg(feature = "multiprocess")]
         if opts::get().multiprocess {
@@ -1367,6 +1375,7 @@ impl Servo {
         }
 
         Servo(Rc::new(ServoInner {
+            tls_prewarm,
             #[cfg(feature = "devtools")]
             devtools_sender,
             delegate: RefCell::new(Rc::new(DefaultServoDelegate)),
