@@ -261,7 +261,9 @@
   #strip { position: absolute; top: 0; right: 0; left: 0; display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 6px; background: var(--frame); }
   #tabs { display: flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; height: 100%; overflow: hidden; }
   .tab { --row: var(--frame); position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 264px; width: 264px; min-width: 116px; height: 32px; padding: 0 6px 0 10px; border-radius: 8px; background: var(--row); color: var(--dim); cursor: default; }
-  .tab:hover { --row: var(--hover); color: var(--text); }
+  .tab:hover { --row: color-mix(in srgb, var(--hover) 55%, var(--frame)); color: var(--text); }
+  .tab .title, #appmenu .title { text-overflow: ellipsis; }
+  .tab .title::after, #appmenu .title::after { display: none; }
   .tab[aria-selected="true"] { min-width: 156px; --row: var(--toolbar); color: var(--text); box-shadow: inset 0 3px 0 var(--accent), 0 0 0 1px var(--line); }
   .tab .close { display: none; margin-left: -4px; }
   #tabs.roomy .tab .close, .tab:hover .close, .tab[aria-selected="true"] .close { display: grid; }
@@ -288,8 +290,13 @@
     padding: 4px 8px; font-size: 12px; color: var(--text); background: var(--toolbar); border: 1px solid var(--line-strong);
     white-space: nowrap; text-overflow: ellipsis; overflow: hidden; direction: ltr; pointer-events: none; }
   #undo-tabs { display: flex; align-items: center; flex: none; gap: 6px; margin-left: auto; padding: 0 10px; height: 30px; color: var(--accent); font-weight: 600; border-radius: 6px; }
-  /* In overflow, the plus must stay put when Undo appears under a resting pointer. */
-  #tab-search.counted ~ #newtab-button { order: 1; }
+  /* Recovery must never displace another tab's close target. */
+  #undo-tabs .shortcut { font-size: 11px; font-weight: 400; color: var(--dim); }
+  #toolbar #undo-tabs .shortcut, #toolbar.finding #undo-tabs { display: none; }
+  @media (max-width: 700px) {
+    #toolbar #undo-tabs { padding: 0 6px; }
+    #toolbar #undo-tabs span { display: none; }
+  }
   #undo-tabs:hover { background: var(--hover); }
   #undo-tabs svg { width: 16px; height: 16px; }
   #toolbar { position: absolute; top: 40px; right: 0; left: 0; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 6px; border-bottom: 1px solid var(--line); background: var(--toolbar); }
@@ -389,7 +396,8 @@
   #appmenu.recovery { width: min(430px, 100vw); }
   #appmenu .reopen { height: auto; min-height: 30px; padding-block: 5px; }
   #appmenu .reopen .title { white-space: normal; overflow-wrap: anywhere; }
-  #appmenu .reopen .title::after { display: none; }
+  #dialog-menu .history-key { margin-left: auto; padding-left: 24px; font-size: 12px; }
+  #appmenu .reopen .source { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--dim); font-size: 12px; }
   #appmenu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
   #appmenu:focus { outline: none; }
   #menu-zoom { display: flex; align-items: center; gap: 2px; }
@@ -1186,7 +1194,7 @@
   function reopenLabel() {
     if (browser.reopenCount > 1) return "Reopen " + browser.reopenCount + " closed tabs";
     const title = classic && browser.reopenTitle?.trim().replace(/\s+/g, " ");
-    return title ? "Reopen “" + title + "”" : "Reopen closed tab";
+    return title ? "Reopen closed tab · " + title : "Reopen closed tab";
   }
   // The route map is drawn a row at a time: each row holds its own station and the pieces of
   // line that pass through it, so the map scrolls and folds with the list.
@@ -2648,6 +2656,11 @@
       const item = make("button", "item", classic ? tabCommands.get(entry.label) || entry.label : entry.label);
       item.type = "button";
       item.setAttribute("role", "menuitem");
+      if (classic && (entry.label === "Undo" || entry.label === "Redo")) {
+        const keys = entry.label === "Undo" ? "Ctrl+Z" : "Ctrl+Shift+Z";
+        item.setAttribute("aria-label", entry.label + " · " + keys);
+        item.append(make("span", "history-key", keys));
+      }
       item.disabled = !entry.enabled;
       item.onclick = () => answerDialog(true, index);
       item.onmouseenter = () => { if (!item.disabled) selectMenuItem(menuItems.indexOf(item)); };
@@ -2938,10 +2951,11 @@
       const size = notice.getBoundingClientRect();
       const below = top + (y + h) * zoom + 6;
       const above = top + y * zoom - size.height - 6;
+      // The next action is often directly beside a short input or
+      // immediately below it. Leave both axes clear when space permits.
       const right = left + (x + w) * zoom + 10;
       const beside = w > 0 && right + size.width <= windowWidth - 8;
-      const at = beside ? top + y * zoom :
-        below + size.height > windowHeight - 8 && above >= top + 8 ? above : below;
+      const at = below + size.height > windowHeight - 8 && above >= top + 8 ? above : below;
       notice.style.left = Math.round(Math.max(left + 8, Math.min(beside ? right : left + x * zoom, windowWidth - size.width - 8))) + "px";
       notice.style.top = Math.round(Math.max(top + 8, Math.min(at, windowHeight - size.height - 8))) + "px";
     } else notice.removeAttribute("aria-label");
@@ -2958,7 +2972,9 @@
       regions = [{x: 0, y: 0, width, height: top}];
       if (left) regions.push({x: 0, y: top, width: left, height: height - top});
       for (const id of ["bar", "dialog", "appmenu", "destination", "control-hint", "validation"]) {
-        const rect = byId(id).getBoundingClientRect();
+        const overlay = byId(id);
+        if (overlay.hidden) continue;
+        const rect = overlay.getBoundingClientRect();
         if (rect.width && rect.height) regions.push({x: Math.floor(rect.left), y: Math.floor(rect.top), width: Math.ceil(rect.width), height: Math.ceil(rect.height), passThrough: ["destination", "control-hint", "validation"].includes(id)});
       }
     }
@@ -3224,6 +3240,7 @@
     const signature = JSON.stringify([themeId, named, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.loading, tab.icon?.length, placed.get(tab.id)?.group])]);
     const strip = byId("tabs");
     const resized = stripWidth !== windowWidth;
+    if (!undoTabs.hidden) placeUndo();
     stripWidth = windowWidth;
     if (signature === stripDrawn) {
       if (resized) fitStrip();
@@ -3272,6 +3289,7 @@
           if (node.getAttribute("aria-selected") !== String(Boolean(tab.active))) {
             node.setAttribute("aria-selected", String(Boolean(tab.active)));
             node.tabIndex = tab.active ? 0 : -1;
+            node.querySelector(".close").title = tab.active ? "Close tab (Ctrl+W)" : "Close tab";
           }
         }
         updateTabLabel(node, titles.get(String(tab.id)));
@@ -3285,12 +3303,16 @@
     }
     const visible = [...strip.querySelectorAll(".tab")].map(node => node.dataset.tab);
     const order = JSON.stringify([tabs.length, visible]);
+    // Plain tabs have fixed flex bases. Changing which one is active
+    // doesn't change their total minimum width. Avoid a synchronous
+    // layout and scrollIntoView on a strip that already fits.
+    const needsFit = resized || named || lastOrder !== order || !scrollStart.hidden;
     if (lastOrder !== order) {
       lastOrder = order;
       send("tabOrder", {visible, count: tabs.length});
     }
     if (held) strip.querySelector(`[data-tab="${held}"]`)?.focus();
-    fitStrip();
+    if (needsFit) fitStrip();
   }
   let bookbarDrawn = "";
   function renderBookbar() {
@@ -3409,11 +3431,19 @@
   newTabButton.onclick = () => send("newTab");
   const undoTabs = byId("undo-tabs");
   let undoTimer;
+  function placeUndo() {
+    // Only use the trailing space once all ungrouped tabs fit at their
+    // full width, including the gap, the controls and the shortcut hint.
+    const roomy = groups.length <= 1 && !groups[0]?.name && tabs.length * 266 + 320 <= windowWidth;
+    if (roomy && undoTabs.parentNode !== byId("strip")) byId("strip").append(undoTabs);
+    if (!roomy && undoTabs.parentNode !== byId("toolbar")) byId("actions").before(undoTabs);
+  }
   function showUndo(batch) {
     clearTimeout(undoTimer);
     undoTabs.hidden = !batch;
     if (!batch) return;
-    undoTabs.replaceChildren(iconNode("undo"), "Undo close");
+    placeUndo();
+    undoTabs.replaceChildren(iconNode("undo"), make("span", "", "Undo close"), make("span", "shortcut", "Ctrl+Shift+T"));
     undoTabs.title = reopenLabel() + " (Ctrl+Shift+T)";
     undoTabs.setAttribute("aria-label", undoTabs.title);
     undoTabs.onclick = () => send("reopenTab", {batch});
@@ -3426,7 +3456,6 @@
         fitStrip();
       }
     }, 10000);
-    byId("tabs").querySelector('.tab[aria-selected="true"]')?.scrollIntoView({block: "nearest", inline: "nearest"});
   }
   byId("zoom-level").onclick = () => send("resetZoom");
   let bookmarkBeingEdited, bookmarkSource, pendingBookmark, pendingName;
@@ -3520,7 +3549,9 @@
     const command = label => COMMANDS.find(entry => entry.label === label);
     const side = (panel, title, icon) => ({icon, title, key: panel === "history" ? "Ctrl+H" : "Ctrl+B", run: () => openSidebar(panel)});
     return [
-      command("New tab"), {icon: "route", title: "New tab group", run: newLine}, command(reopenLabel), command("Reopen closed window"), command("Restore previous windows"), null,
+      command("New tab"), {icon: "route", title: "New tab group", run: newLine},
+      browser.canReopen && {kind: "reopen", ...commandRow(command(reopenLabel))},
+      command("Reopen closed window"), command("Restore previous windows"), null,
       side("bookmarks", "Bookmarks", "bookmark"), side("history", "History", "clock"),
       {icon: "download", title: "Downloads", more: true, run: () => openBar("downloads")},
       command("Passwords, cards and addresses"), null,
@@ -3594,7 +3625,7 @@
     closeBar(false);
     menuAt = at;
     const menu = byId("appmenu");
-    menu.classList.toggle("recovery", list.some(row => row?.kind === "reopen"));
+    menu.classList.toggle("recovery", Boolean(at) && list.some(row => row?.kind === "reopen"));
     menu.replaceChildren();
     for (const row of list) {
       if (!row) { menu.append(document.createElement("hr")); continue; }
@@ -3605,6 +3636,12 @@
         if (menu.hidden && surface !== "bar" && !home && !settingsTab && !byId("sidebar").contains(document.activeElement)) send("focusPage");
       }});
       element.setAttribute("role", "menuitem");
+      if (row.key) element.setAttribute("aria-label", row.title + " · " + row.key);
+      if (row.kind === "reopen" && row.title.startsWith("Reopen closed tab · ")) {
+        const title = element.querySelector(".title");
+        title.replaceChildren("Reopen closed tab", make("span", "source", row.title.slice("Reopen closed tab · ".length)));
+        element.title = row.title;
+      }
       if (!row.zoomControls) { menu.append(element); continue; }
       const controls = make("div", "");
       controls.id = "menu-zoom";
@@ -4507,12 +4544,12 @@
       const title = control.title.trim().replace(/\s+/g, " ");
       const {bookmark, address} = control.dataset;
       hint.classList.toggle("bookmark", Boolean(bookmark));
-      const filename = control.id === "find-source";
+      const filename = control.id === "find-source" || control.classList.contains("tab");
       hint.classList.toggle("filename", filename);
       const shorten = (text, limit) => text.length <= limit ? text :
         text.slice(0, limit / 2) + "…" + text.slice(-limit / 2);
       hint.textContent = bookmark ? shorten(bookmark, 96) + "\n" + shorten(address, 100) :
-        filename ? title : shorten(title, 84);
+        filename ? shorten(title, 240) : shorten(title, 84);
       hint.style.left = hint.style.top = "0";
       hint.hidden = false;
       const side = byId("sidebar").contains(control);

@@ -82,7 +82,9 @@ can still lose work.
 
 For `menu` (a context menu) it is `{id, kind, x, y, items}`. `x` and `y` are the pointer's position in the
 window, and each item is `{label, enabled}` or `{separator: true}`. Draw it there with a surface anchored `at` that
-point. A menu is not modal: a press on the page sends `dismiss`, and switching tabs closes it.
+point. An editable text control includes Undo and Redo with current availability.
+Always reply using the original item index, including separators. The engine
+rechecks history and editability at activation. A menu is not modal: a press on the page sends `dismiss`, and switching tabs closes it.
 
 For `select` (a `<select>` popup) it is `{id, kind, x, y, top, width, multiple, selected, items}`. `x`, `y` is the
 element's bottom-left corner and `top` its top edge, so the popup can open above the element when there is no room
