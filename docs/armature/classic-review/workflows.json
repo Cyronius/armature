@@ -116,7 +116,7 @@
     ],
     [
       "Tabs",
-      "A third tab loses typed input",
+      "Typing on the third tab",
       "",
       "Type rain in the second new address field, then open a third tab and type maps. Check whether maps appears."
     ],
@@ -131,6 +131,42 @@
       "Missing local file",
       "",
       "Open an absent local file. Check for an explanation that fits a file and an accessible way to retry."
+    ],
+    [
+      "Input",
+      "Resume the address from Notes",
+      "",
+      "From a note containing river, use Ctrl+L and type ben. Switch away and back, then press d. Look for bend in the address and river in the note."
+    ],
+    [
+      "Find",
+      "Type immediately after zoom reset",
+      "",
+      "After F6 and reset zoom, press Ctrl+F and type zzz. Check the field and match status."
+    ],
+    [
+      "History",
+      "Back from Section 7",
+      "",
+      "Follow the link to Section 7 then Alt+Left. The original heading and draft should be visible."
+    ],
+    [
+      "Recovery",
+      "Undo with a draft and forward history",
+      "",
+      "Reopen the local document. Look for river and a usable Forward button."
+    ],
+    [
+      "Loading",
+      "Replace a slow address",
+      "",
+      "Submit /slow and then /fast before the first response. After both have replied the page should still say /fast."
+    ],
+    [
+      "Find",
+      "Enter during correction",
+      "",
+      "Remove the x from riverx then press Enter after 100 ms. Check for match 2 of 100."
     ]
   ],
   "series": {
@@ -355,6 +391,88 @@
         "image": "workflows/22-r3.png",
         "note": "Missing local file",
         "title": "Missing local file"
+      },
+      "23": {
+        "image": "workflows/23-r3.png",
+        "note": "Resume the address from Notes",
+        "title": "Resume the address from Notes"
+      },
+      "24": {
+        "image": "workflows/24-r3.png",
+        "note": "Type immediately after zoom reset",
+        "title": "Type immediately after zoom reset"
+      },
+      "25": {
+        "image": "workflows/25-r3.png",
+        "note": "Back from Section 7",
+        "title": "Back from Section 7"
+      },
+      "26": {
+        "image": "workflows/26-r3.png",
+        "note": "Undo with a draft and forward history",
+        "title": "Undo with a draft and forward history"
+      },
+      "27": {
+        "image": "workflows/27-r3.png",
+        "note": "Replace a slow address",
+        "title": "Replace a slow address"
+      },
+      "28": {
+        "image": "workflows/28-r3.png",
+        "note": "Enter during correction",
+        "title": "Enter during correction"
+      }
+    },
+    "Round 4 · Classic": {
+      "15": {
+        "image": "workflows/15-r4.png",
+        "note": "Waiting for a slow page",
+        "title": "Waiting for a slow page"
+      },
+      "16": {
+        "image": "workflows/16-r4.png",
+        "note": "Escape during connection",
+        "title": "Escape during connection"
+      },
+      "17": {
+        "image": "workflows/17-r4.png",
+        "note": "Click Stop",
+        "title": "Click Stop"
+      },
+      "20": {
+        "image": "workflows/20-r4.png",
+        "note": "Typing on the third tab",
+        "title": "Typing on the third tab"
+      },
+      "23": {
+        "image": "workflows/23-r4.png",
+        "note": "Resume the address from Notes",
+        "title": "Resume the address from Notes"
+      },
+      "24": {
+        "image": "workflows/24-r4.png",
+        "note": "Type immediately after zoom reset",
+        "title": "Type immediately after zoom reset"
+      },
+      "25": {
+        "image": "workflows/25-r4.png",
+        "note": "Back from Section 7",
+        "title": "Back from Section 7"
+      },
+      "26": {
+        "image": "workflows/26-r4.png",
+        "note": "Undo with a draft and forward history",
+        "title": "Undo with a draft and forward history"
+      },
+      "27": {
+        "image": "workflows/27-r4.png",
+        "note": "Replace a slow address",
+        "title": "Replace a slow address"
+      },
+      "28": {
+        "image": "workflows/28-r4.png",
+        "note": "Enter during correction",
+        "title": "Enter during correction"
       }
     },
     "Firefox": {
@@ -457,6 +575,31 @@
         "image": "workflows/22-ff.png",
         "note": "Missing local file",
         "title": "Missing local file"
+      },
+      "23": {
+        "image": "workflows/23-ff.png",
+        "note": "Resume the address from Notes",
+        "title": "Resume the address from Notes"
+      },
+      "24": {
+        "image": "workflows/24-ff.png",
+        "note": "Type immediately after zoom reset",
+        "title": "Type immediately after zoom reset"
+      },
+      "25": {
+        "image": "workflows/25-ff.png",
+        "note": "Back from Section 7",
+        "title": "Back from Section 7"
+      },
+      "26": {
+        "image": "workflows/26-ff.png",
+        "note": "Undo with a draft and forward history",
+        "title": "Undo with a draft and forward history"
+      },
+      "27": {
+        "image": "workflows/27-ff.png",
+        "note": "Replace a slow address",
+        "title": "Replace a slow address"
       }
     }
   }

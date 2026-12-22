@@ -3,16 +3,18 @@
 From the repository root, run `python etc/classic/workflows.py` after a release build. The test
 renders the bundled frontend inside the engine with synthetic shell messages and checks tab
 search, overflow, selection, drafts, Find, sidebar focus and recovery. It uses temporary profile
-data. Run actual window tests separately for input routing and compositor behavior.
+data. Run `python etc/classic/recovery.py` for closed-tab field policy and URL checks. Run actual window tests separately for input routing and compositor behavior.
 
 ## Open the graphical report
 
 ```sh
-python etc/classic/report.py docs/armature/classic-review
+python etc/classic/report.py docs/armature/classic-review --portable docs/armature/classic-review/compare.html
 xdg-open docs/armature/classic-review/index.html
 ```
 
-The generated HTML works offline beside the captures. Under **Browser workflows**, switch either
+The generated index works offline beside the captures. The optional `compare.html` includes the
+images and can be opened alone. Both files are generated locally. Website screenshots and logs
+remain local. The branch includes workflow evidence and the site measurement ledger. Under **Browser workflows**, switch either
 pane between the initial Classic build, later rounds and Firefox. **Websites** uses matching
 numbered entries. Use the arrow keys for cases, + and − to zoom, 1 for native pixels, 0 to fit
 and / to filter. Scroll either side to pan the pair. Missing runs stay empty.
@@ -31,6 +33,13 @@ python etc/classic/compare.py /tmp/classic candidate --binary target/release/ser
 python etc/classic/report.py /tmp/classic
 xdg-open /tmp/classic/index.html
 ```
+
+Add `--sections` on a fresh run to follow a real same-page section link and go back after the
+normal measurements. The probe selects the first simple ASCII anchor with a matching element
+below the viewport. It records the initial, destination and returned Y offsets. The target
+must cause a scroll and Back must restore the original URL and position within two pixels.
+Manual restoration, an existing fragment, an unexpected history change or no suitable link
+are listed separately. The probe uses fragment navigation without executing click handlers.
 
 Use `--driver PATH` and `--port NUMBER` for non-default installations. Only use `--baseline`
 to match the desktop preferences of the historical release before masking was enabled.

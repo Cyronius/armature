@@ -1,251 +1,295 @@
-Run	ID	Site	Viewport	Load ms	Focus	Probe ms	Down	Back	RSS MiB	Image	Issue
-original · Firefox	1	Google	1280x800	784	True	26.3		True	1427	driver	-
-original · Firefox	2	Bing	1280x800	500	True	26.9	True	True	1317	driver	-
-original · Firefox	3	DuckDuckGo	1280x800	1093	True	10.0	True	True	1444	driver	-
-original · Firefox	4	Brave Search	1280x800	795	True	16.2		True	1384	driver	-
-original · Firefox	5	Startpage	1280x800	1038	True	15.3	True	True	1453	driver	-
-original · Firefox	6	Wikipedia	1280x800	674	True	10.4	True	True	1312	driver	-
-original · Firefox	7	MDN	1280x800	529	True	13.5	True	False	1247	driver	-
-original · Firefox	8	Rust	1280x800	426	True	78.2	True	True	1214	driver	-
-original · Firefox	9	Python	1280x800	643	True	18.0	True	True	1366	driver	-
-original · Firefox	10	Can I use	1280x750	1859	True	13.5	True	True	1660	driver	-
-original · Firefox	11	GitHub	1280x800	1452	True	20.2	True	False	1518	driver	-
-original · Firefox	12	GitLab	1280x800	1580	True	13.9		True	1526	driver	-
-original · Firefox	13	Stack Overflow	1280x800	687		6.5		True	1406	driver	-
-original · Firefox	14	npm	1280x800	1820	True	26.4	True	True	1442	driver	-
-original · Firefox	15	crates.io	1280x800	684	True	35.8	True	True	1420	driver	-
-original · Firefox	16	Hacker News	1280x800	803	True	17.0	True	True	1306	driver	-
-original · Firefox	17	BBC	1280x800	1121	True	118.4	True	True	1445	driver	-
-original · Firefox	18	Reuters	1280x750	1189		7.4		True	1617	driver	-
-original · Firefox	19	Guardian	1280x800	1035	True	14.7	True	True	1605	driver	-
-original · Firefox	20	AP	1280x800		True	482.2	True	True	7465	driver	-
-original · Firefox	21	Reddit	1280x800	403	True	46.5	True	True	1266	driver	-
-original · Firefox	22	Bluesky	1280x800	2280	True	566.1	True	True	1410	driver	-
-original · Firefox	23	Mastodon	1280x800	1578	True	43.4	True	True	1535	driver	-
-original · Firefox	24	Discourse	1280x800	2066	True	20.6	True	True	1535	driver	-
-original · Firefox	25	Lobsters	1280x800	864	True	17.7	True	True	1337	driver	-
-original · Firefox	26	Amazon	1280x800	564	True	28.8		True	1268	driver	-
-original · Firefox	27	eBay	1280x750	1765	True	93.5	True	True	1725	driver	-
-original · Firefox	28	Etsy	1280x750	2046	True	17.8	True	True	1554	driver	-
-original · Firefox	29	IKEA	1280x800	1837	True	20.6	True	True	1459	driver	-
-original · Firefox	30	Best Buy	1280x750	3054	True	36.3	True	True	2010	driver	-
-original · Firefox	31	YouTube	1280x800	2062	True	20.4		True	1741	driver	-
-original · Firefox	32	Vimeo	1280x800	1276	True	64.0	True	False	1920	driver	-
-original · Firefox	33	Twitch	1280x800	1117	True	69.5		True	1745	driver	-
-original · Firefox	34	SoundCloud	1280x705	900	True	19.9	True	True	1545	driver	-
-original · Firefox	35	Internet Archive	1280x800	1052		9.2	True	True	1375	driver	-
-original · Firefox	36	OpenStreetMap	1280x800	1451	True	13.8		True	1494	driver	-
-original · Firefox	37	Google Maps	1280x800	1358	True	34.6		True	1601	driver	-
-original · Firefox	38	Mapillary	1280x800	3457	True	14.5		True	1680	driver	-
-original · Firefox	39	Commons	1280x800	966	True	26.7	True	True	1479	driver	-
-original · Firefox	40	Photopea	1280x800	448	True	17.8	True	True	1267	driver	-
-original · Firefox	41	Google Docs	1280x800	1524	True	14.6		True	1526	driver	-
-original · Firefox	42	Notion	1280x800	1143	True	356.1	True	True	1579	driver	-
-original · Firefox	43	Figma	1280x800	450	True	30.0	True	False	1566	driver	-
-original · Firefox	44	Trello	1280x800	2933	True	13.0	True	True	2189	driver	-
-original · Firefox	45	Excalidraw	1280x800	1252	True	7.2		True	1504	driver	-
-original · Firefox	46	NHK	1280x800	1300	True	14.8	True	True	1473	driver	-
-original · Firefox	47	Naver	1280x800	8583	True	27.1	True	True	1304	driver	-
-original · Firefox	48	Baidu	1280x800	4744	True	17.2		True	1772	driver	-
-original · Firefox	49	Al Jazeera	1280x750	1846	True	74.0	True	True	1641	driver	-
-original · Firefox	50	Hindi Wikipedia	1280x800	738	True	29.0	True	True	1396	driver	-
-original · Armature	1	Google	1280x800	1070	True	7.1		True	399	driver	-
-original · Armature	2	Bing	1280x800	689	True	294.6	True	True	427	driver	-
-original · Armature	3	DuckDuckGo	1280x800	1536	True	16.9	True	True	509	driver	-
-original · Armature	4	Brave Search	1280x800	988	True	33.6		True	507	driver	-
-original · Armature	5	Startpage	1280x800	1245	True	10.9	True	True	516	driver	-
-original · Armature	6	Wikipedia	1280x800	377	True	9.0	True	True	381	driver	-
-original · Armature	7	MDN	1280x800	386	True	12.4	True	True	413	driver	-
-original · Armature	8	Rust	1280x800	623	True	11.2	True	True	336	driver	-
-original · Armature	9	Python	1280x800	313	True	15.6	True	True	324	driver	-
-original · Armature	10	Can I use	1280x800	1939	True	11.3	True	True	460	driver	-
-original · Armature	11	GitHub	1280x800	2556	True	17.7	True	True	515	driver	-
-original · Armature	12	GitLab	1280x800		True	67.7		True	525	driver	-
-original · Armature	13	Stack Overflow	1280x800	438		11.6		True	278	driver	-
-original · Armature	14	npm	1280x800	621					355	headed	snapshot: timed out
-original · Armature	15	crates.io	1280x800	431	True	11.6	True	True	415	driver	-
-original · Armature	16	Hacker News	1280x800	800	True	5.0	True	True	296	driver	-
-original · Armature	17	BBC	1280x800	1830					483	headed	snapshot: timed out
-original · Armature	18	Reuters	1280x800						1035	headed	snapshot: timed out
-original · Armature	19	Guardian	1280x800						935	headed	snapshot: timed out
-original · Armature	20	AP	1280x800	608					352	headed	snapshot: timed out
-original · Armature	21	Reddit	1280x800	112					307	headed	snapshot: timed out
-original · Armature	22	Bluesky	1280x800	2762		2.3		True	400	driver	-
-original · Armature	23	Mastodon	1280x800	1724	True	250.6	True	True	474	driver	-
-original · Armature	24	Discourse	1280x800	2329	True	9.3	True	True	387	driver	-
-original · Armature	25	Lobsters	1280x800	579	True	11.1	True	True	325	driver	-
-original · Armature	26	Amazon	1280x800	545					294	headed	snapshot: timed out
-original · Armature	27	eBay	1280x800	292		2.5		True	277	driver	-
-original · Armature	28	Etsy	1280x800	728		2.4		True	312	driver	-
-original · Armature	29	IKEA	1280x800		True	165.5	True	True	617	driver	-
-original · Armature	30	Best Buy	1280x800	4221	True	43.4	True	True	695	driver	-
-original · Armature	31	YouTube	1280x800	3035	True	8.8		True	629	driver	-
-original · Armature	32	Vimeo	1280x800	2790	True	79.0	True	True	727	driver	-
-original · Armature	33	Twitch	1280x800	4066	True	9.0	True	True	524	driver	Engine crash · probes ran on the crash page
-original · Armature	34	SoundCloud	1280x800	1284					430	headed	snapshot: timed out
-original · Armature	35	Internet Archive	1280x800	983		12.5		True	310	driver	-
-original · Armature	36	OpenStreetMap	1280x800	1558	True	11.3		True	438	driver	-
-original · Armature	37	Google Maps	1280x800	1218	True	69.9		True	608	driver	-
-original · Armature	38	Mapillary	1280x800	4566	True	5.0		True	695	driver	-
-original · Armature	39	Commons	1280x800	903	True	38.9	True	True	525	driver	-
-original · Armature	40	Photopea	1280x800	444	True	8.7	True	True	346	driver	-
-original · Armature	41	Google Docs	1280x800	2305	True	25.2		True	429	driver	-
-original · Armature	42	Notion	1280x800	6170	True	185.3	True	True	556	driver	-
-original · Armature	43	Figma	1280x800	1097					474	headed	snapshot: timed out
-original · Armature	44	Trello	1280x800	1567	True	5.5	True	True	805	driver	-
-original · Armature	45	Excalidraw	1280x800	1663	True	5.6		True	457	driver	-
-original · Armature	46	NHK	1280x800	1968					538	headed	snapshot: timed out
-original · Armature	47	Naver	1280x800	3172					744	headed	snapshot: timed out
-original · Armature	48	Baidu	1280x800	6170	True	10.2		True	781	driver	-
-original · Armature	49	Al Jazeera	1280x800	6243	True	100.1	True	True	747	driver	-
-original · Armature	50	Hindi Wikipedia	1280x800	2115	True	25.1	True	True	403	driver	-
-round1 · Firefox	1	Google	1280x800	816	True	8.4		True	1338	driver	-
-round1 · Firefox	2	Bing	1280x800	1233	True	13.0	True	True	1426	driver	-
-round1 · Firefox	3	DuckDuckGo	1280x800	1156	True	7.4	True	True	1436	driver	-
-round1 · Firefox	4	Brave Search	1280x800	1120	True	10.0		True	1324	driver	-
-round1 · Firefox	5	Startpage	1280x800	1590	True	18.5	True	True	1377	driver	-
-round1 · Firefox	6	Wikipedia	1280x800	734	True	9.2	True	True	1360	driver	-
-round1 · Firefox	7	MDN	1280x800	880	True	24.1	True	False	1396	driver	-
-round1 · Firefox	8	Rust	1280x800	402	True	16.8	True	True	1204	driver	-
-round1 · Firefox	9	Python	1280x800	785	True	38.2	True	True	1271	driver	-
-round1 · Firefox	10	Can I use	1280x800	5083	True	8.3	True	True	1550	driver	-
-round1 · Firefox	11	GitHub	1280x800	1633	True	21.0	True	False	1496	driver	-
-round1 · Firefox	12	GitLab	1280x800	2315	True	15.1		True	1394	driver	-
-round1 · Firefox	13	Stack Overflow	1280x800	789		6.5		True	1343	driver	-
-round1 · Firefox	14	npm	1280x800	1160	True	20.9	True	True	1357	driver	-
-round1 · Firefox	15	crates.io	1280x800	734	True	23.1	True	True	1341	driver	-
-round1 · Firefox	16	Hacker News	1280x800	917	True	19.5	True	True	1356	driver	-
-round1 · Firefox	17	BBC	1280x800	1589	True	37.4	True	True	1540	driver	-
-round1 · Firefox	18	Reuters	1280x750	1302		5.7		True	1629	driver	-
-round1 · Firefox	19	Guardian	1280x800	1123	True	16.5	True	True	1542	driver	-
-round1 · Firefox	20	AP	1280x800		True	138.5	True	True	6552	driver	-
-round1 · Firefox	21	Reddit	1280x800	391	True	24.3	True	True	1249	driver	-
-round1 · Firefox	22	Bluesky	1280x800	2211	True	20.2	True	True	1423	driver	-
-round1 · Firefox	23	Mastodon	1280x800	1619	True	14.8	True	True	1535	driver	-
-round1 · Firefox	24	Discourse	1280x800	1674	True	20.6	True	True	1580	driver	-
-round1 · Firefox	25	Lobsters	1280x800	873	True	18.8	True	True	1323	driver	-
-round1 · Firefox	26	Amazon	1280x800	440	True	106.9	True	True	1240	driver	-
-round1 · Firefox	27	eBay	1280x750	1362	True	63.4	True	True	1736	driver	-
-round1 · Firefox	28	Etsy	1280x750	1710	True	16.5	True	True	1613	driver	-
-round1 · Firefox	29	IKEA	1280x800	1731	True	14.4	True	True	1557	driver	-
-round1 · Firefox	30	Best Buy	1280x750	2099	True	52.8	True	True	2009	driver	-
-round1 · Firefox	31	YouTube	1280x800	1496	True	49.6		True	1894	driver	-
-round1 · Firefox	32	Vimeo	1280x800	1882	True	23.2	True	False	1953	driver	-
-round1 · Firefox	33	Twitch	1280x800	1376	True	303.8		True	1686	driver	-
-round1 · Firefox	34	SoundCloud	1280x700	830	True	163.5	True	True	1590	driver	-
-round1 · Firefox	35	Internet Archive	1280x800	1035		5.8		True	1359	driver	-
-round1 · Firefox	36	OpenStreetMap	1280x800		True	11.7		True	1214	driver	-
-round1 · Firefox	37	Google Maps	1280x800	797	True	12.0		True	1585	driver	-
-round1 · Firefox	38	Mapillary	1280x800	3551	True	37.6		True	1673	driver	-
-round1 · Firefox	39	Commons	1280x800	783	True	26.1	True	True	1472	driver	-
-round1 · Firefox	40	Photopea	1280x800	500	True	18.2	True	True	1367	driver	-
-round1 · Firefox	41	Google Docs	1280x800	1222	True	11.0		True	1529	driver	-
-round1 · Firefox	42	Notion	1280x800	1069	True	150.1	True	True	1530	driver	-
-round1 · Firefox	43	Figma	1280x800	737	True	25.9	True	False	1578	driver	-
-round1 · Firefox	44	Trello	1280x800	3268	True	19.5	True	True	2190	driver	-
-round1 · Firefox	45	Excalidraw	1280x800	1235	True	10.9		True	1410	driver	-
-round1 · Firefox	46	NHK	1280x800	1239	True	13.6	True	True	1454	driver	-
-round1 · Firefox	47	Naver	1280x800	6810	True	11.0	True	True	1468	driver	-
-round1 · Firefox	48	Baidu	1280x800	4624	True	14.8		True	1634	driver	-
-round1 · Firefox	49	Al Jazeera	1280x750	1434	True	56.1	True	True	1599	driver	-
-round1 · Firefox	50	Hindi Wikipedia	1280x800	722	True	15.5	True	True	1390	driver	-
-round1 · Armature	1	Google	1280x800	1172	True	8.6		True	422	driver	-
-round1 · Armature	2	Bing	1280x800	775	True	579.5	True	True	446	driver	-
-round1 · Armature	3	DuckDuckGo	1280x800	1655	True	13.5	True	True	527	driver	-
-round1 · Armature	4	Brave Search	1280x800	1180	True	29.1		True	533	driver	-
-round1 · Armature	5	Startpage	1280x800	2070	True	14.3	True	True	546	driver	-
-round1 · Armature	6	Wikipedia	1280x800	484	True	10.9	True	True	415	driver	-
-round1 · Armature	7	MDN	1280x800	460	True	16.3	True	True	471	driver	-
-round1 · Armature	8	Rust	1280x800	591	True	5.5	True	True	379	driver	-
-round1 · Armature	9	Python	1280x800	473	True	4.6	True	True	350	driver	-
-round1 · Armature	10	Can I use	1280x800	3598	True	6.9	True	True	450	driver	-
-round1 · Armature	11	GitHub	1280x800	5481	True	17.2	True	True	571	driver	-
-round1 · Armature	12	GitLab	1280x800		True	72.6		True	561	driver	-
-round1 · Armature	13	Stack Overflow	1280x800	570		6.0		True	292	driver	-
-round1 · Armature	14	npm	1280x800	783	True	6.9		True	378	driver	-
-round1 · Armature	15	crates.io	1280x800	513	True	6.9	True	True	452	driver	-
-round1 · Armature	16	Hacker News	1280x800	824	True	8.5	True	True	336	driver	-
-round1 · Armature	17	BBC	1280x800	1448	True	11.6	True	True	499	driver	-
-round1 · Armature	18	Reuters	1280x800			3997.9		True	480	headed	timed out
-round1 · Armature	19	Guardian	1280x800		True	4076.5	True	True	953	headed	timed out
-round1 · Armature	20	AP	1280x800	697	True	6.6		True	383	driver	-
-round1 · Armature	21	Reddit	1280x800	128					369	headed	Process crash · libswscale assertion · focus: timed out
-round1 · Armature	22	Bluesky	1280x800	2435		2.3		True	429	driver	-
-round1 · Armature	23	Mastodon	1280x800		True	4020.2	True	True	803	headed	timed out
-round1 · Armature	24	Discourse	1280x800	1858	True	8.3	True	True	420	driver	-
-round1 · Armature	25	Lobsters	1280x800	459	True	5.4	True	True	347	driver	-
-round1 · Armature	26	Amazon	1280x800	9199	True	36.2	True	True	827	driver	-
-round1 · Armature	27	eBay	1280x800	292		3.6		True	304	driver	-
-round1 · Armature	28	Etsy	1280x800	739		3.6		True	339	driver	-
-round1 · Armature	29	IKEA	1280x800		True	192.3	True	True	615	driver	-
-round1 · Armature	30	Best Buy	1280x800	3548	True	75.0	True	True	708	driver	-
-round1 · Armature	31	YouTube	1280x800	2253	True	24.5		True	658	driver	-
-round1 · Armature	32	Vimeo	1280x800	2370	True	120.6	True	True	757	driver	-
-round1 · Armature	33	Twitch	1280x800	3032	True	3.7		True	525	driver	Engine crash · probes ran on the crash page
-round1 · Armature	34	SoundCloud	1280x800	1118	True	17.4	True	True	497	driver	-
-round1 · Armature	35	Internet Archive	1280x800	1747		3.1		True	343	driver	-
-round1 · Armature	36	OpenStreetMap	1280x800	1406	True	8.6		True	464	driver	-
-round1 · Armature	37	Google Maps	1280x800	854	True	9.4		True	660	driver	-
-round1 · Armature	38	Mapillary	1280x800	4414	True	3.1		True	752	driver	-
-round1 · Armature	39	Commons	1280x800	857	True	20.2	True	True	495	driver	-
-round1 · Armature	40	Photopea	1280x800	321	True	4.9	True	True	374	driver	-
-round1 · Armature	41	Google Docs	1280x800	1680	True	13.3		True	449	driver	-
-round1 · Armature	42	Notion	1280x800	3885	True	326.8	True	True	575	driver	-
-round1 · Armature	43	Figma	1280x800	1030	True	1467.3	True		546	headed	Process crash · libswscale assertion · scroll: [Errno 104] Connection reset by peer
-round1 · Armature	44	Trello	1280x800		True	4000.0	True	True	427	headed	timed out
-round1 · Armature	45	Excalidraw	1280x800	1406	True	5.7		True	481	driver	-
-round1 · Armature	46	NHK	1280x800	1684	True	30.0	True	True	494	driver	-
-round1 · Armature	47	Naver	1280x800	3120	True	537.9	True	True	737	headed	timed out
-round1 · Armature	48	Baidu	1280x800		True	4007.9		True	461	headed	timed out
-round1 · Armature	49	Al Jazeera								headed	navigation: timed out
-round1 · Armature	50	Hindi Wikipedia	1280x800	917	True	24.2	True	True	466	driver	-
-round2 · Firefox	6	Wikipedia	1280x800	578	True	13.6	True	True	1377	driver	-
-round2 · Firefox	7	MDN	1280x800	552	True	16.7	True	False	1373	driver	-
-round2 · Firefox	8	Rust	1280x800	458	True	12.9	True	True	1269	driver	-
-round2 · Firefox	11	GitHub	1280x800	1282	True	15.9	True	False	1506	driver	-
-round2 · Firefox	16	Hacker News	1280x800	768	True	17.0	True	True	1328	driver	-
-round2 · Firefox	21	Reddit	1280x800	241	True	29.5	True	True	1325	driver	-
-round2 · Firefox	33	Twitch	1280x750	2992	True	20.6		True	2122	driver	-
-round2 · Firefox	43	Figma	1280x800	702	True	18.6	True	False	1554	driver	-
-round2 · Armature	6	Wikipedia	1280x800	355	True	8.9	True	True	419	driver	-
-round2 · Armature	7	MDN	1280x800	369	True	10.5	True	True	464	driver	-
-round2 · Armature	8	Rust	1280x800	339	True	5.4	True	True	376	driver	-
-round2 · Armature	11	GitHub	1280x800	3741	True	10.4	True	True	563	driver	-
-round2 · Armature	16	Hacker News	1280x800	642	True	5.9	True	True	332	driver	-
-round2 · Armature	21	Reddit	1280x800	105					426	headed	focus: timed out
-round2 · Armature	33	Twitch								headed	navigation: timed out
-round2 · Armature	43	Figma	1280x800	823	True	1546.8	True	True	501	headed	timed out
-round2a · Firefox	6	Wikipedia	1280x800	640	True	9.3	True	True	1372	driver	-
-round2a · Firefox	7	MDN	1280x800	495	True	12.9	True	False	1364	driver	-
-round2a · Firefox	8	Rust	1280x800	482	True	11.1	True	True	1324	driver	-
-round2a · Firefox	11	GitHub	1280x800	1585	True	25.8	True	False	1517	driver	-
-round2a · Firefox	16	Hacker News	1280x800	604	True	13.0	True	True	1322	driver	-
-round2a · Firefox	33	Twitch	1280x800	1235	True	346.8		True	1644	driver	-
-round2a · Armature	6	Wikipedia	1280x800	351	True	8.0	True	True	402	driver	-
-round2a · Armature	7	MDN	1280x800	326	True	9.4	True	True	450	driver	-
-round2a · Armature	8	Rust	1280x800	859	True	4.6	True	True	360	driver	-
-round2a · Armature	11	GitHub	1280x800	4142	True	13.9	True	True	556	driver	-
-round2a · Armature	16	Hacker News	1280x800	703	True	5.9	True	True	317	driver	-
-round2a · Armature	33	Twitch								headed	navigation: timed out
-round3 · Firefox	6	Wikipedia	1280x800	804	True	11.1	True	True	1379	driver	-
-round3 · Firefox	7	MDN	1280x800	528	True	30.2	True	False	1379	driver	-
-round3 · Firefox	8	Rust	1280x800	614	True	18.6	True	True	1356	driver	-
-round3 · Firefox	11	GitHub	1280x800	1675	True	33.0	True	False	1520	driver	-
-round3 · Firefox	16	Hacker News	1280x800	761	True	15.1	True	True	1279	driver	-
-round3 · Firefox	21	Reddit	1280x800	329	True	249.6	True	True	1366	driver	-
-round3 · Firefox	31	YouTube	1280x800	1985	True	41.6		True	1684	driver	-
-round3 · Firefox	32	Vimeo	1280x800	1505	True	26.8	True	False	1831	driver	-
-round3 · Firefox	33	Twitch	1280x800	1235	True	513.1		True	1661	driver	-
-round3 · Firefox	34	SoundCloud	1280x700	1057	True	52.2	True	True	1500	driver	-
-round3 · Firefox	43	Figma	1280x800	1111	True	23.0	True	False	1459	driver	-
-round3 · Armature	6	Wikipedia	1280x800	464	True	8.8	True	True	415	driver	-
-round3 · Armature	7	MDN	1280x800	566	True	10.2	True	True	460	driver	-
-round3 · Armature	8	Rust	1280x800	559	True	5.3	True	True	374	driver	-
-round3 · Armature	11	GitHub	1280x800	2692	True	20.6	True	True	559	driver	-
-round3 · Armature	16	Hacker News	1280x800	714	True	4.4	True	True	332	driver	-
-round3 · Armature	21	Reddit	1280x800	116	True	3171.0	True	True	389	headed	timed out
-round3 · Armature	31	YouTube	1280x800	4141	True	7.6		True	702	driver	-
-round3 · Armature	32	Vimeo	1280x800	2461	True	35.4	True	True	767	driver	-
-round3 · Armature	33	Twitch								headed	navigation: timed out
-round3 · Armature	34	SoundCloud	1280x800	1356	True	19.5	True	True	466	driver	-
-round3 · Armature	43	Figma	1280x800	1446	True	74.2	True	True	504	driver	-
+Run	ID	Site	Viewport	Load ms	Focus	Probe ms	Down	Back	RSS MiB	Image	Issue	Section	Section positions	Section back
+original · Firefox	1	Google	1280x800	784	True	26.3		True	1427	driver	-	-	-	-
+original · Firefox	2	Bing	1280x800	500	True	26.9	True	True	1317	driver	-	-	-	-
+original · Firefox	3	DuckDuckGo	1280x800	1093	True	10.0	True	True	1444	driver	-	-	-	-
+original · Firefox	4	Brave Search	1280x800	795	True	16.2		True	1384	driver	-	-	-	-
+original · Firefox	5	Startpage	1280x800	1038	True	15.3	True	True	1453	driver	-	-	-	-
+original · Firefox	6	Wikipedia	1280x800	674	True	10.4	True	True	1312	driver	-	-	-	-
+original · Firefox	7	MDN	1280x800	529	True	13.5	True	False	1247	driver	-	-	-	-
+original · Firefox	8	Rust	1280x800	426	True	78.2	True	True	1214	driver	-	-	-	-
+original · Firefox	9	Python	1280x800	643	True	18.0	True	True	1366	driver	-	-	-	-
+original · Firefox	10	Can I use	1280x750	1859	True	13.5	True	True	1660	driver	-	-	-	-
+original · Firefox	11	GitHub	1280x800	1452	True	20.2	True	False	1518	driver	-	-	-	-
+original · Firefox	12	GitLab	1280x800	1580	True	13.9		True	1526	driver	-	-	-	-
+original · Firefox	13	Stack Overflow	1280x800	687		6.5		True	1406	driver	-	-	-	-
+original · Firefox	14	npm	1280x800	1820	True	26.4	True	True	1442	driver	-	-	-	-
+original · Firefox	15	crates.io	1280x800	684	True	35.8	True	True	1420	driver	-	-	-	-
+original · Firefox	16	Hacker News	1280x800	803	True	17.0	True	True	1306	driver	-	-	-	-
+original · Firefox	17	BBC	1280x800	1121	True	118.4	True	True	1445	driver	-	-	-	-
+original · Firefox	18	Reuters	1280x750	1189		7.4		True	1617	driver	-	-	-	-
+original · Firefox	19	Guardian	1280x800	1035	True	14.7	True	True	1605	driver	-	-	-	-
+original · Firefox	20	AP	1280x800		True	482.2	True	True	7465	driver	-	-	-	-
+original · Firefox	21	Reddit	1280x800	403	True	46.5	True	True	1266	driver	-	-	-	-
+original · Firefox	22	Bluesky	1280x800	2280	True	566.1	True	True	1410	driver	-	-	-	-
+original · Firefox	23	Mastodon	1280x800	1578	True	43.4	True	True	1535	driver	-	-	-	-
+original · Firefox	24	Discourse	1280x800	2066	True	20.6	True	True	1535	driver	-	-	-	-
+original · Firefox	25	Lobsters	1280x800	864	True	17.7	True	True	1337	driver	-	-	-	-
+original · Firefox	26	Amazon	1280x800	564	True	28.8		True	1268	driver	-	-	-	-
+original · Firefox	27	eBay	1280x750	1765	True	93.5	True	True	1725	driver	-	-	-	-
+original · Firefox	28	Etsy	1280x750	2046	True	17.8	True	True	1554	driver	-	-	-	-
+original · Firefox	29	IKEA	1280x800	1837	True	20.6	True	True	1459	driver	-	-	-	-
+original · Firefox	30	Best Buy	1280x750	3054	True	36.3	True	True	2010	driver	-	-	-	-
+original · Firefox	31	YouTube	1280x800	2062	True	20.4		True	1741	driver	-	-	-	-
+original · Firefox	32	Vimeo	1280x800	1276	True	64.0	True	False	1920	driver	-	-	-	-
+original · Firefox	33	Twitch	1280x800	1117	True	69.5		True	1745	driver	-	-	-	-
+original · Firefox	34	SoundCloud	1280x705	900	True	19.9	True	True	1545	driver	-	-	-	-
+original · Firefox	35	Internet Archive	1280x800	1052		9.2	True	True	1375	driver	-	-	-	-
+original · Firefox	36	OpenStreetMap	1280x800	1451	True	13.8		True	1494	driver	-	-	-	-
+original · Firefox	37	Google Maps	1280x800	1358	True	34.6		True	1601	driver	-	-	-	-
+original · Firefox	38	Mapillary	1280x800	3457	True	14.5		True	1680	driver	-	-	-	-
+original · Firefox	39	Commons	1280x800	966	True	26.7	True	True	1479	driver	-	-	-	-
+original · Firefox	40	Photopea	1280x800	448	True	17.8	True	True	1267	driver	-	-	-	-
+original · Firefox	41	Google Docs	1280x800	1524	True	14.6		True	1526	driver	-	-	-	-
+original · Firefox	42	Notion	1280x800	1143	True	356.1	True	True	1579	driver	-	-	-	-
+original · Firefox	43	Figma	1280x800	450	True	30.0	True	False	1566	driver	-	-	-	-
+original · Firefox	44	Trello	1280x800	2933	True	13.0	True	True	2189	driver	-	-	-	-
+original · Firefox	45	Excalidraw	1280x800	1252	True	7.2		True	1504	driver	-	-	-	-
+original · Firefox	46	NHK	1280x800	1300	True	14.8	True	True	1473	driver	-	-	-	-
+original · Firefox	47	Naver	1280x800	8583	True	27.1	True	True	1304	driver	-	-	-	-
+original · Firefox	48	Baidu	1280x800	4744	True	17.2		True	1772	driver	-	-	-	-
+original · Firefox	49	Al Jazeera	1280x750	1846	True	74.0	True	True	1641	driver	-	-	-	-
+original · Firefox	50	Hindi Wikipedia	1280x800	738	True	29.0	True	True	1396	driver	-	-	-	-
+original · Armature	1	Google	1280x800	1070	True	7.1		True	399	driver	-	-	-	-
+original · Armature	2	Bing	1280x800	689	True	294.6	True	True	427	driver	-	-	-	-
+original · Armature	3	DuckDuckGo	1280x800	1536	True	16.9	True	True	509	driver	-	-	-	-
+original · Armature	4	Brave Search	1280x800	988	True	33.6		True	507	driver	-	-	-	-
+original · Armature	5	Startpage	1280x800	1245	True	10.9	True	True	516	driver	-	-	-	-
+original · Armature	6	Wikipedia	1280x800	377	True	9.0	True	True	381	driver	-	-	-	-
+original · Armature	7	MDN	1280x800	386	True	12.4	True	True	413	driver	-	-	-	-
+original · Armature	8	Rust	1280x800	623	True	11.2	True	True	336	driver	-	-	-	-
+original · Armature	9	Python	1280x800	313	True	15.6	True	True	324	driver	-	-	-	-
+original · Armature	10	Can I use	1280x800	1939	True	11.3	True	True	460	driver	-	-	-	-
+original · Armature	11	GitHub	1280x800	2556	True	17.7	True	True	515	driver	-	-	-	-
+original · Armature	12	GitLab	1280x800		True	67.7		True	525	driver	-	-	-	-
+original · Armature	13	Stack Overflow	1280x800	438		11.6		True	278	driver	-	-	-	-
+original · Armature	14	npm	1280x800	621					355	headed	snapshot: timed out	-	-	-
+original · Armature	15	crates.io	1280x800	431	True	11.6	True	True	415	driver	-	-	-	-
+original · Armature	16	Hacker News	1280x800	800	True	5.0	True	True	296	driver	-	-	-	-
+original · Armature	17	BBC	1280x800	1830					483	headed	snapshot: timed out	-	-	-
+original · Armature	18	Reuters	1280x800						1035	headed	snapshot: timed out	-	-	-
+original · Armature	19	Guardian	1280x800						935	headed	snapshot: timed out	-	-	-
+original · Armature	20	AP	1280x800	608					352	headed	snapshot: timed out	-	-	-
+original · Armature	21	Reddit	1280x800	112					307	headed	snapshot: timed out	-	-	-
+original · Armature	22	Bluesky	1280x800	2762		2.3		True	400	driver	-	-	-	-
+original · Armature	23	Mastodon	1280x800	1724	True	250.6	True	True	474	driver	-	-	-	-
+original · Armature	24	Discourse	1280x800	2329	True	9.3	True	True	387	driver	-	-	-	-
+original · Armature	25	Lobsters	1280x800	579	True	11.1	True	True	325	driver	-	-	-	-
+original · Armature	26	Amazon	1280x800	545					294	headed	snapshot: timed out	-	-	-
+original · Armature	27	eBay	1280x800	292		2.5		True	277	driver	-	-	-	-
+original · Armature	28	Etsy	1280x800	728		2.4		True	312	driver	-	-	-	-
+original · Armature	29	IKEA	1280x800		True	165.5	True	True	617	driver	-	-	-	-
+original · Armature	30	Best Buy	1280x800	4221	True	43.4	True	True	695	driver	-	-	-	-
+original · Armature	31	YouTube	1280x800	3035	True	8.8		True	629	driver	-	-	-	-
+original · Armature	32	Vimeo	1280x800	2790	True	79.0	True	True	727	driver	-	-	-	-
+original · Armature	33	Twitch	1280x800	4066	True	9.0	True	True	524	driver	Engine crash · probes ran on the crash page	-	-	-
+original · Armature	34	SoundCloud	1280x800	1284					430	headed	snapshot: timed out	-	-	-
+original · Armature	35	Internet Archive	1280x800	983		12.5		True	310	driver	-	-	-	-
+original · Armature	36	OpenStreetMap	1280x800	1558	True	11.3		True	438	driver	-	-	-	-
+original · Armature	37	Google Maps	1280x800	1218	True	69.9		True	608	driver	-	-	-	-
+original · Armature	38	Mapillary	1280x800	4566	True	5.0		True	695	driver	-	-	-	-
+original · Armature	39	Commons	1280x800	903	True	38.9	True	True	525	driver	-	-	-	-
+original · Armature	40	Photopea	1280x800	444	True	8.7	True	True	346	driver	-	-	-	-
+original · Armature	41	Google Docs	1280x800	2305	True	25.2		True	429	driver	-	-	-	-
+original · Armature	42	Notion	1280x800	6170	True	185.3	True	True	556	driver	-	-	-	-
+original · Armature	43	Figma	1280x800	1097					474	headed	snapshot: timed out	-	-	-
+original · Armature	44	Trello	1280x800	1567	True	5.5	True	True	805	driver	-	-	-	-
+original · Armature	45	Excalidraw	1280x800	1663	True	5.6		True	457	driver	-	-	-	-
+original · Armature	46	NHK	1280x800	1968					538	headed	snapshot: timed out	-	-	-
+original · Armature	47	Naver	1280x800	3172					744	headed	snapshot: timed out	-	-	-
+original · Armature	48	Baidu	1280x800	6170	True	10.2		True	781	driver	-	-	-	-
+original · Armature	49	Al Jazeera	1280x800	6243	True	100.1	True	True	747	driver	-	-	-	-
+original · Armature	50	Hindi Wikipedia	1280x800	2115	True	25.1	True	True	403	driver	-	-	-	-
+round1 · Firefox	1	Google	1280x800	816	True	8.4		True	1338	driver	-	-	-	-
+round1 · Firefox	2	Bing	1280x800	1233	True	13.0	True	True	1426	driver	-	-	-	-
+round1 · Firefox	3	DuckDuckGo	1280x800	1156	True	7.4	True	True	1436	driver	-	-	-	-
+round1 · Firefox	4	Brave Search	1280x800	1120	True	10.0		True	1324	driver	-	-	-	-
+round1 · Firefox	5	Startpage	1280x800	1590	True	18.5	True	True	1377	driver	-	-	-	-
+round1 · Firefox	6	Wikipedia	1280x800	734	True	9.2	True	True	1360	driver	-	-	-	-
+round1 · Firefox	7	MDN	1280x800	880	True	24.1	True	False	1396	driver	-	-	-	-
+round1 · Firefox	8	Rust	1280x800	402	True	16.8	True	True	1204	driver	-	-	-	-
+round1 · Firefox	9	Python	1280x800	785	True	38.2	True	True	1271	driver	-	-	-	-
+round1 · Firefox	10	Can I use	1280x800	5083	True	8.3	True	True	1550	driver	-	-	-	-
+round1 · Firefox	11	GitHub	1280x800	1633	True	21.0	True	False	1496	driver	-	-	-	-
+round1 · Firefox	12	GitLab	1280x800	2315	True	15.1		True	1394	driver	-	-	-	-
+round1 · Firefox	13	Stack Overflow	1280x800	789		6.5		True	1343	driver	-	-	-	-
+round1 · Firefox	14	npm	1280x800	1160	True	20.9	True	True	1357	driver	-	-	-	-
+round1 · Firefox	15	crates.io	1280x800	734	True	23.1	True	True	1341	driver	-	-	-	-
+round1 · Firefox	16	Hacker News	1280x800	917	True	19.5	True	True	1356	driver	-	-	-	-
+round1 · Firefox	17	BBC	1280x800	1589	True	37.4	True	True	1540	driver	-	-	-	-
+round1 · Firefox	18	Reuters	1280x750	1302		5.7		True	1629	driver	-	-	-	-
+round1 · Firefox	19	Guardian	1280x800	1123	True	16.5	True	True	1542	driver	-	-	-	-
+round1 · Firefox	20	AP	1280x800		True	138.5	True	True	6552	driver	-	-	-	-
+round1 · Firefox	21	Reddit	1280x800	391	True	24.3	True	True	1249	driver	-	-	-	-
+round1 · Firefox	22	Bluesky	1280x800	2211	True	20.2	True	True	1423	driver	-	-	-	-
+round1 · Firefox	23	Mastodon	1280x800	1619	True	14.8	True	True	1535	driver	-	-	-	-
+round1 · Firefox	24	Discourse	1280x800	1674	True	20.6	True	True	1580	driver	-	-	-	-
+round1 · Firefox	25	Lobsters	1280x800	873	True	18.8	True	True	1323	driver	-	-	-	-
+round1 · Firefox	26	Amazon	1280x800	440	True	106.9	True	True	1240	driver	-	-	-	-
+round1 · Firefox	27	eBay	1280x750	1362	True	63.4	True	True	1736	driver	-	-	-	-
+round1 · Firefox	28	Etsy	1280x750	1710	True	16.5	True	True	1613	driver	-	-	-	-
+round1 · Firefox	29	IKEA	1280x800	1731	True	14.4	True	True	1557	driver	-	-	-	-
+round1 · Firefox	30	Best Buy	1280x750	2099	True	52.8	True	True	2009	driver	-	-	-	-
+round1 · Firefox	31	YouTube	1280x800	1496	True	49.6		True	1894	driver	-	-	-	-
+round1 · Firefox	32	Vimeo	1280x800	1882	True	23.2	True	False	1953	driver	-	-	-	-
+round1 · Firefox	33	Twitch	1280x800	1376	True	303.8		True	1686	driver	-	-	-	-
+round1 · Firefox	34	SoundCloud	1280x700	830	True	163.5	True	True	1590	driver	-	-	-	-
+round1 · Firefox	35	Internet Archive	1280x800	1035		5.8		True	1359	driver	-	-	-	-
+round1 · Firefox	36	OpenStreetMap	1280x800		True	11.7		True	1214	driver	-	-	-	-
+round1 · Firefox	37	Google Maps	1280x800	797	True	12.0		True	1585	driver	-	-	-	-
+round1 · Firefox	38	Mapillary	1280x800	3551	True	37.6		True	1673	driver	-	-	-	-
+round1 · Firefox	39	Commons	1280x800	783	True	26.1	True	True	1472	driver	-	-	-	-
+round1 · Firefox	40	Photopea	1280x800	500	True	18.2	True	True	1367	driver	-	-	-	-
+round1 · Firefox	41	Google Docs	1280x800	1222	True	11.0		True	1529	driver	-	-	-	-
+round1 · Firefox	42	Notion	1280x800	1069	True	150.1	True	True	1530	driver	-	-	-	-
+round1 · Firefox	43	Figma	1280x800	737	True	25.9	True	False	1578	driver	-	-	-	-
+round1 · Firefox	44	Trello	1280x800	3268	True	19.5	True	True	2190	driver	-	-	-	-
+round1 · Firefox	45	Excalidraw	1280x800	1235	True	10.9		True	1410	driver	-	-	-	-
+round1 · Firefox	46	NHK	1280x800	1239	True	13.6	True	True	1454	driver	-	-	-	-
+round1 · Firefox	47	Naver	1280x800	6810	True	11.0	True	True	1468	driver	-	-	-	-
+round1 · Firefox	48	Baidu	1280x800	4624	True	14.8		True	1634	driver	-	-	-	-
+round1 · Firefox	49	Al Jazeera	1280x750	1434	True	56.1	True	True	1599	driver	-	-	-	-
+round1 · Firefox	50	Hindi Wikipedia	1280x800	722	True	15.5	True	True	1390	driver	-	-	-	-
+round1 · Armature	1	Google	1280x800	1172	True	8.6		True	422	driver	-	-	-	-
+round1 · Armature	2	Bing	1280x800	775	True	579.5	True	True	446	driver	-	-	-	-
+round1 · Armature	3	DuckDuckGo	1280x800	1655	True	13.5	True	True	527	driver	-	-	-	-
+round1 · Armature	4	Brave Search	1280x800	1180	True	29.1		True	533	driver	-	-	-	-
+round1 · Armature	5	Startpage	1280x800	2070	True	14.3	True	True	546	driver	-	-	-	-
+round1 · Armature	6	Wikipedia	1280x800	484	True	10.9	True	True	415	driver	-	-	-	-
+round1 · Armature	7	MDN	1280x800	460	True	16.3	True	True	471	driver	-	-	-	-
+round1 · Armature	8	Rust	1280x800	591	True	5.5	True	True	379	driver	-	-	-	-
+round1 · Armature	9	Python	1280x800	473	True	4.6	True	True	350	driver	-	-	-	-
+round1 · Armature	10	Can I use	1280x800	3598	True	6.9	True	True	450	driver	-	-	-	-
+round1 · Armature	11	GitHub	1280x800	5481	True	17.2	True	True	571	driver	-	-	-	-
+round1 · Armature	12	GitLab	1280x800		True	72.6		True	561	driver	-	-	-	-
+round1 · Armature	13	Stack Overflow	1280x800	570		6.0		True	292	driver	-	-	-	-
+round1 · Armature	14	npm	1280x800	783	True	6.9		True	378	driver	-	-	-	-
+round1 · Armature	15	crates.io	1280x800	513	True	6.9	True	True	452	driver	-	-	-	-
+round1 · Armature	16	Hacker News	1280x800	824	True	8.5	True	True	336	driver	-	-	-	-
+round1 · Armature	17	BBC	1280x800	1448	True	11.6	True	True	499	driver	-	-	-	-
+round1 · Armature	18	Reuters	1280x800			3997.9		True	480	headed	timed out	-	-	-
+round1 · Armature	19	Guardian	1280x800		True	4076.5	True	True	953	headed	timed out	-	-	-
+round1 · Armature	20	AP	1280x800	697	True	6.6		True	383	driver	-	-	-	-
+round1 · Armature	21	Reddit	1280x800	128					369	headed	Process crash · libswscale assertion · focus: timed out	-	-	-
+round1 · Armature	22	Bluesky	1280x800	2435		2.3		True	429	driver	-	-	-	-
+round1 · Armature	23	Mastodon	1280x800		True	4020.2	True	True	803	headed	timed out	-	-	-
+round1 · Armature	24	Discourse	1280x800	1858	True	8.3	True	True	420	driver	-	-	-	-
+round1 · Armature	25	Lobsters	1280x800	459	True	5.4	True	True	347	driver	-	-	-	-
+round1 · Armature	26	Amazon	1280x800	9199	True	36.2	True	True	827	driver	-	-	-	-
+round1 · Armature	27	eBay	1280x800	292		3.6		True	304	driver	-	-	-	-
+round1 · Armature	28	Etsy	1280x800	739		3.6		True	339	driver	-	-	-	-
+round1 · Armature	29	IKEA	1280x800		True	192.3	True	True	615	driver	-	-	-	-
+round1 · Armature	30	Best Buy	1280x800	3548	True	75.0	True	True	708	driver	-	-	-	-
+round1 · Armature	31	YouTube	1280x800	2253	True	24.5		True	658	driver	-	-	-	-
+round1 · Armature	32	Vimeo	1280x800	2370	True	120.6	True	True	757	driver	-	-	-	-
+round1 · Armature	33	Twitch	1280x800	3032	True	3.7		True	525	driver	Engine crash · probes ran on the crash page	-	-	-
+round1 · Armature	34	SoundCloud	1280x800	1118	True	17.4	True	True	497	driver	-	-	-	-
+round1 · Armature	35	Internet Archive	1280x800	1747		3.1		True	343	driver	-	-	-	-
+round1 · Armature	36	OpenStreetMap	1280x800	1406	True	8.6		True	464	driver	-	-	-	-
+round1 · Armature	37	Google Maps	1280x800	854	True	9.4		True	660	driver	-	-	-	-
+round1 · Armature	38	Mapillary	1280x800	4414	True	3.1		True	752	driver	-	-	-	-
+round1 · Armature	39	Commons	1280x800	857	True	20.2	True	True	495	driver	-	-	-	-
+round1 · Armature	40	Photopea	1280x800	321	True	4.9	True	True	374	driver	-	-	-	-
+round1 · Armature	41	Google Docs	1280x800	1680	True	13.3		True	449	driver	-	-	-	-
+round1 · Armature	42	Notion	1280x800	3885	True	326.8	True	True	575	driver	-	-	-	-
+round1 · Armature	43	Figma	1280x800	1030	True	1467.3	True		546	headed	Process crash · libswscale assertion · scroll: [Errno 104] Connection reset by peer	-	-	-
+round1 · Armature	44	Trello	1280x800		True	4000.0	True	True	427	headed	timed out	-	-	-
+round1 · Armature	45	Excalidraw	1280x800	1406	True	5.7		True	481	driver	-	-	-	-
+round1 · Armature	46	NHK	1280x800	1684	True	30.0	True	True	494	driver	-	-	-	-
+round1 · Armature	47	Naver	1280x800	3120	True	537.9	True	True	737	headed	timed out	-	-	-
+round1 · Armature	48	Baidu	1280x800		True	4007.9		True	461	headed	timed out	-	-	-
+round1 · Armature	49	Al Jazeera								headed	navigation: timed out	-	-	-
+round1 · Armature	50	Hindi Wikipedia	1280x800	917	True	24.2	True	True	466	driver	-	-	-	-
+round2 · Firefox	6	Wikipedia	1280x800	578	True	13.6	True	True	1377	driver	-	-	-	-
+round2 · Firefox	7	MDN	1280x800	552	True	16.7	True	False	1373	driver	-	-	-	-
+round2 · Firefox	8	Rust	1280x800	458	True	12.9	True	True	1269	driver	-	-	-	-
+round2 · Firefox	11	GitHub	1280x800	1282	True	15.9	True	False	1506	driver	-	-	-	-
+round2 · Firefox	16	Hacker News	1280x800	768	True	17.0	True	True	1328	driver	-	-	-	-
+round2 · Firefox	21	Reddit	1280x800	241	True	29.5	True	True	1325	driver	-	-	-	-
+round2 · Firefox	33	Twitch	1280x750	2992	True	20.6		True	2122	driver	-	-	-	-
+round2 · Firefox	43	Figma	1280x800	702	True	18.6	True	False	1554	driver	-	-	-	-
+round2 · Armature	6	Wikipedia	1280x800	355	True	8.9	True	True	419	driver	-	-	-	-
+round2 · Armature	7	MDN	1280x800	369	True	10.5	True	True	464	driver	-	-	-	-
+round2 · Armature	8	Rust	1280x800	339	True	5.4	True	True	376	driver	-	-	-	-
+round2 · Armature	11	GitHub	1280x800	3741	True	10.4	True	True	563	driver	-	-	-	-
+round2 · Armature	16	Hacker News	1280x800	642	True	5.9	True	True	332	driver	-	-	-	-
+round2 · Armature	21	Reddit	1280x800	105					426	headed	focus: timed out	-	-	-
+round2 · Armature	33	Twitch								headed	navigation: timed out	-	-	-
+round2 · Armature	43	Figma	1280x800	823	True	1546.8	True	True	501	headed	timed out	-	-	-
+round2a · Firefox	6	Wikipedia	1280x800	640	True	9.3	True	True	1372	driver	-	-	-	-
+round2a · Firefox	7	MDN	1280x800	495	True	12.9	True	False	1364	driver	-	-	-	-
+round2a · Firefox	8	Rust	1280x800	482	True	11.1	True	True	1324	driver	-	-	-	-
+round2a · Firefox	11	GitHub	1280x800	1585	True	25.8	True	False	1517	driver	-	-	-	-
+round2a · Firefox	16	Hacker News	1280x800	604	True	13.0	True	True	1322	driver	-	-	-	-
+round2a · Firefox	33	Twitch	1280x800	1235	True	346.8		True	1644	driver	-	-	-	-
+round2a · Armature	6	Wikipedia	1280x800	351	True	8.0	True	True	402	driver	-	-	-	-
+round2a · Armature	7	MDN	1280x800	326	True	9.4	True	True	450	driver	-	-	-	-
+round2a · Armature	8	Rust	1280x800	859	True	4.6	True	True	360	driver	-	-	-	-
+round2a · Armature	11	GitHub	1280x800	4142	True	13.9	True	True	556	driver	-	-	-	-
+round2a · Armature	16	Hacker News	1280x800	703	True	5.9	True	True	317	driver	-	-	-	-
+round2a · Armature	33	Twitch								headed	navigation: timed out	-	-	-
+round3 · Firefox	6	Wikipedia	1280x800	804	True	11.1	True	True	1379	driver	-	-	-	-
+round3 · Firefox	7	MDN	1280x800	528	True	30.2	True	False	1379	driver	-	-	-	-
+round3 · Firefox	8	Rust	1280x800	614	True	18.6	True	True	1356	driver	-	-	-	-
+round3 · Firefox	11	GitHub	1280x800	1675	True	33.0	True	False	1520	driver	-	-	-	-
+round3 · Firefox	16	Hacker News	1280x800	761	True	15.1	True	True	1279	driver	-	-	-	-
+round3 · Firefox	21	Reddit	1280x800	329	True	249.6	True	True	1366	driver	-	-	-	-
+round3 · Firefox	31	YouTube	1280x800	1985	True	41.6		True	1684	driver	-	-	-	-
+round3 · Firefox	32	Vimeo	1280x800	1505	True	26.8	True	False	1831	driver	-	-	-	-
+round3 · Firefox	33	Twitch	1280x800	1235	True	513.1		True	1661	driver	-	-	-	-
+round3 · Firefox	34	SoundCloud	1280x700	1057	True	52.2	True	True	1500	driver	-	-	-	-
+round3 · Firefox	43	Figma	1280x800	1111	True	23.0	True	False	1459	driver	-	-	-	-
+round3 · Armature	6	Wikipedia	1280x800	464	True	8.8	True	True	415	driver	-	-	-	-
+round3 · Armature	7	MDN	1280x800	566	True	10.2	True	True	460	driver	-	-	-	-
+round3 · Armature	8	Rust	1280x800	559	True	5.3	True	True	374	driver	-	-	-	-
+round3 · Armature	11	GitHub	1280x800	2692	True	20.6	True	True	559	driver	-	-	-	-
+round3 · Armature	16	Hacker News	1280x800	714	True	4.4	True	True	332	driver	-	-	-	-
+round3 · Armature	21	Reddit	1280x800	116	True	3171.0	True	True	389	headed	timed out	-	-	-
+round3 · Armature	31	YouTube	1280x800	4141	True	7.6		True	702	driver	-	-	-	-
+round3 · Armature	32	Vimeo	1280x800	2461	True	35.4	True	True	767	driver	-	-	-	-
+round3 · Armature	33	Twitch								headed	navigation: timed out	-	-	-
+round3 · Armature	34	SoundCloud	1280x800	1356	True	19.5	True	True	466	driver	-	-	-	-
+round3 · Armature	43	Figma	1280x800	1446	True	74.2	True	True	504	driver	-	-	-	-
+round3-history · Firefox	6	Wikipedia	1280x800	748	True	9.5	True	True	1376	driver	-	no distant section link	-	-
+round3-history · Firefox	7	MDN	1280x800	701	True	19.5	True	False	1372	driver	-	#guides	39.75 > 1271.933349609375 > 40.43333435058594	True
+round3-history · Firefox	8	Rust	1280x800	567	True	12.4	True	True	1358	driver	-	no distant section link	-	-
+round3-history · Firefox	9	Python	1280x800	600	True	14.8	True	True	1334	driver	-	no distant section link	-	-
+round3-history · Firefox	11	GitHub	1280x800	1550	True	24.5	True	False	1503	driver	-	manual	-	-
+round3-history · Firefox	13	Stack Overflow	1280x800	701		6.2		True	1399	driver	-	no distant section link	-	-
+round3-history · Firefox	14	npm	1280x800	1416	True	25.3	True	True	1424	driver	-	manual	-	-
+round3-history · Firefox	16	Hacker News	1280x800	799	True	17.3	True	True	1313	driver	-	no distant section link	-	-
+round3-history · Firefox	17	BBC	1280x750	4104	True	25.3	True	True	2421	driver	-	no distant section link	-	-
+round3-history · Firefox	40	Photopea	1280x800	535	True	15.9	True	True	1395	driver	-	no distant section link	-	-
+round3-history · Firefox	50	Hindi Wikipedia	1280x800	1031	True	24.9	True	True	1391	driver	-	no distant section link	-	-
+round3-history · Armature	6	Wikipedia	1280x800	397	True	17.1	True	True	401	driver	-	no distant section link	-	-
+round3-history · Armature	7	MDN	1280x800	3441	True	9.9	True	True	450	driver	-	#guides	0 > 1371 > 1371	False
+round3-history · Armature	8	Rust	1280x800	601	True	5.5	True	True	359	driver	-	no distant section link	-	-
+round3-history · Armature	9	Python	1280x800	337	True	8.4	True	True	350	driver	-	no distant section link	-	-
+round3-history · Armature	11	GitHub	1280x800	2418	True	18.0	True	True	540	driver	-	manual	-	-
+round3-history · Armature	13	Stack Overflow	1280x800	863		658.6		True	272	driver	-	no distant section link	-	-
+round3-history · Armature	14	npm	1280x800	755	True	11.1		True	385	driver	-	no distant section link	-	-
+round3-history · Armature	16	Hacker News	1280x800	726	True	7.2	True	True	322	driver	-	no distant section link	-	-
+round3-history · Armature	17	BBC	1280x800	1973	True	53.4	True	True	515	driver	-	no distant section link	-	-
+round3-history · Armature	40	Photopea	1280x800	390	True	9.8	True	True	373	driver	-	no distant section link	-	-
+round3-history · Armature	50	Hindi Wikipedia	1280x800	858	True	29.4	True	True	468	driver	-	no distant section link	-	-
+round4 · Firefox	6	Wikipedia	1280x800	900	True	8.8	True	True	1381	driver	-	no distant section link	-	-
+round4 · Firefox	7	MDN	1280x800	672	True	13.1	True	False	1403	driver	-	#guides	48.349998474121094 > 1272.0833740234375 > 48.98333358764648	True
+round4 · Firefox	8	Rust	1280x800	492	True	41.9	True	True	1317	driver	-	no distant section link	-	-
+round4 · Firefox	9	Python	1280x800	649	True	18.9	True	True	1332	driver	-	no distant section link	-	-
+round4 · Firefox	11	GitHub	1280x800	1456	True	20.6	True	False	1518	driver	-	manual	-	-
+round4 · Firefox	13	Stack Overflow	1280x800	664		8.3		True	1371	driver	-	no distant section link	-	-
+round4 · Firefox	14	npm	1280x800	1016	True	22.9	True	True	1418	driver	-	manual	-	-
+round4 · Firefox	16	Hacker News	1280x800	616	True	18.0	True	True	1211	driver	-	no distant section link	-	-
+round4 · Firefox	17	BBC	1280x750		True	22.8	True	True	3566	driver	-	no distant section link	-	-
+round4 · Firefox	40	Photopea	1280x800	559	True	18.0	True	True	1379	driver	-	no distant section link	-	-
+round4 · Firefox	50	Hindi Wikipedia	1280x800	1040	True	28.6	True	True	1411	driver	-	no distant section link	-	-
+round4 · Armature	6	Wikipedia	1280x800	368	True	9.7	True	True	420	driver	-	no distant section link	-	-
+round4 · Armature	7	MDN	1280x800	557	True	10.6	True	True	463	driver	-	#guides	0 > 1371 > 0	True
+round4 · Armature	8	Rust	1280x800	486	True	4.3	True	True	378	driver	-	no distant section link	-	-
+round4 · Armature	9	Python	1280x800	356	True	7.7	True	True	364	driver	-	no distant section link	-	-
+round4 · Armature	11	GitHub	1280x800	2674	True	12.7	True	True	562	driver	-	manual	-	-
+round4 · Armature	13	Stack Overflow	1280x800	931		604.7		True	296	driver	-	no distant section link	-	-
+round4 · Armature	14	npm	1280x800	427	True	6.6		True	410	driver	-	no distant section link	-	-
+round4 · Armature	16	Hacker News	1280x800	689	True	5.1	True	True	337	driver	-	no distant section link	-	-
+round4 · Armature	17	BBC	1280x800	1883	True	12.2	True	True	517	driver	-	no distant section link	-	-
+round4 · Armature	40	Photopea	1280x800	280	True	8.3	True	True	388	driver	-	no distant section link	-	-
+round4 · Armature	50	Hindi Wikipedia	1280x800	885	True	31.8	True	True	482	driver	-	no distant section link	-	-

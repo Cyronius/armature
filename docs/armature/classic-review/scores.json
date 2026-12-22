@@ -47,15 +47,49 @@
         30,
         28
       ]
+    },
+    {
+      "name": "Round 3",
+      "revision": "9d7ff48ca46",
+      "scores": [
+        33,
+        34,
+        32,
+        28,
+        28,
+        29,
+        29
+      ]
     }
   ],
   "findings": [
-    "The seven reviewers averaged 28.6 out of 40. Riley scored Classic lowest at 26. The target is 36 with every reviewer at 32 or higher.",
-    "Middle-click now keeps the page in front. Reopening a local tab works. Four reviewers still lost a form draft after reopening.",
-    "Round 3 now stops slow requests and resumes keyboard navigation from the match. The third new tab can still lose typed input.",
-    "Websites contains two full runs and three focused repeats. Compare the MDN and Rust fixes below. Twitch still times out and the third round needed a desktop retry for Reddit."
+    "Classic averaged 30.4 out of 40. Riley and Casey scored it 28. Four reviewers were below 32. The goal is a mean of 36 with everyone at 32 or higher.",
+    "The seven reviewers checked both browsers in isolated desktop sessions. Escape and Stop worked during a delayed reply. Four reviewers reported dropped or misdirected typing and three lost form text on undo.",
+    "Back removed the section fragment but left the page at the same position. Replacing an unfinished navigation could silently discard the second address.",
+    "Use the menus to compare any captured pair. Load and input measurements are diagnostic samples. Check the screenshots for incomplete pages and gates.",
+    "Round 4 desktop checks now recover the local draft and reading position. At MDN, Back from Guides returned to 0 px instead of staying at 1,371 px. The previous critiques above predate those fixes."
   ],
   "examples": [
+    [
+      "Restore a draft",
+      "ux/26"
+    ],
+    [
+      "Back from Section 7",
+      "ux/25"
+    ],
+    [
+      "Resume an address",
+      "ux/23"
+    ],
+    [
+      "Replace a slow page",
+      "ux/27"
+    ],
+    [
+      "MDN Back position",
+      "web/7/round3-history-armature/round4-armature"
+    ],
     [
       "Stop before headers",
       "ux/17"
@@ -65,7 +99,7 @@
       "ux/18"
     ],
     [
-      "Lost query",
+      "Third tab input",
       "ux/20"
     ],
     [

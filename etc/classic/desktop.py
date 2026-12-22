@@ -154,7 +154,26 @@ with open(test / "session.log", "w") as log:
         shot("closed")
         key(37, 50, 28)
         shot("reopen")
-        for _ in range(11):
+        # Return to Field notes, leave an unfinished edit and open two
+        # consecutive address fields. Local files must stay out of disk history.
+        key(37, 50, 23)
+        time.sleep(0.5)
+        click(515, 244 if sys.argv[1] != "firefox" else 255)
+        for k in [27, 31, 55, 26, 27]:
+            key(k)
+        shot("before-undo")
+        key(37, 25)
+        time.sleep(0.5)
+        key(37, 50, 28)
+        time.sleep(0.6)
+        shot("after-undo")
+        for label, codes in (("rain", [27, 38, 31, 57]), ("maps", [58, 38, 33, 39])):
+            key(37, 28)
+            time.sleep(0.3)
+            for k in codes:
+                key(k)
+            shot(label)
+        for _ in range(9):
             key(37, 28)
             time.sleep(0.2)
         shot("overflow")

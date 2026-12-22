@@ -47,6 +47,44 @@ return [y,h,innerHeight];
 """
 
 
+# Choose an existing section link, without running arbitrary click handlers.
+# The location check keeps Back within a newly created same-document entry.
+SECTION = """
+if (history.scrollRestoration !== "auto") return "manual";
+if (location.hash) return "already at fragment";
+for (const link of document.querySelectorAll('a[href^="#"]')) {
+    const id = link.hash.slice(1);
+    if (!/^[a-zA-Z0-9_-]+$/.test(id)) continue;
+    const element = document.getElementById(id);
+    if (!element || !element.getClientRects().length) continue;
+    if (element.getBoundingClientRect().top < innerHeight) continue;
+    const before = [id, location.href, history.length, scrollY];
+    location.hash = id;
+    return before;
+}
+return "no distant section link";
+"""
+
+
+def visit_section(js):
+    start = js(SECTION)
+    if not isinstance(start, list):
+        return {"fragment": start or "unavailable"}
+    section, url, count, position = start
+    time.sleep(0.6)
+    at, length, offset = js("return [location.href, history.length, scrollY]")
+    if at != url + "#" + section or length != count + 1:
+        return {"fragment": "unexpected history change"}
+    js("history.back(); return true")
+    time.sleep(0.65)
+    final, restored = js("return [location.href, scrollY]")
+    return {
+        "fragment": "#" + section,
+        "positions": [position, offset, restored],
+        "restored": bool(final == url and abs(restored - position) <= 2 and abs(offset - position) > 2),
+    }
+
+
 def memory(pid):
     """Sum RSS for descendants still in the process tree at this instant."""
     pending = [pid]
@@ -184,6 +222,9 @@ def visit(args, engine, url, stem, folder):
             js(f"window.scrollTo(0,{y}); return true")
             time.sleep(0.25)
             result["return"] = abs(js("return scrollY") - y) < 2
+            if args.sections:
+                phase = "section"
+                result.update(visit_section(js))
         except Exception as exc:
             result["error"] = phase + ": " + str(exc)[:160]
         finally:
@@ -207,6 +248,7 @@ def main():
     parser.add_argument("--binary", default="target/release/servoshell")
     parser.add_argument("--driver", default="geckodriver")
     parser.add_argument("--port", default=18775, type=int)
+    parser.add_argument("--sections", action="store_true", help="Navigate to an existing section and go back")
     parser.add_argument("--sites", type=int, nargs="+")
     parser.add_argument("--baseline", action="store_true", help="Desktop prefs before CSS masking")
     args = parser.parse_args()
@@ -223,6 +265,8 @@ def main():
         "firefox": subprocess.check_output(["firefox", "--version"], text=True).strip(),
         "driver": subprocess.check_output([args.driver, "--version"], text=True).splitlines()[0],
     }
+    if args.sections:
+        meta["sections"] = True
     path = target / "run.json"
     if path.exists() and json.loads(path.read_text()) != meta:
         parser.error("Different executable or preferences. Use a new round.")

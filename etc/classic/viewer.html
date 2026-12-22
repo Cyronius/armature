@@ -74,7 +74,7 @@ footer{border-top:1px solid var(--line)}
 <span class="space" id="caption" aria-live="polite"></span></footer>
 <section id="notes" hidden>
 <h2>Read the picture first</h2>
-<p>Use the menus above each image to compare engines or different rounds of one engine. A missing capture, blocked request or consent page is a result. Matching titles and a successful focus probe do not establish that the site works.</p>
+<p>The latest option follows each site's most recent attempt, including failures. The run name appears next to the times. Use the menus above each image to compare engines or different rounds of one engine. A missing capture, blocked request or consent page is a result. Matching titles and a successful focus probe do not establish that the site works.</p>
 <p>Load measures the elapsed time from WebDriver navigation until the first observed complete document. Focus measures the round trip for locating and focusing one visible link, button or search input. Scroll probes move down 400 CSS pixels and back. A dash means the measurement is unavailable or the page did not scroll. RSS sums the process tree at capture and double-counts shared pages.</p>
 <p>These are single cold visits under shared machine load, with live sites and software rendering. Treat the timings as diagnostics. Timed-out visits, unequal viewports, different site content and verification pages cannot support speed claims.</p>
 </section>
@@ -137,15 +137,16 @@ function chooseMode() {
   cases = ux ? db.workflows.sites : db.sites;
   series = ux ? db.workflows.series : db.series;
   const labels = Object.keys(series);
-  const widest = labels.reduce((best,key)=>Object.keys(series[key]).length>=Object.keys(series[best]).length ? key : best, labels[0]);
-  const paired = Math.max(0,labels.indexOf(widest)) & ~1;
   panels.forEach((panel,i)=>{
     const select=panel.querySelector("select");
     select.replaceChildren(...labels.map(k=>new Option(k,k)));
     if (ux) {
       select.prepend(i ? new Option("Latest Classic capture","latest") : new Option("Earliest Classic capture","earliest"));
       select.selectedIndex=0;
-    } else select.selectedIndex=paired+i;
+    } else {
+      select.prepend(new Option("Latest Firefox","firefox"),new Option("Latest Armature","armature"));
+      select.selectedIndex=i;
+    }
     select.onchange=draw;
   });
   $("query").value="";
@@ -167,15 +168,19 @@ function draw() {
   $("caption").textContent=item?.[3] || (item ? item[1] : "No matching cases");
   panels.forEach((panel,i)=>{
     const selected=panel.querySelector("select").value;
-    const auto=selected==="latest" || selected==="earliest";
-    const runs=Object.keys(series).filter(key=>key.includes("Classic") && series[key][value()]);
-    const label=auto ? runs[selected==="latest" ? runs.length-1 : 0] : selected;
+    const paired=selected==="firefox" || selected==="armature";
+    const auto=paired || selected==="latest" || selected==="earliest";
+    const runs=Object.keys(series).filter(key=>series[key][value()] && (paired ?
+      key.toLowerCase().endsWith(" · "+selected) : key.includes("Classic")));
+    if (paired) runs.sort((a,b)=>(series[a][value()].utc||"").localeCompare(series[b][value()].utc||""));
+    const label=auto ? runs[selected==="earliest" ? 0 : runs.length-1] : selected;
     const record=series[label]?.[value()];
     const box=views[i], metrics=panel.querySelector(".metrics");
     box.replaceChildren();
     metrics.textContent=(auto && label ? label+"  ·  " : "")+(record?.note || (!record ? "" :
       ["Load "+metric(record.load," ms"),"Focus "+yes(record.focus?.[0])+" "+metric(record.response," ms"),
-       "Scroll "+yes(record.scroll),"Return "+yes(record.return),metric(record.rss," MiB RSS"),record.viewport?.join(" × ")].filter(Boolean).join("  ·  ")));
+       "Scroll "+yes(record.scroll),"Return "+yes(record.return),metric(record.rss," MiB RSS"),record.viewport?.join(" × "),
+       record.fragment && ("Section "+record.fragment+(record.positions ? " · Back "+yes(record.restored)+" ("+record.positions.join(" → ")+" px)" : ""))].filter(Boolean).join("  ·  ")));
     panel.querySelector(".info").textContent=[record?.error,record?.captureError,record?.warning].filter(Boolean).join(" · ");
     if(record?.image){
       const img=new Image();

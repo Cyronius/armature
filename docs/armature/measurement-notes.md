@@ -1,5 +1,27 @@
 # Armature: how the conformance numbers were measured
 
+## 21 December 2026 history and scroll restoration
+
+Linux, release, two workers, software rendering. Compared the previous pushed revision
+`9d7ff48ca46` with executable SHA-256 prefix `508b9bead266`. Ran 22 IDs under
+`html/browsers/browsing-the-web/history-traversal/` in 9.1 seconds on the prior binary, as
+part of the 52-file run in 66.0 seconds on the new binary and separately in 9.5 seconds.
+The equal-file mean improved from 63.64% to 77.27% (14 to 17 passing files). The
+[Firefox 161.0 report][timing-firefox-report] passed the same 22. No change to the whole-suite total.
+
+* All 11 `event-order/` IDs. The immediate and waiting same-document traversal cases still fail.
+* `hash-empty-string.html`, `hashchange-same-fragment-does-not-fire.html`,
+  `hashchange_event.html`, `popstate_event.html` and `scroll-restoration-order.html`.
+  Scroll restoration order now passes. The separate popstate task test still fails.
+* All six `persisted-user-state-restoration/` IDs. Both same-document scrolling probes
+  now pass. Both cross-origin cases produced the same assertion failures on the previous
+  and current executable. The expected timeout was replaced with the observed failure.
+  In particular the horizontal offset remained 500 instead of 0 and the fragment offset
+  remained 800 instead of 0. Neither change is credited as an improvement.
+
+The other 30 IDs cover focus, navigation cancellation, media, links, animations, masks and
+line breaks as listed below. Raw logs were recorded before expectation updates.
+
 ## 21 December 2026 focus, Stop and media
 
 Linux release `f59e72399044` (executable SHA-256 prefix), two WPT workers, software rendering.

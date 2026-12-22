@@ -1,0 +1,73 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+"""Check the closed-tab field policy inside a real document."""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+script = (Path(__file__).resolve().parents[2] / "ports/servoshell/desktop/tab_state.js").read_text()
+fixture = """<!doctype html><title>Draft recovery</title>
+<label>Notes <input id="note"></label>
+<textarea name="message" id="message"></textarea>
+<input autocomplete="off">
+<input autocomplete="one-time-code">
+<form autocomplete="off"><input></form>
+<input type="hidden"><input type="tel"><input type="email"><input type="number">
+<input name="pin"><input aria-label="Card number"><input placeholder="Security code">
+<label>Passcode<input></label><input hidden><input disabled><input readonly>
+<input value="another editor"><input style="display:none"><input id="oversize">
+<script>
+const tabState = SCRIPT;
+const here = location.href;
+const check = (result, message) => console.log((result ? "PASS " : "FAIL ") + message);
+const capture = () => JSON.parse(tabState.call(window, here, null));
+const restore = (saved, url=here) => tabState.call(window, url, saved);
+const all = [...document.querySelectorAll("input,textarea")];
+for (const field of all) field.value = "987";
+const [note,message] = all;
+note.value = 'river "quoted" <tag>';
+message.value = 'one\\ntwo';
+document.getElementById("oversize").value = "x".repeat(20000);
+const saved = capture();
+check(saved.fields.length === 2 && !JSON.stringify(saved).includes("987"), "exclude protected controls");
+const secret = document.body.appendChild(document.createElement("input"));
+secret.type = "password";
+check(capture() === null, "exclude login pages");
+secret.remove();
+for (const field of all) field.value = "";
+restore(saved, here + "#another");
+check(!note.value && !message.value, "different URL");
+message.value = "new work";
+note.name = "other";
+restore(saved);
+check(!note.value && message.value === "new work", "changed identity or edited field");
+note.removeAttribute("name");
+message.value = "";
+note.autocomplete = "off";
+restore(saved);
+check(!note.value && message.value === 'one\\ntwo', "opt out on restore");
+note.removeAttribute("autocomplete");
+restore(saved);
+check(note.value === 'river "quoted" <tag>' && all.slice(2).every(field => !field.value), "restore plain text only");
+console.log("DONE");
+</script>"""
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    page = root / "recovery.html"
+    page.write_text(fixture.replace("SCRIPT", script))
+    binary = sys.argv[1] if len(sys.argv) > 1 else "target/release/servoshell"
+    run = subprocess.run(
+        [binary, "--headless", "-x", "--config-dir=" + str(root / "profile"), page.as_uri()],
+        text=True,
+        capture_output=True,
+        env=dict(os.environ, LIBGL_ALWAYS_SOFTWARE="1"),
+        timeout=30,
+    )
+    log = run.stdout + run.stderr
+    print(log)
+    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 6:
+        sys.exit("Check closed-tab restoration")

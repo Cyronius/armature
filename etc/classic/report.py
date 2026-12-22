@@ -4,6 +4,7 @@
 """Generate a portable file:// viewer alongside compare.py output."""
 
 import argparse
+import base64
 import csv
 import json
 from pathlib import Path
@@ -11,7 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
-def report(root):
+def report(root, portable=None):
     data = {}
     sites = list(csv.reader((HERE / "sites.tsv").read_text().splitlines(), delimiter="\t"))
     for run in sorted(root.glob("*/run.json")):
@@ -64,6 +65,23 @@ def report(root):
     html = (HERE / "viewer.html").read_text().replace("<!--DATA-->", serialized)
     (root / "index.html").write_text(html)
     print((root / "index.html").resolve().as_uri())
+    if portable:
+        # Embed only the selected previews, never profiles, raw logs or arbitrary
+        # files referenced by metadata in an imported result directory.
+        for section in [data, payload.get("workflows", {}).get("series", {})]:
+            for records in section.values():
+                for entry in records.values():
+                    if "image" not in entry:
+                        continue
+                    image = (root / entry["image"]).resolve()
+                    if not image.is_relative_to(root.resolve()) or image.suffix not in (".png", ".webp"):
+                        raise ValueError("Capture must be a PNG or WebP under the report root")
+                    encoded = base64.b64encode(image.read_bytes()).decode("ascii")
+                    entry["image"] = f"data:image/{image.suffix[1:]};base64,{encoded}"
+        inline = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
+        template = (HERE / "viewer.html").read_text().replace("img-src 'self' file:", "img-src data:")
+        portable.write_text(template.replace("<!--DATA-->", inline))
+        print(portable.resolve().as_uri())
 
 
 def write_metrics(root, data):
@@ -83,6 +101,9 @@ def write_metrics(root, data):
                 "RSS MiB",
                 "Image",
                 "Issue",
+                "Section",
+                "Section positions",
+                "Section back",
             ]
         )
         for label, entries in data.items():
@@ -103,6 +124,9 @@ def write_metrics(root, data):
                         item.get("rss"),
                         "headed" if "-headed." in mode else "driver" if mode else "missing",
                         item.get("error") or item.get("captureError") or "-",
+                        item.get("fragment", "-"),
+                        " > ".join(map(str, item.get("positions", []))) or "-",
+                        item.get("restored", "-"),
                     ]
                 )
 
@@ -110,4 +134,6 @@ def write_metrics(root, data):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    report(parser.parse_args().root)
+    parser.add_argument("--portable", type=Path, help="Also save a self-contained HTML viewer at this path")
+    args = parser.parse_args()
+    report(args.root, args.portable)

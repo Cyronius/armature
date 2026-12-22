@@ -255,6 +255,79 @@ shows channel names with empty video tiles. Vimeo's top banner is clipped. Sound
 different content and Firefox used 1280 × 700. GitHub took 2692 ms against 1675 in Firefox.
 These single samples on a shared machine cannot establish a speed trend.
 
+### Round 3 recheck · 9d7ff48ca46
+
+Method: dual-agent (A: alex3, jordan3, sam3, riley3, casey3, heavy3, convert3 · B: detector3)
+
+All seven reviewers used real, isolated browser windows after remote verification. The
+separate detector recorded zero static findings. Its desktop inspection saw the previous
+address over blank content twice at 650 ms. Search scope and three identical magnifiers
+made the new tab and menu harder to understand. Screen-reader output and automatic focus
+transfer between windows remain unverified.
+
+| Reviewer | Classic H1–10 | Classic | Firefox | Observation |
+|---|---|---:|---:|---|
+| Alex | 3 4 4 3 3 3 3 4 3 3 | 33 | 32 | Keyboard journey completed. Correcting riverx and pressing Enter within 100 ms stayed at match one, four times. |
+| Jordan | 3 4 3 3 3 4 3 4 4 3 | 34 | 33 | Found the saved bookmark. Twice, typing field after clicking the central search control dropped the query. |
+| Sam | 3 4 4 3 3 3 3 4 3 2 | 32 | 34 | Zoom and menus worked. Find lost immediate input after F6 and a zoom reset. Thin dotted link focus was hard to see. |
+| Riley | 2 4 2 2 2 3 2 4 4 3 | 28 | 36 | Escape and error recovery worked. A queued slow request silently won over the next address. No request reached the server for the second URL. |
+| Casey | 2 4 3 2 2 3 3 4 2 3 | 28 | 36 | The caret survived four rapid opens. Ctrl+L from Notes dropped a draft, then a keystroke edited the note. Undo lost the note. |
+| Heavy daily driver | 3 4 2 3 2 3 3 4 2 3 | 29 | 34 | At 24 tabs, seven readable titles. Cross-window search found a match. Ctrl+Shift+W did nothing. Undo lost the draft. |
+| Firefox convert | 3 4 2 3 2 2 4 4 3 2 | 29 | 35 | Familiar modifier gestures worked. Back removed #s7 but left Section 7 visible. Undo lost the draft and Forward. |
+
+Classic **30.4/40** (213/7), Firefox **34.3/40** (240/7). Classic minimum **28**. Four
+reviewers below 32. The clean-review streak is zero. No score is inferred from the detector.
+
+| Priority | ID | Reports | Next action |
+|---|---|---:|---|
+| P1 | UX-27 | 4 | Keep the new editor focused when the platform reports that input to a previous editor has ended. Test Find, Ctrl+L and new tabs. |
+| P1 | UX-02 | 3 | Restore eligible drafts and the reading position in memory. Check local history and sensitive field exclusions. |
+| P1 | UX-28 | 1 | A second submitted URL should supersede pending top-level navigation. Verify server requests and the final page. |
+| P1 | UX-23 | 2 plus detector | Separate cold rendering cost from repeated tab switches. Inspect screenshots during the transition. |
+| P1 | UX-18 | 1 | Store a position per entry and check Back, Forward and manual scrolling. |
+| P2 | UX-25 | 1 | Honor Enter while the corrected incremental Find is pending. |
+| P2 | UX-29 | 1 plus detector | Keep new-tab search predictable. Differentiate Zoom, Find and All commands. |
+| P2 | UX-30 | 1 | Support closing a window by keyboard with a safe exit for multiple tabs. |
+| P2 | UX-31 | 1 | Show a clear link focus outline and destination preview on Tab. |
+| P2 | UX-32 | 1 | Explain why visiting local files leaves web history empty. |
+
+
+### Round 4 · Recover work and follow the latest request
+
+Commits `5da20f8ca4a` (navigation), `eee04515d2f` (expectations) and `e3d8ba3e5a6`
+(shell). The release executable hash begins `508b9bead266`. Compare workflows 20 and 23–28
+in the viewer. The optional single-file export includes all locally available images.
+
+| ID | Desktop evidence |
+|---|---|
+| UX-27 | A delayed platform input disable blurred the next field. In a controlled trace, changing this one behavior kept all four letters. The final binary kept [maps](classic-review/workflows/20-r4.png) in the third tab, [bend](classic-review/workflows/23-r4.png) in the address with river unchanged in Notes and [zzz](classic-review/workflows/24-r4.png) in Find after F6 and zoom reset. Composition using a physical IME remains unverified. |
+| UX-02 | [Undo](classic-review/workflows/26-r4.png) recovered river and Forward. A second scenario restored Section 7 after Page Down and the text after Home. No draft or local filename was found in the isolated profile. On HTTP, restoring the Subject left the autocomplete-off field blank. With a password present both stayed blank. |
+| UX-28 | The older binary only requested /slow. [The newer one](classic-review/workflows/27-r4.png) requested /fast too and stayed there after /slow replied. Fast then slow, Escape and pointer Stop also worked. |
+| UX-18 | [Back from Section 7](classic-review/workflows/25-r4.png) restored the top and draft. History entries now have their own scroll offsets and automatic or manual policy. Cross-document restoration remains incomplete. |
+| UX-25 | Removing x from riverx then pressing Enter after 100 ms advanced to [2 of 100](classic-review/workflows/28-r4.png). The previous build stayed at 1. |
+| UX-29, UX-30, UX-32 | New-tab search now always sends the user to the address field. Ctrl+Shift+A searches tabs. Zoom and commands use distinct icons. Ctrl+Shift+W offered Cancel first for two tabs, Escape kept both open and the single-tab check exited normally. Empty history explains the local file exclusion. |
+| UX-23 | Cold first-open delay remains open. In additional Round 3 sampling, the address was stale at 0.76 s with an empty shader cache. The second open showed the new address at 0.21 s. A separate fresh profile sharing only the graphics cache showed the new address at 0.46 s. Shared-host timing is diagnostic. |
+
+Undo is limited to the same regular window, exact URL and ten minutes. Recovery attempts up
+to 32 visible, initially blank, eligible text controls per page, up to 16,384 characters.
+The page is reloaded. This does not recover arbitrary application state. The checks exclude
+password pages, autocomplete opt-outs, non-text controls, conflicting edits and changed field
+identities. Sensitive information typed into an ordinary text box can still be eligible.
+
+Two 11-site runs (`round3-history` and `round4`) each produced all 22 driver images. Only MDN
+exposed a suitable distant section in both browsers. Back from #guides changed from
+0 → 1371 → 1371 to 0 → 1371 → 0 in Classic. Firefox returned within one pixel on both runs.
+The other ten sites cannot establish a restoration result. GitHub uses manual restoration.
+Stack Overflow showed a challenge and npm challenged Classic. BBC did not reach observed
+completion in the fourth Firefox sample. Those attempts remain in the ledger.
+
+Linux release builds took 1m10s, 8m24s and 32s. The unrelated working-tree edit was excluded.
+All 67 UI assertions, six field eligibility checks and Ruff passed. All 52 WPT files matched
+their [verified expectations](measurement-notes.md#21-december-2026-history-and-scroll-restoration)
+in 52.2 s after the separate expectation update. Tidy still reports existing EyeDropper
+documentation and EOF issues plus dependency checks.
+
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

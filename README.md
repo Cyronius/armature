@@ -105,6 +105,7 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [History events and scroll restoration](docs/armature/measurement-notes.md#21-december-2026-history-and-scroll-restoration) | 22 | 100.00% | 77.27% |
 | [Media readiness and event order](docs/armature/measurement-notes.md#21-december-2026-focus-stop-and-media) | 8 | 100.00% | 100.00% |
 | [Sequential focus and selection](docs/armature/measurement-notes.md#21-december-2026-focus-stop-and-media) | 4 | 100.00% | 30.00% |
 | [Stopping document loads](docs/armature/measurement-notes.md#21-december-2026-focus-stop-and-media) | 2 | 50.00% | 50.00% |
@@ -944,14 +945,19 @@ Middle-click or Ctrl+click a link to open it in the background. Adding Shift bri
 Ctrl+Tab and Ctrl+Shift+Tab cycle through the strip in display order. Ctrl+1 through Ctrl+8 select
 by position and Ctrl+9 selects the last tab. On Linux the Alt+number shortcuts work too.
 When connecting to another page, the bottom edge shows the destination. Press Escape or click
-Stop to cancel before it arrives. The address field identifies the current document.
+Stop to cancel before it arrives. Submitting a new address replaces the pending load.
+The address field identifies the current document. Ctrl/Cmd+Shift+W closes a window and
+asks first if it contains multiple tabs.
 
 - **Tabs** scroll with the wheel when there are more than fit. A right-click on a tab offers Reload, Close, Close
   other tabs and Move to a new group. Tab groups show a name and a coloured mark in the strip.
   Classic asks before closing a group or all other tabs. Click **Undo close** or press Ctrl/Cmd+Shift+T
   once to reopen the recoverable tabs together, including their groups and navigation history.
-  Single tabs reopen in position. Local files can be reopened in the current window. Recovery reloads
-  the page, so form data and scroll position can be lost.
+  Single tabs reopen in position. For ten minutes, Undo can restore a reading position and
+  text in eligible blank fields at the same URL. These snapshots stay in memory in the regular
+  window. Login pages, autocomplete opt-outs and private windows exclude text recovery.
+  Dynamic forms and application state can still be lost. A reopened local file can retain
+  neighboring file history without adding those paths to the saved session.
 - **The address field** selects the address on Ctrl/Cmd+L or a click. Typing searches tabs, bookmarks, history and
   commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter in a new tab). The
   star bookmarks the page. Selecting it again asks before removal. Hover a link to preview its destination.
