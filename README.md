@@ -121,18 +121,18 @@ in-flight responses.
 | [Overflow keyboard scrolling](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 1 | 100.00% | 0.00% |
 | [Servo input events](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 41 | — | 95.12% |
 | [Text overflow](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 95 | 83.16% | 41.05% |
-| [Input elements](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 187 | 92.01% (184/187) | 96.32% |
+| [Input elements](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 187 | 92.01% (184/187) | 96.85% |
 | [Textarea elements](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 28 | 99.55% | 98.21% |
-| [HTML widgets](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 89 | 94.02% (85/89) | 70.38% |
+| [HTML widgets](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 89 | 94.02% (85/89) | 71.53% |
 | [HTML focus](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 208 | 55.19% | 80.94% |
 | [Keyboard and sequential focus](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 11 | 100.00% | 90.91% |
 | [Quirks](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 51 | 81.63% | 85.65% |
 | [Form constraints](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 31 | 87.25% | 93.55% |
-| [HTML labels](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 16 | 94.32% | 100.00% |
+| [HTML labels](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 16 | 94.32% | 100.00% |
 | [Form validity methods](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 2 | 100.00% | 100.00% |
 | [Text ranges and client rectangles](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 31 | 92.47% | 65.05% |
-| [Form control baselines](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 3 | 95.45% | 94.70% |
-| [Button layout](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 21 | 96.56% | 76.87% |
+| [Form control baselines](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 3 | 95.45% | 95.45% |
+| [Button layout](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 21 | 96.56% | 76.87% |
 | [Baseline source](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 18 | 98.99% | 71.84% |
 | [Baseline shift](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 10 | 100.00% | 50.00% |
 | [Baseline alignment](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 65 | 92.31% | 47.69% |
@@ -152,7 +152,8 @@ in-flight responses.
 | [Background border files](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 82 | — | 76.83% |
 | [CSS Borders top-level files](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 13 | 70.84% | 68.53% |
 | [Outline files](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 57 | 79.47% | 82.46% |
-| [Checkbox appearance and activation](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 10 | 100.00% | 70.00% |
+| [Checkbox appearance and activation](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 10 | 100.00% | 80.00% |
+| [Checkbox and radio sizing, painting and navigation](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 127 | 100.00% (124/127) | 95.28% |
 | [Console](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 19 | 73.68% | 62.41% |
 | [Keyboard activation](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 1 | 100.00% | 25.00% |
 | [Escape and dialog cancellation](docs/armature/measurement-notes.md#21-december-2026-escape-and-dialog-cancellation) | 10 | 100.00% | 100.00% |
@@ -1037,6 +1038,9 @@ Use `--pref=accessibility_enabled=false` to disable this integration.
 
 Classic keeps a tab strip and a toolbar at the top of the window: Back, Forward, Reload, one field for addresses and
 searches, Downloads, the sidebar button and the menu. Use Alt, Alt+F or F10 to open the menu.
+Click a label to focus its associated control. In a radio group the arrow keys
+bring an offscreen choice into view. Checkbox and radio dimensions follow the
+page's sizing rules, including zero size and flex or grid stretch.
 When form validation blocks submission, Classic shows the first unhandled error and leaves
 focus in the field. Tab navigation reveals the full control when it fits in the scrollable area.
 The arrow at the left of the tab strip opens tab search (Ctrl+Shift+A). **Tabs** stays visible
@@ -1044,9 +1048,12 @@ while you filter the list. Type part of a title or URL,
 then press Enter to switch. The list highlights the matching text and scrolls to the selected
 row as you type. Regular windows also list matches from other regular windows.
 In Classic, type `%` and a space in the address field to search only open tabs.
-Enter stays in tab search if nothing matches. The menu's **Commands and shortcuts**
+Enter stays in tab search if nothing matches. The menu's **Help and shortcuts**
 list accepts both names and shortcuts such as `Ctrl+L`. Search for `save`
-to find both bookmarking and downloading the page.
+to find both bookmarking and downloading the page. Search for `find`
+to see shortcuts for the next and previous matches.
+Local file paths show readable names in the toolbar and link preview.
+Ctrl+L still selects the exact URL, including percent escapes.
 The tab search button shows the tab count when the strip overflows.
 The desktop controls whether another window can take focus. The wheel and arrows scroll the strip.
 Middle-click or Ctrl+click a link to open it in the background. Adding Shift brings the new tab forward.
@@ -1079,11 +1086,13 @@ Recovery data for fields never enters the saved session. Private windows skip un
   other tabs and Move to a new group. Tab groups show a name and a coloured mark in the strip.
   In Classic, choose **Pin tab** to keep a tab at the left. Ctrl/Cmd+click adds
   another tab to the selection. Shift+click selects a range from the active tab.
+  You can continue scrolling the current page with the keyboard. When the
+  active tab goes out of view, the arrow leading back to it is underlined.
   Right-click a selected tab to pin or unpin the selection, move it to a new group or
   close it. Escape clears the selection. Ctrl/Cmd+W closes the selected tabs together.
   Tabs with similar titles can show the distinguishing words first. The same
   words appear in Undo when space permits. Hover for the full title.
-  Classic asks before closing a group or all other tabs. Click **Undo close** or press Ctrl/Cmd+Shift+T
+  Classic asks before closing a group or all other tabs. Click **Reopen** with the tab count or press Ctrl/Cmd+Shift+T
   once to reopen the recoverable tabs together, including their groups and navigation history.
   The toolbar shows how many tabs are selected. Click that count to clear the selection.
   Closing selected tabs chooses the next surviving neighbor on the right, then the left.
@@ -1091,7 +1100,7 @@ Recovery data for fields never enters the saved session. Private windows skip un
   Closing a parent keeps the remaining tabs in strip order. Nested links remain
   reachable by Ctrl+Tab beyond nine levels. The close menu shows Ctrl/Cmd+W
   on the active tab or selection. Undo includes a count for groups of tabs.
-  Single tabs reopen in position. A temporary **Undo close** button also appears
+  Single tabs reopen in position. A temporary **Reopen tab** button also appears
   for a single recoverable close and includes the title when space allows. On crowded strips the button moves to the navigation
   toolbar, keeping the last close target in place. The main menu identifies the last closed
   tab and lists Ctrl/Cmd+Shift+T. Undo retains page zoom and adjacent same-document anchor steps.
@@ -1137,7 +1146,8 @@ Recovery data for fields never enters the saved session. Private windows skip un
   the previous search even from an empty Find field.
   If a filter leaves no matches, choose **Clear filters** (**Clear** in narrow windows) to retry the same text.
   With no filters, choose **Edit search** to select the query and try a shorter phrase.
-  The filter controls stay in place as you type or toggle a filter. Tab can reach
+  The filter controls stay in place as you type or toggle a filter.
+  Press Space to toggle the focused filter again. Tab can reach
   the other toolbar controls without ending the search.
   Use Match case (Alt+C) and Whole words (Alt+W) to refine the search. Find looks within
   individual text nodes and visible, enabled text, search, telephone and URL inputs
@@ -1157,6 +1167,9 @@ Recovery data for fields never enters the saved session. Private windows skip un
 - [Classic usability report](docs/armature/classic-usability.md) and [paired browser tests](etc/classic/README.md).
 - **The bookmarks toolbar** (Ctrl/Cmd+Shift+B) shows bookmarks under the toolbar.
 - **The sidebar** holds Tabs, Bookmarks and History panels (Ctrl/Cmd+B and Ctrl/Cmd+H). Drag its edge to resize it.
+  Bookmarks with a long shared prefix show their distinguishing words. A
+  search highlights the match. Hover over a bookmark for the full title and URL.
+  Following a link while saving a new bookmark leaves a brief confirmation in that tab.
 - **A new tab** opens a home page: a search box, shortcut tiles for bookmarks and most-visited sites, and recently
   closed tabs, downloads and history.
 - **Settings** is a page of its own: General, Appearance (layout, theme, toolbars and sidebar), Search (the default
@@ -1265,6 +1278,9 @@ numbers above were measured.
   relationship separately, and WebDriver still lacks the computed name command.
   The [AT-SPI test](etc/classic/README.md#keyboard-focus-through-linux-accessibility)
   checks traversal, events and text ranges. Screen reader speech and virtual cursor movement remain unverified.
+- [Shipping choices](etc/classic/choices.html) shows remaining form differences.
+  Checkboxes can stretch across a rectangular box. Custom controls can retain
+  the browser's marks, and accent colors still differ from Firefox.
 - Hover follows changes under a stationary mouse, including changes inside a
   modal dialog. Some boundary and capture events still differ from Firefox.
   The [desktop test](etc/classic/README.md#resuming-work-and-following-a-stationary-pointer)

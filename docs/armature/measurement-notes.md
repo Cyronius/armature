@@ -1,5 +1,79 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 checkbox sizing and radio navigation
+
+Compare release binaries `c96303a395bc` and `f785f0f30df1` (SHA-256
+prefixes) with Linux software rendering. Run `./mach test-wpt --release
+--processes 3 --log-raw` with each selection below. Scores average the
+fraction of passing subtests per ID, falling back to the file status
+when no subtests ran. Firefox uses the same IDs from the [Firefox 161.0
+report][timing-firefox-report]. Where coverage differs, the last two
+columns compare only the shared IDs. Interactive checks used Firefox
+162.0.2. The overlapping selections leave the full-suite total unchanged.
+
+| Selection | IDs | Round 23 | Round 24 | Shared IDs | Round 24 shared | Firefox |
+|---|---:|---:|---:|---:|---:|---:|
+| Checkbox and radio paths | 127 | 91.34% | 95.28% | 124 | 96.77% | 100.00% |
+| ↳ CSS | 100 | 95.00% | 98.00% | 100 | 98.00% | 100.00% |
+| ↳ Flexbox and grid | 6 | 50.00% | 100.00% | 6 | 100.00% | 100.00% |
+| ↳ HTML | 27 | 77.78% | 85.19% | 24 | 91.67% | 100.00% |
+| [Checkbox subset](#21-december-2026-checkbox-appearance-and-relational-restyles) | 10 | 70.00% | 80.00% | 10 | 80.00% | 100.00% |
+| `html/rendering/widgets` | 89 | 70.38% | 71.53% | 85 | 72.84% | 94.02% |
+| ↳ [Form control baselines](#22-december-2026-text-geometry-and-controls) | 3 | 94.70% | 95.45% | 3 | 95.45% | 95.45% |
+| ↳ Button layout | 21 | 76.87% | 76.87% | 21 | 76.87% | 96.56% |
+| `html/semantics/forms/the-input-element` | 187 | 96.32% | 96.85% | 184 | 96.80% | 92.01% |
+| `html/semantics/forms/the-label-element` | 16 | 100.00% | 100.00% | 16 | 100.00% | 94.32% |
+| `html/semantics/forms/the-button-element` | 25 | 93.14% | 93.14% | 25 | 93.14% | 94.55% |
+
+Generate the checkbox and radio selection from the repository root.
+
+```sh
+git ls-files tests/wpt/tests | sed 's@^tests/wpt/tests/@@' |
+  grep -E '^(css/(css-ui|css-grid|css-flexbox|css-sizing|css-align)|html/(rendering/widgets|semantics/forms/the-input-element))/' |
+  grep -E '(checkbox|radio)' | grep -vE '(ref|manual|resources/)' | grep -E '\.(html|xht)$'
+```
+
+WPT scheduled 127 of the 128 paths. `input-radio-with-width-attribute.html`
+has no scheduled test. The three checkbox switch cases have no Firefox
+reference. The RTL case passed and the others failed on both builds.
+The original shared scores were 92.74% for the combined selection,
+83.33% for its HTML rows, 71.63% for all widgets and 96.26% for all
+inputs. Of 197 results in the checkbox and radio run, five changed
+from failure to pass. The widgets and inputs run also gained five of
+2,963 results. Two gains overlap. All 322 results in the label and
+button run stayed unchanged, including the expectation mismatch in
+`controls-inside-link-activation.tentative.html`.
+
+Repeat these six IDs four times with two workers on each build.
+
+```sh
+./mach test-wpt --release --processes 2 --repeat 4 --log-raw choices.log \
+  css/css-flexbox/stretch-flex-item-checkbox-input.html \
+  css/css-flexbox/stretch-flex-item-radio-input.html \
+  css/css-grid/stretch-grid-item-radio-input.html \
+  html/rendering/widgets/input-checkbox-zero-size.html \
+  html/rendering/widgets/baseline-alignment-and-overflow.tentative.html \
+  html/semantics/forms/the-input-element/radio-focused-and-scrolled-into-view.html
+```
+
+All 139 outcomes agreed across repetitions on each build. Passing
+results including OK rose from 113 to 121. The baseline test gained
+three checkbox subtests. The radio scroll test previously finished
+with scrollTop zero despite an older timeout expectation. Run
+`./mach update-wpt` on the verified results for those six IDs.
+All six ran as expected after the update. No upstream build was available.
+
+The default desktop configuration still draws marks in some custom
+controls. The WPT configuration enables experimental appearance and
+accent color preferences. Check the [desktop fixtures](../../etc/classic/README.md#check-keyboard-focus-control-sizes-and-tab-selection)
+as well as the scores. Clicking label text and then typing failed on
+the previous release despite full marks in the HTML label selection.
+
+The [broader regression selections](classic-usability.md) gained one
+zero-sized checkbox result across 363 files and 4,552 outcomes. All
+1,320 outcomes in the 320-file focus and navigation run matched
+Round 23. Both comparisons use the same two release binaries.
+
 ## 22 December 2026 mouse release and pointer capture
 
 Compare release binaries `97c3f1d39c19` and `c96303a395bc` (SHA-256

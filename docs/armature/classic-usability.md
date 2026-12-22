@@ -3520,6 +3520,214 @@ pointer dispatch and Find selection, `d6bef4dbc09` changes the shell,
 and `dba0202a64f` adds the graphical comparison. UX-145, UX-183,
 UX-185, WEB-31, WEB-32, touch capture and several site gaps remain.
 
+### Independent review of Round 23 · cc7c473d791
+
+Method: dual-agent (A: alex23, jordan23, sam23, riley23, casey23, heavy23, convert23 · B: detector23)
+
+Verified `cc7c473d791748cf070c8f71c392a321ae92a41a` on the feature branch.
+Classic averaged **35.57/40** (249/7) after 35.00.
+Firefox averaged 33.43. All seven reached 32. The average improved by 0.57 and remains below 36. No new critical or major issue surfaced. This is the first clean round since Round 22. Reviewers used isolated 1000 × 740 Linux desktops and local data. This does not establish restart persistence, speech output or full-day use.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 4 4 4 3 3 3 4 4 4 3 | 36 | 33 | Compared two price lists, found the 500-card Mint quote, recorded Elm’s $124 bid against Oak’s $144 and recovered the draft and caret. Shift-clicking another tab selected the address and Page Down stopped working three times. Firefox kept page focus. |
+| Jordan | 3 4 4 3 3 3 4 3 4 3 | 34 | 33 | Recovered a broken guide, found room 403, renamed and retrieved a bookmark and returned to the checked task. Clicking a link while saving hid the confirmation. The field resembled an address. Firefox auto-saved during reading. |
+| Sam | 3 4 4 3 3 4 3 3 4 4 | 35 | 32 | At 200% used the keyboard to correct marx to mark, read room 23, go Back, enter 23 and check Ready. Both restored link focus. Classic kept zoom. Space on Match case lost the focus ring and changed the next Tab stop. |
+| Riley | 4 3 4 3 3 3 4 3 4 4 | 35 | 34 | Recovered a missing attachment, opened the valid proof in a new tab and preserved hold proof 8 through undo and reload. Classic restored the caret. The address and hover label were encoded. Both failed and working links appeared visited. |
+| Casey | 4 4 4 3 4 3 4 3 4 4 | 37 | 34 | Recovered door 7 and Packed twice, added 1345 and reached Ready for handoff. Undo restored the caret. Both reset temporary validation. Firefox previewed the draft. Classic used different labels for the same action. |
+| Heavy daily driver | 3 4 4 4 3 3 4 3 4 4 | 36 | 34 | Opened 24 stories, searched for rail, compared a style guide in a second window and recovered the article and caret. Classic listed all 26 tabs by window. Scrolling hid the active tab without a cue, and the close button cut into similar titles. |
+| Firefox convert | 4 4 4 3 4 3 4 3 4 3 | 36 | 34 | Found the £450 weekend rate, copied its URL to the draft and recovered the text and caret twice. Filtering Commands still offered Backspace to go back, omitted Find next and showed two highlighted commands. |
+
+The independent static detector flagged the vertical padding in the address field at line 721. Running Classic showed centered text clear of both edges in the address, Find and naming modes. A separate visual check found identical truncated month names in the bookmark list. Hints disclosed the titles. A February search still hid the suffix. The detector had no CDP connection, console or overlay.
+
+#### Next priorities
+
+| Priority | ID | Reported by | Problem and action |
+|---|---|---|---|
+| P2 | UX-189 | Alex three times and replay | Selecting tabs takes the keyboard. Shift-click a tab after searching a price list. Page Down leaves the page at 506 px. Preserve content focus while keeping explicit address edits and selected-tab shortcuts. |
+| P2 | UX-190 | Sam twice and replay | Space leaves Match case. Reach Match case with Tab. Space returns focus to the query, where a second Space edits the text. Keep focus on the toggle so Tab advances to Whole words. |
+| P2 | UX-191 | Jordan and replay | A save receipt vanishes on navigation. Click a link while confirming a bookmark. Identify the saved page briefly after navigation in the same tab. |
+| P2 | UX-192 | Jordan | Naming looks like changing the address. Distinguish the name field and expose more of the destination while naming a bookmark. |
+| P2 | UX-193 | Jordan | Help is hard to find. Offer an explicit route to everyday instructions in the main menu. |
+| P2 | UX-201 | Firefox convert | Backspace hint is wrong. After typing find into Commands, Backspace removes the last letter. Reserve the back hint for an empty query. |
+| P2 | UX-202 | Firefox convert | Find next is missing in Commands. Search for find. Show Find next and previous with their working shortcuts. |
+| P2 | UX-203 | Detector | Two bookmarks look identical. Keep January and February visible when long bookmark titles share the same prefix. Filtering should expose the text matched. |
+| P2 | UX-194 | Heavy | The active tab disappears off the edge. Scroll the strip to the far end with the first tab active. Show which arrow leads back to it. |
+| P2 | UX-184 | Heavy | Similar titles still truncate. The short numeric titles fit. In 25 longer Review titles the topic still disappears when the close button shows. |
+| P2 | UX-195 | Riley and replay | Encoded filenames are hard to recognize. Review São Vicente in the hover cue, address and error page. Keep delimiters and unsafe characters unambiguous and preserve the actual URL. |
+| P2 | UX-196 | Riley and replay | A broken link looks visited. A missing local proof and a successfully opened one have the same cue. Verify completion without exposing history to the page. |
+| P2 | WEB-34 | Casey in Round 22 and replay | Checkbox width is clamped to 14 px. On the shipping form, compare widths of 11, 22 and 32 px. Classic sizes all three at 14. Radio rings stay 14 px inside enlarged controls. |
+| P2 | UX-197 | Casey | Hover gives no preview of a draft. Consider an optional preview of the tab on sustained hover. Account for sensitive content, screen space and capture cost. |
+| P3 | UX-198 | Riley and Casey | Close recovery labels disagree. The strip offers Undo close. The menu offers Reopen closed tab. Separate the action from the title and unify the wording. |
+| P3 | UX-199 | Jordan | Duplicate bookmark instructions. Keep the click-away explanation in the footer and avoid repeating Enter and Esc on the rows. |
+| P3 | UX-200 | Casey | Back is too faint. Compare Back with disabled Forward after jumping to another section. |
+| P3 | UX-204 | Firefox convert | Commands has two highlights. Opening the panel under a stationary pointer should leave one selected action. Group related commands for scanning. |
+
+The second release build after the push produced the same SHA-256
+prefix `c96303a395bc`. All 502 pointer and hover outcomes matched
+the first run. No changes to expectations followed this verification.
+
+The [second comparison](classic-review/observations-round23-post.tsv)
+covers all 50 sites again on the pushed release. Choose `round23-post`
+in the viewer. I found 19 similar pairs, six cosmetic differences, 11
+variants, six incomplete pages, four gates, two disruptive differences
+and two unusable pages. The Guardian remained up but the screenshot
+timed out. Sites 19, 20, 21, 26, 32, 34 and 43 have separate desktop
+frames. Classic also timed out on AP focus. Firefox exceeded the memory
+ceiling at AP. All five available section links scrolled and returned
+in both browsers.
+
+| Browser | Driver images | Focus | Scroll | Return | All three | Median peak MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Classic | 43 | 44 | 33 | 49 | 33 | 566 |
+| Firefox | 49 | 46 | 35 | 46 | 31 | 1550.5 |
+
+npm, the Guardian and Mastodon gained full tasks. Reuters returned
+to a gate. Against the first Round 23 pass the common median load
+increased from 1176.5 to 1350 ms (44) and response from 12.8 to 13.5 ms
+(48). In-page work fell from 7.3 to 6.2 ms and focus from 4.1 to
+3.8 ms (43 each). Compared with the original, Classic completed nine
+more tasks. On matched sites load went from 1231.5 to 1276 ms (42),
+response from 11.6 to 12.1 ms (39) and RSS from 458.5 to 500 MiB (50).
+The two passes disagree on the direction of the timing change. Faster
+browsing across the whole cohort remains unverified.
+
+### Round 24 · Keep the keyboard with the task
+
+Compare the [customer name field](classic-review/index.html#ux/351),
+[delivery choices](classic-review/index.html#ux/353) and
+[selecting tabs](classic-review/index.html#ux/359). The starting point
+was the seven independent reviews of `cc7c473d791`. They found 18
+remaining concerns. Checking those reports uncovered a more serious
+failure on forms. The 16 label tests gave both releases full marks,
+yet Classic left the field blank when someone clicked its label before
+typing. We treated that as a P1 and kept the earlier scores intact.
+
+#### Priorities and evidence
+
+Ranked by how severely a failure interrupts a task, how often the
+action comes up and how many workflows it affects.
+
+| Priority | Issue | Reproduction and result |
+|---|---|---|
+| P1 | WEB-35 · Focus after activating a label | Click **Customer name**, then type `elm`. The old build kept focus on the page. The field now receives all three letters. Click **Paper copy** and press Space to clear it. Disabled and canceled controls stayed unchecked and the link inside the final label reached its fragment. |
+| P2 | UX-189 · Keyboard after selecting tabs | [Find Mint in Oak](classic-review/index.html#ux/358), then Shift-click Elm. Page Down previously stayed at 506 px. It now advances to 1,012 with focus still in Oak. Ctrl+W closes both selected tabs and leaves the index. Firefox also advanced and closed both. |
+| P2 | UX-190 · Find filters | [Press Space twice](classic-review/index.html#ux/362) on Match case. The query stays `west`. Four matches return and Tab reaches Whole words. Firefox’s toolbar has a different tab order. |
+| P2 | WEB-36 · Radio navigation | Select the first label, then press Down twice across a long list. The clipped radio now scrolls into view. The second choice stayed visible without scrolling. Down and Up wrapped both ways. Firefox reached the same four states. |
+| P2 | WEB-34 · Control sizes | [Compare six columns](classic-review/index.html#ux/355). An 11 px checkbox, 22 px control with padding and 32 px control used to be 14 px wide. Each now has its specified size. Clicking near the edge and pressing Space toggled the same checkbox. The Office option cleared Home. |
+| P2 | UX-191, 192 and 199 · Bookmark confirmation | [Click Oak while naming the index](classic-review/index.html#ux/365). The brief receipt identifies “Business cards” on the next page. A different tab clears it. The name field is labeled, the destination is shown alongside Save and the footer explains click-away saving. |
+| P2 | UX-203 · Identical bookmark rows | [Search for feb](classic-review/index.html#ux/368). January and February are visible before filtering. February stays visible afterward. Hover and the accessible name keep the full committee title. In this Firefox replay Ctrl+B opened the folder tree and the same keystrokes did not filter it. |
+| P2 | UX-184 and 194 · Crowded tabs | [Open 24 background stories](classic-review/index.html#ux/369). Classic shows the topics and marks the arrow toward the active tab. Firefox showed repeated “Review” prefixes. The cue is directional, with no preview. |
+| P2 | UX-193, 201, 202 and 204 · Shortcut discovery | [Open Help and shortcuts](classic-review/index.html#ux/378), type `find`, press Backspace and restore the last letter. The hint now describes Escape. Find next and previous show their shortcuts. Down then Enter advanced from stop one to stop two. The panel offers grouped actions, with limited guidance for new users. |
+| P2 | UX-195 · Local names | [Open the missing proof](classic-review/index.html#ux/374). The hover and resting address now read São Vicente 1.html. Ctrl+L selects the exact URL. Tests cover escaped delimiters, invisible characters and malformed bytes. |
+| P3 | UX-198 and 200 · Navigation cues | [Close a story](classic-review/index.html#ux/372). The strip and menu use Reopen. The shortcut stays visible and the title appears when there is room. Enabled Back and Forward use stronger strokes. |
+
+**Still open.** WEB-37 covers custom checkbox and radio paint. Compare the
+last columns of Shipping choices with Firefox. The rectangular check
+stretches and author-styled controls retain marks. Accent colors also
+differ. UX-196 remains visible in [the second proof](classic-review/index.html#ux/376).
+The missing link and the successful one both look visited. Classic marks
+the activated anchor before the navigation result arrives. Any correction
+must stay local to that source link and preserve the privacy checks.
+UX-197 needs a design for previews that protects private content. The
+recovery limitation in UX-185 and the six touch-capture failures from
+WEB-33 remain. Chromeless has no new layout or interaction model.
+
+#### Websites and responsiveness
+
+[Compare all 50 visits](classic-review/index.html#sites/round24/visual)
+or [open the timings without screenshots](classic-review/index.html#response).
+These are desktop software-rendering samples with other work on the
+machine. Each column includes failures. The probes check for a focusable
+element, scrolling and a history return. Short documents, different
+feeds and gates affect those counts. They do not establish that a human
+could complete a purchase or watch a video.
+
+| Visual pass | Focus | Scroll | Return | All three | Driver images | Median load | Median response | Median peak tree RSS |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Original Classic | 34 | 24 | 39 | 24 | 39 | 1265 ms | 11.6 ms | — |
+| Round 23 after push | 44 | 33 | 49 | 33 | 43 | 1403 ms | 14.8 ms | 566 MiB |
+| Round 24 | 44 | 33 | 49 | 33 | 45 | 1276 ms | 13.8 ms | 574 MiB |
+| Firefox 162.0.2 alongside Round 24 | 45 | 32 | 45 | 28 | 49 | 1048 ms | 18.6 ms | 1523 MiB |
+
+Across sites with a measurement in both the original and Round 24,
+median load fell from 1,284 to 1,181 ms (45 sites). Response rose
+from 11.6 to 12.9 ms (39) and current RSS rose from 460 to 512 MiB
+(49). Against Round 23 the median measured page work fell from 6.8
+to 5.5 ms across 44 sites and focus from 4.0 to 3.0 ms. Neither
+comparison establishes a general speedup.
+
+A second experiment omitted the screenshot command on the initial
+Classic release (`b33dd26be210`, distinct from the original website
+binary `1fb5bacbba72`) and the new build. It ran Firefox alongside
+each. [All 200 visits](classic-review/interaction.tsv) retain errors.
+Classic went from 41 to 44 sites with focus, 30 to 33 with scroll
+and 47 to 49 successful returns. On matched sites its median response
+rose from 5.7 to 10.4 ms (47). Firefox also slowed from 10.1 to
+17.3 ms (49). Classic load rose from 959 to 1,101 ms (41), Firefox
+from 884 to 1,046 ms (48). Scripts can run sooner without capture.
+Treat the unfavorable changes as a reason to repeat under controlled
+load.
+
+**Rendering and stalls.** Reviewing all 50 pairs yielded 18 similar,
+12 variants, six cosmetic differences, five gates, five incomplete,
+two disruptive and two unusable cases. Five Classic images are labeled
+separate desktop visits. AP exceeded Firefox's 4,096 MiB limit and
+again exceeded 6,144 MiB on a separate diagnostic. Classic timed out
+getting the document state both times. [Keep both failures](classic-review/round24-replays.tsv).
+The Guardian did not reproduce the WEB-31 crash in four alternating
+replays or the new pass. WEB-32 persisted. A six-second capture timeout
+was followed by a four-second response even though the page probe
+itself took 17 ms. Twelve local cases with animation, frames and
+loading variations did not reproduce this. A fetch or an image added
+after load did not stall capture when its response took 25 seconds.
+An image requested during parsing timed out in navigation. Firefox
+captured that page in 126 ms at the interactive state. A separate
+positive control with the `reftest-wait` class reproduced the queue
+in Classic. The screenshot call waited 6,007 ms. The next command
+waited 3,998 ms despite only 1.3 ms in the page. The driver waits
+up to ten seconds for a stable screenshot. This explains the split
+in times without identifying the resource blocking the live page.
+
+**WEB-08.** [Compare these project pages](classic-review/index.html#ux/380)
+with [GitLab](classic-review/index.html#web/12/round24-armature/round24-firefox).
+The local test uses identical widths. Classic stacks both sections.
+Enabling container queries allows the second section to use two
+columns, while the first still stacks. Only the first uses the
+`container` shorthand. Firefox shows two columns in both. This
+isolates a real difference to investigate before changing defaults.
+
+**Tab switching.** [Two 100-switch runs per build](classic-review/index.html#timing)
+in opposite order reached the expected tab 800 times in 800 measured
+attempts. Four warmups preceded each run. Median time until the visible
+content changed was 15.4 and 14.5 ms initially, 16.2 and 14.6 in
+Round 23, 15.5 and 15.9 in Round 24 and 32.1 and 32.9 in Firefox.
+Round 24's 95th percentiles were 22.3 and 21.6 ms. This shows a
+consistent result for a local task, with no clear gain over the
+initial release.
+
+#### Verification and revision
+
+Release builds took 35 seconds and 2m16s. The second binary has SHA-256
+prefix `f785f0f30df1`. Release and test builds mounted the committed
+`components/script/coop.rs` over a local edit. All 18 desktop modes
+and the AT-SPI check passed. The Classic frontend, recovery and Find
+checks passed 270, 29 and 22 cases. All 44 shell, three
+Servo, 38 isolated accessibility and four context menu tests passed.
+The [WPT results](measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation)
+show eight repeatable gains on six pages. The wider regression and
+focus runs had one gain in 4,552 and no change in 1,320 outcomes
+respectively. The existing failures remain visible. Python lint,
+formatting and diff checks passed. Project tidy still fails on existing
+EyeDropper comments and file ending, licenses, duplicates and advisories.
+Firefox opened the response comparison, review, portable label
+comparison and site list.
+
+On `origin/improvement/classic-daily-driver`, `d7ced2fc1a0` updates
+control sizing, `9d98cf89377` fixes focus and navigation, `17dbd5f4f62`
+changes Classic, `572018648a4` adds task checks, `2f3e847a354` updates
+expectations and `3be9a1b6aa6` adds the graphical comparison.
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`
