@@ -90,6 +90,8 @@ pub enum EmbedderToConstellationMessage {
     WebDriverCommand(WebDriverCommandMsg),
     /// Reload a top-level browsing context.
     Reload(WebViewId),
+    /// Move focus from browser controls into the top-level document.
+    FocusSequentially(WebViewId, SequentialFocusDirection),
     /// Resume keyboard navigation at a browser-selected search result.
     ResumeFocusAtSelection(WebViewId, bool),
     /// Cancel only the named provisional top-level navigation.

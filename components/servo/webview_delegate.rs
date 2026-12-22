@@ -989,6 +989,11 @@ pub trait WebViewDelegate {
     /// status text can accessed via [`WebView::status_text`].
     fn notify_status_text_changed(&self, _webview: WebView, _status: Option<String>) {}
 
+    /// An uncancelled Tab or Shift+Tab ran past the last or first focusable area.
+    /// An embedder with controls can take focus if this view still has it.
+    /// Use [`WebView::focus_sequentially`] to enter the page from either end.
+    fn request_focus_traversal(&self, _webview: WebView, _forward: bool) {}
+
     /// A page attempted interactive form validation. The message may contain
     /// arbitrary page text. The field location, if present, is [x, y, width,
     /// height] in CSS pixels relative to the top-level viewport.

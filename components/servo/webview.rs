@@ -609,6 +609,24 @@ impl WebView {
         }
     }
 
+    /// Enter this view from browser controls, starting at the first focusable
+    /// area for Tab and the last for Shift+Tab. An empty page gets viewport focus.
+    /// Call [`Self::set_focused`] separately when changing system focus.
+    pub fn focus_sequentially(&self, forward: bool) {
+        use servo_constellation_traits::SequentialFocusDirection;
+        let direction = if forward {
+            SequentialFocusDirection::Forward
+        } else {
+            SequentialFocusDirection::Backward
+        };
+        self.servo()
+            .constellation_proxy()
+            .send(EmbedderToConstellationMessage::FocusSequentially(
+                self.id(),
+                direction,
+            ));
+    }
+
     /// Resume sequential keyboard navigation at the current selection after a browser Find.
     pub fn resume_focus_at_selection(&self) {
         self.servo().constellation_proxy().send(

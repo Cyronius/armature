@@ -636,6 +636,11 @@ impl ServoInner {
                         .notify_validation_error(webview, message, field);
                 }
             },
+            EmbedderMsg::RequestFocusTraversal(webview_id, forward) => {
+                if let Some(webview) = self.get_webview_handle(webview_id) {
+                    webview.delegate().request_focus_traversal(webview, forward);
+                }
+            },
             EmbedderMsg::ChangePageTitle(webview_id, title) => {
                 if let Some(webview) = self.get_webview_handle(webview_id) {
                     webview.set_page_title(title);

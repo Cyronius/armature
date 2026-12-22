@@ -476,6 +476,8 @@ pub enum EmbedderMsg {
     /// Report an uncancelled form validation error. The optional field rectangle
     /// is [x, y, width, height] in viewport CSS pixels. Treat text as untrusted.
     ValidationError(WebViewId, String, Option<[f32; 4]>),
+    /// Tab (true) or Shift+Tab (false) reached the edge of the top-level document.
+    RequestFocusTraversal(WebViewId, bool),
     /// Alerts the embedder that the current page has changed its title.
     ChangePageTitle(WebViewId, Option<String>),
     /// Move the window to a point

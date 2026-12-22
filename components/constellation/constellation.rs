@@ -1768,6 +1768,12 @@ where
                     self.handle_abort_load_url_msg(webview_id, pipeline_id);
                 }
             },
+            EmbedderToConstellationMessage::FocusSequentially(webview_id, direction) => {
+                self.handle_focus_remote_browsing_context(
+                    webview_id.into(),
+                    RemoteFocusOperation::Sequential(direction, None),
+                );
+            },
             EmbedderToConstellationMessage::ResumeFocusAtSelection(webview_id, finish) => {
                 if let Some(context) = self
                     .browsing_contexts

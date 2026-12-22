@@ -6,7 +6,7 @@ use std::cell::{Cell, Ref};
 use std::cmp::Ordering;
 
 use bitflags::bitflags;
-use embedder_traits::FocusSequenceNumber;
+use embedder_traits::{EmbedderMsg, FocusSequenceNumber};
 use js::context::{JSContext, NoGC};
 use js::gc::RootedGuard;
 use keyboard_types::{KeyboardEvent as KeyboardTypesEvent, Modifiers};
@@ -445,6 +445,16 @@ impl DocumentFocusHandler {
         focus_trigger: FocusTrigger,
     ) {
         if self.has_focus() && *self.focused_area() == *new_focus_target {
+            // Tab from the browser can return to the same control that was
+            // clicked before leaving the page. Restore the keyboard ring
+            // without firing another pair of DOM focus events.
+            if matches!(focus_trigger, FocusTrigger::Keyboard) &&
+                !self
+                    .last_non_script_focus_triggered_by_keyboard
+                    .replace(true)
+            {
+                self.indicate_focus(cx.no_gc(), new_focus_target, true);
+            }
             return;
         }
         let root = self.local_focus_root();
@@ -992,8 +1002,12 @@ impl DocumentFocusHandler {
         // > 8. If starting point is a top-level traversable, or a focusable area in the top-level
         // > traversable, the user agent should transfer focus to its own controls appropriately (if
         // > any), honouring direction, and then return.
-        // TODO: Implement this.
         if self.window.is_top_level() {
+            self.window
+                .send_to_embedder(EmbedderMsg::RequestFocusTraversal(
+                    self.window.webview_id(),
+                    direction == SequentialFocusDirection::Forward,
+                ));
             return;
         }
 
@@ -1081,7 +1095,9 @@ impl DocumentFocusHandler {
             cx,
             starting_point,
             direction,
-            true, /* allow focusing viewport */
+            // The viewport is a fallback on entry. When leaving a frame,
+            // keep walking outwards, including past the top-level document.
+            browsing_context_id.is_none(),
         );
     }
 
