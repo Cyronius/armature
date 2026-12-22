@@ -5,11 +5,17 @@
 <meta charset="utf-8">
 <title>A :has() change preserves a pending insertion in a neighboring branch</title>
 <link rel="help" href="https://drafts.csswg.org/selectors/#relational">
+<link rel="help" href="https://drafts.csswg.org/selectors/#the-lang-pseudo">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <style>
   .group:has(.selected) { color: green; }
   aside > b { display: block; width: 42px; }
+  .card:has(.flag) { color: green; }
+  .card:has(+ .card .flag) { padding-left: 13px; }
+  .card:has(.flag) + .card { padding-right: 17px; }
+  .entry:nth-child(2 of :has(.flag)) { padding-top: 19px; }
+  .heading:lang(fr) { padding-left: 23px; }
 </style>
 <main>
   <section>
@@ -36,4 +42,70 @@ test(() => {
   assert_equals(container.firstChild.clientWidth, 42);
   assert_equals(getComputedStyle(label).color, getComputedStyle(document.body).color);
 }, "A wider relative selector traversal must still style the original dirty subtree");
+
+test(t => {
+  const container = document.createElement("section");
+  t.add_cleanup(() => container.remove());
+  container.innerHTML = '<div class="card"></div><div class="card"><div></div></div><div class="card"></div>';
+  document.body.appendChild(container);
+  const [first, middle, last] = container.children;
+  const flag = document.createElement("span");
+  flag.className = "flag";
+  const verify = present => {
+    assert_equals(getComputedStyle(first).paddingLeft, present ? "13px" : "0px");
+    assert_equals(getComputedStyle(middle).color, present ? "rgb(0, 128, 0)" : getComputedStyle(container).color);
+    assert_equals(getComputedStyle(last).paddingRight, present ? "17px" : "0px");
+  };
+  verify(false);
+  middle.firstChild.appendChild(flag);
+  verify(true);
+  flag.remove();
+  verify(false);
+  const replacement = document.createElement("section");
+  t.add_cleanup(() => replacement.remove());
+  document.body.appendChild(replacement);
+  replacement.append(first, middle, last);
+  verify(false);
+  middle.firstChild.appendChild(flag);
+  verify(true);
+}, "Inserting a descendant affects preceding and following siblings, including after reparenting");
+
+test(t => {
+  const list = document.createElement("section");
+  t.add_cleanup(() => list.remove());
+  list.innerHTML = '<div class="entry"></div><div class="entry"><b class="flag"></b></div><div class="entry"><b class="flag"></b></div>';
+  document.body.appendChild(list);
+  const [first, second, third] = list.children;
+  const flag = document.createElement("span");
+  flag.className = "flag";
+  const verify = present => {
+    assert_equals(getComputedStyle(second).paddingTop, present ? "19px" : "0px");
+    assert_equals(getComputedStyle(third).paddingTop, present ? "0px" : "19px");
+  };
+  verify(false);
+  first.appendChild(flag);
+  verify(true);
+  flag.remove();
+  verify(false);
+}, "A :has() subject inside an nth-child filter can change the index of other siblings");
+
+test(t => {
+  const scope = document.createElement("section");
+  t.add_cleanup(() => scope.remove());
+  scope.lang = "en";
+  scope.innerHTML = '<article><span class="heading">Title</span></article>';
+  document.body.appendChild(scope);
+  const title = scope.querySelector(".heading");
+  const xml = "http://www.w3.org/XML/1998/namespace";
+  const verify = french => assert_equals(getComputedStyle(title).paddingLeft, french ? "23px" : "0px");
+  verify(false);
+  scope.lang = "fr";
+  verify(true);
+  scope.setAttributeNS(xml, "xml:lang", "en");
+  verify(false);
+  scope.removeAttributeNS(xml, "lang");
+  verify(true);
+  scope.lang = "en";
+  verify(false);
+}, "Inherited language changes restyle descendants without depending on a neighboring insertion");
 </script>
