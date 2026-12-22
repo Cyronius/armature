@@ -703,6 +703,16 @@ impl VirtualMethods for HTMLTextAreaElement {
         Some(self.upcast::<HTMLElement>() as &dyn VirtualMethods)
     }
 
+    fn attribute_affects_presentational_hints(&self, attr: AttrRef<'_>) -> bool {
+        matches!(
+            attr.local_name(),
+            &local_name!("cols") | &local_name!("rows")
+        ) || self
+            .super_type()
+            .unwrap()
+            .attribute_affects_presentational_hints(attr)
+    }
+
     fn attribute_mutated(
         &self,
         cx: &mut JSContext,

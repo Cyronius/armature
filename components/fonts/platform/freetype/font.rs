@@ -361,6 +361,14 @@ impl PlatformFontMethods for PlatformFont {
             .glyph_index('0')
             .and_then(|idx| self.glyph_h_advance(idx))
             .map(Au::from_f64_px);
+        // Design-space widths can differ from the hinted glyph advance. For a
+        // fixed-pitch font that error accumulates once for every form column.
+        if face.as_ref().face_flags & freetype_sys::FT_FACE_FLAG_FIXED_WIDTH != 0 &&
+            let Some(zero) = zero_horizontal_advance.filter(|width| width.0 > 0)
+        {
+            average_advance = zero.to_f64_px();
+            max_advance = average_advance;
+        }
         let ic_horizontal_advance = self
             .glyph_index('\u{6C34}')
             .and_then(|idx| self.glyph_h_advance(idx))

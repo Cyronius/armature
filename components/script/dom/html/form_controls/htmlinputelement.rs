@@ -976,8 +976,6 @@ impl<'dom> LayoutDom<'dom, HTMLInputElement> {
     /// <https://html.spec.whatwg.org/multipage/#the-input-element-as-domain-specific-widgets>
     // FIXME(stevennovaryo): Implement the calculation of default preferred size
     //                       for domain specific input widgets correctly.
-    // FIXME(#4378): Implement the calculation of average character width for
-    //               textual input correctly.
     pub(crate) fn size_for_layout(self) -> u32 {
         self.unsafe_get().size.get()
     }
@@ -2880,6 +2878,8 @@ impl VirtualMethods for HTMLInputElement {
 
     fn attribute_affects_presentational_hints(&self, attr: AttrRef<'_>) -> bool {
         match attr.local_name() {
+            // A type change can add or remove the width contributed by size.
+            &local_name!("size") | &local_name!("type") => true,
             &local_name!("width") |
             &local_name!("height") |
             &local_name!("hspace") |

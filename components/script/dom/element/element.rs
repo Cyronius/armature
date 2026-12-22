@@ -1693,17 +1693,18 @@ impl<'dom> LayoutDom<'dom, Element> {
         let size = self
             .downcast::<HTMLInputElement>()
             .and_then(|input_element| {
-                // FIXME(pcwalton): More use of atoms, please!
-                match self.get_attr_val_for_layout(&ns!(), &local_name!("type")) {
-                    Some("hidden") | Some("range") | Some("color") | Some("checkbox") |
-                    Some("radio") | Some("file") | Some("submit") | Some("image") |
-                    Some("reset") | Some("button") => None,
-                    // Others
-                    _ => match input_element.size_for_layout() {
-                        0 => None,
-                        s => Some(s as i32),
-                    },
+                if let Some(kind) = self.get_attr_val_for_layout(&ns!(), &local_name!("type")) &&
+                    [
+                        "hidden", "range", "color", "checkbox", "radio", "file", "submit", "image",
+                        "reset", "button",
+                    ]
+                    .iter()
+                    .any(|name| kind.eq_ignore_ascii_case(name))
+                {
+                    return None;
                 }
+                let size = input_element.size_for_layout();
+                (size > 0).then_some(size as i32)
             });
 
         if let Some(size) = size {
@@ -1883,12 +1884,9 @@ impl<'dom> LayoutDom<'dom, Element> {
         if let Some(cols) = cols {
             let cols = cols as i32;
             if cols > 0 {
-                // TODO(mttr) ServoCharacterWidth uses the size math for <input type="text">, but
-                // the math for <textarea> is a little different since we need to take
-                // scrollbar size into consideration (but we don't have a scrollbar yet!)
-                //
+                // Overlay scrollbars do not take up space in the content box.
                 // https://html.spec.whatwg.org/multipage/#textarea-effective-width
-                let value = specified::NoCalcLength::from_servo_character_width(cols);
+                let value = specified::NoCalcLength::from_servo_textarea_cols(cols);
                 push(PropertyDeclaration::Width(
                     specified::Size::LengthPercentage(NonNegative(
                         specified::LengthPercentage::Length(value),

@@ -2238,6 +2238,20 @@ impl FontMetricsProvider for LayoutFontMetricsProvider {
             cap_height: None,
             ic_width,
             ascent: first_font_metrics.ascent.into(),
+            character_advances: (first_font_metrics.average_advance > Au(0) &&
+                first_font_metrics.max_advance >= first_font_metrics.average_advance)
+                .then(|| {
+                    // Snap the character cell before multiplying by its count,
+                    // since glyph advances are placed on the CSS pixel grid.
+                    let cell = |width: Au| {
+                        let px = width.to_f32_px();
+                        CSSPixelLength::new(if px < 1.0 { px } else { px.round() })
+                    };
+                    (
+                        cell(first_font_metrics.average_advance),
+                        cell(first_font_metrics.max_advance),
+                    )
+                }),
             ..FontMetrics::default()
         }
     }
