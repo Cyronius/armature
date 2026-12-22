@@ -275,16 +275,21 @@ impl ServoShellWindow {
     /// Note: This can happen because we can trigger a close with a UI action and then get
     /// the close notification via the [`WebViewDelegate`] later.
     pub(crate) fn close_webview(&self, webview_id: WebViewId) {
-        let mut webview_collection = self.webview_collection.borrow_mut();
-        let Some(view) = webview_collection.remove(webview_id) else {
-            return;
-        };
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
         if let Some(headed) = self.platform_window.as_headed_window() &&
-            let Some(chrome) = headed.chrome().as_ref()
+            let Some(chrome) = headed.chrome().as_ref() &&
+            let Some(view) = self.webview_by_id(webview_id)
         {
             chrome.record_closed(&view, self.is_privacy());
         }
+        self.remove_webview(webview_id);
+    }
+
+    /// Bulk closes have already recorded their undo entry for the entire set.
+    pub(crate) fn remove_webview(&self, webview_id: WebViewId) {
+        let Some(view) = self.webview_collection.borrow_mut().remove(webview_id) else {
+            return;
+        };
         drop(view);
         self.platform_window
             .dismiss_embedder_controls_for_webview(webview_id);

@@ -20,10 +20,17 @@ The chrome WebView is hidden from devtools and WebDriver.
 |---|---|---|
 | `updateChrome(tabs)` | Array of tabs, in window order: `{id, active, url, title, loading, back, forward, opener, icon, dialog}` | A tab changed. `icon` is a data URL or null. `dialog` is the tab's oldest open page dialog or null (see below). |
 | `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, settings, systemTheme, bookmarks, history, downloads, closed, canReopen, canRestore, profileData, ...}` | Browser-wide state changed. `settings` is what the `settings` op last stored, or null. `systemTheme` is `"light"` or `"dark"`, and the state is sent again when the system changes it. `profileData` says whether this run keeps saved passwords, cards and addresses (see below). |
-| `chromeEvent(event)` | `{type}`: `summon` (lone Alt), `dismiss` (press on the page), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture | Input the shell saw outside the interface. |
+| `chromeEvent(event)` | `{type}`: `summon` (lone Alt), `dismiss` (press on the page), `focusContent` (F6 from the chrome), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture | Input the shell saw outside the interface. |
 | `finishChromeRequest(reply)` | `{id, result}` or `{id, error}` | Answer to a request that carried an `id`. |
 | `openBrowserPanel(name)` | `find` (Ctrl+F), `switcher` (Ctrl+Shift+A), `bookmarks` (Ctrl+B), `history` (Ctrl+H) or `bookmarksBar` (Ctrl+Shift+B) | A shell shortcut asked for a panel, or to show or hide the bookmarks toolbar. The last three are sent only when the page did not use the key itself. |
-| `focusAddress()` | — | Ctrl+L. |
+| `focusAddress()` | — | Ctrl+L or F6 from the page. |
+| `restoreTabPlacements(entries)` | Array of `{old, id, placement}` | Before the next tab list, associate each restored tab ID with its old ID and the opaque placement supplied at close. Translate parent IDs through the same array. |
+
+For recovery, `updateBrowser` reports `reopenCount` (the number of recoverable tabs in the latest
+action) and `reopenBatch` (an opaque string for a bulk close, otherwise null). The `closed` list
+contains up to 20 individual HTTP(S) URLs. The undo stack is per window and keeps whole actions
+up to 20 tabs, retaining the newest action even if it exceeds 20 tabs. Private windows skip
+recovery. Bulk recovery uses the session URL rules and preserves available back and forward history.
 
 ### Page dialogs
 
@@ -88,8 +95,11 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `focusChrome` / `focusPage` | — | Move keyboard focus to the interface or back to the page. |
 | `navigate` | `{url}` | Load in the active tab. |
 | `openTab` | `{url}` | Open a tab. |
-| `newTab`, `back`, `forward`, `reload` | `{tab}` optional | Tab commands. |
-| `reopenTab`, `restoreTabs` | — | Reopen the last closed tab, or restore the previous session. |
+| `newTab`, `back`, `forward` | — | Open a new tab or navigate the active tab's history. |
+| `reload` | `{tab}` optional | Reload the named tab without selecting it. Omit the ID to reload the active tab. A stale ID is ignored. |
+| `closeTabs` | `{tabs}` | Map tab IDs to opaque placement data. Close the matching tabs as one action. Stale IDs are ignored. If all tabs close, open a new tab to keep the window available. |
+| `reopenTab` | `{batch}` optional | Reopen the last close action. Supply the `reopenBatch` token to limit Undo to that specific action. A stale token does nothing. |
+| `restoreTabs` | — | Restore the previous session. |
 | `fullscreen` | — | Toggle browser fullscreen. |
 | `pageScheme` | `{scheme: "light" \| "dark" \| "system"}` | The colour scheme pages see as `prefers-color-scheme`. `"system"` (or any other value) goes back to the system's. |
 | `bookmark` | — | Toggle a bookmark for the active tab. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one, and `bookmarked` whether it is already bookmarked. |
@@ -98,7 +108,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. A value over 64 KB of JSON is ignored. |
 | `download` | `{url}` | Download to the user's downloads folder. |
 | `savePage` | — | Save the active page as HTML. |
-| `find` | `{text, backward}` | Find in the active page. |
+| `find` | `{text, backward, tab?, restart?}` | Find in the active page. Optional tab ID guards against a late request after a switch. Restart clears the old selection and starts from the first match. An empty restart clears the selection. Returns the one-based index and count, or two zeros on a miss. |
 | `dialogResponse` | `{id, accept, value, index, selected}`, or `{id, action, ...}` for a passkey prompt | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login, `color` a colour picker. |
 | `profile.*` | `{id, ...}` | Saved passwords, cards and addresses; see below. |
 | `queryDOM`, `mutateDOM`, `evaluateScript` | `{id, target, ...}` | Scripting access to a tab, answered through `finishChromeRequest`. |

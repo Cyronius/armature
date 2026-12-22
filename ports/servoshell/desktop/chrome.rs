@@ -915,6 +915,14 @@ fn open_with_desktop(path: &std::path::Path) {
     }
 }
 
+struct ClosedTab {
+    id: WebViewId,
+    index: Option<usize>,
+    selected: bool,
+    history: Rc<SavedTab>,
+    placement: Value,
+}
+
 pub(crate) struct Chrome {
     pub(crate) view: WebView,
     pub(crate) context: Rc<OffscreenRenderingContext>,
@@ -926,7 +934,7 @@ pub(crate) struct Chrome {
     last_state: RefCell<Value>,
     last_browser: RefCell<Value>,
     visits: RefCell<HashMap<String, String>>,
-    recently_closed: RefCell<Vec<Url>>,
+    recently_closed: RefCell<Vec<Vec<ClosedTab>>>,
     /// Where the interface asked to be drawn.
     pub(crate) surface: Cell<Surface>,
     /// The size of the window's content area, which the interface needs to size its surfaces.
@@ -1204,6 +1212,19 @@ impl Chrome {
         let page = window.active_webview().and_then(|view| view.url());
         let url = page.as_ref().and_then(|url| web_url(url.as_str()));
         let bookmark = page.as_ref().and_then(|url| bookmark_url(url.as_str()));
+        let closed = self.recently_closed.borrow();
+        let batch = closed
+            .last()
+            .and_then(|tabs| tabs.first())
+            .filter(|tab| tab.index.is_some());
+        let closed_urls: Vec<_> = closed
+            .iter()
+            .rev()
+            .flatten()
+            .filter(|tab| matches!(tab.history.url.scheme(), "http" | "https"))
+            .map(|tab| tab.history.url.as_str())
+            .take(20)
+            .collect();
         let current = json!({
             "privacy":privacy, "history":data.history, "bookmarks":data.bookmarks,
             "origin":url.as_ref().map(|url|url.origin().ascii_serialization()),
@@ -1213,14 +1234,16 @@ impl Chrome {
             "downloads":*self.transfers.borrow(),
             "profileData":profile_data,
             "canRestore":!data.previous.is_empty(),
-            "unclean":data.unclean && !data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty(),
+            "unclean":data.unclean && !data.previous.is_empty(), "canReopen":!closed.is_empty(),
+            "reopenCount":closed.last().map_or(0, Vec::len),
+            "reopenBatch":batch.map(|tab| tab.id.to_string()),
             "window":[self.window_size.get().0.round(), self.window_size.get().1.round()],
             "drawer":{"width":data.drawer_width, "pinned":data.drawer_pinned},
             "lines":*self.lines.borrow(),
             "board":data.board,
             "settings":data.settings,
             "systemTheme":system_theme(window),
-            "closed":self.recently_closed.borrow().iter().rev().map(Url::as_str).collect::<Vec<_>>(),
+            "closed":closed_urls,
             "previous":{"windows":data.previous.len(),
                 "tabs":data.previous.iter().map(|window| window.tabs.len()).sum::<usize>()},
         });
@@ -1230,22 +1253,127 @@ impl Chrome {
         }
     }
 
-    pub(crate) fn record_closed(&self, view: &WebView, privacy: bool) {
-        if privacy {
+    fn remember_closed(&self, tabs: Vec<ClosedTab>) {
+        if tabs.is_empty() {
             return;
         }
-        if let Some(url) = view.url().and_then(|url| web_url(url.as_str())) {
-            let mut closed = self.recently_closed.borrow_mut();
-            if closed.len() == 20 {
-                closed.remove(0);
+        let mut closed = self.recently_closed.borrow_mut();
+        closed.push(tabs);
+        // Keep the most recent action intact even when it alone exceeds the usual limit.
+        while closed.len() > 1 && closed.iter().map(Vec::len).sum::<usize>() > 20 {
+            closed.remove(0);
+        }
+    }
+
+    pub(crate) fn record_closed(&self, view: &WebView, privacy: bool) {
+        if !privacy && let Some(url) = view.url().and_then(|url| web_url(url.as_str())) {
+            self.remember_closed(vec![ClosedTab {
+                id: view.id(),
+                index: None,
+                selected: true,
+                history: Rc::new(SavedTab {
+                    url,
+                    past: Vec::new(),
+                    future: Vec::new(),
+                }),
+                placement: Value::Null,
+            }]);
+        }
+    }
+
+    fn close_tabs(
+        &self,
+        window: &Rc<ServoShellWindow>,
+        state: &Rc<RunningAppState>,
+        request: &Value,
+    ) {
+        let Some(targets) = request["tabs"].as_object() else {
+            return;
+        };
+        let active = window.active_webview().map(|view| view.id());
+        let ids = window.webview_ids();
+        let mut closed = Vec::new();
+        let mut remove = Vec::new();
+        for (index, id) in ids.iter().copied().enumerate() {
+            let Some(placement) = targets.get(&id.to_string()) else {
+                continue;
+            };
+            remove.push(id);
+            if window.is_privacy() {
+                continue;
             }
-            closed.push(url);
+            let saved = state
+                .browser_data
+                .borrow()
+                .tab_history
+                .get(&id)
+                .cloned()
+                .flatten();
+            let history = saved.or_else(|| {
+                let url = window.webview_by_id(id)?.url()?;
+                SavedTab::from_history(&[url], 0).map(Rc::new)
+            });
+            if let Some(history) = history {
+                closed.push(ClosedTab {
+                    id,
+                    index: Some(index),
+                    selected: Some(id) == active,
+                    history,
+                    placement: placement.clone(),
+                });
+            }
+        }
+        if remove.is_empty() {
+            return;
+        }
+        // Leave the user a window in which to undo closing the last group.
+        if remove.len() == ids.len() {
+            Self::open_tab(
+                window,
+                state,
+                Url::parse("servo:newtab").expect("valid new tab URL"),
+            );
+        }
+        self.remember_closed(closed);
+        for id in remove {
+            window.remove_webview(id);
         }
     }
 
     pub(crate) fn reopen_tab(&self, window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>) {
-        if let Some(url) = self.recently_closed.borrow_mut().pop() {
-            Self::open_tab(window, state, url);
+        let Some(tabs) = self.recently_closed.borrow_mut().pop() else {
+            return;
+        };
+        let mut selected = window.active_webview().map(|view| view.id());
+        let mut restored = Vec::new();
+        for tab in tabs {
+            let view = window.create_toplevel_webview(
+                state.clone(),
+                crate::window::TopLevelWebViewCreationRequest::Restored(tab.history),
+            );
+            if tab.selected || selected.is_none() {
+                selected = Some(view.id());
+            }
+            if let Some(index) = tab.index {
+                // Creation appends each view. Put it back between surviving neighbors.
+                let mut collection = window.webview_collection.borrow_mut();
+                if index < collection.creation_order.len() {
+                    collection.creation_order[index..].rotate_right(1);
+                }
+            }
+            if !tab.placement.is_null() {
+                restored.push(json!({
+                    "old": tab.id.to_string(),
+                    "id": view.id().to_string(),
+                    "placement": tab.placement,
+                }));
+            }
+        }
+        if let Some(id) = selected {
+            window.activate_webview(id);
+        }
+        if !restored.is_empty() {
+            self.deliver("restoreTabPlacements", &json!(restored));
         }
     }
 
@@ -1537,7 +1665,21 @@ impl Chrome {
             Some("newPrivacyWindow") => {
                 window.queue_user_interface_command(UserInterfaceCommand::NewPrivacyWindow)
             },
-            Some("reopenTab") => self.reopen_tab(window, state),
+            Some("closeTabs") => self.close_tabs(window, state, &request),
+            Some("reopenTab") => {
+                // A delayed click on Undo must not reopen a newer close.
+                if let Some(batch) = request["batch"].as_str() &&
+                    !self
+                        .recently_closed
+                        .borrow()
+                        .last()
+                        .and_then(|tabs| tabs.first())
+                        .is_some_and(|tab| tab.id.to_string() == batch)
+                {
+                    return;
+                }
+                self.reopen_tab(window, state);
+            },
             Some("dismissUnclean") => state.browser_data.borrow_mut().unclean = false,
             Some("restoreTabs") => {
                 window.queue_user_interface_command(UserInterfaceCommand::RestoreSession)
@@ -1576,12 +1718,18 @@ impl Chrome {
             },
             Some("find") => {
                 if let Some(view) = window.active_webview() &&
+                    (request["tab"].is_null() || request["tab"] == view.id().to_string()) &&
                     let Some(text) = request["text"].as_str()
                 {
                     let id = request["id"].clone();
                     let messages = Rc::downgrade(&self.messages);
                     view.evaluate_javascript(
-                        format!("({FIND})({}, {})", json!(text), request["backward"] == true),
+                        format!(
+                            "({FIND})({}, {}, {})",
+                            json!(text),
+                            request["backward"] == true,
+                            request["restart"] == true
+                        ),
                         move |result| {
                             if let Some(messages) = messages.upgrade() &&
                                 !id.is_null()
@@ -1624,6 +1772,12 @@ impl Chrome {
             Some("newTab") => window.queue_user_interface_command(UserInterfaceCommand::NewWebView),
             Some("back") => window.queue_user_interface_command(UserInterfaceCommand::Back),
             Some("forward") => window.queue_user_interface_command(UserInterfaceCommand::Forward),
+            Some("reload") if request.get("tab").is_some() => {
+                if let Some(view) = target_view(window, &request["tab"]) {
+                    window.set_needs_update();
+                    view.reload();
+                }
+            },
             Some("reload") => window.queue_user_interface_command(UserInterfaceCommand::Reload),
             Some("selectTab" | "closeTab") => {
                 if let Some(view) = target_view(window, &request["tab"]) {
@@ -1788,7 +1942,9 @@ const MUTATE: &str = r#"function(operations) {
     });
 }"#;
 
-const FIND: &str = r#"function(text, backward) {
+const FIND: &str = r#"function(text, backward, restart) {
+    const selection = getSelection();
+    if (restart) selection.removeAllRanges();
     if (!text || !document.body) return [0, 0];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const matches = [];
@@ -1802,8 +1958,10 @@ const FIND: &str = r#"function(text, backward) {
             if (index + text.length <= node.length) matches.push([node,index]);
         }
     }
-    if (!matches.length) return [0, 0];
-    const selection = getSelection();
+    if (!matches.length) {
+        selection.removeAllRanges();
+        return [0, 0];
+    }
     const current = matches.findIndex(([node, index]) => selection.anchorNode === node && selection.anchorOffset === index);
     const direction = backward ? -1 : 1;
     const next = current === -1 ? (backward ? matches.length - 1 : 0) : (current + direction + matches.length) % matches.length;

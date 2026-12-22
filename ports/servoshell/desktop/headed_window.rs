@@ -609,6 +609,17 @@ impl HeadedWindow {
             return false;
         };
 
+        let next_tab = || {
+            if let Some(index) = window.get_active_webview_index() {
+                window.activate_webview_by_index((index + 1) % window.webviews().len());
+            }
+        };
+        let previous_tab = || {
+            if let Some(index) = window.get_active_webview_index() {
+                let len = window.webviews().len();
+                window.activate_webview_by_index((index + len - 1) % len);
+            }
+        };
         let mut handled = true;
         ShortcutMatcher::from_event(key_event.event.clone())
             .shortcut(CMD_OR_CONTROL, 'W', || {
@@ -744,17 +755,18 @@ impl HeadedWindow {
                     window.activate_webview_by_index(len - 1)
                 }
             })
-            .shortcut(Modifiers::CONTROL, Key::Named(NamedKey::PageDown), || {
-                if let Some(index) = window.get_active_webview_index() {
-                    window.activate_webview_by_index((index + 1) % window.webviews().len())
-                }
-            })
-            .shortcut(Modifiers::CONTROL, Key::Named(NamedKey::PageUp), || {
-                if let Some(index) = window.get_active_webview_index() {
-                    let len = window.webviews().len();
-                    window.activate_webview_by_index((index + len - 1) % len);
-                }
-            })
+            .shortcut(Modifiers::CONTROL, Key::Named(NamedKey::PageDown), next_tab)
+            .shortcut(
+                Modifiers::CONTROL,
+                Key::Named(NamedKey::PageUp),
+                previous_tab,
+            )
+            .shortcut(Modifiers::CONTROL, Key::Named(NamedKey::Tab), next_tab)
+            .shortcut(
+                Modifiers::CONTROL | Modifiers::SHIFT,
+                Key::Named(NamedKey::Tab),
+                previous_tab,
+            )
             .optional_shortcut(
                 self.visible_chrome_view().is_some(),
                 CMD_OR_CONTROL,
@@ -769,6 +781,21 @@ impl HeadedWindow {
             .shortcut(CMD_OR_CONTROL, 'T', || {
                 window.queue_user_interface_command(UserInterfaceCommand::NewWebView);
             })
+            .optional_shortcut(
+                self.visible_chrome_view().is_some() && !self.page_has_dialog(window),
+                Modifiers::empty(),
+                Key::Named(NamedKey::F6),
+                || {
+                    if self.chrome_has_focus() {
+                        self.chrome_event("focusContent");
+                    } else {
+                        self.focus_chrome(window, true);
+                        if let Some(chrome) = self.chrome.borrow().as_ref() {
+                            chrome.focus_address();
+                        }
+                    }
+                },
+            )
             .optional_shortcut(
                 self.chrome.borrow().is_some(),
                 CMD_OR_CONTROL | Modifiers::SHIFT,
@@ -1500,6 +1527,9 @@ impl PlatformWindow for HeadedWindow {
                 webview.set_page_zoom(webview.page_zoom() + 0.1);
             })
             .shortcut(CMD_OR_CONTROL, '+', || {
+                webview.set_page_zoom(webview.page_zoom() + 0.1);
+            })
+            .shortcut(CMD_OR_CONTROL | Modifiers::SHIFT, '+', || {
                 webview.set_page_zoom(webview.page_zoom() + 0.1);
             })
             .shortcut(CMD_OR_CONTROL, '-', || {
