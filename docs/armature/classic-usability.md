@@ -1217,6 +1217,139 @@ check streaming quality.
 * `improvement/classic-daily-driver` contains `8503dfc7c66` (selector scope),
   `10145f7a2c6` (checkboxes), `f592886b6d4` (Classic) and `24529d864b6` (viewer and evidence).
 
+### Independent review of Round 10 · 821033a682f
+
+Method: dual-agent (A: alex10, jordan10, sam10, riley10, casey10, heavy10, convert10 · B: detector10)
+
+Classic averaged **34.7/40** (243/7), up 0.4 points. The minimum fell from 32
+to 30. Firefox averaged **34.3/40** (240/7). The seven reviewers independently
+chose complete tasks in fresh 1000 × 740 Linux software desktops with isolated
+local profiles. Tasks vary across rounds. One newly reproduced P1 resets the
+clean review count to zero.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 4 4 4 3 4 3 4 3 3 3 | 35 | 34 | Restored the correct balance even after a rapid close and reopen. Both opened ledger links still looked new. Find options competed with the arrows. |
+| Jordan | 3 3 4 3 3 3 3 3 4 3 | 32 | 33 | Corrected a bookmark typo and canceled a rename. The first save instruction clipped before the Enter hint. The confirmation was far from the star. |
+| Sam | 3 4 3 3 3 3 3 3 3 2 | 30 | 35 | Found section 54 at 160%. Resetting zoom jumped to sections 83–94 with the focused link offscreen. The badge repeated it at 200%. Find controls were small. |
+| Riley | 3 4 4 4 4 3 4 4 4 3 | 37 | 36 | Recovered from a missing file. The draft and caret survived reload and undo. Two tabs had identical visible titles and the reference link stayed blue. |
+| Casey | 4 4 4 4 4 3 4 4 4 4 | 39 | 36 | Resumed a shift handoff at the exact insertion point after closing it. The short tab menu named the closed tab but faded the end of handoff. |
+| Heavy daily driver | 3 4 4 4 3 3 4 3 4 4 | 36 | 34 | Opened 24 routes and another window, keeping both notes. No link indicated a route already opened. A clipped row appeared below the tab list heading. |
+| Firefox convert | 4 4 4 3 3 3 4 4 3 2 | 34 | 32 | Restored a directory and finished an incident note. A failed Find preserved the reading position. Unmarked opened links and unclear Find toggles needed work. |
+
+Returning to the draft and caret, error recovery, active-tab marking and
+explicit Find misses helped people recover. A separate detector run returned
+one static padding warning. The address and Find text had clear insets in
+actual captures. The detector confirmed clipping on a long Find source filename.
+No runtime overlay or CDP access to browser chrome. No screen-reader or restart
+coverage. The harness assigned initial window focus.
+
+| Priority | ID | Reports | Next action |
+|---|---|---|---|
+| P1 | UX-75 | Sam, reproduced | Keep the focused control or visible passage in view during zoom, including the reset badge. |
+| P2 | UX-48 | Alex, Heavy, Riley, Firefox convert | Distinguish opened links without exposing browsing history. Test modified, middle and ordinary clicks. |
+| P2 | UX-76 | Sam, Alex, Firefox convert | Group the match count and arrows. Make persistent options identifiable and explain keyboard actions on focus. |
+| P2 | UX-62 | Jordan | Shorten the first save instruction, make completion explicit and keep the Escape advice. |
+| P2 | UX-77 | Riley, Casey | Preserve distinguishing title suffixes on the strip and allow room for the closed tab name in its menu. |
+| P3 | UX-78 | Heavy | Inspect clipped tab list rows when the restored item is near the end. |
+| P3 | UX-74, UX-79 | Alex, detector, Jordan | Suggest relaxing restrictive Find filters on failure, indicate clipped filenames and review confirmation placement. |
+
+### Round 11 · Keep your place while reading
+
+From `821033a682f` on `origin/improvement/classic-daily-driver`. Zoom is
+`60acc8e05e5`, link feedback and input handling are `b5f5238ca61`, Classic
+controls are `435ff477978`, and the comparison tools and evidence are
+`7633ed9ba9f`. The graphical viewer includes 130 workflows. Open the local
+report at `#ux/112` for the zoom comparison or `#review/10` for the eight
+issues and outcomes. Click any issue to jump to its evidence.
+
+| Issue | Round 10 | Round 11 | Firefox | Observation |
+|---|---|---|---|---|
+| UX-75 | [Before](classic-review/workflows/112-r10.png) | [After](classic-review/workflows/112-r11.png) | [Reference](classic-review/workflows/112-ff.png) | Ctrl+0 kept section 54 in view. It previously jumped to 83–94. The badge at 200% passed too. |
+| UX-75 | [Before](classic-review/workflows/116-r10.png) | [After](classic-review/workflows/116-r11.png) | [Reference](classic-review/workflows/116-ff.png) | After five Page Downs Classic centered on 49. Enlarging now keeps 49 near the middle. It previously centered on 29. Firefox initially scrolled farther. |
+| UX-48 | [Before](classic-review/workflows/118-r10.png) | [After](classic-review/workflows/118-r11.png) | [Reference](classic-review/workflows/118-ff.png) | Ctrl-click, middle-click and a fragment link changed ink. Script still sees zero visited matches and the original colors and sizes. Changing href cleared only the changed link in case 119. |
+| UX-77 | [Before](classic-review/workflows/120-r10.png) | [After](classic-review/workflows/120-r11.png) | [Reference](classic-review/workflows/120-ff.png) | Three worksheets with the same long prefix show their distinguishing suffixes. The recovery menu wraps the full name. Identical titles still require more context. |
+| UX-62 | [Before](classic-review/workflows/121-r10.png) | [After](classic-review/workflows/121-r11.png) | [Reference](classic-review/workflows/121-ff.png) | A completed first save offers Done and Enter without clipped instructions. The Escape explanation remains. |
+| UX-74, UX-76 | [Before](classic-review/workflows/123-r10.png) | [After](classic-review/workflows/123-r11.png) | [Reference](classic-review/workflows/123-ff.png) | With a partial word and Alt+W, Clear filters retries in one click. Arrows sit by the count. Keyboard focus shows a shortcut hint. Tested 360, 540, 720, 800, 925 and 1,000 px. Narrow windows use abbreviated toggles. |
+| UX-75 | [Before](classic-review/workflows/126-r10.png) | [After](classic-review/workflows/126-r11.png) | [Reference](classic-review/workflows/126-ff.png) | On the live Python documentation site, Find tutorial, Escape, Ctrl+Enter, Ctrl+Tab, Page Down and zoom to 150%. Classic now shows the chapter list. Previously it scrolled back into the introduction. |
+| UX-78 | [Before](classic-review/workflows/129-r10.png) | [After](classic-review/workflows/129-r11.png) | [Reference](classic-review/workflows/129-ff.png) | After opening 24 deliveries with Ctrl+Enter, selecting delivery 23 shows whole rows and directions for more items. Case 128 shows opened links. |
+| UX-48, UX-75 | [Before](classic-review/workflows/130-r10.png) | [After](classic-review/workflows/130-r11.png) | [Reference](classic-review/workflows/130-ff.png) | Keyboard activation opened a tab with Ctrl preserved. The original marked link stayed focused and visible. |
+
+The first candidate passed a check for selector privacy but left a keyboard-opened
+link blue. A screenshot caught it. The revised check expects a script click
+to remain untrusted and the Ctrl+Enter click to inherit keyboard trust and
+the Ctrl modifier. Firefox and the final release passed. The first candidate
+failed that stronger check. The release limits link feedback to activated
+HTML anchors with HTTP, HTTPS or file targets in that document. It records
+an activation, including cases where a destination could later fail. It does
+not color duplicate URLs, consult history or survive a new document.
+Zoom favors a visible focused control, then samples near the center. Large
+unbroken blocks, nested scrollers, dynamic content and fixed elements deserve
+further checks. UX-79 remains open for confirmation placement and clipped
+source filenames. Chromeless keeps its own controls.
+
+#### Fifth full 50-site comparison
+
+The full `round11` pass used the first release candidate `491e5ae464aa`
+with Firefox 162.0.2. The later `round11-verified` run used the corrected
+release `5c89ad9d3f8e` on eight pairs. Preserve both in the viewer. The
+50-site pass preceded the keyboard event and tab list fixes. No final
+completion run is claimed. See [measurements](classic-review/metrics.tsv),
+[focus timings](classic-review/focus-timing.tsv), [all 50 visual judgments](classic-review/observations-round11.tsv)
+and [the repeat](classic-review/observations-round11-verified.tsv).
+
+| Run | Driver captures | Focused | Scrolled and returned | Complete load ms (n) | Focus probe ms (n) | RSS MiB (n) |
+|---|---:|---:|---:|---:|---:|---:|
+| Original Classic | 39 | 34 | 24 | 1264.5 (46) | 11.6 (39) | 458.5 (50) |
+| Round 8 Classic | 42 | 42 | 31 | 1295.5 (44) | 14.3 (46) | 479 (47) |
+| Round 11 Classic | 44 | 45 | 31 | 1170 (46) | 15.5 (49) | 504.5 (50) |
+| Round 11 Firefox | 49 | 47 | 30 | 1270 (49) | 20.8 (49) | 1484 (49) |
+
+The final three columns show medians among available values. On the 39
+originally measurable focus pairs, the median rose from 11.6 to 12.2 ms.
+On the 42 pairs with in-page focus timings in both R8 and R11 the median
+focus call changed from 6.1 to 5.7 ms. Only 22 of 46 comparable loads
+were faster than the original. Do not infer a general speed win. These are
+shared-machine observations with concurrent work, variable pages and network
+conditions. Seven Firefox viewports were corrected after load. RSS sums
+processes, including shared pages. A control can accept focus on an unusable
+page. The AP visit exceeded the 4096 MiB Firefox process-tree limit. Classic
+never completed the focus probe on Reuters. No process crash was detected in
+the Classic logs. Six Classic driver captures timed out. All six have
+separate desktop images. The next driver action took 1.8–5.1 s on the five
+that returned it. Avoid confusing those delays with time spent in focus().
+
+Of 50 pairs, 14 were similar, nine cosmetic, ten variants, eight gated,
+five incomplete, three disruptive and one unusable. Gaps remain on Bing
+(2, missing cards), GitLab (12, compressed project), IKEA (29, collapsed
+grid), Internet Archive (35, empty body) and Al Jazeera (49, missing
+photographs). Twitch showed a video frame, Commons showed its lead
+photograph, Trello regained the phone image and the Naver portal loaded
+cards. The repeat included 2, 7, 9, 11, 12, 29, 43 and 49. Classic focused
+eight controls, returned after seven scrolls and captured seven pages
+directly. Figma required a separate desktop image. Classic's median load
+was 2182.5 ms against 1064.5 in Firefox, and its median driver focus probe
+was 33.2 ms against 14.6. The layout problems on 2, 12, 29 and 49 persisted.
+
+#### Verification and remaining work
+
+Two isolated release builds took 8m40s and 7m59s. The unrelated local change
+in `components/script/coop.rs` was excluded. The final binary passed 44 shell
+unit tests, 134 frontend checks, 17 Find checks, ten recovery checks and the
+expanded headed workflow. Of 318 WPT files, 317 met expectations. The only
+unexpected result, WEB-17, predates these changes. See [measurement notes](measurement-notes.md#21-december-2026-classic-link-paint-and-zoom).
+All 4,460 file and subtest outcomes were unchanged. Rustfmt, Ruff and diff
+checks passed. Repository tidy still flags existing EyeDropper documentation,
+the WebIDL final newline and dependency policy issues.
+
+WEB-18 tracks link-heavy layout overhead. Three alternating fresh processes
+per binary, seven 1,200-link list replacements each, produced 36.2 to
+41.1 ms medians on a temporary page. Repeating with the committed fixture
+gave 38.8 to 37.4 ms. The direction reversed. Treat this as uncertain.
+Measure before optimizing additional style work. P1 work remains on the
+project and shopping grids. Preserve adverse results and recheck functional
+actions even on visually similar pages.
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

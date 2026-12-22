@@ -1,5 +1,53 @@
 # Armature: how the conformance numbers were measured
 
+## 21 December 2026 Classic link paint and zoom
+
+Round 11 used two WPT workers on Linux with software rendering. The release
+with SHA-256 prefix `5c89ad9d3f8e` repeated Round 10's 291 files. Three
+additional cohorts follow. The names below end in `.html`. Each file has
+equal weight and contributes its passing subtest fraction or file status.
+The comparison uses exactly the same IDs from the
+[Firefox 161.0 report][timing-firefox-report].
+
+* `css/selectors/` includes `caret-color-visited-inheritance`, `is-where-visited`,
+  `text-emphasis-visited-inheritance`, `text-fill-color-visited-inheritance`,
+  `text-stroke-color-visited-inheritance`, `visited-in-visited-compound`,
+  `visited-inheritance`, `visited-nested` and `visited-part-crash`. Both
+  engines pass eight of nine (88.89%). Both fail `is-where-visited`.
+  The match-mode split follows GeckoElement::match_non_ts_pseudo_class
+  in Stylo. Only a user-opened HTML anchor can gain a mark in its own
+  document. The paired cascade is used for painting text and decoration
+  colors. The headed tests separately exercise activation, style privacy,
+  resetting href and the difference between keyboard and script clicks.
+* `css/cssom-view/` includes `getBoundingClientRect-zoom`, `getClientRects-zoom`,
+  `resize-event-on-initial-layout-001`, `resize-event-on-initial-layout-002`,
+  `scroll-offsets-fractional-zoom`, `scroll-zoom` and `scrollTo-zoom`.
+  Armature scores 85.71% and Firefox 100%. The CSS property is experimental
+  in this build. The browser zoom check is a separate desktop task.
+* `dom/events/` includes `Event-dispatch-click`, `Event-dispatch-redispatch`,
+  `Event-dispatch-single-activation-behavior`, `element-click`,
+  `preventDefault-during-activation-behavior`, `Event-isTrusted.any` and
+  `Event-isTrusted.any.worker`. `uievents/keyboard/` includes
+  `keyboardevent-composed`, `keydown-input-events`, `modifier-keys-combinations`
+  and `modifier-keys`. Armature scores 97.18% and Firefox 99.38%. The
+  separate keyboard-click-event cohort still scores 25.00% in Armature.
+
+The main run completed 316 files in 85.8 s. Both expanded isTrusted IDs
+ran separately in 2.3 s on each release. All 4,460 recorded file and subtest
+statuses matched the combined controls. The first Round 11 run compared
+the existing 291 plus nine visited tests with Round 10. All seven zoom
+tests and all eleven input tests were also checked against that earlier
+release. The other conformance rows and the last full-suite total stand.
+
+There was one unexpected failure, `css/cssom-view/scrollTo-zoom.html`.
+Round 10 and both Round 11 builds rendered the same failing image with
+hash `ea70877259d9679354e5006f2b4cd976c22be665`. In a local diagnostic
+copy the box and child reported equal top positions after scrolling.
+At 0.9 and 1.5 CSS zoom, paint leaves one red row across 90 and 150
+pixels respectively. The two other boxes are clean. This is WEB-17.
+No upstream reference executable was available locally. No expectation
+changes or attribution to upstream.
+
 ## 21 December 2026 checkbox appearance and relational restyles
 
 Linux with software rendering and two workers. The matched ten checkbox files

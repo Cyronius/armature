@@ -105,6 +105,9 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [Visited selectors and inheritance](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 9 | 88.89% | 88.89% |
+| [CSSOM zoom and resize](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 7 | 100.00% | 85.71% |
+| [Click dispatch and keyboard modifiers](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 11 | 99.38% | 97.18% |
 | [Checkbox appearance and activation](docs/armature/measurement-notes.md#21-december-2026-checkbox-appearance-and-relational-restyles) | 10 | 100.00% | 70.00% |
 | [Console](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 19 | 73.68% | 62.41% |
 | [Keyboard activation](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 1 | 100.00% | 25.00% |
@@ -958,6 +961,9 @@ The tab search button shows the tab count when the strip overflows.
 The desktop controls whether another window can take focus. The wheel and arrows scroll the strip.
 Middle-click or Ctrl+click a link to open it in the background. Adding Shift brings the new tab forward.
 Shift+click a link to open a separate window.
+Opening an HTML link can change its text and underline color in that document.
+Changing its destination clears the mark. Armature does not consult saved browsing
+history to color other links.
 Ctrl+Tab and Ctrl+Shift+Tab cycle through the strip in display order. Ctrl+1 through Ctrl+8 select
 by position and Ctrl+9 selects the last tab. On Linux the Alt+number shortcuts work too.
 When connecting to another page, the bottom edge shows the destination. Press Escape or click
@@ -975,6 +981,7 @@ windows with their tab histories and selected tab. It excludes private windows a
 
 - **Tabs** scroll with the wheel when there are more than fit. A right-click on a tab offers Reload, Close, Close
   other tabs and Move to a new group. Tab groups show a name and a coloured mark in the strip.
+  Tabs with long matching title prefixes can show the distinguishing end first. Hover for the full title.
   Classic asks before closing a group or all other tabs. Click **Undo close** or press Ctrl/Cmd+Shift+T
   once to reopen the recoverable tabs together, including their groups and navigation history.
   Closing the selected tab chooses its right neighbor when available, then the left.
@@ -993,12 +1000,14 @@ windows with their tab histories and selected tab. It excludes private windows a
   To rename or remove a saved bookmark, use the star or right-click its toolbar or sidebar entry.
   Shift+F10 opens the same menu on a focused entry.
   Hover a link or Tab to it to preview its destination.
-  The zoom percentage resets page zoom when clicked.
+  Clicking the zoom percentage or pressing Ctrl+0 resets page zoom.
+  Classic tries to keep the focused control or a visible passage in view as text rewraps.
   In the menu, use the minus and plus controls or the left and right arrow keys to adjust zoom. Switching tabs preserves an unfinished edit.
   Escape hides suggestions first. With suggestions closed, Escape cancels the edit.
 - **Find** (Ctrl/Cmd+F) shows the current match and count inside the toolbar as you type. Enter and
   Shift+Enter move between matches. A new search starts near the current reading position.
   Press Ctrl/Cmd+F again to select the current query and keep its position.
+  If a filter leaves no matches, choose **Clear filters** on wide windows to retry the same text.
   Use Match case (Alt+C) and Whole words (Alt+W) to refine the search. Find looks within
   individual text nodes and visible, enabled text, search, telephone and URL inputs
   and textareas. It skips passwords and counts up to 1,000 matches. Ctrl/Cmd+L lets you inspect the address.
