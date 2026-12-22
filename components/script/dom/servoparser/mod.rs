@@ -1480,6 +1480,7 @@ impl ParserContext {
             self.pipeline_id,
             metadata.as_ref(),
             origin.clone(),
+            error.is_some(),
         ) else {
             return;
         };

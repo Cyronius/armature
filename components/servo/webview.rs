@@ -142,6 +142,7 @@ pub(crate) struct WebViewInner {
 
     /// The current index in the back / forward list.
     back_forward_list_index: usize,
+    network_error: bool,
     fragment_steps: (usize, usize),
 }
 
@@ -196,6 +197,7 @@ impl WebView {
             cursor: Cursor::Pointer,
             back_forward_list: Default::default(),
             back_forward_list_index: 0,
+            network_error: false,
             fragment_steps: (0, 0),
             user_content_manager: builder.user_content_manager.clone(),
         })));
@@ -608,6 +610,12 @@ impl WebView {
         );
     }
 
+    /// True if the active top-level document represents a network failure.
+    /// It retains the failed URL for editing but does not establish a connection.
+    pub fn has_network_error(&self) -> bool {
+        self.inner().network_error
+    }
+
     /// How many immediately adjacent back and forward steps in this document
     /// are fragment navigations. Does not count child frames or pushState.
     pub fn fragment_history_steps(&self) -> (usize, usize) {
@@ -870,11 +878,13 @@ impl WebView {
         new_back_forward_list: Vec<ServoUrl>,
         new_index: usize,
         fragment_steps: (usize, usize),
+        network_error: bool,
     ) {
         {
             let mut inner_mut = self.inner_mut();
             inner_mut.back_forward_list_index = new_index;
             inner_mut.fragment_steps = fragment_steps;
+            inner_mut.network_error = network_error;
             inner_mut.back_forward_list = new_back_forward_list
                 .into_iter()
                 .map(ServoUrl::into_url)

@@ -3296,6 +3296,7 @@ impl ScriptThread {
         pipeline_id: PipelineId,
         metadata: Option<&Metadata>,
         origin: MutableOrigin,
+        network_error: bool,
     ) -> Option<DomRoot<Document>> {
         if self.task_queue.is_pipeline_closed(&pipeline_id) {
             // If the pipeline closed, do not process the headers.
@@ -3347,7 +3348,7 @@ impl ScriptThread {
         };
 
         let load = self.incomplete_loads.borrow_mut().remove(idx);
-        metadata.map(|meta| self.load(cx, meta, load, origin))
+        metadata.map(|meta| self.load(cx, meta, load, origin, network_error))
     }
 
     /// Handles a request for the window title.
@@ -3592,6 +3593,7 @@ impl ScriptThread {
         metadata: &Metadata,
         incomplete: InProgressLoad,
         origin: MutableOrigin,
+        network_error: bool,
     ) -> DomRoot<Document> {
         let webview_id = incomplete.webview_id();
         let script_to_constellation_chan = ScriptToConstellationChan {
@@ -4000,7 +4002,7 @@ impl ScriptThread {
             .send((
                 webview_id,
                 incomplete.pipeline_id,
-                ScriptToConstellationMessage::ActivateDocument,
+                ScriptToConstellationMessage::ActivateDocument { network_error },
             ))
             .unwrap();
 

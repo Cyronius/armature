@@ -2246,7 +2246,10 @@ where
                 self.handle_joint_session_history_length(webview_id, response_sender);
             },
             // Notification that the new document is ready to become active
-            ScriptToConstellationMessage::ActivateDocument => {
+            ScriptToConstellationMessage::ActivateDocument { network_error } => {
+                if let Some(pipeline) = self.pipelines.get_mut(&source_pipeline_id) {
+                    pipeline.network_error = network_error;
+                }
                 self.handle_activate_document_msg(webview_id, source_pipeline_id);
             },
             // Update pipeline url after redirections
@@ -6148,8 +6151,8 @@ where
             return warn!("notify_history_changed error after top-level browsing context closed.");
         };
 
-        let current_url = match self.pipelines.get(&browsing_context.pipeline_id) {
-            Some(pipeline) => pipeline.url.clone(),
+        let (current_url, network_error) = match self.pipelines.get(&browsing_context.pipeline_id) {
+            Some(pipeline) => (pipeline.url.clone(), pipeline.network_error),
             None => {
                 return warn!("{}: Refresh after closure", browsing_context.pipeline_id);
             },
@@ -6231,6 +6234,7 @@ where
                 entries,
                 current_index,
                 fragment_steps,
+                network_error,
             ));
     }
 
@@ -6539,7 +6543,7 @@ where
             change.new_browsing_context_info.is_some() &&
             self.pipelines
                 .get(&pipeline_id)
-                .is_some_and(|pipeline| pipeline.url == expected)
+                .is_some_and(|pipeline| !pipeline.network_error && pipeline.url == expected)
         {
             webview
                 .session_history

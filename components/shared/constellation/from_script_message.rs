@@ -1010,7 +1010,9 @@ pub enum ScriptToConstellationMessage {
     /// Script has opened a new auxiliary browsing context.
     CreateAuxiliaryWebView(AuxiliaryWebViewCreationRequest),
     /// Mark a new document as active
-    ActivateDocument,
+    ActivateDocument {
+        network_error: bool,
+    },
     /// Update the pipeline Url, which can change after redirections.
     SetFinalUrl(ServoUrl),
     /// Record the controller of the committed document.

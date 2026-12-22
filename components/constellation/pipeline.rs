@@ -45,6 +45,8 @@ pub struct Pipeline {
     /// Note that this URL can change, for example if the page navigates
     /// to a hash URL.
     pub url: ServoUrl,
+    /// The parser substituted a local error document for a failed fetch.
+    pub network_error: bool,
     /// The secure Document associated with this client.
     pub service_worker_client: Option<servo_constellation_traits::ServiceWorkerClientEnvironment>,
     /// The last time this document was in the newly focused chain.
@@ -137,6 +139,7 @@ impl Pipeline {
             event_loop,
             paint_proxy,
             url: load_data.url.clone(),
+            network_error: false,
             service_worker_client: None,
             last_client_focus: None,
             children: vec![],

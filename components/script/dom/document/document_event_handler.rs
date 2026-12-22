@@ -2583,7 +2583,11 @@ impl DocumentEventHandler {
             _ => return input_event_result,
         };
 
-        if !event.modifiers.is_empty() && !is_space {
+        // Unconsumed Ctrl+Home and Ctrl+End have the same scrolling defaults
+        // as Home and End. Editors get the first chance to move their caret.
+        let control_boundary = event.modifiers == Modifiers::CONTROL &&
+            matches!(scroll, KeyboardScroll::Home | KeyboardScroll::End);
+        if !event.modifiers.is_empty() && !is_space && !control_boundary {
             return input_event_result;
         }
 
