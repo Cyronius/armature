@@ -114,7 +114,7 @@ with open(test / "session.log", "w") as log:
 <label>Key tag <input size=6></label>
 <button onclick="document.title = this.textContent = 'Recorded ' + document.querySelector('input').value">Record</button>"""
             )
-            (test / "lines.html").write_text("<!doctype html><title>Keys</title>Pick up key tag 25.")
+            (test / "lines.html").write_text("<!doctype html><title>Keys</title><p>Pick up key tag 25.</p>")
         if verify:
             # Report the observed field value through the window title. Read the
             # native window, not the JS globals of the browser under test.
@@ -194,16 +194,37 @@ setInterval(() => {
         lib.XSetInputFocus(d, child, 1, 0)
         lib.XSync(d, 0)
         if accessibility:
+            import gi
+
+            gi.require_version("Atspi", "2.0")
+            from gi.repository import Atspi, GLib
+
+            def read_tag(node, depth=0):
+                if not node or depth > 18:
+                    return False
+                try:
+                    if "Text" in node.get_interfaces() and "Pick up key tag 25." in Atspi.Text.get_text(node, 0, -1):
+                        return True
+                    return any(read_tag(node.get_child_at_index(i), depth + 1) for i in range(node.get_child_count()))
+                except GLib.Error:
+                    return False
+
             key(23)
             shot("first-link")
             key(37, 41)
             for code in [46, 32, 54, 45]:  # lock
                 key(code)
+            key(53)  # lockx
+            shot("miss")
+            key(22)
             shot("find")
             key(9)
             shot("link")
             key(36)
             shot("details")
+            Atspi.init()
+            Atspi.set_timeout(300, 300)
+            print("AT-SPI paragraph", read_tag(Atspi.get_desktop(0)), flush=True)
             key(64, 113)
             shot("back")
             key(37, 41)

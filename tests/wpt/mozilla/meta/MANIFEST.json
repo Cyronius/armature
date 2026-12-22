@@ -11742,7 +11742,7 @@
      ]
     ],
     "accessibility-update-partial-subtree-move-and-delete.html": [
-     "57f93cd7ff31d77ff29e921c9075fc024c84a27a",
+     "eb56e05da195db62929fd09876f33c9ee8d9963d",
      [
       null,
       {}
@@ -13468,6 +13468,13 @@
       {}
      ]
     ],
+    "inline-control-baselines.html": [
+     "0d70fdcb06ba2e1e54c5c57c0dcd907ce0d3d46c",
+     [
+      null,
+      {}
+     ]
+    ],
     "input-file-color-inherit.html": [
      "59df9e84fd7816f942759fbf7c303182b23e03af",
      [
@@ -13533,6 +13540,13 @@
     ],
     "test-variable-serialization-specified.html": [
      "0f8430e4c24036ee4933eb69e0f799a586d752ea",
+     [
+      null,
+      {}
+     ]
+    ],
+    "text-range-within-block.html": [
+     "84e7e86cc81aab0f5afe7118ddfb0b98fba0ab27",
      [
       null,
       {}

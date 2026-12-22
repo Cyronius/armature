@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Text ranges within a block with several lines</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-range-getclientrects">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #box { margin: 36px; height: 128px; overflow: auto }
+  #box > div { font: 20px/32px monospace; white-space: pre; padding: 8px }
+</style>
+<div id="box"><div id="lines">first retry<br>second retry</div><div id="messages"></div></div>
+<script>
+const log = document.getElementById("messages");
+const lines = document.getElementById("lines");
+const box = document.getElementById("box");
+log.textContent = "first retry\n" + "checking\n".repeat(40) + "final retry";
+
+function match(node, last = false) {
+  const range = document.createRange();
+  const offset = last ? node.data.lastIndexOf("retry") : node.data.indexOf("retry");
+  range.setStart(node, offset);
+  range.setEnd(node, offset + 5);
+  return range.getBoundingClientRect();
+}
+
+test(() => {
+  const first = match(lines.firstChild);
+  const second = match(lines.lastChild);
+  assert_greater_than(first.width, 0);
+  assert_less_than(first.width, lines.offsetWidth);
+  assert_approx_equals(second.top - first.top, 32, 1);
+  assert_greater_than(second.left, first.left);
+}, "Separate text nodes on opposite sides of a line break");
+
+test(() => {
+  const first = match(log.firstChild);
+  const last = match(log.firstChild, true);
+  assert_greater_than(last.height, 0);
+  assert_approx_equals(last.top - first.top, 41 * 32, 1);
+  assert_approx_equals(last.width, first.width, 1);
+}, "Offsets within one preformatted text node select the correct line");
+
+test(t => {
+  t.add_cleanup(() => { box.scrollTop = 0; });
+  const before = match(log.firstChild, true);
+  box.scrollTop = 96;
+  assert_approx_equals(before.top - match(log.firstChild, true).top, 96, 1);
+}, "A scrolled ancestor shifts the range in viewport coordinates");
+
+test(() => {
+  const sample = document.createElement("div");
+  sample.textContent = "😀 first retry";
+  log.appendChild(sample);
+  const range = document.createRange();
+  range.setStart(sample.firstChild, 0);
+  range.setEnd(sample.firstChild, 9);
+  const suffix = match(sample.firstChild);
+  assert_greater_than(suffix.width, 0);
+  assert_approx_equals(suffix.left, range.getBoundingClientRect().right, 1);
+}, "DOM offsets count UTF-16 code units before the match");
+</script>

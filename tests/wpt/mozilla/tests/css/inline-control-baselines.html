@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Baseline alignment of fixed-height text inputs and buttons</title>
+<link rel="help" href="https://html.spec.whatwg.org/#button-layout">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox/#flex-baselines">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .row { font: 18px/1.5 sans-serif; white-space: nowrap }
+  .row > * { font: inherit; box-sizing: border-box; width: 110px; padding: 0 6px }
+  .row > i { display: inline-block; width: 1px; padding: 0 }
+</style>
+<body>
+<script>
+function row(t, height, property = "height") {
+  const parent = document.createElement("div");
+  parent.className = "row";
+  parent.innerHTML = '<i></i><input><input value="Plan"><input placeholder="Note">' +
+    '<button>Save</button><input type="submit" value="Send">';
+  document.body.appendChild(parent);
+  t.add_cleanup(() => parent.remove());
+  for (const control of parent.querySelectorAll("input,button")) control.style[property] = height + "px";
+  const [marker, ...controls] = [...parent.children].map(child => child.getBoundingClientRect());
+  return controls.map(rect => marker.top - rect.top);
+}
+
+for (const height of [32, 54, 74]) {
+  test(t => {
+    const [first, ...others] = row(t, height);
+    for (const distance of others) assert_approx_equals(distance, first, 1.5);
+  }, "Align empty, filled and placeholder fields with both kinds of button at " + height + "px");
+}
+
+test(t => {
+  const short = row(t, 54);
+  const tall = row(t, 74);
+  tall.forEach((distance, i) => assert_approx_equals(distance - short[i], 10, 1));
+}, "Moving the contents to the center also shifts the exported baseline");
+
+test(t => {
+  const fixed = row(t, 54);
+  const minimum = row(t, 54, "minHeight");
+  minimum.forEach((distance, i) => assert_approx_equals(distance, fixed[i], 1));
+}, "An auto height constrained by min-height preserves the same baseline as a fixed height");
+</script>

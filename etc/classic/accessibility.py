@@ -1,7 +1,7 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
-"""Measure real Linux AT-SPI focus events without changing the desktop or user preferences."""
+"""Exercise focus, reading, Find feedback, text edits and activation on a private Linux AT-SPI bus."""
 
 import os
 from pathlib import Path
@@ -27,8 +27,22 @@ def desktop(binary, output):
     try:
         Atspi.init()
         seen = []
+        feedback = []
+        typed = []
 
         def record(event, *_):
+            if event.type.startswith(("object:announcement", "object:text-changed:insert")):
+                try:
+                    label = event.source.get_name()
+                except GLib.Error:
+                    return
+                value = str(event.any_data)
+                print("Feedback", event.type, repr(label), repr(value), flush=True)
+                if event.type.startswith("object:announcement"):
+                    feedback.append(value)
+                elif label == "Key tag":
+                    typed.append(value)
+                return
             if event.detail1:
                 try:
                     role = event.source.get_role_name()
@@ -42,8 +56,9 @@ def desktop(binary, output):
                     print("Click", Atspi.Action.do_action(event.source, 0), flush=True)
 
         listener = Atspi.EventListener.new(record)
-        if not listener.register("object:state-changed:focused"):
-            raise RuntimeError("Could not register AT-SPI listener")
+        for event in ("object:state-changed:focused", "object:announcement", "object:text-changed:insert"):
+            if not listener.register(event):
+                raise RuntimeError(f"Could not register AT-SPI listener for {event}")
         loop = GLib.MainLoop()
         runner = Path(__file__).with_name("desktop.py")
         log = Path(output) / "desktop.log"
@@ -69,9 +84,17 @@ def desktop(binary, output):
                 raise SystemExit(f"Missing focus event for {name}")
         if not any("find" in label.lower() for _, label in seen if label):
             raise SystemExit("No toolbar Find focus event")
+        if "AT-SPI paragraph True" not in log.read_text():
+            raise SystemExit("The key tag paragraph was unavailable through AT-SPI Text")
+        if "25" not in "".join(typed):
+            raise SystemExit("Missing AT-SPI text insertion events for the key tag")
+        if binary != "firefox" and not any(
+            value == "No matches" and "1 of 1" in feedback[i + 1 :] for i, value in enumerate(feedback)
+        ):
+            raise SystemExit("Find did not announce the miss and correction")
         if "Recorded 25" not in log.read_text():
             raise SystemExit("AT-SPI button action did not record the key tag")
-        print("PASS page, toolbar, link, entry and button focus and AT-SPI click")
+        print("PASS focus, paragraph reading, text insertion and AT-SPI click")
     finally:
         registry.terminate()
         registry.wait(timeout=5)

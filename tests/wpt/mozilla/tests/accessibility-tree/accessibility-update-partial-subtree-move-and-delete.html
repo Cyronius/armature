@@ -23,7 +23,10 @@
       assert_equals(initial.nodesUpdatedFromTree, 29, "nodesUpdatedFromTree");
       // Bounds are refreshed for every visible node in the tree
       assert_equals(initial.nodesUpdatedBounds, 22, "nodesUpdatedBounds");
-      assert_equals(initial.nodesInTreeUpdate, 29, "nodesInTreeUpdate");
+      // A paragraph's static text has a platform Label and a TextRun. The
+      // headings already supply their own names. Only the paragraph needs
+      // one additional platform node. DOM traversal counts stay unchanged.
+      assert_equals(initial.nodesInTreeUpdate, 30, "nodesInTreeUpdate");
 
       div3.moveBefore(div2, h2);
       div3.moveBefore(h1, div2);
