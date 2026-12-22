@@ -39,12 +39,12 @@ footer{border-top:1px solid var(--line)}
 #notes{margin:0;padding:16px 20px;max-height:40vh;overflow:auto;border-top:1px solid var(--line);background:#202a38}
 #notes p{max-width:82ch}
 #notes h2{font-size:16px;margin:0 0 6px}
-#review{max-width:min(94vw,820px);max-height:90vh;overflow:auto;color:inherit;background:#171f2b;border:1px solid #485872;border-radius:12px;padding:24px}
+#review{max-width:min(94vw,1100px);max-height:90vh;overflow:auto;color:inherit;background:#171f2b;border:1px solid #485872;border-radius:12px;padding:24px}
 #review::backdrop{background:#080c12cc}
 #review h2{font-size:22px;margin:0 0 14px}
 #review table{border-collapse:collapse;text-align:left;width:100%;font-variant-numeric:tabular-nums}
 #review td,#review th{padding:6px;border-bottom:1px solid var(--line)}
-#review meter{width:90px;max-width:10vw;margin-left:8px}
+#review meter{display:block;width:86px;max-width:8vw}
 #review p{max-width:76ch;color:var(--muted)}
 #examples{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
 #examples a{background:#222d3e;padding:7px 10px;border-radius:6px}
@@ -154,8 +154,11 @@ function chooseMode() {
 }
 function filter() {
   const old=value(), query=$("query").value.trim().toLowerCase();
-  const list = cases.flatMap(([category,name,,note],i) => (category+" "+name+" "+(note||"")).toLowerCase().includes(query) ?
-      [new Option(category+" · "+name, i+1)] : []);
+  const list = cases.flatMap(([category,name,,note],i) => {
+    const notes = Object.values(series).map(run => run[i+1]?.observation || "");
+    return [category,name,note,...notes].join(" ").toLowerCase().includes(query) ?
+      [new Option(category+" · "+name, i+1)] : [];
+  });
   $("site").replaceChildren(...list);
   if (list.some(opt=>Number(opt.value)===old)) $("site").value=old;
   draw();
@@ -165,7 +168,7 @@ function draw() {
   $("count").textContent=($("site").selectedIndex+1)+" / "+$("site").length;
   $("source").hidden=!item?.[2];
   if(item?.[2]) $("source").href=item[2];
-  $("caption").textContent=item?.[3] || (item ? item[1] : "No matching cases");
+  const captions=[];
   panels.forEach((panel,i)=>{
     const selected=panel.querySelector("select").value;
     const paired=selected==="firefox" || selected==="armature";
@@ -181,7 +184,9 @@ function draw() {
       ["Load "+metric(record.load," ms"),"Focus "+yes(record.focus?.[0])+" "+metric(record.response," ms"),
        "Scroll "+yes(record.scroll),"Return "+yes(record.return),metric(record.rss," MiB RSS"),record.viewport?.join(" × "),
        record.fragment && ("Section "+record.fragment+(record.positions ? " · Back "+yes(record.restored)+" ("+record.positions.join(" → ")+" px)" : ""))].filter(Boolean).join("  ·  ")));
-    panel.querySelector(".info").textContent=[record?.error,record?.captureError,record?.warning].filter(Boolean).join(" · ");
+    if(record?.observation) captions.push(label+" · "+record.observation);
+    panel.querySelector(".info").textContent=[record?.error,record?.captureError,record?.warning,
+      record?.settle && ("Extra wait before capture · "+record.settle+" s")].filter(Boolean).join(" · ");
     if(record?.image){
       const img=new Image();
       img.alt=record.title || item[1];
@@ -195,6 +200,7 @@ function draw() {
     }
     box.scrollTop=box.scrollLeft=0;
   });
+  $("caption").textContent=captions.join("  /  ") || item?.[3] || (item ? item[1] : "No matching cases");
   zoom(scale);
 }
 function zoom(next) {

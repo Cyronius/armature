@@ -43,6 +43,10 @@ are listed separately. The probe uses fragment navigation without executing clic
 
 Use `--driver PATH` and `--port NUMBER` for non-default installations. Only use `--baseline`
 to match the desktop preferences of the historical release before masking was enabled.
+Use `--pre-animations` for rounds 1–4. From round 5 onward, the standard desktop settings
+include the Web Animations API. For a separate delayed capture add `--settle 6` and
+choose a fresh run name. The extra six seconds precede the probes and screenshot.
+The viewer marks the delay. Keep the original visit for timing comparisons.
 The default switches follow `WEB_CHROME_PREFS` in `ports/servoshell/prefs.rs`. Headless WebDriver
 measures the content area. Classic controls are covered by the separate desktop review.
 

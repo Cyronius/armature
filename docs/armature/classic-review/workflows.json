@@ -167,6 +167,72 @@
       "Enter during correction",
       "",
       "Remove the x from riverx then press Enter after 100 ms. Check for match 2 of 100."
+    ],
+    [
+      "Tabs",
+      "Type through rapid tab creation",
+      "",
+      "Press Ctrl+T five times 100 ms apart, then type river at the same interval."
+    ],
+    [
+      "Navigation",
+      "Back after Undo",
+      "",
+      "Close at Section 4, reopen, then go Back. Look for the original note at the top."
+    ],
+    [
+      "Navigation",
+      "Edit an address while waiting",
+      "",
+      "Request a destination with a delayed response. Check which URL is available to edit."
+    ],
+    [
+      "Navigation",
+      "Open an address from a new tab",
+      "",
+      "Check the field during a slow request from a new tab."
+    ],
+    [
+      "Focus",
+      "Focus one target at a time",
+      "",
+      "At high zoom, open the menu. Check the menu action and the Section 5 link."
+    ],
+    [
+      "Focus",
+      "Preview a keyboard link",
+      "",
+      "Tab to the link in Section 4. Check the outline and bottom-left destination."
+    ],
+    [
+      "Navigation",
+      "Right-click Back",
+      "",
+      "Right-click Back after following the Section 4 link."
+    ],
+    [
+      "Tabs",
+      "Choose the next tab after close",
+      "",
+      "Close the first tab. Look for the neighboring article and compare untitled local filenames."
+    ],
+    [
+      "Bookmarks",
+      "Rename a saved page",
+      "",
+      "Revisit the bookmark action on a saved page. Select Rename to edit the title."
+    ],
+    [
+      "Tabs",
+      "Know how many tabs are open",
+      "",
+      "The first run has 24 tabs. The repeat has 20. Inspect the position indicator below the visible choices."
+    ],
+    [
+      "Forms",
+      "Focus an empty search box",
+      "",
+      "Tab to an empty field. The placeholder should have a caret without a selection."
     ]
   ],
   "series": {
@@ -473,6 +539,118 @@
         "image": "workflows/28-r4.png",
         "note": "Enter during correction",
         "title": "Enter during correction"
+      },
+      "29": {
+        "image": "workflows/29-r4.png",
+        "note": "Type through rapid tab creation",
+        "title": "Type through rapid tab creation"
+      },
+      "30": {
+        "image": "workflows/30-r4.png",
+        "note": "Back after Undo",
+        "title": "Back after Undo"
+      },
+      "31": {
+        "image": "workflows/31-r4.png",
+        "note": "Edit an address while waiting",
+        "title": "Edit an address while waiting"
+      },
+      "32": {
+        "image": "workflows/32-r4.png",
+        "note": "Open an address from a new tab",
+        "title": "Open an address from a new tab"
+      },
+      "33": {
+        "image": "workflows/33-r4.png",
+        "note": "Focus one target at a time",
+        "title": "Focus one target at a time"
+      },
+      "34": {
+        "image": "workflows/34-r4.png",
+        "note": "Preview a keyboard link",
+        "title": "Preview a keyboard link"
+      },
+      "35": {
+        "image": "workflows/35-r4.png",
+        "note": "Right-click Back",
+        "title": "Right-click Back"
+      },
+      "36": {
+        "image": "workflows/36-r4.png",
+        "note": "Choose the next tab after close",
+        "title": "Choose the next tab after close"
+      },
+      "37": {
+        "image": "workflows/37-r4.png",
+        "note": "Rename a saved page",
+        "title": "Rename a saved page"
+      },
+      "38": {
+        "image": "workflows/38-r4.png",
+        "note": "Know how many tabs are open",
+        "title": "Know how many tabs are open"
+      },
+      "39": {
+        "image": "workflows/39-r4.png",
+        "note": "Focus an empty search box",
+        "title": "Focus an empty search box"
+      }
+    },
+    "Round 5 · Classic": {
+      "29": {
+        "image": "workflows/29-r5.png",
+        "note": "Type through rapid tab creation",
+        "title": "Type through rapid tab creation"
+      },
+      "30": {
+        "image": "workflows/30-r5.png",
+        "note": "Back after Undo",
+        "title": "Back after Undo"
+      },
+      "31": {
+        "image": "workflows/31-r5.png",
+        "note": "Edit an address while waiting",
+        "title": "Edit an address while waiting"
+      },
+      "32": {
+        "image": "workflows/32-r5.png",
+        "note": "Open an address from a new tab",
+        "title": "Open an address from a new tab"
+      },
+      "33": {
+        "image": "workflows/33-r5.png",
+        "note": "Focus one target at a time",
+        "title": "Focus one target at a time"
+      },
+      "34": {
+        "image": "workflows/34-r5.png",
+        "note": "Preview a keyboard link",
+        "title": "Preview a keyboard link"
+      },
+      "35": {
+        "image": "workflows/35-r5.png",
+        "note": "Right-click Back",
+        "title": "Right-click Back"
+      },
+      "36": {
+        "image": "workflows/36-r5.png",
+        "note": "Choose the next tab after close",
+        "title": "Choose the next tab after close"
+      },
+      "37": {
+        "image": "workflows/37-r5.png",
+        "note": "Rename a saved page",
+        "title": "Rename a saved page"
+      },
+      "38": {
+        "image": "workflows/38-r5.png",
+        "note": "Know how many tabs are open",
+        "title": "Know how many tabs are open"
+      },
+      "39": {
+        "image": "workflows/39-r5.png",
+        "note": "Focus an empty search box",
+        "title": "Focus an empty search box"
       }
     },
     "Firefox": {
@@ -600,6 +778,56 @@
         "image": "workflows/27-ff.png",
         "note": "Replace a slow address",
         "title": "Replace a slow address"
+      },
+      "29": {
+        "image": "workflows/29-ff.png",
+        "note": "Type through rapid tab creation",
+        "title": "Type through rapid tab creation"
+      },
+      "30": {
+        "image": "workflows/30-ff.png",
+        "note": "Back after Undo",
+        "title": "Back after Undo"
+      },
+      "31": {
+        "image": "workflows/31-ff.png",
+        "note": "Edit an address while waiting",
+        "title": "Edit an address while waiting"
+      },
+      "32": {
+        "image": "workflows/32-ff.png",
+        "note": "Open an address from a new tab",
+        "title": "Open an address from a new tab"
+      },
+      "33": {
+        "image": "workflows/33-ff.png",
+        "note": "Focus one target at a time",
+        "title": "Focus one target at a time"
+      },
+      "34": {
+        "image": "workflows/34-ff.png",
+        "note": "Preview a keyboard link",
+        "title": "Preview a keyboard link"
+      },
+      "35": {
+        "image": "workflows/35-ff.png",
+        "note": "Right-click Back",
+        "title": "Right-click Back"
+      },
+      "36": {
+        "image": "workflows/36-ff.png",
+        "note": "Choose the next tab after close",
+        "title": "Choose the next tab after close"
+      },
+      "37": {
+        "image": "workflows/37-ff.png",
+        "note": "Rename a saved page",
+        "title": "Rename a saved page"
+      },
+      "38": {
+        "image": "workflows/38-ff.png",
+        "note": "Know how many tabs are open",
+        "title": "Know how many tabs are open"
       }
     }
   }

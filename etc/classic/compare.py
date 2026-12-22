@@ -190,7 +190,7 @@ def visit(args, engine, url, stem, folder):
                 if elapsed >= 10:
                     break
                 time.sleep(0.12)
-            time.sleep(0.65)
+            time.sleep(0.65 + args.settle)
             phase = "snapshot"
             current, state, title, w, h, links, excerpt = js(STATUS)
             result.update(
@@ -249,12 +249,16 @@ def main():
     parser.add_argument("--driver", default="geckodriver")
     parser.add_argument("--port", default=18775, type=int)
     parser.add_argument("--sections", action="store_true", help="Navigate to an existing section and go back")
+    parser.add_argument("--settle", type=float, default=0, help="Additional seconds to wait before the first probe")
     parser.add_argument("--sites", type=int, nargs="+")
     parser.add_argument("--baseline", action="store_true", help="Desktop prefs before CSS masking")
+    parser.add_argument("--pre-animations", action="store_true", help="Desktop prefs for rounds 1 to 4")
     args = parser.parse_args()
     args.prefs = ["dom_adoptedstylesheet_enabled", "dom_intersection_observer_enabled", "dom_popover_enabled"]
     if not args.baseline:
         args.prefs.append("layout_css_masking_enabled")
+        if not args.pre_animations:
+            args.prefs.append("dom_web_animations_enabled")
     target = args.out / args.round
     target.mkdir(parents=True, exist_ok=True)
     with open(args.binary, "rb") as file:
@@ -267,6 +271,8 @@ def main():
     }
     if args.sections:
         meta["sections"] = True
+    if args.settle:
+        meta["settle"] = args.settle
     path = target / "run.json"
     if path.exists() and json.loads(path.read_text()) != meta:
         parser.error("Different executable or preferences. Use a new round.")

@@ -105,6 +105,9 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [Form control placeholders](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 8 | 100.00% | 100.00% |
+| [Focus-visible selectors](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 8 | 87.50% | 73.96% |
+| [Animatable interface](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 5 | 94.02% | 68.69% |
 | [History events and scroll restoration](docs/armature/measurement-notes.md#21-december-2026-history-and-scroll-restoration) | 22 | 100.00% | 77.27% |
 | [Media readiness and event order](docs/armature/measurement-notes.md#21-december-2026-focus-stop-and-media) | 8 | 100.00% | 100.00% |
 | [Sequential focus and selection](docs/armature/measurement-notes.md#21-december-2026-focus-stop-and-media) | 4 | 100.00% | 30.00% |
@@ -419,7 +422,7 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
 - **Resolved transform serialization**: `getComputedStyle()` chooses `matrix()` or `matrix3d()` from the resulting
   matrix, including for the legacy `-webkit-transform` alias. In the focused seven-file WPT run, 15 transform-related
   subtests newly pass across CSS Transforms and Web Animations.
-- **Web Animations API**, on in experimental mode (`dom_web_animations_enabled`): `Animation` has the playback model of
+- **Web Animations API**, on in the desktop shell and in experimental mode (`dom_web_animations_enabled`): `Animation` has the playback model of
   the spec (`play()`, `pause()`, `finish()`, `cancel()`, `reverse()`, `updatePlaybackRate()`, `currentTime`,
   `startTime`, `overallProgress`, `playbackRate`, `playState`, `pending`, the `ready` and `finished` promises, and
   `finish` and `cancel` events), effects compute their timing (`getComputedTiming()`, including effect `startTime`),
@@ -932,7 +935,7 @@ still pending.
 Run `./target/release/servoshell` after a release build to open the Armature desktop shell. Use `--no-web-chrome`
 to open the previous desktop interface. Headless, WebDriver and remote DevTools launches use their existing modes.
 The Armature shell enables `dom_adoptedstylesheet_enabled`, `dom_intersection_observer_enabled`,
-`dom_popover_enabled` and `layout_css_masking_enabled`. Use `--pref name=false` to turn one off.
+`dom_popover_enabled`, `dom_web_animations_enabled` and `layout_css_masking_enabled`. Use `--pref name=false` to turn one off.
 
 The shell has two layouts, chosen in Settings under Appearance. **Classic** is the default.
 
@@ -946,22 +949,28 @@ Ctrl+Tab and Ctrl+Shift+Tab cycle through the strip in display order. Ctrl+1 thr
 by position and Ctrl+9 selects the last tab. On Linux the Alt+number shortcuts work too.
 When connecting to another page, the bottom edge shows the destination. Press Escape or click
 Stop to cancel before it arrives. Submitting a new address replaces the pending load.
-The address field identifies the current document. Ctrl/Cmd+Shift+W closes a window and
+Classic marks a submitted web address **Opening** while waiting. Ctrl+L lets you edit it.
+A page-initiated request keeps the committed address. Right-click Back or Forward for
+nearby history entries, or focus the button and press Shift+F10. Ctrl/Cmd+Shift+W closes a window and
 asks first if it contains multiple tabs.
 
 - **Tabs** scroll with the wheel when there are more than fit. A right-click on a tab offers Reload, Close, Close
   other tabs and Move to a new group. Tab groups show a name and a coloured mark in the strip.
   Classic asks before closing a group or all other tabs. Click **Undo close** or press Ctrl/Cmd+Shift+T
   once to reopen the recoverable tabs together, including their groups and navigation history.
-  Single tabs reopen in position. For ten minutes, Undo can restore a reading position and
+  Closing the selected tab chooses its right neighbor when available, then the left.
+  Single tabs reopen in position. Undo retains adjacent same-document anchor steps.
+  For ten minutes, Undo can restore a reading position and
   text in eligible blank fields at the same URL. These snapshots stay in memory in the regular
   window. Login pages, autocomplete opt-outs and private windows exclude text recovery.
   Dynamic forms and application state can still be lost. A reopened local file can retain
   neighboring file history without adding those paths to the saved session.
 - **The address field** selects the address on Ctrl/Cmd+L or a click. Typing searches tabs, bookmarks, history and
   commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter in a new tab). The
-  star bookmarks the page. Selecting it again asks before removal. Hover a link to preview its destination.
-  The zoom percentage resets page zoom when clicked. Switching tabs preserves an unfinished edit. Escape cancels it.
+  star bookmarks the page. Select it again to rename or remove the bookmark.
+  Hover a link or Tab to it to preview its destination.
+  The zoom percentage resets page zoom when clicked. Switching tabs preserves an unfinished edit.
+  Escape hides suggestions first. With suggestions closed, Escape cancels the edit.
 - **Find** (Ctrl/Cmd+F) shows the current match and count inside the toolbar as you type. Enter and
   Shift+Enter move between matches. Escape returns to the page. F3 and Ctrl+G repeat the last Find.
   Hold Shift to move backwards. After a match, Escape then Tab moves to the next focusable element

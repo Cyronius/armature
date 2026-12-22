@@ -60,16 +60,62 @@
         29,
         29
       ]
+    },
+    {
+      "name": "Round 4",
+      "revision": "06398350dfa",
+      "scores": [
+        35,
+        34,
+        30,
+        33,
+        31,
+        36,
+        31
+      ]
     }
   ],
   "findings": [
-    "Classic averaged 30.4 out of 40. Riley and Casey scored it 28. Four reviewers were below 32. The goal is a mean of 36 with everyone at 32 or higher.",
-    "The seven reviewers checked both browsers in isolated desktop sessions. Escape and Stop worked during a delayed reply. Four reviewers reported dropped or misdirected typing and three lost form text on undo.",
-    "Back removed the section fragment but left the page at the same position. Replacing an unfinished navigation could silently discard the second address.",
-    "Use the menus to compare any captured pair. Load and input measurements are diagnostic samples. Check the screenshots for incomplete pages and gates.",
-    "Round 4 desktop checks now recover the local draft and reading position. At MDN, Back from Guides returned to 0 px instead of staying at 1,371 px. The previous critiques above predate those fixes."
+    "Classic averaged 32.9 out of 40. Three reviewers were below 32. The goal is a mean of 36 with everyone at 32 or higher.",
+    "The scores above are from Round 4. Round 5 retested five rapid opens, undo and Back, slow requests and menu focus. Compare the new screenshots below.",
+    "Seven independent reviews of the pushed release found four high-priority problems. Try five rapid Ctrl+T presses followed by typing, or undo a tab at a section link and go Back.",
+    "The requested URL was difficult to edit during a slow navigation. Page links and menus could both show focus at once.",
+    "The latest full comparison has 46 driver screenshots and four desktop fallbacks for Classic. Focus succeeded on 44 sites, up from 34. The median response probe stayed at 11.6 ms.",
+    "Pick a workflow below or choose any round for either image. The website captures include bot challenges, missing content and timeouts."
   ],
   "examples": [
+    [
+      "Rapid typing",
+      "ux/29"
+    ],
+    [
+      "Undo and Back",
+      "ux/30"
+    ],
+    [
+      "Slow address",
+      "ux/31"
+    ],
+    [
+      "Keyboard focus",
+      "ux/33"
+    ],
+    [
+      "Tab history",
+      "ux/35"
+    ],
+    [
+      "Empty input",
+      "ux/39"
+    ],
+    [
+      "Bluesky feed",
+      "web/22/round4-armature/round5-settled-armature"
+    ],
+    [
+      "Search hints",
+      "web/3/round4-armature/round5-confirm-armature"
+    ],
     [
       "Restore a draft",
       "ux/26"

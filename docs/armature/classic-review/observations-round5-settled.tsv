@@ -1,0 +1,4 @@
+12	Disruptive	An additional six seconds did not clear the blank overlay.
+22	Disruptive	The feed loaded. A dark rectangle replaces the sign-up heading.
+24	Disruptive	The plain link list remains even after waiting six seconds longer.
+44	Disruptive	The illustration and account link are missing. Compare the standard visit.

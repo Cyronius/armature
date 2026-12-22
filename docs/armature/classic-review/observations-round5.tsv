@@ -1,0 +1,18 @@
+2	Disruptive	The false selection is gone. Missing news cards persist.
+3	Similar	Empty placeholder has normal colors. Compare the previous blue highlight.
+4	Similar	No highlighted hint or missing animate method in this visit.
+5	Cosmetic	No blue highlight. Header graphic remains absent.
+6	Variant	No donation overlay. Language list still open.
+7	Similar	Navigation icons remain visible. Back returned to the top.
+11	Similar	The repository file list, toolbar and side navigation are present.
+12	Disruptive	A blank panel covers 824 pixels of the 1,280-pixel viewport in a follow-up inspection.
+19	Variant	Desktop fallback. A large fundraising banner covers much of the page.
+21	Disruptive	Scroll timed out. The desktop image contains post text with empty media areas.
+22	Incomplete	The blank page now has a search box, navigation and loading placeholders. See the delayed run.
+24	Disruptive	The server supplied the crawler version. No application toolbar.
+29	Disruptive	Blank space above displaced tiles. Back from the carousel returned to its original position.
+33	Incomplete	The player area is visible. Several thumbnails are still placeholders.
+39	Incomplete	Navigation timed out. A separate desktop visit had a blank main image.
+43	Variant	Desktop fallback. The banner and sign-in prompt are visible.
+44	Variant	The illustration loaded on this visit. Missing again on the delayed repeat.
+47	Variant	The highlighted placeholder is gone. Different news and ads. Back from shopping worked.

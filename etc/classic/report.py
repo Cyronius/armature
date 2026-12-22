@@ -17,11 +17,14 @@ def report(root, portable=None):
     sites = list(csv.reader((HERE / "sites.tsv").read_text().splitlines(), delimiter="\t"))
     for run in sorted(root.glob("*/run.json")):
         folder = run.parent
+        info = json.loads(run.read_text())
         for engine in ["firefox", "armature"]:
             label = folder.name + " · " + engine.capitalize()
             entries = {}
             for path in sorted(folder.glob(f"??-{engine}.json")):
                 item = json.loads(path.read_text())
+                if info.get("settle"):
+                    item["settle"] = info["settle"]
                 for ext in [".webp", ".png"]:
                     image = path.with_suffix(ext)
                     if image.exists():
@@ -53,11 +56,13 @@ def report(root, portable=None):
     scores = root / "scores.json"
     if scores.exists():
         payload["reviews"] = json.loads(scores.read_text())
-    observations = root / "observations.tsv"
-    if observations.exists():
+    for observations in sorted(root.glob("observations*.tsv")):
+        name = observations.stem.removeprefix("observations-") if observations.stem != "observations" else "original"
+        armature = data.get(name + " · Armature", {})
         with observations.open() as rows:
             for site, status, note in csv.reader(rows, delimiter="\t"):
-                sites[int(site) - 1].append(f"Baseline · {status} · {note}")
+                if int(site) in armature:
+                    armature[int(site)]["observation"] = f"{status} · {note}"
     if data:
         write_metrics(root, data)
     # The JSON includes untrusted text such as website titles. Keep it inert.

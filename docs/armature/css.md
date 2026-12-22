@@ -156,7 +156,7 @@ Detail behind the CSS row of the [README](../../README.md) conformance table: wh
 - **Resolved transform serialization**: `getComputedStyle()` chooses `matrix()` or `matrix3d()` from the resulting
   matrix, including for the legacy `-webkit-transform` alias. In the focused seven-file WPT run, 15 transform-related
   subtests newly pass across CSS Transforms and Web Animations.
-- **Web Animations API**, on in experimental mode (`dom_web_animations_enabled`): `Animation` has the playback model of
+- **Web Animations API**, on in the desktop shell and in experimental mode (`dom_web_animations_enabled`): `Animation` has the playback model of
   the spec (`play()`, `pause()`, `finish()`, `cancel()`, `reverse()`, `updatePlaybackRate()`, `currentTime`,
   `startTime`, `overallProgress`, `playbackRate`, `playState`, `pending`, the `ready` and `finished` promises, and
   `finish` and `cancel` events), effects compute their timing (`getComputedTiming()`, including effect `startTime`),

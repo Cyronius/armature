@@ -1,0 +1,50 @@
+1	Similar	The logo, search bar and shortcuts align.
+2	Disruptive	The news tiles are missing. The empty prompt looks selected. Scroll probe timed out.
+3	Cosmetic	An empty search hint looks selected. Line wrapping differs on the left.
+4	Cosmetic	The empty search hint has a highlight. Animation initialization threw an exception.
+5	Cosmetic	Highlighted search prompt. Header logo missing in this capture.
+6	Variant	A donation prompt covers Firefox. The language list and search area align.
+7	Similar	Navigation icons paint and Back from Guides returns to the top. The ad varies.
+8	Similar	The introduction and second section line up after the line-break fix.
+9	Similar	Documentation titles, paragraphs and navigation line up.
+10	Cosmetic	Compare the search field and the first row of browser support data.
+11	Similar	Repository header and file listing are both visible.
+12	Disruptive	Most of the repository is squeezed into a narrow column with empty space on the right.
+13	Incomplete	Neither capture provides readable question content.
+14	Gated	Armature received a verification screen. Firefox reached the package.
+15	Similar	The package description, sidebar and main title align.
+16	Similar	Headlines and voting controls form the same compact list.
+17	Variant	Ad and subscription strip differ. The main story and navigation are present.
+18	Gated	Both show a verification challenge. Armature needed desktop fallback.
+19	Variant	Desktop fallback. Header link spacing and content promotion differ.
+20	Gated	Armature shows a challenge. A promotional overlay covers the Firefox page.
+21	Disruptive	Desktop fallback. Fewer posts and empty media areas in Classic. Themes differ.
+22	Unusable	Blank with no links. The first uncaught error reports a missing animate method.
+23	Incomplete	The Explore timeline is waiting for content in both captures.
+24	Disruptive	A plain link list replaces the forum app, search and side navigation.
+25	Similar	Headline list, voting controls and top links are present.
+26	Gated	Firefox reached a shopping interstitial. Armature received a storefront.
+27	Gated	Armature received a Sorry page. Firefox reached the storefront.
+28	Gated	Armature reached a temporary access block. Firefox saw the storefront.
+29	Disruptive	Several image tiles are blank or displaced. The cookie controls are present.
+30	Disruptive	The wide promotion and gift are cut off at the right edge.
+31	Incomplete	Both show the search prompt. Several header and sidebar controls differ.
+32	Disruptive	Top of the lead image and heading are clipped above the visible area.
+33	Variant	Both show channels without a crash. The video player is in a different state.
+34	Cosmetic	The landing page aligns. Header links vary.
+35	Incomplete	No body content below the masthead in either screenshot.
+36	Similar	Map tiles and sidebar align. No route planning tested.
+37	Disruptive	Map tiles paint. The menu and some controls are absent.
+38	Incomplete	No usable street imagery in either capture.
+39	Similar	Section links, feature photo and text align.
+40	Similar	Landing page visible. The editing task was not attempted.
+41	Gated	Both show sign in. No account was used.
+42	Disruptive	Headline weight and the content over the banner differ.
+43	Variant	Desktop fallback. Different point in title animation and a sign-in overlay.
+44	Disruptive	Missing phone illustration. Module loads failed the browser's CORS check.
+45	Similar	Drawing surface, hints and toolbar are visible. No edit tested.
+46	Similar	Header and navigation occupy the same space. The clock text differs.
+47	Variant	News and search returned in Classic. Dynamic content differs. The prompt looks selected.
+48	Cosmetic	The search prompt appears selected in Classic.
+49	Disruptive	Central video is visible. Side columns and link ordering differ under the consent banner.
+50	Cosmetic	Navigation and language sections are present. Line wraps and spacing differ.

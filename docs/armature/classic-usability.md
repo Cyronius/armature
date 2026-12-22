@@ -328,6 +328,124 @@ in 52.2 s after the separate expectation update. Tidy still reports existing Eye
 documentation and EOF issues plus dependency checks.
 
 
+### Round 4 recheck · 06398350dfa
+
+Method: dual-agent (A: alex4, jordan4, sam4, riley4, casey4, heavy4, convert4 · B: detector4)
+
+Verified the four commits on `origin/improvement/classic-daily-driver` before seven independent
+desktop comparisons. The detector returned zero static flags. It also reproduced Choose a
+theme opening General and saw six command suggestions for a single letter. The cold profile
+delays and the field errors below are visible only during desktop use.
+
+| Reviewer | Classic H1–10 | Classic | Firefox | Observation |
+|---|---|---:|---:|---|
+| Alex | 3 4 4 4 4 3 3 4 3 3 | 35 | 33 | Found 100 matches and recovered the draft. A new tab still showed the previous URL at 650 ms. Gray highlight and limited Find controls. |
+| Jordan | 4 4 3 3 4 3 3 4 3 3 | 34 | 34 | Saved and reopened a bookmark. No obvious way to rename. Missing-file guidance still prioritizes retry over correction. |
+| Sam | 2 4 4 3 2 3 3 4 3 2 | 30 | 32 | Page and menu both show focus. Thin dotted links lack a keyboard destination. Both browsers moved the current link offscreen while zooming. |
+| Riley | 2 4 3 3 3 2 4 4 4 4 | 33 | 38 | Stop and replacement worked. The requested address was missing from Ctrl+L during a 3.5 s wait. |
+| Casey | 3 4 3 3 2 3 3 4 3 3 | 31 | 36 | Ordinary edits, interruption and undo worked. Five Ctrl+T presses 100 ms apart followed by river produced rver and rier. |
+| Heavy daily driver | 3 4 4 3 4 3 3 4 4 4 | 36 | 34 | 24 tabs, two windows, undo recovered drafts. No total when only 15 choices fit. Misleading Enter hint on a remote match. Window focus transfer unverified. |
+| Firefox convert | 3 4 3 3 2 3 3 4 3 3 | 31 | 36 | Modifier clicks worked. Close skipped the neighboring tab. Undo at Section 4 followed by Back lost the draft. Right-click Back did nothing. |
+
+Classic **32.9/40** (230/7), Firefox **34.7/40** (243/7). Minimum 30. Three Classic
+scores below 32. Zero clean rounds. The previous mean was 30.4. Task coverage and
+reviewers vary, so the score changes alone cannot establish a performance improvement.
+
+| Priority | ID | Reports | Next action |
+|---|---|---:|---|
+| P1 | UX-27 | 1, twice | Preserve every keystroke during a burst of new tabs. Check the previous page too. |
+| P1 | UX-02 | 1 | Keep same-document Back and Forward on the recovered page. Retain redirect and sensitive-field protections. |
+| P1 | UX-06 | 1 | Make the submitted address correctable while waiting. Distinguish it from the committed site identity. |
+| P1 | UX-31 | 1 | Indicate only one keyboard target and preview the link before activation. |
+| P2 | UX-23 | 2 | Reduce first-open and burst paint delays. Keep cold cache measurements. |
+| P2 | UX-10 | 2 | Count switcher results, label remote actions and distinguish local filenames. |
+| P2 | UX-33 | 1 | Select the neighboring tab on close and offer per-tab history. |
+| P2 | UX-34 | 1 | Edit a bookmark title without removing it. |
+| P2 | UX-35 | 1 | Let Escape dismiss suggestions before discarding text. |
+| P2 | UX-36 | detector | Take Choose a theme to Appearance. Reduce one-character command noise. |
+| P2 | UX-03, UX-11, UX-12, UX-13 | 1 each | Improve Find highlighting and options, error correction, zoom access, tab pinning and moving. |
+
+#### Fourth website repeat
+
+The 11 original pairs above were retained and 39 added using the same build. All 50 pairs
+have images in the local viewer. See the [ledger](classic-review/metrics.tsv) for each attempt.
+Positive outcomes below use the entire 50-site denominator, including unavailable probes.
+The scroll column counts a positive displacement. A short page may not scroll. The return
+probe tests restoring position after a scroll, separately from history traversal.
+
+| Run | Driver images | Focus | Scroll | Return | Median load ms (n) | Probe ms (n) | RSS MiB (n) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Original Classic | 39 | 34 | 24 | 39 | 1264.5 (46) | 11.6 (39) | 458.5 (50) |
+| Round 4 Classic | 46 | 44 | 30 | 49 | 1235 (49) | 11.6 (50) | 509.5 (50) |
+| Original Firefox | 50 | 47 | 36 | 46 | 1143 (49) | 20.3 (50) | 1486.5 (50) |
+| Round 4 Firefox | 50 | 47 | 34 | 46 | 1016 (47) | 16.5 (50) | 1502.5 (50) |
+
+Reuters, Guardian, Reddit and Figma required desktop fallback in Classic. Bing timed out
+during the scroll probe after capture. Only MDN, IKEA, Best Buy, Commons and Naver exercised
+the optional distant fragment traversal in both browsers. All five returned to the original
+position. DuckDuckGo and Brave showed selection blue over empty search hints (WEB-05).
+The automated counts improved but the probe median stayed flat and sampled RSS increased.
+Shared-host timings, different site states, bot challenges and process models limit comparison.
+These are single visits, with no clean-machine speed claim.
+
+
+### Round 5 · Keep typing, preserve the page and show the destination
+
+Release `3f2de8fe8cc8` (SHA-256 prefix). Commits `c1f02d4f347` for keyboard focus
+and empty fields, `c5280515bc6` for recovered anchor history, `f5bb83687e3` for
+Classic controls and Web Animations, and `f153b6c69ec` for the stale WPT expectation.
+
+| Issue | What the desktop run showed |
+|---|---|
+| UX-27 | [After five rapid opens](classic-review/workflows/29-r5.png), the entire word river was present and the original note still contained bridge. Three previous candidate runs also succeeded. Reusing the input avoided an intermediate blur and a handoff of typing to the page. Cold first paint still needs work. |
+| UX-02 | [Undo and Back](classic-review/workflows/30-r5.png) recovered draft and the top of the page. The first candidate retained the page but missed the scroll position. The second recorded previously unvisited history slots, then Forward returned to Section 4. Only adjacent top-level anchor traversals are linked, never inferred solely from matching URLs. This does not recover arbitrary script history or the exact offset of a different document. |
+| UX-06 | [While waiting](classic-review/workflows/31-r5.png), the submitted URL appears with Opening, with the old site identity hidden. The same works on [a new tab](classic-review/workflows/32-r5.png). Page-initiated links retain the current address. A new edit survived arrival in the shell tests. |
+| UX-31 | [Menu focus](classic-review/workflows/33-r5.png) no longer competes with the page. [Keyboard traversal](classic-review/workflows/34-r5.png) outlines the active link and shows its target. Screen reader announcements and physical IME composition remain unverified. |
+| UX-33, UX-10 | [Right-click Back](classic-review/workflows/35-r5.png) opened tab history. Choosing an entry returned to the note. Closing the leftmost tab [selected its neighbor](classic-review/workflows/36-r5.png). The [switcher](classic-review/workflows/38-r5.png) shows position and total. Untitled local tabs use their filenames. |
+| UX-34–36 | [Rename](classic-review/workflows/37-r5.png) selected the old name. The new title appeared in the sidebar. Escape now dismisses address suggestions before canceling edits. Choose a theme opened Appearance. The switch hint and two-step Escape are covered by bridge assertions. |
+| WEB-05 | The [reduced case](classic-review/workflows/39-r5.png) leaves the placeholder unselected. A populated input still highlights its actual value. Bing, DuckDuckGo, Brave, Startpage and Naver no longer showed the false selection in the repeat. |
+
+#### Website changes and next investigations
+
+The 18 paired visits in `round5` used the first desktop candidate. Armature captured
+14 automatically and four in a separate desktop pass (Guardian, Reddit, Commons, Figma).
+Reddit also timed out scrolling. Commons timed out navigating. Firefox captured 18.
+Classic had 17 successful focus probes, 14 positive scrolls and 16 position returns.
+Firefox had 18, 15 and 15. Median load, focus round trip and process RSS were 1,351 ms
+(16), 24.4 ms (17), 542 MiB (17) for Classic and 1,034.5 ms, 13.3 ms, 1,488.5 MiB
+(all 18) for Firefox. These live visits cannot establish a browser speed ranking.
+The six pairs under `round5-confirm` used the release after correcting scroll restoration.
+All twelve driver captures completed. MDN returned from 1,371 px to 0. The Firefox
+and Classic runs with six extra seconds are separate under `round5-settled`.
+
+* WEB-02. In Round 4, Bluesky stopped on a missing animate method with zero links.
+  Enabling the Web Animations preference alone on that binary produced navigation
+  and three links. Round 5 did the same, then a separate delayed sample had 147
+  links and a loaded feed. A dark rectangle replaces the modal heading. Discourse
+  still returns a document with body class crawler to Classic. Firefox receives
+  the forum application. Waiting longer did not turn that document into the app.
+* WEB-08. In a separate GitLab experiment the empty overlay measured 824 × 742 px
+  starting at x=447. With :has() enabled the overlay was gone. Adding container
+  queries still gave one 1,006 px track. Firefox had 684 px and 290 px tracks.
+  Both probes used a temporary preference override. The release retains its
+  defaults for these two features.
+* WEB-09. Trello showed its illustration only in the standard repeat. The second
+  attempt missed it again. Missing media, access blocks and load timeouts remain
+  visible in the ledger and viewer. Compare each pair at the same capture delay.
+
+Release builds took 5m30s, 6m29s, 32s and 5m42s. The final build passed 76 shell
+checks and six field-policy checks. All 73 [WPT results](measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus)
+matched expectations. Ruff passed. Tidy still reported the existing dependency
+checks and EyeDropper spec-link and EOF findings. The unrelated working-tree change
+was excluded from release builds. Verified the portable viewer on Firefox including
+workflow 29 → 30, native-size zoom, synchronized scrolling and fit.
+
+The 360.7 ms IKEA focus probe on the final build prompted three fresh paired visits.
+Classic recorded 362.1, 360.4, 447.4 ms.
+Firefox recorded 8.9, 10.4, 13.5 ms.
+WEB-10 (P1) tracks the persistent delay. Round 4 recorded 452.2 ms, the original 165.5 ms.
+Separate element discovery, layout and focusing before assigning a cause. All repeats are included.
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

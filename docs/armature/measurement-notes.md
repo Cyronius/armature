@@ -1,5 +1,32 @@
 # Armature: how the conformance numbers were measured
 
+## 21 December 2026 control selection and keyboard focus
+
+Linux release with software rendering, two WPT workers. Compared `06398350dfa`
+(21 test IDs in 23.3 s) with the first Round 5 candidate (73 in 71.2 s). Both had
+the same outcomes on all 21 shared IDs. Scores are the mean of per-file pass
+fractions. A reftest or crash test contributes one result. Compared the identical
+IDs in the [Firefox 161.0 report][timing-firefox-report]. The full-suite total stays fixed.
+
+* Eight placeholder cases passed in both engines. Under `css/css-pseudo/` these
+  were `placeholder-input-dynamic-crash`, `placeholder-excluded-properties`,
+  `placeholder-inherit` and `placeholder-vertical-align`. Under `html/semantics/forms/`
+  these were `multiline-placeholder` for both input and textarea, plus
+  `placeholder-update` and `placeholder-update-no-value` for input. All use .html.
+  The separate desktop check covers visible placeholder paint during a collapsed selection.
+* `css/selectors/focus-visible-001.html` through `008` scored 73.96% against 87.50%.
+  Tests 003 and 004 timed out partway through. Test 007 failed in both browsers.
+* All five `web-animations/interfaces/Animatable/` IDs scored 68.69% against 94.02%.
+  In `animate.html`, Armature passed 152/153 subtests. The single-keyframe calc()
+  offset passed on both binaries. Removed only that obsolete failure expectation.
+  WPT enables experimental features already. The desktop preference change is
+  assessed separately through the live website and interactive browser comparisons.
+
+The release with the scroll fallback for reopened entries (SHA-256 prefix
+`3f2de8fe8cc8`) reran these 21 IDs plus all 52 IDs from the preceding history run.
+All 73 matched expectations in 64.9 s. All equal-file scores stayed the same.
+The WPT runner printed a semaphore cleanup warning after the summary.
+
 ## 21 December 2026 history and scroll restoration
 
 Linux, release, two workers, software rendering. Compared the previous pushed revision
