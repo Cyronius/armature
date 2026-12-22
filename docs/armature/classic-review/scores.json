@@ -3382,14 +3382,159 @@
         }
       ],
       "cleanReviews": 1
+    },
+    {
+      "name": "Round 28",
+      "revision": "14587a5b96a",
+      "scores": [
+        36,
+        35,
+        35,
+        37,
+        33,
+        36,
+        36
+      ],
+      "tasks": [
+        {
+          "heuristics": "4 4 4 3 4 3 3 4 4 3",
+          "firefox": "35",
+          "text": "Compared report totals using background tabs and recovered both scroll positions and a draft after bulk undo. Confirming two untouched tabs added a click."
+        },
+        {
+          "heuristics": "4 3 4 3 3 3 4 3 4 4",
+          "firefox": "34",
+          "text": "Recovered a lunch note from a missing page and returned through a bookmark. The broken link looked visited and save feedback was scattered."
+        },
+        {
+          "heuristics": "3 4 4 4 3 4 3 3 4 3",
+          "firefox": "32",
+          "text": "Used the keyboard at 200% to save a pickup draft and reopen a notice. Zoom reset on a new local file in both browsers. Two toolbar outlines competed.",
+          "evidence": 468
+        },
+        {
+          "heuristics": "4 4 4 3 4 3 4 3 4 4",
+          "firefox": "34",
+          "text": "Kept hold 11 and focus after a broken archive, undo, reload and history traversal. A bulletin’s distinguishing date disappeared after the other tab closed."
+        },
+        {
+          "heuristics": "3 4 3 3 2 4 4 4 2 4",
+          "firefox": "36",
+          "text": "Switched to a gate reference, returned and closed the checklist. Keyboard and pointer undo kept the first box but lost another check and South gate. Firefox kept all three.",
+          "evidence": 464
+        },
+        {
+          "heuristics": "3 4 4 3 4 3 4 3 4 4",
+          "firefox": "34",
+          "text": "Compared venues across 26 tabs and two windows. Tab search and undo returned to York. Ctrl+9 and Ctrl+1 left the current row outside the sidebar viewport.",
+          "evidence": 472
+        },
+        {
+          "heuristics": "4 4 4 4 3 3 4 3 4 3",
+          "firefox": "34",
+          "text": "Returned to a shift handover with Alt+1 and finished Mary 8 after undo and Back. A tab tooltip covered Reload and cut off its own local path."
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P1",
+          "id": "UX-258",
+          "title": "Partial recovery of a delivery checklist",
+          "evidence": 464,
+          "result": "Choose two checkboxes and South gate, close and reopen. One box and the gate silently reset on both keyboard and pointer undo. The earlier anonymous-row fix did not cover either case."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-196",
+          "title": "A failed link still looks visited",
+          "evidence": null,
+          "result": "Follow a missing menu link and one that works. Both turn purple after Back. A failed file should keep its original color."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-255",
+          "title": "Clicking outside creates the bookmark",
+          "evidence": null,
+          "result": "Press Ctrl+D and then click a blank part of the page. Provide Undo with the receipt and keep the action near the star."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-229",
+          "title": "Local zoom must be set for each file",
+          "evidence": null,
+          "result": "Follow a new local link at 200%. Both browsers start at 100%. Explore an optional default for all pages."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-256",
+          "title": "Closing two untouched tabs needs confirmation",
+          "evidence": null,
+          "result": "From a checklist choose Close other tabs. Investigate one-step undo for small batches while protecting modified pages."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-259",
+          "title": "Sidebar leaves the active tab out of view",
+          "evidence": 472,
+          "result": "With 25 tabs open use Ctrl+9 and then Ctrl+1 in the Tabs sidebar. Reveal the new selection without undoing a manual scroll on unrelated updates."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-254",
+          "title": "Controls hide the end of a resting address",
+          "evidence": 466,
+          "result": "At 110% a filename loses its final letter. Undo removal cuts off most of the path. Signal truncation and keep the filename available."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-257",
+          "title": "Two bright outlines in keyboard navigation",
+          "evidence": 468,
+          "result": "At 200% press F6 and Tab to Reset zoom. The address outline competes with the button. Emphasize the actual focus target."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-249",
+          "title": "Selected tab menu opens lower",
+          "evidence": null,
+          "result": "Right-click one tab, then two selected tabs. Retain a consistent anchor while keeping Clear visible. Explain Shift+click in Help."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-10",
+          "title": "The distinguishing date vanishes",
+          "evidence": null,
+          "result": "Open bulletins with long matching prefixes. Close one. The survivor changes from a date to a truncated prefix."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-260",
+          "title": "Hover covers navigation",
+          "evidence": null,
+          "result": "Hover the first tab. The tooltip covers Reload while cutting off the file path."
+        }
+      ],
+      "cleanReviews": 0
     }
   ],
   "findings": [
-    "Classic averaged 36.9/40. Firefox averaged 33.4. The lowest score was 35.",
-    "First of two required reviews without a new critical or high-severity issue. All seven completed their chosen workflows.",
-    "Two reports still look alike in tabs. The selected address is lost when switching and keyboard editing differs from Firefox."
+    "Classic averaged 35.4/40. Firefox averaged 34.1. The lowest score was 33.",
+    "Reopening kept one of three choices. Firefox restored all three. This resets the clean-review count.",
+    "The Tabs sidebar lost sight of the active row. Narrow addresses lost the filename."
   ],
   "examples": [
+    [
+      "Restore a delivery checklist",
+      "ux/464"
+    ],
+    [
+      "Read a long address",
+      "ux/466"
+    ],
+    [
+      "Find the last tab",
+      "ux/472"
+    ],
     [
       "Edit an invoice",
       "ux/446"

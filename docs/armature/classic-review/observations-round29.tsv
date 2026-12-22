@@ -1,0 +1,16 @@
+1	Similar	The Google logo, search field, shortcuts and buttons align.
+4	Similar	The brand, field and suggestions align. The search action has a stronger gradient in Classic.
+6	Variant	The appeal covers part of the language index in Firefox. Classic shows the index without it.
+7	Similar	The reference text and sidebars line up. Ad content varies.
+9	Similar	The light-theme index, sidebar and documentation headings appear in both.
+11	Similar	Both show the branch, file tree and About panel with the same layout.
+12	Cosmetic	The repository lists align. Several navigation icons are missing in Classic.
+14	Variant	Both package summaries are styled. Classic has an extra red warning about missing provenance details.
+15	Cosmetic	The crate description appears again. The search outline differs.
+16	Similar	The story rows and vote counts line up.
+24	Disruptive	Classic shows a plain list of links. The sidebar, branded heading and categories in Firefox are missing.
+44	Variant	The phone is visible in both, lower on the page in Classic. The background behind the hand differs.
+45	Similar	The drawing controls and workspace align.
+46	Cosmetic	The schedule and badge strip align. One box on the left is green in Classic.
+48	Similar	The search box and Chinese headlines line up.
+50	Similar	The Hindi heading, welcome panel and feature columns align.

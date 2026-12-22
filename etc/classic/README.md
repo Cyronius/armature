@@ -73,6 +73,8 @@ Round 28 starts at `#ux/446` with typing over a selected value. Try
 `#ux/453` for a missing receipt, `#ux/454` for identical tab titles,
 `#ux/455` for copying an address, `#ux/457` for Find, `#ux/460` for
 bookmark actions and `#ux/463` for returning to a draft from a reopened tab.
+See `#ux/464` for a delivery checklist, `#ux/466` for a long file path,
+`#ux/468` for keyboard focus on Reset zoom and `#ux/472` for the last of 24 tabs.
 The tracked examples at `#ux/405` and `#ux/406` show project icons and columns.
 Use the right menu at `#ux/407` and `#ux/408` to see the second visits
 to Bluesky and Trello. The initial images stay selected by default.
@@ -518,6 +520,27 @@ Its title inherits that color. The summary should stay unchanged.
 The large sibling contains equally styled cards, each of which also
 uses a relative selector. Repeat the original fixture as a control to
 cover a selector that can change the next sibling.
+
+## Recover choices in a delivery checklist
+
+```sh
+python etc/classic/desktop.py target/release/servoshell /tmp/receiving --receiving
+python etc/classic/desktop.py firefox /tmp/receiving-ff --receiving
+python etc/classic/recovery.py target/release/servoshell
+```
+
+Check both items, middle-click the gate reference and return with Ctrl+Tab.
+Select South gate, close the tab and reopen it with Ctrl+Shift+T. The desktop
+test checks the window title for the four control states in document order.
+The expected result is 1101. An earlier Classic release returned 1000.
+
+Closed-tab recovery is temporary, local and limited to regular windows. In
+the top document the selected option needs a named group, stable order,
+distinct choices and the same defaults. Changing another option, opting out
+of autocomplete, hiding or disabling an option, or making a new selection
+can prevent restoration of the group. Test changed siblings and duplicate
+options as well as the successful case. The script must never submit a
+form or fire a change event.
 
 ## Replace an invoice field and recover a missing receipt
 

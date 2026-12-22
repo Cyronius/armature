@@ -2777,6 +2777,66 @@
       "Restore a draft one page back",
       "",
       "Close the error tab, reopen with Ctrl+Shift+T and go Back. Look for west in the note with an empty temporary code. The left image shows the intermittent failure from the first Round 28 candidate. Firefox lost the draft on this visit as well."
+    ],
+    [
+      "Recovery",
+      "Restore all delivery choices",
+      "",
+      "Check both boxes, consult the gate list in a second tab and choose South. Close the checklist and reopen it. The title reports each control in order. 1101 means the driver can proceed."
+    ],
+    [
+      "Recovery",
+      "Verify the checklist before closing",
+      "",
+      "Both boxes and South gate are selected. The older browser had all three until the tab was closed."
+    ],
+    [
+      "Address",
+      "Read the last part of the local path",
+      "",
+      "At 110% look for loading-schedule.html. The middle of the folder path can shorten as the zoom button appears."
+    ],
+    [
+      "Address",
+      "Edit the full file address",
+      "",
+      "F6 enters the editor. The unabridged URL remains available for editing and copying."
+    ],
+    [
+      "Focus",
+      "Identify Reset zoom",
+      "",
+      "At 110% press F6 then Tab. The button should have the only bright ring."
+    ],
+    [
+      "Tabs",
+      "Open the Tabs sidebar",
+      "",
+      "After reaching Report 23 among 24 tabs, click Show sidebar. In this pair both browsers still showed an empty panel about 850 ms after the click."
+    ],
+    [
+      "Tabs",
+      "Reveal the selected row",
+      "",
+      "The next capture shows which end of the crowded list the browser chose. The top of the strip shows Report 23 in both images."
+    ],
+    [
+      "Tabs",
+      "Return to the first tab",
+      "",
+      "Ctrl+1 moves back to the schedule and brings its row into view."
+    ],
+    [
+      "Tabs",
+      "Follow Ctrl+9 to the last tab",
+      "",
+      "Check the bottom of the sidebar for Report 23 after jumping from the first tab."
+    ],
+    [
+      "Tabs",
+      "Reopen the sidebar",
+      "",
+      "Hide and show Tabs with the last report active. Reopening the list should reveal the current row."
     ]
   ],
   "series": {
@@ -7815,6 +7875,108 @@
         "image": "workflows/463-r28.png",
         "note": "Restore a draft one page back",
         "title": "Restore a draft one page back"
+      },
+      "464": {
+        "image": "workflows/464-r28.png",
+        "note": "Restore all delivery choices",
+        "title": "Restore all delivery choices"
+      },
+      "465": {
+        "image": "workflows/465-r28.png",
+        "note": "Verify the checklist before closing",
+        "title": "Verify the checklist before closing"
+      },
+      "466": {
+        "image": "workflows/466-r28.png",
+        "note": "Read the last part of the local path",
+        "title": "Read the last part of the local path"
+      },
+      "467": {
+        "image": "workflows/467-r28.png",
+        "note": "Edit the full file address",
+        "title": "Edit the full file address"
+      },
+      "468": {
+        "image": "workflows/468-r28.png",
+        "note": "Identify Reset zoom",
+        "title": "Identify Reset zoom"
+      },
+      "469": {
+        "image": "workflows/469-r28.png",
+        "note": "Open the Tabs sidebar",
+        "title": "Open the Tabs sidebar"
+      },
+      "470": {
+        "image": "workflows/470-r28.png",
+        "note": "Reveal the selected row",
+        "title": "Reveal the selected row"
+      },
+      "471": {
+        "image": "workflows/471-r28.png",
+        "note": "Return to the first tab",
+        "title": "Return to the first tab"
+      },
+      "472": {
+        "image": "workflows/472-r28.png",
+        "note": "Follow Ctrl+9 to the last tab",
+        "title": "Follow Ctrl+9 to the last tab"
+      },
+      "473": {
+        "image": "workflows/473-r28.png",
+        "note": "Reopen the sidebar",
+        "title": "Reopen the sidebar"
+      }
+    },
+    "Round 29 · Classic": {
+      "464": {
+        "image": "workflows/464-r29.png",
+        "note": "Restore all delivery choices",
+        "title": "Restore all delivery choices"
+      },
+      "465": {
+        "image": "workflows/465-r29.png",
+        "note": "Verify the checklist before closing",
+        "title": "Verify the checklist before closing"
+      },
+      "466": {
+        "image": "workflows/466-r29.png",
+        "note": "Read the last part of the local path",
+        "title": "Read the last part of the local path"
+      },
+      "467": {
+        "image": "workflows/467-r29.png",
+        "note": "Edit the full file address",
+        "title": "Edit the full file address"
+      },
+      "468": {
+        "image": "workflows/468-r29.png",
+        "note": "Identify Reset zoom",
+        "title": "Identify Reset zoom"
+      },
+      "469": {
+        "image": "workflows/469-r29.png",
+        "note": "Open the Tabs sidebar",
+        "title": "Open the Tabs sidebar"
+      },
+      "470": {
+        "image": "workflows/470-r29.png",
+        "note": "Reveal the selected row",
+        "title": "Reveal the selected row"
+      },
+      "471": {
+        "image": "workflows/471-r29.png",
+        "note": "Return to the first tab",
+        "title": "Return to the first tab"
+      },
+      "472": {
+        "image": "workflows/472-r29.png",
+        "note": "Follow Ctrl+9 to the last tab",
+        "title": "Follow Ctrl+9 to the last tab"
+      },
+      "473": {
+        "image": "workflows/473-r29.png",
+        "note": "Reopen the sidebar",
+        "title": "Reopen the sidebar"
       }
     },
     "Firefox": {
@@ -10272,6 +10434,31 @@
         "image": "workflows/463-ff.png",
         "note": "Restore a draft one page back",
         "title": "Restore a draft one page back"
+      },
+      "464": {
+        "image": "workflows/464-ff.png",
+        "note": "Restore all delivery choices",
+        "title": "Restore all delivery choices"
+      },
+      "465": {
+        "image": "workflows/465-ff.png",
+        "note": "Verify the checklist before closing",
+        "title": "Verify the checklist before closing"
+      },
+      "466": {
+        "image": "workflows/466-ff.png",
+        "note": "Read the last part of the local path",
+        "title": "Read the last part of the local path"
+      },
+      "467": {
+        "image": "workflows/467-ff.png",
+        "note": "Edit the full file address",
+        "title": "Edit the full file address"
+      },
+      "468": {
+        "image": "workflows/468-ff.png",
+        "note": "Identify Reset zoom",
+        "title": "Identify Reset zoom"
       }
     }
   }
