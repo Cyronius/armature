@@ -1,5 +1,28 @@
 # Armature: how the conformance numbers were measured
 
+## 21 December 2026 console and keyboard activation
+
+On Linux with software rendering and two workers, the Round 8 release
+(`22b30c21d6c`) and Round 9 release (binary SHA-256 prefix `2f899ca0e3ba`)
+returned the same scores. Each file contributes its fraction of passing
+subtests, or its own result for files without subtests. Comparison against
+the [Firefox 161.0 report][timing-firefox-report] uses the same 20 IDs.
+
+* All 19 files in `console/` scored 62.41% in Armature and 73.68% in Firefox.
+  Only previews for a disconnected debugger changed. Ordinary console output
+  is still produced.
+* `uievents/interface/keyboard-click-event.html` scored 25.00% in Armature
+  and 100.00% in Firefox. Armature recorded one pass, one timeout and two
+  subtests that did not run. The headed Space-after-middle-click test
+  separately exercises the link and scroll behavior.
+
+The release repeated all 261 Round 8 files, including media readiness,
+focus-visible, selection and keyboard scrolling. All 281 matched expectations
+in 114.5 s, including the existing abort-document-load crash. Media readiness
+remains 100.00% on eight files. No expectations or whole-suite total changed.
+The [Round 9 desktop tests](classic-usability.md#round-9--keep-control-during-search-and-media-playback)
+also check actual frame presentation, which a readiness event alone cannot prove.
+
 ## 21 December 2026 Escape and dialog cancellation
 
 Linux software rendering, two WPT workers. The five files under

@@ -952,6 +952,145 @@ Investigate the repeated stalls and failed images before claiming a speed gain.
 * `improvement/classic-daily-driver` contains `94d15cdae68` (browser and
   regressions) and `66821976282` (tools and visual evidence).
 
+### Independent review of Round 8 · 22b30c21d6c
+
+Method: dual-agent (A: alex8, jordan8, sam8, riley8, casey8, heavy8, convert8 · B: detector8)
+
+Seven fresh, isolated local workflows on the pushed revision. Each reviewer
+used both actual browsers at 1000 × 740. The harness used temporary profiles,
+software rendering and an explicit window focus step. Screen-reader output,
+restart persistence and automatic OS focus transfer remain unverified.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 3 4 3 2 2 3 3 3 4 2 | 29 | 33 | Reopened the stock page at its old position. Space after middle-click followed the link again in the original tab. Quick Escape missed the last Find edit. |
+| Jordan | 3 4 4 3 3 3 4 3 3 3 | 33 | 35 | Saved and renamed a bookmark, then resumed typing. Bookmarks kept a blue search ring while input went to the draft. First save lacked Undo. |
+| Sam | 3 4 4 3 2 3 3 4 2 1 | 29 | 32 | Completed dispatch at 160%. Tabbing to Apply changed no pixels on the button. The user had to guess where Enter would act. |
+| Riley | 3 4 4 3 3 3 3 3 4 3 | 33 | 34 | Reopened an expense draft after recovering from a missing policy. Find missed visible input values and similar titles lost the distinguishing suffix. |
+| Casey | 4 4 4 4 3 4 3 4 4 3 | 37 | 35 | Returned to a receipt, resumed a claim and recovered the finished draft and scroll after closing. Neither browser restored the reopened caret. |
+| Heavy daily driver | 3 4 4 3 3 3 4 3 4 4 | 35 | 36 | Handled 24 background proposals and two windows, found Aspen and recovered an edited proposal. Visited links still looked new. The first visible tab icon clipped. |
+| Firefox convert | 4 4 4 3 2 3 3 4 3 2 | 32 | 35 | Completed the stock lookup. At wraparound Next moved 46 px. Clicking the same point silently enabled Whole words. |
+
+Classic averaged **32.6/40** (228/7), down 0.9 points using unrounded
+scores. Firefox averaged **34.3/40** (240/7). The minimum fell to 29.
+Four new P1 reports reset the clean review count to zero. Recovery of
+drafts and reading position, active-tab contrast and keyboard access to
+the error actions were strengths.
+
+The detector independently reproduced the moving Next button and found
+a bookmark edit collision at 360–396 px. Its static scan again warned about
+address field padding. The 1000 px captures showed clear insets. No live
+detector overlay, CDP or console scan was available.
+
+| Priority | ID | Evidence | User impact and action |
+|---|---|---|---|
+| P0 | WEB-15 | Commons and local video | Preloaded video can consume multiple GiB and stall navigation. Bound decoded storage and test replay. |
+| P1 | UX-58 | Firefox convert and detector | A second click at the same position changes filters at wraparound. Stabilize the control positions. |
+| P1 | UX-59 | Sam | Keyboard focus disappears on Apply. Ensure focused controls have a visible default. |
+| P1 | UX-60 | Alex | Space after a background open replaces the working page. Preserve scrolling and Enter activation. |
+| P1 | UX-61 | Riley | Find gives a false negative inside an editable draft. Search live text and exclude hidden and password controls. |
+| P1 | WEB-16 | Twitch and a local object graph | A diagnostic object preview can stall ordinary browsing. Avoid unused debugger work. |
+| P2 | UX-62 | Jordan | After closing a tab the sidebar implies focus where typed text will not go. Clear stale focus on switch. |
+| P2 | UX-63 | Alex | Escape during the 140 ms delay loses the last Find edit. Flush the final query. |
+| P2 | UX-64 | detector | At 360 px the new bookmark badge takes the name field's space. Give editing priority. |
+| P2 | UX-65 | Alex and Firefox convert | Match case and Whole words resemble status text. Distinguish the controls and add shortcuts. |
+| P2 | UX-48, UX-51 | Heavy and Riley | Previously opened links and same-prefix titles are still hard to distinguish. |
+| P3 | UX-34, UX-53 | Jordan and Heavy | Offer an immediate bookmark undo, move confirmation nearer the edit and avoid a partially clipped icon in the strip. |
+
+### Round 9 · Keep control during search and media playback
+
+The release addresses the four P1 workflows from the Round 8 review. Open
+**Browser workflows** in the [viewer](../../etc/classic/README.md) for cases
+83–96. Select Firefox in either pane. The two default panes show Classic
+before and after each change.
+
+| ID | What changed | Headed check |
+|---|---|---|
+| UX-58, UX-65 | Reserve space for counts, wrap and misses. Outline the search options and add Alt+C and Alt+W. | Clicking Next twice at x=747 cycles 2 → 1 → 2. Previously the second click toggled Whole words. [Before](classic-review/workflows/92-r8.png) · [After](classic-review/workflows/92-r9.png) |
+| UX-59 | Show keyboard focus on default controls. | Tab from ETA to Apply now outlines the button. Enter confirmed the selected row. [Before](classic-review/workflows/84-r8.png) · [After](classic-review/workflows/84-r9.png) |
+| UX-60 | Let Space scroll while a hyperlink has focus. | After a middle-click, Space [scrolled the dispatch list](classic-review/workflows/83-r9.png) and left the second tab in the background. Enter still followed a link after Find. |
+| UX-61 | Search current input and textarea values. Exclude passwords, disabled and hidden fields and stale textarea defaults. | Searching for taxi visits two text fields, [Notes](classic-review/workflows/88-r9.png) and the confirmation. Formerly two results included stale text. Field selection is gray and less obvious than yellow page highlights. |
+| UX-62, UX-63 | Clear sidebar focus on switch. Complete a pending query on Escape. | The search ring clears on tab change. Pressing Escape within 140 ms of typing orb [locates dock 43](classic-review/workflows/89-r9.png). |
+| UX-64, UX-34 | Give the bookmark name more room at small widths and offer Undo bookmark. | At 360 px the [new name and actions fit](classic-review/workflows/93-r9.png). Confirmation placement, similar titles (UX-51), clipped tab icons (UX-53) and visited-link cues (UX-48) remain open. |
+
+#### WEB-15 and WEB-16
+
+Tracing Commons showed the FFmpeg prefix decoder retaining decoded pictures.
+A 12-second 640 × 360 clip contains 288 frames. Keeping each in RGBA costs
+about 253 MiB per copy. The player now reads compressed packets on demand,
+seeks from a keyframe, avoids copying unchanged prefixes and releases the
+player lock while decoding. Video-only playback can use the wall clock.
+The first candidate advanced the clock without painting. The final build
+delivers frames in the expected channel order and notifies the page.
+Compare [Round 8](classic-review/workflows/95-r8.png),
+[Round 9](classic-review/workflows/95-r9.png) and
+[Firefox](classic-review/workflows/95-ff.png). Rewind also changed the picture.
+
+Twitch sampled in debugger preview creation as well as media handling. Skip
+debugger-only previews when disconnected. The long console message still prints.
+[Three trials per binary](classic-review/local-performance.tsv) on a shared
+Linux machine gave these medians. Times include normal scheduling noise.
+
+| Local task | Round 8 | Round 9 release |
+|---|---:|---:|
+| Paused video, process peak | 798.7 MiB | 304.6 MiB |
+| Process start to observed loadeddata | 709 ms | 357 ms |
+| Log a nested object with repeated references | 842.58 ms | 2.46 ms |
+
+Audio and compressed input still grow with duration. Growing prefixes are
+demuxed again. Long playback, device output, MSE seeks and A/V sync need
+separate tests. One visible video frame on a live site cannot verify playback.
+
+#### Paired website visits
+
+The [measurements](classic-review/focus-timing.tsv) distinguish the driver
+call, page code and focus itself. A 250 ms process-tree sampler stopped visits
+above 4 GiB. The threshold applies to both browsers. Samples can overshoot it.
+No desktop retry followed a memory stop.
+
+| Site | Round 8 peak MiB | Round 9 release peak MiB | Release result |
+|---|---:|---:|---|
+| Twitch | 4,213 stopped | 741 | Player and tiles appeared. Navigation still took 8.1 s. |
+| Wikimedia Commons | 4,129 stopped | 531 | Picture and controls match. The section jump returned to the top. |
+| Al Jazeera | 1,448 | 892 | Central video painted. Side images remain missing. |
+
+The [visit ledger](classic-review/metrics.tsv) retains each run and failure.
+The 17-site candidate comparison used the same IDs as the corresponding
+subsets below. Response is median driver time in ms over returned calls.
+A return check measures the original scroll position and can succeed on
+a short page or access gate.
+
+| Browser and run | Focus | Scrolled down | Returned | Response | Calls |
+|---|---:|---:|---:|---:|---:|
+| Classic original | 9 | 7 | 10 | 25.7 | 10 |
+| Classic Round 8 | 13 | 11 | 14 | 162.3 | 14 |
+| Classic round9, 274fc394c6da | 16 | 12 | 17 | 134.6 | 17 |
+| Firefox matched to round9 | 15 | 11 | 14 | 22.2 | 16 |
+
+Four Classic screenshot calls timed out. The Guardian, Reddit, Figma and
+Naver have separate desktop captures. Firefox exceeded the memory cutoff on
+AP. GitLab and IKEA still show major layout gaps. The three-site repeat
+called round9-final used the intermediate clock fix (6a3e579a9a27).
+The actual release is **round9-verified** (2f899ca0e3ba). All five paired
+visits including YouTube and the Guardian focused and returned, three scrolled
+in each browser. Median response was 65.3 ms vs 27.5 ms in Firefox. On the
+Guardian, capture timed out and the next driver call took 4,481 ms despite
+only 28 ms inside the page. Keep investigating queuing and capture.
+
+#### Release checks
+
+* Release build succeeded in 54 s. All 16 media and 44 shell unit tests passed.
+  All [281 WPT files](measurement-notes.md#21-december-2026-console-and-keyboard-activation)
+  matched expectations, including known failures.
+* 116 frontend, 15 Find and six recovery checks passed. Desktop checks covered
+  reload, link activation, Back, keyboard and pointer work. Firefox displayed
+  the review, the portable comparison and the complete Round 8 site filter.
+* Touched Rust and Python formatting, Ruff and diff checks passed. Tidy still
+  reports unrelated EyeDropper and dependency issues. The pre-existing local
+  edit in components/script/coop.rs stayed outside the build and commits.
+* Branch `improvement/classic-daily-driver` contains `53de9212bb8` (media),
+  `aafd40597d3` (console), `9479dc06508` (browser UX) and `020a3054d1e` (evidence).
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

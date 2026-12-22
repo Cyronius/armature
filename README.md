@@ -105,6 +105,8 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [Console](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 19 | 62.41% | 73.68% |
+| [Keyboard activation](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 1 | 25.00% | 100.00% |
 | [Escape and dialog cancellation](docs/armature/measurement-notes.md#21-december-2026-escape-and-dialog-cancellation) | 10 | 100.00% | 100.00% |
 | [Selector invalidation](docs/armature/measurement-notes.md#21-december-2026-selector-invalidation-and-find) | 145 | 96.87% | 86.00% |
 | [Selection API](docs/armature/measurement-notes.md#21-december-2026-selector-invalidation-and-find) | 4 | 100.00% | 75.00% |
@@ -184,6 +186,9 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
   end-of-stream), support live `getUserMedia` capture (cpal audio input, `shiguredo-video-device` camera
   capture feeding `<video>`, canvas capture and WebRTC senders; decoded Opus/VP8 received over WebRTC is
   played through the same track plumbing), and MSE playback decodes appended buffers incrementally.
+  The FFmpeg player now retains compressed video packets and decodes pictures on demand.
+  Video-only playback can run without an audio output device. Compressed data and decoded
+  audio still grow with the length of the stream.
   Hardware decode is not yet wired up (Vulkan Video is the planned cross-platform path, to be validated on
   a machine whose GPU exposes `VK_KHR_video_decode_queue`).
 - **`ProcessingInstruction` attributes** (`getAttribute()`, `setAttribute()` and friends), behind the
@@ -981,7 +986,7 @@ windows with their tab histories and selected tab. It excludes private windows a
 - **The address field** selects the address on Ctrl/Cmd+L or a click. Typing searches tabs, bookmarks, history and
   commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter or Alt+Enter in a new tab). The
   star or Ctrl/Cmd+D saves the page and selects its name for editing. Press Enter to save a new name.
-  Escape keeps the bookmark under its original name.
+  Escape keeps the bookmark under its original name. Choose Undo bookmark to remove a new save.
   To rename or remove a saved bookmark, use the star or right-click its toolbar or sidebar entry.
   Shift+F10 opens the same menu on a focused entry.
   Hover a link or Tab to it to preview its destination.
@@ -990,8 +995,9 @@ windows with their tab histories and selected tab. It excludes private windows a
   Escape hides suggestions first. With suggestions closed, Escape cancels the edit.
 - **Find** (Ctrl/Cmd+F) shows the current match and count inside the toolbar as you type. Enter and
   Shift+Enter move between matches. A new search starts near the current reading position.
-  Use Match case and Whole words to refine the search. Find searches within individual
-  text nodes and counts up to 1,000 matches. Ctrl/Cmd+L lets you inspect the address.
+  Use Match case (Alt+C) and Whole words (Alt+W) to refine the search. Find looks within
+  individual text nodes and visible, enabled text, search, telephone and URL inputs
+  and textareas. It skips passwords and counts up to 1,000 matches. Ctrl/Cmd+L lets you inspect the address.
   Escape cancels an address edit and resumes Find. Escape in Find returns to the page.
   If the match is in a link, press Enter to open it. Escape again clears the match
   unless the page handles Escape.
