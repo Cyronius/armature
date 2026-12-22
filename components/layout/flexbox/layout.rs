@@ -3012,6 +3012,22 @@ impl FlexItemBox {
                 )
             };
 
+            // A column's intrinsic main size uses the item's contribution,
+            // including a preferred ratio transferred from its resolved width.
+            // Measuring only in-flow children gives an empty, clipped frame
+            // a zero contribution even when its flex base is nonzero.
+            // Keep the content measurement for the automatic minimum separate.
+            // <https://drafts.csswg.org/css-flexbox/#intrinsic-item-contributions>
+            if intrinsic_sizing_mode == IntrinsicSizingMode::Contribution &&
+                content_box_sizes.block.preferred == Size::Initial &&
+                let Some(ratio) = preferred_aspect_ratio &&
+                !self.independent_formatting_context.is_replaced()
+            {
+                return ratio
+                    .compute_dependent_size(LogicalAxis::Block, inline_size)
+                    .max(Au::zero());
+            }
+
             self.independent_formatting_context
                 .content_block_size_under_default_constraint(
                     flex_context.layout_context,

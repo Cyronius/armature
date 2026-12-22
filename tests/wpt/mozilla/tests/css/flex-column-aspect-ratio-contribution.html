@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Column flex item with a preferred ratio and an empty in-flow subtree</title>
+<link rel="help" href="https://drafts.csswg.org/css-flexbox/#intrinsic-item-contributions">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .column { display: flex; flex-direction: column; width: 300px }
+  .frame { aspect-ratio: 3 / 2; overflow: hidden; position: relative }
+  .photo { position: absolute; inset: 0 }
+</style>
+<body>
+<script>
+function check(description, style, expected, nested = false, outerStyle = "") {
+  test(t => {
+    const column = document.createElement("div");
+    column.className = "column";
+    column.style.cssText = outerStyle;
+    const frame = document.createElement("div");
+    frame.className = "frame";
+    frame.style.cssText = style;
+    frame.innerHTML = '<div class="photo"></div>';
+    if (nested) {
+      const inner = document.createElement("div");
+      inner.className = "column";
+      inner.append(frame);
+      column.append(inner);
+    } else {
+      column.append(frame);
+    }
+    document.body.append(column);
+    t.add_cleanup(() => column.remove());
+    assert_equals(frame.offsetHeight, expected, "frame height");
+    assert_equals(frame.firstChild.offsetHeight, expected, "absolute child height");
+    if (!outerStyle) assert_equals(column.offsetHeight, expected, "auto column height");
+  }, description);
+}
+check("Stretch transfers the available width", "", 200);
+check("Nested column preserves an intrinsic contribution", "width:100%", 200, true);
+check("A definite width supplies the ratio", "width:150px", 100);
+check("Honor the block maximum", "max-height:100px", 100);
+check("An explicit height overrides the ratio", "height:85px", 85);
+check("A fixed column can shrink a scroll container", "", 60, false, "height:60px");
+check("Visible overflow preserves the ratio", "overflow:visible", 200);
+</script>
