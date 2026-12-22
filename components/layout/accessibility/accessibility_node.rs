@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 use std::fmt::Debug;
 use std::sync::LazyLock;
 
-use accesskit::{Affine, NodeId, Role};
+use accesskit::{Action, Affine, Live, NodeId, Role, Toggled};
 use app_units::Au;
 use bitflags::bitflags;
 use euclid::Rect;
@@ -87,6 +87,8 @@ pub(super) struct AccessibilityNode {
     /// The computed [`accesskit::Node`] data. This will be copied and serialized into a
     /// [`accesskit::TreeUpdate`] whenever it is changed during an update.
     accesskit_node: accesskit::Node,
+    /// An explicit name takes precedence over descendants and wrapping labels.
+    has_author_label: bool,
     /// This node's parent, if any.
     parent_node: Option<WeakRefCell<AccessibilityNode>>,
     /// All this node's children.
@@ -111,6 +113,7 @@ impl AccessibilityNode {
         Self {
             id,
             accesskit_node: accesskit::Node::new(role),
+            has_author_label: false,
             parent_node: None,
             child_nodes: vec![],
             opaque_node: None,
@@ -351,6 +354,9 @@ impl AccessibilityNode {
     ) -> LocalAccessibilityDamage {
         let mut local_damage = LocalAccessibilityDamage::empty();
         local_damage.insert(self.set_role(role_from_dom_node(dom_node)));
+        if let Some(element) = dom_node.as_element() {
+            local_damage.insert(self.update_control_attributes(element));
+        }
         if dom_node.type_id() == Some(LayoutNodeType::Text) {
             let text_content = dom_node.text_content();
             trace!("node text content = {text_content:?}");
@@ -359,6 +365,135 @@ impl AccessibilityNode {
         }
 
         local_damage
+    }
+
+    fn update_control_attributes(
+        &mut self,
+        element: ServoLayoutElement<'_>,
+    ) -> LocalAccessibilityDamage {
+        let mut damage = LocalAccessibilityDamage::empty();
+        let role = self.role();
+        let attribute = |name| element.attribute_as_str(&ns!(), &name);
+        let aria_label = attribute(local_name!("aria-label"))
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        // Only button-like inputs use the value as a name. Never copy text field
+        // contents, and in particular never expose a password as a label.
+        let name = aria_label.or_else(|| {
+            if self.html_tag() == Some("input") &&
+                attribute(local_name!("type")).is_some_and(|kind| {
+                    ["button", "submit", "reset"]
+                        .iter()
+                        .any(|name| kind.eq_ignore_ascii_case(name))
+                })
+            {
+                attribute(local_name!("value"))
+            } else {
+                None
+            }
+        });
+        if let Some(name) = name {
+            self.has_author_label = true;
+            damage.insert(self.set_label(name));
+        } else if self.has_author_label {
+            self.has_author_label = false;
+            damage.insert(self.clear_label());
+            damage.insert(LocalAccessibilityDamage::SubtreeChanged);
+        }
+        let aria_bool = |name| match attribute(name) {
+            Some(value) if value.eq_ignore_ascii_case("true") => Some(true),
+            Some(value) if value.eq_ignore_ascii_case("false") => Some(false),
+            _ => None,
+        };
+        let node = &mut self.accesskit_node;
+        let disabled = attribute(local_name!("disabled")).is_some() ||
+            aria_bool(local_name!("aria-disabled")) == Some(true);
+        if disabled != node.is_disabled() {
+            if disabled {
+                node.set_disabled()
+            } else {
+                node.clear_disabled()
+            }
+            self.dirty_state |= DirtyState::Updated;
+        }
+        // Script currently dispatches Click only. Do not advertise Focus,
+        // SetValue or a trusted activation that the engine cannot provide.
+        let clickable = !disabled &&
+            matches!(
+                role,
+                Role::Button |
+                    Role::Link |
+                    Role::Tab |
+                    Role::MenuItem |
+                    Role::RadioButton |
+                    Role::CheckBox |
+                    Role::Switch
+            );
+        if clickable != node.supports_action(Action::Click) {
+            if clickable {
+                node.add_action(Action::Click);
+            } else {
+                node.remove_action(Action::Click);
+            }
+            self.dirty_state |= DirtyState::Updated;
+        }
+        let selected = aria_bool(local_name!("aria-selected"));
+        if node.is_selected() != selected {
+            if let Some(value) = selected {
+                node.set_selected(value)
+            } else {
+                node.clear_selected()
+            }
+            self.dirty_state |= DirtyState::Updated;
+        }
+        let expanded = aria_bool(local_name!("aria-expanded"));
+        if node.is_expanded() != expanded {
+            if let Some(value) = expanded {
+                node.set_expanded(value)
+            } else {
+                node.clear_expanded()
+            }
+            self.dirty_state |= DirtyState::Updated;
+        }
+        let toggled = match attribute(local_name!("aria-pressed"))
+            .or_else(|| attribute(local_name!("aria-checked")))
+        {
+            Some("mixed") => Some(Toggled::Mixed),
+            Some("true") => Some(Toggled::True),
+            Some("false") => Some(Toggled::False),
+            _ => None,
+        };
+        if node.toggled() != toggled {
+            if let Some(value) = toggled {
+                node.set_toggled(value)
+            } else {
+                node.clear_toggled()
+            }
+            self.dirty_state |= DirtyState::Updated;
+        }
+        let placeholder = attribute(local_name!("placeholder"));
+        if node.placeholder() != placeholder {
+            if let Some(value) = placeholder {
+                node.set_placeholder(value)
+            } else {
+                node.clear_placeholder()
+            }
+            self.dirty_state |= DirtyState::Updated;
+        }
+        let live = match role {
+            Role::Status => Some(Live::Polite),
+            Role::Alert => Some(Live::Assertive),
+            _ => None,
+        };
+        if node.live() != live {
+            if let Some(value) = live {
+                node.set_live(value)
+            } else {
+                node.clear_live()
+            }
+            self.dirty_state |= DirtyState::Updated;
+        }
+        damage
     }
 
     /// Update this node's bounds from the current layout geometry.
@@ -457,25 +592,58 @@ impl AccessibilityNode {
         if local_damage.contains(LocalAccessibilityDamage::SubtreeChanged) ||
             local_damage.contains(LocalAccessibilityDamage::RoleChanged)
         {
-            if let Some(text) = self.label_from_descendants() {
-                new_damage.insert(self.set_label(text.as_str()));
-            } else {
-                new_damage.insert(self.clear_label());
+            if !self.has_author_label {
+                if NAME_FROM_CONTENTS_ROLES.contains(&self.role()) {
+                    new_damage.insert(self.set_label(&self.descendant_text()));
+                } else if local_damage.contains(LocalAccessibilityDamage::RoleChanged) {
+                    new_damage.insert(self.clear_label());
+                }
+            }
+            if self.html_tag() == Some("label") {
+                update.changed_labels.insert(self.id);
             }
         }
 
         new_damage
     }
 
-    fn label_from_descendants(&self) -> Option<String> {
-        if !NAME_FROM_CONTENTS_ROLES.contains(&self.role()) {
-            return None;
+    /// The first labelable descendant is named by the wrapping label. Use
+    /// the updated subtree, including text changes after the initial render.
+    pub(super) fn name_wrapped_control(&self, update: &mut AccessibilityUpdate) {
+        let mut stack = Vec::from_iter(self.children().rev().cloned());
+        while let Some(handle) = stack.pop() {
+            let child = handle.borrow();
+            if matches!(
+                child.html_tag(),
+                Some("input" | "textarea" | "select" | "button")
+            ) {
+                if !child.has_author_label {
+                    let text = self.descendant_text();
+                    drop(child);
+                    let mut child = handle.borrow_mut();
+                    let change = if !text.is_empty() {
+                        child.set_label(&text)
+                    } else {
+                        child.clear_label()
+                    };
+                    if !change.is_empty() {
+                        update.add(&mut child);
+                    }
+                }
+                break;
+            }
+            stack.extend(child.children().rev().cloned());
         }
+    }
+
+    fn descendant_text(&self) -> String {
         let mut children = VecDeque::from_iter(self.children().cloned());
         let mut text = String::new();
         while let Some(child) = children.pop_front() {
             let child = child.borrow();
-            if child.is_hidden() {
+            if child.is_hidden() ||
+                matches!(child.html_tag(), Some("input" | "textarea" | "select"))
+            {
                 continue;
             }
             match child.role() {
@@ -491,7 +659,7 @@ impl AccessibilityNode {
                 },
             }
         }
-        Some(text.trim().to_owned())
+        text.trim().to_owned()
     }
 
     pub(super) fn print(&self, print_tree: &mut PrintTree, tree: &AccessibilityTree) {
@@ -779,9 +947,49 @@ fn role_from_role_attribute(dom_element: &ServoLayoutElement<'_>) -> Option<Role
 fn role_from_dom_node(dom_node: &ServoLayoutNode<'_>) -> Role {
     if let Some(dom_element) = dom_node.as_element() {
         let local_name = dom_element.local_name().to_ascii_lowercase();
-        let implicit_role = *HTML_ELEMENT_ROLE_MAPPINGS
-            .get(&local_name)
-            .unwrap_or(&Role::GenericContainer);
+        let implicit_role = match local_name {
+            local_name!("input") => match dom_element
+                .attribute_as_str(&ns!(), &local_name!("type"))
+                .unwrap_or("")
+                .to_ascii_lowercase()
+                .as_str()
+            {
+                "button" | "submit" | "reset" | "image" => Role::Button,
+                "checkbox" => Role::CheckBox,
+                "radio" => Role::RadioButton,
+                "range" => Role::Slider,
+                "password" => Role::PasswordInput,
+                "search" => Role::SearchInput,
+                "email" => Role::EmailInput,
+                "tel" => Role::PhoneNumberInput,
+                "url" => Role::UrlInput,
+                "number" => Role::NumberInput,
+                "date" => Role::DateInput,
+                "datetime-local" => Role::DateTimeInput,
+                "week" => Role::WeekInput,
+                "month" => Role::MonthInput,
+                "time" => Role::TimeInput,
+                "hidden" | "color" | "file" => Role::GenericContainer,
+                _ => Role::TextInput,
+            },
+            local_name!("a")
+                if dom_element
+                    .attribute(&ns!(), &local_name!("href"))
+                    .is_none() =>
+            {
+                Role::GenericContainer
+            },
+            local_name!("select")
+                if dom_element
+                    .attribute(&ns!(), &local_name!("multiple"))
+                    .is_some() =>
+            {
+                Role::ListBox
+            },
+            _ => *HTML_ELEMENT_ROLE_MAPPINGS
+                .get(&local_name)
+                .unwrap_or(&Role::GenericContainer),
+        };
         let explicit_role = role_from_role_attribute(&dom_element);
 
         // <https://w3c.github.io/aria/html-aam/#att-popover>
@@ -872,11 +1080,13 @@ impl DirtyState {
 
 static HTML_ELEMENT_ROLE_MAPPINGS: LazyLock<FxHashMap<LocalName, Role>> = LazyLock::new(|| {
     [
-        // FIXME: only a with href!
         (local_name!("a"), Role::Link),
         (local_name!("article"), Role::Article),
         (local_name!("aside"), Role::Complementary),
         (local_name!("body"), Role::RootWebArea),
+        (local_name!("button"), Role::Button),
+        (local_name!("select"), Role::ComboBox),
+        (local_name!("textarea"), Role::MultilineTextInput),
         (local_name!("footer"), Role::ContentInfo),
         (local_name!("h1"), Role::Heading),
         (local_name!("h2"), Role::Heading),
@@ -895,5 +1105,17 @@ static HTML_ELEMENT_ROLE_MAPPINGS: LazyLock<FxHashMap<LocalName, Role>> = LazyLo
 });
 
 /// <https://w3c.github.io/aria/#namefromcontent>
-static NAME_FROM_CONTENTS_ROLES: LazyLock<FxHashSet<Role>> =
-    LazyLock::new(|| [(Role::Heading), (Role::Link)].into_iter().collect());
+static NAME_FROM_CONTENTS_ROLES: LazyLock<FxHashSet<Role>> = LazyLock::new(|| {
+    [
+        Role::Heading,
+        Role::Link,
+        Role::Button,
+        Role::Tab,
+        Role::MenuItem,
+        Role::ListBoxOption,
+        Role::Status,
+        Role::Alert,
+    ]
+    .into_iter()
+    .collect()
+});

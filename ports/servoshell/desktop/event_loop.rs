@@ -23,14 +23,14 @@ use crate::window::ServoShellWindowId;
 pub enum AppEvent {
     /// Another process or thread has kicked the OS event loop with EventLoopWaker.
     Waker(Option<Arc<AtomicBool>>),
-    Accessibility(egui_winit::accesskit_winit::Event),
+    Accessibility(accesskit_winit::Event),
     RequestRepaint(ServoShellWindowId),
     #[cfg(feature = "gamepad")]
     Gamepad(Event, String, GamepadIndex),
 }
 
-impl From<egui_winit::accesskit_winit::Event> for AppEvent {
-    fn from(event: egui_winit::accesskit_winit::Event) -> AppEvent {
+impl From<accesskit_winit::Event> for AppEvent {
+    fn from(event: accesskit_winit::Event) -> AppEvent {
         AppEvent::Accessibility(event)
     }
 }

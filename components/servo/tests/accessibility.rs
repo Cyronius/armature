@@ -216,6 +216,34 @@ fn test_accessibility_basic_role_from_attribute() {
 }
 
 #[test]
+fn test_accessibility_control_names_and_states() {
+    let url = "data:text/html,<!DOCTYPE html>\
+        <label>Key tag <input></label>\
+        <button>Record</button>\
+        <button disabled aria-label='Export'>Icon</button>\
+        <input role='combobox' aria-label='Find' aria-expanded='false'>\
+        <input type='password' value='never a name'>";
+    let (_servo, _delegate, _view, tree) = build_webview_and_tree(url);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let input = find_first_matching_node(root, |node| node.role() == Role::TextInput).unwrap();
+    assert_eq!(input.label().as_deref(), Some("Key tag"));
+    let buttons = find_all_matching_nodes(root, |node| node.role() == Role::Button);
+    assert_eq!(buttons.len(), 2);
+    assert_eq!(buttons[0].label().as_deref(), Some("Record"));
+    assert!(buttons[0].data().supports_action(Action::Click));
+    assert_eq!(buttons[1].label().as_deref(), Some("Export"));
+    assert!(buttons[1].data().is_disabled());
+    assert!(!buttons[1].data().supports_action(Action::Click));
+    let search = find_first_matching_node(root, |node| node.role() == Role::ComboBox).unwrap();
+    assert_eq!(search.label().as_deref(), Some("Find"));
+    assert_eq!(search.data().is_expanded(), Some(false));
+    let password =
+        find_first_matching_node(root, |node| node.role() == Role::PasswordInput).unwrap();
+    assert!(password.label().is_none());
+    assert!(password.data().value().is_none());
+}
+
+#[test]
 fn test_accessibility_basic_name_from_contents() {
     let url = "data:text/html,<!DOCTYPE html><h1>Servo</h1>";
     let (_servo_test, _delegate, _webview, tree) = build_webview_and_tree(url);

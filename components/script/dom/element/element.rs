@@ -5684,7 +5684,19 @@ impl VirtualMethods for Element {
                 }
                 slottable.assign_a_slot(cx);
             },
-            local_name!("role") => {
+            local_name!("role") |
+            local_name!("aria-label") |
+            local_name!("aria-selected") |
+            local_name!("aria-pressed") |
+            local_name!("aria-expanded") |
+            local_name!("aria-checked") |
+            local_name!("aria-disabled") |
+            local_name!("disabled") |
+            local_name!("checked") |
+            local_name!("type") |
+            local_name!("placeholder") |
+            local_name!("title") |
+            local_name!("href") => {
                 self.upcast::<Node>()
                     .add_pending_accessibility_damage(cx.no_gc(), AccessibilityDamage::Node);
             },

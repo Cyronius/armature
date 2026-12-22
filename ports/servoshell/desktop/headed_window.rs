@@ -255,9 +255,6 @@ impl HeadedWindow {
         let context = Rc::new(self.window_rendering_context.offscreen_context(size));
         let chrome = Chrome::new(state, window, context, self.event_loop_proxy.clone());
         chrome.view.set_focused(false);
-        chrome
-            .view
-            .set_accessibility_active(state.accessibility_active());
         self.chrome.replace(Some(chrome));
     }
 
@@ -349,6 +346,8 @@ impl HeadedWindow {
         if self.chrome_focused.replace(focused) == focused {
             return;
         }
+        // A focus change may only affect the accessibility tree.
+        self.winit_window.request_redraw();
         if let Some(chrome) = self.visible_chrome_view() {
             chrome.set_focused(focused && self.winit_window.has_focus());
         }
@@ -792,6 +791,12 @@ impl HeadedWindow {
             .optional_shortcut(
                 self.visible_chrome_view().is_some() && self.chrome_has_focus(),
                 CMD_OR_CONTROL,
+                'D',
+                || self.open_chrome_panel("bookmark"),
+            )
+            .optional_shortcut(
+                self.visible_chrome_view().is_some() && self.chrome_has_focus(),
+                CMD_OR_CONTROL,
                 'H',
                 || {
                     if let Some(chrome) = self.chrome.borrow().as_ref() {
@@ -1041,6 +1046,11 @@ impl HeadedWindow {
         window: Rc<ServoShellWindow>,
         event: WindowEvent,
     ) {
+        self.gui
+            .borrow_mut()
+            .accessibility
+            .adapter
+            .process_event(&self.winit_window, &event);
         // Handle resize events first, so that any subsequent redrawing draws onto a buffer of the
         // correct size.
         let mut resized = false;
@@ -1336,27 +1346,20 @@ impl HeadedWindow {
 
     pub(crate) fn handle_winit_app_event(&self, state: Rc<RunningAppState>, app_event: AppEvent) {
         if let AppEvent::Accessibility(ref event) = app_event {
-            match &event.window_event {
-                egui_winit::accesskit_winit::WindowEvent::InitialTreeRequested => {
-                    state.set_accessibility_active(true);
-                },
-                egui_winit::accesskit_winit::WindowEvent::ActionRequested(req) => {
-                    if req.target_tree != accesskit::TreeId::ROOT {
-                        // TODO(#4344): Forward action to Servo
+            let active = match event.window_event {
+                accesskit_winit::WindowEvent::InitialTreeRequested => true,
+                accesskit_winit::WindowEvent::AccessibilityDeactivated => false,
+                accesskit_winit::WindowEvent::ActionRequested(ref request) => {
+                    if request.target_tree != accesskit::TreeId::ROOT &&
+                        request.action == accesskit::Action::Click
+                    {
+                        state.servo().forward_accessibility_action(request.clone());
                     }
+                    return;
                 },
-                egui_winit::accesskit_winit::WindowEvent::AccessibilityDeactivated => {
-                    state.set_accessibility_active(false);
-                },
-            }
-
-            if self
-                .gui
-                .borrow_mut()
-                .handle_accesskit_event(&event.window_event)
-            {
-                self.winit_window.request_redraw();
-            }
+            };
+            self.gui.borrow_mut().accessibility.set_active(active);
+            self.winit_window.request_redraw();
         }
     }
 
@@ -1781,12 +1784,13 @@ impl PlatformWindow for HeadedWindow {
 
     fn notify_accessibility_tree_update(
         &self,
-        _webview: WebView,
+        webview: WebView,
         tree_update: accesskit::TreeUpdate,
     ) {
-        self.gui
-            .borrow_mut()
-            .notify_accessibility_tree_update(tree_update);
+        if let Some(id) = webview.accesskit_tree_id() {
+            self.gui.borrow_mut().accessibility.queue(id, tree_update);
+            self.winit_window.request_redraw();
+        }
     }
 }
 

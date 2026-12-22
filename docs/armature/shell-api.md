@@ -5,6 +5,16 @@ ordinary web page in a privileged WebView. It uses only web technologies. Everyt
 platform comes from servoshell through the messages below. Keep this file in step with
 `ports/servoshell/desktop/chrome.rs` when adding to the API.
 
+## Desktop accessibility
+
+The desktop uses a single platform adapter per window. With
+`accessibility_enabled` and a platform request, the adapter attaches the visible
+chrome and active page in window coordinates. The frontend supplies semantic
+HTML, labels and real DOM focus. It receives no access to page accessibility
+data. The shell routes a platform click to its owning WebView. It does not
+supply a trusted input gesture. A hidden tab detaches until it becomes active
+and sends a new tree. Headless launches retain their explicit preference.
+
 ## Transport
 
 - **Interface → shell:** `console.log("armature-chrome:" + JSON.stringify({op, ...params}))`. The shell reads these
@@ -130,7 +140,8 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `fullscreen` | — | Toggle browser fullscreen. |
 | `pageScheme` | `{scheme: "light" \| "dark" \| "system"}` | The colour scheme pages see as `prefers-color-scheme`. `"system"` (or any other value) goes back to the system's. |
 | `otherTabs` | `{id}` | Reply with an array of `{id, window, title, url}` for tabs in other regular windows. Window numbers label this snapshot only. Private windows always receive an empty list. |
-| `switchWindowTab` | `{tab}` | Activate an ID from `otherTabs` and ask the window manager to focus its window. Ignore closed and private targets. |
+| `switchWindowTab` | `{tab, id?}` | Activate an ID from `otherTabs` and request foreground focus. A regular window supplying a request ID receives a boolean indicating that the tab still existed and was selected. Window activation is asynchronous and subject to desktop policy. Private windows cannot use this operation. |
+| `windowHasFocus` | `{id}` | Reply with the originating window's native keyboard focus state. Classic checks after a tab switch so it can explain a declined activation. |
 | `resetZoom`, `zoomIn`, `zoomOut` | — | Reset the active page to 100% or change its zoom by ten percentage points. |
 | `stopNavigation` | `{tab}` | Cancel the provisional top-level navigation for the active tab. Committed documents and iframe loads remain intact. The engine checks the pending pipeline ID before cancellation. |
 | `tabOrder` | `{count, visible}` | Publish all-tab count and an ordered list of visible tab IDs for numbered shortcuts and cycling. Repeated or unknown IDs invalidate the snapshot. After creation or closing, the shell uses creation order until the next valid snapshot. |

@@ -91,6 +91,8 @@ pub(super) struct AccessibilityUpdate<'update> {
     accesskit_tree: Option<accesskit::Tree>,
     /// Nodes that changed their relation to the tree within the current update.
     tree_changes: FxHashMap<NodeId, TreeChange>,
+    /// Recompute names after releasing borrows held during the ancestor walk.
+    pub(super) changed_labels: FxHashSet<NodeId>,
     /// Whether the tree's focused node has changed in this update.
     focused_node_changed: bool,
     /// Counters to track how many nodes we've checked for changes or updated in this tree update.
@@ -245,6 +247,11 @@ impl AccessibilityTree {
         );
 
         damage_root.borrow().update_ancestors(local_damage, update);
+        for id in std::mem::take(&mut update.changed_labels) {
+            if let Some(label) = self.node_for_id(id) {
+                label.borrow().name_wrapped_control(update);
+            }
+        }
     }
 
     /// Read all scroll offsets directly from the scroll tree, and use them to populate
@@ -657,6 +664,7 @@ impl<'update> AccessibilityUpdate<'update> {
             changed_nodes: FxHashSet::default(),
             accesskit_tree: None,
             tree_changes: FxHashMap::default(),
+            changed_labels: FxHashSet::default(),
             focused_node_changed: false,
             counters: UpdateCounters::default(),
             damage_map,

@@ -281,6 +281,8 @@
     padding: 4px 8px; font-size: 12px; color: var(--text); background: var(--toolbar); border: 1px solid var(--line-strong);
     white-space: nowrap; text-overflow: ellipsis; overflow: hidden; direction: ltr; pointer-events: none; }
   #undo-tabs { display: flex; align-items: center; flex: none; gap: 6px; margin-left: auto; padding: 0 10px; height: 30px; color: var(--accent); font-weight: 600; border-radius: 6px; }
+  /* In overflow, the plus must stay put when Undo appears under a resting pointer. */
+  #tab-search.counted ~ #newtab-button { order: 1; }
   #undo-tabs:hover { background: var(--hover); }
   #undo-tabs svg { width: 16px; height: 16px; }
   #toolbar { position: absolute; top: 40px; right: 0; left: 0; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 6px; border-bottom: 1px solid var(--line); background: var(--toolbar); }
@@ -665,7 +667,7 @@
     </div>
     <div id="bookbar" hidden role="toolbar" aria-label="Bookmarks"></div>
     <aside id="sidebar" hidden aria-label="Sidebar"></aside>
-    <div id="destination" hidden></div>
+    <div id="destination" role="status" hidden></div>
     <div id="control-hint" role="tooltip" hidden></div>
     <div id="appmenu" hidden role="menu" tabindex="-1" aria-label="Armature menu"></div>
   </div>
@@ -1242,9 +1244,25 @@
   let otherTabs = [], tabQuery = 0;
   const otherTabRow = tab => ({
     title: titleOf(tab), sub: tabLocation(tab), key: "Window " + tab.window, site: tab.url, switchTab: true,
-    run: () => { closeBar(); send("switchWindowTab", {tab: tab.id}); },
+    run: async () => {
+      closeBar();
+      const started = Date.now();
+      try {
+        const selected = await request("switchWindowTab", {tab: tab.id});
+        if (!selected) return showNotice("That tab has closed");
+        // The compositor may decline activation. Allow time for the focus event
+        // and avoid a stale message when returning to this window later.
+        await new Promise(resolve => setTimeout(resolve, 450));
+        if (await request("windowHasFocus", {}) && Date.now() - started < 2000 && !surface) {
+          showNotice("Tab selected in another window · Switch windows to see it");
+        }
+      } catch {
+        showNotice("Could not confirm the switch · Check the other window");
+      }
+    },
   });
   function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, mark = true, tabs = false} = {}) {
+    clearPageHint();
     if (classic) closeMenu(false);
     returnToFind = null;
     if (classic && (name === "find" || view === "find")) {
@@ -1573,14 +1591,14 @@
       if (!text) return [{empty: "Enter a bookmark name"}];
       const unchanged = classic && justBookmarked && text === opened;
       list.push({title: unchanged ? "Bookmark saved" : "Save bookmark name", icon: "star",
-        sub: unchanged ? "Done" : text, key: "Enter",
+        sub: unchanged ? tabLocation({url: bookmarkBeingEdited}) : text, key: "Enter",
         run: () => {
           pendingName = {url: bookmarkBeingEdited, title: Array.from(text.trim()).slice(0, 512).join("")};
           send("renameBookmark", pendingName);
           closeBar();
           confirmName();
         }});
-      list.push({icon: "bookmark", title: "View bookmarks", sub: tabLocation({url: bookmarkBeingEdited}),
+      list.push({icon: "bookmark", title: "View bookmarks", sub: unchanged ? "" : tabLocation({url: bookmarkBeingEdited}),
         key: "Ctrl+B", run: () => openSidebar("bookmarks")});
       if (classic && justBookmarked) list.push({icon: "undo", title: "Undo bookmark", run: () => {
         send("bookmark", {remove: bookmarkBeingEdited});
@@ -1800,7 +1818,8 @@
     }
     const searchingTabs = searchingOpenTabs();
     const prompt = searchingTabs ? "Search open tabs" : PLACEHOLDER[view];
-    byId("ghost").textContent = classic && view === "find" ? "Type to find" :
+    byId("ghost").textContent = classic && view === "find" ?
+      (lastFind && windowWidth >= 970 ? "Type to find · F3 to repeat" : "Type to find") :
       classic && view === "root" && !searchingTabs ? "Search or enter address" : prompt;
     byId("ghost").hidden = Boolean(input.value);
     input.setAttribute("aria-label", prompt);
@@ -1834,7 +1853,8 @@
     const keys = searchingTabs ? (rows.length ? [tabCount, "Arrows to move", "Enter to switch", "Esc to close"] :
       ["Try part of the title or address", "Esc to close"]) :
       switching ? ["Arrows to move", "Enter to switch", leave] :
-      view === "bookmarkName" ? [justBookmarked && input.value === opened ? "Enter to finish" : "Enter to save name", "Esc keeps the original name"] :
+      view === "bookmarkName" ? (justBookmarked && input.value === opened ?
+        ["Esc keeps bookmark", "Choose Undo to remove it"] : ["Enter to save name", "Esc keeps the original name"]) :
       view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       docked ? [leave, "Type for commands"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
@@ -2982,6 +3002,7 @@
   });
 
   document.addEventListener("focusin", event => {
+    clearPageHint();
     if (classic && surface === "bar" && event.target !== input && !byId("bar").contains(event.target) &&
         !(view === "find" && byId("urlbar").contains(event.target))) closeBar(false);
   });
@@ -3426,7 +3447,7 @@
     const group = groups.find(entry => entry.id === placed.get(tab.id)?.group);
     const others = tabs.filter(other => other.id !== tab.id);
     return [
-      {icon: "reload", title: "Reload tab", run: () => send("reload", {tab: tab.id})},
+      {icon: "reload", title: "Reload tab", key: tab.active ? "Ctrl+R" : "", run: () => send("reload", {tab: tab.id})},
       group && members(group).length > 1 && {icon: "route", title: "Move to a new group", run: () => moveTab(tab.id, 0)},
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
       {icon: "close", title: "Close tab", key: "Ctrl+W", run: () => send("closeTab", {tab: tab.id})},
@@ -3585,7 +3606,7 @@
     document.activeElement?.blur();
     if (!home && !settingsTab) {
       send("focusPage");
-      if (fromToolbar) showNotice("Page focused · Tab to move forward");
+      if (fromToolbar) showNotice(pageHint);
     }
     else if (classic) byId(settingsTab ? "settings" : "homepage").querySelector("button:not([disabled])")?.focus();
   }
@@ -4417,7 +4438,15 @@
   document.addEventListener("mouseout", event => {
     if (hintOwner && !hintOwner.contains(event.relatedTarget)) dismissHint();
   });
+  const pageHint = "Page focused · Tab to move forward";
   let savedNotice = "", noticeTimer;
+  function clearPageHint() {
+    if (savedNotice !== pageHint) return;
+    clearTimeout(noticeTimer);
+    savedNotice = "";
+    showDestination();
+    reportClassic();
+  }
   function confirmName() {
     if (!pendingName || !browser.bookmarks?.some(item => item.url === pendingName.url && item.title === pendingName.title)) return;
     showNotice("Saved as “" + pendingName.title + "”");

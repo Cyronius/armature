@@ -19,7 +19,6 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use accesskit::Affine;
 use dpi::PhysicalSize;
 #[cfg(any(
     target_os = "windows",
@@ -28,7 +27,7 @@ use dpi::PhysicalSize;
     target_os = "macos"
 ))]
 use egui::{FontData, FontFamily};
-use egui::{FontDefinitions, Id, LayerId, PaintCallback, Panel, pos2};
+use egui::{FontDefinitions, LayerId, PaintCallback, Panel, pos2};
 use egui_glow::{CallbackFn, EguiGlow};
 use egui_winit::EventResponse;
 use euclid::{Point2D, Rect, Scale, Size2D, Vector2D};
@@ -44,6 +43,7 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::Window;
 
+use crate::desktop::accessibility::WindowAccessibility;
 use crate::desktop::event_loop::AppEvent;
 use crate::desktop::headed_window;
 use crate::window::ServoShellWindow;
@@ -60,9 +60,7 @@ pub struct Gui {
     /// Drawn regions and whether they take the pointer.
     chrome_regions: Vec<(egui::Rect, bool)>,
 
-    /// AccessKit tree updates pending the next egui tick.
-    /// This allows us to ensure that graft nodes are sent before the subtrees they graft.
-    pending_accesskit_updates: Vec<accesskit::TreeUpdate>,
+    pub(super) accessibility: WindowAccessibility,
 }
 
 #[cfg(any(
@@ -185,7 +183,7 @@ impl Gui {
         rendering_context
             .make_current()
             .expect("Could not make window RenderingContext current");
-        let mut context = EguiGlow::new(
+        let context = EguiGlow::new(
             event_loop,
             rendering_context.glow_gl_api(),
             None,
@@ -196,9 +194,7 @@ impl Gui {
         let font_definitions = configure_fonts();
         context.egui_ctx.set_fonts(font_definitions);
 
-        context
-            .egui_winit
-            .init_accesskit(event_loop, winit_window, event_loop_proxy);
+        let accessibility = WindowAccessibility::new(event_loop, winit_window, event_loop_proxy);
         winit_window.set_visible(true);
 
         context.egui_ctx.options_mut(|options| {
@@ -217,8 +213,12 @@ impl Gui {
             page_origin: Vector2D::zero(),
             chrome_rect: egui::Rect::NOTHING,
             chrome_regions: Vec::new(),
-            pending_accesskit_updates: vec![],
+            accessibility,
         }
+    }
+
+    pub(crate) fn set_zoom_factor(&self, factor: f32) {
+        self.context.egui_ctx.set_zoom_factor(factor);
     }
 
     pub(crate) fn has_keyboard_focus(&self) -> bool {
@@ -358,20 +358,6 @@ impl Gui {
                 } else {
                     *chrome_surface_rect = egui::Rect::NOTHING;
                 }
-                if let Some(tree_id) = chrome.view.accesskit_tree_id() {
-                    ctx.accesskit_node_builder(Id::new(chrome.view.id()), |node| {
-                        node.set_tree_id(tree_id);
-                        let scale = f64::from(1.0 / scale);
-                        node.set_transform(Affine::new([
-                            scale,
-                            0.0,
-                            0.0,
-                            scale,
-                            f64::from(chrome_rect.min.x),
-                            f64::from(chrome_rect.min.y),
-                        ]));
-                    });
-                }
             }
 
             let scale =
@@ -384,28 +370,6 @@ impl Gui {
             let available_rect = ctx.available_rect_before_wrap();
             *page_origin = Vector2D::new(available_rect.min.x, available_rect.min.y);
 
-            // Build a graft node for each WebView.
-            let affine = {
-                // The grafted WebView tree reports bounds in device pixels relative to the
-                // WebView's own origin, so this node supplies the offset of the WebView within
-                // the window, and scales it to the same scale as the rest of the nodes in egui's
-                // AccessKit tree.
-                let scale = (1.0 / window.platform_window().hidpi_scale_factor().get()) as f64;
-                let x = available_rect.min.x as f64;
-                let y = available_rect.min.y as f64;
-                Affine::new([scale, 0.0, 0.0, scale, x, y])
-            };
-            for (webview_id, webview) in window.webviews() {
-                if let Some(tree_id) = webview.accesskit_tree_id() {
-                    let id = egui::Id::new(webview_id);
-                    ctx.accesskit_node_builder(id, |node| {
-                        node.set_tree_id(tree_id);
-                        // Only the transform is set: AccessKit consumers exclude graft nodes from
-                        // the presented tree, so bounds on this node would never be read.
-                        node.set_transform(affine);
-                    });
-                }
-            }
             // Each edge is rounded as egui rounds it, so the page is as large as the space it is drawn into.
             let edge = |points: f32| (points * scale.get()).round();
             let size = Size2D::<f32, DevicePixel>::new(
@@ -448,15 +412,8 @@ impl Gui {
             window.set_needs_repaint();
         }
 
-        let adapter = self
-            .context
-            .egui_winit
-            .accesskit
-            .as_mut()
-            .expect("guaranteed by Gui::new()");
-        for tree_update in self.pending_accesskit_updates.drain(..) {
-            adapter.update_if_active(|| tree_update);
-        }
+        self.accessibility
+            .update(window, headed_window, self.chrome_rect, self.page_origin);
     }
 
     /// Paint the GUI, as of the last update.
@@ -471,37 +428,6 @@ impl Gui {
         // Asks winit to hold the next redraw until the compositor wants a frame, so a hidden window stops drawing.
         window.pre_present_notify();
         self.rendering_context.parent_context().present();
-    }
-
-    /// Returns true if a redraw is required after handling the provided event.
-    pub(crate) fn handle_accesskit_event(
-        &mut self,
-        event: &egui_winit::accesskit_winit::WindowEvent,
-    ) -> bool {
-        match event {
-            egui_winit::accesskit_winit::WindowEvent::InitialTreeRequested => {
-                self.context.egui_ctx.enable_accesskit();
-                true
-            },
-            egui_winit::accesskit_winit::WindowEvent::ActionRequested(req) => {
-                self.context
-                    .egui_winit
-                    .on_accesskit_action_request(req.clone());
-                true
-            },
-            egui_winit::accesskit_winit::WindowEvent::AccessibilityDeactivated => {
-                self.context.egui_ctx.disable_accesskit();
-                false
-            },
-        }
-    }
-
-    pub(crate) fn set_zoom_factor(&self, factor: f32) {
-        self.context.egui_ctx.set_zoom_factor(factor);
-    }
-
-    pub(crate) fn notify_accessibility_tree_update(&mut self, tree_update: accesskit::TreeUpdate) {
-        self.pending_accesskit_updates.push(tree_update);
     }
 }
 

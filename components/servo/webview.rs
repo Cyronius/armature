@@ -1050,7 +1050,7 @@ impl WebView {
         if old_grafted_tree_id == Some(grafted_tree_id) {
             return;
         }
-        self.send_accessibility_root_node();
+        self.send_accessibility_root_node(false);
     }
 
     /// Record that this [`WebView`]'s accessibility viewport geometry changed (its size, page or
@@ -1076,7 +1076,7 @@ impl WebView {
     ///
     /// This must be re-sent whenever that geometry changes, not only when the grafted document
     /// changes, because the document nodes underneath are expressed relative to it.
-    pub(crate) fn send_accessibility_root_node(&self) {
+    pub(crate) fn send_accessibility_root_node(&self, keep_document_focus: bool) {
         let Some(webview_accesskit_tree_id) = self.inner().accesskit_tree_id else {
             return;
         };
@@ -1125,7 +1125,13 @@ impl WebView {
                     toolkit_version: None,
                 }),
                 tree_id: webview_accesskit_tree_id,
-                focus: root_node_id,
+                // Geometry updates keep focus in the already attached document. A
+                // new document can only take focus after its first tree arrives.
+                focus: if keep_document_focus {
+                    graft_node_id
+                } else {
+                    root_node_id
+                },
             },
         );
     }
@@ -1150,6 +1156,13 @@ impl WebView {
     }
 
     pub(crate) fn process_accessibility_tree_update(&self, tree_update: TreeUpdate, epoch: Epoch) {
+        // Deactivation is asynchronous. Ignore events from hidden tabs and
+        // require a fresh full tree before accepting deltas on reactivation.
+        if self.accesskit_tree_id().is_none() ||
+            (self.inner().grafted_accesskit_tree_epoch.is_none() && tree_update.tree.is_none())
+        {
+            return;
+        }
         if self
             .inner()
             .grafted_accesskit_tree_epoch

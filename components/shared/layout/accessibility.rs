@@ -39,8 +39,11 @@ pub static SUPPORTED_ARIA_ROLES: LazyLock<FxHashSet<Atom>> = LazyLock::new(|| {
         Atom::from("article"),
         Atom::from("banner"),
         Atom::from("blockquote"),
+        Atom::from("button"),
         Atom::from("caption"),
+        Atom::from("checkbox"),
         Atom::from("code"),
+        Atom::from("combobox"),
         Atom::from("complementary"),
         Atom::from("contentinfo"),
         Atom::from("definition"),
@@ -55,21 +58,35 @@ pub static SUPPORTED_ARIA_ROLES: LazyLock<FxHashSet<Atom>> = LazyLock::new(|| {
         Atom::from("insertion"),
         Atom::from("link"),
         Atom::from("list"),
+        Atom::from("listbox"),
         Atom::from("log"),
         Atom::from("main"),
         Atom::from("math"),
+        Atom::from("menu"),
+        Atom::from("menuitem"),
         Atom::from("navigation"),
         Atom::from("none"),
         Atom::from("note"),
+        Atom::from("option"),
         Atom::from("paragraph"),
         Atom::from("presentation"),
+        Atom::from("radio"),
         Atom::from("rowgroup"),
         Atom::from("search"),
+        Atom::from("searchbox"),
+        Atom::from("slider"),
+        Atom::from("spinbutton"),
         Atom::from("status"),
         Atom::from("strong"),
+        Atom::from("switch"),
+        Atom::from("tab"),
+        Atom::from("tablist"),
+        Atom::from("tabpanel"),
         Atom::from("term"),
+        Atom::from("textbox"),
         Atom::from("time"),
         Atom::from("timer"),
+        Atom::from("toolbar"),
     ]
     .into_iter()
     .collect()
@@ -82,8 +99,11 @@ pub static ARIA_ROLE_TO_ACCESSKIT_ROLE: LazyLock<FxHashMap<Atom, Role>> = LazyLo
         (Atom::from("article"), Role::Article),
         (Atom::from("banner"), Role::Banner),
         (Atom::from("blockquote"), Role::Blockquote),
+        (Atom::from("button"), Role::Button),
         (Atom::from("caption"), Role::Caption),
+        (Atom::from("checkbox"), Role::CheckBox),
         (Atom::from("code"), Role::Code),
+        (Atom::from("combobox"), Role::ComboBox),
         (Atom::from("complementary"), Role::Complementary),
         (Atom::from("contentinfo"), Role::ContentInfo),
         (Atom::from("definition"), Role::Definition),
@@ -98,24 +118,38 @@ pub static ARIA_ROLE_TO_ACCESSKIT_ROLE: LazyLock<FxHashMap<Atom, Role>> = LazyLo
         (Atom::from("insertion"), Role::ContentInsertion),
         (Atom::from("link"), Role::Link),
         (Atom::from("list"), Role::List),
+        (Atom::from("listbox"), Role::ListBox),
         (Atom::from("log"), Role::Log),
         (Atom::from("main"), Role::Main),
         (Atom::from("math"), Role::Math),
+        (Atom::from("menu"), Role::Menu),
+        (Atom::from("menuitem"), Role::MenuItem),
         (Atom::from("navigation"), Role::Navigation),
         (Atom::from("none"), Role::GenericContainer),
         (Atom::from("note"), Role::Note),
+        (Atom::from("option"), Role::ListBoxOption),
         (Atom::from("paragraph"), Role::Paragraph),
         (Atom::from("presentation"), Role::GenericContainer),
+        (Atom::from("radio"), Role::RadioButton),
         (Atom::from("rowgroup"), Role::RowGroup),
         (Atom::from("search"), Role::Search),
+        (Atom::from("searchbox"), Role::SearchInput),
         (Atom::from("separator"), Role::Splitter),
+        (Atom::from("slider"), Role::Slider),
+        (Atom::from("spinbutton"), Role::SpinButton),
         (Atom::from("status"), Role::Status),
         (Atom::from("strong"), Role::Strong),
         // (Atom::from("subscript"), Role::Subscript), // no corresponding accesskit role.
         // (Atom::from("superscript"), Role::Superscript), // no corresponding accesskit role.
+        (Atom::from("switch"), Role::Switch),
+        (Atom::from("tab"), Role::Tab),
+        (Atom::from("tablist"), Role::TabList),
+        (Atom::from("tabpanel"), Role::TabPanel),
         (Atom::from("term"), Role::Term),
+        (Atom::from("textbox"), Role::TextInput),
         (Atom::from("time"), Role::Time),
         (Atom::from("timer"), Role::Timer),
+        (Atom::from("toolbar"), Role::Toolbar),
     ]
     .into_iter()
     .collect()
@@ -135,5 +169,14 @@ pub static ACCESSKIT_ROLE_TO_ARIA_ROLE: LazyLock<FxHashMap<Role, Atom>> = LazyLo
     // more like ARIA's `none`/`presentation` role.
     accesskit_to_aria.insert(Role::GenericContainer, Atom::from("none"));
     accesskit_to_aria.insert(Role::Group, Atom::from("group"));
+    for role in [
+        Role::MultilineTextInput,
+        Role::EmailInput,
+        Role::UrlInput,
+        Role::PhoneNumberInput,
+    ] {
+        accesskit_to_aria.insert(role, Atom::from("textbox"));
+    }
+    accesskit_to_aria.insert(Role::NumberInput, Atom::from("spinbutton"));
     accesskit_to_aria
 });

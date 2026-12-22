@@ -139,6 +139,8 @@ pub(crate) static EXPERIMENTAL_PREFS: &[&str] = &[
 
 /// Web platform features enabled by default when browsing with the Armature shell.
 static WEB_CHROME_PREFS: &[&str] = &[
+    // Opt in to platform-triggered activation. Trees remain dormant until requested.
+    "accessibility_enabled",
     "dom_adoptedstylesheet_enabled",
     "dom_intersection_observer_enabled",
     "dom_popover_enabled",
@@ -1081,6 +1083,13 @@ fn test_privacy_mode_arg() {
 #[cfg(not(any(target_os = "android", target_env = "ohos")))]
 #[test]
 fn test_web_chrome_defaults_and_explicit_overrides() {
+    assert!(test_parse("--web-chrome").1.accessibility_enabled);
+    assert!(!test_parse("--headless").1.accessibility_enabled);
+    assert!(
+        !test_parse("--pref=accessibility_enabled=false")
+            .1
+            .accessibility_enabled
+    );
     assert!(test_parse("--web-chrome").1.dom_web_animations_enabled);
     assert!(
         !test_parse("--web-chrome --pref=dom_web_animations_enabled=false")

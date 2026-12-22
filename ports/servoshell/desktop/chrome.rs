@@ -1970,6 +1970,7 @@ impl Chrome {
                     .push(json!({"id":request["id"], "result":tabs}));
             },
             Some("switchWindowTab") if !window.is_privacy() => {
+                let mut selected = false;
                 for other in state.windows().iter() {
                     if other.id() == window.id() || other.is_privacy() || other.should_close() {
                         continue;
@@ -1979,10 +1980,35 @@ impl Chrome {
                     {
                         other.activate_webview(view.id());
                         focus_page(other);
-                        headed.winit_window().focus_window();
+                        let target = headed.winit_window();
+                        if target.is_minimized() == Some(true) {
+                            target.set_minimized(false);
+                        }
+                        target.focus_window();
+                        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+                        if let Some(source) = window.platform_window().as_headed_window() {
+                            request_activation(source.winit_window(), target);
+                        }
+                        selected = true;
                         break;
                     }
                 }
+                if request["id"].is_number() {
+                    self.messages
+                        .replies
+                        .borrow_mut()
+                        .push(json!({"id":request["id"],"result":selected}));
+                }
+            },
+            Some("windowHasFocus") => {
+                let focused = window
+                    .platform_window()
+                    .as_headed_window()
+                    .is_some_and(|headed| headed.winit_window().has_focus());
+                self.messages
+                    .replies
+                    .borrow_mut()
+                    .push(json!({"id":request["id"],"result":focused}));
             },
             Some("removeSavedBookmark") => {
                 if !window.is_privacy() &&
@@ -2285,6 +2311,49 @@ impl Chrome {
     /// and `pointerUp` when the drag ends. The position is in the window's coordinates.
     pub(crate) fn pointer(&self, name: &str, x: f32, y: f32) {
         self.deliver("chromeEvent", &json!({ "type": name, "x": x, "y": y }));
+    }
+}
+
+/// winit sends _NET_ACTIVE_WINDOW on X11. Without a window manager there is
+/// no receiver, so perform the user's explicit tab switch ourselves. Never
+/// override a manager's focus policy or take focus away from another app.
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+fn request_activation(source: &winit::window::Window, target: &winit::window::Window) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use winit::window::UserAttentionType;
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{
+        ConfigureWindowAux, ConnectionExt, EventMask, InputFocus, StackMode,
+    };
+
+    let (Ok(from), Ok(to)) = (source.window_handle(), target.window_handle()) else {
+        return;
+    };
+    let (RawWindowHandle::Xlib(from), RawWindowHandle::Xlib(to)) = (from.as_raw(), to.as_raw())
+    else {
+        // On Wayland focus_window is a no-op. Let the compositor handle xdg-activation.
+        target.request_user_attention(Some(UserAttentionType::Informational));
+        return;
+    };
+    let activate = || -> Result<(), Box<dyn std::error::Error>> {
+        let (conn, screen) = x11rb::connect(None)?;
+        let root = conn.setup().roots[screen].root;
+        let attrs = conn.get_window_attributes(root)?.reply()?;
+        if !attrs
+            .all_event_masks
+            .contains(EventMask::SUBSTRUCTURE_REDIRECT) &&
+            conn.get_input_focus()?.reply()?.focus == from.window as u32
+        {
+            let id = to.window as u32;
+            conn.configure_window(id, &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE))?
+                .check()?;
+            conn.set_input_focus(InputFocus::PARENT, id, x11rb::CURRENT_TIME)?
+                .check()?;
+        }
+        Ok(())
+    };
+    if let Err(error) = activate() {
+        log::debug!("Could not activate the selected tab's window: {error}");
     }
 }
 
