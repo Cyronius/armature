@@ -527,10 +527,15 @@ impl AccessibilityNode {
             }
             self.dirty_state |= DirtyState::Updated;
         }
-        let live = match role {
-            Role::Status => Some(Live::Polite),
-            Role::Alert => Some(Live::Assertive),
-            _ => None,
+        let live = match attribute(local_name!("aria-live")) {
+            Some(value) if value.eq_ignore_ascii_case("off") => Some(Live::Off),
+            Some(value) if value.eq_ignore_ascii_case("polite") => Some(Live::Polite),
+            Some(value) if value.eq_ignore_ascii_case("assertive") => Some(Live::Assertive),
+            _ => match role {
+                Role::Status => Some(Live::Polite),
+                Role::Alert => Some(Live::Assertive),
+                _ => None,
+            },
         };
         if node.live() != live {
             if let Some(value) = live {
@@ -1262,6 +1267,7 @@ static HTML_ELEMENT_ROLE_MAPPINGS: LazyLock<FxHashMap<LocalName, Role>> = LazyLo
         (local_name!("hr"), Role::Splitter),
         (local_name!("main"), Role::Main),
         (local_name!("nav"), Role::Navigation),
+        (local_name!("output"), Role::Status),
         (local_name!("p"), Role::Paragraph),
     ]
     .into_iter()

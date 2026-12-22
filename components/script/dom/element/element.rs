@@ -5694,6 +5694,7 @@ impl VirtualMethods for Element {
             local_name!("role") |
             local_name!("for") |
             local_name!("aria-label") |
+            local_name!("aria-live") |
             local_name!("aria-selected") |
             local_name!("aria-pressed") |
             local_name!("aria-expanded") |

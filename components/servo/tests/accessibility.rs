@@ -245,6 +245,35 @@ fn test_accessibility_control_names_and_states() {
 }
 
 #[test]
+fn test_live_output_changes() {
+    use accesskit::Live;
+
+    let url = "data:text/html,<!DOCTYPE html><output id='receipt'>Pending</output>";
+    let (servo, delegate, view, mut tree) = build_webview_and_tree(url);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let status = find_first_matching_node(root, |node| node.role() == Role::Status).unwrap();
+    assert_eq!(status.data().live(), Some(Live::Polite));
+    assert_eq!(status.label().as_deref(), Some("Pending"));
+    for (js, live) in [
+        ("receipt.value = 'Saved'", Live::Polite),
+        ("receipt.setAttribute('aria-live','off')", Live::Off),
+        (
+            "receipt.setAttribute('aria-live','ASSERTIVE')",
+            Live::Assertive,
+        ),
+        ("receipt.removeAttribute('aria-live')", Live::Polite),
+    ] {
+        let _ = evaluate_javascript(&servo, view.clone(), js);
+        let update = expect_single_update(&servo, delegate.clone());
+        tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+        let root = assert_tree_structure_and_get_root_web_area(&tree);
+        let status = find_first_matching_node(root, |node| node.role() == Role::Status).unwrap();
+        assert_eq!(status.label().as_deref(), Some("Saved"));
+        assert_eq!(status.data().live(), Some(live));
+    }
+}
+
+#[test]
 fn test_readable_paragraph_and_editor_text() {
     let url = "data:text/html;charset=utf-8,<!DOCTYPE html>\
         <p>Monday • 2345</p>\
