@@ -14,12 +14,15 @@ HERE = Path(__file__).resolve().parent
 
 def report(root, portable=None):
     data = {}
+    experiments = {}
     sites = list(csv.reader((HERE / "sites.tsv").read_text().splitlines(), delimiter="\t"))
     for run in sorted(root.glob("*/run.json")):
         folder = run.parent
         info = json.loads(run.read_text())
         for engine in ["firefox", "armature"]:
             label = folder.name + " · " + engine.capitalize()
+            if "layout_css_has_selector_enabled" in info.get("prefs", []):
+                experiments[label] = "Experiment with CSS :has() enabled in Classic"
             entries = {}
             for path in sorted(folder.glob(f"??-{engine}.json")):
                 item = json.loads(path.read_text())
@@ -42,6 +45,8 @@ def report(root, portable=None):
                 log = path.with_suffix(".log")
                 if log.is_file():
                     messages = log.read_text(errors="replace")
+                    if " ERROR servoshell::panic_hook]" in messages and "Engine crash" not in item.get("error", ""):
+                        item["error"] = " · ".join(filter(None, ["Engine panic", item.get("error")]))
                     if "Caught signal 11" in messages:
                         cause = (
                             "libswscale assertion" if "Assertion desc failed at libswscale" in messages else "signal 11"
@@ -49,7 +54,7 @@ def report(root, portable=None):
                         item["error"] = " · ".join(filter(None, ["Process crash", cause, item.get("error")]))
                 entries[item["site"]] = item
             data[label] = entries
-    payload = {"sites": sites, "series": data}
+    payload = {"sites": sites, "series": data, "experiments": experiments}
     extra = root / "workflows.json"
     if extra.exists():
         payload["workflows"] = json.loads(extra.read_text())

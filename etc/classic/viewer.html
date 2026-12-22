@@ -39,23 +39,37 @@ footer{border-top:1px solid var(--line)}
 #notes{margin:0;padding:16px 20px;max-height:40vh;overflow:auto;border-top:1px solid var(--line);background:#202a38}
 #notes p{max-width:82ch}
 #notes h2{font-size:16px;margin:0 0 6px}
-#review{max-width:min(94vw,1100px);max-height:90vh;overflow:auto;color:inherit;background:#171f2b;border:1px solid #485872;border-radius:12px;padding:24px}
-#review::backdrop{background:#080c12cc}
-#review h2{font-size:22px;margin:0 0 14px}
-#review table{border-collapse:collapse;text-align:left;width:100%;font-variant-numeric:tabular-nums}
-#review td,#review th{padding:6px;border-bottom:1px solid var(--line)}
+dialog{max-width:min(94vw,1100px);max-height:90vh;overflow:auto;color:inherit;background:#171f2b;border:1px solid #485872;border-radius:12px;padding:24px}
+dialog::backdrop{background:#080c12cc}
+dialog h2{font-size:22px;margin:0 0 14px}
+dialog table{border-collapse:collapse;text-align:left;width:100%;font-variant-numeric:tabular-nums}
+dialog td,dialog th{padding:6px;border-bottom:1px solid var(--line)}
 #review meter{display:block;width:86px;max-width:8vw}
-#review p{max-width:76ch;color:var(--muted)}
+dialog p{max-width:76ch;color:var(--muted)}
+#review table{font-size:13px}
+#review th{white-space:nowrap}
+#results{width:1060px}
+#results thead{position:sticky;top:-24px;z-index:1;background:#222d3e}
+#results td{font-size:13px}
+#results td:first-child{white-space:nowrap}
+#results p{margin:8px 0 16px}
+#results .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+#results tr:hover{background:#202a38}
+#results .warn{color:#ffd486}
+#results .muted{color:var(--muted)}
+#results a{display:block;min-height:32px;padding:6px}
 #examples{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
 #examples a{background:#222d3e;padding:7px 10px;border-radius:6px}
 [hidden]{display:none!important}
+@media(min-width:781px) and (max-width:1130px){header{gap:5px;padding:10px}header button,header select{padding:4px 7px}header strong{font-size:15px}}
 @media(max-width:780px){main{grid-template-columns:1fr;grid-template-rows:1fr 1fr}header,nav,footer{padding:6px 10px}#site{max-width:60vw}.metrics{font-size:12px}.heading{padding:6px 10px}#keys{display:none}}
 </style>
 <header>
 <strong>Armature Classic</strong>
 <button id="report" hidden>Review</button>
+<button id="showResults" hidden>Site results</button>
 <select id="mode" aria-label="Comparison type"><option value="web">Websites</option><option value="ux">Browser workflows</option></select>
-<button id="notesButton" aria-controls="notes" aria-expanded="false">Reading the results</button>
+<button id="notesButton" aria-controls="notes" aria-expanded="false">How to read</button>
 <label class="space"><input id="sync" style="min-height:0" type="checkbox" checked> Sync scroll</label>
 <button id="out" aria-label="Zoom out">−</button><span id="zoom">Fit</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="pixel">1:1</button>
 </header>
@@ -78,6 +92,18 @@ footer{border-top:1px solid var(--line)}
 <p>Load measures the elapsed time from WebDriver navigation until the first observed complete document. Focus measures the round trip for locating and focusing one visible link, button or search input. Scroll probes move down 400 CSS pixels and back. A dash means the measurement is unavailable or the page did not scroll. RSS sums the process tree at capture and double-counts shared pages.</p>
 <p>These are single cold visits under shared machine load, with live sites and software rendering. Treat the timings as diagnostics. Timed-out visits, unequal viewports, different site content and verification pages cannot support speed claims.</p>
 </section>
+<dialog id="results" aria-labelledby="resultTitle">
+<button style="float:right" id="closeResults">Close</button>
+<h2 id="resultTitle">Website results</h2>
+<p>Open any site to compare screenshots. A dash means no measurement or no room to scroll. Successful probes can still land on bot challenges.</p>
+<div class="filters">
+<label>Compare <select id="comparison"><option value="pair">Firefox and Classic</option><option value="history">Original and newer Classic</option></select></label>
+<label>Run <select id="trial"></select></label>
+<label>Show <select id="subset"><option value="all">All sites</option><option value="issue">Probe or capture issues</option><option value="slow">Slowest focus first</option><option value="load">Slowest load first</option></select></label>
+</div>
+<div id="totals"></div>
+<table><thead><tr><th>Site</th><th>Load · ms</th><th>Focus · ms</th><th>Scroll &amp; return</th><th>RSS · MiB</th><th>Classic observations</th></tr></thead><tbody id="sites"></tbody></table>
+</dialog>
 <dialog id="review" aria-labelledby="review-title">
 <button style="float:right" id="closeReview">Close</button>
 <h2 id="review-title">Classic usability</h2>
@@ -125,6 +151,65 @@ if (db.reviews) {
   }
   $("report").onclick=()=>$("review").showModal();
   $("closeReview").onclick=()=>$("review").close();
+}
+// Full cohorts are comparable. Keep partial runs available in the image panes.
+const complete=Object.keys(db.series).filter(name=>name.endsWith(" · Armature") &&
+  [name,name.replace(/Armature$/, "Firefox")].every(key=>db.sites.every((_,i)=>db.series[key]?.[i+1])));
+const runSlug=name=>name.toLowerCase().replaceAll(" · ","-").replaceAll(" ","");
+function resultTable() {
+  const right=$("trial").value;
+  const left=$("comparison").value==="history" ? complete[0] : right.replace(/Armature$/, "Firefox");
+  const samples=[db.series[left],db.series[right]];
+  const rows=db.sites.map(([,name],i)=>({id:i+1,name,pair:samples.map(run=>run[i+1])}));
+  const issue=item=>item.error || item.captureError || !item.image || item.warning ||
+    !item.focus?.[0] || item.scroll===false || item.return===false || item.restored===false;
+  const summary=[left+" → "+right+".",db.experiments?.[right],...samples.map((run,i)=>{
+    const all=Object.values(run);
+    const count=fn=>all.filter(fn).length;
+    return (i ? "Right" : "Left")+" · "+count(t=>t.focus?.[0])+" focused, "+
+      count(t=>t.scroll && t.return)+" scrolled and returned, "+
+      count(t=>t.image && !t.image.includes("-headed."))+" driver captures.";
+  })];
+  const scope=$("subset").value;
+  if(scope==="load" || scope==="slow"){
+    const metric=scope==="load"?"load":"response";
+    rows.sort((a,b)=>(b.pair[1][metric]??-1)-(a.pair[1][metric]??-1));
+  }
+  $("sites").replaceChildren();
+  for(const {id,name,pair} of rows){
+    const item=pair[1];
+    if(scope==="issue" && !issue(item)) continue;
+    const tr=$("sites").insertRow();
+    const link=document.createElement("a");
+    link.href="#web/"+id+"/"+runSlug(left)+"/"+runSlug(right);
+    link.textContent=id+" · "+name;
+    link.onclick=()=>{
+      $("results").close();
+      if(location.hash===link.hash) openCase();
+    };
+    tr.insertCell().append(link);
+    const number=v=>Number.isFinite(v)?Math.round(v).toLocaleString():"—";
+    for(const read of [r=>number(r.load),r=>r.focus?.[0]?number(r.response):"Miss",
+      r=>r.scroll && r.return ? "Yes" : r.scroll===false || r.return===false ? "No" : "—",
+      r=>number(r.rss)]){
+      const cell=tr.insertCell();
+      cell.style.whiteSpace="nowrap";
+      cell.textContent=pair.map(read).join(" → ");
+    }
+    const note=tr.insertCell();
+    note.textContent=[item.error,item.captureError,item.warning,item.focus?.[0]===false && "Focus failed",
+      item.scroll===false && "Scroll failed",item.return===false && "Return failed",item.restored===false && "Back missed the prior position",item.observation].filter(Boolean).join(" · ") || "—";
+    note.className=issue(item)?"warn":"muted";
+  }
+  $("totals").textContent=summary.join(" ")+" Showing "+$("sites").rows.length+" of "+rows.length+".";
+}
+if(complete.length){
+  $("showResults").hidden=false;
+  $("trial").replaceChildren(...complete.map(name=>new Option(name.split(" · ")[0]+(db.experiments?.[name]?" · experimental":""),name)));
+  $("trial").value=complete.at(-1);
+  for(const id of ["trial","comparison","subset"]) $(id).onchange=resultTable;
+  $("showResults").onclick=()=>{resultTable();$("results").showModal()};
+  $("closeResults").onclick=()=>$("results").close();
 }
 const panels = [...document.querySelectorAll("article")];
 const views = panels.map(panel => panel.querySelector(".viewport"));
@@ -185,7 +270,7 @@ function draw() {
        "Scroll "+yes(record.scroll),"Return "+yes(record.return),metric(record.rss," MiB RSS"),record.viewport?.join(" × "),
        record.fragment && ("Section "+record.fragment+(record.positions ? " · Back "+yes(record.restored)+" ("+record.positions.join(" → ")+" px)" : ""))].filter(Boolean).join("  ·  ")));
     if(record?.observation) captions.push(label+" · "+record.observation);
-    panel.querySelector(".info").textContent=[record?.error,record?.captureError,record?.warning,
+    panel.querySelector(".info").textContent=[db.experiments?.[label],record?.error,record?.captureError,record?.warning,
       record?.settle && ("Extra wait before capture · "+record.settle+" s")].filter(Boolean).join(" · ");
     if(record?.image){
       const img=new Image();
@@ -241,7 +326,7 @@ $("notesButton").onclick=()=>{
   $("notesButton").setAttribute("aria-expanded",String(!$("notes").hidden));
 };
 document.addEventListener("keydown",event=>{
-  if(event.ctrlKey || event.altKey || event.metaKey || $("review").open) return;
+  if(event.ctrlKey || event.altKey || event.metaKey || $("review").open || $("results").open) return;
   if(event.target.matches("input,select")){
     if(event.key==="Escape")event.target.blur();
     return;
@@ -260,7 +345,7 @@ function openCase() {
   [left,right].forEach((label,i)=>{
     if(!label) return;
     const select=panels[i].querySelector("select");
-    const option=[...select.options].find(o=>o.value.toLowerCase().replaceAll(" · ","-").replaceAll(" ","")===label);
+    const option=[...select.options].find(o=>runSlug(o.value)===label);
     if(option) select.value=option.value;
   });
   draw();

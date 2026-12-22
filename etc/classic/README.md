@@ -19,6 +19,12 @@ pane between the initial Classic build, later rounds and Firefox. **Websites** u
 numbered entries. Use the arrow keys for cases, + and − to zoom, 1 for native pixels, 0 to fit
 and / to filter. Scroll either side to pan the pair. Missing runs stay empty.
 
+**Review** shows scores and links to specific workflow changes. **Site results** lists every
+site for each complete cohort. Choose Firefox or the original Classic as the reference, then
+filter to issues or sort by the latest load or focus time. Click the site name to inspect that
+pair. A dash in the scroll column can mean there was no room to scroll. The issue filter counts
+explicit failures and missing captures. It cannot judge whether a page looks usable.
+
 ## Collect the website cohort
 
 Linux, Python 3.11+, Pillow with WebP, Firefox and geckodriver are required. The first reference
@@ -43,8 +49,9 @@ are listed separately. The probe uses fragment navigation without executing clic
 
 Use `--driver PATH` and `--port NUMBER` for non-default installations. Only use `--baseline`
 to match the desktop preferences of the historical release before masking was enabled.
-Use `--pre-animations` for rounds 1–4. From round 5 onward, the standard desktop settings
-include the Web Animations API. For a separate delayed capture add `--settle 6` and
+Use `--pre-animations` for rounds 1–4. The desktop defaults include Web Animations from
+round 5. Add `--has-selector` to reproduce the separate Round 6 experiment that enabled
+`:has()` in the driver. Keep experimental and standard runs in separate directories. For a separate delayed capture add `--settle 6` and
 choose a fresh run name. The extra six seconds precede the probes and screenshot.
 The viewer marks the delay. Keep the original visit for timing comparisons.
 The default switches follow `WEB_CHROME_PREFS` in `ports/servoshell/prefs.rs`. Headless WebDriver

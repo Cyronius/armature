@@ -252,6 +252,7 @@ def main():
     parser.add_argument("--settle", type=float, default=0, help="Additional seconds to wait before the first probe")
     parser.add_argument("--sites", type=int, nargs="+")
     parser.add_argument("--baseline", action="store_true", help="Desktop prefs before CSS masking")
+    parser.add_argument("--has-selector", action="store_true", help="Opt in to the experimental CSS :has() comparison")
     parser.add_argument("--pre-animations", action="store_true", help="Desktop prefs for rounds 1 to 4")
     args = parser.parse_args()
     args.prefs = ["dom_adoptedstylesheet_enabled", "dom_intersection_observer_enabled", "dom_popover_enabled"]
@@ -259,6 +260,8 @@ def main():
         args.prefs.append("layout_css_masking_enabled")
         if not args.pre_animations:
             args.prefs.append("dom_web_animations_enabled")
+            if args.has_selector:
+                args.prefs.append("layout_css_has_selector_enabled")
     target = args.out / args.round
     target.mkdir(parents=True, exist_ok=True)
     with open(args.binary, "rb") as file:
