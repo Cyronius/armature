@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset=utf-8>
+<title>Dispatch</title>
+<style>
+body {font:20px/1.5 system-ui;margin:59px 34px 34px;color:#142a42}
+h1 {font-size:27px;margin:0 0 6px}
+a {color:rgb(0,64,192);display:block;padding:14px 6px}
+a:visited {color:rgb(128,0,96);font-size:72px}
+</style>
+<h1>Afternoon dispatch</h1>
+Check both terminals before closing the log.
+<a id="first" href="east.html">East platform</a>
+<a href="west.html">West platform</a>
+<a href="east.html">East entrance</a>
+<a id="alternate" href="old.html">Substitute</a>
+<output></output>
+<script>
+document.addEventListener("keydown",e=>{
+ if(e.key==="F2") document.getElementById("alternate").href="other.html";
+ if(e.key==="F4") document.getElementById("first").href="west.html";
+});
+setInterval(()=>{
+ const clean=!document.querySelector(":visited") && Array.from(document.links).every(link=>
+   link.matches(':link') && !link.matches(':visited') && getComputedStyle(link).color==="rgb(0, 64, 192)" &&
+   getComputedStyle(link).fontSize==="20px");
+ const title=(clean?"Private":"Exposed")+" "+document.links[3].getAttribute("href");
+ if(document.title!==title)document.title=title;
+ document.querySelector("output").value=title;
+},150);
+</script>

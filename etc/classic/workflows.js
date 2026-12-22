@@ -149,7 +149,10 @@ openBrowserPanel("bookmarks");
 openBrowserPanel("bookmarks");
 check("reopening resets both bookmark text and list",!bookmarkField.value &&
   !sidePart(".side-filter").classList.contains("filled") && sidePart(".side-list [data-bookmark]"));
+filterBookmarks("ORG/44");
+check("address-only match shows its source",sidePart(".address-match mark")?.textContent==="org/44");
 filterBookmarks("Article 44");
+check("title hit stays compact",!sidePart(".address-match"));
 key(bookmarkField,"Enter");
 check("Enter opens the sole bookmark",document.activeElement!==bookmarkField);
 openBrowserPanel("bookmarks");
@@ -285,7 +288,13 @@ check("keyboard matches opener order",messages.filter(m=>m.op==="tabOrder").pop(
 function checkStripSelection() {
   const select = opts => retained.dispatchEvent(new MouseEvent("click",{bubbles:true,...opts}));
   strip.querySelector('[data-tab="three"]').focus();
+  const targets = () => stripNodes().map(node => {
+    const {left,width} = node.getBoundingClientRect();
+    return [left,width].join("/");
+  }).join(",");
+  const before = targets();
   select({ctrlKey:true});
+  check("selection preserves every tab target",targets()===before && selectionCount.closest("#toolbar"));
   check("pointer selection leaves no unrelated tab focused", document.activeElement?.dataset.tab==="one" && byId("strip").classList.contains("selecting"));
   check("additive selection keeps active tab",active().id==="one" && markedTabs.size===2 && retained.getAttribute("aria-selected")==="true");
   check("selection count and close scope",selectionCount.textContent.includes("2 selected") && retained.querySelector(".close").title.includes("2 tabs"));
@@ -294,6 +303,7 @@ function checkStripSelection() {
   check("toggle off",!markedTabs.size && selectionCount.hidden && retained.getAttribute("aria-selected")==="false");
   select({shiftKey:true});
   check("shift selects visual range",markedTabs.size===3 && markedTabs.has("three"));
+  check("range preserves every tab target",targets()===before);
   chromeEvent({type:"dismissHint"});
   check("Escape clears selection",selectionCount.hidden && !markedTabs.size);
   select({ctrlKey:true});
@@ -459,6 +469,10 @@ function editBookmarkForTest() {
   renameBookmark(notes[0]);
   byId("crumb").click();
   check("pointer leaves saved bookmark alone",cancellations()===2 && edits()===before && surface!=="bar");
+  renameBookmark(notes[0],true);
+  closeBar(false);
+  check("outside click confirms default bookmark",byId("destination").textContent.includes("Saved to Bookmarks") &&
+    edits()===before && cancellations()===2);
   renameBookmark(notes[0]);
   typeText("Office");
   closeBar(false);
@@ -471,13 +485,25 @@ function editBookmarkForTest() {
     messages.some(m=>m.op==="renameBookmark" && m.title==="Arrival"));
   setSettings({sidebar:false});
 }
+function bookmarkAction(title) {
+  return [...byId("appmenu").querySelectorAll(".row")].find(row=>row.textContent.includes(title));
+}
 key(byId("bookbar").children[1],"F10",true);
-byId("appmenu").querySelectorAll(".row")[1].click();
+check("context offers saved address actions",bookmarkAction("Open in new tab") && bookmarkAction("Copy address"));
+bookmarkAction("Copy address").click();
+const copy = messages.findLast(m=>m.op==="copyBookmarkAddress");
+check("request copies only the chosen bookmark",copy?.url===notes[1].url);
+finishChromeRequest({id:copy.id,result:true});
+key(byId("bookbar").children[1],"ContextMenu");
+bookmarkAction("Open in new tab").click();
+check("open saved address in new tab",messages.some(m=>m.op==="openTab" && m.url===notes[1].url));
+key(byId("bookbar").children[1],"ContextMenu");
+bookmarkAction("Rename bookmark").click();
 typeText("River bend");
 key(input,"Enter");
 check("rename another bookmark",messages.some(m=>m.op==="renameBookmark"&&m.title==="River bend"&&m.url===notes[1].url));
 key(byId("bookbar").children[1],"ContextMenu");
-byId("appmenu").querySelectorAll(".row")[2].click();
+bookmarkAction("Remove bookmark").click();
 check("remove another bookmark",messages.some(m=>m.op==="removeSavedBookmark"&&m.url===notes[1].url));
 openBrowserPanel("find");
 input.value="river";
@@ -485,9 +511,22 @@ findState={text:"river",count:4,at:1,wrapped:true};
 render();
 check("Find shows wrap",byId("find-count").textContent==="Wrapped · 1 of 4");
 const nextX=byId("find-next").getBoundingClientRect().left;
+const queryX=input.getBoundingClientRect().left;
+findState.at=101;
+findState.count=1200;
+render();
+check("long Find count keeps field and Next in place",byId("find-count").classList.contains("long") &&
+  queryX===input.getBoundingClientRect().left && nextX===byId("find-next").getBoundingClientRect().left);
+findState.at=1;
+findState.count=4;
 findState.wrapped=false;
 render();
 check("wrapped count keeps Next in place",nextX>0 && byId("find-next").getBoundingClientRect().left===nextX);
+updateBrowser({...state,zoom:120});
+check("Find leaves zoom available",byId("zoom-level").getBoundingClientRect().width>0 &&
+  byId("zoom-level").textContent==="120%" && input.value==="river");
+updateBrowser({...state,zoom:100});
+check("zoom reset feedback during Find",byId("destination").textContent==="Zoom 100%");
 openBrowserPanel("find");
 check("repeated Find selects the query",input.value==="river" && input.selectionStart===0 &&
   input.selectionEnd===5 && findState.count===4);

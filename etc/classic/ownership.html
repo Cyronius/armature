@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Gate release</title>
+<style>
+body { font: 18px system-ui; margin: 36px; color:#142a42 }
+h1 { margin:0 0 10px; font-size:28px }
+input { font: inherit; padding:6px; margin-top:10px; }
+input:focus { outline:4px solid #027644; outline-offset:3px }
+form:focus-within { border-left:4px solid #027644; }
+form { padding:0 0 8px 14px; border-left:4px solid transparent }
+</style>
+<h1>Gate release</h1>
+<form onsubmit="return false">
+<label>Permit <input name="permit" id="permit"></label>
+</form>
+<p>Verify the address before sending a permit.</p>
+<script>
+const field = document.getElementById("permit");
+setInterval(() => {
+ const title = [field.value,field.selectionStart,document.activeElement.id||"page", +document.hasFocus(),+field.matches(":focus"),+field.matches(":focus-visible"),+field.form.matches(":focus-within")].join(" ");
+ if (document.title !== title) document.title=title;
+},100);
+</script>

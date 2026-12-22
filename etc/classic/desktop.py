@@ -13,15 +13,29 @@ import tempfile
 if len(sys.argv) not in (3, 4) or (
     len(sys.argv) == 4
     and sys.argv[3]
-    not in ("--verify", "--accessibility", "--timing", "--editing", "--history", "--strip", "--boundary")
+    not in (
+        "--verify",
+        "--accessibility",
+        "--timing",
+        "--editing",
+        "--history",
+        "--strip",
+        "--boundary",
+        "--selection",
+        "--links",
+        "--ownership",
+    )
 ):
     sys.exit(
         "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY "
-        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary]"
+        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--selection|--links|--ownership]"
     )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
 editing = sys.argv[3:] == ["--editing"]
+selection = sys.argv[3:] == ["--selection"]
+links = sys.argv[3:] == ["--links"]
+ownership = sys.argv[3:] == ["--ownership"]
 boundary = sys.argv[3:] == ["--boundary"]
 strip = sys.argv[3:] == ["--strip"]
 history = sys.argv[3:] == ["--history"]
@@ -250,6 +264,28 @@ setInterval(() => {
 </script>"""
             )
             url = fixture.as_uri()
+        if selection:
+            names = "Atlas Birch Cedar Delta Elm Ford Glen Hill Iris Jet Knox Leaf Maple New Oak Pine Quay Rock Shore Tide Unity Vale West York".split()
+            choices = "".join(f'<a href="{number}.html">{name}</a>' for number, name in enumerate(names) if number)
+            for number, name in enumerate(names):
+                title = f"{number + 1:02} {name}"
+                (test / f"{number}.html").write_text(f"""<!doctype html><meta charset=utf-8><title>{title}</title>
+<style>
+body {{font:18px system-ui;margin:40px;color:#203553}}
+h1 {{font-size:29px}}
+main {{position:absolute;left:36px;top:146px;width:760px;display:grid;grid-template-columns:repeat(4,180px);grid-auto-rows:48px}}
+a {{color:#2255ca;padding:8px}}
+</style>
+<h1>{title}</h1>Check the return slips for the stations below.
+<main>{choices}</main>""")
+            url = (test / "0.html").as_uri()
+        if links:
+            for name in ("east", "west", "old", "other"):
+                (test / f"{name}.html").write_text(f"<!doctype html><title>{name}</title><h1>{name}</h1>")
+            (test / "dispatch.html").write_bytes(Path(__file__).with_name("followed-links.html").read_bytes())
+            url = (test / "dispatch.html").as_uri()
+        if ownership:
+            url = Path(__file__).resolve().with_name("ownership.html").as_uri()
         if boundary:
             fixture = Path(__file__).with_name("register.html").read_bytes()
             for name in ("register.html", "desk.html"):
@@ -445,7 +481,7 @@ setInterval(() => {
             if app.poll() is not None:
                 sys.exit("Browser exited during accessibility test")
             sys.exit(0)
-        if verify or editing or history or strip or boundary:
+        if verify or editing or history or strip or boundary or selection or links or ownership:
             failures = []
 
             def expect_title(frame, title):
@@ -459,6 +495,112 @@ setInterval(() => {
                 else:
                     failures.append(f"{frame} expected {title}, got {value.strip()}")
                 shot(frame)
+
+            def modified_click(code, x, y):
+                xt.XTestFakeKeyEvent(d, code, 1, 0)
+                click(x, y)
+                xt.XTestFakeKeyEvent(d, code, 0, 0)
+                lib.XSync(d, 0)
+
+            if selection:
+                ff = sys.argv[1] == "firefox"
+
+                def queue(start, end):
+                    for i in range(start, end):
+                        modified_click(37, 83 + (i % 4) * 180, 249 + (i // 4) * 48 + 7 * ff)
+                    time.sleep(0.5)
+
+                queue(0, 3)
+                key(64, 11)
+                expect_title("second", "02 Birch")
+                # The same pixel must still be title text after a range selection.
+                x = 690 if ff else 819
+                modified_click(50, x, 20)
+                expect_title("range", "02 Birch")
+                click(x, 20)
+                expect_title("activate", "04 Delta")
+                if failures:
+                    sys.exit("\n".join(failures))
+                # Firefox inserts new children before previously selected tabs.
+                # Start the long queue with the parent alone in both browsers.
+                for _ in range(3):
+                    key(64, 18)
+                    key(37, 25)
+                    time.sleep(0.25)
+                expect_title("clear", "01 Atlas")
+                queue(0, 23)
+                expect_title("queue", "01 Atlas")
+                modified_click(37, 190 if ff else 330, 20)
+                modified_click(37, 287 if ff else 486, 20)
+                shot("three")
+                key(37, 25)
+                expect_title("neighbor", "04 Delta")
+                key(37, 50, 28)
+                if not ff:
+                    expect_title("undo", "01 Atlas")
+                    key(64, 13)
+                    expect_title("fourth", "04 Delta")
+                else:
+                    shot("undo")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS stationary tab targets and next visible survivor")
+                sys.exit(0)
+
+            if ownership:
+                click(255, 198 + (7 if sys.argv[1] == "firefox" else 0))
+                for code in (38, 39, 40, 113):
+                    key(code)
+                expect_title("draft", "asd 2 permit 1 1 1 1")
+                key(37, 46)
+                expect_title("address", "asd 2 permit 0 0 0 0")
+                key(9)
+                if sys.argv[1] != "firefox":
+                    expect_title("return", "asd 2 permit 1 1 1 1")
+                    key(57)
+                    expect_title("continued", "asnd 3 permit 1 1 1 1")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS page focus styles and address focus")
+                sys.exit(0)
+
+            if links:
+                from PIL import Image
+
+                ff = sys.argv[1] == "firefox"
+
+                def colors(frame, expected, changed=False):
+                    expect_title(frame, "Private " + ("other" if changed else "old") + ".html")
+                    if ff:
+                        return  # Firefox can paint other links to the same destination.
+                    with Image.open(test / (frame + ".png")) as image:
+                        for index, visited in enumerate(expected):
+                            y = 218 + 58 * index
+                            region = image.crop((34, y, 284, y + 54)).convert("RGB")
+                            palette = {rgb: n for n, rgb in region.getcolors(65536)}
+                            blue = palette.get((0, 64, 192), 0)
+                            purple = palette.get((128, 0, 96), 0)
+                            if (purple if visited else blue) < 50 or (blue if visited else purple) > 0:
+                                failures.append(f"{frame} link {index + 1} had {blue} blue and {purple} purple pixels")
+
+                colors("start", [False] * 4)
+                key(68)  # F2 changes the final destination.
+                for y in (241, 297, 412):
+                    modified_click(37, 91, y + ff * 7)
+                colors("opened", [True, True, False, True], True)
+                key(37, 25)
+                expect_title("away", "east")
+                key(37, 50, 28)
+                colors("reopened", [True, True, False, False])
+                key(37, 27)
+                time.sleep(0.7)
+                colors("reload", [True, True, False, False])
+                key(70)  # F4 gives the first link a different href.
+                colors("changed", [False, True, False, False])
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS link state privacy and recovery")
+                sys.exit(0)
 
             if boundary:
                 ff = sys.argv[1] == "firefox"
