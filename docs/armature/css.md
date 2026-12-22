@@ -149,7 +149,9 @@ Detail behind the CSS row of the [README](../../README.md) conformance table: wh
   passing one more reftest in a 324-test focused rerun.
 - **CSS container queries**: Stylo parses `@container` rules (AS-525), layout exposes the query container's content-box
   size and repeats style and layout when query results change, and script exposes `CSSContainerRule` with its
-  conditions. The 320-test CSS Conditional container-query directory gains 96.35 passing test-equivalents.
+  conditions. Both `container: panel / inline-size` and the two longhands work in desktop web chrome.
+  The shorthand shares the container query preference (AS-546). Its parser gained 57 subtests
+  across seven pages in the 320-test CSS Conditional container-query directory.
 - **Scoped CSS rules**: `@scope` is enabled in the WPT experimental mode, and `CSSScopeRule` exposes the parsed
   `start`, `end` and nested rules. All 43 `at-scope-parsing.html` subtests and all 13 `scope-cssom.html` subtests pass;
   the 45 direct scope tests in CSS Cascade gain 21.44 passing test-equivalents.

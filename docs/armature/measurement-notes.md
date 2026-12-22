@@ -1,5 +1,46 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 container shorthand and project columns
+
+Use the same Linux host, software rendering and three WPT workers. Release
+SHA-256 prefixes are `f785f0f30df1` before the parser change and
+`efd7db674c5a` after it, at Stylo revision `57830fa374a`. Each file
+contributes the fraction of its subtests that pass, or its file status
+when it has no subtests. The [Firefox 161.0 report][timing-firefox-report]
+has results for all 320 IDs. The UI comparison uses Firefox 162.0.2.
+
+| Selection | IDs | Before | After | Firefox |
+|---|---:|---:|---:|---:|
+| CSS Conditional container queries | 320 | 72.39% | 73.74% | 76.65% |
+
+```sh
+area=css/css-conditional/container-queries
+./mach test-wpt --release --processes 3 --log-raw containers.log "$area"
+./mach test-wpt --release --processes 2 --repeat 4 --log-raw shorthand.log \
+  "$area"/comma-separated-skip-invalid.html \
+  "$area"/container-computed.html \
+  "$area"/container-for-shadow-dom.html \
+  "$area"/container-parsing.html \
+  "$area"/container-selection.html \
+  "$area"/multiple-size-containers-comma-separated-queries.html \
+  "$area"/scroll-state/multiple-scroll-state-containers-comma-separated-queries.html
+```
+
+Of 1,784 file and subtest outcomes, 57 went from FAIL to PASS and
+none went backwards. The three timeouts remained. All 116 outcomes
+in the seven-file subset agreed across all four repetitions on each
+release. The new parser yielded 108 PASS, seven OK and one FAIL
+per repeat. `./mach update-wpt shorthand.log` removed 57 resolved
+expectations and retained the remaining failure. The two fixed-position
+passes already present before this work were outside that update.
+The main CSS and whole-suite totals remain tied to the last full run.
+
+WPT already opts in to container queries. To check the browser default
+separately, open [the columns fixture](../../etc/classic/columns.html)
+in a new Classic window at 1000 × 740. With both declarations the
+expected tracks are 584 and 290 px, with a 16 px gap. Check the
+explicit opt-out with `--pref=layout_css_container_queries_enabled=false`.
+
 ## 22 December 2026 checkbox sizing and radio navigation
 
 Compare release binaries `c96303a395bc` and `f785f0f30df1` (SHA-256

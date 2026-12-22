@@ -3728,6 +3728,300 @@ control sizing, `9d98cf89377` fixes focus and navigation, `17dbd5f4f62`
 changes Classic, `572018648a4` adds task checks, `2f3e847a354` updates
 expectations and `3be9a1b6aa6` adds the graphical comparison.
 
+### Independent review of Round 24 · 0244d733058
+
+Method: dual-agent (A: alex24, jordan24, sam24, riley24, casey24, heavy24, convert24 · B: detector24)
+
+Verified `0244d7330581647a43fcacba33f78ae4e5cce987` on the feature branch.
+Classic averaged **34.29/40** (240/7) after 35.57.
+Firefox averaged 33.71. All seven reached 32. Three major issues reset the count of consecutive clean reviews to zero. Reviewers used fresh 1000 × 740 software-rendered desktops and local files. They did not test authenticated pages, restart persistence or a full day’s use.
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 3 4 3 3 2 4 4 4 2 3 | 32 | 35 | Copied a failed QA result to the handoff, closed and reopened two report tabs in place. Ctrl+L then Esc returned to the draft. Undoing closure of the handoff lost the pasted verdict and, on a fresh attempt, a typed edit. Firefox kept both. |
+| Jordan | 4 3 4 3 3 3 4 3 3 2 | 32 | 33 | Kept a reminder through a broken warehouse map. Saved and retrieved the replacement guide after a typo. Missed the first click when the bookmark moved. Help could not answer “how to save”. |
+| Sam | 3 3 4 3 4 4 3 3 4 4 | 35 | 31 | Corrected a search for a booking at 200%, opened the room details and returned to the right link and zoom. Firefox reset both. The active match appeared gray when reopening the search. |
+| Riley | 3 4 3 3 4 4 3 4 4 4 | 36 | 32 | Compared nine reports, reopened a handover, refreshed and found Tallinn after mistyping the name. City names distinguished the tabs. Moving the strip lost the draft’s focus outline. |
+| Casey | 3 4 4 3 3 4 3 4 3 4 | 35 | 34 | Kept the travel expense memo, review flag and position through tab switches and keyboard undo. Clicking Reopen returned the draft and outline, then typing failed twice. |
+| Heavy daily driver | 4 4 4 4 4 3 3 3 4 4 | 37 | 35 | Searched 26 tabs across two windows, recovered a Fargo draft, restored four selected reports in order with Fargo active and returned to the inbox. Had to set X input focus after window transitions. Firefox focused Durham after the bulk undo. |
+| Firefox convert | 3 4 3 3 2 4 4 4 3 3 | 33 | 36 | Checked three receipts and went Back from a missing one. Ctrl+W then Ctrl+Shift+T cleared all checks twice. Firefox restored them. A new receipt opened after earlier background tabs even after switching away and back. |
+
+The independent detector found one padding warning in the address bar at line 729. The text in the running bar and in Find clears both borders. Separate desktop tests found problems with bookmark removal at 390 px and clearing filters at 320 px. No CDP session, overlay or console scan was available.
+
+#### Next priorities
+
+| Priority | ID | Reported by | Problem and action |
+|---|---|---|---|
+| P1 | UX-205 | Alex twice and three controls | Undo loses the handoff. Reopen a prefilled textarea with a wrapping label and “both checks pass” in the starting text. The sensitive field check reads the starting text as part of the label. Separating the label or substituting “succeed” restores the edit. |
+| P1 | UX-206 | Casey twice and replay | Reopen shows focus but drops typing. Click the active tab’s close button, then Reopen. Continue typing without clicking the field again. Keyboard undo works. The pointer path needs to route keys to the restored editor. |
+| P1 | UX-217 | Firefox convert twice | Reopening clears the checklist. Check two or three receipt rows. Undo closing the tab resets them. The anonymous checkboxes need an unambiguous row identity that rejects replaced or ambiguous entries. |
+| P2 | UX-207 | Riley and replay | Moving the strip interrupts typing. Click the right scroll arrow while editing. The page stays visible, loses focus and receives no further letters. Return to the prior keyboard destination after using the pointer. |
+| P2 | UX-208 | Sam | Reopening Find shows a gray result. Search, dismiss, open a link, go Back, reset zoom and reopen Find. Restore the active color only if the selection is still the search result. Preserve the reading position. |
+| P2 | UX-209 | Jordan | Help is hard to search. Help and shortcuts opens All commands. Typing “how to save” finds nothing and still offers Enter to run. Give examples, handle ordinary wording and hide unavailable hints. |
+| P2 | UX-210 | Jordan | Bookmark rows jump. Filter a bookmark by its first letters. The page action disappears and a pointer aimed at the result misses. Keep the first result at a fixed height. |
+| P2 | UX-211 | Sam | Find cannot highlight every match. Compare 20 adjacent bookings. Consider an optional Highlight All control that keeps the current match distinct. |
+| P2 | UX-212 | Sam | Toolbar remains small at 200%. Page zoom preserves a compact toolbar. Assess larger browser text and controls independently of page zoom. Desktop scaling was untested. |
+| P2 | UX-213 | Heavy daily driver | No window destination in tab menu. Select several tabs. Offer a way to move them together to a new or existing window. Dragging was untested. |
+| P2 | UX-218 | Firefox convert | A new receipt lands after the old group. Return to the parent tab, open a new background link, then Ctrl+Tab. Start a fresh group next to the parent after switching tabs. |
+| P2 | UX-219 | Visual detector | Undo pushes Menu offscreen. Remove a bookmark at 390 px. Keep Menu and the recovery action reachable during the 12-second interval. |
+| P2 | UX-220 | Visual detector | Undo persists after a new save. Remove and then re-save a page under a new title. Retire the obsolete action without disturbing the new bookmark. |
+| P3 | UX-214 | Riley | Active tab stays offscreen. Pan the strip while the first tab is active. Repeat Alt+1 or Ctrl+1 to bring its label back into view. Firefox also left it hidden. |
+| P3 | UX-215 | Sam | Find says Wrap. At the first or last result explain which direction the search wrapped. |
+| P3 | UX-216 | Heavy daily driver | Repeated ellipses clutter the strip. With 25 reports compare the repeated ellipses with Firefox’s fading titles. Preserve distinguishing suffixes and the active outline. |
+| P3 | UX-221 | Visual detector | Clear filters disappears at 320 px. Individual filters remain available. Keep the shortcut to clear both reachable when the result count is zero. |
+
+The post-push build in 1.41 s produced the identical release binary
+(`f785f0f30df1`). All 139 outcomes in four repeats of the six changed
+tests matched the pre-push run. **Correction to Rounds 23 and 24.**
+All 29 closure checks printed PASS, but the runner still expected
+20 checks and returned failure. The corrected runner counts top-level
+checks from its fixture. It returned zero against both unmodified
+pushed releases with 29 passes each. The three new problems involve
+interactions outside that original coverage.
+
+**WEB-32.** In a local article, insert an iframe on load. Delay the
+frame response by 25 seconds, or make its first image wait that long.
+Classic reported complete in 152 and 129 ms respectively. The two
+screenshots timed out at 6,007 and 6,006 ms. The next commands waited
+3,999 ms each despite 1.8 and 1.4 ms in the page. Firefox captured
+both frames in 48 and 153 ms. This reproduces the instrumentation delay
+without a special wait marker. The relevant resource on live sites
+remains unknown.
+
+The [post-push 50-site review](classic-review/observations-round24-post.tsv)
+had 19 similar pairs, ten variants, six cosmetic discrepancies,
+five incomplete pages, five gates, three disruptive differences and
+two unusable pages. npm appeared unstyled in Classic. A request for
+package provenance returned HTTP 429. We cannot attribute the missing
+styles to that particular response. eBay returned a storefront in
+Firefox only. The Guardian had no crash in this sample but its capture
+timed out again. Sites 19, 20, 21, 26, 34 and 43 have separate
+desktop images. Firefox exceeded its memory limit at AP, where
+Classic also timed out on focus.
+
+| Pushed build | Driver images | Focus | Scroll | Return | All three | Median peak RSS |
+|---|---:|---:|---:|---:|---:|---:|
+| Classic | 44 | 44 | 33 | 49 | 33 | 569 MiB |
+| Firefox | 49 | 46 | 34 | 45 | 30 | 1,533.5 MiB |
+
+Versus the first Round 24 run, matched medians for Classic changed
+from 1228.5 to 1234.5 ms for load (46 sites) and 13.8 to 12.4 ms
+for response (49). On the shared original sites load went from
+1264.5 to 1229 ms (44), response from 11.6 to 10.9 ms (39)
+and RSS from 458.5 to 503.5 MiB (50). Only 18 individual response
+times improved. The same release returned a slower median than the
+original on the first pass. These runs do not establish an overall
+responsiveness improvement.
+
+### Round 25 · Resume a task without losing work
+
+Start with [the restored checklist](classic-review/index.html#ux/382),
+[the expense claim](classic-review/index.html#ux/385) and
+[the GitLab project](classic-review/index.html#web/12/round24-post-armature/round25-armature).
+The seven Round 24 reviews of `0244d733058` scored 34.29/40. Three
+repeatable failures could lose work. They came first, followed by
+interruptions to keyboard input, frequently repeated navigation and
+recovery, then smaller clarity problems. The three P1 reports reset
+the clean review count. No scores have been revised in light of these changes.
+
+#### Returning to a tab
+
+| Priority | Issue | What changed and how to check it |
+|---|---|---|
+| P1 | UX-205 · Handoff draft | [Append a note](classic-review/index.html#ux/381) after “Ready if both checks pass.” The default text was included in the surrounding label, so the word “pass” disqualified the note. Only the label outside the editor is now checked. Sensitive wording on either side still blocks recovery. |
+| P1 | UX-217 · Anonymous checklist | Check three rows, close the tab and press Ctrl+Shift+T. [All three checks and the note return](classic-review/index.html#ux/382), as in Firefox. A unique list or table row with one control can supply a missing label. The row, position, value and default must match. Duplicate, changed, disabled, sensitive and ambiguous controls stay excluded. |
+| P1 | UX-206 · Reopen button | Close a tab with the pointer, click Reopen tab and keep typing. The page used to draw the caret while the browser still consumed the keystrokes. [The expense memo](classic-review/index.html#ux/385) now reads “parking 12 lunch 32.50”. [The handoff](classic-review/index.html#ux/383) keeps its three checks and accepts “2h”. |
+| P2 | UX-222 · Text boundaries | The first replay inserted “hold” into “checks pass” because Ctrl+End had no text editing action. Ctrl+Home and Ctrl+End now reach the ends of the field on non-macOS desktops. Shift extends the selection. [Select and replace](classic-review/index.html#ux/384) the entire note after undo. Plain Home and End also move past a partial selection to the line boundary. |
+| P2 | UX-207 · Tab strip arrows | [Look past twelve reports](classic-review/index.html#ux/386) with the pointer. [Keep typing](classic-review/index.html#ux/387) without clicking the editor. The note ends with “hold 2h” in Classic and Firefox. Keyboard activation can still keep focus on the strip control. |
+| P2 | UX-218 · New background tabs | [Open reports 1 and 2](classic-review/index.html#ux/403), switch to the first, return to the index and open 3 and 4. The order is now 3, 4, 1, 2 as in Firefox. [Alt+2](classic-review/index.html#ux/404) reaches report 3. |
+| P3 | UX-214 · Finding the active tab | After panning away from tab one, [repeat Alt+1](classic-review/index.html#ux/388). Classic reveals the active tab without changing the page or its note. In this Firefox run the label stayed offscreen. |
+
+These are short-lived closed-tab snapshots. They still skip a document
+with a password, honor autocomplete restrictions and reject changed
+default text. The checklist fallback examines at most 256 inputs
+and textareas. It never guesses between identical rows. Reloading an
+unchanged file is different from recovering an arbitrary web application
+whose data or user identity changed.
+
+#### Find, Help and bookmarks
+
+* **UX-208 and UX-215.** [Reopen Find](classic-review/index.html#ux/389)
+  on “Mint”. The retained match turns gold again. An ordinary selection
+  does not acquire that status. If the user has scrolled away, [the page
+  stays put](classic-review/index.html#ux/390) until [the next request](classic-review/index.html#ux/391).
+  At the boundary the count now says [Top](classic-review/index.html#ux/392)
+  or [End](classic-review/index.html#ux/400). Long counts can use arrows.
+* **UX-209.** [Type “how to save”](classic-review/index.html#ux/393)
+  in Help and shortcuts. Both bookmarking and saving HTML appear.
+  [An unmatched phrase](classic-review/index.html#ux/394) now offers a
+  shorter example and a shortcut. The hint to run a command disappears.
+* **UX-210.** [Filter for Field notes](classic-review/index.html#ux/395)
+  and [clear the query](classic-review/index.html#ux/396). The result
+  stays at the same height. The current page's bookmark action sits
+  below the results and no longer competes with the first match.
+* **UX-219 and UX-220.** Remove a bookmark at [390 px](classic-review/index.html#ux/397)
+  or [320 px](classic-review/index.html#ux/398). Undo and Menu remain
+  reachable. At 320 px the sidebar shortcut temporarily gives way
+  to Undo. [Save the page again](classic-review/index.html#ux/399)
+  and the obsolete Undo disappears immediately.
+
+* **UX-221.** [Find “riv”](classic-review/index.html#ux/401) and turn on
+  both filters at 320 px. [Clear](classic-review/index.html#ux/402)
+  now removes both at once and restores 100 matches. The first test
+  used “river”, which still matched and never exercised recovery.
+
+**Remaining work.** UX-211 still needs an optional way to highlight
+all matches. UX-212 covers scaling the browser UI. UX-213 covers
+moving a selection to another window, including ownership of live
+documents. UX-216 covers fading crowded titles without obscuring
+their distinguishing suffixes. The tab strip and bookmark panel work
+here is scoped to Classic. The page engine and its shutdown path are shared.
+
+#### Project layouts and missing icons
+
+**WEB-40 · P2, responsive layout.** [The project fixture](classic-review/index.html#ux/380)
+declares an inline-size container two ways. The shorthand had a
+separate parser gate. AS-546 enables it with container queries.
+The desktop now enables both by default. At 1,000 × 740 both
+declarations produce tracks of 584 and 290 px with a 16 px gap.
+Explicitly disabling queries produces two stacked 890 px tracks.
+[GitLab](classic-review/index.html#ux/406) puts project information
+beside the file list. More than one file is visible without scrolling.
+The [320-test area](measurement-notes.md#22-december-2026-container-shorthand-and-project-columns)
+rose from 72.39% to 73.74% against 76.65% in Firefox on the same IDs.
+
+**WEB-39 · P2, external icons.** All 44 onscreen references to the
+shared icon file on GitLab had empty boxes in Classic. Firefox gave all
+44 nonempty bounds. This is a distinct problem from the columns.
+On [a local page](classic-review/index.html#ux/405), identical
+symbols appear in a document and in a separate file. Both browsers
+rendered the two inline symbols. Only Firefox requested the second
+file and drew its two symbols. Compare `svg/struct/reftests/use-same-origin.svg`.
+In a six-site check, IKEA used local references. Startpage, MDN,
+GitHub and BBC had no SVG use elements in the sampled documents.
+Do not infer the same cause for every missing image.
+
+#### All 50 websites
+
+[Website results and pictures](classic-review/index.html#sites/round25/visual)
+· [visual notes](classic-review/observations-round25.tsv)
+· [visit details](classic-review/round25-visits.tsv).
+
+| Browser | Driver captures | Focus | Scroll | Return | All three | Median peak RSS |
+|---|---:|---:|---:|---:|---:|---:|
+| Classic | 44 | 42 | 32 | 49 | 31 | 576.5 MiB |
+| Firefox | 49 | 46 | 35 | 45 | 30 | 1,536.5 MiB |
+
+The original Classic completed all three probes on 24 sites and the
+previous post-push run completed 33. A short page can lack a scroll
+opportunity. Even a gate can pass these probes. Reviewing the 50 pairs
+gave 18 similar, ten variants, seven cosmetic, six incomplete, five
+gated, one disruptive and three unusable. Separate eight-second desktop
+visits supplied the missing Classic images on 18, 19, 20, 21, 26 and 43.
+The original timeouts stand. Firefox exceeded the 4,096 MiB process tree
+limit on AP (20). The empty side in that comparison is intentional.
+
+* **[Bluesky](classic-review/index.html#ux/407).** The first focus
+  target was absent on the scored visit and the first retry. It appeared
+  on the second retry and after a six-second wait. The delayed page
+  showed a dialog over the feed. The initial miss is still unresolved.
+* **[Trello](classic-review/index.html#ux/408).** The white page had two
+  links and no scroll opportunity. All five follow-ups showed the headline,
+  92–94 links and a working first target. Both sites completed all three
+  probes with queries disabled and on the prior build. The enabled
+  build could also succeed. These samples do not isolate a preference
+  regression. Both sites passed again on the shutdown fix.
+* **Other gaps.** Discourse (24) still has a plain link list. eBay
+  (27) returned an error. The Internet Archive (35) had a blank body
+  in both. npm (14) loaded the package but reported a provenance error.
+  Inspect Best Buy (30) for the cropped gift and NHK (46) for missing
+  channel badges.
+
+On paired sites against the installed Classic, median load changed from
+1,284 to 1,254 ms (45), first response from 11.6 to 13.3 ms (39)
+and RSS from 460 to 504 MiB (49). Against Round 24 post-push, load was
+1,230 then 1,254 ms (45), response 12.4 then 15.5 ms (49) and RSS
+502 then 504 MiB (49). Do not read these shared-machine results as a
+consistent speedup. The following test separates focus work from the
+driver and the screenshot queue.
+
+#### How much work does moving focus cause?
+
+[Open the interactive link comparison](classic-review/index.html#links).
+The [150 visits](classic-review/transitions.tsv) compare installed
+Classic `1fb5bacbba72`, Round 24 `f785f0f30df1` and Firefox. They
+precede the Round 25 changes. Each page ran without a screenshot.
+The script alternated between two visible links 14 times without
+activating them. The first two samples warmed up layout. Each retained
+sample ends after reading the new link's bounding box. This measures
+synchronous work, excluding painting and physical input.
+
+* **Coverage.** All 14 focus attempts succeeded on 37, 38 and 41 of
+  50 sites respectively. A gate may still supply two links. The
+  comparison requires matching host, path and text for both targets.
+* **Installed vs Round 24.** On the 34 matched pairs, the median of
+  per-site means fell from 1.655 to 0.820 ms. 26 improved and eight
+  slowed. Including all 36 completed pairs gives 1.836 and 0.838 ms.
+  The separate first focus command including the driver took 11.9 and
+  11.2 ms on 49 pairs. None of these statistics measures page load.
+* **Round 24 vs Firefox.** On their 26 matched pairs the medians were
+  0.842 and 0.417 ms. Firefox was faster on 22. Timer precision limits
+  comparisons below a millisecond. The matched cohorts differ.
+* **WEB-38 · P2, slow focus on complex pages.** On GitHub (11), moving
+  between Homepage and Pricing initially cost 28.26 and 83.90 ms.
+  The [follow-up trials](classic-review/round25-replays.tsv) include
+  every attempted case, even visits without measurements. In an
+  installed–current–current–installed sequence the per-visit medians
+  were 34.9, 77.9, 80.0 and 52.4 ms. On another pass, Round 0 already
+  took 73.0 ms. Changing native SVG or `:has()` did not reliably remove
+  the cost. Two SVG trials timed out.
+
+To reproduce the `parts25` diagnostic, use the same two links, execute
+24 focus-and-read operations and discard the first four. Alternate
+two ordinary focuses with two calls to `focus({preventScroll:true})`.
+Read the clock before focus, immediately afterwards and after the
+bounding box query. On the second Round 24 visit the median ordinary
+total was 70.25 ms, including a 0.03 ms read. Preventing scroll yielded
+75.30 ms, including a 74.18 ms read. The two installed controls in this
+pass took 76.51 and 59.75 ms with normal focus. The cost moves to
+the next layout read. A slower branch-specific change has not been
+isolated. Profile invalidation and layout on a fixed document before
+changing scrolling behavior. Avoid inferring a speedup from the first
+method returning early.
+
+#### Shutdown regression and release verification
+
+**WEB-41 · P1, exit during network initialization.** One of 38 isolated
+accessibility processes returned 139 after its assertions passed. The
+same test, `test_basic_accessibility_update`, crashed six more times
+in 40 fresh processes. All six repeat dumps showed
+`net::connector::prewarm_tls_impl` executing during process exit.
+The worker previously outlived its owner. The browser now keeps its
+join handle and waits after draining the event loop. Initialization
+still runs on a background thread. The initial failed process remains in the measurements.
+Its first appearance during testing does
+not establish which revision introduced the race.
+
+The checked release ran all 38 accessibility tests twice in isolated
+processes, with clean exits. All 100 additional runs of the original
+failure passed. Forty short headless browser processes each exited
+cleanly before and after the change. The full browser did not reproduce
+the failure in that sample.
+
+| Check | Result |
+|---|---|
+| Release | `./mach build --release -j 8` succeeded in 3m39s for the visual run (`42ace5eb25c3`) and 29s after the shutdown fix (`789045bf2442`). The build used the committed version of the unrelated local `coop.rs` edit. |
+| WPT | 1,784 outcomes across 320 container query pages matched the corrected parser build. All 4,552 outcomes on 363 desktop-related tests and 1,320 on 320 focus and input tests matched Round 24. Existing mismatches, including `scrollTo-zoom.html`, remain. The shutdown change preserved all 63 outcomes on ten request, HTTPS and SVG tests. |
+| Desktop | 18 existing sequences and the two new handoff and tab strip sequences passed. The editor checks and AT-SPI traversal, paragraph reading, typing and activation passed again on the shutdown fix. Both Firefox sequences passed under their own controls. |
+| Libraries and shell | 44 shell, three embedding, 32 text input, four context menu, 278 frontend, 37 recovery and 22 Find checks passed. Select `-p script_tests -p servoshell -p servo` together to reuse the desktop JavaScript features. |
+| Repository | Ruff formatting and lint passed for changed Python files. `git diff --check` passed. Tidy still reports the existing EyeDropper documentation and newline issues and Cargo.lock and deny.toml checks. |
+
+Branch `origin/improvement/classic-daily-driver` continues from
+`0244d733058`. Commits include `57830fa374a` (shorthand),
+`0e475e8614e` (shutdown), `766af6dbaae` (editing),
+`b24ebff52d1` (Find and recovery), `a22ff1564e4` (Classic),
+`c6341dda33f` (desktop preference), `6a1f9dbc577` (expectations)
+and `793b867910e` (viewer, tests and measurements).
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

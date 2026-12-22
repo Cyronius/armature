@@ -153,6 +153,7 @@ in-flight responses.
 | [CSS Borders top-level files](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 13 | 70.84% | 68.53% |
 | [Outline files](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 57 | 79.47% | 82.46% |
 | [Checkbox appearance and activation](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 10 | 100.00% | 80.00% |
+| [Container queries](docs/armature/measurement-notes.md#22-december-2026-container-shorthand-and-project-columns) | 320 | 76.65% | 73.74% |
 | [Checkbox and radio sizing, painting and navigation](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 127 | 100.00% (124/127) | 95.28% |
 | [Console](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 19 | 73.68% | 62.41% |
 | [Keyboard activation](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 1 | 100.00% | 25.00% |
@@ -487,7 +488,9 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
   passing one more reftest in a 324-test focused rerun.
 - **CSS container queries**: Stylo parses `@container` rules (AS-525), layout exposes the query container's content-box
   size and repeats style and layout when query results change, and script exposes `CSSContainerRule` with its
-  conditions. The 320-test CSS Conditional container-query directory gains 96.35 passing test-equivalents.
+  conditions. Both `container: panel / inline-size` and the two longhands work in desktop web chrome.
+  The shorthand shares the container query preference (AS-546). Its parser gained 57 subtests
+  across seven pages in the 320-test CSS Conditional container-query directory.
 - **Scoped CSS rules**: `@scope` is enabled in the WPT experimental mode, and `CSSScopeRule` exposes the parsed
   `start`, `end` and nested rules. All 43 `at-scope-parsing.html` subtests and all 13 `scope-cssom.html` subtests pass;
   the 45 direct scope tests in CSS Cascade gain 21.44 passing test-equivalents.
@@ -1056,11 +1059,16 @@ Local file paths show readable names in the toolbar and link preview.
 Ctrl+L still selects the exact URL, including percent escapes.
 The tab search button shows the tab count when the strip overflows.
 The desktop controls whether another window can take focus. The wheel and arrows scroll the strip.
+Use a tab number shortcut again to bring the active tab back into view. Clicking the
+strip arrows while typing in the page keeps the editor ready for the next keystroke.
 Middle-click or Ctrl+click a link to open it in the background. Adding Shift brings the new tab forward.
+Consecutive background tabs open in order. Switch away and return to open the next set beside the parent.
 Shift+click a link to open a separate window.
 Opening an HTML link can change its text and underline color in that document.
 When Back restores a live document, Tab can continue from the link you followed.
 Use Ctrl+Home on a link to resume navigation at the top of the page.
+In a text field on Linux or Windows, Ctrl+Home and Ctrl+End go to the beginning
+and end of the field. Hold Shift to extend the selection.
 Classic can restore that color on reload or Undo close in regular windows for ten minutes.
 Changing the destination clears the mark. Other links to the same page can stay unmarked.
 Armature does not consult saved browsing history to color links.
@@ -1110,7 +1118,9 @@ Recovery data for fields never enters the saved session. Private windows skip un
   text in eligible fields at the same URL. Edits and deletions in prefilled textareas
   and identified single-line text and search fields come back when the default is
   unchanged and the page has left the field untouched.
-  It can restore a changed checkbox when the
+  A note inside a label is matched by the words around the editor. For unnamed
+  checkboxes in a table or list, the same row must be unique and have only one
+  control. Ambiguous checklists are skipped. Classic can restore a changed checkbox when the
   control still has the same identity, value and default state and the page has left it at that default.
   The last editor can regain its selection and caret
   if no other control took focus. These snapshots stay in memory in the regular
@@ -1157,7 +1167,8 @@ Recovery data for fields never enters the saved session. Private windows skip un
   If the match is in a link, press Enter to open it. Escape again clears the match
   unless the page handles Escape.
   F3 and Ctrl+G repeat the last Find. In Classic, Ctrl+F selects the previous
-  query after returning to the same address in the same tab. Escape in a tab menu
+  query after returning to the same address in the same tab. If the last
+  match remains selected, Find highlights it again without moving the page. Escape in a tab menu
   returns to Find. With the document itself focused, Ctrl+Home followed by Tab
   starts from the first control, even after returning to a match with Back.
   Hold Shift to move backwards. After a match, Escape then Tab moves to the next focusable element
