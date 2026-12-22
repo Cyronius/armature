@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8"><title>Moving focus through the orders page</title>
+<style>
+body {font:14px sans-serif} header {display:flex} a {padding:8px}
+a:focus { outline:2px solid blue }
+header:focus-within {background:#eee}
+header:has(a:focus) {border-radius:4px}
+#rows article {display:flex}
+article>span {width:50px}
+article:has(> .alert) {color:blue}
+</style><header><a href="#one">Orders</a><a href="#two">Returns</a></header>
+<main id="rows"></main>
+<script>
+const els=Array.from(document.querySelectorAll("a"));
+const count=document.getElementById('rows');
+let sum = a=>a.slice().sort((a,b)=>a-b)[Math.floor(a.length/2)];
+function run(n,mode) {
+  const focus=[], read=[], sync=[];
+  count.innerHTML='<article><span>Order</span><span>245</span><span>Open</span></article>'.repeat(n);
+  count.offsetHeight;
+  for (let i=0;i<26;i++) {
+    const el=els[i%2];
+    const a=performance.now();
+    if (mode==='read') void el.offsetTop;
+    else if (mode==='class') el.classList.toggle('test');
+    else if (mode==='focus') el.focus();
+    else el.focus({preventScroll:true});
+    const b=performance.now();
+    el.getBoundingClientRect();
+    const c=performance.now();
+    if (i>1){focus.push(b-a);read.push(c-b);sync.push(c-a)}
+    if (mode.startsWith('focus') && document.activeElement!==el) console.log('FAIL focus');
+  }
+  console.log([n,mode,sum(focus),sum(read),sum(sync),Math.max(...sync)].join("\t"))
+}
+for(const n of [0,500,2000]) for(const op of ['read','class','focus','focusNoScroll']) run(n,op);
+console.log('DONE')
+</script>

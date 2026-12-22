@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8"><title>Return register</title>
+<style>
+  body{font:18px/1.5 system-ui;margin:38px;color:#213347}
+  h1{font-size:28px;margin:0 0 16px}
+  input{font:inherit;padding:5px 7px}
+  section{margin-top:36px;border-top:1px solid #bbc7d7;padding:12px 0;height:110px}
+  a:focus,input:focus{outline:3px solid #004ac7;outline-offset:3px}
+  small{display:block;font-size:15px;color:#36536e;margin-top:18px}
+</style>
+<h1>Return register</h1>
+<label>Handover <input name="note" id="note"></label>
+<small id="progress">Choose a desk to check its key tag.</small>
+<main></main>
+<script>
+const page=location.pathname.endsWith("desk.html");
+const title=page?"Team desk":"Return register";
+document.querySelector("h1").textContent=title;
+if (page) document.querySelector("small").textContent="Key tag 9";
+if (!page) for (let i=1;i<=12;i++){
+ const label=i===9?"Garden":("Station "+i);
+ document.querySelector("main").insertAdjacentHTML("beforeend",'<section>'+label+'<br><a href="desk.html" id="desk'+i+'">Check key '+i+'</a></section>');
+}
+setInterval(()=>{
+ const status=title+' ['+note.value+'] '+(document.activeElement?.id||'page')+' y'+Math.round(scrollY);
+ if(document.title!==status)document.title=status;
+},80);
+</script>

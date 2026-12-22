@@ -12,15 +12,17 @@ import tempfile
 
 if len(sys.argv) not in (3, 4) or (
     len(sys.argv) == 4
-    and sys.argv[3] not in ("--verify", "--accessibility", "--timing", "--editing", "--history", "--strip")
+    and sys.argv[3]
+    not in ("--verify", "--accessibility", "--timing", "--editing", "--history", "--strip", "--boundary")
 ):
     sys.exit(
         "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY "
-        "[--verify|--accessibility|--timing|--editing|--history|--strip]"
+        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary]"
     )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
 editing = sys.argv[3:] == ["--editing"]
+boundary = sys.argv[3:] == ["--boundary"]
 strip = sys.argv[3:] == ["--strip"]
 history = sys.argv[3:] == ["--history"]
 timing = sys.argv[3:] == ["--timing"]
@@ -248,6 +250,11 @@ setInterval(() => {
 </script>"""
             )
             url = fixture.as_uri()
+        if boundary:
+            fixture = Path(__file__).with_name("register.html").read_bytes()
+            for name in ("register.html", "desk.html"):
+                (test / name).write_bytes(fixture)
+            url = (test / "register.html").as_uri()
         if sys.argv[1] == "firefox":
             profile = test / "ff"
             profile.mkdir()
@@ -438,7 +445,7 @@ setInterval(() => {
             if app.poll() is not None:
                 sys.exit("Browser exited during accessibility test")
             sys.exit(0)
-        if verify or editing or history or strip:
+        if verify or editing or history or strip or boundary:
             failures = []
 
             def expect_title(frame, title):
@@ -452,6 +459,65 @@ setInterval(() => {
                 else:
                     failures.append(f"{frame} expected {title}, got {value.strip()}")
                 shot(frame)
+
+            if boundary:
+                ff = sys.argv[1] == "firefox"
+                delta = 7 if ff else 0
+                first_window = child.value
+
+                def focus_window(original):
+                    # No window manager is present on the private X display.
+                    # Give the topmost window focus after an actual open or close.
+                    for _ in range(30):
+                        time.sleep(0.1)
+                        lib.XQueryPointer(
+                            d, lib.XDefaultRootWindow(d), byref(host), byref(child), *[byref(c) for c in coords]
+                        )
+                        if child.value and (child.value == first_window) == original:
+                            lib.XSetInputFocus(d, child, 1, 0)
+                            lib.XSync(d, 0)
+                            time.sleep(0.55)
+                            return
+                    sys.exit("Window transition did not complete")
+
+                click(216, 195 + delta)
+                key(38)
+                key(39)
+                key(37, 41)
+                for code in (42, 38, 27, 40, 26, 57):  # garden
+                    key(code)
+                shot("find")
+                key(9)
+                key(23)
+                expect_title("ninth", "desk9")
+                key(36)
+                expect_title("opened", "Team desk")
+                key(64, 113)
+                expect_title("returned", "Return register")
+                key(37, 110)  # Ctrl+Home
+                expect_title("top", "y0")
+                key(23)
+                expect_title("next", "note y0")
+                xt.XTestFakeKeyEvent(d, 50, 1, 0)
+                click(83, 347 + delta)
+                xt.XTestFakeKeyEvent(d, 50, 0, 0)
+                lib.XSync(d, 0)
+                focus_window(False)
+                expect_title("desk", "Team desk")
+                click(167, 197 + delta)
+                for code in (30, 27, 42, 26, 57, 28):  # urgent
+                    key(code)
+                expect_title("draft", "Team desk [urgent] note")
+                key(37, 25)
+                focus_window(True)
+                expect_title("original", "Return register")
+                key(37, 50, 57)
+                focus_window(False)
+                expect_title("reopened", "Team desk [urgent]" if ff else "Team desk [urgent] note")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS Find, Back, Ctrl+Home, Tab and last-tab window recovery")
+                sys.exit(0)
 
             if strip:
                 ff = sys.argv[1] == "firefox"

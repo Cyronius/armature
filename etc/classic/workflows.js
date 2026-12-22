@@ -306,6 +306,13 @@ function checkStripSelection() {
   check("pin stays out of close others",tabMenuRows(first).some(row=>row?.title==="Close other tabs (1)…"));
   tabMenuRows(second).find(row=>row?.title==="Unpin tab").run();
   check("unpin returns to visual order",byId("pins").hidden && stripNodes().map(n=>n.dataset.tab).join(",")==="one,three,two");
+  select({ctrlKey:true});
+  tabMenuRows(second).find(row=>row?.title==="Pin 2 tabs").run();
+  check("pin only the selected tabs",!markedTabs.size && byId("pins").childElementCount===2 &&
+    placed.get(first.id).pin && placed.get(second.id).pin && !placed.get(third.id).pin);
+  select({ctrlKey:true});
+  tabMenuRows(second).find(row=>row?.title==="Unpin 2 tabs").run();
+  check("restore pinned selection",!markedTabs.size && byId("pins").hidden);
   openBrowserPanel("enterForward");
   check("forward edge focuses current tab",document.activeElement?.dataset.tab==="one");
   openBrowserPanel("leaveBackward");
@@ -417,8 +424,9 @@ updateBrowser({...state,canBookmark:true,bookmarks:[]});
 byId("star").click();
 check("bookmark request guards URL",messages.some(m=>m.op==="bookmark" && m.add===first.url));
 updateBrowser({...state,canBookmark:true,bookmarked:true,bookmarks:notes});
-check("first save explained",byId("crumb").textContent.includes("Bookmark name") && results.textContent.includes("Bookmark saved") &&
-  byId("foot").textContent.includes("Esc to cancel") && rows.at(-1).key==="Esc" && results.textContent.includes("View bookmarks"));
+check("first save explained",byId("crumb").textContent.includes("Bookmark name") && rows[0].title==="Save bookmark" &&
+  !results.textContent.includes("Bookmark saved") && byId("foot").textContent.includes("Esc to cancel") &&
+  rows.at(-1).key==="Esc" && rows.at(-1).title==="Cancel" && results.textContent.includes("View bookmarks"));
 check("saved destination beside bookmark",results.querySelector(".sub")?.textContent===tabLocation(first));
 check("no duplicate confirmation",!byId("foot").textContent.includes("Enter to finish"));
 check("name selected on first save",view==="bookmarkName" && input.value==="Field notes" && input.selectionStart===0 && input.selectionEnd===11);
@@ -426,7 +434,7 @@ check("saved star offers editing",byId("star").title==="Edit bookmark (Ctrl+D)")
 check("fragment visible on toolbar",byId("bookbar").textContent.includes("#s10"));
 typeText("Section zero");
 check("pending addition still offers cancel",byId("foot").textContent.includes("Esc to cancel"));
-check("pending rename explained",results.textContent.includes("Save bookmark name") && !results.textContent.includes("Bookmark saved"));
+check("pending rename explained",rows[0].title==="Save bookmark" && !results.textContent.includes("Bookmark saved"));
 key(input,"Enter");
 updateBrowser({...state,canBookmark:true,bookmarked:true,bookmarks:[{...notes[0],title:"Section zero"},notes[1]]});
 check("rename confirmed",byId("destination").textContent.includes("Saved as “Section zero”"));
@@ -443,6 +451,14 @@ function editBookmarkForTest() {
   typeText("Discard");
   key(input,"Escape");
   check("Escape cancels unfinished name without removing an existing bookmark",edits()===before && cancellations()===1);
+  renameBookmark(notes[0],true);
+  typeText("Cancel by pointer");
+  check("pointer cancel labeled",byId("crumb").title.includes("Cancel bookmark"));
+  byId("crumb").click();
+  check("pointer cancels draft and closes editor",cancellations()===2 && edits()===before && surface!=="bar" && document.activeElement!==input);
+  renameBookmark(notes[0]);
+  byId("crumb").click();
+  check("pointer leaves saved bookmark alone",cancellations()===2 && edits()===before && surface!=="bar");
   renameBookmark(notes[0]);
   typeText("Office");
   closeBar(false);
@@ -476,6 +492,10 @@ openBrowserPanel("find");
 check("repeated Find selects the query",input.value==="river" && input.selectionStart===0 &&
   input.selectionEnd===5 && findState.count===4);
 check("source during Find",byId("find-source").textContent==="example.org");
+openMenu(tabMenuRows(first),{x:150,y:20});
+key(byId("appmenu"),"Escape");
+check("dismiss only the menu over Find",byId("appmenu").hidden && surface==="bar" && view==="find" &&
+  document.activeElement===input && input.value==="river" && findState.count===4);
 focusAddress();
 key(input,"Escape");
 check("Find survives copying address",view==="find" && input.value==="river" && findState.count===4);
@@ -498,7 +518,8 @@ key(input,"Escape");
 updateChrome([{...first,loading:true},second]);
 updateChrome([first,second]);
 openBrowserPanel("find");
-check("reload drops the old count",input.value==="" && !findState.count);
+check("reload drops the old count and selects the query",input.value==="river" && !findState.count &&
+  input.selectionStart===0 && input.selectionEnd===5);
 key(input,"Escape");
 const childTab = {...second,opener:first.id,id:"child"};
 updateChrome([first,second,childTab]);
@@ -510,6 +531,7 @@ check("file locations keep their anchor",tabLocation({url:"file:///a/home/note.h
 check("file locations keep query IDs",tabLocation({url:"file:///a/home/note.html?id=38#s5"}).endsWith("/note.html?id=38#s5"));
 updateBrowser({...state,reopenCount:1,reopenBatch:"dropped",reopenTitle:"River crossing",canReopen:true});
 check("undo for a single tab",!byId("undo-tabs").hidden && byId("undo-tabs").title.includes("River crossing"));
+check("undo includes the closed title",byId("undo-tabs").querySelector(".closed-title")?.textContent==="River crossing");
 byId("undo-tabs").click();
 check("only undo the offered tab",messages.at(-1).op==="reopenTab" && messages.at(-1).batch==="dropped");
 updateBrowser({...state,reopenCount:1,reopenTitle:"River crossing",canReopen:true});
@@ -587,6 +609,13 @@ shownDialog.items[4].enabled=true;
 drawMenu(shownDialog);
 check("retain edit commands in editors",byId("dialog-menu").childElementCount===7 && menuItems[1].textContent==="Paste");
 shownDialog=null;
+updateBrowser(state);
+updateChrome([first,second,third]);
+strip.querySelector('[data-tab="two"]').dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:true}));
+tabMenuRows(second).find(row=>row?.title==="Move 2 tabs to a new group").run();
+check("group selection leaves other opener children behind",!markedTabs.size &&
+  placed.get(first.id).group===placed.get(second.id).group && placed.get(third.id).group!==placed.get(first.id).group &&
+  !placed.get(third.id).parent);
 console.log("DONE");
 });
 });
