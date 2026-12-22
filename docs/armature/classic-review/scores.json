@@ -1,0 +1,12 @@
+{
+  "personas": ["Alex", "Jordan", "Sam", "Riley", "Casey", "Heavy daily driver", "Firefox convert"],
+  "rounds": [
+    {"name":"Initial Classic","revision":"66a630e6e20 + strip and recovery changes","scores":[26,24,21,25,25,21,25]},
+    {"name":"Round 1","revision":"9b59093f1e2","scores":[31,28,27,27,29,27,25]}
+  ],
+  "findings": [
+    "Find now leaves the matching text visible. A miss clears the selection. Search in the sidebar no longer edits a page form.",
+    "A tab switch retains an unfinished address and its caret. After closing a tab, HTTP recovery still loses form edits.",
+    "Reviewers still found high-severity issues with navigation, recovery and keyboard focus. The target is 36 overall with every reviewer at 32 or above."
+  ]
+}

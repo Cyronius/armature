@@ -26,17 +26,85 @@ def report(root):
                     if image.exists():
                         item["image"] = image.relative_to(root).as_posix()
                         break
+                if "image" not in item:
+                    fallback = path.with_name(path.stem + "-headed.webp")
+                    if fallback.exists():
+                        item["image"] = fallback.relative_to(root).as_posix()
+                        item["warning"] = "Separate desktop capture at 8 s"
+                elif item.get("viewport") != [1280, 800]:
+                    item["warning"] = "Different viewport"
+                if (item.get("excerpt") or "").startswith(("Servo crashed!", "This page stopped working")):
+                    item["error"] = "Engine crash · probes ran on the crash page"
+                log = path.with_suffix(".log")
+                if log.is_file():
+                    messages = log.read_text(errors="replace")
+                    if "Caught signal 11" in messages:
+                        cause = (
+                            "libswscale assertion" if "Assertion desc failed at libswscale" in messages else "signal 11"
+                        )
+                        item["error"] = " · ".join(filter(None, ["Process crash", cause, item.get("error")]))
                 entries[item["site"]] = item
             data[label] = entries
     payload = {"sites": sites, "series": data}
     extra = root / "workflows.json"
     if extra.exists():
         payload["workflows"] = json.loads(extra.read_text())
+    scores = root / "scores.json"
+    if scores.exists():
+        payload["reviews"] = json.loads(scores.read_text())
+    observations = root / "observations.tsv"
+    if observations.exists():
+        with observations.open() as rows:
+            for site, status, note in csv.reader(rows, delimiter="\t"):
+                sites[int(site) - 1].append(f"Baseline · {status} · {note}")
+    if data:
+        write_metrics(root, data)
     # The JSON includes untrusted text such as website titles. Keep it inert.
     serialized = json.dumps(payload, ensure_ascii=False).replace("<", r"\u003c")
     html = (HERE / "viewer.html").read_text().replace("<!--DATA-->", serialized)
     (root / "index.html").write_text(html)
     print((root / "index.html").resolve().as_uri())
+
+
+def write_metrics(root, data):
+    with (root / "metrics.tsv").open("w", newline="") as output:
+        writer = csv.writer(output, delimiter="\t", lineterminator="\n")
+        writer.writerow(
+            [
+                "Run",
+                "ID",
+                "Site",
+                "Viewport",
+                "Load ms",
+                "Focus",
+                "Probe ms",
+                "Down",
+                "Back",
+                "RSS MiB",
+                "Image",
+                "Issue",
+            ]
+        )
+        for label, entries in data.items():
+            for site, item in entries.items():
+                focus = item.get("focus")
+                mode = item.get("image", "")
+                writer.writerow(
+                    [
+                        label,
+                        site,
+                        item["name"],
+                        "x".join(map(str, item.get("viewport", []))),
+                        item.get("load"),
+                        focus[0] if focus else None,
+                        item.get("response"),
+                        item.get("scroll"),
+                        item.get("return"),
+                        item.get("rss"),
+                        "headed" if "-headed." in mode else "driver" if mode else "missing",
+                        item.get("error") or item.get("captureError") or "-",
+                    ]
+                )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,170 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+"""Collect paired screenshots in an isolated, disposable Sway and Xwayland session."""
+
+from pathlib import Path
+import subprocess as sp
+import os
+import time
+import sys
+import tempfile
+
+if len(sys.argv) != 3:
+    sys.exit("usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY")
+root = Path(sys.argv[2]).resolve()
+root.mkdir(parents=True, exist_ok=True)
+test = Path(tempfile.mkdtemp(dir=root, prefix="session-"))
+print(test, flush=True)
+env = dict(
+    os.environ,
+    WLR_BACKENDS="headless",
+    WLR_RENDERER="pixman",
+    WLR_LIBINPUT_NO_DEVICES="1",
+    LIBGL_ALWAYS_SOFTWARE="1",
+    XDG_RUNTIME_DIR=str(test),
+    XDG_CONFIG_HOME=str(test),
+    XDG_CACHE_HOME=str(test / "cache"),
+)
+for name in ["WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "WAYLAND_SOCKET"]:
+    env.pop(name, None)
+(test / "sway.conf").write_text("output * mode 1000x740\ndefault_border none\nxwayland disable\n")
+xway = None
+with open(test / "session.log", "w") as log:
+    sway = sp.Popen(["sway", "-c", str(test / "sway.conf")], env=env, stdout=log, stderr=log)
+    app = None
+    try:
+        for _ in range(60):
+            socks = [p for p in test.glob("wayland-*") if p.is_socket()]
+            if socks:
+                break
+            time.sleep(0.1)
+        assert socks
+        env["WAYLAND_DISPLAY"] = socks[0].name
+
+        def run(*args):
+            sp.run(args, env=env, check=True, timeout=6)
+
+        def shot(name):
+            time.sleep(0.55)
+            run("grim", str(test / (name + ".png")))
+
+        r, w = os.pipe()
+        xway = sp.Popen(
+            ["Xwayland", "-geometry", "1000x740", "-displayfd", str(w), "-nolisten", "tcp", "-shm"],
+            env=env,
+            pass_fds=[w],
+            stdout=log,
+            stderr=log,
+        )
+        os.close(w)
+        display = os.read(r, 32).strip()
+        assert display.isdigit()
+        appenv = env.copy()
+        del appenv["WAYLAND_DISPLAY"]
+        appenv["DISPLAY"] = ":" + display.decode()
+        os.environ["DISPLAY"] = appenv["DISPLAY"]
+        from ctypes import CDLL, c_void_p
+
+        lib = CDLL("libX11.so.6")
+        lib.XOpenDisplay.restype = c_void_p
+        xt = CDLL("libXtst.so.6")
+        d = c_void_p(lib.XOpenDisplay(None))
+        assert d
+
+        def key(*codes):
+            for code in codes:
+                xt.XTestFakeKeyEvent(d, code, 1, 0)
+            for code in codes[::-1]:
+                xt.XTestFakeKeyEvent(d, code, 0, 0)
+            lib.XSync(d, 0)
+            time.sleep(0.1)
+
+        def click(x, y):
+            xt.XTestFakeMotionEvent(d, -1, x, y, 0)
+            lib.XSync(d, 0)
+            time.sleep(0.1)
+            xt.XTestFakeButtonEvent(d, 1, 1, 0)
+            xt.XTestFakeButtonEvent(d, 1, 0, 0)
+            lib.XSync(d, 0)
+            time.sleep(0.3)
+
+        (test / "demo.html").write_text(
+            """<!doctype html><meta charset=utf-8><title>Field notes</title>
+<style>body{font:22px/1.5 system-ui;margin:40px auto;max-width:780px}input{font:inherit}</style>
+<h1>Field notes</h1><a href="lines.html">Open line spacing sample</a> <label>Notes <input></label>"""
+            + "".join(
+                f'<p id="s{i}">Section {i} — <a href="#s{i + 1}">Next section</a> — Watch for the river bend near the old bridge.</p>'
+                for i in range(1, 101)
+            )
+        )
+        (test / "lines.html").write_text(
+            '<!doctype html><title>Line spacing</title><p>One<br style="display:block">Two</p>'
+        )
+        url = (test / "demo.html").as_uri()
+        if sys.argv[1] == "firefox":
+            profile = test / "ff"
+            profile.mkdir()
+            (profile / "user.js").write_text(
+                'user_pref("app.normandy.enabled",false);\nuser_pref("app.shield.optoutstudies.enabled",false);\nuser_pref("browser.shell.checkDefaultBrowser",false);\nuser_pref("browser.startup.homepage_override.mstone","ignore");\nuser_pref("browser.aboutwelcome.enabled",false);\nuser_pref("browser.startup.firstrunSkipsHomepage",true);\nuser_pref("datareporting.policy.dataSubmissionPolicyBypassNotification",true);\nuser_pref("browser.newtabpage.activity-stream.feeds.topsites",false);\n'
+            )
+            appenv["MOZ_ENABLE_WAYLAND"] = "0"
+            args = ["firefox", "--no-remote", "--profile", str(profile), "--width", "1000", "--height", "740", url]
+        else:
+            args = [sys.argv[1], "--window-size=1000x740", "--web-chrome", "--config-dir=" + str(test / "profile"), url]
+        app = sp.Popen(args, env=appenv, stdout=log, stderr=log)
+        time.sleep(3)
+        click(140, 200)
+        from ctypes import c_ulong, c_int, byref
+
+        child = c_ulong()
+        host = c_ulong()
+        coords = [c_int() for _ in range(5)]
+        lib.XQueryPointer(d, lib.XDefaultRootWindow(d), byref(host), byref(child), *[byref(c) for c in coords])
+        print("focus", child.value, flush=True)
+        assert child.value
+        lib.XSetInputFocus(d, child, 1, 0)
+        lib.XSync(d, 0)
+        # X11 keycodes for a US keyboard. Keep the search case independent of tab order.
+        key(37, 41)  # Ctrl+F
+        for k in [27, 31, 55, 26, 27]:
+            key(k)  # river
+        shot("first")
+        key(9)
+        key(69)  # F3
+        shot("second")
+        key(9)
+        key(37, 42)  # Ctrl+G
+        shot("third")
+        key(9)
+        key(37, 50, 21)
+        key(37, 50, 21)
+        shot("zoom")
+        key(37, 19)
+        xt.XTestFakeMotionEvent(d, -1, 155, 253 if sys.argv[1] == "firefox" else 246, 0)
+        lib.XSync(d, 0)
+        shot("destination")
+        xt.XTestFakeButtonEvent(d, 2, 1, 0)
+        xt.XTestFakeButtonEvent(d, 2, 0, 0)
+        lib.XSync(d, 0)
+        shot("middle")
+        key(37, 23)
+        shot("switch")
+        key(37, 25)
+        shot("closed")
+        key(37, 50, 28)
+        shot("reopen")
+        for _ in range(11):
+            key(37, 28)
+            time.sleep(0.2)
+        shot("overflow")
+        if app.poll() is not None:
+            raise RuntimeError("Browser exited before the final capture")
+    finally:
+        if app:
+            app.terminate()
+            app.wait(timeout=6)
+        if xway:
+            xway.terminate()
+        sway.terminate()
+        sway.wait(timeout=6)

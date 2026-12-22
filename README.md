@@ -105,6 +105,9 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [Media readiness and event order](docs/armature/measurement-notes.md#21-december-2026-media-readiness) | 8 | 100.00% | 50.00% |
+| [Animation event order and cancellation](docs/armature/measurement-notes.md#21-december-2026-animation-order-and-link-navigation) | 5 | 94.75% | 93.33% |
+| [Link targets and activation](docs/armature/measurement-notes.md#21-december-2026-animation-order-and-link-navigation) | 5 | 100.00% | 91.00% |
 | [HTML line breaks](docs/armature/measurement-notes.md#20-december-2026-line-breaks-and-image-masks) | 4 | 75.00% | 75.00% |
 | [CSS image masks, URL sources](docs/armature/measurement-notes.md#20-december-2026-line-breaks-and-image-masks) | 2 | 100.00% | 100.00% |
 | [Service Worker registration and navigation](docs/armature/measurement-notes.md#7-december-2026-service-worker-registration-storage) | 23 | 88.85% | 90.56% |
@@ -933,18 +936,24 @@ The shell has two layouts, chosen in Settings under Appearance. **Classic** is t
 Classic keeps a tab strip and a toolbar at the top of the window: Back, Forward, Reload, one field for addresses and
 searches, Downloads, the sidebar button and the menu. Tapping Alt on its own opens the menu.
 The arrow at the left of the tab strip opens tab search (Ctrl+Shift+A). Type part of a title or URL,
-then press Enter to switch to the selected tab. Scroll the strip with the wheel to see more titles.
+then press Enter to switch. Regular windows also list matches from other regular windows.
+The desktop controls whether another window can take focus. The wheel and arrows scroll the strip.
+Middle-click or Ctrl+click a link to open it in the background. Adding Shift brings the new tab forward.
 Ctrl+Tab and Ctrl+Shift+Tab cycle forward and backward through the tabs.
 
 - **Tabs** scroll with the wheel when there are more than fit. A right-click on a tab offers Reload, Close, Close
   other tabs and Move to a new group. Tab groups show a name and a coloured mark in the strip.
   Classic asks before closing a group or all other tabs. Click **Undo close** or press Ctrl/Cmd+Shift+T
   once to reopen the recoverable tabs together, including their groups and navigation history.
+  Single tabs reopen in position. Local files can be reopened in the current window. Recovery reloads
+  the page, so form data and scroll position can be lost.
 - **The address field** selects the address on Ctrl/Cmd+L or a click. Typing searches tabs, bookmarks, history and
   commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter in a new tab). The
-  star bookmarks the page. Switching tabs preserves an unfinished edit. Escape cancels it.
+  star bookmarks the page. Selecting it again asks before removal. Hover a link to preview its destination.
+  The zoom percentage resets page zoom when clicked. Switching tabs preserves an unfinished edit. Escape cancels it.
 - **Find** (Ctrl/Cmd+F) shows the current match and count inside the toolbar as you type. Enter and
-  Shift+Enter move between matches. Escape returns to the page. F6 switches between page and toolbar.
+  Shift+Enter move between matches. Escape returns to the page. F3 and Ctrl+G repeat the last Find.
+  Hold Shift to move backwards. F6 switches between page and toolbar.
 - [Classic usability report](docs/armature/classic-usability.md) and [paired browser tests](etc/classic/README.md).
 - **The bookmarks toolbar** (Ctrl/Cmd+Shift+B) shows bookmarks under the toolbar.
 - **The sidebar** holds Tabs, Bookmarks and History panels (Ctrl/Cmd+B and Ctrl/Cmd+H). Drag its edge to resize it.

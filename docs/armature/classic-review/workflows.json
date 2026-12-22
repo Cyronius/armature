@@ -41,6 +41,48 @@
       "Recover an HTTP form",
       "",
       "Close the page and reopen it. Check the Notes field."
+    ],
+    [
+      "Links",
+      "Preview a link",
+      "",
+      "Hover over the line spacing link. Look at the lower left of the window."
+    ],
+    [
+      "Find",
+      "Resume Find",
+      "",
+      "Find river and press Escape, then F3. Check which paragraph is highlighted."
+    ],
+    [
+      "Zoom",
+      "Page zoom",
+      "",
+      "Press Ctrl+Plus twice. Look for the current zoom level and a way to reset it."
+    ],
+    [
+      "Tabs",
+      "Reopen a local file",
+      "",
+      "Open a second file, switch tabs, close one and reopen it. Check that both tabs return."
+    ],
+    [
+      "Tabs",
+      "Crowded tab strip",
+      "",
+      "Open eleven more tabs. Look for a way to reach the first tab without a wheel."
+    ],
+    [
+      "Bookmarks",
+      "Second bookmark action",
+      "",
+      "Bookmark the page, dismiss the prompt and press Ctrl+D again. Check whether removal is reversible."
+    ],
+    [
+      "Tabs",
+      "Search other windows",
+      "",
+      "In a second window, search for Field with Ctrl+Shift+A. This comparison uses Classic only."
     ]
   ],
   "series": {
@@ -101,6 +143,88 @@
         "image": "workflows/4-1.png",
         "note": "No match",
         "title": "No match"
+      },
+      "5": {
+        "image": "workflows/5-r1.png",
+        "note": "Middle-click a link",
+        "title": "Middle-click a link"
+      },
+      "8": {
+        "image": "workflows/8-r1.png",
+        "note": "Preview a link",
+        "title": "Preview a link"
+      },
+      "9": {
+        "image": "workflows/9-r1.png",
+        "note": "Resume Find",
+        "title": "Resume Find"
+      },
+      "10": {
+        "image": "workflows/10-r1.png",
+        "note": "Page zoom",
+        "title": "Page zoom"
+      },
+      "11": {
+        "image": "workflows/11-r1.png",
+        "note": "Reopen a local file",
+        "title": "Reopen a local file"
+      },
+      "12": {
+        "image": "workflows/12-r1.png",
+        "note": "Crowded tab strip",
+        "title": "Crowded tab strip"
+      },
+      "13": {
+        "image": "workflows/13-r1.png",
+        "note": "Second bookmark action",
+        "title": "Second bookmark action"
+      },
+      "14": {
+        "image": "workflows/14-r1.png",
+        "note": "Search other windows",
+        "title": "Search other windows"
+      }
+    },
+    "Round 2 · Classic": {
+      "5": {
+        "image": "workflows/5-r2.png",
+        "note": "Middle-click a link",
+        "title": "Middle-click a link"
+      },
+      "8": {
+        "image": "workflows/8-r2.png",
+        "note": "Preview a link",
+        "title": "Preview a link"
+      },
+      "9": {
+        "image": "workflows/9-r2.png",
+        "note": "Resume Find",
+        "title": "Resume Find"
+      },
+      "10": {
+        "image": "workflows/10-r2.png",
+        "note": "Page zoom",
+        "title": "Page zoom"
+      },
+      "11": {
+        "image": "workflows/11-r2.png",
+        "note": "Reopen a local file",
+        "title": "Reopen a local file"
+      },
+      "12": {
+        "image": "workflows/12-r2.png",
+        "note": "Crowded tab strip",
+        "title": "Crowded tab strip"
+      },
+      "13": {
+        "image": "workflows/13-r2.png",
+        "note": "Second bookmark action",
+        "title": "Second bookmark action"
+      },
+      "14": {
+        "image": "workflows/14-r2.png",
+        "note": "Search other windows",
+        "title": "Search other windows"
       }
     },
     "Firefox": {
@@ -138,6 +262,36 @@
         "image": "workflows/7-2.png",
         "note": "Recover an HTTP form",
         "title": "Recover an HTTP form"
+      },
+      "8": {
+        "image": "workflows/8-ff.png",
+        "note": "Preview a link",
+        "title": "Preview a link"
+      },
+      "9": {
+        "image": "workflows/9-ff.png",
+        "note": "Resume Find",
+        "title": "Resume Find"
+      },
+      "10": {
+        "image": "workflows/10-ff.png",
+        "note": "Page zoom",
+        "title": "Page zoom"
+      },
+      "11": {
+        "image": "workflows/11-ff.png",
+        "note": "Reopen a local file",
+        "title": "Reopen a local file"
+      },
+      "12": {
+        "image": "workflows/12-ff.png",
+        "note": "Crowded tab strip",
+        "title": "Crowded tab strip"
+      },
+      "13": {
+        "image": "workflows/13-ff.png",
+        "note": "Second bookmark action",
+        "title": "Second bookmark action"
       }
     }
   }

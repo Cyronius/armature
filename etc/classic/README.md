@@ -52,3 +52,26 @@ the pictures before drawing conclusions. Focus and scroll are comparable probes 
 50 sites. They cannot establish successful playback, shopping, editing or sign-in. Keep all
 attempts, including errors, and repeat questionable runs under quiet conditions before
 attributing a timing difference to an engine change.
+
+## Repeat the desktop review
+
+On Linux with Sway, Xwayland, libXtst, grim and a US keyboard layout, collect both sequences
+in private temporary profiles. Inspect the frames rather than inferring success from process
+exit. Each session has its own display. These runs use software rendering.
+
+```sh
+python etc/classic/desktop.py firefox /tmp/classic-windows
+python etc/classic/desktop.py target/release/servoshell /tmp/classic-windows
+```
+
+Check successive “river” matches after Escape, the zoom reset, hovered destination, background
+middle-click, switch, close, reopen and overflow controls. Load `etc/classic/animation-order.html`
+in a headed build for the separate 192-event regression. Expect a PASS line in the page.
+
+For failed website screenshots run
+`python etc/classic/capture.py /tmp/classic/candidate --binary target/release/servoshell`.
+This captures the page area of a Classic window after eight seconds without waiting for driver screenshot
+readiness. Keep the original JSON and error. The viewer labels this separate visit. Copy the
+numbered run folders beside `workflows.json` to browse everything together. Regenerating
+the report there also refreshes `metrics.tsv` when website runs are present. Keep the raw
+screenshots, page excerpts, profiles and logs local.

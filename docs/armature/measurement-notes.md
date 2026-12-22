@@ -1,5 +1,44 @@
 # Armature: how the conformance numbers were measured
 
+## 21 December 2026 media readiness
+
+The final Round 2 release ran the 16 cases below plus eight explicit IDs under
+`html/semantics/embedded-content/media-elements/`. Each media file passed two synchronous
+subtests. The two async events never arrived (NOTRUN, harness TIMEOUT). The same eight
+timeouts occurred with the previous release `9b59093f1e2` on a separate run. The per-ID mean
+is 50.00% in Armature, 100.00% in [Firefox 161.0][timing-firefox-report] (4/4 each).
+The full targeted run took 60.8 s on two workers. The previous binary reran the eight
+files in 35.7 s on three workers. No expectations changed.
+
+* `event_loadeddata.html` and `event_loadeddata_noautoplay.html`
+* `event_loadedmetadata.html` and `event_loadedmetadata_noautoplay.html`
+* `event_order_durationchange_resize_loadedmetadata.html` and `event_order_loadedmetadata_loadeddata.html`
+* `readyState_during_canplay.html` and `readyState_during_loadedmetadata.html`
+
+## 21 December 2026 animation order and link navigation
+
+Release Linux build based on `9b59093f1e2`, software rendering, two workers. Five explicit
+animation IDs passed 50/52 subtests. The previously recorded failures were simultaneous start
+and end events and the ::marker case. The per-ID fractions in order were 5/5, 4/6, 32/32, 1/1
+and 8/8. Firefox 161.0 reported 4/5, 6/6, 30/32, 1/1 and 8/8 on the same IDs. Mean scores
+were 93.33% and 94.75% respectively.
+
+* `css/css-animations/{cancel-events-on-remove,event-order.tentative,event-dispatch.tentative}.html`
+* `css/css-transitions/transition-cancel-elapsed-time-on-removal.html`
+* `web-animations/timing-model/animations/canceling-an-animation.html`
+
+The five link tests live under `html/semantics/links/links-created-by-a-and-area-elements/`.
+These are `htmlanchorelement_noopener.html`, `target_blank_implicit_noopener.html`,
+`target_blank_implicit_noopener_base.html`, `target_blank_useractivation.html` and
+`target_blank_useractivation_multi_globals.html`. The fractions were 4/5, 13/13, 13/13,
+3/4 and 2/2, a mean of 91.00%. The image map mouse click timed out as expected. Firefox
+passed all 37 subtests (100.00%). The separate desktop tests exercise modifier handling with
+the ordinary tab delegate. WebDriver opens separate windows for these navigations.
+
+Reran the preceding six break and mask cases with the same results. All 16 files matched
+expectations in 15.8 seconds. The local 192-cancellation case is outside the WPT scores.
+Firefox figures use the [161.0 report][timing-firefox-report]. Whole-suite totals are unchanged.
+
 ## 20 December 2026 line breaks and image masks
 
 The Linux release build from the working tree based on `66a630e6e20` ran six reftests twice with

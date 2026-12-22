@@ -75,6 +75,119 @@ The full 50-site collection, long-session tests and further independent rounds a
 
 Questions skipped: the user authorized ongoing implementation and reevaluation.
 
+### Round 1 recheck · 9b59093f1e2
+
+Method: dual-agent (A: alex1, jordan1, sam1, riley1, casey1, heavy1, convert1 · B: detector1)
+
+The release contains `cde56421aa5` (layout and masking), `85c33afb3ce` (expectation)
+and `45c1c11b517` (Classic). The last commit adds the viewer and tests. Verified the tip on
+`origin/improvement/classic-daily-driver` before opening new isolated windows for this review.
+The static check of the frozen chrome document returned no flags. Runtime observations follow.
+A dash means the reviewer supplied no separate Firefox score.
+
+| Reviewer | Classic H1–10 | Classic | Firefox | Result |
+|---|---|---:|---:|---|
+| Alex | 3 4 3 3 3 3 3 4 2 3 | 31 | — | Address caret and Find survived switching. F3 and Ctrl+G after Escape did nothing. |
+| Jordan | 3 4 2 3 2 3 3 4 2 2 | 28 | 33 | A second star click removed the bookmark silently. Back changed the fragment without returning to the earlier position. |
+| Sam | 2 4 2 3 2 3 2 4 3 2 | 27 | 35 | After finding “river” in section 7 and pressing Escape, Tab jumped back to Notes. At 200%, tabbing could move below the viewport. |
+| Riley | 2 3 2 3 2 3 3 4 3 2 | 27 | 35 | During a 2.6 s wait for headers, Escape did not cancel navigation. The error omitted the port. |
+| Casey | 3 4 2 3 2 3 3 4 2 3 | 29 | 36 | Switching preserved a note and a partial address. Reopening lost the HTTP note and scroll position. |
+| Heavy daily driver | 2 4 2 3 3 3 3 3 1 3 | 27 | — | Local files did not reopen. Search was limited to one window. Overflow had no visible controls. |
+| Firefox convert | 3 3 2 2 2 3 3 3 2 2 | 25 | — | Middle-click interrupted reading. The bookmarks menu survived an address edit. Local file reopen failed. |
+
+Mean **27.7/40**, up 3.9 points before rounding. Lowest **25**. This round found new P1
+issues. The streak without a new critical or high-severity finding is zero.
+
+| ID | Severity | Reports | Impact and next test |
+|---|---|---:|---|
+| UX-16 | P1 | 1 | Focus moves off screen at 200%. Follow focus through links 7–11. |
+| UX-17 | P1 | 1 | Find loses the starting point for keyboard navigation on Escape. |
+| UX-18 | P1 | 1 | Back from an in-page link leaves the wrong paragraph on screen. |
+| UX-19 | P1 | 1 | Accidental second click deletes a bookmark. |
+| UX-20 | P2 | 1 | F3 and Ctrl+G should repeat the last Find in either direction. |
+| UX-21 | P2 | 1 | A menu survives Ctrl+L or a new tab. |
+| UX-22 | P2 | 1 | Ctrl+Shift+W does not close a window. Test recovery first. |
+
+### Website baseline · installed release 10255f234dc
+
+[50 signed-out comparisons](classic-review/observations.tsv) with Firefox 162.0.1.
+Firefox produced 50 WebDriver images. Armature produced 39 with WebDriver and 11 on a
+separate headed retry at eight seconds. The retry supplies visual evidence only. Viewport
+differences remain in the [measurements](classic-review/metrics.tsv). The viewer labels them.
+
+| First viewport review | Sites |
+|---|---:|
+| Similar / cosmetic | 8 / 8 |
+| Disruptive difference / unusable | 14 / 3 |
+| Access gate / different live content | 8 / 7 |
+| Crash / incomplete | 1 / 1 |
+
+| ID | Priority | Reproduction and next action |
+|---|---|---|
+| WEB-01 | P0 | Twitch (#33) showed an animation ordering panic. Focus and scroll succeeded on the crash document itself. Check detached animation targets and repeat on the site. |
+| WEB-02 | P1 | Blank or unusable applications. Inspect first script exceptions and stalled requests against the Firefox render. |
+| WEB-03 | P1 | Eleven screenshots failed on the driver path. Separate paint stability waits from browsing failures. |
+| WEB-04 | P1 | Compare mask icons on MDN (#7) and line breaks on Rust (#8) after the first release. |
+| WEB-05 | P2 | Inspect placeholder paint and selection on multiple search sites with a reduced form. |
+
+The original run observed document completion on 46 Armature and 49 Firefox loads. Their
+medians were 1264.5 and 1143 ms respectively. Process-tree RSS medians were 458.5 and
+1486.5 MiB. Shared pages may be counted repeatedly. The median focus command took 11.6 ms
+over 39 Armature samples and 20.3 ms over 50 Firefox samples. These populations include
+failed site journeys. They cannot establish a browser speed advantage.
+
+### Round 1 full website repeat
+
+All 50 entries ran again in both browsers. A second visit in a regular Classic window
+provided nine of the 50 Armature images. Firefox supplied 50 driver captures. The five
+earlier paired pilot visits are part of this set. On the repeated visits Armature reported
+42 complete documents (median 1176 ms), 49 RSS samples (median 471 MiB) and 48 focus
+commands (median 13.4 ms). Firefox reported 48, 50 and 50 respectively (1227.5 ms,
+1470 MiB and 18.65 ms). The rest of the machine was in use, including a release build.
+
+The first page of MDN (#7) now shows the navigation icons and Rust (#8) lost its extra
+line, moving the green section up to the Firefox position. WEB-04 is verified for these
+two examples. GitHub (#11) still took 5481 ms against 1633 ms on Firefox. Twitch (#33)
+again reported a comparison panic. On Reddit (#21) and Figma (#43) the processes exited
+after an assertion at `libswscale/swscale_internal.h:777` (WEB-06, P0). Both logs show
+an unspecified video pixel format. A separate desktop picture does not clear the failure.
+
+### Round 2 · Remain on the current task
+
+Commits `2b54fc67123` (animations), `411df15ed11` (media) and `8da5adba17b` (browser).
+
+The next batch prioritized interruptions during reading, accidental deletion, recovery
+and two engine crashes. The review viewer now opens on the earliest and latest available
+Classic capture and identifies the round under each menu. Firefox remains selectable.
+Use the Websites view and choose the same numbered site on either side. The complete
+series are `original` and `round1`. The six-site `round2a` series predates the decoder
+change. The eight-site `round2` run uses the final binary for this batch.
+
+| Issue | Desktop check and result |
+|---|---|
+| UX-05 | [Middle-click](classic-review/workflows/5-r2.png) and Ctrl+click left Field notes active. Ctrl+Tab brought the sample into view. |
+| UX-02 | [Reopening a local file](classic-review/workflows/11-r2.png) restored the second tab. Form text and scroll recovery remain open. |
+| UX-07 | [Search reached the other window](classic-review/workflows/14-r2.png). The isolated X server has no window manager. A test listener observed the request for the correct XID and honored it. Ctrl+L then selected the target address. Native Wayland focus transfer remains unverified. |
+| UX-09, UX-10 | [Hover](classic-review/workflows/8-r2.png) shows the destination. The [crowded strip](classic-review/workflows/12-r2.png) shows arrows. |
+| UX-12, UX-19 | The [zoom button](classic-review/workflows/10-r2.png) displayed 120%. A second bookmark action [focused Keep](classic-review/workflows/13-r2.png). |
+| UX-20, UX-21 | Find advanced to [2 of 100](classic-review/workflows/9-r2.png) with F3 and 3 with Ctrl+G after Escape. The simulated Ctrl+L path dismissed the menu. |
+| WEB-01 | The 192-event detached-tree case failed on Round 1 and passed on both Round 2 builds. Twitch showed channels and a black player on both desktop retries. Navigation still timed out in WebDriver. |
+| WEB-06 | Conversion now starts with a decoded video frame. Both live tests again logged unknown formats in the MP4 header. Neither repeated the fatal assertion. Reddit timed out on focus. Figma returned to the original offset but took 1546.8 ms to focus. Both needed desktop captures. |
+
+Linux release builds succeeded in 9m20s and 35s with the unrelated working-tree change
+excluded. The release executable SHA-256 begins `bcd462922015`. All 49 simulated workflow
+checks passed. The desktop checks used fresh profiles and software rendering. No screen
+reader or full-day session has been verified. No score is assigned for these implementation
+checks. Reviewers will score the published build independently.
+
+The final 24-file WPT run matched 16 expectations. All eight new media probes timed out on
+both this release and the previous release. WEB-07 (P1) tracks the media input queue.
+Loading the local movie_5.webm and sound_5.oga fixtures showed download progress and
+suspend, then readyState 0 after 2.2 seconds in both browsers under test (Classic rounds
+1 and 2). Both decoder unit tests passed, including format and dimension changes. Tidy
+reported existing EyeDropper documentation and EOF issues, dependency licenses, duplicates
+and advisories. All five comparison scripts passed Ruff.
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

@@ -24,6 +24,7 @@ button:hover{background:#354660}
 #site{max-width:30vw}
 #query{width:150px}
 main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;min-height:0;background:var(--line)}
+@media(min-width:781px){main{grid-template-rows:auto minmax(0,1fr);row-gap:0}main article{display:grid;grid-row:span 2;grid-template-rows:subgrid}main .heading{align-content:start}}
 article{display:flex;flex-direction:column;min-height:0;background:#171f2b}
 .heading{padding:10px 16px;align-items:baseline}
 .heading select{max-width:100%;font-weight:600;color:var(--blue)}
@@ -38,11 +39,19 @@ footer{border-top:1px solid var(--line)}
 #notes{margin:0;padding:16px 20px;max-height:40vh;overflow:auto;border-top:1px solid var(--line);background:#202a38}
 #notes p{max-width:82ch}
 #notes h2{font-size:16px;margin:0 0 6px}
+#review{max-width:min(94vw,820px);max-height:90vh;overflow:auto;color:inherit;background:#171f2b;border:1px solid #485872;border-radius:12px;padding:24px}
+#review::backdrop{background:#080c12cc}
+#review h2{font-size:22px;margin:0 0 14px}
+#review table{border-collapse:collapse;text-align:left;width:100%;font-variant-numeric:tabular-nums}
+#review td,#review th{padding:6px;border-bottom:1px solid var(--line)}
+#review meter{width:90px;max-width:10vw;margin-left:8px}
+#review p{max-width:76ch;color:var(--muted)}
 [hidden]{display:none!important}
 @media(max-width:780px){main{grid-template-columns:1fr;grid-template-rows:1fr 1fr}header,nav,footer{padding:6px 10px}#site{max-width:60vw}.metrics{font-size:12px}.heading{padding:6px 10px}#keys{display:none}}
 </style>
 <header>
 <strong>Armature Classic</strong>
+<button id="report" hidden>Review</button>
 <select id="mode" aria-label="Comparison type"><option value="web">Websites</option><option value="ux">Browser workflows</option></select>
 <button id="notesButton" aria-controls="notes" aria-expanded="false">Reading the results</button>
 <label class="space"><input id="sync" style="min-height:0" type="checkbox" checked> Sync scroll</label>
@@ -67,11 +76,45 @@ footer{border-top:1px solid var(--line)}
 <p>Load measures the elapsed time from WebDriver navigation until the first observed complete document. Focus measures the round trip for locating and focusing one visible link, button or search input. Scroll probes move down 400 CSS pixels and back. A dash means the measurement is unavailable or the page did not scroll. RSS sums the process tree at capture and double-counts shared pages.</p>
 <p>These are single cold visits under shared machine load, with live sites and software rendering. Treat the timings as diagnostics. Timed-out visits, unequal viewports, different site content and verification pages cannot support speed claims.</p>
 </section>
+<dialog id="review" aria-labelledby="review-title">
+<button style="float:right" id="closeReview">Close</button>
+<h2 id="review-title">Classic usability</h2>
+<table id="scores"></table>
+<div id="findings"></div>
+</dialog>
 <script type="application/json" id="data"><!--DATA--></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
 const db = JSON.parse($("data").textContent);
+if (db.reviews) {
+  const {personas,rounds,findings}=db.reviews;
+  const table=$("scores");
+  const header=table.insertRow();
+  for(const name of ["Reviewer",...rounds.map(r=>r.name)]){
+    const th=document.createElement("th");
+    th.textContent=name; header.append(th);
+  }
+  [...personas,"Mean / 40"].forEach((name,i)=>{
+    const row=table.insertRow();
+    row.insertCell().textContent=name;
+    for(const {scores} of rounds){
+      const cell=row.insertCell();
+      const value=scores[i] ?? (scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1);
+      cell.textContent=value;
+      const meter=document.createElement("meter");
+      meter.max=40; meter.low=32; meter.high=36; meter.optimum=40; meter.value=value;
+      cell.append(meter);
+    }
+  });
+  for(const text of [...findings,...rounds.map(r=>r.name+" · "+r.revision)]){
+    const p=document.createElement("p");
+    p.textContent=text; $("findings").append(p);
+  }
+  $("report").hidden=false;
+  $("report").onclick=()=>$("review").showModal();
+  $("closeReview").onclick=()=>$("review").close();
+}
 const panels = [...document.querySelectorAll("article")];
 const views = panels.map(panel => panel.querySelector(".viewport"));
 let cases, series, scale = 0, locked = false;
@@ -83,12 +126,15 @@ function chooseMode() {
   cases = ux ? db.workflows.sites : db.sites;
   series = ux ? db.workflows.series : db.series;
   const labels = Object.keys(series);
-  const widest = labels.reduce((best,key)=>Object.keys(series[key]).length>Object.keys(series[best]).length ? key : best, labels[0]);
+  const widest = labels.reduce((best,key)=>Object.keys(series[key]).length>=Object.keys(series[best]).length ? key : best, labels[0]);
   const paired = Math.max(0,labels.indexOf(widest)) & ~1;
   panels.forEach((panel,i)=>{
     const select=panel.querySelector("select");
     select.replaceChildren(...labels.map(k=>new Option(k,k)));
-    select.selectedIndex=ux ? Math.min(i,labels.length-1) : paired+i;
+    if (ux) {
+      select.prepend(i ? new Option("Latest Classic capture","latest") : new Option("Earliest Classic capture","earliest"));
+      select.selectedIndex=0;
+    } else select.selectedIndex=paired+i;
     select.onchange=draw;
   });
   $("query").value="";
@@ -96,7 +142,7 @@ function chooseMode() {
 }
 function filter() {
   const old=value(), query=$("query").value.trim().toLowerCase();
-  const list = cases.flatMap(([category,name],i) => (category+" "+name).toLowerCase().includes(query) ?
+  const list = cases.flatMap(([category,name,,note],i) => (category+" "+name+" "+(note||"")).toLowerCase().includes(query) ?
       [new Option(category+" · "+name, i+1)] : []);
   $("site").replaceChildren(...list);
   if (list.some(opt=>Number(opt.value)===old)) $("site").value=old;
@@ -109,12 +155,16 @@ function draw() {
   if(item?.[2]) $("source").href=item[2];
   $("caption").textContent=item?.[3] || (item ? item[1] : "No matching cases");
   panels.forEach((panel,i)=>{
-    const record=series[panel.querySelector("select").value]?.[value()];
+    const selected=panel.querySelector("select").value;
+    const auto=selected==="latest" || selected==="earliest";
+    const runs=Object.keys(series).filter(key=>key.includes("Classic") && series[key][value()]);
+    const label=auto ? runs[selected==="latest" ? runs.length-1 : 0] : selected;
+    const record=series[label]?.[value()];
     const box=views[i], metrics=panel.querySelector(".metrics");
     box.replaceChildren();
-    metrics.textContent=record?.note || (!record ? "" :
+    metrics.textContent=(auto && label ? label+"  ·  " : "")+(record?.note || (!record ? "" :
       ["Load "+metric(record.load," ms"),"Focus "+yes(record.focus?.[0])+" "+metric(record.response," ms"),
-       "Scroll "+yes(record.scroll),"Return "+yes(record.return),metric(record.rss," MiB RSS"),record.viewport?.join(" × ")].filter(Boolean).join("  ·  "));
+       "Scroll "+yes(record.scroll),"Return "+yes(record.return),metric(record.rss," MiB RSS"),record.viewport?.join(" × ")].filter(Boolean).join("  ·  ")));
     panel.querySelector(".info").textContent=[record?.error,record?.captureError,record?.warning].filter(Boolean).join(" · ");
     if(record?.image){
       const img=new Image();
@@ -169,7 +219,7 @@ $("notesButton").onclick=()=>{
   $("notesButton").setAttribute("aria-expanded",String(!$("notes").hidden));
 };
 document.addEventListener("keydown",event=>{
-  if(event.ctrlKey || event.altKey || event.metaKey) return;
+  if(event.ctrlKey || event.altKey || event.metaKey || $("review").open) return;
   if(event.target.matches("input,select")){
     if(event.key==="Escape")event.target.blur();
     return;

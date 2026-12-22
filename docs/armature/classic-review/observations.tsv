@@ -1,0 +1,50 @@
+1	Similar	Search controls line up. Verify typing in the search box.
+2	Disruptive	The row of story tiles is absent in the Armature capture.
+3	Cosmetic	The empty search prompt appears selected in Armature.
+4	Cosmetic	Search placeholder and microphone styling differ.
+5	Cosmetic	The search magnifier is missing or faint.
+6	Variant	Campaign content differs. The language list is open in Armature.
+7	Disruptive	Black squares replace navigation masks. Compare Round 1.
+8	Disruptive	A second break separates the introductory lines. Compare Round 1.
+9	Similar	Documentation navigation and heading align.
+10	Cosmetic	The input and source icons differ. Viewport heights differ.
+11	Disruptive	File rows appear, but commit metadata is incomplete at capture.
+12	Disruptive	The file list is absent and the navigation is compressed.
+13	Gated	Both sessions reached verification. Neither rendered a usable question list.
+14	Gated	Armature reached verification instead of the package.
+15	Disruptive	Black squares replace small interface icons in several regions.
+16	Similar	Header, ordering and story density match closely.
+17	Variant	Desktop retry has a bottom prompt. Headline spacing differs.
+18	Gated	Verification requests prevent a comparable news journey.
+19	Variant	Similar masthead with different support prompts on the headed retry.
+20	Gated	Armature reached verification. Firefox showed news content.
+21	Variant	Dark mode and a sign-in prompt differ from the Firefox capture.
+22	Unusable	Armature is blank. Firefox has a partial feed.
+23	Disruptive	Feed content and layout differ. A connection message appears at bottom right.
+24	Disruptive	Plain fallback topic list instead of the styled forum and navigation.
+25	Similar	Story list and navigation align closely.
+26	Gated	Firefox got an interstitial. Armature desktop retry showed product tiles.
+27	Gated	Armature shows an error page where Firefox shows the shopping homepage.
+28	Gated	Access restricted in Armature. Firefox shows product cards.
+29	Disruptive	Hero tiles are missing or mis-sized. The cookie banner appears in both.
+30	Cosmetic	Hero artwork and promotional content differ. Viewport heights differ.
+31	Disruptive	Armature lacks the navigation rail and header actions.
+32	Disruptive	The top of the hero is clipped or scrolled out of view.
+33	Crash	Animation playback ordering panicked. Focusing Reload is a failed site task.
+34	Variant	Similar hero on the separate desktop capture. Compare the header links.
+35	Unusable	Archive body is blank below the navigation in Armature.
+36	Similar	Street tiles, controls and welcome panel align.
+37	Disruptive	Map rendered, but several controls and search actions are absent.
+38	Incomplete	Neither engine shows usable map imagery at capture.
+39	Similar	Image, navigation and main text agree closely.
+40	Similar	Both engines show the product landing page. No editing was attempted.
+41	Gated	Both engines show a sign-in wall. No account was used.
+42	Disruptive	Headline weight, wraps and media placement differ substantially.
+43	Variant	Different animation point and sign-in prompt on the desktop retry.
+44	Cosmetic	Body copy and illustration align. Header and graphic accents differ.
+45	Similar	Drawing canvas, toolbar and help align. Editing was not assessed.
+46	Variant	Light and dark frames differ on the separate desktop retry.
+47	Unusable	Only the search box appears on the Armature desktop retry.
+48	Cosmetic	The input prompt appears selected in Armature.
+49	Disruptive	Lead images and story grid differ. Verify right-to-left text and media.
+50	Cosmetic	Similar layout with different typography and wraps.

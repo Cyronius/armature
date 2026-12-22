@@ -1,0 +1,87 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+"""Collect an independent headed frame when a WebDriver screenshot fails."""
+
+import argparse
+from contextlib import ExitStack
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+
+from PIL import Image
+
+
+def shutdown(proc):
+    proc.terminate()
+    try:
+        proc.wait(3)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+
+
+def capture(folder, binary, url, path):
+    env = dict(
+        os.environ,
+        WLR_BACKENDS="headless",
+        WLR_RENDERER="pixman",
+        WLR_LIBINPUT_NO_DEVICES="1",
+        LIBGL_ALWAYS_SOFTWARE="1",
+        XDG_RUNTIME_DIR=str(folder),
+        XDG_CONFIG_HOME=str(folder),
+        XDG_CACHE_HOME=str(folder / "cache"),
+        TZ="UTC",
+    )
+    for name in ["DISPLAY", "WAYLAND_DISPLAY", "SWAYSOCK", "WAYLAND_SOCKET"]:
+        env.pop(name, None)
+    config = folder / "sway.conf"
+    config.write_text("output * mode 1280x882\ndefault_border none\nxwayland disable\n")
+    with ExitStack() as stack:
+        log = stack.enter_context(path.with_suffix(".log").open("w"))
+        compositor = subprocess.Popen(["sway", "-c", str(config)], env=env, stdout=log, stderr=log)
+        stack.callback(shutdown, compositor)
+        for _ in range(60):
+            sockets = [p for p in folder.glob("wayland-*") if p.is_socket()]
+            if sockets:
+                break
+            time.sleep(0.1)
+        if not sockets:
+            raise RuntimeError("No isolated display")
+        env["WAYLAND_DISPLAY"] = sockets[0].name
+        app = subprocess.Popen(
+            [binary, "--window-size=1280x882", "--web-chrome", "--config-dir=" + str(folder / "profile"), url],
+            env=env,
+            stdout=log,
+            stderr=log,
+        )
+        stack.callback(shutdown, app)
+        time.sleep(8)
+        if app.poll() is not None:
+            raise RuntimeError(f"Browser exited with status {app.returncode}")
+        # Fresh Classic profiles reserve an 82-pixel strip and toolbar.
+        subprocess.run(["grim", "-g", "0,82 1280x800", str(path)], env=env, check=True, timeout=8)
+        with Image.open(path) as image:
+            image.save(path.with_suffix(".webp"), quality=86)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run", type=Path)
+    parser.add_argument("--binary", default="target/release/servoshell")
+    args = parser.parse_args()
+    with open(args.binary, "rb") as file:
+        if hashlib.file_digest(file, "sha256").hexdigest() != json.loads((args.run / "run.json").read_text())["binary"]:
+            parser.error("Use the same executable as the WebDriver run")
+    for entry in sorted(args.run.glob("??-armature.json")):
+        path = entry.with_name(entry.stem + "-headed.png")
+        if path.exists() or entry.with_suffix(".png").exists():
+            continue
+        item = json.loads(entry.read_text())
+        print(item["site"], item["name"], flush=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            capture(Path(tmp), args.binary, item["url"], path)
