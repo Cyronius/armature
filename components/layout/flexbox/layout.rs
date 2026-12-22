@@ -224,10 +224,12 @@ impl FlexLineItem<'_> {
         );
 
         let adjust_baseline = |baseline: Au| {
+            // This offset was measured before auto margins were resolved.
+            // Keep the displacement from the distributed free space.
             baseline + item_content_cross_start_position -
                 self.item.border.cross_start -
                 self.item.padding.cross_start -
-                item_margin.cross_start
+                self.item.margin.cross_start.auto_is(Au::zero)
         };
 
         let baselines = self

@@ -208,6 +208,17 @@ impl From<ServoLayoutNode<'_>> for BaseFragmentInfo {
                 },
                 &local_name!("input") => {
                     flags.insert(FragmentFlags::IS_INPUT_ELEMENT);
+                    let kind = element
+                        .attribute_as_str(&ns!(), &local_name!("type"))
+                        .unwrap_or("");
+                    if ![
+                        "checkbox", "radio", "file", "range", "image", "color", "hidden",
+                    ]
+                    .iter()
+                    .any(|non_text| kind.eq_ignore_ascii_case(non_text))
+                    {
+                        flags.insert(FragmentFlags::HAS_CONTROL_TEXT_BASELINE);
+                    }
                     if element
                         .attribute(&ns!(), &local_name!("type"))
                         .is_some_and(|attr| {
@@ -221,7 +232,9 @@ impl From<ServoLayoutNode<'_>> for BaseFragmentInfo {
                     }
                 },
                 &local_name!("button") => {
-                    flags.insert(FragmentFlags::IS_BUTTON);
+                    flags.insert(
+                        FragmentFlags::IS_BUTTON | FragmentFlags::HAS_CONTROL_TEXT_BASELINE,
+                    );
                 },
                 _ => {},
             }
@@ -250,7 +263,7 @@ impl From<ServoLayoutNode<'_>> for BaseFragmentInfo {
 bitflags! {
     /// Flags used to track various information about a DOM node during layout.
     #[derive(Clone, Copy, Debug)]
-    pub(crate) struct FragmentFlags: u16 {
+    pub(crate) struct FragmentFlags: u32 {
         /// Whether or not the node that created this fragment is a `<body>` element on an HTML document.
         const IS_BODY_ELEMENT_OF_HTML_ELEMENT_ROOT = 1 << 0;
         /// Whether or not the node that created this Fragment is a `<br>` element, or a `::before`
@@ -299,6 +312,8 @@ bitflags! {
         /// `containertimingignore` attribute, so that it and its descendants do not
         /// contribute to any enclosing container root.
         const IS_CONTAINER_TIMING_IGNORE = 1 << 15;
+        /// A text field or text button exports its contents' baseline even when clipped.
+        const HAS_CONTROL_TEXT_BASELINE = 1 << 16;
     }
 }
 

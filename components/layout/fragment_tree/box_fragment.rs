@@ -229,7 +229,14 @@ impl BoxFragment {
         //
         // This applies even if there is no baseline set, so we unconditionally set the value here
         // and ignore anything that is set via [`Self::with_baselines`].
-        if style.establishes_scroll_container(self.base.flags) {
+        // Input editors clip overflow so the caret can scroll horizontally.
+        // This implementation detail must not replace the text baseline with
+        // the bottom border. Buttons likewise export the centered contents.
+        let control_baseline = baselines.last.is_some() &&
+            self.base
+                .flags
+                .contains(FragmentFlags::HAS_CONTROL_TEXT_BASELINE);
+        if !control_baseline && style.establishes_scroll_container(self.base.flags) {
             let content_rect_size = self.content_rect().size.to_logical(writing_mode);
             let padding = self.padding.to_logical(writing_mode);
             let border = self.border.to_logical(writing_mode);

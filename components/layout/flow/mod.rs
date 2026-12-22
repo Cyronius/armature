@@ -505,38 +505,56 @@ impl BlockFormattingContext {
             ));
         }
 
-        // Buttons center their contents in the block axis. Therefore, create an `AnonymousFragment`
-        // that contains the fragments of the contents, and place it as desired.
+        // Center buttons and single-line editors in the block axis. An editor's
+        // inner flex container already stretches to a definite height, but it
+        // can't resolve that stretch against an auto height with a minimum.
         // TODO: Use `align-content` instead, see https://github.com/w3c/csswg-drafts/issues/14190
         if let Some(base) = base &&
             base.base_fragment_info
                 .flags
-                .contains(FragmentFlags::IS_BUTTON)
+                .intersects(FragmentFlags::IS_BUTTON | FragmentFlags::HAS_CONTROL_TEXT_BASELINE)
         {
             flow_layout.depends_on_block_constraints = true;
             let final_block_size = lazy_block_size.resolve(|| content_block_size);
-            let align_fragment_rect = LogicalRect {
-                start_corner: LogicalVec2 {
-                    inline: Au::zero(),
-                    block: Au::zero().max((final_block_size - content_block_size) / 2),
-                },
-                size: LogicalVec2 {
-                    inline: containing_block.size.inline,
-                    block: content_block_size,
-                },
+            // The exported text baselines move with the anonymous content box.
+            // Otherwise a tall button paints centered text while its siblings
+            // align to the pre-centering position.
+            let block_offset = Au::zero().max((final_block_size - content_block_size) / 2);
+            if base
+                .base_fragment_info
+                .flags
+                .contains(FragmentFlags::HAS_CONTROL_TEXT_BASELINE)
+            {
+                flow_layout.baselines = flow_layout.baselines.offset(block_offset);
             }
-            .as_physical(Some(containing_block));
-            positioning_context.adjust_static_position_of_hoisted_fragments_with_offset(
-                &align_fragment_rect.origin.to_vector(),
-                previous_positioning_context_len,
-            );
-            let align_fragment = PositioningFragment::new_anonymous(
-                base.style.clone(),
-                align_fragment_rect,
-                flow_layout.fragments,
-                false, /* is_line_box */
-            );
-            flow_layout.fragments = vec![Fragment::Positioning(align_fragment)];
+            if block_offset != Au::zero() ||
+                base.base_fragment_info
+                    .flags
+                    .contains(FragmentFlags::IS_BUTTON)
+            {
+                let align_fragment_rect = LogicalRect {
+                    start_corner: LogicalVec2 {
+                        inline: Au::zero(),
+                        block: block_offset,
+                    },
+                    size: LogicalVec2 {
+                        inline: containing_block.size.inline,
+                        block: content_block_size,
+                    },
+                }
+                .as_physical(Some(containing_block));
+                positioning_context.adjust_static_position_of_hoisted_fragments_with_offset(
+                    &align_fragment_rect.origin.to_vector(),
+                    previous_positioning_context_len,
+                );
+                let align_fragment = PositioningFragment::new_anonymous(
+                    base.style.clone(),
+                    align_fragment_rect,
+                    flow_layout.fragments,
+                    false, /* is_line_box */
+                );
+                flow_layout.fragments = vec![Fragment::Positioning(align_fragment)];
+            }
         }
 
         IndependentFormattingContextLayoutResult {
