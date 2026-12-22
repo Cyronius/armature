@@ -66,6 +66,15 @@ dialog p{max-width:76ch;color:var(--muted)}
 #review table{font-size:13px}
 #review th{white-space:nowrap}
 #review .trend{overflow:auto}
+#switchTiming{margin:12px 0}
+#switchTiming summary{font-weight:600;color:var(--blue)}
+#switchTiming p{max-width:88ch;color:var(--muted);font-size:13px}
+#switchTiming td{text-align:right;white-space:nowrap}
+#switchTiming th{text-align:left}
+#switchTiming label{display:flex;gap:8px;align-items:center}
+#switchTiming .scale{width:42%;min-width:120px}
+#switchTiming .scale i{height:10px;display:block;background:#70bfea;border-radius:2px}
+#switchTiming .scale i.tail{background:#e3b873}
 #review .walkthroughs{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
 #taskList th{text-align:left;vertical-align:top}
 #taskList td{vertical-align:top}
@@ -136,6 +145,17 @@ dialog p{max-width:76ch;color:var(--muted)}
 <h2 id="review-title">Classic usability</h2>
 <div id="targets" aria-label="Latest review progress"></div>
 <div id="findings"></div>
+<details id="switchTiming" hidden>
+<summary>How quickly does Ctrl+Tab show the next page?</summary>
+<p>Each run switches 100 times between two local documents. Timing starts at key injection and ends when the new page’s color appears in the test window. The 95th percentile shows how long 95 of 100 switches took or less.</p>
+<label>Compare <select id="switchStatistic">
+<option value="median">Median</option><option value="p95">95th percentile</option><option value="max">Slowest switch</option>
+</select></label>
+<div class="trend"><table aria-label="Tab switching times in milliseconds">
+<thead><tr><th scope="col">Run</th><th scope="col">Completed</th><th scope="col" class="scale">Time in ms</th><th scope="col">ms</th></tr></thead>
+<tbody id="switchRows"></tbody></table></div>
+<p>Shorter bars mean faster switches. Four warm-ups precede each run. Software rendering and shared machine load affect these timings. They cover local tab switching only.</p>
+</details>
 <div class="trend"><table id="scores" aria-label="Classic scores out of 40"></table></div>
 <div id="examples"></div>
 <details id="issues" hidden>
@@ -294,6 +314,35 @@ if (db.reviews) {
     const cell=header.querySelector(".selected");
     if (cell) table.parentNode.scrollLeft=Math.max(0,cell.offsetLeft - table.parentNode.clientWidth/2);
   });
+  if (db.switches) {
+    $("switchTiming").hidden=false;
+    const drawSwitches=()=>{
+      const stat=$("switchStatistic").value;
+      const times=Object.entries(db.switches).map(([name,all])=>{
+        const samples=all.filter(Number.isFinite).sort((a,b)=>a-b);
+        const n=samples.length;
+        const value=!n ? null : stat==="max" ? samples[n-1] : stat==="p95" ? samples[Math.ceil(.95*n)-1] :
+          (samples[Math.floor((n-1)/2)]+samples[Math.floor(n/2)])/2;
+        return {name,n,value};
+      });
+      const max=Math.max(1,...times.map(row=>row.value));
+      const body=$("switchRows");
+      body.replaceChildren();
+      for (const {name,n,value} of times) {
+        const row=body.insertRow(), title=document.createElement("th");
+        title.scope="row"; title.textContent=name;row.append(title);
+        row.insertCell().textContent=n+"/100";
+        const cell=row.insertCell(), bar=document.createElement("i");
+        cell.className="scale";
+        bar.classList.toggle("tail",stat!=="median");
+        bar.style.width=100*value/max+"%";
+        cell.append(bar);
+        row.insertCell().textContent=value==null ? "—" : value.toFixed(1);
+      }
+    };
+    $("switchStatistic").onchange=drawSwitches;
+    drawSwitches();
+  }
   $("report").onclick=()=>$("review").showModal();
   $("closeReview").onclick=()=>$("review").close();
 }
@@ -575,12 +624,17 @@ function openCase() {
     if ([...$("subset").options].some(option=>option.value===left)) $("subset").value=left;
     $("showResults").click();
   }
-  if (mode==="review" && db.reviews && !$("review").open) {
+  if ((mode==="review" || mode==="timing") && db.reviews && !$("review").open) {
     const round=$("reviewRound");
     if ([...round.options].some(option=>option.value===number)) {
       round.value=number; round.onchange();
     }
     $("review").showModal();
+    if(mode==="timing" && db.switches) {
+      $("switchTiming").open=true;
+      $("switchTiming").scrollIntoView({block:"start"});
+      $("switchStatistic").focus({preventScroll:true});
+    }
   }
 }
 window.addEventListener("hashchange",openCase);

@@ -1079,6 +1079,132 @@
       "Clear filters at 741 px",
       "",
       "Resize to 741 px and click at x 703 and y 63. The buttons should stay within the Find row."
+    ],
+    [
+      "Forms",
+      "Submit a blank expense",
+      "",
+      "At 200% zoom, press Enter in the empty Amount field. Look for a reason the claim did not save. The caption reports the Linux accessibility event."
+    ],
+    [
+      "Forms",
+      "Identify the amount field",
+      "",
+      "Follow View daily limits, return and Tab twice. The label sits outside the input. Check the actual accessible name in the caption."
+    ],
+    [
+      "Navigation",
+      "Hear the destination",
+      "",
+      "At 200%, find Meal, press Escape, Tab and Enter. Check the title event for Daily limits."
+    ],
+    [
+      "Navigation",
+      "Return to the claim",
+      "",
+      "Press Alt+Left and check the return title in the accessibility event stream."
+    ],
+    [
+      "Forms",
+      "Correct the amount",
+      "",
+      "Type 65 after the empty submission. The warning should disappear and the field should retain keyboard focus."
+    ],
+    [
+      "Forms",
+      "Save the corrected claim",
+      "",
+      "Tab to Save claim and press Enter. Look for the saved amount and the focus ring."
+    ],
+    [
+      "Recovery",
+      "Edit an existing note",
+      "",
+      "Open the API in another tab. Add five to a prefilled release note. The caret should follow the new text."
+    ],
+    [
+      "Recovery",
+      "Undo the close",
+      "",
+      "Close the release draft and press Ctrl+Shift+T. Check whether the initial text, edit and caret survive."
+    ],
+    [
+      "Menus",
+      "Open a link in another tab",
+      "",
+      "Right-click the travel expenses link. Inspect the wording, enabled actions and dividers."
+    ],
+    [
+      "Find",
+      "Understand Find options",
+      "",
+      "At 1000 px, search for desk. Check the filter names, count, selected match and page identity."
+    ],
+    [
+      "Find",
+      "Identify the original page",
+      "",
+      "Hover over the source name in Classic. Read the full December schedule filename. Firefox has a separate address field."
+    ],
+    [
+      "Find",
+      "Repeat after Undo",
+      "",
+      "Close and reopen the schedule after opening a background reference. In the empty Find field press F3. Compare the active document and the result."
+    ],
+    [
+      "Tabs",
+      "Filter the open tabs",
+      "",
+      "Press Ctrl+Shift+A, then D. Look for a persistent mode label. Both browsers show a Tabs label. Check which pages remain open."
+    ],
+    [
+      "Find",
+      "Find the second room",
+      "",
+      "Find room on the conference schedule and press Enter. The second room belongs to Tuesday."
+    ],
+    [
+      "Find",
+      "Clear the page selection",
+      "",
+      "Press Escape, click the blank margin and reopen Find. Compare the stated index with the absence of a selected result."
+    ],
+    [
+      "Find",
+      "Advance from a cleared selection",
+      "",
+      "Press Enter. Check which occurrence the browser actually selects."
+    ],
+    [
+      "Forms",
+      "Enter an invalid room",
+      "",
+      "Submit a blank form, type a and submit again. The room number must contain digits."
+    ],
+    [
+      "Forms",
+      "Read a custom error",
+      "",
+      "Use Join waitlist. The page supplies a custom message with angle brackets while the input still violates its pattern."
+    ],
+    [
+      "Forms",
+      "Let the page handle an error",
+      "",
+      "Press Check availability. The page cancels the invalid event and supplies its own message. Only one notice should remain."
+    ],
+    [
+      "Layout",
+      "Parse a separate document",
+      "",
+      "A standards page uses DOMParser on legacy HTML. The inner offset should remain zero. A changed value moves cards below the viewport on real sites."
+    ],
+    [
+      "Keyboard",
+      "Reveal a clipped button",
+      "",
+      "Zoom in six times, follow a link, return, reset zoom and tab to Save claim. Look for the lower edge of the focus outline."
     ]
   ],
   "series": {
@@ -2922,6 +3048,218 @@
         "image": "workflows/180-r14.png",
         "note": "Clear filters at 741 px",
         "title": "Clear filters at 741 px"
+      },
+      "181": {
+        "image": "workflows/181-r14.png",
+        "note": "AT-SPI   •   No required field announcement observed",
+        "title": "Submit a blank expense"
+      },
+      "182": {
+        "image": "workflows/182-r14.png",
+        "note": "AT-SPI entry   •   Empty name",
+        "title": "Identify the amount field"
+      },
+      "183": {
+        "image": "workflows/183-r14.png",
+        "note": "AT-SPI   •   No destination title detected",
+        "title": "Hear the destination"
+      },
+      "184": {
+        "image": "workflows/184-r14.png",
+        "note": "AT-SPI   •   No destination title detected",
+        "title": "Return to the claim"
+      },
+      "185": {
+        "image": "workflows/185-r14.png",
+        "note": "Correct the amount",
+        "title": "Correct the amount"
+      },
+      "186": {
+        "image": "workflows/186-r14.png",
+        "note": "Save the corrected claim",
+        "title": "Save the corrected claim"
+      },
+      "187": {
+        "image": "workflows/187-r14.png",
+        "note": "Edit an existing note",
+        "title": "Edit an existing note"
+      },
+      "188": {
+        "image": "workflows/188-r14.png",
+        "note": "Undo the close",
+        "title": "Undo the close"
+      },
+      "189": {
+        "image": "workflows/189-r14.png",
+        "note": "Open a link in another tab",
+        "title": "Open a link in another tab"
+      },
+      "190": {
+        "image": "workflows/190-r14.png",
+        "note": "Understand Find options",
+        "title": "Understand Find options"
+      },
+      "191": {
+        "image": "workflows/191-r14.png",
+        "note": "Identify the original page",
+        "title": "Identify the original page"
+      },
+      "192": {
+        "image": "workflows/192-r14.png",
+        "note": "Repeat after Undo",
+        "title": "Repeat after Undo"
+      },
+      "193": {
+        "image": "workflows/193-r14.png",
+        "note": "Filter the open tabs",
+        "title": "Filter the open tabs"
+      },
+      "194": {
+        "image": "workflows/194-r14.png",
+        "note": "Find the second room",
+        "title": "Find the second room"
+      },
+      "195": {
+        "image": "workflows/195-r14.png",
+        "note": "Clear the page selection",
+        "title": "Clear the page selection"
+      },
+      "196": {
+        "image": "workflows/196-r14.png",
+        "note": "Advance from a cleared selection",
+        "title": "Advance from a cleared selection"
+      },
+      "197": {
+        "image": "workflows/197-r14.png",
+        "note": "Enter an invalid room",
+        "title": "Enter an invalid room"
+      },
+      "198": {
+        "image": "workflows/198-r14.png",
+        "note": "Read a custom error",
+        "title": "Read a custom error"
+      },
+      "199": {
+        "image": "workflows/199-r14.png",
+        "note": "Let the page handle an error",
+        "title": "Let the page handle an error"
+      },
+      "200": {
+        "image": "workflows/200-r14.png",
+        "note": "Parse a separate document",
+        "title": "Parse a separate document"
+      },
+      "201": {
+        "image": "workflows/201-r14.png",
+        "note": "Reveal a clipped button",
+        "title": "Reveal a clipped button"
+      }
+    },
+    "Round 15 · Classic": {
+      "181": {
+        "image": "workflows/181-r15.png",
+        "note": "AT-SPI   •   Required field announced",
+        "title": "Submit a blank expense"
+      },
+      "182": {
+        "image": "workflows/182-r15.png",
+        "note": "AT-SPI entry   •   Amount in dollars",
+        "title": "Identify the amount field"
+      },
+      "183": {
+        "image": "workflows/183-r15.png",
+        "note": "AT-SPI   •   Daily limits",
+        "title": "Hear the destination"
+      },
+      "184": {
+        "image": "workflows/184-r15.png",
+        "note": "AT-SPI   •   Submit travel expenses",
+        "title": "Return to the claim"
+      },
+      "185": {
+        "image": "workflows/185-r15.png",
+        "note": "Correct the amount",
+        "title": "Correct the amount"
+      },
+      "186": {
+        "image": "workflows/186-r15.png",
+        "note": "Save the corrected claim",
+        "title": "Save the corrected claim"
+      },
+      "187": {
+        "image": "workflows/187-r15.png",
+        "note": "Edit an existing note",
+        "title": "Edit an existing note"
+      },
+      "188": {
+        "image": "workflows/188-r15.png",
+        "note": "Undo the close",
+        "title": "Undo the close"
+      },
+      "189": {
+        "image": "workflows/189-r15.png",
+        "note": "Open a link in another tab",
+        "title": "Open a link in another tab"
+      },
+      "190": {
+        "image": "workflows/190-r15.png",
+        "note": "Understand Find options",
+        "title": "Understand Find options"
+      },
+      "191": {
+        "image": "workflows/191-r15.png",
+        "note": "Identify the original page",
+        "title": "Identify the original page"
+      },
+      "192": {
+        "image": "workflows/192-r15.png",
+        "note": "Repeat after Undo",
+        "title": "Repeat after Undo"
+      },
+      "193": {
+        "image": "workflows/193-r15.png",
+        "note": "Filter the open tabs",
+        "title": "Filter the open tabs"
+      },
+      "194": {
+        "image": "workflows/194-r15.png",
+        "note": "Find the second room",
+        "title": "Find the second room"
+      },
+      "195": {
+        "image": "workflows/195-r15.png",
+        "note": "Clear the page selection",
+        "title": "Clear the page selection"
+      },
+      "196": {
+        "image": "workflows/196-r15.png",
+        "note": "Advance from a cleared selection",
+        "title": "Advance from a cleared selection"
+      },
+      "197": {
+        "image": "workflows/197-r15.png",
+        "note": "Enter an invalid room",
+        "title": "Enter an invalid room"
+      },
+      "198": {
+        "image": "workflows/198-r15.png",
+        "note": "Read a custom error",
+        "title": "Read a custom error"
+      },
+      "199": {
+        "image": "workflows/199-r15.png",
+        "note": "Let the page handle an error",
+        "title": "Let the page handle an error"
+      },
+      "200": {
+        "image": "workflows/200-r15.png",
+        "note": "Parse a separate document",
+        "title": "Parse a separate document"
+      },
+      "201": {
+        "image": "workflows/201-r15.png",
+        "note": "Reveal a clipped button",
+        "title": "Reveal a clipped button"
       }
     },
     "Firefox": {
@@ -3789,6 +4127,111 @@
         "image": "workflows/178-ff.png",
         "note": "Compare minimum and fixed heights",
         "title": "Compare minimum and fixed heights"
+      },
+      "181": {
+        "image": "workflows/181-ff.png",
+        "note": "AT-SPI   •   No required field announcement observed",
+        "title": "Submit a blank expense"
+      },
+      "182": {
+        "image": "workflows/182-ff.png",
+        "note": "AT-SPI entry   •   Amount in dollars",
+        "title": "Identify the amount field"
+      },
+      "183": {
+        "image": "workflows/183-ff.png",
+        "note": "AT-SPI   •   Daily limits",
+        "title": "Hear the destination"
+      },
+      "184": {
+        "image": "workflows/184-ff.png",
+        "note": "AT-SPI   •   Submit travel expenses",
+        "title": "Return to the claim"
+      },
+      "185": {
+        "image": "workflows/185-ff.png",
+        "note": "Correct the amount",
+        "title": "Correct the amount"
+      },
+      "186": {
+        "image": "workflows/186-ff.png",
+        "note": "Save the corrected claim",
+        "title": "Save the corrected claim"
+      },
+      "187": {
+        "image": "workflows/187-ff.png",
+        "note": "Edit an existing note",
+        "title": "Edit an existing note"
+      },
+      "188": {
+        "image": "workflows/188-ff.png",
+        "note": "Undo the close",
+        "title": "Undo the close"
+      },
+      "189": {
+        "image": "workflows/189-ff.png",
+        "note": "Open a link in another tab",
+        "title": "Open a link in another tab"
+      },
+      "190": {
+        "image": "workflows/190-ff.png",
+        "note": "Understand Find options",
+        "title": "Understand Find options"
+      },
+      "191": {
+        "image": "workflows/191-ff.png",
+        "note": "Identify the original page",
+        "title": "Identify the original page"
+      },
+      "192": {
+        "image": "workflows/192-ff.png",
+        "note": "Repeat after Undo",
+        "title": "Repeat after Undo"
+      },
+      "193": {
+        "image": "workflows/193-ff.png",
+        "note": "Filter the open tabs",
+        "title": "Filter the open tabs"
+      },
+      "194": {
+        "image": "workflows/194-ff.png",
+        "note": "Find the second room",
+        "title": "Find the second room"
+      },
+      "195": {
+        "image": "workflows/195-ff.png",
+        "note": "Clear the page selection",
+        "title": "Clear the page selection"
+      },
+      "196": {
+        "image": "workflows/196-ff.png",
+        "note": "Advance from a cleared selection",
+        "title": "Advance from a cleared selection"
+      },
+      "197": {
+        "image": "workflows/197-ff.png",
+        "note": "Enter an invalid room",
+        "title": "Enter an invalid room"
+      },
+      "198": {
+        "image": "workflows/198-ff.png",
+        "note": "Read a custom error",
+        "title": "Read a custom error"
+      },
+      "199": {
+        "image": "workflows/199-ff.png",
+        "note": "Let the page handle an error",
+        "title": "Let the page handle an error"
+      },
+      "200": {
+        "image": "workflows/200-ff.png",
+        "note": "Parse a separate document",
+        "title": "Parse a separate document"
+      },
+      "201": {
+        "image": "workflows/201-ff.png",
+        "note": "Reveal a clipped button",
+        "title": "Reveal a clipped button"
       }
     }
   }

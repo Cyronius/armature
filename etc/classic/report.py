@@ -92,6 +92,15 @@ def report(root, portable=None):
     scores = root / "scores.json"
     if scores.exists():
         payload["reviews"] = json.loads(scores.read_text())
+    timing = root / "tab-switch.tsv"
+    if timing.exists():
+        payload["switches"] = {}
+        with timing.open() as samples:
+            for row in csv.DictReader(samples, delimiter="\t"):
+                if int(row["trial"]) < 0:
+                    continue
+                trials = payload["switches"].setdefault(row["run"], [])
+                trials.append(float(row["elapsed_ms"]) if row["expected"] == row["observed"] else None)
     for observations in sorted(root.glob("observations*.tsv")):
         name = observations.stem.removeprefix("observations-") if observations.stem != "observations" else "original"
         armature = data.get(name + " · Armature", {})

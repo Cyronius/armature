@@ -14,11 +14,14 @@ xdg-open docs/armature/classic-review/index.html
 
 Use **Visible problems** to browse captures with disrupted content, failed loads or
 access gates. These are visual judgments, independent of whether a driver call
-succeeded. Append `#sites/round14/visual` to the file URL to start there. Append
+succeeded. Append `#sites/round15/visual` to the file URL to start there. Append
 `#ux/112` for zoom reset, `#ux/117` for opened links, `#ux/123` for Find, `#ux/126`
 for the Python tutorial or `#ux/129` for the 25-tab picker. Round 12 adds
 `#ux/133` for reopening Find, `#ux/134` for the tab-only search,
 `#ux/136` for closing one tab and `#ux/142` for keyboard focus at 200%.
+Round 15 adds `#ux/181` for a blocked claim, `#ux/188` for an edited draft,
+`#ux/195` for a cleared page selection and `#ux/200` for detached layout.
+Open `#timing` to compare Ctrl+Tab medians, 95th percentiles and maxima.
 For Round 14, open `#ux/161` for Find in logs, `#ux/166` for Linux paragraph
 reading, `#ux/170` for tab search, `#ux/174` for bookmark names, `#ux/176`
 for a reopened form or `#ux/177` for control alignment. The captions under
@@ -207,6 +210,21 @@ For the separate paint check, open the fixture in a window and follow the
 third link. Move the pointer away. Both words of the followed link should
 be purple while its neighbors stay blue.
 
+### Visible tab switch timing
+
+Run `python etc/classic/desktop.py ./target/release/servoshell /tmp/classic-time --timing`
+or substitute `firefox`. Each run opens two local documents of 500 paragraphs,
+performs four warm-up switches, then measures 100 Ctrl+Tab switches. The clock
+starts before XTest injects the shortcut and stops when the other document’s
+header color appears at (610, 135) in the X11 window. The loop sleeps 2 ms
+between samples. Each interval includes event delivery, drawing and polling.
+Display scanout and page readiness are outside this measurement.
+
+The printed directory contains both reference screenshots and `switch.tsv`.
+Negative trial numbers are warm-ups. A wrong starting color or a two-second
+timeout fails the run. Keep the diagnostic image and partial measurements.
+Report median and nearest-rank p95 alongside machine load and browser builds.
+
 ### Keyboard focus through Linux accessibility
 
 Use a desktop Linux build, the Sway/XWayland tools required by `desktop.py`,
@@ -221,8 +239,10 @@ python etc/classic/accessibility.py ./target/release/servoshell /tmp/classic-foc
 
 The test enables `org.a11y.Status.IsEnabled` on a private bus with a temporary
 configuration. It types `lockx`, corrects it to `lock`, follows Staff lockers,
-reads the tag number from a paragraph through AT-SPI Text, goes Back, types
-the number and moves to Record. It measures focus, text insertion and status
+reads the tag number from a paragraph through AT-SPI Text, goes Back, submits
+the empty field, types the number and moves to Record. The label is separate
+from its input. Classic should announce the destination and return titles,
+then the required field error. The test measures focus, text insertion and status
 events. Classic should announce “No matches” then “1 of 1”. Firefox can send
 its own wording through a text change. The test requests the Record action via
 AT-SPI and checks that the window title changes to `Recorded 25`. An accepted
