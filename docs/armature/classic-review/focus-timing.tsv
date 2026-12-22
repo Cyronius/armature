@@ -1449,3 +1449,103 @@ round21 · Armature	fa05d46965d6	47	Naver	6007.1	timed out	1096.2	7.3	4.0	988
 round21 · Armature	fa05d46965d6	48	Baidu	5419.8		13.6	10.2	4.2	611
 round21 · Armature	fa05d46965d6	49	Al Jazeera	1471.0		150.3	113.9	103.9	882
 round21 · Armature	fa05d46965d6	50	Hindi Wikipedia	225.0		32.4	29.2	9.0	486
+round22 · Firefox	Mozilla Firefox 162.0.2	1	Google	144.1		13.2	3	3	1419
+round22 · Firefox	Mozilla Firefox 162.0.2	2	Bing	248.3		49.5	2	2	1539
+round22 · Firefox	Mozilla Firefox 162.0.2	3	DuckDuckGo	184.1		9.5	1	1	1468
+round22 · Firefox	Mozilla Firefox 162.0.2	4	Brave Search	190.8		9.3	3	1	1434
+round22 · Firefox	Mozilla Firefox 162.0.2	5	Startpage	152.4		11.6	2	2	1469
+round22 · Firefox	Mozilla Firefox 162.0.2	6	Wikipedia	243.5		11.8	2	1	1334
+round22 · Firefox	Mozilla Firefox 162.0.2	7	MDN	336.1		33.8	15	14	1393
+round22 · Firefox	Mozilla Firefox 162.0.2	8	Rust	207.7		17.2	9	8	1363
+round22 · Firefox	Mozilla Firefox 162.0.2	9	Python	126.0		6.5		-	1320
+round22 · Firefox	Mozilla Firefox 162.0.2	10	Can I use	236.7		8.7	1	1	1802
+round22 · Firefox	Mozilla Firefox 162.0.2	11	GitHub	234.1		33.7	16	15	1505
+round22 · Firefox	Mozilla Firefox 162.0.2	12	GitLab	178.9		11.8	2	2	1520
+round22 · Firefox	Mozilla Firefox 162.0.2	13	Stack Overflow	91.5		9.1		-	1392
+round22 · Firefox	Mozilla Firefox 162.0.2	14	npm	177.0		24.5	10	10	1446
+round22 · Firefox	Mozilla Firefox 162.0.2	15	crates.io	198.8		9.2	2	1	1428
+round22 · Firefox	Mozilla Firefox 162.0.2	16	Hacker News	152.4		17.5	9	8	1343
+round22 · Firefox	Mozilla Firefox 162.0.2	17	BBC	158.5		14.4	8	7	1611
+round22 · Firefox	Mozilla Firefox 162.0.2	18	Reuters	156.8		6.0		-	1639
+round22 · Firefox	Mozilla Firefox 162.0.2	19	Guardian	245.7		17.4	6	3	3865
+round22 · Firefox	Mozilla Firefox 162.0.2	20	AP		navigation: exceeded 4096 MiB process tree limit			-	4189
+round22 · Firefox	Mozilla Firefox 162.0.2	21	Reddit	266.0		36.9	9	7	1560
+round22 · Firefox	Mozilla Firefox 162.0.2	22	Bluesky	658.7		13.0	5	0	1523
+round22 · Firefox	Mozilla Firefox 162.0.2	23	Mastodon	144.0		12.9	8	7	1494
+round22 · Firefox	Mozilla Firefox 162.0.2	24	Discourse	121.3		5.4		-	1374
+round22 · Firefox	Mozilla Firefox 162.0.2	25	Lobsters	225.1		15.4	9	7	1336
+round22 · Firefox	Mozilla Firefox 162.0.2	26	Amazon	139.8		23.6	8	7	1386
+round22 · Firefox	Mozilla Firefox 162.0.2	27	eBay	277.3		27.7	14	11	1797
+round22 · Firefox	Mozilla Firefox 162.0.2	28	Etsy	185.3		21.9	13	11	1754
+round22 · Firefox	Mozilla Firefox 162.0.2	29	IKEA	305.3		12.9	4	1	1577
+round22 · Firefox	Mozilla Firefox 162.0.2	30	Best Buy	331.9		29.4	10	8	2780
+round22 · Firefox	Mozilla Firefox 162.0.2	31	YouTube	205.7		20.0	11	11	1814
+round22 · Firefox	Mozilla Firefox 162.0.2	32	Vimeo	522.3		105.3	12	10	2124
+round22 · Firefox	Mozilla Firefox 162.0.2	33	Twitch	256.5		529.9	12	10	2064
+round22 · Firefox	Mozilla Firefox 162.0.2	34	SoundCloud	472.7		65.1	11	9	1952
+round22 · Firefox	Mozilla Firefox 162.0.2	35	Internet Archive	145.8		5.9		-	1390
+round22 · Firefox	Mozilla Firefox 162.0.2	36	OpenStreetMap	206.8		9.9	2	2	1491
+round22 · Firefox	Mozilla Firefox 162.0.2	37	Google Maps	241.8		13.6	4	3	1621
+round22 · Firefox	Mozilla Firefox 162.0.2	38	Mapillary	165.5		24.2	9	8	1696
+round22 · Firefox	Mozilla Firefox 162.0.2	39	Commons	206.0		17.1	11	9	1500
+round22 · Firefox	Mozilla Firefox 162.0.2	40	Photopea	234.1		21.9	13	12	1403
+round22 · Firefox	Mozilla Firefox 162.0.2	41	Google Docs	125.8		13.3	7	6	1537
+round22 · Firefox	Mozilla Firefox 162.0.2	42	Notion	207.8		150.1	21	19	1605
+round22 · Firefox	Mozilla Firefox 162.0.2	43	Figma	159.5		75.8	13	10	1818
+round22 · Firefox	Mozilla Firefox 162.0.2	44	Trello	216.8		17.8	9	8	2329
+round22 · Firefox	Mozilla Firefox 162.0.2	45	Excalidraw	195.7		9.9	3	2	1504
+round22 · Firefox	Mozilla Firefox 162.0.2	46	NHK	206.7		18.4	8	7	1464
+round22 · Firefox	Mozilla Firefox 162.0.2	47	Naver	204.0		34.0	2	1	1399
+round22 · Firefox	Mozilla Firefox 162.0.2	48	Baidu	127.8		6.1		-	1310
+round22 · Firefox	Mozilla Firefox 162.0.2	49	Al Jazeera	261.6		51.9	6	6	1657
+round22 · Firefox	Mozilla Firefox 162.0.2	50	Hindi Wikipedia	221.0		25.7	13	11	1339
+round22 · Armature	810a15aa0b32	1	Google	141.3		9.5	6.5	5.6	471
+round22 · Armature	810a15aa0b32	2	Bing	3527.8		87.3	65.5	63.2	1391
+round22 · Armature	810a15aa0b32	3	DuckDuckGo	176.5		16.9	13.4	7.5	569
+round22 · Armature	810a15aa0b32	4	Brave Search	172.5		34.8	16.3	15.6	570
+round22 · Armature	810a15aa0b32	5	Startpage	149.5		25.5	4.8	3.4	566
+round22 · Armature	810a15aa0b32	6	Wikipedia	137.5		11.1	4.0	2.5	419
+round22 · Armature	810a15aa0b32	7	MDN	173.7		10.4	7.5	3.4	467
+round22 · Armature	810a15aa0b32	8	Rust	151.0		4.9	1.8	0.7	379
+round22 · Armature	810a15aa0b32	9	Python		navigation: timed out			-	247
+round22 · Armature	810a15aa0b32	10	Can I use	228.4		6.2	3.1	1.5	493
+round22 · Armature	810a15aa0b32	11	GitHub	174.8		13.9	11.4	6.5	577
+round22 · Armature	810a15aa0b32	12	GitLab	146.5		38.0	34.6	31.0	576
+round22 · Armature	810a15aa0b32	13	Stack Overflow	127.3		449.6		-	364
+round22 · Armature	810a15aa0b32	14	npm	163.5		5.2	3.1	0.8	451
+round22 · Armature	810a15aa0b32	15	crates.io	149.2		6.0	3.4	1.6	500
+round22 · Armature	810a15aa0b32	16	Hacker News	191.5		6.2	3.0	0.9	340
+round22 · Armature	810a15aa0b32	17	BBC	2805.7		134.2	10.7	2.8	897
+round22 · Armature	810a15aa0b32	18	Reuters	142.6		8.4		-	496
+round22 · Armature	810a15aa0b32	19	Guardian		Process crash · signal 11 · Engine panic · snapshot: [Errno 104] Connection reset by peer			-	865
+round22 · Armature	810a15aa0b32	20	AP	113.7		7.8	4.4	1.0	438
+round22 · Armature	810a15aa0b32	21	Reddit	6006.2	timed out	4317.8	34.4	27.2	803
+round22 · Armature	810a15aa0b32	22	Bluesky	215.1		12.7	2.8	2.0	543
+round22 · Armature	810a15aa0b32	23	Mastodon	132.9		18.3	8.6	6.7	466
+round22 · Armature	810a15aa0b32	24	Discourse	1496.6		7.0	3.6	1.7	514
+round22 · Armature	810a15aa0b32	25	Lobsters	199.1		7.1	3.3	1.2	366
+round22 · Armature	810a15aa0b32	26	Amazon	6006.2	timed out			-	877
+round22 · Armature	810a15aa0b32	27	eBay	131.8		2.7		-	322
+round22 · Armature	810a15aa0b32	28	Etsy	118.3		2.1		-	355
+round22 · Armature	810a15aa0b32	29	IKEA	2689.2		96.7	87.3	81.9	663
+round22 · Armature	810a15aa0b32	30	Best Buy	825.6		16.6	12.6	11.9	865
+round22 · Armature	810a15aa0b32	31	YouTube	642.8		45.3	4.8	3.5	703
+round22 · Armature	810a15aa0b32	32	Vimeo	523.1		81.9	21.2	3.0	906
+round22 · Armature	810a15aa0b32	33	Twitch	248.4		16.4	10.4	6.9	861
+round22 · Armature	810a15aa0b32	34	SoundCloud	2314.1		1026.3	12.8	7.1	757
+round22 · Armature	810a15aa0b32	35	Internet Archive	115.7		3.0		-	360
+round22 · Armature	810a15aa0b32	36	OpenStreetMap	229.7		5.3	2.3	1.6	475
+round22 · Armature	810a15aa0b32	37	Google Maps	192.8		30.5	12.8	11.9	655
+round22 · Armature	810a15aa0b32	38	Mapillary	115.7		5.5	2.1	1.3	875
+round22 · Armature	810a15aa0b32	39	Commons	198.2		35.6	27.2	5.0	546
+round22 · Armature	810a15aa0b32	40	Photopea	244.6		5.3	2.1	0.8	401
+round22 · Armature	810a15aa0b32	41	Google Docs	122.4		20.1	17.2	16.2	483
+round22 · Armature	810a15aa0b32	42	Notion	472.9		50.4	5.1	3.3	676
+round22 · Armature	810a15aa0b32	43	Figma	936.9		95.6	24.7	4.5	609
+round22 · Armature	810a15aa0b32	44	Trello	604.7		13.8	7.4	4.3	973
+round22 · Armature	810a15aa0b32	45	Excalidraw	138.3		5.5	2.8	2.2	497
+round22 · Armature	810a15aa0b32	46	NHK	460.5		40.3	13.5	11.5	621
+round22 · Armature	810a15aa0b32	47	Naver	6079.6		10.3	6.7	3.4	1016
+round22 · Armature	810a15aa0b32	48	Baidu	183.0		18.0	6.3	5.8	637
+round22 · Armature	810a15aa0b32	49	Al Jazeera	364.6		123.0	72.8	67.3	882
+round22 · Armature	810a15aa0b32	50	Hindi Wikipedia	201.0		30.1	22.0	6.7	486

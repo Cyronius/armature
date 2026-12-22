@@ -41,6 +41,10 @@ Round 21 starts at `#ux/280` for the background tab menu. Compare order
 after closing a parent at `#ux/285`, deep tabs at `#ux/289`, borders at
 `#ux/291`, a pending bookmark at `#ux/293` and Find at `#ux/297`.
 Choose `round20-has` for the selector trial and `round21` for the desktop default.
+Round 22 starts at `#ux/301`. Compare Tab after Back at `#ux/302`, a draft
+after closing three tabs at `#ux/305`, reordered links at `#ux/309` and
+25 surveys at `#ux/313`. Try `#ux/316` for Undo, `#ux/321` and `#ux/322`
+for two clicks on Match case, and `#ux/324` for an unconfirmed bookmark.
 Choose `round15-has` to inspect the separate CSS selector experiment.
 Open `#timing` to compare Ctrl+Tab medians, 95th percentiles and maxima.
 For Round 14, open `#ux/161` for Find in logs, `#ux/166` for Linux paragraph
@@ -115,6 +119,20 @@ the client deadline. The viewer shows the original round trip plus **Page probe*
 the task timed inside the document and **focus()** for just the focus call. See
 `focus-timing.tsv` for both clocks alongside capture duration and failure information.
 All three measures end before confirming that pixels reached the screen.
+
+To isolate the cost of a queued screenshot, compare two fresh visits.
+Set `RUST_BACKTRACE=1` to record a stack if the browser panics.
+
+```sh
+python etc/classic/compare.py /tmp/classic-replay captured --sites 19 --sections --memory-limit-mib 4096
+python etc/classic/compare.py /tmp/classic-replay direct --sites 19 --sections --memory-limit-mib 4096 --skip-capture
+```
+
+Compare `response` and `pageMs` in each `19-armature.json`. A direct
+visit has no image. Keep it separate from the historical comparisons.
+The [Round 22 replays](../../docs/armature/classic-review/round22-replays.tsv)
+include the original visits, two captures per build on site 19, one
+direct visit per build and the final recheck of sites 9, 19 and 26.
 
 For a bounded repeat, add `--memory-limit-mib 4096` on both builds. The runner samples
 the driver process tree every 250 ms, records the largest sample and stops that
@@ -202,6 +220,29 @@ link, type a note, close the last tab of that window and reopen it with
 Ctrl+Shift+N. Check `draft.png` against `reopened.png`. The harness assigns
 X focus to the topmost window after transitions on this display without a
 window manager. It checks both browsers for the note and Classic for its caret.
+
+### Resuming work and following a stationary pointer
+
+Run both desktop checks on the 1000 × 740 display.
+
+```sh
+for check in resume motion; do
+  python etc/classic/desktop.py ./target/release/servoshell "/tmp/classic-$check" "--$check"
+  python etc/classic/desktop.py firefox "/tmp/firefox-$check" "--$check"
+done
+```
+
+In [Requisitions](requisitions.html), follow the third link by keyboard
+and go Back. Tab should reach Reviewed. Select three background tabs,
+close the selection and type `n` into the surviving draft. Expect `asnd`
+and the original three tabs in order on Ctrl+Shift+T. Use `--boundary`
+separately to check that Ctrl+Home still resets sequential navigation.
+
+On the [dispatch board](stationary-pointer.html), hold the pointer above
+North depot and press F2. The highlighted link changes to South depot.
+F4 reverses the change. Check that each operation fires the mouse and
+pointer boundary events once each with no extra movement events. The
+two browsers interleave mouse and pointer events differently.
 
 ### Tab order and border paint
 

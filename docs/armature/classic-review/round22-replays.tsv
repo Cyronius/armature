@@ -1,0 +1,25 @@
+site	engine	binary	visit	utc	load_ms	capture_ms	capture_error	response_ms	page_ms	focus_ms	peak_mib	focus	scroll	return	error
+9	armature	810a15aa0b32	round22	2026-12-22T12:13:01Z							247	False			navigation: timed out
+9	firefox	Mozilla Firefox 162.0.2	round22	2026-12-22T12:12:46Z		126.0		6.5			1320	False		True	—
+19	armature	810a15aa0b32	round22	2026-12-22T12:15:12Z	6799						865	False			snapshot: [Errno 104] Connection reset by peer
+19	firefox	Mozilla Firefox 162.0.2	round22	2026-12-22T12:15:00Z	8054	245.7		17.4	6	3	3865	True	True	True	—
+26	armature	810a15aa0b32	round22	2026-12-22T12:11:25Z	448	6006.2	timed out				877	False			focus: timed out
+26	firefox	Mozilla Firefox 162.0.2	round22	2026-12-22T12:11:31Z	725	139.8		23.6	8	7	1386	True		True	—
+19	armature	f9bcc3f4c2d4	guard22-r21b-1	2026-12-22T12:19:33Z		6006.0	timed out	4029.6	21.5	7.7	1094	True	True	True	—
+19	firefox	Mozilla Firefox 162.0.2	guard22-r21b-1	2026-12-22T12:19:11Z	6724	256.5		18.8	2	2	3622	True	True	True	—
+19	armature	810a15aa0b32	guard22-r22c-2	2026-12-22T12:20:06Z		6006.8	timed out	4037.4	15.9	10	1131	True	True	True	—
+19	firefox	Mozilla Firefox 162.0.2	guard22-r22c-2	2026-12-22T12:19:44Z	4531	273.1		49.6	3	1	3876	True	True	True	—
+19	armature	810a15aa0b32	guard22-r22c-3	2026-12-22T12:20:35Z		6007.0	timed out	4041.2	22.7	16.1	1098	True	True	True	—
+19	firefox	Mozilla Firefox 162.0.2	guard22-r22c-3	2026-12-22T12:20:14Z	1080	225.2		23.8	12	11	1664	True	True	True	—
+19	armature	f9bcc3f4c2d4	guard22-r21b-4	2026-12-22T12:21:13Z		6006.9	timed out	4067.8	16.6	11.7	1069	True	True	True	—
+19	firefox	Mozilla Firefox 162.0.2	guard22-r21b-4	2026-12-22T12:20:51Z		169.7		9.1	3	1	3971	True	True	True	—
+19	armature	810a15aa0b32	nocap22-r22c-1	2026-12-22T12:22:01Z				38.3	19.1	11.5	994	True	True	True	—
+19	firefox	Mozilla Firefox 162.0.2	nocap22-r22c-1	2026-12-22T12:21:50Z	942			8.5	2	1	1618	True	True	True	—
+19	armature	f9bcc3f4c2d4	nocap22-r21b-2	2026-12-22T12:22:25Z				31.7	18.0	11.1	1042	True	True	True	—
+19	firefox	Mozilla Firefox 162.0.2	nocap22-r21b-2	2026-12-22T12:22:13Z	5733			26.5	4	2	3362	True	True	True	—
+9	armature	97c3f1d39c19	repeat22-r22d-1	2026-12-22T12:22:34Z	344	466.4		5.5	2.9	1.1	366	True	True	True	—
+9	firefox	Mozilla Firefox 162.0.2	repeat22-r22d-1	2026-12-22T12:22:32Z	789	240.0		16.7	10	9	1313	True	True	True	—
+19	armature	97c3f1d39c19	repeat22-r22d-1	2026-12-22T12:23:08Z		6006.6	timed out	4088.7	15.8	10.3	1043	True	True	True	—
+19	firefox	Mozilla Firefox 162.0.2	repeat22-r22d-1	2026-12-22T12:22:46Z	5082	267.8		22.5	2	1	3710	True	True	True	—
+26	armature	97c3f1d39c19	repeat22-r22d-1	2026-12-22T12:23:24Z	2201	6006.5	timed out	2553.4	65.9	31.0	927	True	True	True	—
+26	firefox	Mozilla Firefox 162.0.2	repeat22-r22d-1	2026-12-22T12:23:30Z	607	145.9		29.5	12	11	1446	True		True	—

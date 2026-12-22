@@ -1799,6 +1799,168 @@
       "Keep the filters at 120%",
       "",
       "Zoom twice with the match selected. Locate the zoom indicator, filters and current result."
+    ],
+    [
+      "Focus",
+      "Return to Supplies",
+      "",
+      "Type asd, press Left, Tab three times, Enter and Alt+Left. The focus ring should return to Supplies with the same text at the top."
+    ],
+    [
+      "Focus",
+      "Continue at Reviewed",
+      "",
+      "Press Tab once after Back. Check whether focus starts over at Office rent or continues at Reviewed."
+    ],
+    [
+      "Focus",
+      "Back up one field",
+      "",
+      "Press Shift+Tab. Read the focused element and the saved caret offset in the tab title."
+    ],
+    [
+      "Tabs",
+      "Keep the draft open",
+      "",
+      "Select three tabs after the draft with a click and a Shift+click. Check the tab strip and the count before closing."
+    ],
+    [
+      "Focus",
+      "Type after a group close",
+      "",
+      "Press Ctrl+W. Check the draft’s outline, focus state and caret in the title. The desktop test inserts n to verify asnd without a click."
+    ],
+    [
+      "Focus",
+      "Try Escape",
+      "",
+      "Press Escape immediately after closing three tabs. Check whether the draft owns the keyboard."
+    ],
+    [
+      "Focus",
+      "Recover via the address bar",
+      "",
+      "Press Ctrl+L and Escape. This was needed in Round 21 to restore the caret."
+    ],
+    [
+      "Pointer",
+      "Hold still",
+      "",
+      "Put the pointer over North depot. The page reports which link is hovered and counts movement events."
+    ],
+    [
+      "Pointer",
+      "Reverse the rows",
+      "",
+      "Press F2 without moving. South depot should be blue with zero movement events. The event log shows the different ordering in Firefox."
+    ],
+    [
+      "Pointer",
+      "Restore the rows",
+      "",
+      "Press F4. Check for events in the opposite direction without a mousemove."
+    ],
+    [
+      "Tabs",
+      "Restore under the pointer",
+      "",
+      "Close Atlas. Right-click the surviving tab, press Escape and reopen Atlas without moving. Look for an extra highlight on Birch."
+    ],
+    [
+      "Tabs",
+      "Leave the strip",
+      "",
+      "Move the pointer down onto the page. Only Atlas should appear selected."
+    ],
+    [
+      "Tabs",
+      "Scan 25 surveys",
+      "",
+      "Open 24 survey links in background tabs. Jump to York with Alt+9. Look for city names among the short tabs."
+    ],
+    [
+      "Tabs",
+      "Check earlier surveys",
+      "",
+      "Open the Classic list at the end. Look for More above. It appeared in both replays. One Round 21 reviewer saw it missing."
+    ],
+    [
+      "Tabs",
+      "Separate similar reports",
+      "",
+      "Open Warehouse in a background tab. Both reports start with Travel claims for regional accounts."
+    ],
+    [
+      "Tabs",
+      "Identify the survivor",
+      "",
+      "Close Handoff. Can you tell which report survived and which one Undo will recover?"
+    ],
+    [
+      "Tabs",
+      "Bring back Handoff",
+      "",
+      "Press Ctrl+Shift+T. Read both labels after restoration."
+    ],
+    [
+      "Find",
+      "Begin a search",
+      "",
+      "Press Ctrl+F. Compare the prompt and available actions before typing."
+    ],
+    [
+      "Find",
+      "Type 18 characters",
+      "",
+      "Find west crossing term. Check the positions of the arrows and Match case."
+    ],
+    [
+      "Find",
+      "Type character 19",
+      "",
+      "Add i. Compare the arrow positions and the filter names to the previous frame."
+    ],
+    [
+      "Find",
+      "Make a case-sensitive miss",
+      "",
+      "Finish west crossing terminal. Click Match case at x=703 in Round 21, x=633 in Round 22 and x=509 in Firefox. The page has capital letters."
+    ],
+    [
+      "Find",
+      "Click the same point again",
+      "",
+      "Without moving, click again. Round 21 selects Whole words. Check the filters and match count."
+    ],
+    [
+      "Bookmarks",
+      "Search commands for save",
+      "",
+      "Open All commands and type save. Check whether the menu offers bookmarking as well as downloading."
+    ],
+    [
+      "Bookmarks",
+      "Inspect a pending save",
+      "",
+      "Press Ctrl+D. Look at the star and the confirmation action before accepting the name."
+    ],
+    [
+      "Bookmarks",
+      "Cancel the save",
+      "",
+      "Press Escape. Check the star before trying again."
+    ],
+    [
+      "Bookmarks",
+      "Save the page",
+      "",
+      "Press Ctrl+D and Enter. Check the star and the path to the saved item."
+    ],
+    [
+      "Bookmarks",
+      "Locate the open page",
+      "",
+      "Press Ctrl+B. Look for the current entry in the list."
     ]
   ],
   "series": {
@@ -5141,6 +5303,278 @@
         "image": "workflows/300-r21.png",
         "note": "Keep the filters at 120%",
         "title": "Keep the filters at 120%"
+      },
+      "301": {
+        "image": "workflows/301-r21.png",
+        "note": "Return to Supplies",
+        "title": "Return to Supplies"
+      },
+      "302": {
+        "image": "workflows/302-r21.png",
+        "note": "Continue at Reviewed",
+        "title": "Continue at Reviewed"
+      },
+      "303": {
+        "image": "workflows/303-r21.png",
+        "note": "Back up one field",
+        "title": "Back up one field"
+      },
+      "304": {
+        "image": "workflows/304-r21.png",
+        "note": "Keep the draft open",
+        "title": "Keep the draft open"
+      },
+      "305": {
+        "image": "workflows/305-r21.png",
+        "note": "Type after a group close",
+        "title": "Type after a group close"
+      },
+      "306": {
+        "image": "workflows/306-r21.png",
+        "note": "Try Escape",
+        "title": "Try Escape"
+      },
+      "307": {
+        "image": "workflows/307-r21.png",
+        "note": "Recover via the address bar",
+        "title": "Recover via the address bar"
+      },
+      "308": {
+        "image": "workflows/308-r21.png",
+        "note": "Hold still",
+        "title": "Hold still"
+      },
+      "309": {
+        "image": "workflows/309-r21.png",
+        "note": "Reverse the rows",
+        "title": "Reverse the rows"
+      },
+      "310": {
+        "image": "workflows/310-r21.png",
+        "note": "Restore the rows",
+        "title": "Restore the rows"
+      },
+      "311": {
+        "image": "workflows/311-r21.png",
+        "note": "Restore under the pointer",
+        "title": "Restore under the pointer"
+      },
+      "312": {
+        "image": "workflows/312-r21.png",
+        "note": "Leave the strip",
+        "title": "Leave the strip"
+      },
+      "313": {
+        "image": "workflows/313-r21.png",
+        "note": "Scan 25 surveys",
+        "title": "Scan 25 surveys"
+      },
+      "314": {
+        "image": "workflows/314-r21.png",
+        "note": "Check earlier surveys",
+        "title": "Check earlier surveys"
+      },
+      "315": {
+        "image": "workflows/315-r21.png",
+        "note": "Separate similar reports",
+        "title": "Separate similar reports"
+      },
+      "316": {
+        "image": "workflows/316-r21.png",
+        "note": "Identify the survivor",
+        "title": "Identify the survivor"
+      },
+      "317": {
+        "image": "workflows/317-r21.png",
+        "note": "Bring back Handoff",
+        "title": "Bring back Handoff"
+      },
+      "318": {
+        "image": "workflows/318-r21.png",
+        "note": "Begin a search",
+        "title": "Begin a search"
+      },
+      "319": {
+        "image": "workflows/319-r21.png",
+        "note": "Type 18 characters",
+        "title": "Type 18 characters"
+      },
+      "320": {
+        "image": "workflows/320-r21.png",
+        "note": "Type character 19",
+        "title": "Type character 19"
+      },
+      "321": {
+        "image": "workflows/321-r21.png",
+        "note": "Make a case-sensitive miss",
+        "title": "Make a case-sensitive miss"
+      },
+      "322": {
+        "image": "workflows/322-r21.png",
+        "note": "Click the same point again",
+        "title": "Click the same point again"
+      },
+      "323": {
+        "image": "workflows/323-r21.png",
+        "note": "Search commands for save",
+        "title": "Search commands for save"
+      },
+      "324": {
+        "image": "workflows/324-r21.png",
+        "note": "Inspect a pending save",
+        "title": "Inspect a pending save"
+      },
+      "325": {
+        "image": "workflows/325-r21.png",
+        "note": "Cancel the save",
+        "title": "Cancel the save"
+      },
+      "326": {
+        "image": "workflows/326-r21.png",
+        "note": "Save the page",
+        "title": "Save the page"
+      },
+      "327": {
+        "image": "workflows/327-r21.png",
+        "note": "Locate the open page",
+        "title": "Locate the open page"
+      }
+    },
+    "Round 22 · Classic": {
+      "301": {
+        "image": "workflows/301-r22.png",
+        "note": "Return to Supplies",
+        "title": "Return to Supplies"
+      },
+      "302": {
+        "image": "workflows/302-r22.png",
+        "note": "Continue at Reviewed",
+        "title": "Continue at Reviewed"
+      },
+      "303": {
+        "image": "workflows/303-r22.png",
+        "note": "Back up one field",
+        "title": "Back up one field"
+      },
+      "304": {
+        "image": "workflows/304-r22.png",
+        "note": "Keep the draft open",
+        "title": "Keep the draft open"
+      },
+      "305": {
+        "image": "workflows/305-r22.png",
+        "note": "Type after a group close",
+        "title": "Type after a group close"
+      },
+      "306": {
+        "image": "workflows/306-r22.png",
+        "note": "Try Escape",
+        "title": "Try Escape"
+      },
+      "307": {
+        "image": "workflows/307-r22.png",
+        "note": "Recover via the address bar",
+        "title": "Recover via the address bar"
+      },
+      "308": {
+        "image": "workflows/308-r22.png",
+        "note": "Hold still",
+        "title": "Hold still"
+      },
+      "309": {
+        "image": "workflows/309-r22.png",
+        "note": "Reverse the rows",
+        "title": "Reverse the rows"
+      },
+      "310": {
+        "image": "workflows/310-r22.png",
+        "note": "Restore the rows",
+        "title": "Restore the rows"
+      },
+      "311": {
+        "image": "workflows/311-r22.png",
+        "note": "Restore under the pointer",
+        "title": "Restore under the pointer"
+      },
+      "312": {
+        "image": "workflows/312-r22.png",
+        "note": "Leave the strip",
+        "title": "Leave the strip"
+      },
+      "313": {
+        "image": "workflows/313-r22.png",
+        "note": "Scan 25 surveys",
+        "title": "Scan 25 surveys"
+      },
+      "314": {
+        "image": "workflows/314-r22.png",
+        "note": "Check earlier surveys",
+        "title": "Check earlier surveys"
+      },
+      "315": {
+        "image": "workflows/315-r22.png",
+        "note": "Separate similar reports",
+        "title": "Separate similar reports"
+      },
+      "316": {
+        "image": "workflows/316-r22.png",
+        "note": "Identify the survivor",
+        "title": "Identify the survivor"
+      },
+      "317": {
+        "image": "workflows/317-r22.png",
+        "note": "Bring back Handoff",
+        "title": "Bring back Handoff"
+      },
+      "318": {
+        "image": "workflows/318-r22.png",
+        "note": "Begin a search",
+        "title": "Begin a search"
+      },
+      "319": {
+        "image": "workflows/319-r22.png",
+        "note": "Type 18 characters",
+        "title": "Type 18 characters"
+      },
+      "320": {
+        "image": "workflows/320-r22.png",
+        "note": "Type character 19",
+        "title": "Type character 19"
+      },
+      "321": {
+        "image": "workflows/321-r22.png",
+        "note": "Make a case-sensitive miss",
+        "title": "Make a case-sensitive miss"
+      },
+      "322": {
+        "image": "workflows/322-r22.png",
+        "note": "Click the same point again",
+        "title": "Click the same point again"
+      },
+      "323": {
+        "image": "workflows/323-r22.png",
+        "note": "Search commands for save",
+        "title": "Search commands for save"
+      },
+      "324": {
+        "image": "workflows/324-r22.png",
+        "note": "Inspect a pending save",
+        "title": "Inspect a pending save"
+      },
+      "325": {
+        "image": "workflows/325-r22.png",
+        "note": "Cancel the save",
+        "title": "Cancel the save"
+      },
+      "326": {
+        "image": "workflows/326-r22.png",
+        "note": "Save the page",
+        "title": "Save the page"
+      },
+      "327": {
+        "image": "workflows/327-r22.png",
+        "note": "Locate the open page",
+        "title": "Locate the open page"
       }
     },
     "Firefox": {
@@ -6938,6 +7372,126 @@
         "image": "workflows/300-ff.png",
         "note": "Keep the filters at 120%",
         "title": "Keep the filters at 120%"
+      },
+      "301": {
+        "image": "workflows/301-ff.png",
+        "note": "Return to Supplies",
+        "title": "Return to Supplies"
+      },
+      "302": {
+        "image": "workflows/302-ff.png",
+        "note": "Continue at Reviewed",
+        "title": "Continue at Reviewed"
+      },
+      "303": {
+        "image": "workflows/303-ff.png",
+        "note": "Back up one field",
+        "title": "Back up one field"
+      },
+      "304": {
+        "image": "workflows/304-ff.png",
+        "note": "Keep the draft open",
+        "title": "Keep the draft open"
+      },
+      "305": {
+        "image": "workflows/305-ff.png",
+        "note": "Type after a group close",
+        "title": "Type after a group close"
+      },
+      "306": {
+        "image": "workflows/306-ff.png",
+        "note": "Try Escape",
+        "title": "Try Escape"
+      },
+      "307": {
+        "image": "workflows/307-ff.png",
+        "note": "Recover via the address bar",
+        "title": "Recover via the address bar"
+      },
+      "308": {
+        "image": "workflows/308-ff.png",
+        "note": "Hold still",
+        "title": "Hold still"
+      },
+      "309": {
+        "image": "workflows/309-ff.png",
+        "note": "Reverse the rows",
+        "title": "Reverse the rows"
+      },
+      "310": {
+        "image": "workflows/310-ff.png",
+        "note": "Restore the rows",
+        "title": "Restore the rows"
+      },
+      "311": {
+        "image": "workflows/311-ff.png",
+        "note": "Restore under the pointer",
+        "title": "Restore under the pointer"
+      },
+      "312": {
+        "image": "workflows/312-ff.png",
+        "note": "Leave the strip",
+        "title": "Leave the strip"
+      },
+      "313": {
+        "image": "workflows/313-ff.png",
+        "note": "Scan 25 surveys",
+        "title": "Scan 25 surveys"
+      },
+      "315": {
+        "image": "workflows/315-ff.png",
+        "note": "Separate similar reports",
+        "title": "Separate similar reports"
+      },
+      "316": {
+        "image": "workflows/316-ff.png",
+        "note": "Identify the survivor",
+        "title": "Identify the survivor"
+      },
+      "317": {
+        "image": "workflows/317-ff.png",
+        "note": "Bring back Handoff",
+        "title": "Bring back Handoff"
+      },
+      "318": {
+        "image": "workflows/318-ff.png",
+        "note": "Begin a search",
+        "title": "Begin a search"
+      },
+      "319": {
+        "image": "workflows/319-ff.png",
+        "note": "Type 18 characters",
+        "title": "Type 18 characters"
+      },
+      "320": {
+        "image": "workflows/320-ff.png",
+        "note": "Type character 19",
+        "title": "Type character 19"
+      },
+      "321": {
+        "image": "workflows/321-ff.png",
+        "note": "Make a case-sensitive miss",
+        "title": "Make a case-sensitive miss"
+      },
+      "322": {
+        "image": "workflows/322-ff.png",
+        "note": "Click the same point again",
+        "title": "Click the same point again"
+      },
+      "324": {
+        "image": "workflows/324-ff.png",
+        "note": "Inspect a pending save",
+        "title": "Inspect a pending save"
+      },
+      "326": {
+        "image": "workflows/326-ff.png",
+        "note": "Save the page",
+        "title": "Save the page"
+      },
+      "327": {
+        "image": "workflows/327-ff.png",
+        "note": "Locate the open page",
+        "title": "Locate the open page"
       }
     }
   }

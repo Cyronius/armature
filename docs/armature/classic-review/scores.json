@@ -2268,14 +2268,168 @@
         }
       ],
       "cleanReviews": 0
+    },
+    {
+      "name": "Round 21",
+      "revision": "1c3856d060c",
+      "scores": [
+        35,
+        33,
+        33,
+        35,
+        39,
+        34,
+        38
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 4 3 3 3 4 4 4 3",
+          "firefox": "34",
+          "text": "Reopened a report, recorded three builds and restored four tabs. Closing a group left the draft intact but its focus style disappeared. Ctrl+L and Escape restored it.",
+          "evidence": 305
+        },
+        {
+          "heuristics": "3 3 4 3 3 3 4 3 4 3",
+          "firefox": "33",
+          "text": "Recovered an agenda after following a broken link, saved the room list and reopened it through a corrected search. Searching commands for save omitted bookmarking. The star filled before confirmation.",
+          "evidence": 323
+        },
+        {
+          "heuristics": "3 4 3 3 3 4 3 4 3 3",
+          "firefox": "34",
+          "text": "At 200% followed the third link, went Back and confirmed a bay by keyboard. Tab restarted at link one. Firefox continued at the checkbox.",
+          "evidence": 302
+        },
+        {
+          "heuristics": "3 4 4 3 4 3 4 3 4 3",
+          "firefox": "34",
+          "text": "Recovered the draft and caret after an inventory check and a failed link. The two tab titles made sense together, but Undo and the remaining tab hid their distinguishing words.",
+          "evidence": 316
+        },
+        {
+          "heuristics": "4 4 4 4 4 4 4 3 4 4",
+          "firefox": "36",
+          "text": "Restored a worksheet and its scroll position, forward history and answer by keyboard and pointer. The Undo title and shortcut ran too close together.",
+          "evidence": 316
+        },
+        {
+          "heuristics": "4 4 4 3 3 3 3 3 4 3",
+          "firefox": "34",
+          "text": "Kept York checked while reviewing 24 surveys and pricing in another window. Seven titles looked alike. The picker lacked a visible scroll cue in this run. Moving a selection to another window remains unavailable.",
+          "evidence": 313
+        },
+        {
+          "heuristics": "4 4 4 4 4 3 4 3 4 4",
+          "firefox": "33",
+          "text": "Compared two quotes, recorded the cheaper option and reopened the draft with the caret intact. Undo omitted the title after closing the first of three tabs. Inactive labels were harder to scan.",
+          "evidence": 316
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P2",
+          "id": "UX-170",
+          "title": "Hover stays on a displaced row",
+          "evidence": 309,
+          "result": "Keep a pointer over a row and reorder the list without moving it. Update the hover state and the destination preview as the page moves."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-176",
+          "title": "Back loses the link",
+          "evidence": 302,
+          "result": "Tab to link three, Enter, Alt+Left, then Tab. Resume at the next field and keep Ctrl+Home working."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-177",
+          "title": "Batch close leaves focus in chrome",
+          "evidence": 305,
+          "result": "Type in tab one. Click tab two, Shift-click tab four and press Ctrl+W. Restore keyboard ownership to the surviving draft."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-178",
+          "title": "Find buttons move on a miss",
+          "evidence": 322,
+          "result": "Type a long phrase and toggle case twice at the same coordinate. The second click can toggle Whole words. Keep the filters and arrows fixed."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-172",
+          "title": "Tabs and Undo lose the useful word",
+          "evidence": 316,
+          "result": "Compare two reports with a common title and close one. Preserve the distinguishing ends. For a dense strip with a short shared prefix such as Site survey, expose the city name. Make the title and shortcut easier to scan."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-34",
+          "title": "Bookmark appears complete too early",
+          "evidence": 324,
+          "result": "Avoid a filled star before Save. Distinguish confirming and leaving the editor. Mark the open page in the filtered sidebar."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-173",
+          "title": "Save misses bookmarks",
+          "evidence": 323,
+          "result": "Search commands for save. Show Bookmark this page as well as file download."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-145",
+          "title": "Move selected tabs to a window",
+          "evidence": null,
+          "result": "Keep unsaved state and history when moving a set to another window. Each window currently paints its tabs in a separate graphics context."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-174",
+          "title": "Overflow cue can disappear",
+          "evidence": 314,
+          "result": "In the picker with 25 surveys the reviewer saw no indication of earlier tabs. The engineering repeat displayed More above. Update the cue after positioning the current row."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-175",
+          "title": "Redundant Find prompt",
+          "evidence": 318,
+          "result": "The empty field repeats Find next to Find in page. Use the space for a useful hint."
+        }
+      ],
+      "cleanReviews": 1
     }
   ],
   "findings": [
-    "Classic averaged 34.7/40. Firefox averaged 33.4. The lowest score was 32.",
-    "A shortcut on an inactive tab closed the active draft. A separate test found unreachable tabs after nine levels. The clean streak remains zero.",
-    "All seven completed their tasks. Reopening a draft recovered the caret. Surviving tabs could change places."
+    "Classic averaged 35.3/40. Firefox averaged 34.0. The lowest score was 33.",
+    "All seven completed their tasks. One consecutive review found no new major or critical issues.",
+    "Back lost keyboard position. Closing a group left page focus behind. The Find filters moved on a miss."
   ],
   "examples": [
+    [
+      "Resume after Back",
+      "ux/301"
+    ],
+    [
+      "Keep typing",
+      "ux/305"
+    ],
+    [
+      "Reorder rows",
+      "ux/309"
+    ],
+    [
+      "Scan survey tabs",
+      "ux/313"
+    ],
+    [
+      "Toggle again",
+      "ux/322"
+    ],
+    [
+      "Save a bookmark",
+      "ux/324"
+    ],
     [
       "Background menu",
       "ux/280"
