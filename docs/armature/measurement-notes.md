@@ -1,5 +1,48 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 focus styles and link recovery
+
+Compare release binaries `4852282e4a99` (Round 19) and `2c25615606f2`
+(Round 20), identified by SHA-256 prefixes. Use two software WebDriver
+processes on Linux and `./mach test-wpt --release --log-raw` with the
+paths below. Each file contributes its fraction of passing subtests or
+its single result where there are no subtests. All rows have
+[Firefox 161.0][timing-firefox-report] results for the same IDs. Subsets
+overlap. The 30 November full suite and broad CSS and HTML rows stay fixed.
+
+| Path or selection | Files | Round 19 | Round 20 | Firefox |
+|---|---:|---:|---:|---:|
+| `css/selectors/*focus*.html` | 79 | 85.37% | 86.64% | 96.20% |
+| ↳ `focus-visible-00[1-8].html` | 8 | 73.96% | 73.96% | 87.50% |
+| `focus` | 43 | 98.84% | 98.84% | 90.70% |
+| `html/interaction/focus` | 208 | 80.94% | 80.94% | 55.19% |
+| ↳ [keyboard subset](#22-december-2026-documents-and-keyboard-interaction) | 11 | 90.91% | 90.91% | 100.00% |
+| `html/semantics/text-level-semantics/the-a-element` | 8 | 87.50% | 87.50% | 100.00% |
+| `html/semantics/links/links-created-by-a-and-area-elements` | 16 | 97.19% | 97.19% | 100.00% |
+| `html/semantics/links/following-hyperlinks` | 2 | 100.00% | 100.00% | 100.00% |
+| [Visited selectors](#21-december-2026-classic-link-paint-and-zoom) | 9 | 88.89% | 88.89% | 88.89% |
+| Same set plus `has-visited.html` | 10 | 90.00% | 90.00% | 90.00% |
+
+The selector run changed one of 299 outcomes. Applying focus to shadow
+hosts before their inner element keeps the inner `:focus-within` state.
+`focus-within-shadow-001.html` drew the reference rectangle four times
+in four direct repeats, after zero of four on the earlier build. Removed
+its FAIL expectation and verified it with the 122-file selector and root
+focus run. The pre-existing unexpected pass in `focus-within-focus-move.html`
+reproduced on both binaries. No separate upstream executable was available.
+The link run retained all 258 outcomes. For real clicks, colors and
+script-visible results see [the desktop check](../../etc/classic/README.md#tab-targets-link-colors-and-keyboard-focus).
+
+The [320-file keyboard run](#22-december-2026-counter-layout-and-keyboard-scrolling)
+matched 1,319 of 1,320 earlier outcomes. The first root focus result was
+100.00%. On the final repeat it was 98.84%. Both subtests in
+`iframe-activeelement-after-focusing-out-iframes.html` have varied.
+Across four extra repeats, same-site passed once before and four times
+after. Different-site passed twice before and once after. Keep the
+expectations unchanged. The independent 363-file regression selection
+matched all 4,552 results from Round 19, including the unexpected
+`css/cssom-view/scrollTo-zoom.html` failure.
+
 ## 22 December 2026 counter layout and keyboard scrolling
 
 Compare Linux release binaries `b6a987591d66` (Round 18) and

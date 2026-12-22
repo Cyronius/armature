@@ -2855,6 +2855,166 @@ windows (UX-145), recovery after a missing file (UX-147), crowded Find
 controls (UX-81 and UX-113) and late content (WEB-29). The score
 and clean-round criteria still require independent reviews.
 
+### Independent review of Round 19 · 8ee6c1aa943
+
+Method: dual-agent (A: alex19, jordan19, sam19, riley19, casey19, heavy19, convert19 · B: detector19)
+
+The verified feature tip was `8ee6c1aa943509fee3dce558ce830d9bc35fc593`.
+Classic averaged **35.71/40** (250/7), up from 34.00.
+Firefox averaged 34.00. All seven scored Classic at least 34. The
+new high-severity bulk close issue resets the clean streak to **zero**.
+Tasks varied between reviews.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 4 4 4 2 2 4 4 3 4 4 | 35 | 36 | Compared three supplier quotes, restored the winner and ordered from Fern. Shift+click shifted a bulk close button under the pointer. A second click closed all three. |
+| Jordan | 3 4 4 3 3 3 3 4 4 3 | 34 | 33 | Saved, found, renamed, deleted and recovered a travel guide. Clicking away saved it silently. An address-only hit gave no clue why it matched. |
+| Sam | 3 4 4 4 4 4 4 4 4 4 | 39 | 34 | Corrected rampx at 200%, followed the twentieth link, returned and entered gate 6. Find hid the current zoom throughout the adjustment. |
+| Riley | 3 4 4 3 3 3 4 3 4 3 | 34 | 33 | Found a cutoff among three manifests, recovered east 4pm, followed a link, went back and refreshed. Visited cues vanished on undo and reload. Misspellings lacked an underline. |
+| Casey | 4 4 4 4 4 3 4 4 4 3 | 38 | 34 | Recovered two checkboxes, dock 5, the caret and reading position twice, including after a 12-second interruption. Undo was clear but its shortcut was tiny. |
+| Heavy daily driver | 4 4 4 3 3 4 3 3 4 3 | 35 | 33 | Managed 24 shipments, a second window, a lost tab and an editable plan. Closing three adjacent tabs twice landed at the far end of the strip. |
+| Firefox convert | 3 4 4 3 4 3 4 3 4 3 | 35 | 35 | Copied NP308, resumed the draft and recovered the full handoff. The clicked link returned to blue twice. Ctrl+L left the custom page outline visible. |
+
+Each reviewer independently used both browsers in disposable Linux
+profiles at 1000 × 740. All seven completed their chosen workflow.
+The Impeccable detector scanned an isolated copy of the frontend and flagged
+only vertical address padding. The live text had nine pixels above it,
+consistent with the previous false positive. The detector identified
+excessive space for a short Find count on the actual desktop. There
+was no CDP console or overlay coverage.
+
+Replays confirmed that the fourth tab's title at x819 became a button
+to close three tabs after Shift+click. In another replay Classic chose
+tab 24 instead of tab 4 after closing the first three. A local draft
+lost all three visited marks after closing and reopening. Queries from
+the page still saw unvisited colors and selectors.
+
+| Priority | ID | Reports | Action |
+|---|---|---|---|
+| P1 | UX-157 | Alex and heavy | A title becomes a bulk close target. With four tabs at 1000 px, activate the second and Shift+click the fourth at x819. A second click closes three. With 24 tabs the count removes a whole visible tab. Keep every target fixed. |
+| P2 | UX-158 | Heavy | Bulk close skips the neighbor. Select the first three of 24, press Ctrl+W and look for the fourth tab. Classic jumps to the last. Choose a survivor from the original visible order before removing any tab. |
+| P2 | UX-127 | Riley, convert and earlier reviews | Visited ink vanishes on recovery. Middle-click a reference, then undo closing its source tab. Keep the visited cue on that link alone, with no script-accessible history. |
+| P2 | UX-34 | Jordan | Click-away gives no save receipt. Click the star then the page. The item already exists but the editor said Enter to save. State the effect and confirm the result. |
+| P2 | UX-159 | Jordan | Bookmark actions missing. Right-click a sidebar bookmark. Offer Open in new tab and Copy address so readers can keep their current page. |
+| P2 | UX-160 | Jordan | Address-only matches look unrelated. Filter bookmarks by a term found only in the URL. Show the matching fragment in the row without requiring hover. |
+| P2 | UX-161 | Sam | Find hides the zoom level. Adjust zoom with Find open. Show the percentage without forcing users to exit their search. |
+| P2 | UX-162 | Convert | Two focus indications. In an editor with a strong author focus rule, press Ctrl+L. The page outline stays alongside the selected address. Check ownership and caret restoration. |
+| P2 | UX-113 | Detector and prior rounds | Long Find text is clipped. At 1000 px enter park volunteers have offered to install. A short count takes almost as much room as the query. |
+| P2 | UX-164 | Riley | No visible spelling feedback. Type gijug in a note. Compare underlining under the same locale. Check installed dictionaries before drawing a general conclusion. |
+| P2 | UX-145 | Heavy and earlier rounds | Live tab move is missing. Move a report to an existing window without a reload. Each window has a distinct rendering context. Preserve running page state. |
+| P3 | UX-155 | Casey | Undo chord is small. The title helped during recovery. Enlarge the shortcut and keep it discoverable after the prompt fades. |
+| P3 | UX-163 | Convert | Close shortcut hint. Hover a close button. Make the Ctrl+W scope clear when the hovered tab and the active tab differ. |
+| P3 | UX-165 | Riley | Dismissed Find still looks active. Press Escape after a match. Compare active highlighting with ordinary selection and keep the keyboard starting point. |
+
+### Round 20 · Keep the next click predictable
+
+[Review findings](classic-review/index.html#review/19) ·
+[Watch the fourth tab](classic-review/index.html#ux/261) ·
+[Compare the 50 sites](classic-review/index.html#sites/round20/visual)
+
+The last independent score was **35.7/40**. All seven cleared the individual
+threshold. A high-severity failure reset the streak. A second click on
+a tab title could close the entire selection. That reproduction now
+passes in the real browser. The next panel judges the release independently.
+
+#### Changes and evidence
+
+* **UX-157, UX-158, UX-155 · Tabs.** In a 1000 px window, press Alt+2,
+  Shift+click the fourth title at x819, then click the same pixel.
+  The previous release closed Birch, Cedar and Delta. [Classic and
+  Firefox now activate Delta](classic-review/index.html#ux/262).
+  The count lives in the toolbar and clearing it leaves tab positions
+  alone. With 24 tabs, closing the first three now selects the fourth
+  in place of the last. An initial comparison mixed two queues.
+  The test now clears the first queue so both runs have the same
+  insertion order. [Undo](classic-review/index.html#ux/265) restores
+  the group with Atlas active in Classic and Birch in Firefox. The
+  shortcut uses larger text.
+* **UX-127 · Links.** [Undo and reload](classic-review/index.html#ux/267)
+  recover individual link colors on an unchanged page. A second link
+  to the same place remains unmarked in Classic. Firefox colors both.
+  The test checks rendered colors, computed styles and selectors. A
+  changed destination clears the mark. See the [limits on recovery](shell-api.md).
+  There is no persistent visited database or coverage of every history path.
+* **UX-162 · Focus.** [Ctrl+L](classic-review/index.html#ux/270) removes
+  the page's focus and focus-within styles. Escape restores the caret.
+  Type `asd`, move left once, visit the address bar and return. Typing
+  `n` yields `asnd`. Firefox stayed in the address bar on this trial.
+  In shadow trees the inner element now updates after its hosts.
+* **UX-34, UX-159, UX-160 · Bookmarks.** Clicking away confirms a default
+  save and names Ctrl+B. [Address-only hits](classic-review/index.html#ux/273)
+  show the matching text. The sidebar and toolbar menus can open a new tab
+  or copy a saved URL. In both browsers we cleared the address field before
+  pasting and verified the resulting text. Both opened a second tab.
+* **UX-161 and UX-113 · Find.** The percentage stays visible at 120%
+  during [a search](classic-review/index.html#ux/275). Reset briefly
+  shows 100% at the lower edge. Shorter filter labels leave more room
+  for [a long query](classic-review/index.html#ux/277). The first character
+  still touches the edge on this run. Very long phrases still scroll.
+
+#### Fifty paired visits
+
+Use the same 1280 × 800 [benchmark](../../etc/classic/README.md) and
+Firefox 162.0.2. All visits are included. The final column counts the
+intersection of focus, scroll and return. Success on those probes
+cannot establish that the site itself works.
+
+| Run | Automatic screenshots | Focus | Scroll | Return | All three |
+|---|---:|---:|---:|---:|---:|
+| Original Classic | 39 | 34 | 24 | 39 | 24 |
+| Round 19 | 44 | 44 | 33 | 49 | 33 |
+| Round 20 | 45 | 44 | 32 | 49 | 32 |
+| Firefox | 49 | 45 | 35 | 46 | 31 |
+
+Mastodon (23) accounted for the lost scroll. Both feeds were empty
+and Classic reported an 800 px document in an 800 px viewport, a
+recurring timing issue (WEB-29). All five available distant section
+links returned successfully in both browsers. Separate desktop visits
+supplied images for the Guardian, AP, Reddit, Amazon and Figma after
+timeouts. Firefox hit the 4096 MiB cap at AP. No second attempt
+overwrites the first measurement.
+
+On the 47 matched loads from Rounds 19 and 20, the median fell from
+1242 to 1186 ms. On the 45 matched with the original it fell from
+1284 to 1182 ms. Median response on 39 original pairs stayed at
+11.6 ms. On 44 paired focus samples from Round 19 the median rose
+from 3.9 to 4.5 ms. Median peak process tree RSS was 578 MiB in
+Classic and 1544.5 MiB in Firefox across 50 visits. Tests ran alongside
+other jobs. These timings describe the runs and cannot isolate the effects
+of this patch.
+
+The [visual assessment](classic-review/observations-round20.tsv)
+found 15 similar, nine cosmetic, 11 variants, six incomplete, four
+gated, three disruptive and two unusable comparisons. GitLab (12)
+still squeezes the project into a narrow column. Discourse (24)
+shows a spare thread list. IKEA (29) has a large gap where promotional
+tiles should be. eBay (27) serves an error and Internet Archive (35)
+lacks search. Those are still open even if a probe passed.
+
+#### Verification and outstanding work
+
+`./mach build --release` succeeded after correcting a temporary borrow
+in the anchor scan. The desktop, website and final WPT runs used
+`2c25615606f2` (SHA-256 prefix). All 44 shell, three Servo, 38 accessibility
+and four context menu tests passed, as did 217 frontend, 20 recovery
+and 22 Find assertions. Desktop selection, link colors, focus, history,
+editing, tab strip, window recovery, reload and AT-SPI checks passed.
+Python lint and diff checks passed. Repository tidy still reports
+EyeDropper comments and EOF, licensing, duplicate crates and advisories.
+The [WPT results](measurement-notes.md#22-december-2026-focus-styles-and-link-recovery)
+include a confirmed shadow focus improvement, variable iframe results and
+an unchanged 363-file regression run. The viewer was opened in Firefox
+at the review, workflow and site comparison views.
+
+On `origin/improvement/classic-daily-driver`, `cd965ba373d` changes focus
+styles, `aea89f63021` updates the expectation, `912ed4c0bca` carries link
+marks, `19893af7921` restores them and chooses the bulk close neighbor,
+`5ad74530d8f` updates the controls, `f38401a7b53` covers the workflows
+and `fb763610b5f` records the comparisons. Remaining work includes
+live tab transfers (UX-145), spelling (UX-164), close hints (UX-163),
+dismissed Find highlighting (UX-165) and the compatibility gaps above.
+Independent scoring and the clean streak remain open.
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

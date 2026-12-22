@@ -79,7 +79,7 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | [DOM Parsing](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 94 | 78.69% (58/94) | 43.5% | 49.31% |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% |
 | Clipboard | 61 | 71.50% | 25.8% | 93.40% |
-| [Focus](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 43 | 90.70% | 60.9% | 98.84% |
+| [Focus](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 43 | 90.70% | 60.9% | 98.84% |
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% |
 | WebNN | 598 | 0.43% | — | 1.84% |
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% |
@@ -118,8 +118,8 @@ in-flight responses.
 | [Input elements](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 187 | 92.01% (184/187) | 96.32% |
 | [Textarea elements](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 28 | 99.55% | 98.21% |
 | [HTML widgets](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 89 | 94.02% (85/89) | 70.38% |
-| [HTML focus](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 208 | 55.19% | 80.94% |
-| [Keyboard and sequential focus](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 11 | 100.00% | 90.91% |
+| [HTML focus](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 208 | 55.19% | 80.94% |
+| [Keyboard and sequential focus](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 11 | 100.00% | 90.91% |
 | [Quirks](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 51 | 81.63% | 85.65% |
 | [Form constraints](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 31 | 87.25% | 93.55% |
 | [HTML labels](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 16 | 94.32% | 100.00% |
@@ -140,7 +140,7 @@ in-flight responses.
 | [Output element](docs/armature/measurement-notes.md#22-december-2026-editing-and-live-feedback) | 4 | 100.00% | 100.00% |
 | [Accessible names, selected files](docs/armature/measurement-notes.md#22-december-2026-accessible-navigation) | 5 | 95.11% | 0.00% |
 | [Language selectors](docs/armature/measurement-notes.md#21-december-2026-language-and-relational-selectors) | 45 | 97.78% | 100.00% |
-| [Visited selectors and inheritance](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 9 | 88.89% | 88.89% |
+| [Visited selectors and inheritance](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 9 | 88.89% | 88.89% |
 | [CSSOM zoom and resize](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 7 | 100.00% | 85.71% |
 | [Click dispatch and keyboard modifiers](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 11 | 99.38% | 97.18% |
 | [Checkbox appearance and activation](docs/armature/measurement-notes.md#21-december-2026-checkbox-appearance-and-relational-restyles) | 10 | 100.00% | 70.00% |
@@ -152,7 +152,11 @@ in-flight responses.
 | [Relational selectors](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 26 | 100.00% | 96.15% |
 | [Keyboard scrolling and fragment focus](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 2 | 100.00% | 50.00% |
 | [Form control placeholders](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 8 | 100.00% | 100.00% |
-| [Focus-visible selectors](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 8 | 87.50% | 73.96% |
+| [Focus selectors](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 79 | 96.20% | 86.64% |
+| [HTML anchors](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 8 | 100.00% | 87.50% |
+| [Links from anchors and areas](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 16 | 100.00% | 97.19% |
+| [Following hyperlinks](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 2 | 100.00% | 100.00% |
+| [Focus-visible selectors](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 8 | 87.50% | 73.96% |
 | [Animatable interface](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 5 | 94.02% | 68.69% |
 | [History events and scroll restoration](docs/armature/measurement-notes.md#21-december-2026-history-and-scroll-restoration) | 22 | 100.00% | 77.27% |
 | [Media readiness and event order](docs/armature/measurement-notes.md#21-december-2026-focus-stop-and-media) | 8 | 100.00% | 100.00% |
@@ -1036,8 +1040,9 @@ The desktop controls whether another window can take focus. The wheel and arrows
 Middle-click or Ctrl+click a link to open it in the background. Adding Shift brings the new tab forward.
 Shift+click a link to open a separate window.
 Opening an HTML link can change its text and underline color in that document.
-Changing its destination clears the mark. Armature does not consult saved browsing
-history to color other links.
+Classic can restore that color on reload or Undo close in regular windows for ten minutes.
+Changing the destination clears the mark. Other links to the same page can stay unmarked.
+Armature does not consult saved browsing history to color links.
 Ctrl+Tab and Ctrl+Shift+Tab cycle through the strip in display order. Ctrl+1 through Ctrl+8 select
 by position and Ctrl+9 selects the last tab. On Linux the Alt+number shortcuts work too.
 When connecting to another page, the bottom edge shows the destination. Press Escape or click
@@ -1065,7 +1070,8 @@ Recovery data for fields never enters the saved session. Private windows skip un
   Tabs with long matching title prefixes can show the distinguishing end first. Hover for the full title.
   Classic asks before closing a group or all other tabs. Click **Undo close** or press Ctrl/Cmd+Shift+T
   once to reopen the recoverable tabs together, including their groups and navigation history.
-  Closing the selected tab chooses its right neighbor when available, then the left.
+  The toolbar shows how many tabs are selected. Click that count to clear the selection.
+  Closing selected tabs chooses the next surviving neighbor on the right, then the left.
   Single tabs reopen in position. A temporary **Undo close** button also appears
   for a single recoverable close and includes the title when space allows. On crowded strips the button moves to the navigation
   toolbar, keeping the last close target in place. The main menu identifies the last closed
@@ -1091,6 +1097,8 @@ Recovery data for fields never enters the saved session. Private windows skip un
   After removing a bookmark, click **Undo removal** within 12 seconds to restore it.
   Hover a bookmark or focus it from the keyboard to inspect its title and destination.
   To rename or remove a saved bookmark, use the star or right-click its toolbar or sidebar entry.
+  The entry's menu also offers **Open in new tab** and **Copy address**. When only
+  the URL matches a sidebar search, the entry shows the matching part of that URL.
   Shift+F10 opens the same menu on a focused entry.
   Hover a link or Tab to it to preview its destination.
   Clicking the zoom percentage or pressing Ctrl+0 resets page zoom.
@@ -1100,6 +1108,7 @@ Recovery data for fields never enters the saved session. Private windows skip un
 - **Find** (Ctrl/Cmd+F) shows the current match and count inside the toolbar as you type. Enter and
   Shift+Enter move between matches. A new search starts near the current reading position.
   Press Ctrl/Cmd+F again to select the current query and keep its position.
+  Changing zoom during Find shows the percentage. In narrow windows it appears briefly at the bottom.
   After Escape, reopening Find on the same page selects the last query and
   restores its filters. Classic checks the current selection before showing a match number.
   If you cleared the selection, the total appears on its own. Press F3 to repeat
