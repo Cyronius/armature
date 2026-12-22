@@ -1952,13 +1952,20 @@ impl ScriptThread {
             ScriptThreadMessage::ReportCSSError(pipeline_id, filename, line, column, msg) => {
                 self.handle_css_error_reporting(pipeline_id, filename, line, column, msg)
             },
-            ScriptThreadMessage::ResumeFocusAtSelection(pipeline_id, finish) => {
+            ScriptThreadMessage::ResumeFocusAtSelection(pipeline_id, action) => {
+                use servo_constellation_traits::FindSelectionAction;
                 let document = self.documents.borrow().find_document(pipeline_id);
                 if let Some(document) = document &&
                     let Some(selection) = document.selection() &&
                     let Some(anchor) = selection.composed_anchor_position()
                 {
-                    if finish {
+                    if matches!(action, FindSelectionAction::Reopen) {
+                        // An ordinary selection can contain the same words. Only
+                        // repaint a retained browser match, with no focus event.
+                        if selection.is_find_match() && !selection.has_active_find_match() {
+                            selection.mark_find_match();
+                        }
+                    } else if matches!(action, FindSelectionAction::Dismiss) {
                         selection.dismiss_find_match();
                         // Focus, never activate. A selection changed since the last search
                         // no longer identifies a browser Find result.

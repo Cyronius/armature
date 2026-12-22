@@ -27,8 +27,9 @@ use servo_base::generic_channel::{self, GenericReceiver, GenericSender};
 use servo_base::id::{PipelineId, WebViewId};
 use servo_config::pref;
 use servo_constellation_traits::{
-    EmbedderToConstellationMessage, FollowedAnchor, FollowedLinkRequest, HistoryTraversalSource,
-    JavaScriptEvaluationScope, SessionHistoryTraversalRequest, TraversalDirection,
+    EmbedderToConstellationMessage, FindSelectionAction, FollowedAnchor, FollowedLinkRequest,
+    HistoryTraversalSource, JavaScriptEvaluationScope, SessionHistoryTraversalRequest,
+    TraversalDirection,
 };
 use servo_geometry::DeviceIndependentPixel;
 use servo_url::ServoUrl;
@@ -673,14 +674,30 @@ impl WebView {
     /// Resume sequential keyboard navigation at the current selection after a browser Find.
     pub fn resume_focus_at_selection(&self) {
         self.servo().constellation_proxy().send(
-            EmbedderToConstellationMessage::ResumeFocusAtSelection(self.id(), false),
+            EmbedderToConstellationMessage::ResumeFocusAtSelection(
+                self.id(),
+                FindSelectionAction::Select,
+            ),
+        );
+    }
+
+    /// Reactivate a retained Find highlight without moving the selection or keyboard focus.
+    pub fn reopen_find(&self) {
+        self.servo().constellation_proxy().send(
+            EmbedderToConstellationMessage::ResumeFocusAtSelection(
+                self.id(),
+                FindSelectionAction::Reopen,
+            ),
         );
     }
 
     /// When the user dismisses Find, give a link containing the current hit keyboard focus.
     pub fn finish_find(&self) {
         self.servo().constellation_proxy().send(
-            EmbedderToConstellationMessage::ResumeFocusAtSelection(self.id(), true),
+            EmbedderToConstellationMessage::ResumeFocusAtSelection(
+                self.id(),
+                FindSelectionAction::Dismiss,
+            ),
         );
     }
 

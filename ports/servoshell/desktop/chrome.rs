@@ -1815,6 +1815,11 @@ impl Chrome {
         }
         if let Some(id) = selected {
             window.activate_webview(id);
+            // The button that reopened a tab can still own keyboard
+            // routing even if the page restored its focused editor.
+            if !self.strip_order.borrow().1.is_empty() {
+                focus_page(window);
+            }
         }
         if !restored.is_empty() {
             self.deliver("restoreTabPlacements", &json!(restored));
@@ -2437,10 +2442,14 @@ impl Chrome {
                                 !id.is_null()
                             {
                                 let result = result.map_or(Value::Null, json_value);
-                                if !inspect && result[0].as_f64().is_some_and(|index| index > 0.0) {
-                                    searched_view.resume_focus_at_selection();
-                                    if finish {
-                                        searched_view.finish_find();
+                                if result[0].as_f64().is_some_and(|index| index > 0.0) {
+                                    if inspect {
+                                        searched_view.reopen_find();
+                                    } else {
+                                        searched_view.resume_focus_at_selection();
+                                        if finish {
+                                            searched_view.finish_find();
+                                        }
                                     }
                                 }
                                 messages

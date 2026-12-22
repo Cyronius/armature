@@ -1774,7 +1774,7 @@ where
                     RemoteFocusOperation::Sequential(direction, None),
                 );
             },
-            EmbedderToConstellationMessage::ResumeFocusAtSelection(webview_id, finish) => {
+            EmbedderToConstellationMessage::ResumeFocusAtSelection(webview_id, action) => {
                 if let Some(context) = self
                     .browsing_contexts
                     .get(&BrowsingContextId::from(webview_id))
@@ -1782,7 +1782,7 @@ where
                     let pipeline = context.pipeline_id;
                     self.send_message_to_pipeline(
                         pipeline,
-                        ScriptThreadMessage::ResumeFocusAtSelection(pipeline, finish),
+                        ScriptThreadMessage::ResumeFocusAtSelection(pipeline, action),
                         "Find result in a closed document",
                     );
                 }

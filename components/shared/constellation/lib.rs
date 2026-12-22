@@ -78,6 +78,14 @@ pub enum FollowedLinkRequest {
     Restore(GenericReceiver<Vec<FollowedAnchor>>),
 }
 
+/// The browser can reopen Find without changing the reader's focus or position.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+pub enum FindSelectionAction {
+    Select,
+    Dismiss,
+    Reopen,
+}
+
 /// Messages to the Constellation from the embedding layer, whether from `ServoRenderer` or
 /// from `libservo` itself.
 #[derive(IntoStaticStr)]
@@ -110,7 +118,7 @@ pub enum EmbedderToConstellationMessage {
     /// Move focus from browser controls into the top-level document.
     FocusSequentially(WebViewId, SequentialFocusDirection),
     /// Resume keyboard navigation at a browser-selected search result.
-    ResumeFocusAtSelection(WebViewId, bool),
+    ResumeFocusAtSelection(WebViewId, FindSelectionAction),
     /// Save or restore one regular top-level document's link paint cues.
     FollowedLinks(WebViewId, ServoUrl, FollowedLinkRequest),
     /// Cancel only the named provisional top-level navigation.
