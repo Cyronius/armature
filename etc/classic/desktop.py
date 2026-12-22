@@ -11,14 +11,16 @@ import sys
 import tempfile
 
 if len(sys.argv) not in (3, 4) or (
-    len(sys.argv) == 4 and sys.argv[3] not in ("--verify", "--accessibility", "--timing", "--editing")
+    len(sys.argv) == 4 and sys.argv[3] not in ("--verify", "--accessibility", "--timing", "--editing", "--history")
 ):
     sys.exit(
-        "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY [--verify|--accessibility|--timing|--editing]"
+        "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY "
+        "[--verify|--accessibility|--timing|--editing|--history]"
     )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
 editing = sys.argv[3:] == ["--editing"]
+history = sys.argv[3:] == ["--history"]
 timing = sys.argv[3:] == ["--timing"]
 root = Path(sys.argv[2]).resolve()
 root.mkdir(parents=True, exist_ok=True)
@@ -110,6 +112,23 @@ with open(test / "session.log", "w") as log:
             '<!doctype html><title>Line spacing</title><p>One<br style="display:block">Two</p>'
         )
         url = (test / "demo.html").as_uri()
+        if history:
+            (test / "demo.html").write_text(
+                """<!doctype html><title>Handoff</title>
+<style>body{margin:32px;font:18px system-ui}input,textarea{display:block;margin:8px 0 18px;
+font:18px monospace;width:380px}textarea{height:90px}</style>
+<h1>Freight handoff</h1><label>Note<textarea name="note"></textarea></label>
+<label>Temporary code<input autocomplete="off"></label>
+<a href="lines.html" style="display:block;padding:12px 0">West service log</a><a href="absent.html">Archive</a>
+<script>
+setInterval(() => {
+  const text = document.querySelector('textarea').value;
+  const code = document.querySelector('input').value;
+  const title = "Handoff [" + text + "] " + (code ? "filled" : "clear");
+  if (title !== document.title) document.title = title;
+}, 80);
+</script>"""
+            )
         if timing:
             # A distinct header color makes the document swap observable in
             # X11 without instrumentation or clocks inside either browser.
@@ -317,6 +336,23 @@ setInterval(() => {
                 except GLib.Error:
                     return False
 
+            def controls(node, depth=0):
+                if not node or depth > 18:
+                    return
+                node.clear_cache()
+                yield node.get_role_name(), node.get_name()
+                for index in range(node.get_child_count()):
+                    yield from controls(node.get_child_at_index(index), depth + 1)
+
+            def check_controls(frame, expected):
+                if sys.argv[1] == "firefox":
+                    return
+                tree = list(controls(Atspi.get_desktop(0)))
+                (test / (frame + ".tsv")).write_text("".join(f"{role}\t{name}\n" for role, name in tree))
+                missing = expected.difference(tree)
+                if missing:
+                    sys.exit(f"Missing from the accessible hierarchy in {frame}: {sorted(missing)}")
+
             key(23)
             shot("first-link")
             # A focused document node has its own local AccessKit id.
@@ -344,6 +380,17 @@ setInterval(() => {
             Atspi.init()
             Atspi.set_timeout(300, 300)
             print("AT-SPI paragraph", read_tag(Atspi.get_desktop(0)), flush=True)
+            check_controls(
+                "details",
+                {
+                    ("document web", "Armature browser controls"),
+                    ("document web", "Keys"),
+                    ("page tab list", "Tabs"),
+                    ("tool bar", "Navigation"),
+                    ("combo box", "Search or enter address"),
+                    ("button", "Armature menu"),
+                },
+            )
             key(64, 113)
             shot("back")
             key(37, 41)
@@ -351,6 +398,15 @@ setInterval(() => {
             for code in [46, 32, 54, 45]:
                 key(code)
             time.sleep(0.5)
+            check_controls(
+                "find",
+                {
+                    ("document web", "Facilities rota"),
+                    ("combo box", "Find in this page"),
+                    ("button", "Next match"),
+                    ("toggle button", "Whole words"),
+                },
+            )
             key(9)
             key(23)
             shot("entry")
@@ -377,7 +433,7 @@ setInterval(() => {
             if app.poll() is not None:
                 sys.exit("Browser exited during accessibility test")
             sys.exit(0)
-        if verify or editing:
+        if verify or editing or history:
             failures = []
 
             def expect_title(frame, title):
@@ -391,6 +447,35 @@ setInterval(() => {
                 else:
                     failures.append(f"{frame} expected {title}, got {value.strip()}")
                 shot(frame)
+
+            if history:
+                click(120, 255)
+                for code in (25, 26, 39, 28):  # west
+                    key(code)
+                expect_title("typed", "Handoff [west] clear")
+                click(130, 369 if sys.argv[1] == "firefox" else 364)
+                key(11)
+                expect_title("before", "Handoff [west] filled")
+                # Keep the window open via a background service log.
+                xt.XTestFakeMotionEvent(d, -1, 90, 420, 0)
+                xt.XTestFakeButtonEvent(d, 2, 1, 0)
+                xt.XTestFakeButtonEvent(d, 2, 0, 0)
+                lib.XSync(d, 0)
+                time.sleep(0.7)
+                click(60, 457)
+                time.sleep(1)
+                shot("missing")
+                key(37, 25)
+                time.sleep(0.4)
+                key(37, 50, 28)
+                time.sleep(1)
+                shot("reopened")
+                key(64, 113)
+                expect_title("returned", "Handoff [west] clear")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS previous entry recovered after closing the error tab, autocomplete off respected")
+                sys.exit(0)
 
             if editing:
                 key(23)

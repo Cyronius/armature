@@ -50,7 +50,8 @@
       assert_equals(initial.nodesUpdatedFromTree, 26, "nodesUpdatedFromTree");
       // Bounds are refreshed for every visible node in the tree
       assert_equals(initial.nodesUpdatedBounds, 16, "nodesUpdatedBounds");
-      assert_equals(initial.nodesInTreeUpdate, 26, "nodesInTreeUpdate");
+      // Keep hidden head and script nodes as leaves. Omit their descendants (including style).
+      assert_equals(initial.nodesInTreeUpdate, 18, "nodesInTreeUpdate");
 
       b.style.width = "50px";
       d.style.width = "60px";

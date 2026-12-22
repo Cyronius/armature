@@ -26,7 +26,8 @@
       // A paragraph's static text has a platform Label and a TextRun. The
       // headings already supply their own names. Only the paragraph needs
       // one additional platform node. DOM traversal counts stay unchanged.
-      assert_equals(initial.nodesInTreeUpdate, 30, "nodesInTreeUpdate");
+      // Keep hidden head and script nodes as leaves. Omit their descendants.
+      assert_equals(initial.nodesInTreeUpdate, 25, "nodesInTreeUpdate");
 
       div3.moveBefore(div2, h2);
       div3.moveBefore(h1, div2);
