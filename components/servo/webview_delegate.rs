@@ -32,6 +32,9 @@ use crate::{RegisterOrUnregister, Servo, WebView, WebViewBuilder};
 /// asynchronously. If not handled, the request will automatically be allowed.
 pub struct NavigationRequest {
     pub url: Url,
+    /// Whether the target is the active top-level document of this WebView.
+    /// A request issued by a child targeting its parent can also be top-level.
+    pub is_top_level: bool,
     pub(crate) pipeline_id: PipelineId,
     pub(crate) constellation_proxy: ConstellationProxy,
     pub(crate) response_sent: bool,

@@ -40,8 +40,9 @@ pub enum ConstellationToEmbedderMsg {
         servo_constellation_traits::AuxiliaryViewTarget,
         GenericSender<Option<NewWebViewDetails>>,
     ),
-    /// Whether or not to allow a pipeline to load a url.
-    AllowNavigationRequest(WebViewId, PipelineId, ServoUrl),
+    /// Ask whether a pipeline can load a URL. The flag identifies the active
+    /// top-level target, as opposed to a child frame.
+    AllowNavigationRequest(WebViewId, PipelineId, ServoUrl, bool),
     /// A top-level request started or left the pending list, before history commits.
     PendingNavigation(WebViewId, PipelineId, Option<ServoUrl>),
     /// The history state has changed.

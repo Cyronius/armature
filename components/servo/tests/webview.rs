@@ -86,6 +86,46 @@ fn test_create_webview() {
     assert_eq!(url.unwrap().to_string(), "about:blank");
 }
 
+#[test]
+fn test_navigation_request_identifies_the_target_frame() {
+    #[derive(Default)]
+    struct Delegate(RefCell<Vec<(String, bool)>>);
+
+    impl WebViewDelegate for Delegate {
+        fn request_navigation(&self, _: WebView, request: servo::NavigationRequest) {
+            self.0
+                .borrow_mut()
+                .push((request.url.path().to_owned(), request.is_top_level));
+            request.deny();
+        }
+    }
+
+    let servo_test = ServoTest::new();
+    let delegate = Rc::new(Delegate::default());
+    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
+        .delegate(delegate.clone())
+        .url(Url::parse("data:text/html,<iframe></iframe>").unwrap())
+        .build();
+    evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "frames[0].location = 'https://example.org/child'",
+    )
+    .unwrap();
+    servo_test.spin(|| delegate.0.borrow().is_empty());
+    evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "location.href = 'https://example.org/main'",
+    )
+    .unwrap();
+    servo_test.spin(|| delegate.0.borrow().len() < 2);
+    assert_eq!(
+        *delegate.0.borrow(),
+        [("/child".to_owned(), false), ("/main".to_owned(), true)]
+    );
+}
+
 /// A [`RenderingContext`] that provides no surfman connection, which the trait
 /// permits: `connection()` returns `None`. Every other method must forward to the
 /// inner context; a defaulted `prepare_for_rendering` would bind no framebuffer.
