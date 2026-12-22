@@ -88,6 +88,10 @@ pub enum EmbedderToConstellationMessage {
     WebDriverCommand(WebDriverCommandMsg),
     /// Reload a top-level browsing context.
     Reload(WebViewId),
+    /// Resume keyboard navigation at a browser-selected search result.
+    ResumeFocusAtSelection(WebViewId),
+    /// Cancel only the named provisional top-level navigation.
+    CancelNavigation(WebViewId, PipelineId),
     /// A log entry, with the top-level browsing context id and thread name
     LogEntry(Option<ScriptEventLoopId>, Option<String>, LogEntry),
     /// Create a new top level browsing context.

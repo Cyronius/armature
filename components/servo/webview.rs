@@ -24,7 +24,7 @@ use paint_api::WebViewTrait;
 use paint_api::rendering_context::RenderingContext;
 use servo_base::Epoch;
 use servo_base::generic_channel::GenericSender;
-use servo_base::id::WebViewId;
+use servo_base::id::{PipelineId, WebViewId};
 use servo_config::pref;
 use servo_constellation_traits::{
     EmbedderToConstellationMessage, HistoryTraversalSource, JavaScriptEvaluationScope,
@@ -129,6 +129,7 @@ pub(crate) struct WebViewInner {
     user_content_manager: Option<Rc<UserContentManager>>,
     hidpi_scale_factor: Scale<f32, DeviceIndependentPixel, DevicePixel>,
     load_status: LoadStatus,
+    pending_navigation: Option<(PipelineId, Url)>,
     status_text: Option<String>,
     page_title: Option<String>,
     favicon: Option<Image>,
@@ -185,6 +186,7 @@ impl WebView {
             accessibility_viewport_changed: Cell::new(false),
             hidpi_scale_factor: builder.hidpi_scale_factor,
             load_status: LoadStatus::Started,
+            pending_navigation: None,
             status_text: None,
             page_title: None,
             favicon: None,
@@ -561,6 +563,47 @@ impl WebView {
         self.servo()
             .constellation_proxy()
             .send(EmbedderToConstellationMessage::Reload(self.id()))
+    }
+
+    /// The provisional top-level destination. This is never the security origin of
+    /// the displayed page and must not be used for permissions or history.
+    pub fn pending_navigation(&self) -> Option<Url> {
+        self.inner()
+            .pending_navigation
+            .as_ref()
+            .map(|(_, url)| url.clone())
+    }
+
+    pub(crate) fn set_pending_navigation(&self, pipeline: PipelineId, destination: Option<Url>) {
+        let mut inner = self.inner_mut();
+        if destination.is_none() &&
+            !inner
+                .pending_navigation
+                .as_ref()
+                .is_some_and(|(id, _)| *id == pipeline)
+        {
+            return;
+        }
+        inner.pending_navigation = destination.map(|url| (pipeline, url));
+        drop(inner);
+        self.delegate()
+            .notify_pending_navigation_changed(self.clone());
+    }
+
+    /// Cancel a provisional navigation while leaving the current document intact.
+    pub fn cancel_pending_navigation(&self) {
+        if let Some((id, _)) = &self.inner().pending_navigation {
+            self.servo().constellation_proxy().send(
+                EmbedderToConstellationMessage::CancelNavigation(self.id(), *id),
+            );
+        }
+    }
+
+    /// Resume sequential keyboard navigation at the current selection after a browser Find.
+    pub fn resume_focus_at_selection(&self) {
+        self.servo().constellation_proxy().send(
+            EmbedderToConstellationMessage::ResumeFocusAtSelection(self.id()),
+        );
     }
 
     /// Snapshot of the navigation URLs and current index for in-memory tab recovery.

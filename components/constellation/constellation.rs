@@ -1758,6 +1758,33 @@ where
             EmbedderToConstellationMessage::WebDriverCommand(command) => {
                 self.handle_webdriver_msg(command);
             },
+            EmbedderToConstellationMessage::CancelNavigation(webview_id, pipeline_id) => {
+                // A delayed Stop must never cancel an iframe, a replacement request or
+                // a document that has already committed.
+                let pending = self.webviews.get(&webview_id).is_some_and(|view| {
+                    view.pending_changes.iter().any(|change| {
+                        change.new_pipeline_id == pipeline_id &&
+                            change.browsing_context_id == BrowsingContextId::from(webview_id) &&
+                            change.new_browsing_context_info.is_none()
+                    })
+                });
+                if pending {
+                    self.handle_abort_load_url_msg(webview_id, pipeline_id);
+                }
+            },
+            EmbedderToConstellationMessage::ResumeFocusAtSelection(webview_id) => {
+                if let Some(context) = self
+                    .browsing_contexts
+                    .get(&BrowsingContextId::from(webview_id))
+                {
+                    let pipeline = context.pipeline_id;
+                    self.send_message_to_pipeline(
+                        pipeline,
+                        ScriptThreadMessage::ResumeFocusAtSelection(pipeline),
+                        "Find result in a closed document",
+                    );
+                }
+            },
             EmbedderToConstellationMessage::Reload(webview_id) => {
                 self.handle_reload_msg(webview_id);
             },
@@ -5049,6 +5076,7 @@ where
                 };
 
                 let new_pipeline_id = PipelineId::new();
+                let destination = load_data.url.clone();
                 self.new_pipeline(
                     new_pipeline_id,
                     browsing_context_id,
@@ -5072,6 +5100,13 @@ where
                         new_browsing_context_info: None,
                         viewport_details,
                     });
+                    self.constellation_to_embedder_proxy.send(
+                        ConstellationToEmbedderMsg::PendingNavigation(
+                            webview_id,
+                            new_pipeline_id,
+                            Some(destination),
+                        ),
+                    );
                 } else {
                     warn!("Could not find WebView for URL load: ({webview_id:?})");
                 }
@@ -6427,6 +6462,11 @@ where
             return;
         };
 
+        if change.browsing_context_id == BrowsingContextId::from(webview_id) {
+            self.constellation_to_embedder_proxy.send(
+                ConstellationToEmbedderMsg::PendingNavigation(webview_id, pipeline_id, None),
+            );
+        }
         // Notify the parent (if there is one).
         let parent_pipeline_id = match change.new_browsing_context_info {
             // This will be a new browsing context.
@@ -6839,6 +6879,13 @@ where
             self.handle_pipeline_exited(pipeline_id, PipelineExitSource::all());
         }
 
+        // AbortLoadUrl already removed its pending change before closing this pipeline.
+        // The embedder ignores a late notification for any other navigation.
+        if browsing_context_id == BrowsingContextId::from(webview_id) {
+            self.constellation_to_embedder_proxy.send(
+                ConstellationToEmbedderMsg::PendingNavigation(webview_id, pipeline_id, None),
+            );
+        }
         // Remove this pipeline from pending changes if it hasn't loaded yet.
         if let Some(webview) = self.webviews.get_mut(&webview_id) {
             webview.remove_pending_change_for_pipeline(pipeline_id);

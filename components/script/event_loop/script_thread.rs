@@ -1952,6 +1952,20 @@ impl ScriptThread {
             ScriptThreadMessage::ReportCSSError(pipeline_id, filename, line, column, msg) => {
                 self.handle_css_error_reporting(pipeline_id, filename, line, column, msg)
             },
+            ScriptThreadMessage::ResumeFocusAtSelection(pipeline_id) => {
+                let document = self.documents.borrow().find_document(pipeline_id);
+                if let Some(document) = document &&
+                    let Some(anchor) = document
+                        .selection()
+                        .and_then(|s| s.composed_anchor_position())
+                {
+                    // Find is a browser action. Ordinary script-created selections must not
+                    // redirect the user's next Tab, and searching must not activate a link.
+                    let handler = document.focus_handler();
+                    handler.focus(cx, &FocusableArea::Viewport, FocusTrigger::Script);
+                    handler.set_sequential_focus_navigation_starting_point(&anchor.container);
+                }
+            },
             ScriptThreadMessage::Reload(pipeline_id) => self.handle_reload(cx, pipeline_id),
             ScriptThreadMessage::Resize(id, size, size_type) => {
                 self.handle_resize_message(id, size, size_type);

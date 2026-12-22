@@ -1080,6 +1080,11 @@ impl ServoInner {
     fn handle_constellation_embedder_message(&self, message: ConstellationToEmbedderMsg) {
         match message {
             ConstellationToEmbedderMsg::ShutdownComplete => self.finish_shutting_down(),
+            ConstellationToEmbedderMsg::PendingNavigation(id, pipeline, destination) => {
+                if let Some(view) = self.get_webview_handle(id) {
+                    view.set_pending_navigation(pipeline, destination.map(|url| url.into_url()));
+                }
+            },
             ConstellationToEmbedderMsg::AllowNavigationRequest(
                 webview_id,
                 pipeline_id,

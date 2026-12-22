@@ -38,6 +38,8 @@ pub enum ConstellationToEmbedderMsg {
     AllowOpeningWebView(WebViewId, bool, GenericSender<Option<NewWebViewDetails>>),
     /// Whether or not to allow a pipeline to load a url.
     AllowNavigationRequest(WebViewId, PipelineId, ServoUrl),
+    /// A top-level request started or left the pending list, before history commits.
+    PendingNavigation(WebViewId, PipelineId, Option<ServoUrl>),
     /// The history state has changed.
     HistoryChanged(WebViewId, Vec<ServoUrl>, usize),
     /// A pipeline exited, whether cleanly or because its content process died.
