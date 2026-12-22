@@ -19,7 +19,6 @@
         const el = controls[i];
         const checkbox = el.type === "checkbox";
         if (!["text", "search", "textarea", "checkbox"].includes(el.type) || el.readOnly || el.matches(":disabled") ||
-            (!checkbox && el.type !== "textarea" && el.defaultValue) ||
             !el.getClientRects().length || el.closest("[inert], [hidden]") ||
             this.getComputedStyle(el).visibility !== "visible") continue;
         if ([el, el.form].some(owner => {
@@ -29,8 +28,12 @@
         const label = el.labels?.[0]?.textContent?.trim() || "";
         const identity = [i, el.type, el.id, el.name, el.placeholder, label,
             el.getAttribute("aria-label") || "", el.form?.id || "", el.form?.action || ""];
+        // Index and type alone cannot distinguish two anonymous prefilled
+        // inputs. Require a stable identifier, including a wrapping label.
+        const identified = label || el.id || el.name || identity[6];
+        if (!identified && (checkbox || (el.type !== "textarea" && el.defaultValue))) continue;
         if (checkbox) {
-            if (el.indeterminate || !(label || el.id || el.name || identity[6])) continue;
+            if (el.indeterminate) continue;
             identity.push(el.defaultChecked, el.value);
         }
         if (identity.some(part => String(part).length > 512 || sensitive.test(part))) continue;
@@ -47,7 +50,9 @@
         }
         // An edit to a prefilled note (including deleting it) belongs only
         // to that version of the note. Keep both strings within the budget.
-        const initial = el.defaultValue.replace(/\r\n?/g, "\n");
+        // A single-line control strips line breaks from its live value.
+        const initial = el.type === "textarea" ? el.defaultValue.replace(/\r\n?/g, "\n") :
+            el.defaultValue.replace(/[\r\n]/g, "");
         if (collecting) {
             const value = el.value;
             const cost = initial.length + value.length;

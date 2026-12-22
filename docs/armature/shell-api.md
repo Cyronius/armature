@@ -61,9 +61,10 @@ up to 20 tabs, retaining the newest action even if it exceeds 20 tabs. Private w
 recovery. Single and bulk recovery retain tab position, zoom and available HTTP(S) back and forward URLs.
 Local files can be reopened from this in-memory stack. Their paths stay out of `closed` and
 the saved session. In regular windows reopening a tab and reloading it in Classic can recover scroll position
-and eligible edits in matching fields. A text input must have an empty default. A
-textarea may have a default, but recovery requires both the original default and
-an untouched live value. Explicit deletion counts as an edit. The original and
+and eligible edits in matching fields. A prefilled text or search input needs
+a label, ID, name or aria-label. For single-line controls compare defaults after
+removing line breaks. For textareas normalize line endings. Recovery requires
+the original default and an untouched live value. Explicit deletion counts as an edit. The original and
 edited text share a 16,384 code unit budget across the snapshot. Checkboxes
 must still have the same value and default checked state. If the active editor qualifies, the snapshot
 includes its selection. Restore focus only in a visible document with no other active control.
@@ -189,7 +190,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `download` | `{url}` | Download to the user's downloads folder. |
 | `savePage` | — | Save the active page as HTML. |
 | `find` | `{text, backward, tab?, restart?, resume?, advance?, matchCase?, wholeWords?, finish?, inspect?}` | Find in the active page. Optional tab ID guards against a late request after a switch. On restart, `resume` can specify a one-based match number for the same query after correcting a typo. Optional booleans `matchCase` and `wholeWords` refine a literal match in each text node and in visible, enabled text, search, telephone and URL fields or textareas. The search excludes passwords. Both default to false. Whole words use Unicode letters, combining marks, numbers and connector punctuation as word characters. A new search starts at the visible selection or the top of the viewport and wraps to the first match if needed. When `advance` accompanies restart, move one match in the requested direction before selecting. An empty restart clears the document selection. Set `finish` on the final query when closing before an incremental search has fired. This requests the same focus handoff as `finishFind` after a match. Set `inspect` to count without selecting, focusing or scrolling. This returns `[index, count]` with index zero if there is no exact current match. Ordinary Find returns `[index, count, wrapped]` with a one-based index, or two zeros on a miss. |
-| `finishFind` | `{tab}` | On dismissal, give keyboard focus to a link containing the most recent browser-selected match if that selection is unchanged and the tab is still active. This does not follow the link. |
+| `finishFind` | `{tab}` | On dismissal, return a document match to ordinary selection colors. Give keyboard focus to a link containing the most recent browser-selected match if that selection is unchanged and the tab is still active. This does not follow the link. |
 | `dialogResponse` | `{id, accept, value, index, selected}`, or `{id, action, ...}` for a passkey prompt | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login, `color` a colour picker. |
 | `profile.*` | `{id, ...}` | Saved passwords, cards and addresses; see below. |
 | `queryDOM`, `mutateDOM`, `evaluateScript` | `{id, target, ...}` | Scripting access to a tab, answered through `finishChromeRequest`. |

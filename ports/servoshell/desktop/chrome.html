@@ -120,7 +120,9 @@
   #bar.naming .save-bookmark { font-weight: 600; }
   #bar.naming .save-bookmark[aria-selected="true"] { --row: var(--accent-fill); color: var(--on-accent); }
   #bar.naming .save-bookmark[aria-selected="true"] :is(.sub, .key, svg) { color: var(--on-accent); }
-  #bar.naming .save-bookmark .sub { font-weight: 400; }
+  #bar.naming .save-bookmark .sub { display: flex; font-weight: 400; }
+  #bar.naming .save-bookmark .prefix { overflow: hidden; text-overflow: ellipsis; }
+  #bar.naming .save-bookmark .suffix { flex: none; }
   .star[aria-pressed="true"] svg { fill: currentColor; color: var(--accent); }
   .icon { display: grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1; color: var(--on-tint); }
   img.icon { border-radius: 3px; }
@@ -271,7 +273,10 @@
   .tab .title, #appmenu .title { text-overflow: ellipsis; }
   .tab .title::after, #appmenu .title::after { display: none; }
   .tab[aria-current] { min-width: 156px; --row: var(--toolbar); color: var(--text); box-shadow: inset 0 3px 0 var(--accent), 0 0 0 1px var(--line); }
-  #tabs.tiled .tab { flex: none; width: var(--tab-cell); min-width: 0; }
+  #tabs.tiled .tab { flex: none; width: var(--tab-cell); min-width: 0; gap: 5px; padding-left: 8px; }
+  /* Keep the title, favicon and loading indicator. A repeated document
+     outline costs more than a word in an overflowing strip. */
+  #tabs.tiled .tab > .generic-page { display: none; }
   .tab .close { display: none; width: 24px; height: 24px; color: var(--dim); margin-left: -4px; }
   .tab.marked { --row: var(--toolbar); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
   .tab.marked[aria-current] { --row: var(--active); font-weight: 600; box-shadow: inset 0 4px 0 var(--accent); }
@@ -373,6 +378,7 @@
     #find-source:not(.clear) { visibility: hidden; }
     #find-source.clear::before { content: "Clear"; font-size: 12px; }
     #find-source.reveal::before { content: "Show"; }
+    #find-source.revise::before { content: "Edit"; }
   }
   @media (max-width: 414px) {
     #find-controls .option { padding: 0 3px; }
@@ -415,7 +421,7 @@
   @media (max-width: 640px) {
     .naming #nav, .naming #actions, .naming #site, .naming #zoom-level { display: none; }
     .naming #urlbar .field { flex: 1 1 0; min-width: 84px; }
-    #bar.naming .sub { display: none; }
+    #bar.naming .save-bookmark .sub { display: none; }
     .finding #urlbar #crumb { font-size: 0; gap: 0; padding: 0 6px; }
   }
   #downloads-button { position: relative; }
@@ -869,6 +875,7 @@
     if (!host || isAddress(host)) {
       const plain = make("span");
       plain.innerHTML = svg("page");
+      plain.firstChild.classList.add("generic-page");
       return plain.firstChild;
     }
     let sum = 0;
@@ -1640,6 +1647,11 @@
     };
   }
   byId("find-source").onclick = () => {
+    if (byId("find-source").classList.contains("revise")) {
+      input.focus();
+      input.select();
+      return;
+    }
     if (byId("find-source").classList.contains("reveal")) {
       runFind(false);
       input.focus();
@@ -1730,7 +1742,9 @@
           if (unchanged) bookmarkReceipt();
           else confirmName();
         }});
-      list.push({icon: "bookmark", title: "View bookmarks", sub: classic ? "" : tabLocation({url: bookmarkBeingEdited}),
+      const saving = classic && (justBookmarked || input.value !== opened);
+      list.push({icon: "bookmark", title: saving ? "Save and view bookmarks" : "View bookmarks",
+        sub: classic ? "" : tabLocation({url: bookmarkBeingEdited}),
         key: "Ctrl+B", run: () => openSidebar("bookmarks")});
       if (classic) list.push({icon: "close", title: "Cancel", key: "Esc", run: cancelBookmarkEdit});
     } else if (view === "rename") {
@@ -1757,14 +1771,16 @@
         } catch {}
         const filteredMiss = miss && (findOptions.matchCase || findOptions.wholeWords);
         const reveal = Boolean(counted && count && !at && !failed);
-        source.style.visibility = !filteredMiss && !reveal && !identity ? "hidden" : "";
-        source.classList.toggle("clear", filteredMiss || reveal);
+        const revise = miss && !filteredMiss;
+        source.classList.toggle("revise", revise);
+        source.style.visibility = !miss && !reveal && !identity ? "hidden" : "";
+        source.classList.toggle("clear", miss || reveal);
         source.classList.toggle("reveal", reveal);
-        const label = filteredMiss ? "Clear filters" : reveal ? "Show match ↵" : identity;
+        const label = filteredMiss ? "Clear filters" : revise ? "Edit search" : reveal ? "Show match ↵" : identity;
         if (source.textContent !== label) source.firstElementChild.textContent = label;
         source.title = filteredMiss ? "Try again without Match case or Whole words" :
-          reveal ? "Press Enter to show the next match" : identity + " · Show address (Ctrl+L)";
-        source.setAttribute("aria-label", filteredMiss ? "Clear Find filters" : reveal ? source.title : "Show page address");
+          revise ? "Select the search and try fewer words" : reveal ? "Press Enter to show the next match" : identity + " · Show address (Ctrl+L)";
+        source.setAttribute("aria-label", filteredMiss ? "Clear Find filters" : reveal || revise ? source.title : "Show page address");
         const compact = status.replace("Wrapped · ", "Wrap ").replace(" of ", "/");
         byId("find-count").dataset.compact = compact.length > 12 ? compact.replace("Wrap ", "↻ ") : compact;
         byId("find-count").classList.toggle("long", status.length > 14);
@@ -1864,11 +1880,11 @@
       // A row in a tile is reached with Tab and worked with Enter or Space.
       element.setAttribute("role", "button");
       element.tabIndex = 0;
-      element.onclick = event => { if (!suppressClick) row.run(event.ctrlKey || event.metaKey); };
+      element.onclick = event => { if (!suppressClick) row.run(event.ctrlKey || event.metaKey, element); };
       element.onkeydown = event => {
         if (event.target !== element || (event.key !== "Enter" && event.key !== " ")) return;
         event.preventDefault();
-        row.run(event.ctrlKey || event.metaKey);
+        row.run(event.ctrlKey || event.metaKey, element);
       };
     } else {
       element.id = "row-" + position;
@@ -1901,7 +1917,17 @@
       element.append(span);
     }
     appendText("title", row.title);
-    if (row.sub) appendText("sub", row.sub);
+    if (row.sub) {
+      appendText("sub", row.sub);
+      if (row.kind === "save-bookmark" && row.sub.startsWith("…/")) {
+        // Ellipsize the directory first. Keep the original text in the DOM.
+        const path = element.lastElementChild;
+        const chars = Array.from(row.sub);
+        const length = Math.min(14, Array.from(row.sub.split("/").pop()).length);
+        const suffix = chars.splice(chars.length - length);
+        path.replaceChildren(make("span", "prefix", chars.join("")), make("span", "suffix", suffix.join("")));
+      }
+    }
     if (row.count) element.append(make("span", "count", String(row.count)));
     if (row.more) element.insertAdjacentHTML("beforeend", svg(row.more === true ? "right" : row.more));
     else if (row.key) element.append(make("span", "key", row.key));
@@ -3236,7 +3262,7 @@
   document.addEventListener("focusin", event => {
     clearPageHint();
     if (classic && surface === "bar" && event.target !== input && !byId("bar").contains(event.target) &&
-        !(view === "find" && (byId("urlbar").contains(event.target) || byId("appmenu").contains(event.target))))
+        !(view === "find" && (byId("toolbar").contains(event.target) || byId("appmenu").contains(event.target))))
       closeBar(false, byId("menu-button").contains(event.target));
   });
   let stripDrawn = "", stripTabs = null, stripWidth = 0, lastOrder = "";
@@ -3869,7 +3895,7 @@
         bookmarkMenu(entry, {x: rect.left, y: rect.bottom}, true, true);
     });
   }
-  function bookmarkPage() {
+  function bookmarkPage(trigger) {
     if (!classic) { send("bookmark"); return; }
     const url = addressOf(active());
     if (!browser.bookmarked) {
@@ -3877,12 +3903,13 @@
       send("bookmark", {add: url});
       return;
     }
-    const anchor = byId("star").getBoundingClientRect();
+    const anchor = (trigger || byId("star")).getBoundingClientRect();
     const saved = browser.bookmarks?.find(item => item.url === url);
-    bookmarkMenu(saved || active(), {x: anchor.right - 300, y: 81}, byKeyboard);
+    const at = trigger ? {x: anchor.left, y: anchor.bottom} : {x: anchor.right - 300, y: 81};
+    bookmarkMenu(saved || active(), at, byKeyboard);
   }
   byId("star").innerHTML = svg("star");
-  byId("star").onclick = bookmarkPage;
+  byId("star").onclick = () => bookmarkPage();
   byId("site").onclick = () => surface === "bar" && view === "site" ? closeBar() : openBar("site", {focus: false});
   byId("downloads-button").innerHTML = svg("download");
   // The newest downloads drop from their button; the full list stays a view of the address field.
@@ -3994,7 +4021,7 @@
   }
   function openMenu(list = menuRows(), at = null, keyboard = false) {
     dismissHint();
-    menuOpener = keyboard ? document.activeElement?.closest("#strip .tab, #classic button") : null;
+    menuOpener = keyboard ? document.activeElement?.closest("#strip .tab, #classic button, #sidebar .row") : null;
     if (classic && surface === "bar" && view === "find") menuOpener = input;
     else closeBar(false, true);
     menuAt = at;
@@ -4196,7 +4223,8 @@
       if (pending) {
         list.push({label: "New bookmark · pending"});
       } else if (browser.canBookmark && !query) {
-        list.push({icon: "star", title: browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page", key: "Ctrl+D", run: bookmarkPage});
+        list.push({icon: "star", title: browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page", key: "Ctrl+D",
+          run: (_, trigger) => bookmarkPage(trigger)});
       }
       if (found.length) {
         list.push({label: query ? `${found.length} of ${all.length} match` : all.length === 1 ? "1 bookmark" : all.length + " bookmarks"});
@@ -4976,17 +5004,20 @@
       reportClassic();
     }, keyboard ? 160 : 550);
   }
-  document.addEventListener("mouseover", event => {
+  // A stationary pointer can acquire a new target during layout. Wait
+  // for movement after activation before showing another hover hint.
+  document.addEventListener("mousemove", event => {
+    if (event.buttons) return;
     scheduleHint(event.target.closest?.("#classic [title], #toolbar [title]"), false);
   });
   document.addEventListener("focusin", event => {
-    if (event.target.matches?.("#toolbar button[title], #strip button[title], [data-bookmark], .finding #crumb")) scheduleHint(event.target, true);
+    if (byKeyboard && event.target.matches?.("#toolbar button[title], #strip button[title], [data-bookmark], .finding #crumb")) scheduleHint(event.target, true);
   });
   document.addEventListener("focusout", event => {
     if (hintOwner === event.target) dismissHint();
   });
   for (const type of ["mousedown", "keydown", "mouseleave"]) {
-    document.addEventListener(type, dismissHint);
+    document.addEventListener(type, dismissHint, true);
   }
   document.addEventListener("mouseout", event => {
     if (hintOwner && !hintOwner.contains(event.relatedTarget)) dismissHint();
@@ -5251,6 +5282,7 @@
     }
   };
   window.openBrowserPanel = name => {
+    dismissHint();
     if (name === "bookmarksBar") { if (classic) setSettings({bookmarksBar: !settings.bookmarksBar}); }
     else if (classic && (name === "enterForward" || name === "enterBackward")) {
       if (surface === "dialog") return;
@@ -5323,6 +5355,7 @@
     window.focusAddress();
   };
   window.focusAddress = () => {
+    dismissHint();
     if (stopped && active()?.id === stopped.tab) {
       const value = stopped.url;
       stopped = null;
