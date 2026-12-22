@@ -244,6 +244,10 @@ pub(crate) struct DocumentEventHandler {
     /// having no mouse buttons pressed to having any and vice-versa.
     #[no_trace]
     mouse_button_state: Cell<MouseButtons>,
+    /// Canceling pointerdown suppresses compatibility events until the last
+    /// button goes up. Boundary events and clicks are independent.
+    /// <https://w3c.github.io/pointerevents/#mapping-for-devices-that-support-hover>
+    prevent_mouse_event: Cell<bool>,
     /// The element that is currently hovered by the cursor.
     current_hover_target: MutNullableDom<Element>,
     /// When a target is detached, the nearest remaining ancestor is
@@ -310,6 +314,7 @@ impl DocumentEventHandler {
             button_click_state: Default::default(),
             popover_pointerdown_node: Default::default(),
             mouse_button_state: Cell::new(MouseButtons::empty()),
+            prevent_mouse_event: Cell::new(false),
             current_hover_target: Default::default(),
             hover_target_removed: Cell::new(false),
             hover_from_touch: Cell::new(false),
@@ -843,7 +848,9 @@ impl DocumentEventHandler {
         }
 
         // Send mousemove event. Routed to the capture target when capture is active.
-        mouse_event.upcast::<Event>().fire(cx, &pointer_target);
+        if is_compatibility_event_for_touch || !self.prevent_mouse_event.get() {
+            mouse_event.upcast::<Event>().fire(cx, &pointer_target);
+        }
     }
 
     /// The removed node and any removed ancestors no longer participate
@@ -1200,6 +1207,9 @@ impl DocumentEventHandler {
                 input_event,
             );
             if ended_a_drag {
+                if input_event.pressed_mouse_buttons.is_empty() {
+                    self.prevent_mouse_event.set(false);
+                }
                 self.mouse_button_state
                     .set(input_event.pressed_mouse_buttons);
                 self.unset_active_element(cx.no_gc());
@@ -1225,6 +1235,17 @@ impl DocumentEventHandler {
             return;
         };
 
+        // Snapshot capture for this event before handlers can change it. In
+        // particular, mouseup and click follow the pointerup target even
+        // after implicit release. A new capture in pointerdown must not
+        // retroactively retarget mousedown.
+        // <https://w3c.github.io/pointerevents/#event-dispatch>
+        let element = if is_compatibility_event_for_touch {
+            element
+        } else {
+            self.get_pointer_capture_target(PointerId::Mouse as i32)
+                .unwrap_or(element)
+        };
         let node = element.upcast::<Node>();
         debug!("{:?} on {:?}", mouse_button_event.action, node.debug_str());
 
@@ -1304,7 +1325,8 @@ impl DocumentEventHandler {
                     }
                     true
                 } else {
-                    let pointer_event_name = if self.mouse_button_state.get().is_empty() {
+                    let first_button = self.mouse_button_state.get().is_empty();
+                    let pointer_event_name = if first_button {
                         // From <https://w3c.github.io/pointerevents/#dfn-pointerdown>
                         // > The user agent MUST fire a pointer event named pointerdown when a pointer enters
                         // > the active buttons state. For mouse, this is when the device transitions from no
@@ -1327,11 +1349,7 @@ impl DocumentEventHandler {
                     let released_disconnected =
                         self.release_disconnected_pointer_capture(cx, pointer_id, "mouse", true);
 
-                    // Get the current capture target (before processing pending changes)
-                    let pointer_target = self
-                        .get_pointer_capture_target(pointer_id)
-                        .map(DomRoot::upcast::<EventTarget>)
-                        .unwrap_or_else(|| DomRoot::from_ref(node.upcast::<EventTarget>()));
+                    let pointer_target = node.upcast::<EventTarget>();
 
                     // Update button state before firing so setPointerCapture works in handler.
                     self.mouse_button_state
@@ -1341,12 +1359,15 @@ impl DocumentEventHandler {
                         run_light_dismiss_activities(
                             cx,
                             "pointerdown",
-                            &pointer_target,
+                            pointer_target,
                             &mouse_event,
                         );
                     }
                     let pointer_event_result =
-                        pointer_event.upcast::<Event>().fire(cx, &pointer_target);
+                        pointer_event.upcast::<Event>().fire(cx, pointer_target);
+                    if first_button {
+                        self.prevent_mouse_event.set(!pointer_event_result);
+                    }
 
                     // Process pending pointer capture after firing event, but skip if we just
                     // released a disconnected capture to avoid immediately re-capturing.
@@ -1362,9 +1383,10 @@ impl DocumentEventHandler {
                 }
 
                 // Step 7. Let result = dispatch event at target
-                let result = mouse_event
-                    .upcast::<Event>()
-                    .dispatch(cx, node.upcast(), false);
+                let result = (is_compatibility_event_for_touch || !self.prevent_mouse_event.get()) &&
+                    mouse_event
+                        .upcast::<Event>()
+                        .dispatch(cx, node.upcast(), false);
 
                 // If neither the `mousedown` nor the `pointerdown` event had `preventDefault()`
                 // called on them, call the default mousdown handler on retargeted node
@@ -1424,6 +1446,8 @@ impl DocumentEventHandler {
                 } else {
                     false
                 };
+                let prevent_mouse_event =
+                    !is_compatibility_event_for_touch && self.prevent_mouse_event.get();
                 if !is_compatibility_event_for_touch {
                     // Step 6. Dispatch pointerup event.
                     let mouse_button_state = self.mouse_button_state.get();
@@ -1451,21 +1475,12 @@ impl DocumentEventHandler {
                     let released_disconnected =
                         self.release_disconnected_pointer_capture(cx, pointer_id, "mouse", true);
 
-                    // Get the current capture target (before any state changes)
-                    let pointer_target = self
-                        .get_pointer_capture_target(pointer_id)
-                        .map(DomRoot::upcast::<EventTarget>)
-                        .unwrap_or_else(|| DomRoot::from_ref(node.upcast::<EventTarget>()));
+                    let pointer_target = node.upcast::<EventTarget>();
 
                     if down_target_is_connected {
-                        run_light_dismiss_activities(
-                            cx,
-                            "pointerup",
-                            &pointer_target,
-                            &mouse_event,
-                        );
+                        run_light_dismiss_activities(cx, "pointerup", pointer_target, &mouse_event);
                     }
-                    pointer_event.upcast::<Event>().fire(cx, &pointer_target);
+                    pointer_event.upcast::<Event>().fire(cx, pointer_target);
 
                     // Update button state after firing event, so setPointerCapture/releasePointerCapture
                     // work during the pointerup handler (pointer is still "active").
@@ -1481,6 +1496,7 @@ impl DocumentEventHandler {
 
                     // Implicitly release pointer capture when last button was released
                     if exactly_one_button {
+                        self.prevent_mouse_event.set(false);
                         self.implicit_release_pointer_capture(cx, pointer_id, "mouse", true);
                     }
                 }
@@ -1496,10 +1512,12 @@ impl DocumentEventHandler {
                     return;
                 }
 
-                // Step 7. dispatch event at target.
-                mouse_event
-                    .upcast::<Event>()
-                    .dispatch(cx, node.upcast(), false);
+                // Step 7. Dispatch compatibility mouseup unless pointerdown was canceled.
+                if !prevent_mouse_event {
+                    mouse_event
+                        .upcast::<Event>()
+                        .dispatch(cx, node.upcast(), false);
+                }
 
                 // Click counts should still work for other buttons even though they
                 // do not trigger "click" and "dblclick" events, so we increment

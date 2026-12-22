@@ -3031,7 +3031,7 @@ impl Window {
             highlighted_dom_node: document.highlighted_dom_node().map(|node| node.to_opaque()),
             find_match: document
                 .selection()
-                .filter(|selection| selection.is_find_match())
+                .filter(|selection| selection.has_active_find_match())
                 .and_then(|selection| selection.composed_anchor_position())
                 .map(|anchor| anchor.container.to_opaque()),
             frame_focused: self.webview_state().has_system_focus.get() &&

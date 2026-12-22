@@ -61,6 +61,13 @@ pub(crate) enum Direction {
     Directionless,
 }
 
+#[derive(Clone, Copy, JSTraceable, MallocSizeOf, PartialEq)]
+enum FindMatch {
+    None,
+    Active,
+    Dismissed,
+}
+
 /// <https://w3c.github.io/selection-api/#dfn-selection>
 #[dom_struct]
 pub(crate) struct Selection {
@@ -86,7 +93,7 @@ pub(crate) struct Selection {
     /// after a change to its underlying [`Range`].
     visible_selection_dirty: Cell<bool>,
     /// The browser has selected this text in response to Find.
-    find_match: Cell<bool>,
+    find_match: Cell<FindMatch>,
 }
 
 impl Selection {
@@ -156,7 +163,7 @@ impl Selection {
             direction: Cell::new(Direction::Directionless),
             has_scheduled_selectionchange_event: Cell::new(false),
             visible_selection_dirty: Cell::new(false),
-            find_match: Cell::new(false),
+            find_match: Cell::new(FindMatch::None),
         }
     }
 
@@ -338,16 +345,29 @@ impl Selection {
     }
 
     pub(crate) fn mark_find_match(&self) {
-        self.find_match.set(true);
+        self.find_match.set(FindMatch::Active);
         self.document.refresh_focus_rendering();
     }
 
     pub(crate) fn is_find_match(&self) -> bool {
-        self.find_match.get()
+        self.find_match.get() != FindMatch::None
+    }
+
+    pub(crate) fn has_active_find_match(&self) -> bool {
+        self.find_match.get() == FindMatch::Active
+    }
+
+    /// Retain the result for copying and a second Escape, but paint it
+    /// like an ordinary selection once the search is over.
+    pub(crate) fn dismiss_find_match(&self) {
+        if self.has_active_find_match() {
+            self.find_match.set(FindMatch::Dismissed);
+            self.document.refresh_focus_rendering();
+        }
     }
 
     fn selection_boundaries_changed(&self) {
-        self.find_match.set(false);
+        self.find_match.set(FindMatch::None);
         self.set_visible_selection_dirty();
         self.queue_selectionchange_task();
 

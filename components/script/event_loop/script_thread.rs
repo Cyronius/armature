@@ -1959,6 +1959,7 @@ impl ScriptThread {
                     let Some(anchor) = selection.composed_anchor_position()
                 {
                     if finish {
+                        selection.dismiss_find_match();
                         // Focus, never activate. A selection changed since the last search
                         // no longer identifies a browser Find result.
                         if selection.is_find_match() &&
