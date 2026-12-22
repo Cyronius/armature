@@ -144,6 +144,7 @@ static WEB_CHROME_PREFS: &[&str] = &[
     "dom_intersection_observer_enabled",
     "dom_popover_enabled",
     "dom_web_animations_enabled",
+    "layout_css_container_queries_enabled",
     "layout_css_has_selector_enabled",
     "layout_css_masking_enabled",
 ];
@@ -1083,6 +1084,21 @@ fn test_privacy_mode_arg() {
 #[cfg(not(any(target_os = "android", target_env = "ohos")))]
 #[test]
 fn test_web_chrome_defaults_and_explicit_overrides() {
+    assert!(
+        test_parse("--web-chrome")
+            .1
+            .layout_css_container_queries_enabled
+    );
+    assert!(
+        !test_parse("--headless")
+            .1
+            .layout_css_container_queries_enabled
+    );
+    assert!(
+        !test_parse("--web-chrome --pref=layout_css_container_queries_enabled=false")
+            .1
+            .layout_css_container_queries_enabled
+    );
     assert!(test_parse("--web-chrome").1.layout_css_has_selector_enabled);
     assert!(
         !test_parse("--web-chrome --pref=layout_css_has_selector_enabled=false")
