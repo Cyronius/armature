@@ -1,0 +1,12 @@
+7	Similar	The navigation and article align. Firefox did not return to the original vertical offset on the scroll probe.
+10	Cosmetic	The support table aligns at equal viewport height. Minor spacing differences remain in the search bar.
+18	Gated	Both browsers reached the verification screen at the target viewport this time.
+19	Incomplete	Desktop captured the masthead. The driver timed out during navigation.
+21	Variant	Desktop captured a dark community page with missing icons and different posts. The original screenshot timed out.
+24	Variant	The same crawler list appears in Classic. The Discourse app appears in Firefox.
+27	Gated	Both browsers received an error on the second visit.
+28	Gated	Etsy again showed a temporary restriction to Classic. Firefox reached the shop.
+29	Disruptive	Desktop shows an empty hero area. Load and screenshot timed out.
+30	Variant	The top ad differs. The hero is still cropped at the right edge despite a matching viewport.
+34	Variant	The driver screenshot timed out. Desktop shows the hero and subscription prompt with a different banner.
+43	Similar	The central prompt and logos align in both browsers.

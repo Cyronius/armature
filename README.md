@@ -105,6 +105,7 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [Escape and dialog cancellation](docs/armature/measurement-notes.md#21-december-2026-escape-and-dialog-cancellation) | 10 | 100.00% | 100.00% |
 | [Selector invalidation](docs/armature/measurement-notes.md#21-december-2026-selector-invalidation-and-find) | 145 | 96.87% | 86.00% |
 | [Selection API](docs/armature/measurement-notes.md#21-december-2026-selector-invalidation-and-find) | 4 | 100.00% | 75.00% |
 | [Relational selectors](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 26 | 100.00% | 96.15% |
@@ -947,6 +948,7 @@ Classic keeps a tab strip and a toolbar at the top of the window: Back, Forward,
 searches, Downloads, the sidebar button and the menu. Use Alt, Alt+F or F10 to open the menu.
 The arrow at the left of the tab strip opens tab search (Ctrl+Shift+A). Type part of a title or URL,
 then press Enter to switch. Regular windows also list matches from other regular windows.
+The tab search button shows the tab count when the strip overflows.
 The desktop controls whether another window can take focus. The wheel and arrows scroll the strip.
 Middle-click or Ctrl+click a link to open it in the background. Adding Shift brings the new tab forward.
 Shift+click a link to open a separate window.
@@ -979,14 +981,20 @@ windows with their tab histories and selected tab. It excludes private windows a
 - **The address field** selects the address on Ctrl/Cmd+L or a click. Typing searches tabs, bookmarks, history and
   commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter or Alt+Enter in a new tab). The
   star or Ctrl/Cmd+D saves the page and selects its name for editing. Press Enter to save a new name.
+  Escape keeps the bookmark under its original name.
   To rename or remove a saved bookmark, use the star or right-click its toolbar or sidebar entry.
   Shift+F10 opens the same menu on a focused entry.
   Hover a link or Tab to it to preview its destination.
-  The zoom percentage resets page zoom when clicked. Switching tabs preserves an unfinished edit.
+  The zoom percentage resets page zoom when clicked.
+  In the menu, use the minus and plus controls or the left and right arrow keys to adjust zoom. Switching tabs preserves an unfinished edit.
   Escape hides suggestions first. With suggestions closed, Escape cancels the edit.
 - **Find** (Ctrl/Cmd+F) shows the current match and count inside the toolbar as you type. Enter and
   Shift+Enter move between matches. A new search starts near the current reading position.
-  Escape returns to the page. If the match is in a link, press Enter to open it.
+  Use Match case and Whole words to refine the search. Find searches within individual
+  text nodes and counts up to 1,000 matches. Ctrl/Cmd+L lets you inspect the address.
+  Escape cancels an address edit and resumes Find. Escape in Find returns to the page.
+  If the match is in a link, press Enter to open it. Escape again clears the match
+  unless the page handles Escape.
   F3 and Ctrl+G repeat the last Find.
   Hold Shift to move backwards. After a match, Escape then Tab moves to the next focusable element
   from the match. F6 switches between page and toolbar.

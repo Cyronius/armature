@@ -1,0 +1,50 @@
+1	Similar	The logo, shortcuts and empty search input align.
+2	Disruptive	The news cards below the search area never appear in the capture. The section probe timed out.
+3	Cosmetic	The app prompt and search align with small text differences.
+4	Cosmetic	Compare the gradient action in the search field.
+5	Cosmetic	The illustration renders. The wordmark above the search box is missing and the lower action has a different tint.
+6	Variant	Firefox shows a donation panel. Classic shows the expanded language list.
+7	Similar	The navigation and article align. Both returned from the section jump. The ads differ.
+8	Similar	The introductory text and the green section line up.
+9	Similar	Documentation headings, links and columns line up.
+10	Cosmetic	The input and support data are present. Firefox was 50 px shorter.
+11	Similar	The repository tabs and file list are visible.
+12	Disruptive	A white panel covers most of the repository. No load completion recorded.
+13	Incomplete	Both captures are blank. No readable question content.
+14	Variant	An extra warning pushes the package details down. Both show the React package.
+15	Similar	The crate description and sidebar line up.
+16	Similar	Compact list, rank numbers and vote controls align.
+17	Variant	The lead story is present. Classic shows an extra subscription strip.
+18	Gated	Both show verification. Classic timed out on capture and focus. The separate desktop visit reached the challenge. Firefox was 50 px shorter.
+19	Incomplete	The desktop visit shows the masthead and first story. The original capture timed out. The focus probe took 23.1 ms in the page and 4374 ms through the driver.
+20	Variant	The desktop visit shows AP headlines. Firefox received a donation panel. Classic timed out during the original snapshot.
+21	Variant	The desktop capture shows the Rust community in a dark theme with a different post and missing icons. The original capture timed out.
+22	Incomplete	The main feed still shows placeholder cards in both. Classic has fewer sidebar items.
+23	Incomplete	The first Mastodon post has not appeared. A spinner occupies the empty column.
+24	Variant	Classic receives the crawler list. Firefox shows the Discourse app and welcome panel.
+25	Similar	Forum titles and thread metadata have similar spacing.
+26	Gated	Firefox received a continuation prompt. The desktop Classic visit got sale cards. The original capture timed out.
+27	Gated	Classic shows an error in place of the eBay homepage. Firefox was 50 px shorter. Both received an error on repeat.
+28	Gated	Classic shows a temporary restriction. Firefox shows product tiles at a shorter viewport.
+29	Disruptive	The five hero cards overlap. Only part of one image is visible. See the grid experiment in workflow 82.
+30	Variant	The category icons and sale banner appear. The top ad is empty and the hero artwork is cropped. Firefox was 50 px shorter.
+31	Disruptive	The search prompt aligns but the left navigation lacks several icons. Playback untested.
+32	Cosmetic	The video tiles appear higher. The hero is shorter.
+33	Incomplete	Navigation timed out. At eight seconds the desktop capture still shows loading placeholders in place of the channel list.
+34	Variant	The hero and search box are present with an extra browser warning. Firefox was 100 px shorter.
+35	Unusable	Only the top navigation appears. The main Internet Archive content is blank.
+36	Similar	The OpenStreetMap map, controls and introduction appear.
+37	Similar	The road network and search controls are visible. Some map labels differ.
+38	Incomplete	Both Mapillary captures have an empty map behind the controls.
+39	Incomplete	The original navigation timed out. The desktop visit shows the text and a missing picture of the day.
+40	Similar	The Photopea heading, main action and illustration align.
+41	Gated	Both reached the account prompt. No login attempted.
+42	Incomplete	The heading appears but the interface preview is absent from the image area.
+43	Similar	The animated text is at a different point. The main controls and logo row align.
+44	Incomplete	The headline and actions appear but the phone illustration is missing.
+45	Similar	The drawing tools, empty canvas and introduction align.
+46	Cosmetic	The Japanese news text and main controls align. Compare image placeholders at the bottom.
+47	Incomplete	Both show little beyond the search field. The original Classic capture timed out.
+48	Similar	Search and trending stories line up. Classic took over ten seconds to report completion.
+49	Incomplete	Side images are missing around the video. Firefox was 50 px shorter. Both show a cookie notice.
+50	Similar	The Hindi headings, introduction and article boxes line up.

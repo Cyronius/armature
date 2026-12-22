@@ -1,5 +1,23 @@
 # Armature: how the conformance numbers were measured
 
+## 21 December 2026 Escape and dialog cancellation
+
+Linux software rendering, two WPT workers. The five files under
+`close-watcher/esc-key/` and the five matching
+`html/semantics/interactive-elements/the-dialog-element/dialog-cancel*.html`
+test Escape, cancellation and default handling. Explicit paths include
+close-watcher despite its exclusion from default runs. No metadata changes.
+Each file contributes its fraction of passing subtests or its own result
+when there are no subtests.
+
+Round 7 (`e9e15822da3`), the final Round 8 release (binary SHA-256 prefix
+`ddda3ebf7ed5`) and the [Firefox 161.0 report][timing-firefox-report]
+all scored 100.00% on the same ten IDs. The release also repeated the
+251 Round 7 regression files. All 261 matched expectations in 84.7 s.
+That includes an existing crash in abort-document-load. The other area
+scores and last full-suite total are unchanged. Headed tests separately
+checked selection dismissal with real browser Find and a modal dialog.
+
 ## 21 December 2026 selector invalidation and Find
 
 Linux software rendering, two WPT workers. Each test file contributes its fraction

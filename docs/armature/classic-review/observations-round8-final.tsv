@@ -1,0 +1,7 @@
+12	Disruptive	The same white panel obscures the repository. Load did not complete.
+20	Incomplete	The driver timed out at capture and focus. The separate desktop visit showed headlines. Firefox presented a donation panel.
+29	Disruptive	The five cards overlap again. The language control took 225.8 ms inside focus().
+33	Incomplete	Navigation timed out. Desktop shows channel names but missing previews.
+39	Incomplete	Navigation timed out. The Commons picture of the day is missing again on desktop.
+47	Similar	Both browsers showed the full portal this time and returned from the shopping section.
+49	Incomplete	Navigation timed out. Desktop shows an empty video and missing photos. The corrected Firefox frame shows both.
