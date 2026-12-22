@@ -921,7 +921,68 @@ fn open_with_desktop(path: &std::path::Path) {
     }
 }
 
+// This object never enters BrowserData, a disk session or the chrome bridge.
+// Only an explicit undo in the same regular window can consume it.
+struct TabResume {
+    url: Url,
+    snapshot: Rc<Cell<Option<String>>>,
+    captured_at: std::time::Instant,
+}
+
+const TAB_STATE: &str = include_str!("tab_state.js");
+
+impl TabResume {
+    fn capture(view: &WebView) -> Option<Self> {
+        let url = view.url()?;
+        if !matches!(url.scheme(), "http" | "https" | "file") ||
+            !url.username().is_empty() ||
+            url.password().is_some()
+        {
+            return None;
+        }
+        let snapshot = Rc::new(Cell::new(None));
+        let target = Rc::downgrade(&snapshot);
+        // Send before CloseWebView, without retaining the closed page. Keep the
+        // response as untrusted text, with a hard limit even for modified globals.
+        view.evaluate_javascript(
+            format!("{TAB_STATE}.call(this, {}, null)", json!(url.as_str())),
+            move |result| {
+                if let Ok(JSValue::String(data)) = result &&
+                    data.len() <= 65536 &&
+                    let Some(target) = target.upgrade()
+                {
+                    target.set(Some(data));
+                }
+            },
+        );
+        Some(Self {
+            url,
+            snapshot,
+            captured_at: std::time::Instant::now(),
+        })
+    }
+
+    fn restore(&self, view: &WebView) {
+        if view.url().as_ref() != Some(&self.url) ||
+            self.captured_at.elapsed() > std::time::Duration::from_secs(600)
+        {
+            return;
+        }
+        let Some(data) = self.snapshot.take() else {
+            return;
+        };
+        // Check again in the target global before any page code can access
+        // the data. JSON-quote the text, including any page-supplied syntax.
+        let expected = json!(self.url.as_str());
+        view.evaluate_javascript(
+            format!("if (this.location.href === {expected}) {{ {TAB_STATE}.call(this, {expected}, JSON.parse({})); }}", json!(data)),
+            |_| {},
+        );
+    }
+}
+
 struct ClosedTab {
+    resume: Option<TabResume>,
     id: WebViewId,
     index: Option<usize>,
     selected: bool,
@@ -942,6 +1003,7 @@ pub(crate) struct Chrome {
     visits: RefCell<HashMap<String, String>>,
     last_status: RefCell<Option<String>>,
     recently_closed: RefCell<Vec<Vec<ClosedTab>>>,
+    resuming: RefCell<HashMap<WebViewId, TabResume>>,
     /// Where the interface asked to be drawn.
     pub(crate) surface: Cell<Surface>,
     /// The size of the window's content area, which the interface needs to size its surfaces.
@@ -1013,6 +1075,7 @@ impl Chrome {
             visits: RefCell::new(HashMap::new()),
             last_status: RefCell::new(None),
             recently_closed: RefCell::new(Vec::new()),
+            resuming: RefCell::default(),
             surface: Cell::default(),
             window_size: Cell::default(),
             lines: RefCell::new(Value::Null),
@@ -1090,6 +1153,19 @@ impl Chrome {
     }
 
     pub(crate) fn tick(&self, window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>) {
+        self.resuming.borrow_mut().retain(|id, resume| {
+            let Some(view) = window.webview_by_id(*id) else {
+                return false;
+            };
+            if resume.captured_at.elapsed() > std::time::Duration::from_secs(600) {
+                return false;
+            }
+            if view.load_status() != LoadStatus::Complete {
+                return true;
+            }
+            resume.restore(&view);
+            false
+        });
         for request in self.messages.requests.take() {
             self.handle_request(window, state, request);
         }
@@ -1177,7 +1253,8 @@ impl Chrome {
             self.last_state.replace(current.clone());
         }
         if self.address_focus_pending.take() {
-            self.focus_address();
+            self.view
+                .evaluate_javascript("window.focusNewTab()", |_| {});
         }
         self.update_browser(window, state, &current);
         for reply in self.messages.replies.take() {
@@ -1297,16 +1374,14 @@ impl Chrome {
         if window.is_privacy() {
             return;
         }
-        let Some(url) = view.url().and_then(|url| bookmark_url(url.as_str())) else {
+        let Some(history) = SavedTab::for_undo(view) else {
             return;
         };
-        let (entries, current) = view.navigation_history();
-        let history = SavedTab::from_history(&entries, current).unwrap_or_else(|| SavedTab {
-            url,
-            past: Vec::new(),
-            future: Vec::new(),
-        });
+        if !matches!(history.url.scheme(), "file" | "http" | "https") {
+            return;
+        }
         self.remember_closed(vec![ClosedTab {
+            resume: TabResume::capture(view),
             id: view.id(),
             index: window.webview_ids().iter().position(|id| *id == view.id()),
             selected: true,
@@ -1336,30 +1411,15 @@ impl Chrome {
             if window.is_privacy() {
                 continue;
             }
-            let saved = state
-                .browser_data
-                .borrow()
-                .tab_history
-                .get(&id)
-                .cloned()
-                .flatten();
-            let history = saved.or_else(|| {
-                let url = window.webview_by_id(id)?.url()?;
-                if url.scheme() == "file" {
-                    return Some(Rc::new(SavedTab {
-                        url,
-                        past: Vec::new(),
-                        future: Vec::new(),
-                    }));
-                }
-                SavedTab::from_history(&[url], 0).map(Rc::new)
-            });
-            if let Some(history) = history {
+            if let Some(view) = window.webview_by_id(id) &&
+                let Some(history) = SavedTab::for_undo(&view)
+            {
                 closed.push(ClosedTab {
+                    resume: TabResume::capture(&view),
                     id,
                     index: Some(index),
                     selected: Some(id) == active,
-                    history,
+                    history: Rc::new(history),
                     placement: placement.clone(),
                 });
             }
@@ -1389,13 +1449,11 @@ impl Chrome {
         let mut restored = Vec::new();
         for tab in tabs {
             use crate::window::TopLevelWebViewCreationRequest;
-            // A local path may be reopened in memory, but must never enter persisted session data.
-            let creation = if tab.history.url.scheme() == "file" {
-                TopLevelWebViewCreationRequest::WithUrl(tab.history.url.clone())
-            } else {
-                TopLevelWebViewCreationRequest::Restored(tab.history)
-            };
+            let creation = TopLevelWebViewCreationRequest::Restored(tab.history);
             let view = window.create_toplevel_webview(state.clone(), creation);
+            if let Some(resume) = tab.resume {
+                self.resuming.borrow_mut().insert(view.id(), resume);
+            }
             if tab.selected || selected.is_none() {
                 selected = Some(view.id());
             }
@@ -1841,11 +1899,12 @@ impl Chrome {
                     let searched_view = view.clone();
                     view.evaluate_javascript(
                         format!(
-                            "({FIND})({}, {}, {}, {})",
+                            "({FIND})({}, {}, {}, {}, {})",
                             json!(text),
                             request["backward"] == true,
                             request["restart"] == true,
-                            request["resume"].as_u64().unwrap_or_default()
+                            request["resume"].as_u64().unwrap_or_default(),
+                            request["advance"] == true
                         ),
                         move |result| {
                             if let Some(messages) = messages.upgrade() &&
@@ -1892,6 +1951,11 @@ impl Chrome {
             Some("newTab") => window.queue_user_interface_command(UserInterfaceCommand::NewWebView),
             Some("back") => window.queue_user_interface_command(UserInterfaceCommand::Back),
             Some("forward") => window.queue_user_interface_command(UserInterfaceCommand::Forward),
+            Some("closeWindow") => {
+                if request["count"].as_u64() == Some(window.webview_ids().len() as u64) {
+                    window.schedule_close();
+                }
+            },
             Some("stopNavigation") => {
                 if let Some(view) = window.active_webview() &&
                     request["tab"] == view.id().to_string()
@@ -2070,7 +2134,7 @@ const MUTATE: &str = r#"function(operations) {
     });
 }"#;
 
-const FIND: &str = r#"function(text, backward, restart, resume) {
+const FIND: &str = r#"function(text, backward, restart, resume, advance) {
     const selection = getSelection();
     if (restart) selection.removeAllRanges();
     if (!text || !document.body) return [0, 0];
@@ -2092,7 +2156,8 @@ const FIND: &str = r#"function(text, backward, restart, resume) {
     }
     const current = matches.findIndex(([node, index]) => selection.anchorNode === node && selection.anchorOffset === index);
     const direction = backward ? -1 : 1;
-    const next = restart && resume > 0 && resume <= matches.length ? resume - 1 :
+    const base = restart && resume > 0 && resume <= matches.length ? resume - 1 : 0;
+    const next = restart ? (base + (advance ? direction : 0) + matches.length) % matches.length :
         current === -1 ? (backward ? matches.length - 1 : 0) : (current + direction + matches.length) % matches.length;
     const [target,start] = matches[next];
     selection.setBaseAndExtent(target,start,target,start + text.length);

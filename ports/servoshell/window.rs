@@ -124,7 +124,9 @@ impl ServoShellWindow {
                     WebViewBuilder::new(state.servo(), self.platform_window.rendering_context())
                         .url(tab.url.clone())
                         .restored_history(tab.past.clone(), tab.future.clone());
-                restored = Some(tab);
+                if tab.url.scheme() != "file" {
+                    restored = Some(tab);
+                }
                 builder
             },
             TopLevelWebViewCreationRequest::WithUrl(url) => {

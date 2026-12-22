@@ -44,6 +44,41 @@ impl SavedTab {
         Some(Self { url, past, future })
     }
 
+    /// Only for undo in the current window. A local tab can navigate among
+    /// other local files without contributing a path to the disk session.
+    pub(crate) fn for_undo(view: &servo::WebView) -> Option<Self> {
+        let url = view.url()?;
+        let (entries, current) = view.navigation_history();
+        if url.scheme() != "file" {
+            return Self::from_history(&entries, current).or_else(|| Self::from_history(&[url], 0));
+        }
+
+        let mut tab = Self {
+            url,
+            past: Vec::new(),
+            future: Vec::new(),
+        };
+        if entries.get(current) == Some(&tab.url) {
+            tab.past.extend(
+                entries[..current]
+                    .iter()
+                    .rev()
+                    .take(MAX_HISTORY_EACH_WAY)
+                    .take_while(|url| url.scheme() == "file")
+                    .cloned(),
+            );
+            tab.past.reverse();
+            tab.future.extend(
+                entries[current + 1..]
+                    .iter()
+                    .take(MAX_HISTORY_EACH_WAY)
+                    .take_while(|url| url.scheme() == "file")
+                    .cloned(),
+            );
+        }
+        Some(tab)
+    }
+
     fn read(value: &Value) -> Option<Self> {
         // Earlier profiles stored only the current URL of each tab.
         let url = session_url(value.as_str().or_else(|| value["url"].as_str())?)?;

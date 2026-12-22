@@ -23,7 +23,8 @@ The chrome WebView is hidden from devtools and WebDriver.
 | `chromeEvent(event)` | `{type}`: `summon` (lone Alt), `dismiss` (press on the page), `focusContent` (F6 from the chrome), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture | Input the shell saw outside the interface. |
 | `finishChromeRequest(reply)` | `{id, result}` or `{id, error}` | Answer to a request that carried an `id`. |
 | `updateStatus(text)` | A string or null | The active view's status changed. Display hovered link destinations as text. Null clears the preview. |
-| `openBrowserPanel(name)` | `find` (Ctrl+F), `findNext` (F3, Ctrl+G), `findPrevious` (Shift+F3, Ctrl+Shift+G), `switcher` (Ctrl+Shift+A), `bookmarks` (Ctrl+B), `history` (Ctrl+H) or `bookmarksBar` (Ctrl+Shift+B) | A shell shortcut asked for a panel, or to show or hide the bookmarks toolbar. The last three are sent only when the page did not use the key itself. |
+| `openBrowserPanel(name)` | `closeWindow` (Ctrl+Shift+W), `find` (Ctrl+F), `findNext` (F3, Ctrl+G), `findPrevious` (Shift+F3, Ctrl+Shift+G), `switcher` (Ctrl+Shift+A), `bookmarks` (Ctrl+B), `history` (Ctrl+H) or `bookmarksBar` (Ctrl+Shift+B) | A shell shortcut asked for a panel, or to show or hide the bookmarks toolbar. The last three are sent only when the page did not use the key itself. |
+| `focusNewTab()` | — | Focus a new address field. Preserve typing if already editing it. |
 | `focusAddress()` | — | Ctrl+L or F6 from the page. |
 | `restoreTabPlacements(entries)` | Array of `{old, id, placement}` | Before the next tab list, associate each restored tab ID with its old ID and the opaque placement supplied at close. Translate parent IDs through the same array. |
 
@@ -103,12 +104,13 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `surface` | `{anchor: "left" \| "center" \| "at", x, y, width, height: number \| "full", reserve, regions, inset}` | The rectangle the interface draws in, at the top of the window, or with `anchor: "at"` at `x`, `y` (moved back inside the window near an edge). Opaque. `reserve` lays the page out beside it. Width 0 draws nothing. `regions` and `inset` are optional; see below. |
 | `capture` / `release` | — | Start or stop receiving `pointer` events while dragging outside the surface. |
 | `focusChrome` / `focusPage` | — | Move keyboard focus to the interface or back to the page. |
-| `navigate` | `{url}` | Load in the active tab. |
+| `navigate` | `{url}` | Load in the active tab. A newer address supersedes a pending top-level load. |
 | `openTab` | `{url}` | Open a tab. |
 | `newTab`, `back`, `forward` | — | Open a new tab or navigate the active tab's history. |
 | `reload` | `{tab}` optional | Reload the named tab without selecting it. Omit the ID to reload the active tab. A stale ID is ignored. |
+| `closeWindow` | `{count}` | Close this window only when its current tab count matches. Classic asks for confirmation with multiple tabs. |
 | `closeTabs` | `{tabs}` | Map tab IDs to opaque placement data. Close the matching tabs as one action. Stale IDs are ignored. If all tabs close, open a new tab to keep the window available. |
-| `reopenTab` | `{batch}` optional | Reopen the last close action. Supply the `reopenBatch` token to limit Undo to that specific action. A stale token does nothing. |
+| `reopenTab` | `{batch}` optional | Reopen the last close action. Supply the `reopenBatch` token to limit Undo to that specific action. A stale token does nothing. A regular window can restore eligible text and the reading position in the same URL for ten minutes. Content state stays out of the chrome messages and disk session. |
 | `restoreTabs` | — | Restore the previous session. |
 | `fullscreen` | — | Toggle browser fullscreen. |
 | `pageScheme` | `{scheme: "light" \| "dark" \| "system"}` | The colour scheme pages see as `prefers-color-scheme`. `"system"` (or any other value) goes back to the system's. |
@@ -123,7 +125,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. A value over 64 KB of JSON is ignored. |
 | `download` | `{url}` | Download to the user's downloads folder. |
 | `savePage` | — | Save the active page as HTML. |
-| `find` | `{text, backward, tab?, restart?, resume?}` | Find in the active page. Optional tab ID guards against a late request after a switch. On restart, `resume` can specify a one-based match number for the same query after correcting a typo. Restart clears the old selection and starts from the first match. An empty restart clears the selection. Returns the one-based index and count, or two zeros on a miss. |
+| `find` | `{text, backward, tab?, restart?, resume?, advance?}` | Find in the active page. Optional tab ID guards against a late request after a switch. On restart, `resume` can specify a one-based match number for the same query after correcting a typo. Restart clears the old selection and starts from the first match by default. When `advance` accompanies restart, move one match in the requested direction before selecting. An empty restart clears the selection. Returns the one-based index and count, or two zeros on a miss. |
 | `dialogResponse` | `{id, accept, value, index, selected}`, or `{id, action, ...}` for a passkey prompt | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login, `color` a colour picker. |
 | `profile.*` | `{id, ...}` | Saved passwords, cards and addresses; see below. |
 | `queryDOM`, `mutateDOM`, `evaluateScript` | `{id, target, ...}` | Scripting access to a tab, answered through `finishChromeRequest`. |

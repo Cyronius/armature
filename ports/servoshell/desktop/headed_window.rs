@@ -115,6 +115,8 @@ pub struct HeadedWindow {
     /// The [`EmbedderControlId`] of the currently showing [`InputMethod`] interfaces,
     /// if one is showing.
     visible_input_method: Cell<Option<EmbedderControlId>>,
+    /// Only the control that received the preedit may receive a cancellation.
+    composing: Cell<Option<EmbedderControlId>>,
     /// The position of the mouse cursor after the most recent `MouseMove` event.
     last_mouse_position: Cell<Option<Point2D<f32, DeviceIndependentPixel>>>,
 }
@@ -237,6 +239,7 @@ impl HeadedWindow {
             last_title: RefCell::new(String::from(INITIAL_WINDOW_TITLE)),
             file_choosers: Default::default(),
             visible_input_method: Default::default(),
+            composing: Default::default(),
             last_mouse_position: Default::default(),
         })
     }
@@ -657,6 +660,15 @@ impl HeadedWindow {
         let can_find = self.visible_chrome_view().is_some() && !self.page_has_dialog(window);
         let mut handled = true;
         ShortcutMatcher::from_event(key_event.event.clone())
+            .optional_shortcut(
+                self.visible_chrome_view().is_some() && !self.page_has_dialog(window),
+                CMD_OR_CONTROL | Modifiers::SHIFT,
+                'W',
+                || {
+                    self.focus_chrome(window, true);
+                    self.open_chrome_panel("closeWindow");
+                },
+            )
             .shortcut(CMD_OR_CONTROL, 'W', || {
                 window.close_webview(active_webview.id());
             })
@@ -892,6 +904,45 @@ impl HeadedWindow {
                         .setColorSpace(Some(&NSColorSpace::sRGBColorSpace()));
                 }
             }
+        }
+    }
+
+    fn handle_ime(&self, webview: &WebView, ime: Ime) {
+        // winit can deliver Disabled for a previous editor after the next
+        // editor has already enabled input. Dismissing the currently focused
+        // field here drops ordinary keystrokes, e.g. on successive new tabs.
+        let Some(control) = self.visible_input_method.get() else {
+            return;
+        };
+        if control.webview_id != webview.id() {
+            return;
+        }
+        let send = |state, data| {
+            webview.notify_input_event(InputEvent::Ime(ImeEvent::Composition(
+                servo::CompositionEvent { state, data },
+            )));
+        };
+        match ime {
+            Ime::Enabled => {},
+            Ime::Disabled => {
+                if self.composing.take() == Some(control) {
+                    send(servo::CompositionState::End, String::new());
+                }
+            },
+            Ime::Preedit(ref text, _) | Ime::Commit(ref text) => {
+                if self.composing.get() != Some(control) {
+                    if text.is_empty() {
+                        return;
+                    }
+                    self.composing.set(Some(control));
+                    send(servo::CompositionState::Start, String::new());
+                }
+                send(servo::CompositionState::Update, text.clone());
+                if let Ime::Commit(text) = ime {
+                    self.composing.set(None);
+                    send(servo::CompositionState::End, text);
+                }
+            },
         }
     }
 
@@ -1213,52 +1264,7 @@ impl HeadedWindow {
                         });
                     }
                 },
-                WindowEvent::Ime(ime) => match ime {
-                    Ime::Enabled => {
-                        webview.notify_input_event(InputEvent::Ime(ImeEvent::Composition(
-                            servo::CompositionEvent {
-                                state: servo::CompositionState::Start,
-                                data: String::new(),
-                            },
-                        )));
-                    },
-                    Ime::Preedit(text, _) => {
-                        webview.notify_input_event(InputEvent::Ime(ImeEvent::Composition(
-                            servo::CompositionEvent {
-                                state: servo::CompositionState::Update,
-                                data: text,
-                            },
-                        )));
-                    },
-                    Ime::Commit(text) => {
-                        webview.notify_input_event(InputEvent::Ime(ImeEvent::Composition(
-                            servo::CompositionEvent {
-                                state: servo::CompositionState::Update,
-                                data: text.clone(),
-                            },
-                        )));
-                        webview.notify_input_event(InputEvent::Ime(ImeEvent::Composition(
-                            servo::CompositionEvent {
-                                state: servo::CompositionState::End,
-                                data: text,
-                            },
-                        )));
-                    },
-                    Ime::Disabled => {
-                        // There are two reasons we receive this message from winit:
-                        //
-                        // 1. The user dismissed the IME. In that case we want to inform Servo
-                        //    so it can unfocus the current editable element.
-                        // 2. Servo changed focus and requested that we dismiss the IME, which
-                        //    in turn triggers this message. We know this is the case when we don't
-                        //    expect any IME to be open and shouldn't send any more messages to
-                        //    Servo as it might cause unexpected blurring of the newly focused
-                        //    element.
-                        if self.visible_input_method.take().is_some() {
-                            webview.notify_input_event(InputEvent::Ime(ImeEvent::Dismissed));
-                        }
-                    },
-                },
+                WindowEvent::Ime(ime) => self.handle_ime(&webview, ime),
                 WindowEvent::DroppedFile(dropped_file) => {
                     if let Ok(url) = Url::from_file_path(&dropped_file) {
                         webview.load(url);
@@ -1671,6 +1677,7 @@ impl PlatformWindow for HeadedWindow {
 
     fn hide_embedder_control(&self, _: WebViewId, embedder_control_id: EmbedderControlId) {
         if self.visible_input_method.get() == Some(embedder_control_id) {
+            self.composing.set(None);
             self.visible_input_method.set(None);
             self.winit_window.set_ime_allowed(false);
             return;

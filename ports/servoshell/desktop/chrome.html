@@ -641,6 +641,8 @@
 
   // Icons are drawn inline because the page may load nothing from outside itself.
   const PATHS = {
+    zoom: '<circle cx="6.5" cy="6.5" r="4.75"/><path d="m10 10 4.5 4.5M4.5 6.5h4M6.5 4.5v4"/>',
+    commands: '<rect x="1" y="2.5" width="14" height="11" rx="2"/><path d="m4 5.5 2.5 2.5L4 10.5M9 10.5h3"/>',
     key: '<circle cx="5.5" cy="10.5" r="3"/><path d="m7.6 8.4 5.9-5.9M11.5 4.5l2 2M10 6l1.5 1.5"/>',
     card: '<rect x="1.75" y="3.5" width="12.5" height="9" rx="1.5"/><path d="M1.75 6.5h12.5M4.5 10h2.5"/>',
     place: '<path d="M8 14s4.5-4.2 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 9.8 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/>',
@@ -1295,6 +1297,7 @@
   let findTimer, findVersion = 0;
   function resetFind() {
     clearTimeout(findTimer);
+    findTimer = null;
     ++findVersion;
     findState = {text: "", at: 0, count: 0};
   }
@@ -1306,13 +1309,18 @@
   function runFind(backward, restart = false) {
     const text = input.value;
     if (!text && !restart) return;
+    // Enter during the incremental delay should advance from the same
+    // match as Enter just after the delay. Compute both in one request.
+    const advance = classic && !restart && findTimer != null;
     clearTimeout(findTimer);
+    findTimer = null;
+    if (advance) restart = true;
     const version = ++findVersion;
     if (text) lastFind = text;
     const tab = active()?.id;
     const resume = restart && lastMatch && lastMatch.tab === tab && lastMatch.url === active()?.url &&
       lastMatch.text === text ? lastMatch.at : 0;
-    request("find", {text, backward, restart, tab, resume}).then(result => {
+    request("find", {text, backward, restart, tab, resume, advance}).then(result => {
       if (version !== findVersion || view !== "find" || tab !== active()?.id || text !== input.value) return;
       const [at, count] = Array.isArray(result) ? result : [0, 0];
       findState = {text, at, count, failed: !Array.isArray(result)};
@@ -1421,7 +1429,7 @@
       // In the drawer these stay in place under the lines, unless the window is too short to
       // leave the lines room: then they scroll with the rest.
       const always = [commandRow(COMMANDS[0]), {label: "Armature"}, ...COMMANDS.filter(command => command.more).map(commandRow),
-        {icon: "search", title: "All commands", more: true, run: () => openBar("commands")}];
+        {icon: "commands", title: "All commands", more: true, run: () => openBar("commands")}];
       const pinnedFoot = docked && (windowHeight || 800) >= 620;
       list.push(...always.map(row => pinnedFoot ? {...row, fixed: true} : row));
     } else {
@@ -2939,7 +2947,7 @@
       {icon: "download", title: "Downloads", more: true, run: () => openBar("downloads")},
       command("Passwords, cards and addresses"), null,
       command("Find in page"),
-      {icon: "search", title: "Zoom", key: (browser.zoom || 100) + "%", more: true,
+      {icon: "zoom", title: "Zoom", key: (browser.zoom || 100) + "%", more: true,
         run: () => openMenu([
           {label: "Page zoom · " + (browser.zoom || 100) + "%"},
           {title: "Zoom in", key: "Ctrl++", run: () => send("zoomIn")},
@@ -2950,7 +2958,7 @@
       {icon: "bookmark", title: settings.bookmarksBar ? "Hide bookmarks toolbar" : "Show bookmarks toolbar", key: "Ctrl+Shift+B", run: () => setSettings({bookmarksBar: !settings.bookmarksBar})},
       {icon: "drawer", title: settings.sidebar ? "Hide sidebar" : "Show sidebar", run: () => setSettings({sidebar: !settings.sidebar})}, null,
       {icon: "settings", title: "Settings", run: openSettings},
-      {icon: "search", title: "All commands", more: true, run: () => openBar("commands")},
+      {icon: "commands", title: "All commands", more: true, run: () => openBar("commands")},
     ].filter(entry => entry === null || (entry && (entry.title || available(entry)))).map(entry => entry && (entry.title ? entry : commandRow(entry)));
   }
   function tabMenuRows(tab) {
@@ -3144,7 +3152,7 @@
     } else if (found.length) {
       list.push({label: query ? "Matching pages" : "Recent pages"}, ...found.slice(0, 200).map(entry => pageRow(entry)));
     } else if (!query) {
-      list.push({empty: "No history yet. Pages you visit are listed here."});
+      list.push({empty: "No web history yet. Local files are kept out of history."});
     } else if (!list.length) {
       list.push({empty: "Nothing in history matches. Try a shorter word, or part of the address."});
     }
@@ -3417,7 +3425,7 @@
       search.type = "button";
       search.innerHTML = svg("search");
       search.append(make("span"), make("kbd"));
-      search.onclick = () => { send("focusChrome"); openBar("root", {tabs: tabs.length > 1}); };
+      search.onclick = () => { send("focusChrome"); openBar("root"); };
       const tiles = make("div", "home-tiles");
       tiles.id = "home-tiles";
       const activity = make("div", "home-activity");
@@ -3438,10 +3446,10 @@
       page.append(column);
     }
     const search = byId("home-search");
-    const prompt = tabs.length > 1 ? "Search open tabs" : "Search with " + (ENGINES[settings.search]?.[0] || "DuckDuckGo");
+    const prompt = "Search with " + (ENGINES[settings.search]?.[0] || "DuckDuckGo");
     if (search.querySelector("span").textContent !== prompt) {
       search.querySelector("span").textContent = prompt;
-      search.querySelector("kbd").textContent = tabs.length > 1 ? "Ctrl+Shift+A" : "Ctrl+L";
+      search.querySelector("kbd").textContent = "Ctrl+L";
     }
     const {windows: lost = 0, tabs: lostTabs = 0} = browser.previous || {};
     homeFill(byId("home-unclean"), JSON.stringify([browser.unclean, lost, lostTabs]), () => {
@@ -3931,7 +3939,6 @@
     }
     if (surface === "bar" || boardHome()) render(); else updateTag();
     renderBoard();
-    renderClassic();
     renderPages();
     if (wasSettings !== settingsTab || classic) report();
     syncDialog();
@@ -3977,7 +3984,6 @@
     if (applyTheme()) { render(); renderBoard(); }
     if (surface === "bar" || boardHome()) render(); else report();
     renderBoard();
-    renderClassic();
     renderPages();
     if (classic) report();
     if (firstBookmark) offerBookmarksBar();
@@ -4024,6 +4030,17 @@
   };
   window.openBrowserPanel = name => {
     if (name === "bookmarksBar") { if (classic) setSettings({bookmarksBar: !settings.bookmarksBar}); }
+    else if (name === "closeWindow") {
+      if (tabs.length < 2) send("closeWindow", {count: tabs.length});
+      else {
+        const count = tabs.length;
+        openMenu([
+          {label: "Close this window and its " + count + " tabs?"},
+          {icon: "undo", title: "Cancel", key: "Esc", run: () => {}},
+          {icon: "close", title: "Close window", run: () => send("closeWindow", {count})},
+        ], null, true);
+      }
+    }
     else if (name === "settings") openSettings();
     else if (name === "bookmark") { if (browser.canBookmark) bookmarkPage(); }
     else if (name === "findNext" || name === "findPrevious") {
@@ -4037,6 +4054,10 @@
       } else openSidebar(name);
     }
     else openBar(VIEWS[name] ? name : "root", {tabs: classic && name === "switcher"});
+  };
+  window.focusNewTab = () => {
+    if (classic && surface === "bar" && view === "root" && document.activeElement === input) return;
+    window.focusAddress();
   };
   window.focusAddress = () => openBar("root", {address: addressOf(active())});
   // Focus can scroll the body while the view is narrower than its new surface; undo that.
