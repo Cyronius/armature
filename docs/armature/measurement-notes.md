@@ -1,5 +1,58 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 stationary hover and history focus
+
+Compare Linux release SHA-256 prefixes `f9bcc3f4c2d4` and `97c3f1d39c19`
+with software rendering. Use `./mach test-wpt --release --processes 2 --log-raw`.
+Average each test ID's passing fraction, using the test status for files
+without subtests. Firefox uses the exact IDs from the [Firefox 161.0
+report][timing-firefox-report]. The interactive sessions separately used
+Firefox 162.0.2. These selections overlap and do not change whole-suite
+totals.
+
+| Selection | Files | Round 21 | Round 22 | Firefox |
+|---|---:|---:|---:|---:|
+| Pointer boundary, hover and capture | 78 | 61.43% | 70.62% | 84.42% |
+| ↳ No pointer movement | 6 | 22.22% | 83.33% | 100.00% |
+| Hover selectors | 4 | 25.00% | 100.00% | 75.00% |
+| Combined hover and pointer run | 82 | 59.66% | 72.05% | 83.96% |
+| `html/browsers/browsing-the-web/back-forward-cache/focus.html` | 1 | 0.00% | 100.00% | 0.00% |
+| `focus`, first run | 43 | 97.09% | 97.67% | 90.70% |
+| `html/interaction/focus` | 208 | 80.94% | 80.94% | 55.19% |
+| ↳ [keyboard subset](#22-december-2026-documents-and-keyboard-interaction) | 11 | 90.91% | 90.91% | 100.00% |
+| `html/browsers/browsing-the-web/scroll-to-fragid` | 25 | 77.33% | 77.33% | 88.00% |
+| Keyboard overscroll pair | 2 | 16.67% | 16.67% | 8.33% |
+| `css/css-overflow/keyboard-scroll.html` | 1 | 0.00% | 0.00% | 100.00% |
+| `_mozilla/input-events` | 41 | 95.12% | 95.12% | — |
+
+For the combined run, select the following paths relative to
+`tests/wpt/tests`. Query variants count separately.
+
+```bash
+printf '%s\n' pointerevents/*{boundary,hover,capture,no_pointer_movement}*.html \
+  css/selectors/*hover*.html | grep -Ev 'manual|ref' | sort -u
+```
+
+Of 371 outcomes, 29 failures, a timeout and a previously unreached
+subtest now pass. One harness timeout became OK. No pass was lost.
+The earlier two builds failed the disconnected capture case. In the
+final build lostpointercapture precedes the new boundary events.
+Repeat the changed files plus `pointerevent_click_during_parent_capture.html`
+and `pointerevent_lostpointercapture_for_disconnected_node.html` with
+`--repeat 4`. The 129 outcomes from 18 IDs were stable in all four runs
+on each build. Repeat the history focus case separately. Its subtest
+passed zero of four then four of four. Update expectations with
+`./mach update-wpt` on the changed IDs. The prior build was available
+for all comparisons. No upstream binary was available.
+
+For the [320-file selection](#22-december-2026-counter-layout-and-keyboard-scrolling)
+use the first Round 21 run from `fa05d46965d6` and the new release.
+Of 1,320 outcomes, one subtest changed from fail to pass in
+`focus-event-after-switching-iframes.sub.html`. The prior README showed
+98.84% for a separate repeat of `focus`. The [earlier repeats](#22-december-2026-borders-and-selector-changes)
+show the variation in these two iframe tests. Keep the current run and
+leave their expectations alone.
+
 ## 22 December 2026 borders and selector changes
 
 Compare Linux releases `2c25615606f2` and `fa05d46965d6` (SHA-256

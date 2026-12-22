@@ -79,7 +79,7 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | [DOM Parsing](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 94 | 78.69% (58/94) | 43.5% | 49.31% |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% |
 | Clipboard | 61 | 71.50% | 25.8% | 93.40% |
-| [Focus](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 43 | 90.70% | 60.9% | 98.84% |
+| [Focus](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 43 | 90.70% | 60.9% | 97.67% |
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% |
 | WebNN | 598 | 0.43% | — | 1.84% |
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% |
@@ -105,21 +105,25 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [Pointer boundary, hover and capture](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 78 | 84.42% | 70.62% |
+| [Stationary pointer](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 6 | 100.00% | 83.33% |
+| [Hover selectors](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 4 | 75.00% | 100.00% |
+| [Back-forward cache focus](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 1 | 0.00% | 100.00% |
 | [CSS lists](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 225 | 99.02% | 76.41% |
 | [Counter styles, explicit run](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 259 | 95.60% | 85.56% |
 | [Generated content](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 80 | 85.42% | 84.17% |
 | [CSS2 generated content](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 226 | 97.35% | 99.56% |
 | [CSS2 lists](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 156 | 100.00% | 98.08% |
-| [Fragment scrolling](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 25 | 88.00% | 77.33% |
-| [Keyboard overscroll](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 2 | 8.33% | 16.67% |
-| [Overflow keyboard scrolling](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 1 | 100.00% | 0.00% |
-| [Servo input events](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 41 | — | 95.12% |
+| [Fragment scrolling](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 25 | 88.00% | 77.33% |
+| [Keyboard overscroll](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 2 | 8.33% | 16.67% |
+| [Overflow keyboard scrolling](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 1 | 100.00% | 0.00% |
+| [Servo input events](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 41 | — | 95.12% |
 | [Text overflow](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 95 | 83.16% | 41.05% |
 | [Input elements](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 187 | 92.01% (184/187) | 96.32% |
 | [Textarea elements](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 28 | 99.55% | 98.21% |
 | [HTML widgets](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 89 | 94.02% (85/89) | 70.38% |
-| [HTML focus](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 208 | 55.19% | 80.94% |
-| [Keyboard and sequential focus](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 11 | 100.00% | 90.91% |
+| [HTML focus](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 208 | 55.19% | 80.94% |
+| [Keyboard and sequential focus](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 11 | 100.00% | 90.91% |
 | [Quirks](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 51 | 81.63% | 85.65% |
 | [Form constraints](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 31 | 87.25% | 93.55% |
 | [HTML labels](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 16 | 94.32% | 100.00% |
@@ -1039,12 +1043,15 @@ then press Enter to switch. The list highlights the matching text and scrolls to
 row as you type. Regular windows also list matches from other regular windows.
 In Classic, type `%` and a space in the address field to search only open tabs.
 Enter stays in tab search if nothing matches. The menu's **Commands and shortcuts**
-list accepts both names and shortcuts such as `Ctrl+L`.
+list accepts both names and shortcuts such as `Ctrl+L`. Search for `save`
+to find both bookmarking and downloading the page.
 The tab search button shows the tab count when the strip overflows.
 The desktop controls whether another window can take focus. The wheel and arrows scroll the strip.
 Middle-click or Ctrl+click a link to open it in the background. Adding Shift brings the new tab forward.
 Shift+click a link to open a separate window.
 Opening an HTML link can change its text and underline color in that document.
+When Back restores a live document, Tab can continue from the link you followed.
+Use Ctrl+Home on a link to resume navigation at the top of the page.
 Classic can restore that color on reload or Undo close in regular windows for ten minutes.
 Changing the destination clears the mark. Other links to the same page can stay unmarked.
 Armature does not consult saved browsing history to color links.
@@ -1072,11 +1079,13 @@ Recovery data for fields never enters the saved session. Private windows skip un
   another tab to the selection. Shift+click selects a range from the active tab.
   Right-click a selected tab to pin or unpin the selection, move it to a new group or
   close it. Escape clears the selection. Ctrl/Cmd+W closes the selected tabs together.
-  Tabs with long matching title prefixes can show the distinguishing end first. Hover for the full title.
+  Tabs with similar titles can show the distinguishing words first. The same
+  words appear in Undo when space permits. Hover for the full title.
   Classic asks before closing a group or all other tabs. Click **Undo close** or press Ctrl/Cmd+Shift+T
   once to reopen the recoverable tabs together, including their groups and navigation history.
   The toolbar shows how many tabs are selected. Click that count to clear the selection.
   Closing selected tabs chooses the next surviving neighbor on the right, then the left.
+  If that tab has an active text field, you can continue typing there.
   Closing a parent keeps the remaining tabs in strip order. Nested links remain
   reachable by Ctrl+Tab beyond nine levels. The close menu shows Ctrl/Cmd+W
   on the active tab or selection. Undo includes a count for groups of tabs.
@@ -1102,7 +1111,8 @@ Recovery data for fields never enters the saved session. Private windows skip un
   **View bookmarks** or click outside the editor to keep a new name.
   In Classic, press Escape or click × beside **Bookmark name** to cancel a new save
   or leave an existing bookmark unchanged.
-  The sidebar marks a new bookmark as pending. After saving, use **View bookmarks** beside the star.
+  The star stays outlined while a new bookmark is pending. After saving, use
+  **View bookmarks** beside the star. The sidebar highlights the open page.
   After removing a bookmark, click **Undo removal** within 12 seconds to restore it.
   Hover a bookmark or focus it from the keyboard to inspect its title and destination.
   To rename or remove a saved bookmark, use the star or right-click its toolbar or sidebar entry.
@@ -1123,6 +1133,7 @@ Recovery data for fields never enters the saved session. Private windows skip un
   If you cleared the selection, choose **Show match** or press Enter. Press F3 to repeat
   the previous search even from an empty Find field.
   If a filter leaves no matches, choose **Clear filters** (**Clear** in narrow windows) to retry the same text.
+  The filter controls stay in place as you type or toggle a filter.
   Use Match case (Alt+C) and Whole words (Alt+W) to refine the search. Find looks within
   individual text nodes and visible, enabled text, search, telephone and URL inputs
   and textareas. It skips passwords and counts up to 1,000 matches. Ctrl/Cmd+L lets you inspect the address.
@@ -1248,6 +1259,10 @@ numbers above were measured.
   relationship separately, and WebDriver still lacks the computed name command.
   The [AT-SPI test](etc/classic/README.md#keyboard-focus-through-linux-accessibility)
   checks traversal, events and text ranges. Screen reader speech and virtual cursor movement remain unverified.
+- Hover follows changes under a stationary mouse, including changes inside a
+  modal dialog. Some boundary and capture events still differ from Firefox.
+  The [desktop test](etc/classic/README.md#resuming-work-and-following-a-stationary-pointer)
+  records the event order on two links that trade places.
 - The desktop shell now enables `:has()`. Some dynamic matches still fail and changing
   a matching class can be expensive on large lists. Compare with
   `--pref=layout_css_has_selector_enabled=false` in [the desktop trials](docs/armature/classic-usability.md#round-21--keep-every-tab-in-reach).
