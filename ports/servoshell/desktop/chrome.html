@@ -585,6 +585,7 @@
   .set-saved .set-button { height: 28px; }
   /* ==== end settings page ==== */
 </style>
+<body aria-label="Armature browser controls">
 <div id="surfaces">
   <button type="button" id="tag" hidden></button>
   <button type="button" id="corner" hidden aria-label="Open Armature" title="Armature (Alt)"></button>
@@ -1328,12 +1329,12 @@
     byId("mark").setAttribute("aria-label", pinned ? "Unpin the drawer" : "Close the drawer");
     document.body.classList.toggle("pinned", pinned);
   }
-  function closeBar(returnFocus = true) {
+  function closeBar(returnFocus = true, rememberFind = returnFocus) {
     if (surface !== "bar") return;
     if (classic && view === "bookmarkName" && !returnFocus) saveBookmarkName();
     if (classic && view === "find") {
       const tab = active();
-      if (returnFocus && tab) {
+      if (rememberFind && tab) {
         if (input.value) closedFind.set(tab.id, {url: tab.url, text: input.value, state: findState, options: {...findOptions}});
         else closedFind.delete(tab.id);
       }
@@ -3080,7 +3081,8 @@
     downloadsWereOpen = !byId("appmenu").hidden && menuAt?.id === "downloads" && inside("downloads-button");
     if (!byId("appmenu").hidden && !inside("appmenu") && !inside("menu-button")) closeMenu(false);
     // Keep edits live until the shell confirms which tab actually became active.
-    if (surface === "bar" && !inside("bar") && !inside("urlbar") && !inside("strip")) closeBar(false);
+    if (surface === "bar" && !inside("bar") && !inside("urlbar") && !inside("strip"))
+      closeBar(false, inside("menu-button"));
   }, true);
   document.addEventListener("keydown", event => {
     if (classic && !home && !settingsTab && !event.defaultPrevented && surface !== "dialog" &&
@@ -3103,7 +3105,8 @@
   document.addEventListener("focusin", event => {
     clearPageHint();
     if (classic && surface === "bar" && event.target !== input && !byId("bar").contains(event.target) &&
-        !(view === "find" && byId("urlbar").contains(event.target))) closeBar(false);
+        !(view === "find" && byId("urlbar").contains(event.target)))
+      closeBar(false, byId("menu-button").contains(event.target));
   });
   let stripDrawn = "", stripTabs = null, stripWidth = 0, lastOrder = "";
   const scrollStart = byId("scroll-start"), scrollEnd = byId("scroll-end");
@@ -3622,7 +3625,7 @@
   function openMenu(list = menuRows(), at = null, keyboard = false) {
     dismissHint();
     menuOpener = keyboard ? document.activeElement?.closest("#strip .tab, #classic button") : null;
-    closeBar(false);
+    closeBar(false, true);
     menuAt = at;
     const menu = byId("appmenu");
     menu.classList.toggle("recovery", Boolean(at) && list.some(row => row?.kind === "reopen"));
@@ -3934,6 +3937,15 @@
       // The address bar listens on the document and must not act on keys pressed in here.
       event.stopPropagation();
       const target = event.target, row = target.classList.contains("row");
+      if (event.key === "Enter" && target === field && field.value.trim() &&
+          !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+        const matches = side.querySelectorAll(".side-list .row");
+        if (matches.length === 1) {
+          event.preventDefault();
+          matches[0].click();
+          return;
+        }
+      }
       if (event.key === "Escape" && (target === field || row)) {
         event.preventDefault();
         if (target === field && field.value) setFilter("");
@@ -3962,6 +3974,11 @@
     side.dataset.panel = panel;
     const query = filtered ? sideFilter[panel].trim().toLowerCase() : "";
     const filter = sidePart(".side-filter");
+    // A panel can reopen with a reset filter while its input is still
+    // mounted. Reconcile before the list cache returns. Leave a live caret
+    // alone when typing or moving between controls in this panel.
+    const field = byId("side-filter");
+    if (filtered && field.value !== sideFilter[panel]) field.value = sideFilter[panel];
     filter.classList.toggle("filled", Boolean(filtered && sideFilter[panel]));
     const key = sideKey(panel, query);
     if (key === sideDrawn) return;
@@ -3977,8 +3994,7 @@
     filter.hidden = !filtered;
     if (switched && filtered) {
       const prompt = "Search " + label.toLowerCase();
-      byId("side-filter").value = sideFilter[panel];
-      byId("side-filter").setAttribute("aria-label", prompt);
+      field.setAttribute("aria-label", prompt);
       filter.querySelector("label").textContent = prompt;
     }
     sidePart(".side-foot").hidden = filtered;
