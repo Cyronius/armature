@@ -1370,18 +1370,9 @@ impl Document {
     /// <https://html.spec.whatwg.org/multipage/#fallback-base-url>
     pub(crate) fn fallback_base_url(&self) -> ServoUrl {
         let document_url = self.url();
-        // Step 1: If document is an iframe srcdoc document:
-        if document_url.as_str() == "about:srcdoc" {
-            // Step 1.1: Assert: document's about base URL is non-null.
-            // Step 1.2: Return document's about base URL.
-            return self
-                .about_base_url()
-                .expect("about:srcdoc page should always have an about base URL");
-        }
-
-        // Step 2: If document's URL matches about:blank and document's about base URL is
-        // non-null, then return document's about base URL.
-        if document_url.matches_about_blank() &&
+        // Steps 1–2. Parsing from a srcdoc iframe copies the URL but does
+        // not create another iframe document or inherit its about base URL.
+        if (document_url.as_str() == "about:srcdoc" || document_url.matches_about_blank()) &&
             let Some(about_base_url) = self.about_base_url()
         {
             return about_base_url;
@@ -1480,7 +1471,10 @@ impl Document {
     pub(crate) fn set_quirks_mode(&self, new_mode: QuirksMode) {
         let old_mode = self.quirks_mode.replace(new_mode);
 
-        if old_mode != new_mode {
+        // A DOMParser document shares its creator's Window but has no layout
+        // of its own. Parsing a fragment without a doctype must not put the
+        // displayed document's stylist into quirks mode.
+        if old_mode != new_mode && self.has_browsing_context() {
             self.window.layout_mut().set_quirks_mode(new_mode);
         }
     }
