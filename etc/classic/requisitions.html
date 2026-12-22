@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Requisitions</title>
+<style>
+  body { font: 18px/1.5 system-ui; margin: 40px; color: #203553; }
+  main { display: grid; grid-template-columns: repeat(3, 210px); position: absolute; top: 180px; }
+  a, label { padding: 10px; }
+  :focus { outline: 4px solid #15754b; background: #d8f9df; }
+  textarea { font: inherit; padding: 12px; }
+</style>
+<h2>Requisitions</h2>
+<textarea cols="41" rows="1" id="note" aria-label="Note"></textarea>
+<main>
+  <a href="1.html" id="rent">Office rent</a>
+  <a href="2.html" id="utilities">Utilities</a>
+  <a href="3.html" id="supplies">Supplies</a>
+  <label><input type="checkbox" id="reviewed"> Reviewed</label>
+</main>
+<script>
+const note = document.querySelector("textarea");
+setInterval(() => {
+  const title = [document.activeElement.id || "body", document.hasFocus(), note.value, note.selectionStart].join(" ");
+  if (document.title !== title) document.title = title;
+}, 100);
+</script>

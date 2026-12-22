@@ -24,18 +24,22 @@ if len(sys.argv) not in (3, 4) or (
         "--selection",
         "--order",
         "--edges",
+        "--motion",
+        "--resume",
         "--links",
         "--ownership",
     )
 ):
     sys.exit(
         "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY "
-        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--selection|--order|--edges|--links|--ownership]"
+        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--selection|--order|--edges|--motion|--resume|--links|--ownership]"
     )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
 editing = sys.argv[3:] == ["--editing"]
 selection = sys.argv[3:] == ["--selection"]
+motion = sys.argv[3:] == ["--motion"]
+resume = sys.argv[3:] == ["--resume"]
 edges = sys.argv[3:] == ["--edges"]
 order = sys.argv[3:] == ["--order"]
 links = sys.argv[3:] == ["--links"]
@@ -288,6 +292,13 @@ a {{color:#2255ca;padding:8px}}
                 (test / f"{name}.html").write_text(f"<!doctype html><title>{name}</title><h1>{name}</h1>")
             (test / "dispatch.html").write_bytes(Path(__file__).with_name("followed-links.html").read_bytes())
             url = (test / "dispatch.html").as_uri()
+        if motion:
+            url = Path(__file__).resolve().with_name("stationary-pointer.html").as_uri()
+        if resume:
+            for n, name in enumerate(("Atlas", "Baltimore", "Columbus"), 1):
+                (test / f"{n}.html").write_text(f"<!doctype html><title>{name}</title><h1>{name}</h1>")
+            (test / "draft.html").write_bytes(Path(__file__).with_name("requisitions.html").read_bytes())
+            url = (test / "draft.html").as_uri()
         if edges:
             url = Path(__file__).resolve().with_name("zoom-borders.html").as_uri()
         if ownership:
@@ -487,7 +498,20 @@ a {{color:#2255ca;padding:8px}}
             if app.poll() is not None:
                 sys.exit("Browser exited during accessibility test")
             sys.exit(0)
-        if verify or editing or history or strip or boundary or selection or order or edges or links or ownership:
+        if (
+            verify
+            or editing
+            or history
+            or strip
+            or boundary
+            or selection
+            or order
+            or edges
+            or motion
+            or resume
+            or links
+            or ownership
+        ):
             failures = []
 
             def expect_title(frame, title):
@@ -507,6 +531,71 @@ a {{color:#2255ca;padding:8px}}
                 click(x, y)
                 xt.XTestFakeKeyEvent(d, code, 0, 0)
                 lib.XSync(d, 0)
+
+            if motion:
+                xt.XTestFakeMotionEvent(d, -1, 164, 305, 0)
+                lib.XSync(d, 0)
+                shot("point")
+                for code, old, new in [(68, "north", "south"), (70, "south", "north")]:
+                    key(code)
+                    events = sorted(
+                        [
+                            f"{kind}{action}-{row}"
+                            for kind in ("mouse", "pointer")
+                            for action, row in [("out", old), ("over", new)]
+                        ]
+                    )
+                    expect_title(new, f"{new} {','.join(events)} 0")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS hover follows reordered links without movement events")
+                sys.exit(0)
+
+            if resume:
+                ff = sys.argv[1] == "firefox"
+                click(187, 221 + 7 * ff)
+                for code in (38, 39, 40, 113):
+                    key(code)
+                expect_title("draft", "note true asd 2")
+                for _ in range(3):
+                    key(23)
+                expect_title("third", "supplies true asd 2")
+                key(36)
+                expect_title("away", "Columbus")
+                key(64, 113)
+                expect_title("return", "supplies true asd 2")
+                key(23)
+                expect_title("continue", "reviewed true asd 2")
+                for i in range(3):
+                    modified_click(37, 106 + 210 * i, 294 + 7 * ff)
+                time.sleep(0.6)
+                click(84, 225 + 7 * ff)
+                key(115)
+                key(113)
+                expect_title("before", "note true asd 2")
+                click(306, 20)
+                expect_title("second", "Atlas")
+                modified_click(50, 685 if ff else 817, 20)
+                expect_title("range", "Atlas")
+                key(37, 25)
+                expect_title("survivor", "note true asd 2")
+                if not failures:
+                    key(57)
+                    expect_title("typed", "note true asnd 3")
+                    key(37, 50, 28)
+                    # Firefox can activate another member of the restored
+                    # selection. Verify all three positions in both browsers.
+                    if ff:
+                        shot("restored")
+                    else:
+                        expect_title("restored", "Atlas")
+                    for code, title in enumerate(("Atlas", "Baltimore", "Columbus"), 11):
+                        key(64, code)
+                        expect_title(title, title)
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS Back, next field and typing into the surviving draft after bulk close")
+                sys.exit(0)
 
             if edges:
                 from PIL import Image, ImageDraw

@@ -39,10 +39,21 @@ check("close tooltip",original[0].querySelector(".close").title==="Close tab (Ct
 check("stable tabs",original.every(t=>t.isConnected));
 check("title changed",original[9].querySelector(".title").textContent==="Audited tab");
 check("scroll preserved",previousScroll>0 && strip.scrollLeft===previousScroll);
+const surveys=testTabs.map((tab,i)=>({...tab,title:"Site survey · "+(i?"Baltimore":"Atlas")+" · Expenses"}));
+updateChrome(surveys);
+check("narrow tabs distinguish cities",original[0].querySelector(".title").textContent.startsWith("… Atlas") &&
+  original[1].querySelector(".title").textContent.startsWith("… Baltimore"));
 const sharedTitle="Operations desk — allocation worksheet — ";
 updateChrome(testTabs.map((tab,i)=>i>1?tab:{...tab,title:sharedTitle+(i?"West":"East")}));
 check("similar titles show the difference",original[0].querySelector(".title").textContent==="… East" &&
   original[1].querySelector(".title").textContent==="… West" && original[0].getAttribute("aria-label")===sharedTitle+"East");
+updateChrome(testTabs.map((tab,i)=>i?tab:{...tab,title:sharedTitle+"East"}));
+updateBrowser({...state,reopenCount:1,reopenTitle:sharedTitle+"West",reopenBatch:"west",canReopen:true});
+updateChrome(testTabs.map((tab,i)=>i?tab:{...tab,title:sharedTitle+"East"}));
+check("closed and surviving titles stay distinct",byId("undo-tabs").querySelector(".closed-title")?.textContent==="… West" &&
+  strip.querySelector(".title").textContent==="… East");
+updateBrowser(state);
+updateChrome(testTabs.map((tab,i)=>i>1?tab:{...tab,title:sharedTitle+(i?"West":"East")}));
 focusAddress();
 typeText("% worksheet");
 check("tab prefix distinguishes titles",rows.length===2 && rows[0].title==="… East" && rows[1].title==="… West" &&
@@ -436,6 +447,11 @@ check("stopped submission editable",input.value.endsWith("/stop") && input.selec
 key(input,"Escape");
 const notes = [{title:"Field notes", url:first.url}, {title:"Field notes",url:first.url+"#s10"}];
 updateBrowser({...state,canBookmark:true,bookmarks:[]});
+openBar("commands");
+typeText("save");
+check("save finds bookmarks and files",rows.some(row=>row.title==="Bookmark this page") &&
+  rows.some(row=>row.title==="Save this page as HTML"));
+closeBar();
 byId("star").click();
 check("bookmark request guards URL",messages.some(m=>m.op==="bookmark" && m.add===first.url));
 updateBrowser({...state,canBookmark:true,bookmarked:true,bookmarks:notes});
@@ -445,7 +461,8 @@ check("first save explained",byId("crumb").textContent.includes("Bookmark name")
 check("saved destination beside bookmark",results.querySelector(".sub")?.textContent===tabLocation(first));
 check("no duplicate confirmation",!byId("foot").textContent.includes("Enter to finish"));
 check("name selected on first save",view==="bookmarkName" && input.value==="Field notes" && input.selectionStart===0 && input.selectionEnd===11);
-check("saved star offers editing",byId("star").title==="Edit bookmark (Ctrl+D)");
+check("star stays unfilled before Save",byId("star").getAttribute("aria-pressed")==="false" &&
+  byId("star").getAttribute("aria-label")==="Bookmark pending");
 check("fragment visible on toolbar",byId("bookbar").textContent.includes("#s10"));
 check("sidebar sets aside a pending bookmark",sideRows("bookmarks","").some(row=>row.label?.includes("pending")) &&
   sideRows("bookmarks","").every(row=>row.bookmark?.url!==first.url));
@@ -454,6 +471,9 @@ check("pending addition still offers cancel",byId("foot").textContent.includes("
 check("pending rename explained",rows[0].title==="Save bookmark" && !results.textContent.includes("Bookmark saved"));
 key(input,"Enter");
 updateBrowser({...state,canBookmark:true,bookmarked:true,bookmarks:[{...notes[0],title:"Section zero"},notes[1]]});
+check("confirmed star offers editing",byId("star").title==="Edit bookmark (Ctrl+D)" &&
+  byId("star").getAttribute("aria-pressed")==="true");
+check("current bookmark stays highlighted in filtered list",sideRows("bookmarks","section").some(row=>row.current && row.bookmark?.url===first.url));
 check("rename confirmed",byId("destination").textContent.includes("Saved as “Section zero”"));
 editBookmarkForTest();
 function editBookmarkForTest() {
@@ -514,6 +534,22 @@ key(byId("bookbar").children[1],"ContextMenu");
 bookmarkAction("Remove bookmark").click();
 check("remove another bookmark",messages.some(m=>m.op==="removeSavedBookmark"&&m.url===notes[1].url));
 openBrowserPanel("find");
+input.value="river";
+findState={text:"river",count:4,at:1,wrapped:true};
+render();
+updateBrowser({...state,window:[1000,740]});
+const filterPoints=()=>["find-next","matchCase","wholeWords"].map(id=>byId(id).getBoundingClientRect().left).join(",");
+const beforeTyping=filterPoints();
+input.value="west crossing terminal";
+findState={text:input.value,count:4,at:1};
+render();
+check("long query keeps filter targets",beforeTyping===filterPoints());
+findOptions.matchCase=true;
+findState={text:input.value,count:0,at:0};
+render();
+check("filter miss keeps targets",byId("find-source").textContent==="Clear filters" && beforeTyping===filterPoints());
+findOptions.matchCase=false;
+updateBrowser(state);
 input.value="river";
 findState={text:"river",count:4,at:1,wrapped:true};
 render();

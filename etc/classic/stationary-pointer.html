@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Queue</title>
+<style>
+body {font: 19px/1.4 system-ui; margin: 40px; color: #182e46}
+main {position: absolute; top: 172px; left: 40px; width: 420px}
+a {display: block; padding: 22px; background: #ebeff3; color: #183959; margin: 8px 0}
+a:hover {color: white; background: #165493}
+output {display: block; white-space: pre; margin-left: 470px}
+</style>
+<h1>Dispatch board</h1>
+<p>Keep the pointer on the first row. Press F2 to reorder, F4 to undo.</p>
+<main><a href="#north" id="north">North depot</a><a href="#south" id="south">South depot</a></main>
+<output></output>
+<script>
+const board = document.querySelector("main");
+const log = document.querySelector("output");
+const rows = Array.from(board.children);
+let events = [], moves = 0, active = false;
+function report() {
+  const selection = rows.filter(row => row.matches(":hover")).map(row => row.id).join(",");
+  document.title = [selection, events.slice().sort().join(","), moves].join(" ");
+  log.textContent = ["Hovered " + selection, "Movement events " + moves, ...events].join("\n");
+}
+for (const name of ["pointerout", "pointerover", "mouseout", "mouseover", "pointermove", "mousemove"]) {
+  board.addEventListener(name, e => {
+    if (!active || !rows.includes(e.target)) return;
+    if (name.endsWith("move")) moves++;
+    else events.push(name + "-" + e.target.id);
+    report();
+  });
+}
+addEventListener("keydown", e => {
+  if (!["F2","F4"].includes(e.key)) return;
+  events = [];
+  moves = 0;
+  active = true;
+  board.style.display = "flex";
+  board.style.flexDirection = e.key === "F2" ? "column-reverse" : "column";
+  setTimeout(report, 200);
+});
+</script>
