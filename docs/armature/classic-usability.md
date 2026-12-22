@@ -1816,6 +1816,246 @@ SHA-256 prefix `c6324eaaab7d`. The tests ran with a clean copy of
   Repository tidy remains blocked by the existing EyeDropper links and
   IDL newline, dependency duplication, licenses and advisory findings.
 
+### Independent review of Round 14 · 1a9a4221e39
+
+Method: dual-agent (A: alex14, jordan14, sam14, riley14, casey14, heavy14, convert14 · B: detector14)
+
+Classic averaged **32.6/40** (228/7), up from 32.0. Firefox
+averaged 33.0. Five reviewers reached 32 and the lowest score stayed at 25.
+No critical item surfaced in this review. The four high-severity issues keep
+the clean streak at **zero**. Logging the number of a claim worked. There was
+no accessible way to identify the field that required it. Ordinary blank
+drafts recovered well, including field focus. Editing existing text revealed
+a different loss.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 3 4 3 4 2 3 4 4 2 3 | 32 | 34 | Wrote release notes, corrected a search and pasted an API address. Undo close lost the added word five in a textarea that began with Max attempts. Firefox kept it. |
+| Jordan | 3 3 4 3 3 3 3 3 3 3 | 31 | 31 | Found the taxi cap and pasted it into the expense memo. New View meant a background tab. F3 did nothing in an empty Find field that advertised it, twice. |
+| Sam | 2 3 3 3 2 2 3 3 2 2 | 25 | 31 | Saved a $65 claim at 200%. The Find and save announcements worked. The amount entry had no name, failed submission gave no explanation and navigation announced unnamed sections. |
+| Riley | 4 3 4 3 4 3 4 3 4 4 | 36 | 35 | Kept a dispatch handover through Undo close, a missing file, Back and reload. The encoded route name was hard to recognize. Find clipped its readable version. |
+| Casey | 4 3 4 3 4 3 4 3 4 3 | 35 | 33 | Finished travel notes after looking up Birch. Undo restored the caret. The filter abbreviations needed hover help and the highlight filled a row 62 px high. |
+| Heavy daily driver | 3 4 4 4 3 3 4 3 4 3 | 35 | 34 | Restored a contract draft and searched 25 tabs across two windows. Fading and close icons obscured record numbers. Typing hid the tab-search mode cue. |
+| Firefox convert | 4 3 4 3 3 3 4 3 4 3 | 34 | 33 | Recorded the second nylon price, bookmarked the source, reopened it and pasted the address. Escape kept a new bookmark that Firefox removed. Two filter labels needed explanation. |
+
+All seven chose their own tasks in independent 1000 × 740 Linux desktop
+sessions with temporary profiles and local pages. They inspected screenshots
+and compared with Firefox. The accessibility review used real AT-SPI events,
+without spoken output. The heavy user explicitly focused windows and checked
+discovery across windows. The convert excluded an uncertain rapid-input timing
+observation in Firefox. No account or restart coverage. Task difficulty
+varies by reviewer and round.
+
+The compact toolbar and blue tab edge made switching clear. The Find count
+fit at 1000 px, while Firefox sometimes clipped its message. Filtering the
+15 visible rows in tab search helped. The brief “Aa” and “Word” labels
+cost two people a hover. The independent static detector reported one
+cramped-padding warning at the URL bar. It had visible clearance in the real
+session. A second live check reproduced a stale count after a page click.
+The detector used an isolated copy and screenshots. CDP and the overlay
+were unavailable. No server ran.
+
+| Priority | ID | Reports | Action |
+|---|---|---|---|
+| P1 | UX-105 | Alex | Lost edits to prefilled textareas. Reopen a tab with an edited default value. Recover additions and deletions only if the underlying form is unchanged. |
+| P1 | UX-106 | Sam | Unnamed amount input. Associate a visible external HTML label with the right field and expose its name and relation through AT-SPI. Test changes to the association. |
+| P1 | UX-107 | Sam | Silent failed form submission. Explain the first unhandled invalid field visibly and through accessibility. Respect cancelled invalid events. |
+| P1 | UX-108 | Sam | Unnamed navigation destination. Expose a titled active document when a navigation or Back completes. |
+| P2 | UX-109 | Jordan twice | Advertised F3 action ignored. Repeat the last query when Find is open with an empty field, including after Undo close. |
+| P2 | UX-110 | Jordan | New View menu wording. Name the destination a tab in Classic. Omit irrelevant editing commands over plain links. |
+| P2 | UX-111 | Sam | Focus clipped after zoom reset. At 160%, return to a form, reset zoom and traverse fields. Bring the focused control fully into view. |
+| P2 | UX-103 | Riley again | Encoded filenames. Align the safe display text in hover previews, Find and the location field without changing the navigation URL. |
+| P2 | UX-112 | Heavy and Casey | Ambiguous search modes. Keep a visible Tabs label when filtering and expand Find filters at comfortable widths. |
+| P2 | UX-77 | Heavy and Riley | Distinguishing title suffixes lost. Keep record numbers visible under hover, show full titles in the wide picker and allow longer hover text. |
+| P2 | UX-113 | Riley | Source label clipped. Use an ellipsis for the Find source and show the full filename on hover. |
+| P3 | UX-114 | Casey | Row-sized highlight. Check text with 60 px line spacing and constrain the highlight to the text area. |
+| P3 | UX-115 | Alex | Undo shortcut hard to learn. Expose Ctrl+Shift+T alongside Undo close where it fits. |
+| P2 | UX-116 | Firefox convert | Unclear bookmark cancellation. Make the difference between keeping and removing a new bookmark clear. Separate status text from selectable commands. |
+| P2 | UX-117 | Detector twice | Stale Find position. Search cedar, advance to 2 of 5, Escape, click empty space and reopen Find. Restore the selection or reset a stale count. |
+
+### Round 15 · Recovering work and understanding forms
+
+Open [the expense form](classic-review/index.html#ux/181),
+[Undo Close](classic-review/index.html#ux/188),
+[the link menu](classic-review/index.html#ux/189),
+[the selection test](classic-review/index.html#ux/195) or
+[the detached document comparison](classic-review/index.html#ux/200).
+The [previous review](classic-review/index.html#review/14) has the scores
+and links to the relevant workflows. Use the two dropdowns over the images
+to compare Classic revisions and Firefox.
+
+#### What changed for the person browsing
+
+* **UX-105 · Existing drafts.** Type “ five” after “Max attempts”, close
+  the draft and undo. The [old tab](classic-review/workflows/188-r14.png)
+  lost the edit. The [new one](classic-review/workflows/188-r15.png)
+  kept the text and insertion point. Restoring a deliberately emptied
+  note also works. Recovery compares the original text, current value
+  and field identity. Changed defaults and newer work are left alone.
+  The original and edited strings share the existing in-memory budget.
+  Inputs with prefilled values, opted-out fields, login forms and
+  private windows remain excluded.
+* **UX-106 · Identify the field.** The amount entry went from an empty
+  name to “Amount in dollars” through Linux AT-SPI. The engine resolves
+  external and wrapping HTML labels, ordered multiple labels, explicit
+  names, reassignment, edits, removals and ID changes. The AccessKit
+  tree has the relationship. The installed Linux adapter
+  (`accesskit_atspi_common` 0.19.1) exports only ControllerFor in
+  `relation_set`. The entry's AT-SPI relation list remained empty.
+  Separate relation exposure is still open. The computed name command
+  in WebDriver remains unavailable.
+* **UX-107 · Explain blocked submissions.** Try a [blank claim](classic-review/workflows/181-r15.png)
+  or a [room number in the wrong format](classic-review/workflows/197-r15.png).
+  The first unhandled error appears with the field, without taking input
+  focus. A custom message stays plain text. A page that handles the
+  invalid event can present its own explanation. The first design covered
+  the next action at 200% and on a short field at normal size. The revised
+  notice uses adjacent space when available. It still has a bounded height,
+  and errors from nested frames lack an exact anchor. **UX-118 · P2.**
+  In the compact rota form, submitting an empty entry temporarily covers
+  the adjacent Record button. Typing clears the notice. Keep that button
+  visible throughout correction.
+* **UX-108 · Follow a link and return.** The Linux event trace now reads
+  Facilities rota, Keys, Facilities rota. An early build announced the
+  previous title on Back. Waiting for the new title fixed this in both
+  the rota and claim workflows.
+* **UX-109 and UX-117 · Find.** Reopen the schedule and press F3 in
+  empty Find. [The last query](classic-review/index.html#ux/192) can run
+  again. Reopening a prior query checks the page without changing focus,
+  moving the selection or scrolling it. A cleared selection has a total
+  without a current index. The conference test compares Tuesday's room
+  before and after clicking the margin. Desktop Find is still a literal
+  text-node search. It does not cover every case of text spanning markup.
+* **UX-110, UX-112 and UX-113 · Context and wording.** The link menu
+  uses “New Tab” and removes inactive edit commands over ordinary links.
+  The enabled actions retain their indices. Tab search keeps a visible
+  mode label, Find expands its filters at 970 px and wider, and the
+  truncated page identity offers the full name on hover. The Firefox
+  screenshots of F3 and Ctrl+Shift+A show what the same keys did. The
+  active tab differs after the middle click.
+* **UX-111 · Keyboard visibility.** After resetting page zoom and tabbing
+  to Save, the full action is visible in the [scrollport](classic-review/index.html#ux/201).
+  Oversized controls can still be partially visible.
+
+#### WEB-23 · A page moves after parsing unrelated HTML
+
+The news cards below Bing search were missing from Classic's first
+viewport. A temporary profile established a 568 CSS pixel displacement
+between the card container and its auto-height parent. Removing the
+transition did not fix it. A reduced standards page reproduced the shift
+by creating a detached HTML document without a doctype. The visible
+document still reported CSS1Compat. The new document had changed the
+displayed document’s layout mode through their shared Window.
+
+Only a document with a browsing context can now change layout’s quirks
+mode. The detached document retains its own BackCompat mode. The new
+test went from a 553 px offset to zero. In the live probe the offset
+went from 568 px to zero, matching Firefox. The enclosing box still
+started at 480 px in Classic and 526 px in Firefox. The probe used a
+fresh profile with temporary style changes and restored the page. The
+ordinary benchmark below uses the unmodified site. No domain check or
+page-specific style went into the browser.
+
+#### The 50-site repeat
+
+[Open the 16 visible problems](classic-review/index.html#sites/round15/visual) ·
+[All observations](classic-review/observations-round15.tsv) ·
+[Per-site measurements](classic-review/metrics.tsv)
+
+| Count or median (available samples) | Original Classic | Round 14 | Round 15 | Firefox 162.0.2 |
+|---|---:|---:|---:|---:|
+| Automated screenshots | 39 | 44 | 44 | 49 |
+| Focused target | 34 | 44 | 44 | 45 |
+| Moved down | 24 | 30 | 32 | 32 |
+| Returned to start, including short pages | 39 | 48 | 49 | 45 |
+| Focused, moved down and returned | 24 | 30 | 32 | 28 |
+| Load, ms | 1,264.5 (46) | 1,215 (46) | 1,269 (47) | 1,250 (48) |
+| Driver response, ms | 11.6 (39) | 12.5 (48) | 13.2 (49) | 20.3 (49) |
+| Page probe, ms | — | 8.1 (44) | 8.1 (44) | 10 (45) |
+| Focus call, ms | — | 5.3 (44) | 5.7 (44) | 8 (45) |
+| RSS, MiB | 458.5 (50) | 484 (50) | 501 (49) | 1,482 (49) |
+| Peak sampled RSS, MiB | — | 561.5 (50) | 571 (50) | 1,532 (50) |
+
+On the same 45 sites with load times, the original median was 1,284 ms
+and Round 15 took 1,199 ms. Twenty-four were faster. On 39 common driver
+responses the median rose from 11.6 to 11.7 ms, with 19 faster. On 49
+common RSS measurements it rose from 460 to 501 MiB. Nine were lower.
+Against Round 14, 21 of 47 common driver responses were faster and
+11 of 49 RSS readings were lower. Large outliers include Figma at
+3,289 ms and Reddit at 4,374 ms. The response may include time waiting
+for a failed capture. A zero travel distance, gate or successful probe
+is insufficient evidence that a site works.
+
+* Both browsers followed section links and restored position on MDN,
+  IKEA, Best Buy and Commons. Classic also did so on Naver. The Naver
+  screenshots show little beyond an empty search field.
+* Firefox reached 4,342 MiB against the 4,096 MiB process limit on AP.
+  Classic timed out on AP. Screenshot timeouts also affected Guardian,
+  Reddit, Amazon, Figma and Naver. Separate desktop captures at eight
+  seconds cover those six Classic visits. They do not change the counts.
+* The 50 pairs include 13 similar, 10 cosmetic, 11 variant, six gated,
+  six incomplete, two disruptive and two unusable. Bing now shows the
+  cards. GitLab's narrow project area and IKEA's missing tiles still
+  obstruct use. Classic lacks the archive search and received an error
+  on eBay. Mastodon had a spinner where Firefox showed a post. These
+  visits include different content, delays and access controls.
+
+#### How quickly does the document change?
+
+[Compare the samples](classic-review/index.html#timing) ·
+[Raw measurements](classic-review/tab-switch.tsv) ·
+[Reproduction](../../etc/classic/README.md#visible-tab-switch-timing)
+
+Two runs per release each exercised 100 switches after four warm-ups.
+The original browser selected the middle-clicked tab during setup. An
+initial attempt stopped before collecting samples. The harness now
+normalizes the initial selection and waits to see both documents.
+
+| Release | Median, ms | 95th percentile, ms | Slowest, ms |
+|---|---|---|---|
+| Original | 16.3 / 16.4 | 19.7 / 20.7 | 20.7 / 23.1 |
+| Round 14 | 16.7 / 16.7 | 21.3 / 21.7 | 25.9 / 22.7 |
+| Round 15 candidate | 17.7 | 25.1 | 28.8 |
+| Round 15 | 17.8 / 17.8 | 25.0 / 23.4 | 27.4 / 25.4 |
+| Firefox | 32.4 / 36.0 | 41.0 / 42.7 | 44.1 / 50.2 |
+
+All 900 timed switches reached the expected document. The measurement
+starts at key injection and ends at the first observed color change in
+the document. It uses software rendering with roughly 2 ms polling.
+Shared build and network load varied. Classic was slower than its own
+baseline here. The smaller numbers than Firefox on this local task
+do not establish a general responsiveness advantage.
+
+#### Verification
+
+The release build took 8m27s after resolving two candidate compile
+errors. SHA-256 begins `85ec521f7e2e`. A read-only checkout of the
+committed `coop.rs` kept the unrelated edit outside the build and commits.
+On `origin/improvement/classic-daily-driver` the relevant commits are
+`ad1cded281f` (parser), `89f4052c706` (scroll), `c1fc3504600` (labels),
+`477da23c191` (validation), `7824bd706c9` (Classic), `90cc682bca5` (tests),
+`7453f266268` (expectation) and `c962ea346f7` (comparison tools and data).
+
+* 44 shell, three Servo and 36 isolated accessibility tests passed.
+  The browser passed 172 workflow, 20 recovery and 22 Find assertions,
+  the X11 smoke test and the AT-SPI reading, editing and click check.
+  Both browsers completed the keyboard claim at 200%. Classic announced
+  the result after the accessible button action in the rota scenario.
+  In two Firefox sessions the adapter accepted the click but the result
+  did not appear. No inference about other assistive software follows.
+* Both new regression tests failed on Round 14 and passed here.
+  All 4,552 outcomes across the 363-file regression selection, 744
+  accessibility outcomes, 7,837 quirks outcomes and 1,139 form outcomes
+  matched the previous build, including prior failures. DOM Parsing gained
+  two passes and lost one crash. The [measurement notes](measurement-notes.md#22-december-2026-documents-and-keyboard-interaction)
+  explain a non-reproducible published score and two variable focus checks.
+* Rust formatting on the changed files, Ruff and whitespace checks passed.
+  Tidy still reports existing EyeDropper, end-of-file, FFmpeg licensing,
+  duplicate dependency and advisory issues. The viewer was opened in
+  Firefox with the review and site filters, timing controls and keyboard
+  navigation through the portable file.
+
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

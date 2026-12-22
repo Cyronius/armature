@@ -76,10 +76,10 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | Web Animations | 207 | 91.90% | 27.6% | 97.10% |
 | Custom Elements | 203 | 95.11% (202/203) | 76.1% | 98.52% |
 | Upgrade Insecure Requests | 197 | 51.52% (194/197) | 73.6% | 97.46% |
-| DOM Parsing | 94 | 78.69% (58/94) | 43.5% | 93.62% |
+| [DOM Parsing](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 94 | 78.69% (58/94) | 43.5% | 49.31% |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% |
 | Clipboard | 61 | 71.50% | 25.8% | 93.40% |
-| Focus | 43 | 90.70% | 60.9% | 98.84% |
+| [Focus](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 43 | 90.70% | 60.9% | 99.42% |
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% |
 | WebNN | 598 | 0.43% | — | 1.84% |
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% |
@@ -105,6 +105,11 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [Keyboard and sequential focus](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 11 | 100.00% | 90.91% |
+| [Quirks](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 51 | 81.63% | 85.65% |
+| [Form constraints](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 31 | 87.25% | 93.55% |
+| [HTML labels](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 16 | 94.32% | 100.00% |
+| [Form validity methods](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 2 | 100.00% | 100.00% |
 | [Text ranges and client rectangles](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 31 | 92.47% | 65.05% |
 | [Form control baselines](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 3 | 95.45% | 94.70% |
 | [Button layout](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 21 | 96.56% | 76.87% |
@@ -975,16 +980,23 @@ to open the previous desktop interface. Headless, WebDriver and remote DevTools 
 The Armature shell enables `dom_adoptedstylesheet_enabled`, `dom_intersection_observer_enabled`,
 `dom_popover_enabled`, `dom_web_animations_enabled` and `layout_css_masking_enabled`. Use `--pref name=false` to turn one off.
 
+Parsing separate HTML documents with DOMParser leaves the displayed page’s layout mode
+alone. Reading the base URL of a detached document parsed in a srcdoc frame no longer
+requires an inherited base URL. [Measurement and test cases](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction)
+
 The shell has two layouts, chosen in Settings under Appearance. **Classic** is the default.
 
 When the desktop requests accessibility, the shell exposes the toolbar and the active
 document through AccessKit. The [Linux focus check](etc/classic/README.md) exercises
-Find, a matched link, a labeled entry, button activation and the address field.
+Find, a matched link, an externally labeled entry, form validation, button activation and the address field.
 Use `--pref=accessibility_enabled=false` to disable this integration.
 
 Classic keeps a tab strip and a toolbar at the top of the window: Back, Forward, Reload, one field for addresses and
 searches, Downloads, the sidebar button and the menu. Use Alt, Alt+F or F10 to open the menu.
-The arrow at the left of the tab strip opens tab search (Ctrl+Shift+A). Type part of a title or URL,
+When form validation blocks submission, Classic shows the first unhandled error and leaves
+focus in the field. Tab navigation reveals the full control when it fits in the scrollable area.
+The arrow at the left of the tab strip opens tab search (Ctrl+Shift+A). **Tabs** stays visible
+while you filter the list. Type part of a title or URL,
 then press Enter to switch. The list highlights the matching text and scrolls to the selected
 row as you type. Regular windows also list matches from other regular windows.
 In Classic, type `%` and a space in the address field to search only open tabs.
@@ -1021,7 +1033,9 @@ windows with their tab histories and selected tab. It excludes private windows a
   Single tabs reopen in position. A temporary **Undo close** button also appears
   for a single recoverable close. Undo retains adjacent same-document anchor steps.
   For ten minutes, Undo or an ordinary reload can restore a reading position and
-  text in eligible blank fields at the same URL. It can restore a changed checkbox when the
+  text in eligible blank fields at the same URL. Edits to a prefilled textarea, including deletions,
+  can also be restored if the original text is unchanged and the page has left it untouched.
+  It can restore a changed checkbox when the
   control still has the same identity, value and default state and the page has left it at that default.
   The last editor can regain its selection and caret
   if no other control took focus. These snapshots stay in memory in the regular
@@ -1045,7 +1059,9 @@ windows with their tab histories and selected tab. It excludes private windows a
   Shift+Enter move between matches. A new search starts near the current reading position.
   Press Ctrl/Cmd+F again to select the current query and keep its position.
   After Escape, reopening Find on the same page selects the last query and
-  restores its filters and last count. Enter checks the page again.
+  restores its filters. Classic checks the current selection before showing a match number.
+  If you cleared the selection, the total appears on its own. Press F3 to repeat
+  the previous search even from an empty Find field.
   If a filter leaves no matches, choose **Clear filters** (**Clear** in narrow windows) to retry the same text.
   Use Match case (Alt+C) and Whole words (Alt+W) to refine the search. Find looks within
   individual text nodes and visible, enabled text, search, telephone and URL inputs
@@ -1163,7 +1179,8 @@ numbers above were measured.
 
 - Accessibility support remains partial. Linux clients can read ordinary paragraph text,
   receive text insertion events and receive Find status through platform announcements.
-  The WebDriver name tests still fail and names from external labels are incomplete.
+  External HTML labels can name controls. The Linux bridge does not expose the label
+  relationship separately, and WebDriver still lacks the computed name command.
   The [AT-SPI test](etc/classic/README.md#keyboard-focus-through-linux-accessibility)
   checks events and text ranges. Screen reader speech and virtual cursor movement remain unverified.
 - Relative selectors remain experimental. A card matching `.card:has(img)` can restyle

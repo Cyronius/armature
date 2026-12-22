@@ -1,5 +1,65 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 documents and keyboard interaction
+
+Round 15 compared the original Classic executable (`b33dd26be210`), Round 14
+(`c6324eaaab7d`) and the new release (`85ec521f7e2e`). These are SHA-256 prefixes.
+Use the same binary for both the WPT browser and WebDriver, software rendering,
+two processes and one job at a time. Average the pass fraction of each file's
+subtests with equal weight per test ID, counting a file without subtests by
+its terminal status. Firefox scores come from the [161.0 summary][timing-firefox-report].
+The desktop comparisons used Firefox 162.0.2.
+
+| Scope | IDs | Round 14 | Round 15 | Firefox |
+|---|---:|---:|---:|---:|
+| `domparsing` | 94 | 48.25% | 49.31% | 78.69% (58 IDs) |
+| Same DOM Parsing IDs as Firefox | 58 | 71.45% | 73.17% | 78.69% |
+| `quirks` | 51 | 85.65% | 85.65% | 81.63% |
+| `html/semantics/forms/constraints` | 31 | 93.55% | 93.55% | 87.25% |
+| `html/semantics/forms/the-label-element` | 16 | 100.00% | 100.00% | 94.32% |
+| Form element validity files | 2 | 100.00% | 100.00% | 100.00% |
+| `focus` | 43 | 98.84% | 99.42% | 90.70% |
+| Sequential navigation and keyboard focus | 11 | 90.91% | 90.91% | 100.00% |
+
+**Correction to the DOM Parsing row.** The 93.62% previously printed in
+the README did not reproduce. On this checkout the original browser,
+Round 14 and the first Round 15 candidate all returned the same 3,319
+file and subtest statuses. They included 829 passing subtests, 2,388
+failures and eight not run. The remaining 94 statuses were for files.
+The parser blocking script test ended in ERROR. The pre-existing crash
+in `DOMParser-parseFromString-url-base-about.window.html` occurred when
+reading the base URI of a detached document created from a srcdoc frame.
+Both subtests now pass, including on an isolated repeat. This is the
+only changed terminal result. Remove the obsolete CRASH expectation.
+Other mismatches in the positional HTML and streaming tests were present
+in the original binary. Retain the previous full-suite totals.
+
+**Reproduction.** The two form files match
+`html/semantics/forms/the-form-element/*valid*.html`. Below
+`html/interaction/focus`, run `sequential-focus-navigation-and-the-tabindex-attribute`
+plus `sequential-focus-navigation-after-disabled.html`, `focus-keyboard-js.html`
+and both variants of `tab-table-caption.html`. Do not attribute the difference in
+the Focus row to a fix. One focus-event subtest went from pass to fail,
+and one activeElement subtest went from fail to pass. On four isolated
+repeats per binary all 16 focus-event assertions passed in each browser
+build. For the same-site and cross-site activeElement checks, the old
+build passed two of four each and the new build passed two and three
+respectively. No expectation change was made for these varying results.
+The existing crash in the constraints infinite backtracking test and
+the other 1,138 form outcomes were unchanged.
+The separate [accessibility selection](#22-december-2026-flex-ratios-and-accessibility)
+covers roles and names, including the unavailable WebDriver computed-label
+command. Use [the Linux desktop check](../../etc/classic/README.md#keyboard-focus-through-linux-accessibility)
+to test an actual entry name and platform events.
+
+**Local regression tests.** The old release placed a relatively positioned
+child 553 CSS pixels too low after parsing a document without a doctype.
+A second test left the bottom of a keyboard-focused button at y=238 in
+a scrollport ending at y=208. Run `_mozilla/css/detached-parser-layout.html`
+and `_mozilla/css/tab-reveals-clipped-control.html`. These tests are separate
+from the public WPT scores. Both new tests passed. Firefox also passed the
+detached parser test on a local HTTP server.
+
 ## 22 December 2026 text geometry and controls
 
 Compare release builds `108ec2091eb0` and `c6324eaaab7d` on Linux using software
