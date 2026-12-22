@@ -1,5 +1,71 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 forms, focus and text overflow
+
+Linux release binaries, SHA-256 prefixes `8768278fe8ce` for Round 17 and
+`234a632b1afe` for Round 18. Use the same release for WPT and WebDriver
+with software rendering, two processes and isolated targets. The last
+Classic-only change moves the keyboard indicator to the active tab
+during pointer selection. The resulting release is `b6a987591d66`.
+Compare the [Firefox 161.0 report][timing-firefox-report] by exact ID.
+Each test contributes its passing subtest fraction or one result for a
+test without subtests. The whole-suite total remains tied to its full run.
+
+| Scope | IDs | Round 17 | Round 18 | Firefox |
+|---|---:|---:|---:|---:|
+| `html/semantics/forms/the-input-element` | 187 | 95.25% | 96.32% | 92.01% (184) |
+| `html/semantics/forms/the-textarea-element` | 28 | 98.21% | 98.21% | 99.55% |
+| `html/rendering/widgets` | 89 | 70.38% | 70.38% | 94.02% (85) |
+| ↳ `button-layout` | 21 | 76.87% | 76.87% | 96.56% |
+| `html/interaction/focus` | 208 | 80.94% | 80.94% | 55.19% |
+| ↳ [keyboard subset](#22-december-2026-documents-and-keyboard-interaction) | 11 | 90.91% | 90.91% | 100.00% |
+| `css/css-overflow/text-overflow*.html` | 95 | 38.95% | 41.05% | 83.16% |
+| `focus` | 43 | 99.42% (Round 15) | 98.84% | 90.70% |
+
+The nested rows overlap the preceding directory. On the 184 shared
+input IDs both releases scored 96.26%. On the 85 shared widget IDs
+both scored 71.63%. Firefox has no entries in the report for the two
+newly passing editable-link cases. The focus directory includes tentative
+focusgroup tests. Its score does not describe traversal into browser
+controls. Exercise that through [the desktop test](../../etc/classic/README.md#page-boundaries-and-tab-selection).
+
+* In the 304-file forms and widgets run, `anchor-active-contenteditable.html`
+  changed from ERROR to OK and `anchor-contenteditable-navigate.html` from
+  CRASH to OK. The trusted click now leaves the insertion point in the
+  editor. Both new subtests passed. The existing radio scroll mismatch
+  and range timeout remain. Check [actual font widths](classic-review/index.html#ux/229)
+  separately at default preferences.
+* Pass the `text-overflow*.html` glob relative to the tests root along
+  with `html/interaction/focus`. Of 1,141 file and subtest results across
+  303 files, the self-painting subtest and editable caret reference
+  changed from FAIL to PASS. The separate paint fragments leave the
+  original scroll extent and selection intact. WPT already enabled
+  ellipsis before this change. Three pre-existing unexpected focus passes
+  and the unexpected failure of `anchor-element-focus-ring.html` remain.
+* Repeat the preceding 42 accessibility files with
+  `--pref accessibility_enabled=true`. All 724 public outcomes matched.
+  With the Round 17 fixture counts, nine of ten local files passed.
+  The heading mutation still delivers three nodes for one expected.
+  The 363-file regression run matched all 4,552 outcomes including the
+  existing zoom scroll mismatch and eight focus-visible cases.
+
+Repeat the four changed files alongside the top-level `focus` directory
+on both Round 18 releases. The second run includes the eight
+`css/selectors/focus-visible-00[1-8].html` files. All 105 shared results
+matched between the two runs. The additional 49 focus-visible results
+matched Round 17. After removing the four obsolete expectation files,
+all four tests ran as expected on the final build.
+
+The top-level focus score fell by 0.58 points from its last recorded
+result. The iframe-switch event test gained one of four subtests, but
+the same-site activeElement check lost one of two. Isolated Round 17
+replay passed all four switch cases and failed both activeElement cases.
+Both Round 18 runs passed the different-site case and failed the
+same-site case. A [previous investigation](#focus-rerun-history)
+found timing-sensitive registration of the popup's focus listener.
+Leave the expectations and test harness unchanged. This remains a
+reliability gap.
+
 ## 22 December 2026 accessible navigation
 
 Compare Round 16 (`02f2abca34f3`) and Round 17 (`8768278fe8ce`). These

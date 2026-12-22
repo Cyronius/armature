@@ -79,7 +79,7 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | [DOM Parsing](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 94 | 78.69% (58/94) | 43.5% | 49.31% |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% |
 | Clipboard | 61 | 71.50% | 25.8% | 93.40% |
-| [Focus](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 43 | 90.70% | 60.9% | 99.42% |
+| [Focus](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 43 | 90.70% | 60.9% | 98.84% |
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% |
 | WebNN | 598 | 0.43% | — | 1.84% |
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% |
@@ -105,14 +105,19 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
-| [Keyboard and sequential focus](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 11 | 100.00% | 90.91% |
+| [Text overflow](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 95 | 83.16% | 41.05% |
+| [Input elements](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 187 | 92.01% (184/187) | 96.32% |
+| [Textarea elements](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 28 | 99.55% | 98.21% |
+| [HTML widgets](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 89 | 94.02% (85/89) | 70.38% |
+| [HTML focus](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 208 | 55.19% | 80.94% |
+| [Keyboard and sequential focus](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 11 | 100.00% | 90.91% |
 | [Quirks](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 51 | 81.63% | 85.65% |
 | [Form constraints](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 31 | 87.25% | 93.55% |
 | [HTML labels](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 16 | 94.32% | 100.00% |
 | [Form validity methods](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 2 | 100.00% | 100.00% |
 | [Text ranges and client rectangles](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 31 | 92.47% | 65.05% |
 | [Form control baselines](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 3 | 95.45% | 94.70% |
-| [Button layout](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 21 | 96.56% | 76.87% |
+| [Button layout](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 21 | 96.56% | 76.87% |
 | [Baseline source](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 18 | 98.99% | 71.84% |
 | [Baseline shift](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 10 | 100.00% | 50.00% |
 | [Baseline alignment](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 65 | 92.31% | 47.69% |
@@ -160,6 +165,9 @@ in-flight responses.
 In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
 89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)
 
+- **Character widths and ellipses.** Text inputs and textareas use the selected font's
+  character advances for `size` and `cols`. Overflowing labels can show an ellipsis
+  while retaining the full line for scrolling and geometry queries.
 - **Text ranges and controls.** A selection within a line can report the position and advance
   of the selected glyphs. Find uses those rectangles to reveal a result several screens into
   a log. Text fields and buttons export baselines that move with their centered contents.
@@ -1038,6 +1046,9 @@ windows with their tab histories and selected tab. It excludes private windows a
 
 - **Tabs** scroll with the wheel when there are more than fit. A right-click on a tab offers Reload, Close, Close
   other tabs and Move to a new group. Tab groups show a name and a coloured mark in the strip.
+  In Classic, choose **Pin tab** to keep a tab at the left. Ctrl/Cmd+click adds
+  another tab to the selection. Shift+click selects a range from the active tab.
+  Escape clears the selection. Ctrl/Cmd+W closes the selected tabs together.
   Tabs with long matching title prefixes can show the distinguishing end first. Hover for the full title.
   Classic asks before closing a group or all other tabs. Click **Undo close** or press Ctrl/Cmd+Shift+T
   once to reopen the recoverable tabs together, including their groups and navigation history.
@@ -1062,7 +1073,8 @@ windows with their tab histories and selected tab. It excludes private windows a
   commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter or Alt+Enter in a new tab). The
   star or Ctrl/Cmd+D saves the page and selects its name for editing. Press Enter, choose
   **View bookmarks** or click outside the editor to keep a new name.
-  Escape keeps the bookmark under its original name. Choose Undo bookmark to remove a new save.
+  In Classic, Escape cancels a new save or leaves an existing bookmark unchanged.
+  After removing a bookmark, click **Undo removal** within 12 seconds to restore it.
   Hover a bookmark or focus it from the keyboard to inspect its title and destination.
   To rename or remove a saved bookmark, use the star or right-click its toolbar or sidebar entry.
   Shift+F10 opens the same menu on a focused entry.
@@ -1087,7 +1099,9 @@ windows with their tab histories and selected tab. It excludes private windows a
   unless the page handles Escape.
   F3 and Ctrl+G repeat the last Find.
   Hold Shift to move backwards. After a match, Escape then Tab moves to the next focusable element
-  from the match. F6 switches between page and toolbar.
+  from the match. F6 switches between page and toolbar. In Classic, Tab after the
+  last page control reaches the tab strip. Shift+Tab before the first page
+  control reaches the other end of the toolbar.
 - [Classic usability report](docs/armature/classic-usability.md) and [paired browser tests](etc/classic/README.md).
 - **The bookmarks toolbar** (Ctrl/Cmd+Shift+B) shows bookmarks under the toolbar.
 - **The sidebar** holds Tabs, Bookmarks and History panels (Ctrl/Cmd+B and Ctrl/Cmd+H). Drag its edge to resize it.
@@ -1213,6 +1227,8 @@ numbers above were measured.
   provisional when the containing block's block size is indefinite; several containment and vertical text reftests
   still fail. Two text-combine reftests regress with the logical default block margins; vertical-rl block placement
   still needs a coordinated fix for fragment positions and the root box offset.
+- Text overflow still has gaps in vertical and right-to-left text and when scrolling.
+  Proportional fonts can produce different input widths from Firefox.
 - `line-clamp: auto` now applies block-size limits to direct lines, but `line-clamp` still needs ellipsis placement
   when the last line has nested inline boxes, floats, or emergency wrap opportunities, counting lines inside
   descendant blocks, hiding out-of-flow descendants whose containing block follows the clamp point, vertical and
