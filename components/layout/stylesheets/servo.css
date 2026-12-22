@@ -324,25 +324,34 @@ input[type="checkbox"] {
   overflow: hidden;
 }
 
-input[type="checkbox"]::before {
+/* Draw both marks with borders so missing glyphs cannot conceal a selection. */
+input[type="checkbox"]:is(:checked, :indeterminate) {
+  background-color: #1260cf;
+  border-color: #1260cf;
+}
+
+input[type="checkbox"]:disabled:is(:checked, :indeterminate) {
+  background-color: #727983;
+  border-color: #727983;
+}
+
+input[type="checkbox"]:is(:checked, :indeterminate)::before {
   content: "";
-  font-size: 12px;
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
-}
-
-input[type="checkbox"]:disabled::before {
-  color: grey;
-}
-
-input[type="checkbox"]:checked::before {
-  content: "✔";
+  width: 4px;
+  height: 8px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: translate(-50%, -62%) rotate(45deg);
 }
 
 input[type="checkbox"]:indeterminate::before {
-  content: "—";
+  width: 8px;
+  height: 0;
+  border-width: 0 0 2px;
+  transform: translate(-50%, -50%);
 }
 
 input[type="radio"] {
