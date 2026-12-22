@@ -415,6 +415,18 @@ impl AccessibilityTree {
             self.node_for_id(*id)
                 .is_some_and(|node| !node.borrow().effectively_hidden())
         });
+        // Viewport focus (including returning from Find) belongs to the
+        // exposed document. The structural HTML container is an unnamed
+        // section on AT-SPI. Keep it as the fallback for a missing body.
+        if focused_node_id.is_none() &&
+            let Some(root) = &self.root_node
+        {
+            focused_node_id = root.borrow().children().find_map(|child| {
+                let child = child.borrow();
+                (child.role() == Role::RootWebArea && !child.effectively_hidden())
+                    .then(|| child.id())
+            });
+        }
         if focused_node_id == self.focused_node_id {
             return;
         }

@@ -1485,7 +1485,7 @@ fn test_accessibility_click_link() {
 
 #[test]
 fn test_accessibility_focus_moves() {
-    let url = "data:text/html,<!DOCTYPE html>\
+    let url = "data:text/html,<!DOCTYPE html><title>Project overview</title>\
                <a id='link' href='%23main'>Skip to main content</a>\
                <nav>\
                    <a id='news' href='/news'>News</a>\
@@ -1499,10 +1499,11 @@ fn test_accessibility_focus_moves() {
     let (servo_test, delegate, webview, mut tree) = build_webview_and_tree(url);
 
     let focused_node = tree.state().focus().expect("Should be a focused node");
+    assert_eq!(focused_node.role(), Role::RootWebArea);
     assert_eq!(
-        focused_node.data().html_tag(),
-        Some("html"),
-        "Focus is on document root node on initial page load"
+        focused_node.label().as_deref(),
+        Some("Project overview"),
+        "Focus is on named document on initial page load"
     );
 
     press_tab_key(&webview);
@@ -1539,10 +1540,11 @@ fn test_accessibility_focus_moves() {
     }
 
     let focused_node = tree.state().focus().expect("Should be a focused node");
+    assert_eq!(focused_node.role(), Role::RootWebArea);
     assert_eq!(
-        focused_node.data().html_tag(),
-        Some("html"),
-        "Focus is back on document root node after clicking skip link"
+        focused_node.label().as_deref(),
+        Some("Project overview"),
+        "Focus is back on named document after clicking skip link"
     );
 
     press_tab_key(&webview);
