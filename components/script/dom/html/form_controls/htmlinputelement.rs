@@ -2543,6 +2543,7 @@ impl VirtualMethods for HTMLInputElement {
                             return;
                         }
 
+                        self.text_input.borrow_mut().clear_history();
                         let (old_value_mode, old_idl_value) = (self.value_mode(), self.Value());
                         let previously_selectable = self.selection_api_applies();
                         let was_hidden = matches!(*self.input_type(), InputType::Hidden(_));

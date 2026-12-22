@@ -128,6 +128,8 @@ pub enum EditingAction {
     MoveCursor(EditingDirection, EditingMotion, ModifySelection),
     SelectAll,
     StartComposition,
+    Undo,
+    Redo,
 }
 
 impl InputEvent {

@@ -390,6 +390,8 @@ impl Document {
         let (command, argument) = match editing_action {
             // TODO: composition should be supported once editing hosts have selection support
             EditingAction::MoveCursor(..) |
+            EditingAction::Undo |
+            EditingAction::Redo |
             EditingAction::StartComposition |
             EditingAction::EndComposition(..) => return false,
             EditingAction::SelectAll | EditingAction::Clipboard(_) => {
@@ -644,6 +646,18 @@ impl EditingContext {
         self.copying_enabled() && self.pasting_enabled()
     }
 
+    pub(crate) fn history_enabled(&self, action: EditingAction) -> bool {
+        match self {
+            EditingContext::TextControl(element) => {
+                let control = element.text_control_element();
+                !control.read_only_or_disabled() &&
+                    !control.is_password_field() &&
+                    control.text_input().has_history(&action)
+            },
+            EditingContext::Document(..) => false,
+        }
+    }
+
     pub(crate) fn pasting_enabled(&self) -> bool {
         match self {
             EditingContext::TextControl(element) => {
@@ -801,6 +815,11 @@ pub(crate) fn editing_action_from_keyboard_event(
     let mut modifiers = event.modifiers;
     if let Some(action) = ShortcutMatcher::new(event.state, event.key.clone(), modifiers)
         .shortcut(CMD_OR_CONTROL, 'A', || Some(EditingAction::SelectAll))
+        .shortcut(CMD_OR_CONTROL, 'Z', || Some(EditingAction::Undo))
+        .shortcut(CMD_OR_CONTROL | Modifiers::SHIFT, 'Z', || {
+            Some(EditingAction::Redo)
+        })
+        .shortcut(CMD_OR_CONTROL, 'Y', || Some(EditingAction::Redo))
         .shortcut(CMD_OR_CONTROL, 'C', || {
             Some(EditingAction::Clipboard(ClipboardAction::Copy))
         })

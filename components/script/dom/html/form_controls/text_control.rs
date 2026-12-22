@@ -52,18 +52,33 @@ pub(crate) trait TextControlElement {
     fn handle_key_reaction(&self, cx: &mut JSContext, action: KeyReaction);
 
     fn insert_content(&self, cx: &mut JSContext, text_content: &str) {
-        self.text_input_mut().insert(text_content);
+        if self.is_password_field() {
+            self.text_input_mut().insert(text_content);
+        } else {
+            self.text_input_mut()
+                .user_edit(false, |input| input.insert(text_content));
+        }
         self.handle_text_content_changed(cx);
     }
 
     fn remove_the_contents_of_the_selection(&self, cx: &mut JSContext) {
-        self.text_input_mut().delete_selection();
+        if self.is_password_field() {
+            self.text_input_mut().delete_selection();
+        } else {
+            self.text_input_mut()
+                .user_edit(false, |input| input.delete_selection());
+        }
         self.handle_text_content_changed(cx);
     }
 
     fn perform_editing_action(&self, cx: &mut JSContext, action: EditingAction) -> bool {
         // A control that cannot be edited does not change its value, though the caret can move.
+        let history = matches!(action, EditingAction::Undo | EditingAction::Redo);
+        if history && (self.is_password_field() || !self.text_input().has_history(&action)) {
+            return false;
+        }
         let changes_value = match &action {
+            EditingAction::Undo | EditingAction::Redo => true,
             EditingAction::InsertText(..) |
             EditingAction::InsertCompositionText(..) |
             EditingAction::Backspace(..) |
@@ -82,7 +97,22 @@ pub(crate) trait TextControlElement {
             return false;
         }
 
-        let key_reaction = self.text_input_mut().perform_editing_action(action);
+        // A beforeinput listener can replace the value, set readonly or
+        // change a control into a password field.
+        if changes_value && self.read_only_or_disabled() {
+            return false;
+        }
+        let key_reaction = if changes_value &&
+            !history &&
+            !self.is_password_field() &&
+            !matches!(action, EditingAction::InsertCompositionText(_))
+        {
+            let typing = matches!(action, EditingAction::InsertText(_));
+            self.text_input_mut()
+                .user_edit(typing, |input| input.perform_editing_action(action))
+        } else {
+            self.text_input_mut().perform_editing_action(action)
+        };
         if key_reaction == KeyReaction::Nothing {
             return false;
         }
@@ -98,6 +128,8 @@ pub(crate) trait TextControlElement {
         action: &EditingAction,
     ) -> bool {
         let (data, event_type) = match action {
+            EditingAction::Undo => (None, InputEventType::HistoryUndo),
+            EditingAction::Redo => (None, InputEventType::HistoryRedo),
             EditingAction::InsertText(text) => (Some(text.as_str()), InputEventType::InsertText),
             EditingAction::InsertCompositionText(text) => {
                 (Some(text.as_str()), InputEventType::InsertCompositionText)

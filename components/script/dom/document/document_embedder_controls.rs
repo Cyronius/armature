@@ -9,9 +9,9 @@ use std::time::Duration;
 
 use embedder_traits::{
     ClipboardAction, ContextMenuAction, ContextMenuElementInformation,
-    ContextMenuElementInformationFlags, ContextMenuItem, ContextMenuRequest, EmbedderControlId,
-    EmbedderControlRequest, EmbedderControlResponse, EmbedderMsg, WebAuthnError, WebAuthnRequest,
-    WebAuthnResponse,
+    ContextMenuElementInformationFlags, ContextMenuItem, ContextMenuRequest, EditingAction,
+    EmbedderControlId, EmbedderControlRequest, EmbedderControlResponse, EmbedderMsg, WebAuthnError,
+    WebAuthnRequest, WebAuthnResponse,
 };
 use euclid::{Point2D, Rect, Size2D};
 use js::context::JSContext;
@@ -508,6 +508,19 @@ impl DocumentEmbedderControls {
         if can_paste {
             info.flags
                 .insert(ContextMenuElementInformationFlags::EditableText);
+            items.extend([
+                ContextMenuItem::Item {
+                    label: "Undo".into(),
+                    action: ContextMenuAction::Undo,
+                    enabled: editing_context.history_enabled(EditingAction::Undo),
+                },
+                ContextMenuItem::Item {
+                    label: "Redo".into(),
+                    action: ContextMenuAction::Redo,
+                    enabled: editing_context.history_enabled(EditingAction::Redo),
+                },
+                ContextMenuItem::Separator,
+            ]);
         }
         items.extend(vec![
             ContextMenuItem::Item {
@@ -641,6 +654,15 @@ impl ContextMenuNodes {
                 if let Some(url) = image_element.full_image_url_for_user_interface() {
                     document.event_handler().open_url_in_new_webview(cx, url);
                 }
+            },
+            ContextMenuAction::Undo | ContextMenuAction::Redo => {
+                let editing_context = document.editing_context(cx.no_gc(), &self.node);
+                let edit = if matches!(action, ContextMenuAction::Undo) {
+                    EditingAction::Undo
+                } else {
+                    EditingAction::Redo
+                };
+                editing_context.perform_editing_action(cx, edit);
             },
             ContextMenuAction::Cut => {
                 let editing_context = document.editing_context(cx.no_gc(), &self.node);

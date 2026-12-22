@@ -4,6 +4,7 @@
 
 //! Common handling of keyboard input and state management for text input controls
 
+use std::collections::VecDeque;
 use std::default::Default;
 use std::ops::Range;
 
@@ -120,11 +121,73 @@ pub(crate) struct SelectionState {
     direction: SelectionDirection,
 }
 
+// Store the changed spans, never a complete copy of the field for every
+// keystroke. Both stacks together share one per-control budget.
+const MAX_EDITS: usize = 100;
+const MAX_EDIT_BYTES: usize = 1024 * 1024;
+
+#[derive(Clone, Copy, MallocSizeOf)]
+struct Caret {
+    point: RopeIndex,
+    origin: Option<RopeIndex>,
+    direction: SelectionDirection,
+}
+
+#[derive(MallocSizeOf)]
+struct Edit {
+    start: RopeIndex,
+    before_end: RopeIndex,
+    after_end: RopeIndex,
+    removed: String,
+    inserted: String,
+    caret: Caret,
+    typing: bool,
+}
+
+impl Edit {
+    fn size(&self) -> usize {
+        self.removed.len() + self.inserted.len()
+    }
+}
+
+#[derive(Default, MallocSizeOf)]
+struct EditHistory {
+    undo: VecDeque<Edit>,
+    redo: Vec<Edit>,
+    bytes: usize,
+}
+
+impl EditHistory {
+    fn record(&mut self, edit: Edit) {
+        self.bytes -= self.redo.iter().map(Edit::size).sum::<usize>();
+        self.redo.clear();
+        self.bytes += edit.size();
+        if edit.typing &&
+            edit.removed.is_empty() &&
+            let Some(last) = self.undo.back_mut() &&
+            last.typing &&
+            last.after_end == edit.start
+        {
+            last.after_end = edit.after_end;
+            last.inserted.push_str(&edit.inserted);
+        } else {
+            self.undo.push_back(edit);
+        }
+        while self.undo.len() > MAX_EDITS || self.bytes > MAX_EDIT_BYTES {
+            self.bytes -= self.undo.pop_front().unwrap().size();
+        }
+    }
+}
+
 /// Encapsulated state for handling keyboard input in a single or multiline text input control.
 #[derive(JSTraceable, MallocSizeOf)]
 pub struct TextInput<T: ClipboardProvider> {
     #[no_trace]
     rope: Rope,
+    #[no_trace]
+    history: Option<Box<EditHistory>>,
+    #[no_trace]
+    pending_edit: Option<(Caret, bool)>,
 
     /// The type of [`TextInput`] this is. When in multi-line mode, the [`TextInput`] will
     /// automatically split all inserted text into lines and incorporate them into
@@ -167,6 +230,8 @@ pub enum InputEventType {
     InsertLineBreak,
     InsertFromPaste,
     InsertCompositionText,
+    HistoryUndo,
+    HistoryRedo,
     DeleteByCut,
     DeleteContentBackward,
     DeleteContentForward,
@@ -179,6 +244,8 @@ impl InputEventType {
             Self::InsertLineBreak => "insertLineBreak",
             Self::InsertFromPaste => "insertFromPaste",
             Self::InsertCompositionText => "insertCompositionText",
+            Self::HistoryUndo => "historyUndo",
+            Self::HistoryRedo => "historyRedo",
             Self::DeleteByCut => "deleteByCut",
             Self::DeleteContentBackward => "deleteContentBackward",
             Self::DeleteContentForward => "deleteContentForward",
@@ -209,6 +276,8 @@ impl<T: ClipboardProvider> TextInput<T> {
     pub fn new(lines: Lines, initial: DOMString, clipboard_provider: T) -> TextInput<T> {
         Self {
             rope: Rope::new(initial),
+            history: None,
+            pending_edit: None,
             mode: lines,
             edit_point: Default::default(),
             selection_origin: None,
@@ -220,6 +289,67 @@ impl<T: ClipboardProvider> TextInput<T> {
             previous_selection_range: Default::default(),
             selection_for_layout: None,
         }
+    }
+
+    pub(crate) fn clear_history(&mut self) {
+        self.pending_edit = None;
+        self.history = None;
+    }
+
+    pub(crate) fn has_history(&self, action: &EditingAction) -> bool {
+        self.history.as_ref().is_some_and(|history| match action {
+            EditingAction::Undo => !history.undo.is_empty(),
+            EditingAction::Redo => !history.redo.is_empty(),
+            _ => false,
+        })
+    }
+
+    // Remember the caret before a delete operation expands the selection.
+    // This scope contains only the synchronous rope operation, never callbacks.
+    pub(crate) fn user_edit<R>(&mut self, typing: bool, edit: impl FnOnce(&mut Self) -> R) -> R {
+        self.pending_edit = Some((
+            Caret {
+                point: self.edit_point,
+                origin: self.selection_origin,
+                direction: self.selection_direction,
+            },
+            typing,
+        ));
+        let result = edit(self);
+        self.pending_edit = None;
+        result
+    }
+
+    fn replay_edit(&mut self, redo: bool) -> KeyReaction {
+        let Some(history) = &mut self.history else {
+            return KeyReaction::Nothing;
+        };
+        let event = if redo {
+            let Some(edit) = history.redo.pop() else {
+                return KeyReaction::Nothing;
+            };
+            self.edit_point = self
+                .rope
+                .replace_range(edit.start..edit.before_end, edit.inserted.as_str());
+            self.selection_origin = None;
+            self.selection_direction = SelectionDirection::None;
+            history.undo.push_back(edit);
+            InputEventType::HistoryRedo
+        } else {
+            let Some(mut edit) = history.undo.pop_back() else {
+                return KeyReaction::Nothing;
+            };
+            self.rope
+                .replace_range(edit.start..edit.after_end, edit.removed.as_str());
+            self.edit_point = edit.caret.point;
+            self.selection_origin = edit.caret.origin;
+            self.selection_direction = edit.caret.direction;
+            edit.typing = false;
+            history.redo.push(edit);
+            InputEventType::HistoryUndo
+        };
+        self.was_last_change_by_set_content = false;
+        KeyReaction::DispatchInput(None, event)
     }
 
     pub fn edit_point(&self) -> RopeIndex {
@@ -432,7 +562,30 @@ impl<T: ClipboardProvider> TextInput<T> {
 
         let start = self.selection_start();
         let end = self.selection_end();
-        let end_index_of_insertion = self.rope.replace_range(start..end, string_to_insert);
+        let change = self.pending_edit.take().map(|(caret, typing)| {
+            let removed: String = self.selection_slice().into();
+            (caret, typing, removed)
+        });
+        let end_index_of_insertion = self
+            .rope
+            .replace_range(start..end, string_to_insert.as_str());
+        if let Some((caret, typing, removed)) = change {
+            if removed != string_to_insert {
+                self.history
+                    .get_or_insert_with(Default::default)
+                    .record(Edit {
+                        start,
+                        before_end: end,
+                        after_end: end_index_of_insertion,
+                        removed,
+                        inserted: string_to_insert,
+                        caret,
+                        typing,
+                    });
+            }
+        } else {
+            self.clear_history();
+        }
 
         self.was_last_change_by_set_content = false;
         self.clear_selection();
@@ -547,7 +700,12 @@ impl<T: ClipboardProvider> TextInput<T> {
     /// This is public so that it can be used in external unit tests.
     pub fn perform_editing_action(&mut self, action: EditingAction) -> KeyReaction {
         match action {
+            EditingAction::Undo => self.replay_edit(false),
+            EditingAction::Redo => self.replay_edit(true),
             EditingAction::MoveCursor(direction, motion, selection) => {
+                if let Some(last) = self.history.as_mut().and_then(|h| h.undo.back_mut()) {
+                    last.typing = false;
+                }
                 let movement = match motion {
                     EditingMotion::Character => RopeMovement::Character,
                     EditingMotion::Grapheme => RopeMovement::Grapheme,
@@ -725,6 +883,7 @@ impl<T: ClipboardProvider> TextInput<T> {
     /// Newline stripping only happens for incremental updates to the [`Rope`] as `<input>`
     /// elements currently need to store unsanitized values while being created.
     pub fn set_content(&mut self, content: DOMString) {
+        self.clear_history();
         self.rope = Rope::new(content.str().replace("\r\n", "\n").replace("\r", "\n"));
         self.was_last_change_by_set_content = true;
 
