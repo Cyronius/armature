@@ -2875,7 +2875,7 @@ impl DocumentEventHandler {
             .run_the_focusing_steps(cx, None, FocusTrigger::Keyboard);
         let scroll_axis = ScrollAxisState {
             position: ScrollLogicalPosition::Center,
-            requirement: ScrollRequirement::IfNotVisible,
+            requirement: ScrollRequirement::IfClipped,
         };
         element.scroll_into_view_with_options(
             cx,

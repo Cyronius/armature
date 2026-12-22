@@ -45,6 +45,7 @@ pub(crate) enum ScrollingBoxAxis {
 pub(crate) enum ScrollRequirement {
     Always,
     IfNotVisible,
+    IfClipped,
 }
 
 impl ScrollRequirement {
@@ -56,11 +57,14 @@ impl ScrollRequirement {
     ) -> bool {
         match self {
             ScrollRequirement::Always => true,
-            ScrollRequirement::IfNotVisible => {
-                let scrollport_start = 0.;
-                let scrollport_end = container_size;
-
-                element_end <= scrollport_start || element_start >= scrollport_end
+            // Keyboard traversal should reveal the entire control. For a
+            // target larger than its scrollport, keep the user's position
+            // if some of the target is already in view.
+            ScrollRequirement::IfClipped if element_end - element_start <= container_size => {
+                element_start < 0. || element_end > container_size
+            },
+            ScrollRequirement::IfClipped | ScrollRequirement::IfNotVisible => {
+                element_end <= 0. || element_start >= container_size
             },
         }
     }
