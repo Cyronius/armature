@@ -455,12 +455,12 @@ pub(crate) fn generate_pseudo_element_content(
     pseudo_element_info: &NodeAndStyleInfo,
     context: &LayoutContext,
 ) -> Vec<PseudoElementContentItem> {
-    let counter_snapshot = context
-        .counter_snapshots
-        .lock()
-        .get(pseudo_element_info.node)
-        .cloned()
-        .unwrap_or_default();
+    let empty = crate::counters::CounterSnapshot::default();
+    let counter_snapshot = || {
+        context
+            .counter_snapshot(pseudo_element_info.node)
+            .unwrap_or(&empty)
+    };
     match &pseudo_element_info.style.get_counters().content {
         Content::Items(items) => items
             .items
@@ -472,7 +472,7 @@ pub(crate) fn generate_pseudo_element_content(
                     ReplacedContents::from_image(pseudo_element_info.node, context, image)
                         .map(PseudoElementContentItem::Replaced)
                 },
-                ContentItem::OpenQuote | ContentItem::CloseQuote => counter_snapshot
+                ContentItem::OpenQuote | ContentItem::CloseQuote => counter_snapshot()
                     .quote_text(index)
                     .map(|text| PseudoElementContentItem::Text(text.into())),
                 ContentItem::Counter(name, style) => Some(PseudoElementContentItem::Text(
@@ -481,12 +481,12 @@ pub(crate) fn generate_pseudo_element_content(
                         pseudo_element_info.node,
                         style::properties::LonghandId::Content,
                         style,
-                        counter_snapshot.value(&name.0),
+                        counter_snapshot().value(&name.0),
                     ),
                 )),
                 ContentItem::Counters(name, separator, style) => {
                     Some(PseudoElementContentItem::Text(
-                        counter_snapshot
+                        counter_snapshot()
                             .values(&name.0)
                             .into_iter()
                             .map(|value| {

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use embedder_traits::UntrustedNodeAddress;
 use euclid::Size2D;
@@ -44,8 +44,9 @@ pub(crate) struct LayoutContext<'a> {
     /// Bits shared by the layout and style system.
     pub style_context: SharedStyleContext<'a>,
 
-    /// Counter values in document order, computed after styling and before box construction.
-    pub counter_snapshots: Mutex<crate::counters::CounterSnapshots>,
+    /// All layout workers see the same styled flat tree for this reflow.
+    pub counter_root: ServoLayoutNode<'a>,
+    pub counter_snapshots: OnceLock<crate::counters::CounterSnapshots>,
 
     /// A FontContext to be used during layout.
     pub font_context: Arc<FontContext>,
@@ -82,6 +83,18 @@ pub(crate) struct LayoutContext<'a> {
 }
 
 impl LayoutContext<'_> {
+    /// Only generated content or list markers need the document-order
+    /// walk. A reflow that just updates focus or paints an outline can
+    /// skip it. Never share snapshots with a subsequent restyle.
+    pub(crate) fn counter_snapshot(
+        &self,
+        node: ServoLayoutNode<'_>,
+    ) -> Option<&crate::counters::CounterSnapshot> {
+        self.counter_snapshots
+            .get_or_init(|| crate::counters::build_counter_snapshots(self.counter_root, self))
+            .get(node)
+    }
+
     pub(crate) fn should_parallelize(&self, number_of_jobs: usize) -> bool {
         self.allow_parallel_layout && number_of_jobs >= self.parallelism_job_count_minimum
     }

@@ -55,13 +55,9 @@ pub(crate) fn make_marker<'dom>(
         Content::Items(_) => generate_pseudo_element_content(&marker_info, context),
         Content::None => return None,
         Content::Normal => marker_image().or_else(|| {
-            let counter_value = context
-                .counter_snapshots
-                .lock()
-                .get(info.node)
-                .map_or(0, |snapshot| {
-                    snapshot.value(&stylo_atoms::Atom::from("list-item"))
-                });
+            let counter_value = context.counter_snapshot(info.node).map_or(0, |snapshot| {
+                snapshot.value(&stylo_atoms::Atom::from("list-item"))
+            });
             Some(vec![PseudoElementContentItem::Text(marker_string(
                 context,
                 info.node,

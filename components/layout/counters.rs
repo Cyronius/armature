@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-//! Resolve CSS counters in tree order before box construction, which can run in parallel.
+//! Resolve CSS counters in tree order on first use during parallel box construction.
 
 use std::collections::HashMap;
 
