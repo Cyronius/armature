@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset=utf-8>
+<title>Shift handoff</title>
+<style>
+  body { font: 18px/1.4 system-ui; margin: 32px 72px; color: #142939 }
+  h1 { font-size: 28px }
+  table { position: absolute; top: 87px; border-collapse: collapse }
+  td { border-bottom: 1px solid #ced4d6; padding: 0; width: 200px; height: 53px }
+  input { width: 22px; height: 22px; vertical-align: middle }
+  label { position: absolute; top: 278px }
+  textarea { display: block; margin-top: 9px; font: inherit; padding: 12px; width: 620px; height: 82px }
+  textarea:focus { outline: 3px solid #036fc6 }
+  #status { position: absolute; top: 424px }
+  nav { position: absolute; top: 490px; display: grid; grid-template-columns: repeat(6, 136px) }
+  nav a { line-height: 44px }
+</style>
+<h1>Shift handoff</h1>
+<table>
+  <tr><td><input type="checkbox"></td><td>Build artifacts</td><td><a href="report1.html">East report</a></td></tr>
+  <tr><td><input type="checkbox"></td><td>Release notes</td><td><a href="report2.html">West report</a></td></tr>
+  <tr><td><input type="checkbox"></td><td>Training schedule</td><td><a href="report3.html">Meeting notes</a></td></tr>
+</table>
+<label>Draft handoff<textarea name="verdict" id="verdict">Ready if both checks pass. </textarea></label>
+<p id="status"></p>
+<nav></nav>
+<script>
+for (let i = 1; i <= 12; i++) {
+  const link = document.createElement("a");
+  link.href = "report" + i + ".html";
+  link.textContent = "Report " + i;
+  document.querySelector("nav").appendChild(link);
+}
+setInterval(() => {
+  const checked = Array.from(document.querySelectorAll("input"), field => Number(field.checked)).join("");
+  const editor = document.getElementById("verdict");
+  const focused = document.hasFocus() && document.activeElement === editor;
+  const state = [checked, editor.value, focused].join(" / ");
+  if (document.title !== state) {
+    document.title = state;
+    document.getElementById("status").textContent = focused ? "Editing the draft" : "Draft outside keyboard focus";
+  }
+}, 100);
+</script>

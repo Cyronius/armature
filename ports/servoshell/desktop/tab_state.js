@@ -15,6 +15,48 @@
     const controls = page.querySelectorAll("input, textarea");
     const hasPassword = page.querySelector('input[type="password" i]');
     const sensitive = /pass(word|code)?|pin|secret|token|card|ccnum|cvc|cvv|otp|one.time|verification|security|social.security|ssn|auth|credit|debit/i;
+    // Read the words labelling the control, excluding its contents. A
+    // textarea's text node is its initial value, even after the user edits it.
+    function labelText(control) {
+        const label = control.labels?.[0];
+        if (!label) return "";
+        if (control.type !== "textarea" || !label.contains(control)) return label.textContent.trim();
+        const walker = page.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+        let text = "";
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (!control.contains(node)) text += node.data;
+        }
+        return text.trim();
+    }
+
+    // In an unlabelled checklist the row may be the only stable identifier.
+    // Never rely on the ordinal alone or guess between identical entries.
+    // Limit discovery to small forms and one control per row.
+    let rows;
+    function checklistKey(control) {
+        if (controls.length > 256) return "";
+        if (!rows) {
+            rows = new Map();
+            const seen = new Map();
+            for (const item of controls) {
+                if (item.type !== "checkbox") continue;
+                const row = item.closest("tr,li");
+                if (!row || row.querySelectorAll("input, textarea, select, button").length !== 1) continue;
+                const words = row.textContent.trim();
+                if (!words || words.length > 480) continue;
+                const key = row.localName === "tr" ?
+                    "tr:" + JSON.stringify(Array.from(row.cells, cell => cell.textContent.trim())) :
+                    "li:" + words;
+                if (seen.has(key)) {
+                    rows.delete(seen.get(key));
+                    continue;
+                }
+                rows.set(item, key);
+                seen.set(key, item);
+            }
+        }
+        return rows.get(control) || "";
+    }
     for (let i = 0; !hasPassword && i < Math.min(controls.length, 256); i++) {
         const el = controls[i];
         const checkbox = el.type === "checkbox";
@@ -25,13 +67,19 @@
             const setting = owner?.getAttribute("autocomplete")?.trim().toLowerCase();
             return setting && setting !== "on";
         })) continue;
-        const label = el.labels?.[0]?.textContent?.trim() || "";
+        const label = labelText(el);
         const identity = [i, el.type, el.id, el.name, el.placeholder, label,
             el.getAttribute("aria-label") || "", el.form?.id || "", el.form?.action || ""];
         // Index and type alone cannot distinguish two anonymous prefilled
         // inputs. Require a stable identifier, including a wrapping label.
         const identified = label || el.id || el.name || identity[6];
-        if (!identified && (checkbox || (el.type !== "textarea" && el.defaultValue))) continue;
+        if (!identified && checkbox) {
+            const key = checklistKey(el);
+            if (!key) continue;
+            identity.push(key);
+        } else if (!identified && el.type !== "textarea" && el.defaultValue) {
+            continue;
+        }
         if (checkbox) {
             if (el.indeterminate) continue;
             identity.push(el.defaultChecked, el.value);
@@ -43,7 +91,8 @@
             if (collecting) {
                 if (el.checked !== el.defaultChecked && fields.length < 32) fields.push({identity, checked: el.checked});
             } else if (el.checked === el.defaultChecked) {
-                const match = saved.fields.find(f => identity.every((part, index) => f.identity[index] === part));
+                const match = saved.fields.find(f => f.identity.length === identity.length &&
+                    identity.every((part, index) => f.identity[index] === part));
                 if (typeof match?.checked === "boolean") el.checked = match.checked;
             }
             continue;
@@ -64,7 +113,8 @@
             fields.push(field);
             budget -= cost;
         } else if (el.value === initial) {
-            const match = saved.fields.find(f => identity.every((part, index) => f.identity[index] === part));
+            const match = saved.fields.find(f => f.identity.length === identity.length &&
+                identity.every((part, index) => f.identity[index] === part));
             if (match && match.initial === initial && typeof match.value === "string") {
                 el.value = match.value;
                 if (Array.isArray(match.selection)) editor = {el, match};

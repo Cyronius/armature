@@ -171,6 +171,10 @@ const filterBookmarks = text => {
   bookmarkField.value = text;
   bookmarkField.dispatchEvent(new Event("input",{bubbles:true}));
 };
+const firstBookmarkY = () => sidePart(".side-list [data-bookmark]")?.getBoundingClientRect().top;
+const unfilteredY = firstBookmarkY();
+filterBookmarks("Article 44");
+check("first bookmark keeps its row while searching",unfilteredY>0 && unfilteredY===firstBookmarkY());
 filterBookmarks("ratex");
 check("bookmark typo hides rows",!sidePart(".side-list [data-bookmark]"));
 openBrowserPanel("bookmarks");
@@ -475,11 +479,20 @@ key(input,"Escape");
 const notes = [{title:"Field notes", url:first.url}, {title:"Field notes",url:first.url+"#s10"}];
 updateBrowser({...state,canBookmark:true,bookmarks:[]});
 openBar("commands");
+typeText("how do I save a page?");
+check("help accepts a short question",byId("crumb").textContent.includes("Help and shortcuts") &&
+  rows.some(row=>row.title==="Save this page as HTML") && rows.some(row=>row.title==="Bookmark this page"));
+typeText("unmatchedxyz");
+check("empty help explains how to recover",!rows.length && !byId("foot").textContent.includes("Enter to run") &&
+  results.textContent.includes("shorter phrase"));
 typeText("save");
 check("save finds bookmarks and files",rows.some(row=>row.title==="Bookmark this page") &&
   rows.some(row=>row.title==="Save this page as HTML"));
 closeBar();
+removeBookmark(notes[0]);
+check("removal provides a recovery action",!byId("undo-bookmark").hidden);
 byId("star").click();
+check("a fresh save retires obsolete undo",byId("undo-bookmark").hidden && !byId("undo-bookmark").onclick);
 check("bookmark request guards URL",messages.some(m=>m.op==="bookmark" && m.add===first.url));
 updateBrowser({...state,canBookmark:true,bookmarked:true,bookmarks:notes});
 check("first save explained",byId("crumb").textContent.includes("Bookmark name") && rows[0].title==="Save bookmark" &&
@@ -590,7 +603,13 @@ updateBrowser(state);
 input.value="river";
 findState={text:"river",count:4,at:1,wrapped:true};
 render();
-check("Find shows wrap",byId("find-count").textContent==="Wrapped · 1 of 4");
+check("Find names the direction after the last hit",byId("find-count").textContent==="Back to top · 1 of 4" &&
+  byId("find-count").dataset.compact==="Top · 1/4");
+findState.backward=true;
+findState.at=4;
+render();
+check("Find names the direction before the first hit",byId("find-count").textContent==="Back to end · 4 of 4" &&
+  byId("find-count").dataset.compact==="End · 4/4");
 const nextX=byId("find-next").getBoundingClientRect().left;
 const queryX=input.getBoundingClientRect().left;
 findState.at=101;
@@ -788,6 +807,19 @@ const saved = messages.filter(m=>m.op==="lines").at(-1).data;
 adopt(saved);
 syncLines();
 check("saved order survives adoption",members(groups[0]).map(entry=>entry.tab.id).join()==="recovered,next,end");
+const reportA = {...nextTab,id:"report-a"};
+const reportB = {...nextTab,id:"report-b"};
+const reportC = {...nextTab,id:"report-c"};
+const reportD = {...nextTab,id:"report-d"};
+updateChrome([first]);
+updateChrome([first,tailTab]);
+updateChrome([first,tailTab,reportA]);
+updateChrome([first,tailTab,reportA,reportB]);
+check("consecutive background tabs stay in order",visibleIds()==="one,report-a,report-b,end");
+updateChrome([{...first,active:false},tailTab,{...reportA,active:true},reportB]);
+updateChrome([first,tailTab,reportA,reportB]);
+updateChrome([first,tailTab,reportA,reportB,reportC,reportD]);
+check("after switching back new tabs follow their opener",visibleIds()==="one,report-c,report-d,report-a,report-b,end");
 console.log("DONE");
 });
 });

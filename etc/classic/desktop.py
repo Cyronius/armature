@@ -28,6 +28,8 @@ if len(sys.argv) not in (3, 4) or (
         "--resume",
         "--purchase",
         "--marks",
+        "--handoff",
+        "--pan",
         "--choices",
         "--radios",
         "--labels",
@@ -38,7 +40,7 @@ if len(sys.argv) not in (3, 4) or (
 ):
     sys.exit(
         "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY "
-        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--selection|--order|--edges|--motion|--resume|--purchase|--marks|--choices|--radios|--labels|--capture|--links|--ownership]"
+        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--selection|--order|--edges|--motion|--resume|--purchase|--marks|--handoff|--pan|--choices|--radios|--labels|--capture|--links|--ownership]"
     )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
@@ -46,6 +48,8 @@ editing = sys.argv[3:] == ["--editing"]
 selection = sys.argv[3:] == ["--selection"]
 motion = sys.argv[3:] == ["--motion"]
 resume = sys.argv[3:] == ["--resume"]
+handoff = sys.argv[3:] == ["--handoff"]
+pan = sys.argv[3:] == ["--pan"]
 marks = sys.argv[3:] == ["--marks"]
 labels = sys.argv[3:] == ["--labels"]
 radios = sys.argv[3:] == ["--radios"]
@@ -306,6 +310,13 @@ a {{color:#2255ca;padding:8px}}
             url = (test / "dispatch.html").as_uri()
         if capture:
             url = Path(__file__).resolve().with_name("capture.html").as_uri()
+        if handoff or pan:
+            for index in range(1, 13):
+                (test / f"report{index}.html").write_text(
+                    f"<!doctype html><title>Report {index}</title><h1>Report {index}</h1>"
+                )
+            (test / "handoff.html").write_bytes(Path(__file__).with_name("handoff.html").read_bytes())
+            url = (test / "handoff.html").as_uri()
         if marks:
             url = Path(__file__).resolve().with_name("prices.html").as_uri()
         if labels:
@@ -534,6 +545,8 @@ a {{color:#2255ca;padding:8px}}
             or motion
             or resume
             or purchase
+            or handoff
+            or pan
             or marks
             or choices_test
             or radios
@@ -563,6 +576,52 @@ a {{color:#2255ca;padding:8px}}
                 xt.XTestFakeKeyEvent(d, code, 0, 0)
                 lib.XSync(d, 0)
 
+            if handoff or pan:
+                ff = sys.argv[1] == "firefox"
+                offset = 7 if ff else 0
+                if pan:
+                    for i in range(12):
+                        click(113 + 136 * (i % 6), 593 + 44 * (i // 6) + offset, 2)
+                else:
+                    click(517, 194 + offset, 2)
+                    for y in (196, 250, 304):
+                        click(86, y + offset)
+                click(253, 437 + offset)
+                key(37, 115)
+                for code in (43, 32, 46, 40):
+                    key(code)
+                value = ("000" if pan else "111") + " / Ready if both checks pass. hold"
+                expect_title("edit", value + " / true")
+                if pan:
+                    click(777 if ff else 942, 20)
+                    expect_title("pan", value + " / true")
+                    for code in (65, 11, 43):  # hold 2h
+                        key(code)
+                    expect_title("continued", value + " 2h / true")
+                    key(64, 10)
+                    expect_title("first", value + " 2h / true")
+                else:
+                    key(37, 25)
+                    expect_title("closed", "Report 1")
+                    key(37, 50, 28)
+                    expect_title("reopened", value if ff else value + " / true")
+                    if not ff:
+                        click(291, 20)
+                        expect_title("close-button", "Report 1")
+                        click(704, 20)
+                        expect_title("reopen-button", value + " / true")
+                        for code in (65, 11, 43):
+                            key(code)
+                        expect_title("continued", value + " 2h / true")
+                        key(37, 110)  # Ctrl+Home
+                        key(37, 50, 115)  # Ctrl+Shift+End
+                        for code in (39, 26, 57, 40):
+                            key(code)
+                        expect_title("replace", "111 / send / true")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS tab strip and typing" if pan else "PASS checklist, prefilled handoff and undo")
+                sys.exit(0)
             if labels:
                 # The initial click was on the label, outside its text input.
                 expect_title("name", "name empty none")

@@ -684,6 +684,16 @@ impl HeadedWindow {
                 tabs.get(index)
             };
             if let Some(id) = tab {
+                // Selecting the current tab does not change the active ID,
+                // but it may have been scrolled out of the visible strip.
+                if window.active_webview().is_some_and(|view| view.id() == *id) &&
+                    self.chrome
+                        .borrow()
+                        .as_ref()
+                        .is_some_and(|chrome| !chrome.strip_order.borrow().1.is_empty())
+                {
+                    self.open_chrome_panel("revealActiveTab");
+                }
                 window.activate_webview(*id);
             }
         };

@@ -168,6 +168,48 @@ check(!captured(), "count the prefilled input and its edit against the same budg
 purchase.defaultValue = "first\\nline";
 purchase.value = "firstline";
 check(!captured(), "ignore line breaks stripped from a single-line control");
+const handoff = document.body.appendChild(document.createElement("label"));
+handoff.innerHTML = '<b>Draft</b> handoff <span><textarea name="verdict">Ready if checks pass.</textarea></span>';
+const verdict = handoff.querySelector("textarea");
+verdict.value += " Hold";
+verdict.focus();
+verdict.setSelectionRange(7, 9);
+const qa = capture();
+const verdictRecord = snapshot => snapshot?.fields.find(field => field.identity[3] === "verdict");
+check(verdictRecord(qa)?.identity[5] === "Draft handoff", "exclude nested default text from field labels");
+verdict.value = verdict.defaultValue;
+verdict.blur();
+restore(qa);
+check(verdict.value.endsWith(" Hold") && verdict.selectionStart === 7 && verdict.selectionEnd === 9,
+    "restore the QA verdict when the default mentions checks passing");
+handoff.append(" verification code");
+check(!verdictRecord(capture()), "keep sensitive label text after the field");
+handoff.lastChild.remove();
+handoff.firstElementChild.textContent = "Password";
+check(!verdictRecord(capture()), "keep sensitive label text before the field");
+handoff.remove();
+const receipts = document.body.appendChild(document.createElement("table"));
+const row = text => '<tr><td><input type=checkbox></td><td>' + text + '</td></tr>';
+receipts.innerHTML = row("Train") + row("Meal") + row("Meal") + row("Debit card") + row("Hotel");
+const [rail, meal, otherMeal, debit, hotel] = receipts.querySelectorAll("input");
+for (const entry of [rail,meal,otherMeal,debit,hotel]) entry.checked = true;
+const reviews = capture();
+const rowFields = snapshot => snapshot.fields.filter(field => field.identity[9]?.startsWith?.("tr:"));
+check(rowFields(reviews).length === 2, "capture only distinct eligible anonymous review rows");
+for (const entry of [rail,meal,otherMeal,debit,hotel]) entry.checked = false;
+restore(reviews);
+check(rail.checked && hotel.checked && !meal.checked && !otherMeal.checked && !debit.checked,
+    "restore unique review rows without touching duplicates or sensitive entries");
+rail.checked = hotel.checked = false;
+receipts.rows[0].cells[1].textContent = "Taxi";
+receipts.rows[2].cells[1].textContent = "Hotel";
+restore(reviews);
+check(!rail.checked && !hotel.checked && !otherMeal.checked, "reject changed and newly ambiguous rows");
+receipts.rows[0].cells[1].textContent = "Train";
+receipts.rows[0].cells[1].appendChild(document.createElement("input"));
+restore(reviews);
+check(!rail.checked, "do not guess between controls in a row");
+receipts.remove();
 console.log("DONE");
 </script>"""
 with tempfile.TemporaryDirectory() as tmp:
@@ -184,5 +226,9 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     log = run.stdout + run.stderr
     print(log)
-    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 20:
-        sys.exit("Check closed-tab restoration")
+    # Each top-level check emits one verdict. Detect early exits without
+    # keeping a second count in sync with the fixture.
+    expected = fixture.count("\ncheck(")
+    passed = sum(line.startswith("PASS ") for line in log.splitlines())
+    if run.returncode or "DONE" not in log or "FAIL" in log or not expected or passed != expected:
+        sys.exit(f"Check closed-tab restoration ({passed}/{expected} passed)")
