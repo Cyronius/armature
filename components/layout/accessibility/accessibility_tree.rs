@@ -578,7 +578,9 @@ impl AccessibilityTree {
     fn get_or_create_id_for_opaque(&mut self, opaque: OpaqueNode) -> NodeId {
         let id = self.opaque_node_to_id.entry(opaque).or_insert_with(|| {
             static LAST_ID: AtomicU64 = AtomicU64::new(0);
-            let id = LAST_ID.fetch_add(1, atomic::Ordering::SeqCst).into();
+            // Reserve the following ID for a platform text run. The parent
+            // keeps the DOM ID across text edits, including an empty value.
+            let id = LAST_ID.fetch_add(2, atomic::Ordering::Relaxed).into();
             self.id_to_opaque_node.insert(id, opaque);
             id
         });
@@ -723,10 +725,13 @@ impl<'update> AccessibilityUpdate<'update> {
 
             tree.drop_removed_nodes(self, rooted_nodes_for_integrity_check);
 
-            let changed_nodes: Vec<_> = changed_nodes
-                .into_iter()
-                .filter_map(|id| Some((id, tree.node_for_id(id)?.borrow().clone_accesskit_node())))
-                .collect();
+            let mut nodes = Vec::with_capacity(changed_nodes.len());
+            for id in changed_nodes {
+                if let Some(node) = tree.node_for_id(id) {
+                    node.borrow().append_platform_nodes(&mut nodes);
+                }
+            }
+            let changed_nodes = nodes;
 
             counters.nodes_in_tree_update = changed_nodes.len().try_into().unwrap_or_default();
 

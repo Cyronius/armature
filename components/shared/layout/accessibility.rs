@@ -178,5 +178,6 @@ pub static ACCESSKIT_ROLE_TO_ARIA_ROLE: LazyLock<FxHashMap<Role, Atom>> = LazyLo
         accesskit_to_aria.insert(role, Atom::from("textbox"));
     }
     accesskit_to_aria.insert(Role::NumberInput, Atom::from("spinbutton"));
+    accesskit_to_aria.insert(Role::EditableComboBox, Atom::from("combobox"));
     accesskit_to_aria
 });

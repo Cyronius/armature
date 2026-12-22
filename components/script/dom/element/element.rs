@@ -5684,6 +5684,12 @@ impl VirtualMethods for Element {
                 }
                 slottable.assign_a_slot(cx);
             },
+            local_name!("hidden") => {
+                // A subtree revealed after an accessibility tree was built
+                // must lose its cached hidden flag before live updates arrive.
+                self.upcast::<Node>()
+                    .add_pending_accessibility_damage(cx.no_gc(), AccessibilityDamage::Layout);
+            },
             local_name!("role") |
             local_name!("aria-label") |
             local_name!("aria-selected") |

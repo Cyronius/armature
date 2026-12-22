@@ -20,7 +20,8 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use script::layout_dom::{ServoLayoutElement, ServoLayoutNode};
 use servo_base::print_tree::PrintTree;
 use servo_config::pref;
-use style::dom::{NodeInfo, OpaqueNode};
+use style::dom::{NodeInfo, OpaqueNode, TElement};
+use style::selector_parser::PseudoElement;
 use style_traits::CSSPixel;
 use web_atoms::{LocalName, local_name, ns};
 use webrender_api::units::LayoutVector2D;
@@ -358,6 +359,25 @@ impl AccessibilityNode {
             local_damage.insert(self.update_control_attributes(element));
         }
         if dom_node.type_id() == Some(LayoutNodeType::Text) {
+            // The placeholder is already a property on the control. AccessKit
+            // traverses hidden descendants for editable text ranges, so the
+            // placeholder's text must never become part of the field value.
+            // SAFETY: layout reads the flat tree while script is blocked.
+            #[expect(unsafe_code)]
+            let placeholder = unsafe {
+                dom_node
+                    .dangerous_flat_tree_parent()
+                    .and_then(|parent| parent.as_element())
+                    .and_then(|parent| {
+                        parent
+                            .dangerous_style_element()
+                            .implemented_pseudo_element()
+                    })
+            } == Some(PseudoElement::Placeholder);
+            if placeholder {
+                local_damage.insert(self.set_value(""));
+                return local_damage;
+            }
             let text_content = dom_node.text_content();
             trace!("node text content = {text_content:?}");
             // FIXME: this should take into account editing selection units (grapheme clusters?)
@@ -526,7 +546,16 @@ impl AccessibilityNode {
             {
                 local_damage.insert(self.set_role(role_from_dom_node(dom_node)));
             }
-            if style.get_display().is_none() {
+            // An empty editor can be painted by its placeholder instead.
+            // Keep its accessible text range connected for the first edit.
+            #[expect(unsafe_code)]
+            let hidden_editor = style.get_display().is_none() &&
+                unsafe {
+                    dom_element
+                        .dangerous_style_element()
+                        .implemented_pseudo_element()
+                } == Some(PseudoElement::ServoTextControlInnerEditor);
+            if style.get_display().is_none() && !hidden_editor {
                 self.clear_bounds();
                 local_damage.insert(self.set_hidden());
             } else {
@@ -685,6 +714,47 @@ impl AccessibilityNode {
 
     pub(super) fn clone_accesskit_node(&self) -> accesskit::Node {
         self.accesskit_node.clone()
+    }
+
+    /// AccessKit filters raw text runs out of platform navigation. A static
+    /// text leaf needs a Label to provide a text range. Editable fields own
+    /// their ranges directly, and controls named by their contents already
+    /// expose that text. Preserve the original paragraph and link semantics.
+    pub(super) fn append_platform_nodes(&self, nodes: &mut Vec<(NodeId, accesskit::Node)>) {
+        let mut node = self.clone_accesskit_node();
+        if self.role() == Role::TextRun {
+            let mut standalone = self.value().is_some_and(|v| !v.trim().is_empty());
+            for ancestor in self.ancestors() {
+                let ancestor = ancestor.borrow();
+                if matches!(ancestor.html_tag(), Some("input" | "textarea" | "select")) {
+                    if ancestor.role() == Role::PasswordInput {
+                        node.set_value("");
+                    }
+                    standalone = false;
+                    break;
+                }
+                if NAME_FROM_CONTENTS_ROLES.contains(&ancestor.role()) ||
+                    matches!(ancestor.html_tag(), Some("script" | "style" | "title"))
+                {
+                    standalone = false;
+                    break;
+                }
+            }
+            let value = node.value().unwrap_or_default();
+            let lengths: Vec<_> = value.chars().map(|c| c.len_utf8() as u8).collect();
+            if standalone {
+                let run_id = NodeId(self.id.0 + 1);
+                let mut label = accesskit::Node::new(Role::Label);
+                label.set_value(value);
+                label.push_child(run_id);
+                nodes.push((self.id, label));
+                node.set_character_lengths(lengths);
+                nodes.push((run_id, node));
+                return;
+            }
+            node.set_character_lengths(lengths);
+        }
+        nodes.push((self.id, node));
     }
 
     pub(super) fn id(&self) -> NodeId {
@@ -991,6 +1061,14 @@ fn role_from_dom_node(dom_node: &ServoLayoutNode<'_>) -> Role {
                 .unwrap_or(&Role::GenericContainer),
         };
         let explicit_role = role_from_role_attribute(&dom_element);
+        if explicit_role == Some(Role::ComboBox) &&
+            matches!(
+                implicit_role,
+                Role::TextInput | Role::SearchInput | Role::UrlInput | Role::EmailInput
+            )
+        {
+            return Role::EditableComboBox;
+        }
 
         // <https://w3c.github.io/aria/html-aam/#att-popover>
         // A popover with an otherwise generic role has a minimum role of group.

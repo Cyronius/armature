@@ -234,13 +234,36 @@ fn test_accessibility_control_names_and_states() {
     assert_eq!(buttons[1].label().as_deref(), Some("Export"));
     assert!(buttons[1].data().is_disabled());
     assert!(!buttons[1].data().supports_action(Action::Click));
-    let search = find_first_matching_node(root, |node| node.role() == Role::ComboBox).unwrap();
+    let search =
+        find_first_matching_node(root, |node| node.role() == Role::EditableComboBox).unwrap();
     assert_eq!(search.label().as_deref(), Some("Find"));
     assert_eq!(search.data().is_expanded(), Some(false));
     let password =
         find_first_matching_node(root, |node| node.role() == Role::PasswordInput).unwrap();
     assert!(password.label().is_none());
     assert!(password.data().value().is_none());
+}
+
+#[test]
+fn test_readable_paragraph_and_editor_text() {
+    let url = "data:text/html;charset=utf-8,<!DOCTYPE html>\
+        <p>Monday • 2345</p>\
+        <input role='combobox' value='café' placeholder='Find'>\
+        <input type='password' value='sensitive'>";
+    let (_servo, _delegate, _view, tree) = build_webview_and_tree(url);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let paragraph = find_first_matching_node(root, |node| node.role() == Role::Paragraph).unwrap();
+    let text = find_first_matching_node(paragraph, |node| node.supports_text_ranges()).unwrap();
+    assert_eq!(text.document_range().text(), "Monday • 2345");
+    let editor =
+        find_first_matching_node(root, |node| node.role() == Role::EditableComboBox).unwrap();
+    assert!(editor.supports_text_ranges());
+    assert_eq!(editor.document_range().text(), "café");
+    let password =
+        find_first_matching_node(root, |node| node.role() == Role::PasswordInput).unwrap();
+    if password.supports_text_ranges() {
+        assert!(password.document_range().text().is_empty());
+    }
 }
 
 #[test]
@@ -351,12 +374,18 @@ fn test_accessibility_with_mutation_move_nodes() {
 
     let update = expect_single_update(&servo_test, delegate);
     assert_eq!(update.nodes.len(), 3);
-    assert_eq!(update.nodes[0].1.role(), Role::GenericContainer);
-    assert_eq!(update.nodes[0].1.children().len(), 1);
-    assert_eq!(update.nodes[1].1.role(), Role::GenericContainer);
-    assert_eq!(update.nodes[1].1.children().len(), 1);
-    assert_eq!(update.nodes[2].1.role(), Role::RootWebArea);
-    assert_eq!(update.nodes[2].1.children().len(), 2);
+    // The dirty set has no traversal order. Check each updated parent by
+    // identity, including the order of its children in the resulting tree.
+    for (parent, expected) in [
+        (div1, vec![h1.locate().0]),
+        (div2, vec![h2.locate().0]),
+        (root, vec![div1.locate().0, div2.locate().0]),
+    ] {
+        let id = parent.locate().0;
+        let (_, node) = update.nodes.iter().find(|(key, _)| *key == id).unwrap();
+        assert_eq!(node.role(), parent.role());
+        assert_eq!(node.children(), expected.as_slice());
+    }
     tree.update_and_process_changes(update, &mut NoOpChangeHandler);
 
     let root = assert_tree_structure_and_get_root_web_area(&tree);
@@ -1324,7 +1353,12 @@ fn test_accessibility_click_link() {
     update_tree_after_min_updates(&servo_test, &delegate, &mut tree, 3);
     let root = assert_tree_structure_and_get_root_web_area(&tree);
     let children: Vec<accesskit_consumer::Node> = root.children().collect();
-    let text = children[0];
+    assert_eq!(children.len(), 1);
+    let label = children[0];
+    assert_eq!(label.role(), Role::Label);
+    assert_eq!(label.document_range().text(), "just a text node");
+    assert_eq!(label.children().count(), 1);
+    let text = label.children().next().unwrap();
     assert_eq!(text.role(), Role::TextRun);
     assert_eq!(text.value(), Some("just a text node".to_owned()));
 }
