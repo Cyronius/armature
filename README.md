@@ -79,7 +79,7 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | [DOM Parsing](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 94 | 78.69% (58/94) | 43.5% | 49.31% |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% |
 | Clipboard | 61 | 71.50% | 25.8% | 93.40% |
-| [Focus](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 43 | 90.70% | 60.9% | 97.67% |
+| [Focus](docs/armature/measurement-notes.md#22-december-2026-mouse-release-and-pointer-capture) | 43 | 90.70% | 60.9% | 98.84% |
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% |
 | WebNN | 598 | 0.43% | — | 1.84% |
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% |
@@ -105,9 +105,11 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
-| [Pointer boundary, hover and capture](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 78 | 84.42% | 70.62% |
-| [Stationary pointer](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 6 | 100.00% | 83.33% |
-| [Hover selectors](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 4 | 75.00% | 100.00% |
+| [Mouse, capture and pointer events](docs/armature/measurement-notes.md#22-december-2026-mouse-release-and-pointer-capture) | 113 | 83.49% | 64.86% |
+| [Click during parent capture](docs/armature/measurement-notes.md#22-december-2026-mouse-release-and-pointer-capture) | 5 | 94.92% | 92.06% |
+| [Pointer boundary, hover and capture](docs/armature/measurement-notes.md#22-december-2026-mouse-release-and-pointer-capture) | 78 | 84.42% | 71.71% |
+| [Stationary pointer](docs/armature/measurement-notes.md#22-december-2026-mouse-release-and-pointer-capture) | 6 | 100.00% | 83.33% |
+| [Hover selectors](docs/armature/measurement-notes.md#22-december-2026-mouse-release-and-pointer-capture) | 4 | 75.00% | 100.00% |
 | [Back-forward cache focus](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 1 | 0.00% | 100.00% |
 | [CSS lists](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 225 | 99.02% | 76.41% |
 | [Counter styles, explicit run](docs/armature/measurement-notes.md#22-december-2026-counter-layout-and-keyboard-scrolling) | 259 | 95.60% | 85.56% |
@@ -1096,8 +1098,9 @@ Recovery data for fields never enters the saved session. Private windows skip un
   In Classic, closing the page after a draft, reopening it and going Back can also
   [recover the preceding draft](docs/armature/classic-review/index.html#ux/223).
   For ten minutes, Undo or an ordinary reload can restore a reading position and
-  text in eligible blank fields at the same URL. Edits to a prefilled textarea, including deletions,
-  can also be restored if the original text is unchanged and the page has left it untouched.
+  text in eligible fields at the same URL. Edits and deletions in prefilled textareas
+  and identified single-line text and search fields come back when the default is
+  unchanged and the page has left the field untouched.
   It can restore a changed checkbox when the
   control still has the same identity, value and default state and the page has left it at that default.
   The last editor can regain its selection and caret
@@ -1133,11 +1136,14 @@ Recovery data for fields never enters the saved session. Private windows skip un
   If you cleared the selection, choose **Show match** or press Enter. Press F3 to repeat
   the previous search even from an empty Find field.
   If a filter leaves no matches, choose **Clear filters** (**Clear** in narrow windows) to retry the same text.
-  The filter controls stay in place as you type or toggle a filter.
+  With no filters, choose **Edit search** to select the query and try a shorter phrase.
+  The filter controls stay in place as you type or toggle a filter. Tab can reach
+  the other toolbar controls without ending the search.
   Use Match case (Alt+C) and Whole words (Alt+W) to refine the search. Find looks within
   individual text nodes and visible, enabled text, search, telephone and URL inputs
   and textareas. It skips passwords and counts up to 1,000 matches. Ctrl/Cmd+L lets you inspect the address.
-  Escape cancels an address edit and resumes Find. Escape in Find returns to the page.
+  Escape cancels an address edit and resumes Find. Escape in Find returns to the page
+  and leaves the matched text selected in the usual selection colors.
   If the match is in a link, press Enter to open it. Escape again clears the match
   unless the page handles Escape.
   F3 and Ctrl+G repeat the last Find. In Classic, Ctrl+F selects the previous

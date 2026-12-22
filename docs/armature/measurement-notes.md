@@ -1,5 +1,55 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 mouse release and pointer capture
+
+Compare release binaries `97c3f1d39c19` and `c96303a395bc` (SHA-256
+prefixes), Linux software rendering, `./mach test-wpt --release
+--processes 2 --log-raw`. Average the passing proportion of each ID's
+subtests, falling back to file status for IDs without subtests. The
+Firefox 161.0 [comparison report][timing-firefox-report] covers the
+same IDs. Firefox 162.0.2 supplied the interactive comparisons. These
+runs overlap and leave the last full-suite total unchanged.
+
+| Selection | IDs | Round 22 | Round 23 | Firefox |
+|---|---:|---:|---:|---:|
+| Pointer events | 113 | 63.66% | 64.86% | 83.49% |
+| ↳ Previous boundary, hover and capture selection | 78 | 70.62% | 71.71% | 84.42% |
+| ↳ Stationary pointer | 6 | 83.33% | 83.33% | 100.00% |
+| ↳ Click during parent capture | 5 | 78.35% | 92.06% | 94.92% |
+| ↳ Mouse variants of parent capture | 2 | 65.71% | 100.00% | 100.00% |
+| CSS hover selectors | 4 | 100.00% | 100.00% | 75.00% |
+| Combined | 117 | 64.91% | 66.06% | 83.20% |
+
+Generate the 82 paths from `tests/wpt/tests` in Bash.
+
+```bash
+printf '%s\n' pointerevents/*{boundary,hover,capture,no_pointer_movement,click,mouse,compat}*.html \
+  pointerevents/compat/*.html css/selectors/*hover*.html | grep -Ev 'manual|ref' | sort -u
+```
+
+Across 117 test results and 385 subtests, 11 failures became passes,
+with no other changes. For both releases repeat
+`pointerevents/pointerevent_{click_during_capture,click_during_parent_capture,suppress_compat_events_on_click,suppress_compat_events_on_drag_mouse}.html`
+with `--repeat 4`. The nine IDs and 88 subtests agreed on all four runs.
+Passes rose from 62 to 73 of 88. Mouse release and click now reach the
+capture target on both the main page and an iframe. Six touch failures
+remain in parent capture. Existing expectation mismatches on touch and
+on disconnected capture were left alone. Run `./mach update-wpt` on
+the five improved IDs and remove empty sections. No upstream build
+was available.
+
+In the [320-file selection](#22-december-2026-stationary-hover-and-history-focus)
+one of 1,320 outcomes changed. Root `focus` rose from 97.67% to
+98.84% (43 IDs, Firefox 90.70%). In four additional runs of
+`focus/iframe-activeelement-after-focusing-out-iframes.html`, the
+different-site iframe subtest passed zero times on the old binary
+and once on the new one. Treat the first-run change as variable.
+Expectations stay unchanged. The 208 HTML focus IDs remained at
+80.94% (Firefox 55.19%). The 363-file selection produced the same
+4,552 outcomes including the prior `scrollTo-zoom.html` mismatch.
+Both selections ran with three workers on the new build. The
+363-file run reported leaked semaphores after completing.
+
 ## 22 December 2026 stationary hover and history focus
 
 Compare Linux release SHA-256 prefixes `f9bcc3f4c2d4` and `97c3f1d39c19`

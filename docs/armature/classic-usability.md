@@ -3339,6 +3339,187 @@ the comparisons. Remaining work includes transfers between windows
 (UX-145), spelling (UX-164), recovery after clearing Find (UX-165),
 the site failures and the next independent review.
 
+### Independent review of Round 22 · 71c6e41f058
+
+Method: dual-agent (A: alex22, jordan22, sam22, riley22, casey22, heavy22, convert22 · B: detector22)
+
+Verified `71c6e41f058c394ae7b7356e8c735be7e71ad7db` on the feature branch.
+Classic averaged **35.00/40** (245/7) after 35.29.
+Firefox averaged 33.86. All seven reached 32. The Firefox convert found a new major issue twice. The clean streak returns to zero.
+The mean is still below 36. The reviewers used separate 1000 × 740
+Linux desktop sessions, local tasks and fresh profiles. They did not
+assess a full working day, network forms or screen reader speech.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 3 4 3 3 3 4 4 4 3 3 | 34 | 35 | Read two job records in background tabs and entered 714. Closing the completed form and undoing restored 714 and focus twice. The input-driven Ready for dispatch message vanished. Firefox restored it. |
+| Jordan | 3 4 4 3 3 3 4 3 4 3 | 34 | 34 | Recovered an obsolete link, bookmarked the new guide, corrected a typo, recovered the deadline and went Back. The tooltip hid the deadline after opening the bookmark. Sidebar Edit opened a menu at the far side of the screen, and View bookmarks silently kept the edited name. |
+| Sam | 4 4 4 3 3 3 4 3 3 4 | 35 | 31 | Corrected docks to dock at 150%, read the deadline, resumed at a nearby link and confirmed the shipment with the keyboard. Back restored focus and zoom. Tabbing into the sidebar button at 180% dismissed Find. Controls remained small even at 200%. |
+| Riley | 3 4 4 3 4 4 4 3 4 4 | 37 | 34 | Compared similar reports, corrected a typo, recovered from a broken link, finished and reopened a draft. Scroll and caret survived. The North tab tooltip kept showing its address above the memo after Ctrl+1. |
+| Casey | 3 4 4 3 3 4 4 3 4 3 | 35 | 34 | Recovered a travel request by keyboard and pointer. Both browsers kept values, checkbox and scroll. Classic retained focus. A parked tab tooltip obscured the selected address twice after Ctrl+L. A 22 px checkbox looked closer to 14 px. |
+| Heavy daily driver | 4 4 4 4 4 3 3 3 4 4 | 37 | 33 | Reviewed 24 changes with the duty roster in a second window, searched for Logs, closed three tabs and recovered them in order. Selecting Logs hid the description behind the close button. There was no move-to-window action. |
+| Firefox convert | 3 4 3 3 2 4 4 4 2 4 | 33 | 36 | Compared two printer quotes, returned to the purchase note and entered the qualifying amount. Both keyboard and pointer undo returned the right tab but reset the input to its initial value. Firefox retained the note. Retyped it to finish. |
+
+The Impeccable detector's single padding warning again concerned
+the 32 px address field. The screenshot showed eight clear pixels
+on each side vertically. The independent visual check found that the
+new Find controls stayed still on a filtered miss and the Save row
+hid the end of a long filename. No CDP, live overlay or console
+inspection was available. Three separate workflows exposed the same
+obstruction. A tooltip can outlive the action that made it useful.
+
+| Priority | ID | Reports | Action |
+|---|---|---|---|
+| P1 | UX-188 | Firefox convert twice | Undo silently loses changes to the purchase note. Edit the purchase note with two quote tabs open. Close it with Ctrl+W or middle-click. Reopen it with the shortcut or Undo. Both recoveries show the original text. Firefox kept the edits. |
+| P2 | UX-179 | Jordan, Casey twice, Riley and replay | Hints cover the next task. Dismiss a tooltip after opening a bookmark, switching tabs or focusing the address bar. Keep it hidden until new pointer movement or a deliberate keyboard focus change. |
+| P2 | UX-185 | Alex twice | Validation goes missing on undo. After reopening a dispatch form the correct value and caret came back. The text driven by its input handler did not. Check the restoration events without causing duplicate side effects. |
+| P2 | UX-182 | Sam at 180% and replay at 150% | Find closes on Tab. Keep a search in progress when moving beyond its filters through the toolbar. At 150% Tab seven focused the sidebar button and discarded the visible search. |
+| P2 | UX-180 | Jordan and replay | Editing a bookmark moves across the window. Anchor the Edit menu by the sidebar button that opened it. Keep the star menu at the star. |
+| P2 | UX-181 | Jordan | Viewing bookmarks commits the edit. Make View bookmarks describe the save when it also confirms a changed title. |
+| P2 | UX-184 | Heavy | The active tab loses its subject. At 25 tabs the close control crowds out Logs in 721 · Logs. Keep the first useful word in view without moving close targets. |
+| P2 | UX-145 | Heavy and earlier rounds | Send live tabs to another window. Preserve unsaved work and running scripts across the two windows' separate rendering contexts. |
+| P2 | UX-183 | Sam | Small controls at high page zoom. At 200% the search count and controls still have their original size. Make browser controls independently scalable. |
+| P3 | UX-186 | Detector | The end of the filename disappears. Keep the distinguishing filename suffix in the Save bookmark row before the Enter hint. |
+| P3 | UX-187 | Sam | No matches offers little guidance. Offer a way to shorten a search or revisit active filters. Clear filters already appears on a filtered miss. |
+| P3 | WEB-34 | Casey | Checkbox size needs verification. Measure the painted size of a 22 px checkbox inside an input rule with 6 px padding and compare with Firefox. |
+
+The post-push `./mach build --release` was byte-identical to the reviewed
+build (`97c3f1d39c19`). A fresh combined run on three workers included
+all 363 regression IDs, 82 pointer and hover IDs and the history focus
+test. All 4,925 outcomes matched the separate runs. The warnings from
+`pointerevent_click_during_parent_capture.html` reflect mismatches
+with the stored expectations. Repeating all five variants eight times
+per build produced 432 passing subtests of 544 on each. On the mouse
+path pointerup can go to the parent while mouseup and click still go to
+the original child (WEB-33). A canceled pointerdown can still produce
+a compatibility mouse event. These are older failures.
+
+The [post-push 50-site comparison](classic-review/observations-round22-post.tsv)
+uses `round22-post` in the viewer. It records 20 similar, seven cosmetic,
+eight variants, eight gated, four incomplete, one disruptive and two
+unusable pairs. The Guardian crash did not recur. Python, the Guardian,
+Mastodon and Amazon completed all three probes this time. The sites
+varied between visits, including empty Firefox captures. Five Classic
+screenshots timed out. See the separate desktop frames for sites 19,
+21, 26, 34 and 43. Firefox exceeded 4096 MiB on AP.
+
+| 50 visits | Driver images | Focus | Scroll | Return | All three | Median peak MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Classic | 45 | 45 | 32 | 50 | 32 | 572.5 |
+| Firefox | 49 | 44 | 31 | 45 | 27 | 1492.5 |
+
+Section navigation and Back succeeded at all five available links in
+each browser. Against the original 24 full tasks, Classic reached 32.
+On matched sites the median load went from 1245 to 1238 ms (45 pairs)
+with only 20 individual sites faster. Response went from 11.6 to 12.0 ms
+(39) and reported memory from 458.5 to 491 MiB (50). Compared with
+the first Round 22 pass, matched loads went from 1217 to 1269 ms (45)
+and response from 16.4 to 12.0 ms (47). The timing changes across these
+two passes illustrate why a single run cannot establish a speedup.
+
+### Round 23 · Keep edits through Undo
+
+Open [the purchase note](classic-review/index.html#ux/328) to compare
+the same request just after Ctrl+Shift+T. The left field has the default.
+The right field contains the edited quote, with the caret before the last
+digit. Use **F** to compare Firefox. The next 22 steps cover the draft,
+pointer capture, Find, bookmarks and tabs. The [site comparison](classic-review/index.html#sites/round23/visual)
+opens the list of visible problems.
+
+#### What changed for the reviewer
+
+| Priority | ID | Observed result |
+|---|---|---|
+| P1 | UX-188 · Edited text lost on Undo | Enter elm 270 after Office printer. Open two quotes in the background. Close the draft with Ctrl+W, undo, middle-click it closed and undo again. Both recoveries and reload kept the edited value and position 21. Typing a produced 27a0. The original build lost the edit. Firefox kept the value without that caret. |
+| P2 | UX-185 · Missing feedback | Still open. [Before closing](classic-review/workflows/329-r23.png) the purchase form says Within budget. Firefox fired one trusted input event on Undo and the message came back. Classic restored the value without dispatching an edit. A new keystroke refreshed the validation. No automatic form submission or synthetic input was added. |
+| P2 | UX-179 · Hints over the next task | A [hover](classic-review/workflows/345-r23.png) still reveals the destination. After [opening the bookmark](classic-review/workflows/346-r23.png) no stale label covers the page. Ctrl+L also [dismisses a tab hint](classic-review/workflows/350-r23.png) with the pointer still. Keyboard focus continues to show hints. |
+| P2 | UX-182 and UX-165 · Leaving Find | At 150% page zoom [Tab seven](classic-review/index.html#ux/339) reached the sidebar button with the same query and count. Tab eight reached Menu. Escape leaves a [normal selection](classic-review/index.html#ux/334), ready to copy. A second Escape clears it. Reopening inspects it without moving the page. Enter advances with the active yellow highlight. Browser UI scaling remains open (UX-183). |
+| P2 | UX-180 and UX-181 · Editing from Bookmarks | Edit bookmark now [opens beside the row](classic-review/index.html#ux/344) in the sidebar. The second action explicitly says Save and view bookmarks for new or changed names. Unchanged saved titles still offer View bookmarks. |
+| P2 | UX-184 · Losing the title | [Alt+9](classic-review/index.html#ux/347) selects the last of 13 tabs. The active tab reads 721 · Logs in full. Only the generic page outline drops out on the tiled strip. Close controls retain their positions and size. |
+| P3 | UX-186 and UX-187 · Recovery cues | [A long path](classic-review/index.html#ux/343) keeps the filename suffix. After [a miss](classic-review/index.html#ux/342), Edit search selects the failed query. Clear filters still takes priority for filtered misses. |
+
+The prior eligibility check skipped all prefilled single-line editors.
+Identified text and search controls can now retain changes and deliberate
+deletions within the existing shared 16,384-code-unit budget. Restoration
+checks the URL, identity, original default, new value, opt-outs and focus.
+Anonymous prefilled inputs stay excluded. Dynamic forms can still lose
+state. See the [field policy](shell-api.md) and [desktop reproduction](../../etc/classic/README.md).
+
+#### Clicks on controls inside controls
+
+WEB-33 is fixed for the measured mouse cases. [Click Compare](classic-review/index.html#ux/332).
+The outer row takes capture on pointerdown. During release the old engine
+sent pointerup to the row but mouseup and click to the inner button.
+It also dispatched mouse events after a cancelled pointerdown. The
+new engine retains the capture target until the click and suppresses
+compatibility events through the last button release. A subsequent click
+again delivers the complete sequence. The five parent capture variants
+improved from 54 to 62 of 68 assertions. All six remaining failures
+involve touch. The separate sibling and chorded-button cases still
+have gaps.
+
+#### Fifty websites
+
+| Browser | Driver images | Focus | Scroll down | Return check | All three | Median peak RSS |
+|---|---:|---:|---:|---:|---:|---:|
+| Classic | 45 | 45 | 31 | 49 | 31 | 558 MiB |
+| Firefox | 49 | 46 | 35 | 45 | 30 | 1531.5 MiB |
+
+Both browsers followed and returned from all five distant section links
+found by the probe. The [visual ledger](classic-review/observations-round23.tsv)
+has 18 similar pairs, seven cosmetic differences, ten content variants,
+six gates, four incomplete pages, two disruptive differences and three
+unusable pages. GitLab (12) stacks project details over files. Discourse
+(24) lacks its sidebar and category layout. Internet Archive (35) lacks
+search and collections. Mastodon (23) showed a connection error and
+spinner. eBay (27) returned an error. AP (20) exceeded 4096 MiB in
+Firefox. Separate Classic desktop captures for Reuters, the Guardian,
+Reddit, Amazon and Figma leave driver results untouched. No login,
+checkout or video playback was attempted.
+
+Classic gained seven completed tasks from the original 24. Relative
+to the previous 32, Reuters gained a completion and the Guardian and
+Mastodon lost one each. Matched median loads changed from 1264.5 to
+1176.5 ms against the original (46 sites, 21 faster), response from
+11.6 to 11.2 ms (39, 23 faster) and reported RSS from 457 to 477 MiB
+(49, six lower). Compared with Round 22 after push, loads went from
+1269 to 1191 ms (47), response from 12.0 to 12.5 ms (49), in-page work
+stayed at 6.7 ms (44), focus went from 4.4 to 4.0 ms (44) and RSS from
+490 to 477 MiB (49). Traffic, changing pages and concurrent jobs affect
+these medians. The response and memory targets still need work.
+
+**WEB-31 and WEB-32 remain open.** The Guardian stopped on the
+unstable DOM assertion at `components/script/dom/document/document.rs:4922`,
+then received signal 11. The same fault occurred in Round 22.
+[Four extra trials](classic-review/round23-replays.tsv) with
+`RUST_BACKTRACE=full` alternating the two builds reached focus, scroll
+and return. None reproduced the crash. All four screenshot requests
+timed out around six seconds and the following command took another
+4037–4070 ms, including 17–27 ms of in-page work. Keep the original
+crash in the cohort. The root cause is still unknown.
+
+#### Verification and revision
+
+Two release builds produced SHA-256 prefix `c96303a395bc` in 3m47s and
+18.64s. All 44 shell and three Servo tests, 38 isolated accessibility
+and four context menu tests passed. The frontend, field recovery and
+Find suites passed 241, 29 and 22 checks. Fourteen desktop modes and
+the separate AT-SPI run passed. The [WPT measurements](measurement-notes.md#22-december-2026-mouse-release-and-pointer-capture)
+include 11 repeatable gains, one variable iframe improvement and
+no new failing outcomes. Existing failures and three leaked semaphores
+at regression harness shutdown remain. Firefox opened the review, the
+portable comparison of purchase notes and the live site ledger.
+Python lint, formatting and diff checks passed. Tidy still reports
+existing EyeDropper comments and file ending, dependency licenses,
+duplicates and advisories. The release and library builds mounted the
+committed `components/script/coop.rs` to exclude an unrelated local edit.
+
+On `origin/improvement/classic-daily-driver`, `814296ca9fb` changes
+pointer dispatch and Find selection, `d6bef4dbc09` changes the shell,
+`76fb2fff0bb` adds tests, `3dade3d5164` removes resolved expectations
+and `dba0202a64f` adds the graphical comparison. UX-145, UX-183,
+UX-185, WEB-31, WEB-32, touch capture and several site gaps remain.
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`
