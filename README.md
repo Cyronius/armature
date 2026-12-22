@@ -79,7 +79,7 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | [DOM Parsing](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 94 | 78.69% (58/94) | 43.5% | 49.31% |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% |
 | Clipboard | 61 | 71.50% | 25.8% | 93.40% |
-| [Focus](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 43 | 90.70% | 60.9% | 98.84% |
+| [Focus](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 43 | 90.70% | 60.9% | 98.84% |
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% |
 | WebNN | 598 | 0.43% | — | 1.84% |
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% |
@@ -139,17 +139,20 @@ in-flight responses.
 | [Text areas](docs/armature/measurement-notes.md#22-december-2026-editing-and-live-feedback) | 28 | 99.55% | 98.21% |
 | [Output element](docs/armature/measurement-notes.md#22-december-2026-editing-and-live-feedback) | 4 | 100.00% | 100.00% |
 | [Accessible names, selected files](docs/armature/measurement-notes.md#22-december-2026-accessible-navigation) | 5 | 95.11% | 0.00% |
-| [Language selectors](docs/armature/measurement-notes.md#21-december-2026-language-and-relational-selectors) | 45 | 97.78% | 100.00% |
+| [Language selectors](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 45 | 97.78% | 100.00% |
 | [Visited selectors and inheritance](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 9 | 88.89% | 88.89% |
 | [CSSOM zoom and resize](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 7 | 100.00% | 85.71% |
 | [Click dispatch and keyboard modifiers](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 11 | 99.38% | 97.18% |
-| [Checkbox appearance and activation](docs/armature/measurement-notes.md#21-december-2026-checkbox-appearance-and-relational-restyles) | 10 | 100.00% | 70.00% |
+| [Background border files](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 82 | — | 76.83% |
+| [CSS Borders top-level files](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 13 | 70.84% | 68.53% |
+| [Outline files](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 57 | 79.47% | 82.46% |
+| [Checkbox appearance and activation](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 10 | 100.00% | 70.00% |
 | [Console](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 19 | 73.68% | 62.41% |
 | [Keyboard activation](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 1 | 100.00% | 25.00% |
 | [Escape and dialog cancellation](docs/armature/measurement-notes.md#21-december-2026-escape-and-dialog-cancellation) | 10 | 100.00% | 100.00% |
-| [Selector invalidation](docs/armature/measurement-notes.md#21-december-2026-language-and-relational-selectors) | 145 | 96.87% | 86.69% |
+| [Selector invalidation](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 145 | 96.87% | 86.69% |
 | [Selection API](docs/armature/measurement-notes.md#21-december-2026-selector-invalidation-and-find) | 4 | 100.00% | 75.00% |
-| [Relational selectors](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 26 | 100.00% | 96.15% |
+| [Relational selectors](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 26 | 100.00% | 96.15% |
 | [Keyboard scrolling and fragment focus](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 2 | 100.00% | 50.00% |
 | [Form control placeholders](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 8 | 100.00% | 100.00% |
 | [Focus selectors](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 79 | 96.20% | 86.64% |
@@ -839,7 +842,9 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
   updates descendants that can match a different `:lang()`, even when the ancestor's
   computed style stays the same. Subject-only `:has()` changes can stay local.
   Sibling searches, non-subject anchors and filtered sibling indexes still include
-  neighboring subtrees.
+  neighboring subtrees. Unrelated class changes skip unchanged class dependencies.
+- **Thin borders at fractional zoom**. Preserve a visible device pixel on CSS boxes
+  and controls at zoom levels where rounding previously dropped an edge.
 - **Filtered child selector invalidation**: Attribute and pseudo-class state changes now restyle
   siblings whose index may change under `:nth-child(... of <selector>)` or
   `:nth-last-child(... of <selector>)`, including direct children of shadow roots and descendants
@@ -1072,6 +1077,9 @@ Recovery data for fields never enters the saved session. Private windows skip un
   once to reopen the recoverable tabs together, including their groups and navigation history.
   The toolbar shows how many tabs are selected. Click that count to clear the selection.
   Closing selected tabs chooses the next surviving neighbor on the right, then the left.
+  Closing a parent keeps the remaining tabs in strip order. Nested links remain
+  reachable by Ctrl+Tab beyond nine levels. The close menu shows Ctrl/Cmd+W
+  on the active tab or selection. Undo includes a count for groups of tabs.
   Single tabs reopen in position. A temporary **Undo close** button also appears
   for a single recoverable close and includes the title when space allows. On crowded strips the button moves to the navigation
   toolbar, keeping the last close target in place. The main menu identifies the last closed
@@ -1094,6 +1102,7 @@ Recovery data for fields never enters the saved session. Private windows skip un
   **View bookmarks** or click outside the editor to keep a new name.
   In Classic, press Escape or click × beside **Bookmark name** to cancel a new save
   or leave an existing bookmark unchanged.
+  The sidebar marks a new bookmark as pending. After saving, use **View bookmarks** beside the star.
   After removing a bookmark, click **Undo removal** within 12 seconds to restore it.
   Hover a bookmark or focus it from the keyboard to inspect its title and destination.
   To rename or remove a saved bookmark, use the star or right-click its toolbar or sidebar entry.
@@ -1111,7 +1120,7 @@ Recovery data for fields never enters the saved session. Private windows skip un
   Changing zoom during Find shows the percentage. In narrow windows it appears briefly at the bottom.
   After Escape, reopening Find on the same page selects the last query and
   restores its filters. Classic checks the current selection before showing a match number.
-  If you cleared the selection, the total appears on its own. Press F3 to repeat
+  If you cleared the selection, choose **Show match** or press Enter. Press F3 to repeat
   the previous search even from an empty Find field.
   If a filter leaves no matches, choose **Clear filters** (**Clear** in narrow windows) to retry the same text.
   Use Match case (Alt+C) and Whole words (Alt+W) to refine the search. Find looks within
@@ -1239,9 +1248,9 @@ numbers above were measured.
   relationship separately, and WebDriver still lacks the computed name command.
   The [AT-SPI test](etc/classic/README.md#keyboard-focus-through-linux-accessibility)
   checks traversal, events and text ranges. Screen reader speech and virtual cursor movement remain unverified.
-- Relative selectors remain experimental. A card matching `.card:has(img)` can restyle
-  without changing its neighbors. Some dynamic matches still fail. Enabling the preference
-  can cause long pauses on large pages. See the [desktop trials](docs/armature/classic-usability.md#web-11--the-missing-style-path).
+- The desktop shell now enables `:has()`. Some dynamic matches still fail and changing
+  a matching class can be expensive on large lists. Compare with
+  `--pref=layout_css_has_selector_enabled=false` in [the desktop trials](docs/armature/classic-usability.md#round-21--keep-every-tab-in-reach).
 - CSS counter support still lacks some predefined and custom numbering systems, counter-style descriptors, and
   `CSSCounterStyleRule` mutation. Four reversed-list counter scope reftests still fail.
 - `margin-trim` still needs flex and grid item trimming and some block fragmentation cases; its WPT directory remains

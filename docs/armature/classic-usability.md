@@ -3015,6 +3015,154 @@ live tab transfers (UX-145), spelling (UX-164), close hints (UX-163),
 dismissed Find highlighting (UX-165) and the compatibility gaps above.
 Independent scoring and the clean streak remain open.
 
+### Independent review of Round 20 · cf3cf6663ad
+
+Method: dual-agent (A: alex20, jordan20, sam20, riley20, casey20, heavy20, convert20 · B: detector20)
+
+The verified feature tip was `cf3cf6663adaa37bc819141316ed78faa1682dbf`.
+Classic averaged **34.71/40** (243/7), down from 35.71.
+Firefox averaged 33.43. All seven reached 32. The high-severity shortcut
+mismatch keeps the clean streak at **zero**. Tasks varied between reviews.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 3 3 4 4 4 3 4 3 4 4 | 36 | 33 | Compared freight charges, corrected a Find typo and restored a two-tab batch and a draft. Undo omitted the batch size. The Word filter was hard to interpret. |
+| Jordan | 3 4 4 3 3 3 4 4 4 3 | 35 | 34 | Recovered a lunch order after a missing PDF. The sidebar counted an unsaved bookmark. The receipt appeared far from the star, and editing looked different from saving. |
+| Sam | 4 3 4 4 3 3 4 3 3 4 | 35 | 32 | Found job 14, visited the guide and returned to its checkbox at 150%. Edges disappeared at fractional zoom. Filter labels and resuming a match needed explanation. |
+| Riley | 3 4 3 3 3 3 4 3 3 3 | 32 | 35 | Restored a shipping draft after checking policy and rates across six tabs. Survivors changed order twice. The undo shortcut disappeared in a crowd and the action wrapped. |
+| Casey | 3 4 4 3 4 4 4 3 4 4 | 37 | 34 | Recovered the project code and mileage through Close, Back and tab changes. A displaced tab kept its hover color after undo. The recovery action wrapped. |
+| Heavy daily driver | 3 4 4 3 4 3 3 3 4 4 | 35 | 32 | Reconciled 24 invoices across two windows and restored three in order. An old policy preview lingered. Five tabs fit against nine. No move to a new window in the selection menu. |
+| Firefox convert | 4 4 4 3 2 3 3 3 4 3 | 33 | 34 | Completed a travel request with a copied rate and a recovered caret. The inactive tab menu advertised Ctrl+W. It closed the active request instead of the outlined policy tab. |
+
+Each reviewer used isolated Linux sessions at 1000 × 740. All seven
+finished their chosen local workflows. The Impeccable detector flagged
+address padding again. The centered text had about eight clear pixels
+above and below. Its independent timetable test verified case and word
+filtering, wraparound and the persistent highlight. No CDP detector,
+console or overlay was available. Keyboard and pixel checks do not
+cover full screen reader speech.
+
+A separate replay following links twelve levels deep found a reachability
+problem. Classic counted ten tabs but Ctrl+Tab returned to the first.
+Firefox reached Leaf at position twelve. In a different replay, removing
+a restored parent put Elm first instead of last in Classic. Repeating
+the close selected Elm. Firefox preserved the order. The first Firefox
+trial sent Undo too early. The repeat waited for the window change.
+
+| Priority | ID | Reports | Action |
+|---|---|---|---|
+| P1 | UX-163 | Convert and earlier round | Shortcut closes a different tab. Right-click an inactive policy tab while writing. The outlined tab's close row advertises Ctrl+W, which closes the draft. Reserve this shortcut label for the active tab or current selection. |
+| P1 | UX-166 | Engineering replay | Deep tabs vanish from the strip. Ctrl+click a link and press Ctrl+Tab repeatedly. On step ten the count grows but the switch wraps to tab one. Keep every tab reachable at any opener depth. |
+| P2 | UX-167 | Riley twice | Surviving tabs reorder. Reopen a parent, open three more children and close the parent. A prior child jumps ahead of the newer group. Preserve visible order through close and undo. |
+| P2 | UX-155 | Alex, Casey, Riley and convert | Undo scope and wrapping. Close two quotes together. Show the number recoverable. Keep the action on one line, trim the title first and expose the shortcut when space allows. |
+| P2 | UX-168 | Sam and replay | Borders vanish at fractional zoom. Magnify checklists to 150% and 170%. Right and bottom edges disappear on both boxes and controls. Preserve a pixel of paint on thin borders. |
+| P2 | UX-169 | Heavy twice | Stale link preview. Shift-click a link into another window and return via the tab picker. A preview for the previous window can linger. Clear obsolete hover when a window loses focus. |
+| P2 | UX-170 | Casey twice | Stale tab hover on recovery. Close the first tab, right-click its neighbor, Escape and reopen without moving the pointer. The displaced tab keeps its fill. Reevaluate the pointer target after reordering. |
+| P2 | UX-34 | Jordan and earlier rounds | Ambiguous bookmark progress. Save from Bookmarks. The list counts a pending entry before confirmation. Label that state and provide a visible route to the saved entry. |
+| P2 | UX-81 | Sam and Alex | Abbreviated Find filters. At 1000 pixels Aa and Word require interpretation. Show full labels when the query leaves room. |
+| P2 | UX-171 | Sam | Unlocated search result. Clear the selection then return to Find. The count alone gives no indication of how to reach the match. Explain the Enter action. |
+| P2 | UX-77 | Heavy and earlier rounds | Few tabs fit. Compare 24 invoices in both browsers. Classic shows five against Firefox's nine. Provide a denser layout without moving adjacent close targets. |
+| P2 | UX-145 | Heavy and earlier rounds | Move selected tabs to a window. Transfer selected pages intact between windows, preserving running scripts and history. Each window currently uses a separate graphics context. |
+| P3 | UX-165 | Detector and earlier rounds | Highlight survives dismissal. After Escape, the same yellow match remains visible during address editing. Distinguish ongoing search from ordinary text selection. |
+
+### Round 21 · Keep every tab in reach
+
+Open [the viewer](../../etc/classic/README.md) at `#ux/280`. Step through
+the 21 new cases or use **Site results** and choose `round21`. Compare
+`round20`, `round20-has` and `round21` on sites 12, 29 and 32.
+The last two use relational selectors. The first two use the same binary.
+
+#### Everyday use
+
+| Severity | Finding | Result on the release desktop |
+|---|---|---|
+| High | UX-163 · Issuing a shortcut for the wrong tab | The [inactive menu](classic-review/workflows/280-r21.png) omits Ctrl+W. It remains on the active tab or a selection. Ctrl+W still acts on the active tab or selection. |
+| High | UX-166 · Missing nested tabs | Twelve consecutive linked pages are now reachable, including [Jet at ten](classic-review/workflows/288-r21.png). The [previous build](classic-review/workflows/288-r20.png) wrapped to Atlas. |
+| Medium | UX-167 · A surviving tab changes position | The first build still selected Elm after a second close. Preserving the positions of promoted children put [Birch first](classic-review/workflows/287-r21.png) through both cycles, as in Firefox. |
+| Medium | UX-168 · Missing edges | The three rows of [boxes at 150%](classic-review/workflows/291-r21.png) went from 0 to 36 enclosed interiors, and 32 to 36 at 170%. The desktop check passed on both browsers. |
+| Medium | UX-77, UX-155 · Crowded tabs | Seven titles fit at 1000 px, up from five, against nine in Firefox. The next pointer target stays fixed when a range is selected. Undo shows a batch count, a one-line action and a shortcut when space permits. |
+| Medium | UX-34 · Save feedback | The sidebar no longer lists a pending bookmark as saved. The menu can still obscure part of the pending label. Clicking View bookmarks beside the star opened the saved entry. |
+| Medium | UX-81, UX-171 · Find | Short queries show both filter names. A [cleared selection](classic-review/workflows/297-r21.png) offers Show match. Click and Enter both reached 1/1. Long queries still abbreviate the filters and clip the query. |
+
+UX-169 remains under observation. Losing window focus clears the hover
+target. A two-window picker replay returned to Atlas without an obsolete
+preview on either version. UX-170 remains open. Birch kept its earlier
+fill until pointer motion after undo. Test switching windows under a
+real window manager as well as isolated XWayland.
+
+#### Selectors, page layout and latency
+
+The desktop web shell now enables `:has()`. In the
+[grid fixture](../../etc/classic/relational-grid.html), removing and
+replacing Hall gave 5, 4 and 5 separate positions on each of three trials
+with the switch on, compared with 1, 1 and 1 when off. Both builds showed
+this difference. The [Round 20 experiment](classic-review/observations-round20-has.tsv)
+restored five IKEA tiles, the available width of GitLab's project panel
+and the height of Vimeo's opening section. The 50 visits with this
+switch had 47 driver captures, 45 focus, 31 scroll and 50 return
+successes. On 48 paired loads the median fell from 1219.5 to 1068.5 ms.
+The later run did not sustain that speed.
+
+On a [2,000-row list](classic-review/selector-classes.tsv) unrelated
+class changes now skip work on unchanged classes. The median of six
+trial medians fell from 6.36 to 0.645 ms. Changing the matching sibling
+class rose from 5.98 to 6.98 ms (WEB-30). Selecting an item took 0.635
+then 0.625 ms. All 12 trials passed the style checks, including exact
+class attribute order. Both binaries used the preference. Shared load
+and separate desktop visits limit timing comparisons.
+
+| 50 visits | Driver images | Focus | Scroll | Return | All three |
+|---|---:|---:|---:|---:|---:|
+| Original Classic | 39 | 34 | 24 | 39 | 24 |
+| Round 20 | 45 | 44 | 32 | 49 | 32 |
+| Round 21 | 45 | 45 | 31 | 49 | 31 |
+| Firefox | 49 | 46 | 31 | 44 | 27 |
+
+The 50 pairs used release `fa05d46965d6`. Only Classic tab ordering
+changed afterward. npm received a verification page with no scrolling.
+Reuters, Guardian, Reddit, Figma and Naver required separate desktop
+captures. Firefox exceeded the memory limit at Guardian and AP.
+Section and Back worked on 5/5 available Classic and 4/4 Firefox links.
+
+Across 43 matched loads against Round 20 the median went from 1182
+to 1207 ms. Response stayed at 14.4 ms on 48 pairs. Focus went from
+4.5 to 4.1 ms on 44. Median peak process tree RSS across 50 visits
+was 576 MiB for Classic and 1513.5 MiB for Firefox. Against the original,
+paired load times fell from 1245 to 1170 ms (43 pairs) but driver
+response rose from 11.6 to 12.6 ms (39) and reported RSS from 458.5
+to 504.5 MiB (50). Responsiveness remains an open goal.
+
+The [full visual ledger](classic-review/observations-round21.tsv)
+records 18 similar, seven cosmetic, nine variants, seven gated, five
+incomplete, two disruptive and two unusable comparisons. GitLab (12)
+still puts the files below the fold and Discourse (24) serves a sparse
+list. eBay (27) returned an error in Classic. Neither browser displayed
+the Internet Archive search (35) or the Naver news grid (47). IKEA
+(29) restored its tile layout but lacked a complete load timing.
+
+#### Verification and revision
+
+The final `./mach build --release` produced SHA-256 prefix `f9bcc3f4c2d4`.
+Library tests passed 44 shell and three Servo cases. Four context
+menu checks passed. Of 38 isolated accessibility tests, 37 returned
+cleanly. The basic attribute role test printed PASS then exited 139.
+All 12 fresh processes passed. Keep monitoring the shutdown crash.
+The frontend, recovery and Find runs passed 229, 20 and 22 checks.
+Desktop order, border pixels, selection, strip navigation, history,
+editing, focus, links, reload, keyboard boundaries and AT-SPI passed.
+[WPT results](measurement-notes.md#22-december-2026-borders-and-selector-changes)
+show stable border and selector runs and variable iframe results.
+Python lint and diff checks passed. Tidy still reports the existing
+EyeDropper comments and EOF, licenses, duplicate crates and advisories.
+Firefox displayed the review, workflow and website views.
+
+On `origin/improvement/classic-daily-driver`, `8f6169fca4b` limits selector
+work, `4a34b18a4fb` preserves edges, `d68ed9a5b08` updates the desktop
+preference, `31d1f7619e0` changes Classic, `1203442d7eb` adds checks and
+`bfac283f697` records the comparison. Live transfers (UX-145), spelling
+(UX-164), hover, dismissed Find highlights (UX-165), the site gaps and
+independent scoring remain open.
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

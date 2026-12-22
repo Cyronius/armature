@@ -1,5 +1,44 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 borders and selector changes
+
+Compare Linux releases `2c25615606f2` and `fa05d46965d6` (SHA-256
+prefixes). A final Classic tab ordering adjustment produced
+`f9bcc3f4c2d4`, used for the repeat focus and desktop checks.
+Use `./mach test-wpt --release --processes 2 --log-raw` with the paths
+below and software rendering. WPT already enables relational selectors.
+Average each file's passing fraction or its single result, comparing
+exact test IDs from [Firefox 161.0][timing-firefox-report]. Rows
+overlap. The last full-suite run and top-level CSS and HTML rows stand.
+
+| Selection | Files | Round 20 | Round 21 | Firefox |
+|---|---:|---:|---:|---:|
+| `css/css-backgrounds/border*.html` | 82 | 76.83% | 76.83% | — |
+| `css/css-borders/*.html` | 13 | 68.53% | 68.53% | 70.84% |
+| Files with `outline` in this set or `css/css-ui/*outline*.html` | 57 | 82.46% | 82.46% | 79.47% |
+| [Checkbox subset](#21-december-2026-checkbox-appearance-and-relational-restyles) | 10 | 70.00% | 70.00% | 100.00% |
+| `css/selectors/invalidation` | 145 | 86.69% | 86.69% | 96.87% |
+| `css/selectors/has-*.html` | 26 | 96.15% | 96.15% | 100.00% |
+| `css/selectors/i18n` | 45 | 100.00% | 100.00% | 97.78% |
+| `html/interaction/focus` | 208 | 80.94% | 80.94% | 55.19% |
+| `focus`, repeat | 43 | 97.67% | 98.84% | 90.70% |
+
+The Firefox report lists all 82 background filenames in `css/css-borders`
+instead. Their relocated average is 98.78%. The exact paths are missing.
+The first four rows cover 161 files with 339 identical outcomes. See
+[the desktop check](../../etc/classic/README.md#tab-order-and-border-paint)
+for differences at 150% and 170%. The 363-file run retained all 4,552
+outcomes, including the existing unexpected `scrollTo-zoom.html` failure.
+
+The [320-file run](#22-december-2026-counter-layout-and-keyboard-scrolling)
+matched 1,317 of 1,320 outcomes. Initial root focus was 100% vs 97.09%.
+Eight more runs of the two differing files on each binary gave 32/32
+passing subtests on each for `focus-event-after-switching-iframes.sub.html`.
+For `iframe-activeelement-after-focusing-out-iframes.html`, same-site
+passed 4 then 2 times and different-site passed 2 then 4 times out of
+eight. Each build passed six out of sixteen. No expectation changes.
+An upstream executable was unavailable.
+
 ## 22 December 2026 focus styles and link recovery
 
 Compare release binaries `4852282e4a99` (Round 19) and `2c25615606f2`
