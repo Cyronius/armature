@@ -1469,6 +1469,96 @@
       "Recover a removed bookmark",
       "",
       "Save the name wed, open Ctrl+D again and choose Remove. In Firefox and Round 17 try Ctrl+Z. In Round 18 click Undo removal within 12 seconds. Open Ctrl+B and look for wed."
+    ],
+    [
+      "Keyboard",
+      "Get back to the first field",
+      "",
+      "Find Garden, open the ninth link, go Back, use Ctrl+Home, reset zoom and press Tab. Look for the outline around Handover. The previous build jumps back to the ninth link."
+    ],
+    [
+      "Windows",
+      "Recover the last tab",
+      "",
+      "Shift+click the first station. Type urgent in the new window, close its only tab with Ctrl+W, then reopen the window with Ctrl+Shift+N. Check the text and the focus ring."
+    ],
+    [
+      "Windows",
+      "Recover the selected draft",
+      "",
+      "Open the same address twice in the second window with Alt+Enter. Type urgent and west in separate tabs. Close the window, confirm if asked, then reopen. Check that west is selected."
+    ],
+    [
+      "Windows",
+      "Separate identical addresses",
+      "",
+      "Press Alt+1 in the restored window. The first draft should still say urgent. Both tabs have exactly the same address."
+    ],
+    [
+      "Windows",
+      "Switch back to the second draft",
+      "",
+      "Press Alt+2. Check for west. Firefox restores both notes without putting the caret in the field on this run."
+    ],
+    [
+      "Find",
+      "Keep the match after Escape",
+      "",
+      "With Garden highlighted, right-click a tab then press Escape. Look for the text and count at the top in Classic and below the page in Firefox."
+    ],
+    [
+      "Find",
+      "Repeat after Back",
+      "",
+      "Return to the register, move to its start, then press Ctrl+F. Check which text is selected. In Classic the fresh count belongs to this page."
+    ],
+    [
+      "Bookmarks",
+      "Read the save choices",
+      "",
+      "Use Ctrl+D and type wed. Compare the labels for keeping and cancelling this new bookmark."
+    ],
+    [
+      "Bookmarks",
+      "Cancel with the pointer",
+      "",
+      "Click × beside Bookmark name in Classic. Use Escape in Firefox. Open Bookmarks with Ctrl+B and check whether the register was saved."
+    ],
+    [
+      "Sidebar",
+      "Keep Close in reach",
+      "",
+      "Open Bookmarks and shrink the window from 1000 to 470 pixels. Compare the right edge of Bookmarks and the first letters of the register. The black area is outside the window."
+    ],
+    [
+      "Sidebar",
+      "Widen with Bookmarks open",
+      "",
+      "Return the same window to 1000 pixels. The panel width should match the original without reopening the sidebar."
+    ],
+    [
+      "Tabs",
+      "Tell selection from activity",
+      "",
+      "Open two copies with Alt+Enter. Press Alt+1 and Ctrl+click the second tab. Look for the current tab and the wording at the right of the strip."
+    ],
+    [
+      "Tabs",
+      "Act on both copies",
+      "",
+      "Right-click the second selected tab. Compare actions that mention both tabs, including Pin and Move to a new group."
+    ],
+    [
+      "Tabs",
+      "Read the Undo target",
+      "",
+      "Open a copy with Alt+Enter, then close the new tab. Look for the page title beside Undo close. In Classic it appears when the remaining tabs have room."
+    ],
+    [
+      "Tabs",
+      "Keep the queue visible",
+      "",
+      "Pin the first of two tabs, open ten more, and check how much of the visible titles fits beside the overflow controls. Compare the same Classic task at 1000 pixels."
     ]
   ],
   "series": {
@@ -4265,6 +4355,158 @@
         "image": "workflows/245-r18.png",
         "note": "Recover a removed bookmark",
         "title": "Recover a removed bookmark"
+      },
+      "246": {
+        "image": "workflows/246-r18.png",
+        "note": "Get back to the first field",
+        "title": "Get back to the first field"
+      },
+      "247": {
+        "image": "workflows/247-r18.png",
+        "note": "Recover the last tab",
+        "title": "Recover the last tab"
+      },
+      "248": {
+        "image": "workflows/248-r18.png",
+        "note": "Recover the selected draft",
+        "title": "Recover the selected draft"
+      },
+      "249": {
+        "image": "workflows/249-r18.png",
+        "note": "Separate identical addresses",
+        "title": "Separate identical addresses"
+      },
+      "250": {
+        "image": "workflows/250-r18.png",
+        "note": "Switch back to the second draft",
+        "title": "Switch back to the second draft"
+      },
+      "251": {
+        "image": "workflows/251-r18.png",
+        "note": "Keep the match after Escape",
+        "title": "Keep the match after Escape"
+      },
+      "252": {
+        "image": "workflows/252-r18.png",
+        "note": "Repeat after Back",
+        "title": "Repeat after Back"
+      },
+      "253": {
+        "image": "workflows/253-r18.png",
+        "note": "Read the save choices",
+        "title": "Read the save choices"
+      },
+      "254": {
+        "image": "workflows/254-r18.png",
+        "note": "Cancel with the pointer",
+        "title": "Cancel with the pointer"
+      },
+      "255": {
+        "image": "workflows/255-r18.png",
+        "note": "Keep Close in reach",
+        "title": "Keep Close in reach"
+      },
+      "256": {
+        "image": "workflows/256-r18.png",
+        "note": "Widen with Bookmarks open",
+        "title": "Widen with Bookmarks open"
+      },
+      "257": {
+        "image": "workflows/257-r18.png",
+        "note": "Tell selection from activity",
+        "title": "Tell selection from activity"
+      },
+      "258": {
+        "image": "workflows/258-r18.png",
+        "note": "Act on both copies",
+        "title": "Act on both copies"
+      },
+      "259": {
+        "image": "workflows/259-r18.png",
+        "note": "Read the Undo target",
+        "title": "Read the Undo target"
+      },
+      "260": {
+        "image": "workflows/260-r18.png",
+        "note": "Keep the queue visible",
+        "title": "Keep the queue visible"
+      }
+    },
+    "Round 19 · Classic": {
+      "246": {
+        "image": "workflows/246-r19.png",
+        "note": "Get back to the first field",
+        "title": "Get back to the first field"
+      },
+      "247": {
+        "image": "workflows/247-r19.png",
+        "note": "Recover the last tab",
+        "title": "Recover the last tab"
+      },
+      "248": {
+        "image": "workflows/248-r19.png",
+        "note": "Recover the selected draft",
+        "title": "Recover the selected draft"
+      },
+      "249": {
+        "image": "workflows/249-r19.png",
+        "note": "Separate identical addresses",
+        "title": "Separate identical addresses"
+      },
+      "250": {
+        "image": "workflows/250-r19.png",
+        "note": "Switch back to the second draft",
+        "title": "Switch back to the second draft"
+      },
+      "251": {
+        "image": "workflows/251-r19.png",
+        "note": "Keep the match after Escape",
+        "title": "Keep the match after Escape"
+      },
+      "252": {
+        "image": "workflows/252-r19.png",
+        "note": "Repeat after Back",
+        "title": "Repeat after Back"
+      },
+      "253": {
+        "image": "workflows/253-r19.png",
+        "note": "Read the save choices",
+        "title": "Read the save choices"
+      },
+      "254": {
+        "image": "workflows/254-r19.png",
+        "note": "Cancel with the pointer",
+        "title": "Cancel with the pointer"
+      },
+      "255": {
+        "image": "workflows/255-r19.png",
+        "note": "Keep Close in reach",
+        "title": "Keep Close in reach"
+      },
+      "256": {
+        "image": "workflows/256-r19.png",
+        "note": "Widen with Bookmarks open",
+        "title": "Widen with Bookmarks open"
+      },
+      "257": {
+        "image": "workflows/257-r19.png",
+        "note": "Tell selection from activity",
+        "title": "Tell selection from activity"
+      },
+      "258": {
+        "image": "workflows/258-r19.png",
+        "note": "Act on both copies",
+        "title": "Act on both copies"
+      },
+      "259": {
+        "image": "workflows/259-r19.png",
+        "note": "Read the Undo target",
+        "title": "Read the Undo target"
+      },
+      "260": {
+        "image": "workflows/260-r19.png",
+        "note": "Keep the queue visible",
+        "title": "Keep the queue visible"
       }
     },
     "Firefox": {
@@ -5802,6 +6044,66 @@
         "image": "workflows/245-ff.png",
         "note": "Recover a removed bookmark",
         "title": "Recover a removed bookmark"
+      },
+      "246": {
+        "image": "workflows/246-ff.png",
+        "note": "Get back to the first field",
+        "title": "Get back to the first field"
+      },
+      "247": {
+        "image": "workflows/247-ff.png",
+        "note": "Recover the last tab",
+        "title": "Recover the last tab"
+      },
+      "248": {
+        "image": "workflows/248-ff.png",
+        "note": "Recover the selected draft",
+        "title": "Recover the selected draft"
+      },
+      "249": {
+        "image": "workflows/249-ff.png",
+        "note": "Separate identical addresses",
+        "title": "Separate identical addresses"
+      },
+      "250": {
+        "image": "workflows/250-ff.png",
+        "note": "Switch back to the second draft",
+        "title": "Switch back to the second draft"
+      },
+      "251": {
+        "image": "workflows/251-ff.png",
+        "note": "Keep the match after Escape",
+        "title": "Keep the match after Escape"
+      },
+      "252": {
+        "image": "workflows/252-ff.png",
+        "note": "Repeat after Back",
+        "title": "Repeat after Back"
+      },
+      "253": {
+        "image": "workflows/253-ff.png",
+        "note": "Read the save choices",
+        "title": "Read the save choices"
+      },
+      "254": {
+        "image": "workflows/254-ff.png",
+        "note": "Cancel with the pointer",
+        "title": "Cancel with the pointer"
+      },
+      "257": {
+        "image": "workflows/257-ff.png",
+        "note": "Tell selection from activity",
+        "title": "Tell selection from activity"
+      },
+      "258": {
+        "image": "workflows/258-ff.png",
+        "note": "Act on both copies",
+        "title": "Act on both copies"
+      },
+      "259": {
+        "image": "workflows/259-ff.png",
+        "note": "Read the Undo target",
+        "title": "Read the Undo target"
       }
     }
   }

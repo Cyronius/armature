@@ -1816,14 +1816,189 @@
         }
       ],
       "cleanReviews": 0
+    },
+    {
+      "name": "Round 18",
+      "revision": "3f1bae4469a",
+      "scores": [
+        34,
+        32,
+        33,
+        38,
+        35,
+        30,
+        36
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 4 3 3 3 4 3 4 3",
+          "firefox": "33",
+          "text": "Recovered both reports, restored the draft caret and completed a release decision. Hover looked stronger than the active tab, and the × for deselect looked like Close.",
+          "evidence": 257
+        },
+        {
+          "heuristics": "3 3 3 3 3 3 4 3 4 3",
+          "firefox": "35",
+          "text": "Recovered a visitor form, saved a directory and returned with desk 42. Save guidance conflicted and clicking × kept the default name with an empty address field.",
+          "evidence": 254
+        },
+        {
+          "heuristics": "3 4 3 3 3 3 3 4 3 4",
+          "firefox": "33",
+          "text": "Found the ninth desk at 200% and completed the note by keyboard. After Back and Ctrl+Home, Tab jumped to the old link. Nine reverse steps regained the input.",
+          "evidence": 246
+        },
+        {
+          "heuristics": "3 4 4 3 4 4 4 4 4 4",
+          "firefox": "33",
+          "text": "Kept the incident reply and the reading position at row 74 across closing and reopening. The two previously purple reference links returned to blue."
+        },
+        {
+          "heuristics": "3 4 3 3 4 3 3 4 4 4",
+          "firefox": "33",
+          "text": "Reopened the draft and confirmed a reservation for 11 after an interruption. Dismissing the tab menu left a highlight without Find.",
+          "evidence": 251
+        },
+        {
+          "heuristics": "3 4 3 3 3 3 3 3 2 3",
+          "firefox": "35",
+          "text": "Managed 24 checks and a second window. Ctrl+Shift+T recovered the checklist draft. Ctrl+Shift+N reopened the other window without the note.",
+          "evidence": 247
+        },
+        {
+          "heuristics": "3 4 4 3 4 3 4 4 4 3",
+          "firefox": "33",
+          "text": "Reopened a weekly update, continued typing at the caret and copied a match. The old links lost color and the F3 hint omitted the search term.",
+          "evidence": 252
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P1",
+          "id": "UX-151",
+          "title": "Window undo loses a draft",
+          "evidence": 247,
+          "result": "Shift+click a desk link, type a note, Ctrl+W on the final tab, then Ctrl+Shift+N in the first window. Recover eligible fields without writing them to the session file."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-152",
+          "title": "Tab jumps after Ctrl+Home",
+          "evidence": 246,
+          "result": "Find Garden, follow the ninth link, go Back, press Ctrl+Home then Tab. Start from the first control when the document has focus. Preserve editing behavior."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-34",
+          "title": "Conflicting save state",
+          "evidence": 254,
+          "result": "A new star says Bookmark saved and Enter to keep. The × abandons the edit, keeps the original bookmark and empties the address. Make Save and Cancel explicit."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-127",
+          "title": "Visited ink resets on undo",
+          "evidence": null,
+          "result": "Follow two local references. Reopen the draft tab. Both cues vanish. Limit recovery to that document and its actual links."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-156",
+          "title": "Hover competes with the current tab",
+          "evidence": 257,
+          "result": "Select Amber then Ctrl+click Blue. The inactive tab appears brighter and Clear looks like Close. Distinguish the current document and name Clear."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-137",
+          "title": "Find disappears behind a menu",
+          "evidence": 251,
+          "result": "Right-click a tab with Find open, then Escape. The highlight outlives its controls. Restore the same query, count and focus."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-153",
+          "title": "Missing prior query",
+          "evidence": 252,
+          "result": "After a round trip Ctrl+F gives an empty field. Let the user verify and edit the last search with one shortcut."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-154",
+          "title": "Sidebar width goes stale",
+          "evidence": 255,
+          "result": "Resize from 1000 to 470 px and back with Bookmarks open. Keep the sidebar aligned with the page and its close button reachable."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-136",
+          "title": "Focus lost after Back",
+          "evidence": null,
+          "result": "Open the directory bookmark and return to the draft. Check the caret as well as the text."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-129",
+          "title": "Selection offers only close and clear",
+          "evidence": 258,
+          "result": "Right-click a range of three references. Offer group, pin and move actions for the whole selection."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-77",
+          "title": "Crowded current title",
+          "evidence": 260,
+          "result": "At 25 tabs only a few letters of the active title fit. Reserve more space and expose the full title on focus."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-155",
+          "title": "Undo close lacks visible title",
+          "evidence": 259,
+          "result": "The shortcut teaches recovery but the tab name is in the menu. Make the target readable without opening it."
+        }
+      ],
+      "cleanReviews": 0
     }
   ],
   "findings": [
-    "Classic averaged 34.0/40. Firefox averaged 33.9. The lowest score was 31.",
-    "All seven completed their main tasks. Classic preserved the caret when reopening a draft. A keyboard user could not tab out of the page.",
-    "The clean streak remains at zero. One P1 issue, bookmark cancellation and tab management still need work."
+    "Classic averaged 34.0/40. Firefox averaged 33.6. The lowest score was 30.",
+    "Closing the last tab lost a second-window note. Ctrl+Home left the keyboard at an old link far down the page.",
+    "The clean streak remains at zero. Six reviewers reached 32. Both high-severity issues were reproduced."
   ],
   "examples": [
+    [
+      "Tab after Home",
+      "ux/246"
+    ],
+    [
+      "Reopen a window",
+      "ux/247"
+    ],
+    [
+      "Two drafts, same URL",
+      "ux/249"
+    ],
+    [
+      "Keep Find open",
+      "ux/251"
+    ],
+    [
+      "Cancel with ×",
+      "ux/254"
+    ],
+    [
+      "Resize Bookmarks",
+      "ux/255"
+    ],
+    [
+      "Group selected tabs",
+      "ux/258"
+    ],
+    [
+      "Read the Undo title",
+      "ux/259"
+    ],
     [
       "Fit every digit",
       "ux/229"

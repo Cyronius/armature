@@ -14,7 +14,7 @@ xdg-open docs/armature/classic-review/index.html
 
 Use **Visible problems** to browse captures with disrupted content, failed loads or
 access gates. These are visual judgments, independent of whether a driver call
-succeeded. Append `#sites/round18/visual` to the file URL to start there. Append
+succeeded. Append `#sites/round19/visual` to the file URL to start there. Append
 `#ux/112` for zoom reset, `#ux/117` for opened links, `#ux/123` for Find, `#ux/126`
 for the Python tutorial or `#ux/129` for the 25-tab picker. Round 12 adds
 `#ux/133` for reopening Find, `#ux/134` for the tab-only search,
@@ -29,6 +29,10 @@ trees above the pictures. Use F for the Firefox reference. Try `#ux/223` for
 Back after undo, `#ux/224` for zoom, `#ux/226` for Find and `#ux/228` for bookmarks.
 Round 18 starts at `#ux/229` with form widths. Continue to `#ux/230` for keyboard
 focus, `#ux/236` for multiple tabs, `#ux/241` for pinning and `#ux/243` for bookmarks.
+Round 19 starts at `#ux/246` for Ctrl+Home and Tab. Try `#ux/247` to reopen
+a window, `#ux/249` to compare identical URLs, `#ux/251` to dismiss the tab
+menu over Find, `#ux/254` to cancel a bookmark, `#ux/255` to narrow the
+sidebar, `#ux/258` to group tabs and `#ux/259` to read the Undo title.
 Choose `round15-has` to inspect the separate CSS selector experiment.
 Open `#timing` to compare Ctrl+Tab medians, 95th percentiles and maxima.
 For Round 14, open `#ux/161` for Find in logs, `#ux/166` for Linux paragraph
@@ -179,6 +183,34 @@ the final elapsed time in milliseconds. Leave the debugger disconnected.
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 ./target/release/servoshell --headless -x "file://$PWD/etc/classic/console-preview.html" | tail -c 96
 ```
+
+### Returning to the first control and reopening a window
+
+Append `--boundary` to either desktop command. This copies [the register](register.html)
+into the isolated profile directory under two filenames. The title reports only
+synthetic test state. Find Garden, open the ninth link, return, then use
+Ctrl+Home and Tab. Check the focus ring in `next.png`. Shift+click the first
+link, type a note, close the last tab of that window and reopen it with
+Ctrl+Shift+N. Check `draft.png` against `reopened.png`. The harness assigns
+X focus to the topmost window after transitions on this display without a
+window manager. It checks both browsers for the note and Classic for its caret.
+
+### Cost of moving focus
+
+Run [focus-layout.html](focus-layout.html) with each release from the repository root.
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 target/release/servoshell --headless -x \
+  --pref=layout_css_has_selector_enabled=false "file://$PWD/etc/classic/focus-layout.html"
+```
+
+Compare with the preference set to true. Alternate builds across three launches
+apiece. The fixture measures moving focus between two header links above 0,
+500 and 2,000 order rows. It also times an unrelated class toggle and a
+geometry read without a change. The tab-separated console rows report size,
+operation, median call, following geometry read, total median and worst total
+in milliseconds across 24 samples after two warmups. Require DONE and no FAIL.
+Keep the individual [run summaries](../../docs/armature/classic-review/focus-layout.tsv).
 
 ## Local style measurements
 
