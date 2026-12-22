@@ -1,5 +1,69 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 selected text and current-document links
+
+The display list now uses the foreground of the selection pseudo-element
+as well as its background. Paint selected and unselected pixels separately
+so a transparent foreground cannot reveal a second copy of the letters.
+Use the existing visited color restrictions on both colors.
+At href assignment and adoption, compare the resolved anchor URL with
+its own document URL, including any fragment. A match does not require
+a lookup of other visits. The link cue is for painting. Script-visible
+style, :link, :visited and geometry stay independent of the cue.
+
+Use `./mach test-wpt --release --processes 3 --log-raw <log> <paths>`
+on the Linux software renderer. Compare the pushed Round 26 release
+`2b5ee367984b` with `76203dfca0e0` after both engine changes. IDs include
+variants. Each has weight one, scoring the fraction of subtests passed
+or the file verdict when there are no subtests.
+[Firefox 161.0][timing-firefox-report] had every ID below.
+
+| Scope | IDs | Before | After | Firefox |
+|---|---:|---:|---:|---:|
+| `css/css-pseudo` | 354 | 53.63% | 54.48% | 68.60% |
+| [Visited selectors](#21-december-2026-classic-link-paint-and-zoom) | 9 | 88.89% | 100.00% | 88.89% |
+| `html/semantics/text-level-semantics/the-a-element` | 8 | 87.50% | 87.50% | 100.00% |
+| `html/semantics/links/links-created-by-a-and-area-elements` | 16 | 97.19% | 97.19% | 100.00% |
+| `html/semantics/links/following-hyperlinks` | 2 | 100.00% | 100.00% | 100.00% |
+
+Three changes in 1,215 pseudo-element outcomes were passes in
+`selection-input-011.html`, `selection-textarea-011.html` and
+`selection-contenteditable-011.html`. The unexpected failure in
+`backdrop-animate-002.html` occurred on both builds. With
+`css/selectors/has-visited.html` added to the other four groups, one
+of 258 records changed. `is-where-visited.html` now passes.
+That file accounts for the sole change in the overlapping 363-file
+navigation group (4,552 outcomes). The existing unexpected failure in
+`css/cssom-view/scrollTo-zoom.html` remains.
+
+**Development regression.** After just the text change, on
+`e5bb89d5445d`, two previously passing reftests
+(`selection-link-001.html` and `selection-link-002.html`) failed.
+Both tests compare an anchor pointing at the document itself and a
+link to a fragment. Previously the foreground color was ignored on
+both sides of the comparison, even in the reference. The current URL
+check and visited paint path fixed both without modifying the tests.
+
+On `a005cfddf878` after further Classic bookmark changes, repeat the
+five pseudo-element files above plus `css/selectors/is-where-visited.html`
+and `css/selectors/visited-inheritance.html` three times. All 21 passed.
+`./mach update-wpt` on just that raw log removed four FAIL files.
+Running the seven again after recording gave seven expected passes.
+No upstream executable was available locally.
+
+The [same two selection directories and input group](#22-december-2026-selection-in-text-controls)
+matched all 35,427 selection records and 1,319 of 1,320 focus records.
+The HTML focus result remains 80.94% on 208 IDs against Firefox's 55.19%.
+One of the two intermittent iframe subtests passed in the 43-file focus
+group, moving it from 97.67% to 98.84% against Firefox's 90.70%.
+The identical Round 26 rebuild had passed both. This is test variability.
+The whole-suite figure still refers to the last full run.
+
+The [desktop checks](../../etc/classic/README.md#recover-a-note-resume-reading-and-check-selected-text)
+measure actual colors, partial selections, keyboard focus and reading
+position. They use Firefox 162.0.2. CSS shadows, text decorations and
+selection geometry in vertical and bidirectional text need separate work.
+
 ## 22 December 2026 selection in text controls
 
 The change lets the browser show a Find result while the toolbar has

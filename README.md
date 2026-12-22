@@ -79,7 +79,7 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | [DOM Parsing](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 94 | 78.69% (58/94) | 43.5% | 49.31% |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% |
 | Clipboard | 61 | 71.50% | 25.8% | 93.40% |
-| [Focus](docs/armature/measurement-notes.md#22-december-2026-selection-in-text-controls) | 43 | 90.70% | 60.9% | 97.67% |
+| [Focus](docs/armature/measurement-notes.md#22-december-2026-selected-text-and-current-document-links) | 43 | 90.70% | 60.9% | 98.84% |
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% |
 | WebNN | 598 | 0.43% | — | 1.84% |
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% |
@@ -124,7 +124,7 @@ in-flight responses.
 | [Input elements](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 187 | 92.01% (184/187) | 96.85% |
 | [Textarea elements](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 28 | 99.55% | 98.21% |
 | [HTML widgets](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 89 | 94.02% (85/89) | 71.53% |
-| [HTML focus](docs/armature/measurement-notes.md#22-december-2026-selection-in-text-controls) | 208 | 55.19% | 80.94% |
+| [HTML focus](docs/armature/measurement-notes.md#22-december-2026-selected-text-and-current-document-links) | 208 | 55.19% | 80.94% |
 | [Keyboard and sequential focus](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 11 | 100.00% | 90.91% |
 | [Quirks](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 51 | 81.63% | 85.65% |
 | [Form constraints](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 31 | 87.25% | 93.55% |
@@ -146,7 +146,8 @@ in-flight responses.
 | [Output element](docs/armature/measurement-notes.md#22-december-2026-editing-and-live-feedback) | 4 | 100.00% | 100.00% |
 | [Accessible names, selected files](docs/armature/measurement-notes.md#22-december-2026-accessible-navigation) | 5 | 95.11% | 0.00% |
 | [Language selectors](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 45 | 97.78% | 100.00% |
-| [Visited selectors and inheritance](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 9 | 88.89% | 88.89% |
+| [CSS pseudo-elements](docs/armature/measurement-notes.md#22-december-2026-selected-text-and-current-document-links) | 354 | 68.60% | 54.48% |
+| [Visited selectors and inheritance](docs/armature/measurement-notes.md#22-december-2026-selected-text-and-current-document-links) | 9 | 88.89% | 100.00% |
 | [CSSOM zoom and resize](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 7 | 100.00% | 85.71% |
 | [Click dispatch and keyboard modifiers](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 11 | 99.38% | 97.18% |
 | [Background border files](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 82 | — | 76.83% |
@@ -159,15 +160,15 @@ in-flight responses.
 | [Keyboard activation](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 1 | 100.00% | 25.00% |
 | [Escape and dialog cancellation](docs/armature/measurement-notes.md#21-december-2026-escape-and-dialog-cancellation) | 10 | 100.00% | 100.00% |
 | [Selector invalidation](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 145 | 96.87% | 86.69% |
-| [Selection API](docs/armature/measurement-notes.md#22-december-2026-selection-in-text-controls) | 192 | 94.18% | 80.91% |
-| [Text field selection](docs/armature/measurement-notes.md#22-december-2026-selection-in-text-controls) | 20 | 98.99% | 100.00% |
+| [Selection API](docs/armature/measurement-notes.md#22-december-2026-selected-text-and-current-document-links) | 192 | 94.18% | 80.91% |
+| [Text field selection](docs/armature/measurement-notes.md#22-december-2026-selected-text-and-current-document-links) | 20 | 98.99% | 100.00% |
 | [Relational selectors](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 26 | 100.00% | 96.15% |
 | [Keyboard scrolling and fragment focus](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 2 | 100.00% | 50.00% |
 | [Form control placeholders](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 8 | 100.00% | 100.00% |
 | [Focus selectors](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 79 | 96.20% | 86.64% |
-| [HTML anchors](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 8 | 100.00% | 87.50% |
-| [Links from anchors and areas](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 16 | 100.00% | 97.19% |
-| [Following hyperlinks](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 2 | 100.00% | 100.00% |
+| [HTML anchors](docs/armature/measurement-notes.md#22-december-2026-selected-text-and-current-document-links) | 8 | 100.00% | 87.50% |
+| [Links from anchors and areas](docs/armature/measurement-notes.md#22-december-2026-selected-text-and-current-document-links) | 16 | 100.00% | 97.19% |
+| [Following hyperlinks](docs/armature/measurement-notes.md#22-december-2026-selected-text-and-current-document-links) | 2 | 100.00% | 100.00% |
 | [Focus-visible selectors](docs/armature/measurement-notes.md#22-december-2026-focus-styles-and-link-recovery) | 8 | 87.50% | 73.96% |
 | [Animatable interface](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 5 | 94.02% | 68.69% |
 | [History events and scroll restoration](docs/armature/measurement-notes.md#21-december-2026-history-and-scroll-restoration) | 22 | 100.00% | 77.27% |
@@ -1122,6 +1123,10 @@ Recovery data for fields never enters the saved session. Private windows skip un
   text in eligible fields at the same URL. Edits and deletions in prefilled textareas
   and identified single-line text and search fields come back when the default is
   unchanged and the page has left the field untouched.
+  For a lone prefilled field, a short, visible prompt immediately before it
+  can identify the field. Changing that prompt prevents restoration.
+  Reopening a page can also return keyboard focus to a link at the same
+  position with the same ID and destination. Press Tab to continue from it.
   A note inside a label is matched by the words around the editor. For unnamed
   checkboxes in a table or list, the same row must be unique and have only one
   control. Ambiguous checklists are skipped. Classic can restore a changed checkbox when the
@@ -1139,7 +1144,10 @@ Recovery data for fields never enters the saved session. Private windows skip un
   or leave an existing bookmark unchanged.
   The star stays outlined while a new bookmark is pending. After saving, use
   **View bookmarks** beside the star. The sidebar highlights the open page.
-  After removing a bookmark, click **Undo removal** within 12 seconds to restore it.
+  After removing a bookmark, click **Undo removal** to restore it.
+  Its 12-second timer pauses while Find hides the button or while you hover or focus it.
+  Search **Help and shortcuts** for `save` to compare keeping a link with
+  downloading the page as an HTML file.
   Hover a bookmark or focus it from the keyboard to inspect its title and destination.
   To rename or remove a saved bookmark, use the star or right-click its toolbar or sidebar entry.
   The entry's menu also offers **Open in new tab** and **Copy address**. When only
@@ -1156,6 +1164,8 @@ Recovery data for fields never enters the saved session. Private windows skip un
   Changing zoom during Find shows the percentage. In narrow windows it appears briefly at the bottom.
   After Escape, reopening Find on the same page selects the last query and
   restores its filters. Classic checks the current selection before showing a match number.
+  Within ten minutes of closing a regular tab, undoing the close in the
+  same window can recover the query. Press Ctrl/Cmd+F on the same URL to see it.
   If you cleared the selection, choose **Show match** or press Enter. Press F3 to repeat
   the previous search even from an empty Find field.
   If a filter leaves no matches, choose **Clear filters** (**Clear** in narrow windows) to retry the same text.

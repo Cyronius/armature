@@ -4200,6 +4200,165 @@ visited cue on failure (UX-196), dismissing a panel over a checkbox
 (UX-228) and the save receipt position (UX-232) remain on the list.
 Start the next cycle with seven independent reviews of the pushed revision.
 
+### Independent review of Round 26 · 1451258724c
+
+Method: dual-agent (A: alex26, jordan26, sam26, riley26, casey26, heavy26, convert26 · B: detector26)
+
+Verified `1451258724cc8fb6983228f3dc06db7575eae52d` on the feature branch.
+Classic averaged **35.57/40** (249/7) after 36.14.
+Firefox averaged 34.14. Each reviewer scored 32 or higher. The mean fell below 36. Two new P1 problems keep the clean sequence at zero. All seven independently used local pages in temporary profiles. Sam also read the AT-SPI tree, without checking speech. Heavy supplied X focus on window transitions. These short workflows do not establish all-day reliability or recovery after restart.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 3 4 3 3 2 4 4 4 2 3 | 32 | 34 | Two dispatch logs, a Find typo and F3. The compact counter and named undo helped. Reopening twice returned just Lines, losing both hold codes. Firefox recovered them. |
+| Jordan | 4 3 4 3 3 3 4 3 4 3 | 34 | 33 | Recovered from a broken plan, saved a workshop and returned to room 425. Help omitted Ctrl+D and did not distinguish saving a link from downloading a copy. Undo moved the star. |
+| Sam | 4 4 4 3 3 3 4 3 3 4 | 35 | 33 | At 200%, corrected a typo, read directions, returned and checked the right box. Focus and AT-SPI worked. Reopening a failed query selected white text on pale blue, measured at 1.44 to 1. |
+| Riley | 4 4 4 4 3 4 4 3 4 4 | 38 | 35 | Three long titles stayed distinct. After updating the agenda on disk, the edited note survived both undo and reload. No spelling cue on rqqm. The airplane glyph was missing. |
+| Casey | 4 4 4 4 3 3 4 3 4 4 | 37 | 35 | Completed a pickup preview after looking up an agenda and a map. Text, caret and focus recovered. The tab-search chevron and close marks were easy to overlook. |
+| Heavy daily driver | 4 4 4 4 4 3 3 3 4 3 | 36 | 34 | 25 tabs and two windows. Reopening three restored order, Denver and the draft. The tab list hides its opening shortcut. Repeated paths distract and moving a group to a new window is missing. |
+| Firefox convert | 4 4 4 3 4 4 3 3 4 4 | 37 | 35 | The $58 reference, history and edited note survived undo. Tab focused the note without selecting it. Hovering Reopen repeated the title and shortcut over the address. |
+
+The Impeccable detector returned one padding warning on #urlbar at line 748. Text stayed centered in the 32 px row in address, Find and bookmark views at 1,000, 620 and 420 px. Screenshots confirmed a cut-off bookmark action and Undo disappearing during Find. Classic lacks CDP for a live scan or overlay.
+
+#### Next priorities
+
+| Priority | ID | Reported by | Problem and action |
+|---|---|---|---|
+| P1 | UX-234 | Alex twice and local replay | Undo discards a prefilled shift note. A visible prompt in a separate paragraph does not identify the field to the recovery script. Reopen the tab after typing e44 w38. Keep the edited text and selection only if a unique prompt, default and field still agree. |
+| P1 | UX-235 | Sam and three local controls | Selected text is nearly unreadable. In Daylight, search for liftx, Escape and press Ctrl+F. White on pale blue measured 1.44 to 1. Ordinary selected text and editors also ignore the declared foreground. Fix the shared paint operation. |
+| P2 | UX-150 | Jordan twice | Help omits Ctrl+D. The star teaches Ctrl+D but Help cannot find it. Show search results for the same shortcuts the toolbar offers. |
+| P2 | UX-236 | Jordan | Save a link or download a copy. Search for save in Help. Explain what each command keeps next to its name. |
+| P2 | UX-164 | Riley | No spelling feedback. Type rqqm in notes. Firefox underlines it, Classic leaves it unmarked. Review language and dictionary support. |
+| P2 | UX-237 | Casey and heavy daily driver | Tab search looks like a menu. The chevron needs a hover to reveal search. Include a search cue and Ctrl+Shift+A beside the other keyboard hints. |
+| P2 | UX-145 | Heavy daily driver | Move selected tabs to a new window. Shift-select three quotes and right-click. Offer transfer of live tabs without losing order, drafts and current selection. |
+| P2 | UX-241 | Detector at 420 px | Find hides a timed undo action. Remove a bookmark then search for longer than twelve seconds. Give the visible Undo button its full duration, including during keyboard focus and hover. |
+| P2 | UX-243 | Firefox convert | Tab into a note leaves the text unselected. Return with Alt+1 then Tab to a single-line field. Firefox selects its contents. Check conventions and preserve deliberate caret positions. |
+| P3 | UX-148 | Casey | Close symbols are easy to overlook. Inspect the resting × on a tab and in the list. Improve contrast and size inside the existing target. |
+| P3 | UX-238 | Jordan | Bookmark removal moves the star. Keep the star in place while offering to undo removal. |
+| P3 | UX-239 | Riley and pointer repeat | Missing airplane in a tab title. Map followed by U+2708 shows a missing glyph in both the strip and the tooltip. Check font fallback on Linux. |
+| P3 | UX-240 | Heavy daily driver | Redundant paths in the tab list. Inspect 25 similar quotes. Keep distinguishing filenames, reduce repeated directories and show full paths on focus. |
+| P3 | UX-242 | Detector at 420 px | A narrow sidebar cuts the save label. At 420 px, keep the bookmark action readable beside Ctrl+D. Compact Find also switches its checkboxes to Aa and Word. |
+| P3 | UX-244 | Firefox convert | Reopen tooltip duplicates the whole action. Suppress the tooltip when the title and shortcut both fit. Check the compact button separately. |
+
+#### Checks on the pushed revision
+
+The release rebuild matched the reviewed executable byte for byte
+(SHA-256 prefix `2b5ee367984b`). All 282 frontend, 37 recovery and 23 Find
+checks passed, alongside desktop checks for field editing, Find, window
+activation and restoring a closed window. Two of 1,320 focus outcomes
+changed from fail to pass. Both are subtests of
+`focus/iframe-activeelement-after-focusing-out-iframes.html`. This file
+remains intermittent on identical binaries. The three unmodified test
+collections in the preceding release section remain the reference.
+
+[All 50 visits](classic-review/index.html#sites/round26-post/visual) ·
+[Visual review](classic-review/observations-round26-post.tsv).
+
+| Browser | Driver captures | Focus | Scroll | Return | All three | Median peak RSS |
+|---|---:|---:|---:|---:|---:|---:|
+| Classic | 45 | 44 | 32 | 49 | 32 | 571 MiB |
+| Firefox | 49 | 46 | 35 | 45 | 30 | 1,533 MiB |
+
+Trello accounts for the one extra Classic completion over Round 25.
+The separate desktop visits to 19, 20, 21, 26 and 43 yielded all five
+missing Classic pictures. On AP, Classic navigation timed out and Firefox
+exceeded 4 GiB. Neither a probe nor a fallback screenshot establishes a
+working application. Visual review found 19 similar, six cosmetic, 11
+variants, five gated, five incomplete, two disruptive and two unusable.
+The npm styles were missing again and the Internet Archive lacked both
+the search and article body. Trello displayed the phone lower down.
+
+Across 45 matched Classic load observations against the original,
+the median went from 1,284 to 1,140 ms, faster on 25. Across 39 response
+pairs, the median went from 11.6 to 11.9 ms, faster on 24. Resident
+memory on 49 comparable pages rose from 460 to 509 MiB. Against the last
+pushed release, the 48 matched load medians were both 1,185.5 ms,
+response went from 11.9 to 12.7 ms on 49, and RSS from 505 to 509 MiB.
+The machine was shared, sites changed and missing cases stayed in the
+ledger. This provides no evidence for a general improvement in latency.
+### Round 27 · Recover a draft and continue reading
+
+[Open the dispatch handoff](classic-review/index.html#ux/424).
+Look for the codes at the end of the first field. Press right once to see
+the state before closing. Press F for Firefox.
+
+| Priority | ID | Result |
+|---|---|---|
+| P1 | UX-234 | Alex's handoff had a short paragraph followed by one prefilled field. The edit was missing on two independent attempts and the local replay. The same prompt and unchanged default now recover Lines e44 w38 and the caret. A hidden or sensitive prompt, second editor, changed wording, new default or more recent edit blocks the match. |
+| P1 | UX-235 | [Reopen an unsuccessful Find](classic-review/index.html#ux/426). In Daylight the selection was white on pale blue at 1.44 to 1. It now uses dark text at 11.1 to 1. [Slate](classic-review/index.html#ux/428) measured 6.6 to 1. The same engine change fixes [single-line fields](classic-review/index.html#ux/429), [textarea selections](classic-review/index.html#ux/430) and [partial paragraph selections](classic-review/index.html#ux/431). All three honor the requested dark text on yellow at 13.5 to 1. Measurements use solid pixels, excluding antialiasing. |
+| P1 | UX-245 | The first selection patch regressed two link reftests. Previously even the references omitted the requested color. A link resolving exactly to the current document now uses the visited paint path. A different fragment stays separate. Both tests pass again. |
+| P2 | UX-227 | [Close the handbook on See exceptions](classic-review/index.html#ux/432), undo and press Tab. Firefox and the last build jump back to Overview. Classic now reaches [Contact payroll](classic-review/index.html#ux/434). The same URL, link ordinal, ID and destination are required. Skip a hidden page, a changed destination, a newer focused control and manual restoration. |
+| P3 | UX-230 | [Open Find after undo](classic-review/index.html#ux/435). An explicit Ctrl+F selects payroll, ready to replace. The query hint lasts up to ten minutes in the same regular window. It belongs to the recovered tab and exact URL. No search runs as a consequence of undo alone. No stored match index is trusted. |
+| P2 | UX-150, UX-236 | [Look for Ctrl+D](classic-review/index.html#ux/436) in Help and shortcuts. The result matches the star. Looking for [save](classic-review/index.html#ux/437) shows what each action keeps. |
+| P2 | UX-237, UX-148 | The [tab search button](classic-review/index.html#ux/438) uses a magnifier. Wide search fields also teach Ctrl+Shift+A. The close symbols are larger in the list and on the strip. |
+| P2 | UX-241, UX-238 | The [bookmark star](classic-review/index.html#ux/440) stays put after removal. Open Find for thirteen seconds and press Escape. [Undo removal](classic-review/index.html#ux/441) remains available. Its timer pauses during hover, focus and while the action is hidden. The first retest caught a contradictory Saved confirmation. Removing the bookmark now retires that message too. |
+| P3 | UX-242, UX-244 | The [420 px sidebar](classic-review/index.html#ux/444) fits Bookmark page and Ctrl+D. The Reopen button omits its duplicate tooltip when the full title and shortcut are already in view. |
+
+The [current document example](classic-review/index.html#ux/442)
+shows two untouched purple links and one untouched blue link at the
+bottom. Their destinations are an empty href, the current filename and
+an empty fragment. The page's own checks see ordinary links, even
+[after restoring the tab](classic-review/index.html#ux/443).
+Firefox can also paint the second link to a previously opened address.
+Classic limits that cue to the particular anchor.
+
+#### Website follow-up
+
+[See the 16-page repeat](classic-review/index.html#web/14/round26-post-armature/round27-armature).
+The two engines produced 16 pictures each. Classic completed focus,
+scroll and Back on 16, 11 and 16 pages, Firefox on 16, 11 and 14.
+Eleven and nine respectively completed all three, unchanged from Round
+26. Classic's load median on the 15 matched observations dropped from
+1,078 to 918 ms. Only seven were faster. Baidu lacked a load event.
+Median response rose from 9.9 to 11.1 ms with five faster responses.
+Median focus rose from 2.5 to 3.5 ms with four faster. Peak RSS medians
+were 504 MiB in Classic and 1,436 MiB in Firefox. The sample ran on
+a shared machine during other testing. It does not establish a speedup.
+npm still lacked styles, Discourse showed plain links without the
+sidebar, and GitLab icons were missing. Trello again showed its phone
+and headline. The [full preceding run](classic-review/index.html#sites/round26-post/visual)
+remains available. A complete new run follows the push.
+
+#### Release and checks
+
+On `improvement/classic-daily-driver`, `2b225400a01` covers ink and
+self-links, `2f52a284185` the four expectation removals,
+`bc87f1d2249` Classic and its regression tests, and `782678f7ee6`
+the visual comparisons. The unrelated local `coop.rs` change stayed
+outside the builds and commits.
+
+* `./mach build --release -j 8` succeeded for the engine and shell
+  (`76203dfca0e0`, 2m55s) and for the final bookmark and tooltip changes
+  (`a005cfddf878`, 12s incremental). The report viewer and the portable
+  copy both opened in a temporary Firefox profile.
+* [Conformance](measurement-notes.md#22-december-2026-selected-text-and-current-document-links)
+  improved from 53.63% to 54.48% on 354 CSS pseudo-element IDs, and
+  from eight to nine of the nine visited selector tests. Four incorrect
+  FAIL expectations were removed after three successful repeats.
+  The selection records were identical. One intermittent iframe check
+  changed to pass in the focus run.
+* The engine build passed 32 editor, 44 shell, three embedding,
+  38 accessibility and four context-menu tests. All 18 general desktop
+  checks passed, plus two window workflows and AT-SPI focus, reading,
+  insertion and click. New Find tests originally changed the tab order
+  used by the close-button check. Isolating the scenario restored the
+  original test conditions. The final frontend passed 289 workflow,
+  50 recovery and 23 Find checks. Desktop checks passed for contrast
+  in both themes, dispatch, reading, field Find and drags, a closed
+  window, link privacy, handoff and strip movement. A separate pointer
+  replay restored the deleted bookmark and verified its sidebar entry.
+* Python formatting, lint and Git whitespace checks passed.
+  Tidy still reports two missing EyeDropper spec comments, a WebIDL
+  line ending, duplicate dependencies and existing advisory findings.
+
+**Open work.** Live transfers across windows (UX-145), spelling (UX-164),
+font fallback (UX-239), the length of tab paths (UX-240) and Tab selection
+versus preserving a caret (UX-243) still need work. The failed-navigation
+cue (UX-196) is independent of current-document matching. A user-set zoom
+default (UX-229) remains open. The two new P1 symptoms from Round 26 now
+have passing reproductions. Two fresh reviews without a new major issue
+are still required.
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`
