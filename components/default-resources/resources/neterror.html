@@ -70,10 +70,21 @@
       let explain = "The address may be mistyped, the site may be down for a moment, or this computer may be offline.";
       let retry = true, unreachable = true;
       if (location.protocol === "file:") {
-        let filename = location.pathname.split("/").pop();
-        try { filename = decodeURIComponent(filename); } catch {}
-        heading = filename ? `Can’t open “${filename}”` : "Can’t open this file";
-        explain = "Check the file name and folder. The file may have moved, or you may need permission to read it.";
+        let path = location.pathname;
+        try { path = decodeURIComponent(path); } catch {}
+        const filename = path.split("/").pop();
+        const file = filename ? `“${filename}”` : "this file";
+        if (said.includes("file not found")) {
+          heading = `Can’t find ${file}`;
+          explain = "Check the file name and folder. The file may have moved or been deleted.";
+        } else if (said.includes("file access denied")) {
+          heading = `Access denied to ${file}`;
+          explain = "Armature doesn’t have permission to read this file. Check its permissions or ask its owner for access.";
+        } else {
+          heading = `Can’t open ${file}`;
+          explain = "Check the file name, folder and read permissions.";
+        }
+        document.getElementById("reason").textContent = reason + "\n" + path;
         unreachable = false;
       } else if (said.includes("bad port")) {
         heading = `${host} uses a port browsers block`;

@@ -2102,12 +2102,14 @@ impl Chrome {
                     let searched_view = view.clone();
                     view.evaluate_javascript(
                         format!(
-                            "({FIND})({}, {}, {}, {}, {})",
+                            "({FIND})({}, {}, {}, {}, {}, {}, {})",
                             json!(text),
                             request["backward"] == true,
                             request["restart"] == true,
                             request["resume"].as_u64().unwrap_or_default(),
-                            request["advance"] == true
+                            request["advance"] == true,
+                            request["matchCase"] == true,
+                            request["wholeWords"] == true,
                         ),
                         move |result| {
                             if let Some(messages) = messages.upgrade() &&
@@ -2340,7 +2342,7 @@ const MUTATE: &str = r#"function(operations) {
     });
 }"#;
 
-const FIND: &str = r#"function(text, backward, restart, resume, advance) {
+const FIND: &str = r#"function(text, backward, restart, resume, advance, matchCase, wholeWords) {
     const selection = getSelection();
     if (!text || !document.body) {
         if (restart) selection.removeAllRanges();
@@ -2348,14 +2350,19 @@ const FIND: &str = r#"function(text, backward, restart, resume, advance) {
     }
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const matches = [];
-    let node;
-    const pattern = text.toLowerCase();
-    while (matches.length < 1000 && (node = walker.nextNode())) {
-        const haystack = node.textContent.toLowerCase();
-        let index = haystack.indexOf(pattern);
-        if (index < 0 || !node.parentElement?.getClientRects().length) continue;
-        for (; index >= 0 && matches.length < 1000; index = haystack.indexOf(pattern, index + pattern.length)) {
-            if (index + text.length <= node.length) matches.push([node,index]);
+    // Match the literal query on the original string. Lowercasing the whole
+    // node can change UTF-16 offsets before a match (for instance, U+0130).
+    const literal = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const word = "[\\p{L}\\p{M}\\p{N}\\p{Pc}]";
+    const pattern = new RegExp(wholeWords ? "(?<!" + word + ")" + literal + "(?!" + word + ")" : literal,
+        matchCase ? "gu" : "giu");
+    for (let node; matches.length < 1000 && (node = walker.nextNode());) {
+        pattern.lastIndex = 0;
+        const content = node.textContent;
+        let hit = pattern.exec(content);
+        if (!hit || !node.parentElement?.getClientRects().length) continue;
+        for (; hit && matches.length < 1000; hit = pattern.exec(content)) {
+            matches.push([node, hit.index]);
         }
     }
     if (!matches.length) {

@@ -4,7 +4,7 @@
 
 use std::fs::File;
 use std::future::{Future, ready};
-use std::io::{BufReader, Seek, SeekFrom};
+use std::io::{BufReader, ErrorKind, Seek, SeekFrom};
 use std::pin::Pin;
 
 use headers::{ContentLength, ContentRange, ContentType, HeaderMapExt, Range};
@@ -43,77 +43,83 @@ impl ProtocolHandler for FileProtocolHander {
                 });
             }
 
-            if let Ok(file) = File::open(&file_path) {
-                // Get range bounds (if any) and try to seek to the requested offset.
-                // If seeking fails, bail out with a NetworkError.
-                let file_size = match file.metadata() {
-                    Ok(metadata) => Some(metadata.len()),
-                    Err(_) => None,
-                };
+            let file = match File::open(&file_path) {
+                Ok(file) => file,
+                Err(error) => {
+                    // Keep paths and platform-specific diagnostics out of the network error.
+                    let reason = match error.kind() {
+                        ErrorKind::NotFound => "File not found",
+                        ErrorKind::PermissionDenied => "File access denied",
+                        _ => "Opening file failed",
+                    };
+                    return Box::pin(ready(Response::network_error(
+                        NetworkError::ResourceLoadError(reason.into()),
+                    )));
+                },
+            };
+            // Get range bounds (if any) and try to seek to the requested offset.
+            // If seeking fails, bail out with a NetworkError.
+            let file_size = match file.metadata() {
+                Ok(metadata) => Some(metadata.len()),
+                Err(_) => None,
+            };
 
-                let mut response =
-                    Response::new(url, ResourceFetchTiming::new(request.timing_type()));
+            let mut response = Response::new(url, ResourceFetchTiming::new(request.timing_type()));
 
-                let range_header = request.headers.typed_get::<Range>();
-                let is_range_request = range_header.is_some();
-                let Ok(range) = get_range_request_bounds(range_header, file_size.unwrap_or(0))
-                    .get_final(file_size)
-                else {
-                    range_not_satisfiable_error(&mut response);
-                    return Box::pin(ready(response));
-                };
-                let mut reader = BufReader::with_capacity(FILE_CHUNK_SIZE, file);
-                if reader.seek(SeekFrom::Start(range.start as u64)).is_err() {
-                    return Box::pin(ready(Response::network_error(NetworkError::InvalidMethod)));
-                }
+            let range_header = request.headers.typed_get::<Range>();
+            let is_range_request = range_header.is_some();
+            let Ok(range) =
+                get_range_request_bounds(range_header, file_size.unwrap_or(0)).get_final(file_size)
+            else {
+                range_not_satisfiable_error(&mut response);
+                return Box::pin(ready(response));
+            };
+            let mut reader = BufReader::with_capacity(FILE_CHUNK_SIZE, file);
+            if reader.seek(SeekFrom::Start(range.start as u64)).is_err() {
+                return Box::pin(ready(Response::network_error(NetworkError::InvalidMethod)));
+            }
 
-                // Set response status to 206 if Range header is present.
-                // At this point we should have already validated the header.
-                if is_range_request {
-                    partial_content(&mut response);
-                }
+            // Set response status to 206 if Range header is present.
+            // At this point we should have already validated the header.
+            if is_range_request {
+                partial_content(&mut response);
+            }
 
-                // Set Content-Length and Content-Range headers when end is determinable.
-                let end_byte = range.end.map(|e| e as u64).or(file_size);
-                if let Some(end_byte) = end_byte {
-                    let start_byte = range.start as u64;
-
-                    response
-                        .headers
-                        .typed_insert(ContentLength(end_byte - start_byte));
-                    if is_range_request &&
-                        let Ok(content_range) =
-                            ContentRange::bytes(start_byte..end_byte, file_size)
-                    {
-                        response.headers.typed_insert(content_range);
-                    }
-                }
-
-                // Set Content-Type header.
-                let mime = mime_guess::from_path(&file_path).first_or_octet_stream();
-                response.headers.typed_insert(ContentType::from(mime));
-
-                // Setup channel to receive cross-thread messages about the file fetch
-                // operation.
-                let (mut done_sender, done_receiver) = unbounded_channel();
-                *done_chan = Some((done_sender.clone(), done_receiver));
-
-                *response.body.lock() = ResponseBody::Receiving(vec![]);
-
-                context.filemanager.fetch_file_in_chunks(
-                    &mut done_sender,
-                    reader,
-                    response.body.clone(),
-                    context.cancellation_listener.clone(),
-                    range,
-                );
+            // Set Content-Length and Content-Range headers when end is determinable.
+            let end_byte = range.end.map(|e| e as u64).or(file_size);
+            if let Some(end_byte) = end_byte {
+                let start_byte = range.start as u64;
 
                 response
-            } else {
-                Response::network_error(NetworkError::ResourceLoadError(
-                    "Opening file failed".into(),
-                ))
+                    .headers
+                    .typed_insert(ContentLength(end_byte - start_byte));
+                if is_range_request &&
+                    let Ok(content_range) = ContentRange::bytes(start_byte..end_byte, file_size)
+                {
+                    response.headers.typed_insert(content_range);
+                }
             }
+
+            // Set Content-Type header.
+            let mime = mime_guess::from_path(&file_path).first_or_octet_stream();
+            response.headers.typed_insert(ContentType::from(mime));
+
+            // Setup channel to receive cross-thread messages about the file fetch
+            // operation.
+            let (mut done_sender, done_receiver) = unbounded_channel();
+            *done_chan = Some((done_sender.clone(), done_receiver));
+
+            *response.body.lock() = ResponseBody::Receiving(vec![]);
+
+            context.filemanager.fetch_file_in_chunks(
+                &mut done_sender,
+                reader,
+                response.body.clone(),
+                context.cancellation_listener.clone(),
+                range,
+            );
+
+            response
         } else {
             Response::network_error(NetworkError::ResourceLoadError(
                 "Constructing file path failed".into(),

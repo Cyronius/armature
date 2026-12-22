@@ -33,6 +33,7 @@ use script_bindings::codegen::GenericBindings::EventBinding::EventMethods;
 #[cfg(feature = "gamepad")]
 use script_bindings::codegen::GenericBindings::GamepadBinding::GamepadMappingType;
 use script_bindings::codegen::GenericBindings::HTMLLabelElementBinding::HTMLLabelElementMethods;
+use script_bindings::codegen::GenericBindings::SelectionBinding::SelectionMethods;
 use script_bindings::codegen::GenericBindings::ShadowRootBinding::ShadowRootMethods;
 use script_bindings::codegen::GenericBindings::TouchBinding::TouchMethods;
 use script_bindings::codegen::GenericBindings::WindowBinding::{ScrollBehavior, WindowMethods};
@@ -2564,6 +2565,15 @@ impl DocumentEventHandler {
             // > without being canceled, then the user agent proceeds to process close watchers.
             Key::Named(NamedKey::Escape) => {
                 if self.window.process_close_watchers(cx) {
+                    return input_event_result | InputEventResult::Consumed;
+                }
+                // Once the Find bar is closed, a second Escape can dismiss its
+                // highlight, including one restored by history traversal.
+                if event.modifiers.is_empty() &&
+                    let Some(selection) = document.selection() &&
+                    selection.is_find_match()
+                {
+                    selection.RemoveAllRanges(cx.no_gc());
                     return input_event_result | InputEventResult::Consumed;
                 }
                 return input_event_result;

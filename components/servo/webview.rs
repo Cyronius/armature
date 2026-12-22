@@ -347,6 +347,11 @@ impl WebView {
     }
 
     pub(crate) fn set_load_status(self, new_value: LoadStatus) {
+        // A link preview belongs to the outgoing document. When the pointer
+        // stays still there may never be a mouseout event to clear it.
+        if new_value == LoadStatus::Started {
+            self.clone().set_status_text(None);
+        }
         if self.inner().load_status == new_value {
             return;
         }
