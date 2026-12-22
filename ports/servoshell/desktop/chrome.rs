@@ -1000,6 +1000,7 @@ fn open_with_desktop(path: &std::path::Path) {
 // undo keeps these separate from SavedWindow, disk sessions and the chrome bridge.
 struct TabResume {
     url: Url,
+    links: Option<servo::FollowedLinks>,
     snapshot: Rc<Cell<Option<String>>>,
     captured_at: std::time::Instant,
 }
@@ -1007,6 +1008,12 @@ struct TabResume {
 const TAB_STATE: &str = include_str!("tab_state.js");
 
 impl TabResume {
+    fn capture_for_undo(view: &WebView) -> Option<Self> {
+        let mut snapshot = Self::capture(view)?;
+        snapshot.links = view.capture_followed_links();
+        Some(snapshot)
+    }
+
     fn capture(view: &WebView) -> Option<Self> {
         let url = view.url()?;
         if view.has_network_error() ||
@@ -1033,17 +1040,21 @@ impl TabResume {
         );
         Some(Self {
             url,
+            links: None,
             snapshot,
             captured_at: std::time::Instant::now(),
         })
     }
 
-    fn restore(&self, view: &WebView) {
+    fn restore(&mut self, view: &WebView) {
         if view.has_network_error() ||
             view.url().as_ref() != Some(&self.url) ||
             self.captured_at.elapsed() > std::time::Duration::from_secs(600)
         {
             return;
+        }
+        if let Some(links) = self.links.take() {
+            view.restore_followed_links(links);
         }
         let Some(data) = self.snapshot.take() else {
             return;
@@ -1092,7 +1103,7 @@ struct TabRecovery {
 impl TabRecovery {
     fn capture(chrome: &Chrome, view: &WebView, history: &SavedTab) -> Self {
         Self {
-            resume: TabResume::capture(view),
+            resume: TabResume::capture_for_undo(view),
             previous: chrome.take_previous(view, history),
             zoom: view.page_zoom(),
         }
@@ -1663,7 +1674,7 @@ impl Chrome {
             !self.strip_order.borrow().1.is_empty() &&
             view.load_status() == LoadStatus::Complete &&
             view.pending_navigation().is_none() &&
-            let Some(resume) = TabResume::capture(view)
+            let Some(resume) = TabResume::capture_for_undo(view)
         {
             self.resuming.borrow_mut().insert(view.id(), resume);
         }
@@ -1718,6 +1729,21 @@ impl Chrome {
                 state,
                 Url::parse("servo:newtab").expect("valid new tab URL"),
             );
+        } else if let Some(active) = active &&
+            remove.contains(&active)
+        {
+            // Pick once, before any removal invalidates the published strip
+            // order. Prefer the next visible survivor, then walk left.
+            let order = self.strip_order.borrow();
+            if order.0 == ids &&
+                let Some(index) = order.1.iter().position(|id| *id == active) &&
+                let Some(next) = order.1[index + 1..]
+                    .iter()
+                    .chain(order.1[..index].iter().rev())
+                    .find(|id| !targets.contains_key(&id.to_string()))
+            {
+                window.activate_webview(*next);
+            }
         }
         self.remember_closed(closed);
         for id in remove {
@@ -2195,6 +2221,26 @@ impl Chrome {
                     .replies
                     .borrow_mut()
                     .push(json!({"id":request["id"],"result":focused}));
+            },
+            Some("copyBookmarkAddress") => {
+                let mut copied = false;
+                if !window.is_privacy() &&
+                    let Some(url) = request["url"].as_str().and_then(bookmark_url) &&
+                    state
+                        .browser_data
+                        .borrow()
+                        .bookmarks
+                        .iter()
+                        .any(|entry| entry["url"] == url.as_str()) &&
+                    let Some(view) = window.active_webview()
+                {
+                    view.clipboard_delegate().set_text(view, url.to_string());
+                    copied = true;
+                }
+                self.messages
+                    .replies
+                    .borrow_mut()
+                    .push(json!({"id":request["id"],"result":copied}));
             },
             Some("removeSavedBookmark") => {
                 if !window.is_privacy() &&

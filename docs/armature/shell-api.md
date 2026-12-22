@@ -77,6 +77,16 @@ even when several tabs have identical addresses. Field data is separate
 from the serialized session and unavailable to shell frontends. Changing
 content and script-managed forms can still lose work.
 
+During close recovery and Classic reload, `WebView::capture_followed_links`
+returns an opaque, single-use handle for the current page. After load,
+`restore_followed_links` consumes it. The same ten-minute and exact-URL
+limits apply. The document checks the anchor's position, ID and resolved
+destination before restoring its color. The scan skips shadow trees and
+credential URLs, stops at 65,536 nodes and retains up to 128 marks with
+a combined 16 KiB of IDs and destinations. If the snapshot is unavailable,
+restoration skips it without blocking. These handles stay out of saved
+sessions and frontend messages. They provide no browsing history lookup.
+
 For Classic, a pending top-level navigation can also capture the outgoing document.
 The shell holds at most one such preceding entry per open tab. On close it attaches
 that snapshot only if the URL and index match the immediately preceding history
@@ -154,7 +164,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `newTab`, `back`, `forward` | — | Open a new tab or navigate the active tab's history. |
 | `reload` | `{tab}` optional | Reload the named tab without selecting it. Omit the ID to reload the active tab. A stale ID is ignored. |
 | `closeWindow` | `{count}` | Close this window only when its current tab count matches. Classic asks for confirmation with multiple tabs. |
-| `closeTabs` | `{tabs}` | Map tab IDs to opaque placement data. Close the matching tabs as one action. Stale IDs are ignored. If all tabs close, open a new tab to keep the window available. |
+| `closeTabs` | `{tabs}` | Map tab IDs to opaque placement data. Close the matching tabs as one action. Stale IDs are ignored. When the active tab closes and the published strip order is current, select the next surviving visible tab to the right, then try the left. If all tabs close, open a new tab to keep the window available. |
 | `reopenWindow` | none | Restore the most recently closed regular window when `canReopenWindow` is true. Up to ten in-memory entries include tab histories, selection, zoom and eligible per-tab recovery data as described above. Excludes private windows. |
 | `reopenTab` | `{batch}` optional | Reopen the last close action. Supply the `reopenBatch` token to limit Undo to that specific action. A stale token does nothing. A regular window can restore eligible text and the reading position in the same URL for ten minutes. Content state stays out of the chrome messages and disk session. |
 | `restoreTabs` | — | Restore the previous session. |
@@ -169,6 +179,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `tabHistory` | `{id, tab, direction}` | Request up to 15 nearest history steps toward `back` or `forward` in the active tab. Returns an array of `{index, current, url}` in nearest-first order. Omits internal pages and strips web credentials. |
 | `traverseTab` | `{tab, index, current, url}` | Jump to a previously listed history entry. The tab, current index and sanitized destination must still match. |
 | `renameBookmark` | `{url, title}` | Rename the existing bookmark with this URL in a regular window, including entries selected from the sidebar or toolbar. Blank titles are ignored. Saves up to 512 characters. |
+| `copyBookmarkAddress` | `{url}` | Return true if a regular window sent this saved URL to the active view's clipboard delegate. Return false for private windows, missing or invalid entries and unavailable views. The result does not confirm an OS clipboard read. |
 | `restoreBookmark` | `{url}` | Undo the last `removeSavedBookmark` in this regular window. The URL must match the in-memory entry, be absent from the profile and have been removed less than a minute ago. Restore its title and position. The frontend offers Undo for 12 seconds. |
 | `removeSavedBookmark` | `{url}` | Remove the specified existing bookmark in a regular window, even if a different page is active. |
 | `bookmark` | `{add}` or `{remove}` optional | Toggle a bookmark for the active tab. With `add` set to the displayed URL, only add the bookmark if the URL is still active and unsaved. With `remove` set to the confirmed URL, only remove an existing bookmark if that URL is still active. For Escape during an initial save, pass `cancel: true` with `remove` to require an exact match with that window’s latest newly inserted entry. Private windows may not change bookmarks. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one, and `bookmarked` whether it is already bookmarked. |
