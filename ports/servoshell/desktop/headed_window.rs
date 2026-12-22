@@ -658,8 +658,32 @@ impl HeadedWindow {
             self.open_chrome_panel(panel);
         };
         let can_find = self.visible_chrome_view().is_some() && !self.page_has_dialog(window);
+        let classic = can_find &&
+            self.chrome
+                .borrow()
+                .as_ref()
+                .is_some_and(|chrome| !chrome.strip_order.borrow().1.is_empty());
+        let show_menu = || {
+            self.focus_chrome(window, true);
+            self.chrome_event("summon");
+        };
         let mut handled = true;
         ShortcutMatcher::from_event(key_event.event.clone())
+            .optional_shortcut(
+                classic,
+                Modifiers::empty(),
+                Key::Named(NamedKey::F10),
+                show_menu,
+            )
+            .optional_shortcut(classic, Modifiers::ALT, 'F', show_menu)
+            .optional_shortcut(
+                classic && !window.is_privacy(),
+                CMD_OR_CONTROL | Modifiers::SHIFT,
+                'N',
+                || {
+                    window.queue_user_interface_command(UserInterfaceCommand::RestoreWindow);
+                },
+            )
             .optional_shortcut(
                 self.visible_chrome_view().is_some() && !self.page_has_dialog(window),
                 CMD_OR_CONTROL | Modifiers::SHIFT,
@@ -714,7 +738,7 @@ impl HeadedWindow {
                 'T',
                 || {
                     if let Some(chrome) = self.chrome.borrow().as_ref() {
-                        chrome.reopen_tab(window, &state);
+                        chrome.reopen_latest(window, &state);
                     }
                 },
             )
@@ -805,7 +829,10 @@ impl HeadedWindow {
                     active_webview.pending_navigation().is_some(),
                 Modifiers::empty(),
                 Key::Named(NamedKey::Escape),
-                || active_webview.cancel_pending_navigation(),
+                || {
+                    self.chrome_event("stopped");
+                    active_webview.cancel_pending_navigation();
+                },
             )
             // The ninth shortcut selects the last visible tab.
             .shortcut(number_modifier, '1', || select_tab(0))

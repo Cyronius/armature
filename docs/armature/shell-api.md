@@ -19,8 +19,8 @@ The chrome WebView is hidden from devtools and WebDriver.
 | Function | Argument | When |
 |---|---|---|
 | `updateChrome(tabs)` | Array of tabs, in window order: `{id, active, url, title, loading, back, forward, opener, icon, dialog}` | A tab changed. `icon` is a data URL or null. `dialog` is the tab's oldest open page dialog or null (see below). |
-| `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, settings, systemTheme, bookmarks, history, downloads, closed, canReopen, canRestore, profileData, ...}` | Browser-wide state changed. `settings` is what the `settings` op last stored, or null. `systemTheme` is `"light"` or `"dark"`, and the state is sent again when the system changes it. `profileData` says whether this run keeps saved passwords, cards and addresses (see below). |
-| `chromeEvent(event)` | `{type}`: `summon` (lone Alt), `dismiss` (press on the page), `focusContent` (F6 from the chrome), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture | Input the shell saw outside the interface. |
+| `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, settings, systemTheme, bookmarks, history, downloads, closed, canReopen, canReopenWindow, canRestore, networkError, profileData, ...}` | Browser-wide state changed. `settings` is what the `settings` op last stored, or null. `systemTheme` is `"light"` or `"dark"`, and the state is sent again when the system changes it. `profileData` says whether this run keeps saved passwords, cards and addresses (see below). |
+| `chromeEvent(event)` | `{type}`: `summon` (lone Alt, or F10 or Alt+F in Classic), `stopped` (Escape cancels a pending navigation), `dismiss` (press on the page), `focusContent` (F6 from the chrome), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture | Input the shell saw outside the interface. |
 | `finishChromeRequest(reply)` | `{id, result}` or `{id, error}` | Answer to a request that carried an `id`. |
 | `updateStatus(text)` | A string or null | The active view's status changed. Display hovered link destinations as text. Null clears the preview. |
 | `openBrowserPanel(name)` | `closeWindow` (Ctrl+Shift+W), `find` (Ctrl+F), `findNext` (F3, Ctrl+G), `findPrevious` (Shift+F3, Ctrl+Shift+G), `switcher` (Ctrl+Shift+A), `bookmarks` (Ctrl+B), `history` (Ctrl+H) or `bookmarksBar` (Ctrl+Shift+B) | A shell shortcut asked for a panel, or to show or hide the bookmarks toolbar. The last three are sent only when the page did not use the key itself. |
@@ -34,6 +34,9 @@ destinations expose just a scheme. Always use the committed `url` for identity, 
 permissions and bookmarks. `loading` includes this pending phase. During Find, a successful
 selection sets the starting point for sequential keyboard navigation.
 
+The active view's `networkError` in `updateBrowser` means the engine substituted a local error
+document after a failed request. Show the original address for correction. Omit the lock and
+certificate details even for an HTTPS URL. The flag follows the active document during history traversal.
 The active view's `zoom` in `updateBrowser` is a rounded percentage, or null without an active view.
 For recovery, `updateBrowser` reports `reopenCount` (the number of recoverable tabs in the latest
 action) and `reopenBatch` (an opaque string for a bulk close, otherwise null). The `closed` list
@@ -110,6 +113,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `reload` | `{tab}` optional | Reload the named tab without selecting it. Omit the ID to reload the active tab. A stale ID is ignored. |
 | `closeWindow` | `{count}` | Close this window only when its current tab count matches. Classic asks for confirmation with multiple tabs. |
 | `closeTabs` | `{tabs}` | Map tab IDs to opaque placement data. Close the matching tabs as one action. Stale IDs are ignored. If all tabs close, open a new tab to keep the window available. |
+| `reopenWindow` | none | Restore the most recently closed regular window when `canReopenWindow` is true. Up to ten in-memory entries include tab histories and selection. No field snapshots or private windows. |
 | `reopenTab` | `{batch}` optional | Reopen the last close action. Supply the `reopenBatch` token to limit Undo to that specific action. A stale token does nothing. A regular window can restore eligible text and the reading position in the same URL for ten minutes. Content state stays out of the chrome messages and disk session. |
 | `restoreTabs` | — | Restore the previous session. |
 | `fullscreen` | — | Toggle browser fullscreen. |

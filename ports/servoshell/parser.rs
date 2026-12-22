@@ -76,7 +76,7 @@ pub(crate) fn location_bar_input_to_url(request: &str, searchpage: &str) -> Opti
     if let Some(url) = input_url {
         match (url.scheme(), url.host(), url.to_file_path()) {
             (scheme, None, Err(_)) if is_localhost(scheme) || is_domain_like(scheme) => {
-                ServoUrl::parse(&format!("http://{}:{}", scheme, url.path())).ok()
+                ServoUrl::parse(&format!("http://{request}")).ok()
             },
             _ => Some(url),
         }
@@ -95,9 +95,25 @@ fn try_as_file(request: &str) -> Option<ServoUrl> {
 }
 
 fn try_as_domain(request: &str) -> Option<ServoUrl> {
-    if !request.chars().any(char::is_whitespace) &&
-        (is_reg_domain(request) || is_domain_like(request))
+    if request.chars().any(char::is_whitespace) {
+        return None;
+    }
+    // Match localhost:port for numeric loopback addresses and bare localhost.
+    // Decide from the parsed host so suffixes and userinfo cannot masquerade
+    // as a loopback host. Explicit schemes were handled before this fallback.
+    if let Ok(local) = ServoUrl::parse(&format!("http://{request}")) &&
+        local.username().is_empty() &&
+        local.password().is_none() &&
+        match local.host() {
+            Some(url::Host::Domain(host)) => is_localhost(host),
+            Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+            Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+            None => false,
+        }
     {
+        return Some(local);
+    }
+    if is_reg_domain(request) || is_domain_like(request) {
         return ServoUrl::parse(&format!("https://{}", request)).ok();
     }
     None

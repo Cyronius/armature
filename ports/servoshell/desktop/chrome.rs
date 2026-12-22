@@ -13,6 +13,7 @@ use std::rc::{Rc, Weak};
 use std::sync::Once;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::time::Instant;
 
 use serde_json::{Value, json};
 use servo::{
@@ -596,6 +597,9 @@ pub(crate) struct BrowserData {
     bookmarks: Vec<Value>,
     pub(crate) previous: Vec<SavedWindow>,
     sessions: Vec<SavedWindow>,
+    /// Same-process window undo. Separate from the persisted session, since
+    /// these may contain local files. Never collect from privacy windows.
+    closed_windows: Vec<(Instant, SavedWindow)>,
     pub(crate) tab_history: HashMap<servo::WebViewId, Option<Rc<SavedTab>>>,
     /// The tab that opened each tab, for tabs opened by a page.
     pub(crate) openers: HashMap<servo::WebViewId, servo::WebViewId>,
@@ -655,6 +659,7 @@ impl BrowserData {
             history: saved["history"].as_array().cloned().unwrap_or_default(),
             bookmarks: saved["bookmarks"].as_array().cloned().unwrap_or_default(),
             sessions: previous.clone(),
+            closed_windows: Vec::new(),
             previous,
             tab_history: HashMap::new(),
             openers: HashMap::new(),
@@ -693,6 +698,62 @@ impl BrowserData {
                     "board":self.board,"settings":self.settings,"running":self.running}),
             );
         }
+    }
+
+    pub(crate) fn remember_window(&mut self, window: &ServoShellWindow) {
+        if self.privacy || window.is_privacy() {
+            return;
+        }
+        let platform = window.platform_window();
+        let Some(headed) = platform.as_headed_window() else {
+            return;
+        };
+        let chrome = headed.chrome();
+        let Some(chrome) = chrome.as_ref() else {
+            return;
+        };
+        let mut tabs = Vec::new();
+        let mut selected = 0;
+        let active = window.active_webview().map(|view| view.id());
+        for id in window.webview_ids() {
+            if let Some(view) = window.webview_by_id(id) &&
+                let Some(tab) = SavedTab::for_undo(&view)
+            {
+                if Some(id) == active {
+                    selected = tabs.len();
+                }
+                tabs.push(Rc::new(tab));
+            }
+        }
+        // Ctrl+W removes the final view before the window closes. Use only
+        // that view. A closing blank tab must not recycle a previous close.
+        if tabs.is_empty() &&
+            let Some(tab) = chrome.last_tab.take()
+        {
+            tabs.push(tab);
+        }
+        if !tabs
+            .iter()
+            .any(|tab| matches!(tab.url.scheme(), "file" | "http" | "https"))
+        {
+            return;
+        }
+        let lines = chrome.lines.borrow().clone();
+        self.closed_windows.push((
+            Instant::now(),
+            SavedWindow {
+                tabs,
+                selected,
+                lines,
+            },
+        ));
+        if self.closed_windows.len() > 10 {
+            self.closed_windows.remove(0);
+        }
+    }
+
+    pub(crate) fn take_closed_window(&mut self) -> Option<SavedWindow> {
+        self.closed_windows.pop().map(|(_, window)| window)
     }
 
     pub(crate) fn snapshot(&mut self, windows: &[Rc<ServoShellWindow>], exiting: bool) {
@@ -934,7 +995,8 @@ const TAB_STATE: &str = include_str!("tab_state.js");
 impl TabResume {
     fn capture(view: &WebView) -> Option<Self> {
         let url = view.url()?;
-        if !matches!(url.scheme(), "http" | "https" | "file") ||
+        if view.has_network_error() ||
+            !matches!(url.scheme(), "http" | "https" | "file") ||
             !url.username().is_empty() ||
             url.password().is_some()
         {
@@ -963,7 +1025,8 @@ impl TabResume {
     }
 
     fn restore(&self, view: &WebView) {
-        if view.url().as_ref() != Some(&self.url) ||
+        if view.has_network_error() ||
+            view.url().as_ref() != Some(&self.url) ||
             self.captured_at.elapsed() > std::time::Duration::from_secs(600)
         {
             return;
@@ -982,6 +1045,7 @@ impl TabResume {
 }
 
 struct ClosedTab {
+    closed_at: Instant,
     resume: Option<TabResume>,
     id: WebViewId,
     index: Option<usize>,
@@ -1003,6 +1067,7 @@ pub(crate) struct Chrome {
     visits: RefCell<HashMap<String, String>>,
     last_status: RefCell<Option<String>>,
     recently_closed: RefCell<Vec<Vec<ClosedTab>>>,
+    last_tab: Cell<Option<Rc<SavedTab>>>,
     resuming: RefCell<HashMap<WebViewId, TabResume>>,
     /// Where the interface asked to be drawn.
     pub(crate) surface: Cell<Surface>,
@@ -1075,6 +1140,7 @@ impl Chrome {
             visits: RefCell::new(HashMap::new()),
             last_status: RefCell::new(None),
             recently_closed: RefCell::new(Vec::new()),
+            last_tab: Cell::new(None),
             resuming: RefCell::default(),
             surface: Cell::default(),
             window_size: Cell::default(),
@@ -1333,6 +1399,8 @@ impl Chrome {
             "privacy":privacy, "history":data.history, "bookmarks":data.bookmarks,
             "origin":url.as_ref().map(|url|url.origin().ascii_serialization()),
             "scheme":url.as_ref().map(Url::scheme),
+            "networkError":window.active_webview().is_some_and(|view| view.has_network_error()),
+            "canReopenWindow":!privacy && !data.closed_windows.is_empty(),
             "zoom":window.active_webview().map(|view| (view.page_zoom() * 100.0).round() as u32),
             "canBookmark":!privacy && bookmark.is_some(),
             "bookmarked":bookmark.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
@@ -1380,12 +1448,18 @@ impl Chrome {
         if !matches!(history.url.scheme(), "file" | "http" | "https") {
             return;
         }
+        let history = Rc::new(history);
+        if window.webview_ids().len() == 1 {
+            self.last_tab.set(Some(history));
+            return;
+        }
         self.remember_closed(vec![ClosedTab {
+            closed_at: Instant::now(),
             resume: TabResume::capture(view),
             id: view.id(),
             index: window.webview_ids().iter().position(|id| *id == view.id()),
             selected: true,
-            history: Rc::new(history),
+            history,
             placement: Value::Null,
         }]);
     }
@@ -1415,6 +1489,7 @@ impl Chrome {
                 let Some(history) = SavedTab::for_undo(&view)
             {
                 closed.push(ClosedTab {
+                    closed_at: Instant::now(),
                     resume: TabResume::capture(&view),
                     id,
                     index: Some(index),
@@ -1441,7 +1516,30 @@ impl Chrome {
         }
     }
 
-    pub(crate) fn reopen_tab(&self, window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>) {
+    pub(crate) fn reopen_latest(&self, window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>) {
+        if window.is_privacy() {
+            return;
+        }
+        if state
+            .browser_data
+            .borrow()
+            .closed_windows
+            .last()
+            .is_some_and(|(when, _)| {
+                self.recently_closed
+                    .borrow()
+                    .last()
+                    .and_then(|tabs| tabs.first())
+                    .is_none_or(|tab| *when > tab.closed_at)
+            })
+        {
+            window.queue_user_interface_command(UserInterfaceCommand::RestoreWindow);
+        } else {
+            self.reopen_tab(window, state);
+        }
+    }
+
+    fn reopen_tab(&self, window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>) {
         let Some(tabs) = self.recently_closed.borrow_mut().pop() else {
             return;
         };
@@ -1911,6 +2009,9 @@ impl Chrome {
                 window.queue_user_interface_command(UserInterfaceCommand::NewPrivacyWindow)
             },
             Some("closeTabs") => self.close_tabs(window, state, &request),
+            Some("reopenWindow") if !window.is_privacy() => {
+                window.queue_user_interface_command(UserInterfaceCommand::RestoreWindow)
+            },
             Some("reopenTab") => {
                 // A delayed click on Undo must not reopen a newer close.
                 if let Some(batch) = request["batch"].as_str() &&
@@ -1997,7 +2098,10 @@ impl Chrome {
             },
             Some("certificate") => {
                 let id = request["id"].clone();
-                let page = window.active_webview().and_then(|view| view.url());
+                let page = window
+                    .active_webview()
+                    .filter(|view| !view.has_network_error())
+                    .and_then(|view| view.url());
                 let target = page
                     .as_ref()
                     .filter(|url| url.scheme() == "https")

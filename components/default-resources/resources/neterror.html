@@ -79,6 +79,9 @@
         heading = `${host} uses a port browsers block`;
         explain = `Port ${location.port || "this port"} is kept for other kinds of traffic, so browsers don’t load web pages from it. Check the address for a stray number after the colon.`;
         retry = unreachable = false;
+      } else if (local && location.protocol === "https:") {
+        heading = "Couldn’t connect to " + host + " over HTTPS";
+        explain = "Check that the local server is running and supports HTTPS on this port. Press Ctrl+L to edit the address.";
       } else if (local && (said.includes("connect") || said.includes("refused"))) {
         explain = "Check that the local server is running and that the port in the address is correct.";
       } else if (said.includes("timed out") || said.includes("timeout")) {

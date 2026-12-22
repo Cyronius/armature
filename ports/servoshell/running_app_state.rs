@@ -180,6 +180,8 @@ pub(crate) enum UserInterfaceCommand {
     Reload,
     #[cfg(not(any(target_os = "android", target_env = "ohos")))]
     RestoreSession,
+    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+    RestoreWindow,
     NewWebView,
     NewWindow(TopLevelWebViewCreationRequest),
     /// Open a new privacy window, isolated from ordinary browsing state.
@@ -463,6 +465,10 @@ impl RunningAppState {
                 return true;
             }
 
+            #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+            if self.servoshell_preferences.web_chrome && !self.exit_scheduled.get() {
+                self.browser_data.borrow_mut().remember_window(window);
+            }
             if let Some(focused_window) = self.focused_window() &&
                 Rc::ptr_eq(window, &focused_window)
             {

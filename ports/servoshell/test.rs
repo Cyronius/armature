@@ -317,6 +317,31 @@ fn test_issue_35754() {
 }
 
 #[test]
+fn local_addresses_preserve_ports_and_explicit_schemes() {
+    for (input, expected) in [
+        ("localhost", "http://localhost/"),
+        (
+            "localhost:8000/docs?a=1#s",
+            "http://localhost:8000/docs?a=1#s",
+        ),
+        ("127.0.0.1:18794/", "http://127.0.0.1:18794/"),
+        ("[::1]:8080", "http://[::1]:8080/"),
+        ("https://127.0.0.1:8000", "https://127.0.0.1:8000/"),
+        ("127.0.0.1.example.org", "https://127.0.0.1.example.org/"),
+        ("127.0.0.1@example.org", "https://127.0.0.1@example.org/"),
+        ("192.168.1.1", "https://192.168.1.1/"),
+    ] {
+        assert_eq!(
+            location_bar_input_to_url(input, "https://search.example/?q=%s")
+                .unwrap()
+                .as_str(),
+            expected,
+            "{input}"
+        );
+    }
+}
+
+#[test]
 fn search_terms_stay_in_one_query_parameter() {
     let terms = "C++ & Rust #1 / 50%";
     let result = location_bar_input_to_url(terms, "https://search.example/?q=%s").unwrap();
@@ -481,8 +506,8 @@ mod web_chrome {
             "regions": [{"x": 0, "y": 0, "width": 1280, "height": 40}, {"x": -3, "width": "wide"}],
             "inset": {"top": 40, "left": 1e12},
         }));
-        assert_eq!(classic.regions[0], Some((0.0, 0.0, 1280.0, 40.0)));
-        assert_eq!(classic.regions[1], Some((0.0, 0.0, 0.0, 0.0)));
+        assert_eq!(classic.regions[0], Some((0.0, 0.0, 1280.0, 40.0, true)));
+        assert_eq!(classic.regions[1], Some((0.0, 0.0, 0.0, 0.0, true)));
         assert_eq!(classic.regions[2], None);
         assert_eq!(classic.inset, (40.0, 8192.0));
 
@@ -491,7 +516,10 @@ mod web_chrome {
             .collect();
         let many = Surface::from_request(&json!({"width": 100, "height": 100, "regions": many}));
         assert_eq!(many.regions.len(), MAX_REGIONS);
-        assert_eq!(many.regions[MAX_REGIONS - 1], Some((7.0, 0.0, 1.0, 1.0)));
+        assert_eq!(
+            many.regions[MAX_REGIONS - 1],
+            Some((7.0, 0.0, 1.0, 1.0, true))
+        );
         for nonsense in [json!("all"), json!([]), json!({"x": 1})] {
             let surface = Surface::from_request(&json!({"width": 100, "regions": nonsense}));
             assert_eq!(surface.regions, Surface::default().regions);
@@ -504,7 +532,7 @@ mod web_chrome {
             Surface::from_request(&json!({"anchor": "center", "width": 640, "height": 400}));
         assert_eq!(
             whole.regions_in(1280.0, 800.0),
-            [(320.0, 0.0, 640.0, 400.0)]
+            [(320.0, 0.0, 640.0, 400.0, true)]
         );
         assert!(Surface::default().regions_in(1280.0, 800.0).is_empty());
 
@@ -513,7 +541,7 @@ mod web_chrome {
             "regions": [
                 {"x": 0, "y": 0, "width": 1280, "height": 40},
                 {"x": 0, "y": 40, "width": 240, "height": 2000},
-                {"x": 1200, "y": 700, "width": 200, "height": 200},
+                {"x": 1200, "y": 700, "width": 200, "height": 200, "passThrough": true},
                 {"x": 1300, "y": 0, "width": 50, "height": 50},
                 {"x": 10, "y": 10, "width": 0, "height": 50},
             ],
@@ -522,9 +550,9 @@ mod web_chrome {
         assert_eq!(
             classic.regions_in(1280.0, 800.0),
             [
-                (0.0, 0.0, 1280.0, 40.0),
-                (0.0, 40.0, 240.0, 760.0),
-                (1200.0, 700.0, 80.0, 100.0),
+                (0.0, 0.0, 1280.0, 40.0, true),
+                (0.0, 40.0, 240.0, 760.0, true),
+                (1200.0, 700.0, 80.0, 100.0, false),
             ]
         );
 
@@ -539,7 +567,10 @@ mod web_chrome {
             "anchor": "at", "x": 100, "y": 50, "width": 200, "height": 280,
             "regions": [{"x": 10, "y": 20, "width": 30, "height": 40}],
         }));
-        assert_eq!(popup.regions_in(1280.0, 800.0), [(110.0, 70.0, 30.0, 40.0)]);
+        assert_eq!(
+            popup.regions_in(1280.0, 800.0),
+            [(110.0, 70.0, 30.0, 40.0, true)]
+        );
     }
 
     #[test]

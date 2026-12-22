@@ -272,7 +272,7 @@
   .group-chip i { width: 8px; height: 8px; flex: none; border-radius: 2px; }
   #strip .tool { width: 30px; height: 30px; margin-left: 2px; border-radius: 8px; }
   #strip .scroll-tabs { width: 24px; }
-  #destination { position: absolute; bottom: 0; left: var(--side-inset); max-width: min(78vw, calc(100vw - var(--side-inset)));
+  #destination { position: absolute; z-index: 3; bottom: 0; left: var(--side-inset); max-width: min(78vw, calc(100vw - var(--side-inset)));
     padding: 4px 8px; font-size: 12px; color: var(--text); background: var(--toolbar); border: 1px solid var(--line-strong);
     white-space: nowrap; text-overflow: ellipsis; overflow: hidden; direction: ltr; pointer-events: none; }
   #undo-tabs { display: flex; align-items: center; flex: none; gap: 6px; margin-left: auto; padding: 0 10px; height: 30px; color: var(--accent); font-weight: 600; border-radius: 6px; }
@@ -644,6 +644,7 @@
 
   // Icons are drawn inline because the page may load nothing from outside itself.
   const PATHS = {
+    theme: '<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor"/>',
     zoom: '<circle cx="6.5" cy="6.5" r="4.75"/><path d="m10 10 4.5 4.5M4.5 6.5h4M6.5 4.5v4"/>',
     commands: '<rect x="1" y="2.5" width="14" height="11" rx="2"/><path d="m4 5.5 2.5 2.5L4 10.5M9 10.5h3"/>',
     key: '<circle cx="5.5" cy="10.5" r="3"/><path d="m7.6 8.4 5.9-5.9M11.5 4.5l2 2M10 6l1.5 1.5"/>',
@@ -743,7 +744,7 @@
   const titleOf = tab => {
     if (tab.url === SETTINGS_URL) return "Settings";
     if (tab.url === "servo:newtab") return "New tab";
-    if (tab.title) return tab.title;
+    if (tab.title && tab.title !== tab.url) return tab.title;
     if (classic && tab.url?.startsWith("file:")) {
       try {
         const name = decodeURIComponent(new URL(tab.url).pathname.split("/").pop());
@@ -752,12 +753,44 @@
     }
     return addressOf(tab) || "New tab";
   };
+  // Preserve the distinguishing end of a file path in a narrow tab picker.
+  const tabLocation = tab => {
+    const url = addressOf(tab);
+    if (!classic || !url.startsWith("file:")) return url;
+    try {
+      const path = new URL(url).pathname.split("/");
+      return "…/" + decodeURIComponent(path.slice(-2).join("/"));
+    } catch { return url; }
+  };
+  const connectionIcon = () => browser.networkError ? "info" : browser.scheme === "http" ? "unlocked" : "lock";
+  const connectionLabel = () => browser.networkError ? "Connection failed" :
+    browser.scheme === "http" ? "This connection is not encrypted" : "Encrypted connection";
   // A page-initiated request must never be able to replace the site's
   // identity. Only echo a destination submitted from the address field,
   // and only while the shell reports that exact sanitized request.
   const submissions = new Map();
   const openingAddress = tab => classic && tab?.pending && submissions.get(tab.id)?.url === tab.pending;
   const editableAddress = tab => openingAddress(tab) ? tab.pending : addressOf(tab);
+
+  // Keep a stopped submission available to edit without ever substituting
+  // it for the identity of the page that is still on screen.
+  let stopped = null;
+  function rememberStopped() {
+    const tab = active();
+    if (!openingAddress(tab)) return;
+    const entry = {tab: tab.id, page: tab.url, url: tab.pending};
+    stopped = entry;
+    setTimeout(() => {
+      if (stopped !== entry) return;
+      stopped = null;
+      showDestination();
+      report();
+    }, 15000);
+  }
+  function stopNavigation(tab) {
+    rememberStopped();
+    send("stopNavigation", {tab: tab.id});
+  }
 
   // ---- surfaces
   let surface = "";       // "", "tag", "corner", "bar" or "dialog"
@@ -814,8 +847,8 @@
     const plain = Boolean(tab?.url?.startsWith("http:"));
     tag.dataset.plain = String(plain);
     tag.dataset.privacy = String(Boolean(browser.privacy));
-    tag.innerHTML = tab?.loading ? SPIN : svg(plain ? "unlocked" : "lock");
-    tag.append(hostOf(tab?.url) + (plain ? " (not encrypted)" : ""));
+    tag.innerHTML = tab?.loading ? SPIN : svg(connectionIcon());
+    tag.append(hostOf(tab?.url) + (browser.networkError ? " (connection failed)" : plain ? " (not encrypted)" : ""));
     if (browser.privacy) tag.append(" · Privacy mode");
     if (hints > 0) tag.append(make("span", "hint", "Alt opens Armature"));
     tag.setAttribute("aria-label", "Site: " + hostOf(tab?.url) + ". Open the command bar");
@@ -1106,7 +1139,7 @@
     byId(id).innerHTML = svg(id);
     byId(id).onclick = () => {
       const tab = active();
-      if (classic && id === "reload" && tab?.pending) send("stopNavigation", {tab: tab.id});
+      if (classic && id === "reload" && tab?.pending) stopNavigation(tab);
       else send(id);
     };
   }
@@ -1116,7 +1149,7 @@
   let listTabs = false;   // the tab switcher lists the open tabs before anything is typed
   let otherTabs = [], tabQuery = 0;
   const otherTabRow = tab => ({
-    title: titleOf(tab), sub: addressOf(tab), key: "Window " + tab.window, site: tab.url, switchTab: true,
+    title: titleOf(tab), sub: tabLocation(tab), key: "Window " + tab.window, site: tab.url, switchTab: true,
     run: () => { closeBar(); send("switchWindowTab", {tab: tab.id}); },
   });
   function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, mark = true, tabs = false} = {}) {
@@ -1229,13 +1262,14 @@
     send("release");
   });
   function go(text, newTab) {
+    stopped = null;
     const url = searchUrl(text);
     if (classic && !newTab && active()) {
       const tab = active();
       submissions.delete(tab.id);
       try {
         const candidate = new URL(/^(https?:\/\/)/i.test(url) ? url :
-          (/^(localhost|[\w.-]+:\d+)([/:]|$)/i.test(url) ? "http://" : "https://") + url);
+          (/^(localhost|127(?:\.\d+){3}|\[::1\]|[a-z][\w.-]+:\d+)([/:]|$)/i.test(url) ? "http://" : "https://") + url);
         if (looksLikeAddress(url) && !candidate.username && !candidate.password) {
           submissions.set(tab.id, {url: candidate.href, seen: false, time: performance.now()});
         }
@@ -1259,6 +1293,7 @@
     {label: "Downloads", icon: "download", more: true, run: () => openBar("downloads")},
     {label: "Settings", icon: "settings", more: true, run: () => openSettings()},
     {label: "Fullscreen", key: "F11", icon: "fullscreen", run: () => { closeBar(); send("fullscreen"); }},
+    {label: "Reopen closed window", key: "Ctrl+Shift+N", icon: "undo", when: () => classic && browser.canReopenWindow, run: () => { closeBar(); send("reopenWindow"); }},
     {label: reopenLabel, key: "Ctrl+Shift+T", icon: "undo", when: () => browser.canReopen, run: () => { closeBar(); send("reopenTab"); }},
     {label: "Restore previous windows", icon: "undo", when: () => browser.canRestore, run: () => { closeBar(); send("restoreTabs"); }},
     {label: "Save this page as HTML", icon: "download", when: () => active(), run: () => { send("savePage"); openBar("downloads"); }},
@@ -1285,7 +1320,7 @@
     run: () => { closeBar(false); send("selectTab", {tab: tab.id}); },
   });
   const pageRow = (entry, key) => ({
-    site: entry.url || "", title: entry.title || entry.url, sub: hostOf(entry.url), key,
+    site: entry.url || "", title: classic ? titleOf(entry) : entry.title || entry.url, sub: hostOf(entry.url), key,
     run: newTab => go(entry.url, newTab),
   });
 
@@ -1385,7 +1420,7 @@
       const found = tabs.filter(matchesTab);
       const remote = otherTabs.filter(matchesTab);
       if (!found.length && !remote.length) return [{empty: "No matching tabs"}];
-      section("This window", found.map(tab => ({...tabRow(tab), sub: addressOf(tab), key: tab.active ? "You are here" : ""})));
+      section("This window", found.map(tab => ({...tabRow(tab), sub: tabLocation(tab), key: tab.active ? "You are here" : ""})));
       section("Other windows", remote.map(otherTabRow));
     } else if (view === "bookmarkName") {
       if (!text) return [{empty: "Enter a bookmark name"}];
@@ -1446,9 +1481,9 @@
       const tab = active();
       const plain = browser.scheme === "http";
       if (browser.origin) {
-        list.push({icon: plain ? "unlocked" : "lock", title: hostOf(tab?.url) || browser.origin,
-          sub: plain ? "This connection is not encrypted" : "Encrypted connection", run: () => closeBar()});
-        if (!plain) {
+        list.push({icon: connectionIcon(), title: hostOf(tab?.url) || browser.origin,
+          sub: connectionLabel(), run: () => closeBar()});
+        if (!plain && !browser.networkError) {
           if (certificate.origin !== browser.origin) loadCertificate();
           else if (certificate.issuer) list.push({icon: "info", title: `Certificate from ${certificate.issuer}`, sub: `Valid until ${certificate.until}`, run: () => closeBar()});
         }
@@ -1463,8 +1498,8 @@
     } else if (!query) {
       const tab = active();
       if (browser.origin) {
-        list.push({icon: browser.scheme === "http" ? "unlocked" : "lock", title: hostOf(tab?.url) || browser.origin,
-          sub: browser.scheme === "http" ? "This connection is not encrypted" : "Encrypted connection",
+        list.push({icon: connectionIcon(), title: hostOf(tab?.url) || browser.origin,
+          sub: connectionLabel(),
           star: Boolean(browser.bookmarked), run: () => openBar("root", {address: addressOf(tab)})});
       }
       list.push(...lineRows());
@@ -1859,7 +1894,11 @@
     if (pristine && input.value === opened) return;
     if (classic && view === "find") {
       resetFind();
-      if (!event.isComposing) findTimer = setTimeout(() => runFind(false, true), 140);
+      if (!event.isComposing) {
+        // F3 can arrive before the incremental search has fired.
+        if (input.value) lastFind = input.value;
+        findTimer = setTimeout(() => runFind(false, true), 140);
+      }
     }
     suggestionsDismissed = false;
     pristine = false; selected = 0; render();
@@ -1873,7 +1912,7 @@
   document.addEventListener("keydown", event => {
     if (classic && event.key === "Escape" && active()?.pending && !surface && byId("appmenu").hidden) {
       event.preventDefault();
-      send("stopNavigation", {tab: active().id});
+      stopNavigation(active());
       return;
     }
     // Keys pressed on the board's own controls belong to them, but Escape still ends arranging.
@@ -1903,8 +1942,12 @@
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (view === "find") runFind(event.shiftKey);
-      else if (classic && view === "root" && !listTabs && !rows.length) { if (input.value.trim()) go(input.value.trim(), event.ctrlKey || event.metaKey); }
-      else activate(selected, event.ctrlKey || event.metaKey);
+      else {
+        const newTab = event.ctrlKey || event.metaKey || (classic && event.altKey);
+        if (classic && view === "root" && !listTabs && !rows.length) {
+          if (input.value.trim()) go(input.value.trim(), newTab);
+        } else activate(selected, newTab);
+      }
     } else if (event.key === "Escape") {
       event.preventDefault();
       if (classic && view === "root" && !listTabs && rows.length && !pristine) {
@@ -2500,7 +2543,7 @@
   const sideWidth = () => classic && settings.sidebar ? Math.max(200, Math.min(Number(settings.sidebarWidth) || 280, Math.floor((windowWidth || 1280) / 2))) : 0;
   const routeOf = group => theme.colors.routes[COLOURS.indexOf(group.colour)] || group.colour;
   const systemDark = () => browser.systemTheme ? browser.systemTheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-  const looksLikeAddress = text => /^[^\s]+\.[^\s]+$|^[a-z][a-z0-9+.-]*:|^localhost(:\d+)?(\/|$)/i.test(text);
+  const looksLikeAddress = text => /^[^\s]+\.[^\s]+$|^[a-z][a-z0-9+.-]*:|^(localhost|\[::1\])(:\d+)?(\/|$)/i.test(text);
   // DuckDuckGo is the shell's own default, so its searches go through as typed.
   function searchUrl(text) {
     const prefix = ENGINES[settings.search]?.[1];
@@ -2637,7 +2680,7 @@
   function syncUrl() {
     if (!classic || surface === "bar") return;
     // At rest the address reads without its scheme, as a person would say it.
-    input.value = openingAddress(active()) ? active().pending : addressOf(active()).replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
+    input.value = openingAddress(active()) ? active().pending : browser.networkError ? addressOf(active()) : addressOf(active()).replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
     byId("ghost").textContent = "Search or enter address";
     byId("ghost").hidden = Boolean(input.value);
     byId("crumb").hidden = true;
@@ -2748,7 +2791,12 @@
       route.style.background = colour;
       element.append(route);
     }
-    element.onclick = () => send("selectTab", {tab: tab.id});
+    element.onclick = () => {
+      // Selecting the already active tab has no updateChrome transition.
+      // Dismiss its suggestions before the shell hands focus to the page.
+      if (active()?.id === tab.id) closeBar(false);
+      send("selectTab", {tab: tab.id});
+    };
     element.onauxclick = event => { if (event.button === 1) send("closeTab", {tab: tab.id}); };
     element.oncontextmenu = event => event.preventDefault();
     element.onmousedown = event => { if (event.button === 2) openMenu(tabMenuRows(tab), {x: event.clientX, y: event.clientY}); };
@@ -2856,7 +2904,7 @@
       const chip = make("button", "chip");
       chip.type = "button";
       chip.title = entry.url;
-      chip.append(siteIcon(entry.url), make("span", "title", entry.title || hostOf(entry.url) || entry.url));
+      chip.append(siteIcon(entry.url), make("span", "title", entry.url.startsWith("file:") ? titleOf(entry) : entry.title || hostOf(entry.url) || entry.url));
       chip.onclick = event => go(entry.url, event.ctrlKey || event.metaKey);
       chip.onauxclick = event => { if (event.button === 1) go(entry.url, true); };
       bar.append(chip);
@@ -2904,13 +2952,15 @@
     const opening = Boolean(openingAddress(tab));
     site.hidden = opening;
     byId("opening").hidden = !opening;
-    const siteIconName = home ? "search" : settingsTab ? "settings" : !browser.origin ? "page" : plain ? "unlocked" : "lock";
+    const editing = surface === "bar" && view === "root" && !pristine && !listTabs;
+    const siteIconName = home ? "search" : editing ? "page" : settingsTab ? "settings" : !browser.origin ? "page" : connectionIcon();
     if (site.dataset.icon !== siteIconName) {
       site.dataset.icon = siteIconName;
       site.innerHTML = svg(siteIconName);
     }
-    site.style.color = plain ? "var(--attention)" : "";
-    site.title = home || settingsTab || !browser.origin ? "Armature" : plain ? "This connection is not encrypted" : "Encrypted connection";
+    site.style.color = plain || browser.networkError ? "var(--attention)" : "";
+    site.title = editing ? "Current page information" : home || settingsTab || !browser.origin ? "Armature" : connectionLabel();
+    site.setAttribute("aria-label", site.title + " · Site information");
     const star = byId("star");
     const zoom = byId("zoom-level");
     zoom.hidden = home || settingsTab || !browser.zoom || browser.zoom === 100;
@@ -3012,7 +3062,7 @@
     const command = label => COMMANDS.find(entry => entry.label === label);
     const side = (panel, title, icon) => ({icon, title, key: panel === "history" ? "Ctrl+H" : "Ctrl+B", run: () => openSidebar(panel)});
     return [
-      command("New tab"), {icon: "route", title: "New tab group", run: newLine}, command(reopenLabel), command("Restore previous windows"), null,
+      command("New tab"), {icon: "route", title: "New tab group", run: newLine}, command(reopenLabel), command("Reopen closed window"), command("Restore previous windows"), null,
       side("bookmarks", "Bookmarks", "bookmark"), side("history", "History", "clock"),
       {icon: "download", title: "Downloads", more: true, run: () => openBar("downloads")},
       command("Passwords, cards and addresses"), null,
@@ -3040,6 +3090,7 @@
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
       {icon: "close", title: "Close tab", key: "Ctrl+W", run: () => send("closeTab", {tab: tab.id})},
       browser.canReopen && {icon: "undo", title: reopenLabel(), key: "Ctrl+Shift+T", run: () => send("reopenTab")},
+      browser.canReopenWindow && {icon: "undo", title: "Reopen closed window", key: "Ctrl+Shift+N", run: () => send("reopenWindow")},
       others.length > 0 && null,
       others.length > 0 && {icon: "close", title: "Close other tabs (" + others.length + ")…", run: () => confirmCloseTabs(others)},
     ].filter(row => row !== false && row !== undefined);
@@ -3048,6 +3099,13 @@
   for (const direction of ["back", "forward"]) {
     const button = byId(direction);
     button.title += " · Right-click for tab history";
+    const historyTitle = url => {
+      const [base, fragment] = url.split("#");
+      const current = active();
+      const title = current?.url?.split("#")[0] === base ? current.title :
+        browser.history?.find(entry => entry.url === url)?.title;
+      return (fragment ? "#" + fragment + " · " : "") + titleOf({url: base, title: title === url ? "" : title});
+    };
     const showHistory = async keyboard => {
       const tab = active()?.id;
       if (!classic || !tab || button.disabled) return;
@@ -3057,10 +3115,10 @@
       const history = await request("tabHistory", {tab, direction}).catch(() => null);
       if (menuAt !== at || active()?.id !== tab || byId("appmenu").hidden) return;
       const entries = Array.isArray(history) ? history.map(entry => ({
-        title: entry.url, hint: entry.url, site: entry.url,
+        title: historyTitle(entry.url), hint: entry.url, site: entry.url,
         run: () => send("traverseTab", {tab, ...entry}),
       })) : [];
-      openMenu([{label: entries.length ? "Tab history" : "No available entries"}, ...entries], at, keyboard);
+      openMenu([{label: entries.length ? "Current · " + historyTitle(addressOf(active())) : "No available entries"}, ...entries], at, keyboard);
       if (keyboard) menuOpener = button;
     };
     button.oncontextmenu = event => event.preventDefault();
@@ -3450,7 +3508,7 @@
       settings.sidebar ?
         {icon: "drawer", label: "Hide the sidebar", hint: "Give pages the full width.", run: () => setSettings({sidebar: false})} :
         {icon: "drawer", label: "Open the sidebar", hint: "Tabs and history at the side.", run: () => setSettings({sidebar: true})},
-      {icon: "settings", label: "Choose a theme", hint: "Twelve looks, light to dark.", run: () => openSettings("appearance")},
+      {icon: "theme", label: "Choose a theme", hint: "Twelve looks, light to dark.", run: () => openSettings("appearance")},
     ];
   }
   function homeTile(entry) {
@@ -3968,10 +4026,11 @@
   let hoveredDestination = "";
   function showDestination() {
     const pending = active()?.pending;
-    const text = pending ? "Opening " + pending + " …" : hoveredDestination;
+    const text = pending ? "Opening " + pending + " …" : hoveredDestination ||
+      (stopped && !surface ? "Stopped · Ctrl+L to edit " + stopped.url : "");
     const destination = byId("destination");
     if (destination.textContent !== text) destination.textContent = text;
-    destination.hidden = !classic || !text || (!pending && (home || settingsTab));
+    destination.hidden = !classic || !text || (!pending && !stopped && (home || settingsTab));
   }
   window.updateStatus = text => {
     hoveredDestination = text || "";
@@ -3994,6 +4053,8 @@
       !tabs.some(old => old.id === tab.id && old.url === tab.url));
     tabs = Object.freeze(next.map(tab => Object.freeze(tab)));
     const moved = shownTab !== (active()?.id ?? null);
+    if (stopped && (moved || active()?.url !== stopped.page ||
+        (active()?.pending && active().pending !== stopped.url))) stopped = null;
     if (moved) dismissHint();
     shownTab = active()?.id ?? null;
     if (moved && classic) closeMenu(false);
@@ -4120,7 +4181,8 @@
     } else if (type === "focusContent") {
       focusContent();
     } else if (classic) {
-      if (type === "summon") toggleMenu(true);
+      if (type === "stopped") rememberStopped();
+      else if (type === "summon") toggleMenu(true);
       else if (type === "dismiss") { closeMenu(); closeBar(false); }
     } else if (type === "summon") {
       // The lone Alt opens the drawer, and puts it away again. A pinned drawer cannot be put
@@ -4168,7 +4230,15 @@
     if (classic && surface === "bar" && view === "root" && document.activeElement === input) return;
     window.focusAddress();
   };
-  window.focusAddress = () => openBar("root", {address: editableAddress(active())});
+  window.focusAddress = () => {
+    if (stopped && active()?.id === stopped.tab) {
+      const value = stopped.url;
+      stopped = null;
+      showDestination();
+      openBar("root", {value});
+      input.select();
+    } else openBar("root", {address: editableAddress(active())});
+  };
   // Focus can scroll the body while the view is narrower than its new surface; undo that.
   document.body.addEventListener("scroll", () => document.body.scrollTo(0, 0));
   applySettings();
