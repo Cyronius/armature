@@ -1,0 +1,17 @@
+3	Similar	Search, suggestions and promotion cards align. The banners differ.
+4	Similar	Main controls render. Compare the gradient on the search button.
+5	Similar	Seasonal illustration and search card align.
+6	Incomplete	The search and globe appear. Firefox shows a fundraising panel. Classic shows the expanded language list. Delivery can vary.
+7	Similar	Documentation columns render. Both browsers restored the starting position after a section visit.
+8	Similar	Headline, navigation and green feature area align.
+11	Similar	The repository and files appear. Compare the toolbar and item density.
+12	Disruptive	The panel obscures most of the repository. Compare the round7-check experiment.
+16	Similar	The orange header and list render with minor spacing differences.
+19	Disruptive	Focus took 4215.9 ms and capture timed out. The desktop visit shows the masthead with fewer images.
+21	Disruptive	Focus took 2228.9 ms and capture timed out. The desktop visit has cards and a sign-in prompt in dark mode.
+22	Incomplete	Both show feed placeholders at this point. The central columns differ in width.
+24	Disruptive	Classic shows a stripped-down topic table. Firefox shows the left navigation and welcome screen.
+29	Disruptive	One partial room image, other blank areas and no load completion by the cutoff. The section return succeeded.
+31	Incomplete	Main search prompt shown. Left navigation controls are missing. No playback test.
+33	Disruptive	Driver navigation timed out. The desktop retry shows a black player and preview cards.
+43	Disruptive	Focus took 1438.6 ms and the screenshot timed out. A headed retry shows the landing page with a sign-in prompt.

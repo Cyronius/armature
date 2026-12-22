@@ -311,6 +311,90 @@
       "Reopen a two-tab window",
       "",
       "Use Ctrl+Shift+W and confirm. Then press Ctrl+Shift+N in the surviving window. Check that North stays selected beside Zoom."
+    ],
+    [
+      "Find",
+      "Wrap to the last ferry",
+      "",
+      "Find ferry, then press Shift+Enter. Compare the selected link, match count and position."
+    ],
+    [
+      "Find",
+      "Follow a found link",
+      "",
+      "Press Escape and Enter after finding a ferry. Check the page title and address."
+    ],
+    [
+      "Find",
+      "Read a match at 200%",
+      "",
+      "Search for Section 42 after zooming. Look at the line position and treatment of the match."
+    ],
+    [
+      "Find",
+      "Search from the current section",
+      "",
+      "Tab to the link after Section 42, open it, go Back and search for river. Compare section numbers."
+    ],
+    [
+      "Focus",
+      "Reset zoom from the address",
+      "",
+      "With the page enlarged, press Ctrl+L and Ctrl+0. Compare the resulting zoom level."
+    ],
+    [
+      "Recovery",
+      "Keep a draft on reload",
+      "",
+      "After a missing-file retry and Back, amend the draft to bridge 123q. Reload with Ctrl+R. Check the text field."
+    ],
+    [
+      "Tabs",
+      "Hover a very long title",
+      "",
+      "Hover the tab with the multilingual title. Compare the visible page and toolbar."
+    ],
+    [
+      "Tabs",
+      "Go back with the pointer still",
+      "",
+      "Navigate Back without moving the pointer. The previous title should disappear."
+    ],
+    [
+      "Bookmarks",
+      "Name a new bookmark",
+      "",
+      "Press Ctrl+D on Field notes and see what gets focus."
+    ],
+    [
+      "Bookmarks",
+      "Verify a saved name",
+      "",
+      "Press Ctrl+D, Ctrl+A, type river 5 and press Enter. Look for confirmation."
+    ],
+    [
+      "Navigation",
+      "Edit a long path",
+      "",
+      "Press Ctrl+L, End, then x. Look for East-shore.htmlx and the caret."
+    ],
+    [
+      "Navigation",
+      "Return to the start",
+      "",
+      "Press Left nine times, then Home. Check whether the path prefix reappears."
+    ],
+    [
+      "Tabs",
+      "Reopen a child tab",
+      "",
+      "Open three links in the background. Switch to the third tab, close it and press Ctrl+Shift+T. Compare the order of the restored tab and West End."
+    ],
+    [
+      "Windows",
+      "Open South Bridge separately",
+      "",
+      "From the first tab, Shift+click South Bridge. Check how many tabs are in the visible window."
     ]
   ],
   "series": {
@@ -856,6 +940,148 @@
         "image": "workflows/52-r6.png",
         "note": "Reopen a two-tab window",
         "title": "Reopen a two-tab window"
+      },
+      "53": {
+        "image": "workflows/53-r6.png",
+        "note": "Wrap to the last ferry",
+        "title": "Wrap to the last ferry"
+      },
+      "54": {
+        "image": "workflows/54-r6.png",
+        "note": "Follow a found link",
+        "title": "Follow a found link"
+      },
+      "55": {
+        "image": "workflows/55-r6.png",
+        "note": "Read a match at 200%",
+        "title": "Read a match at 200%"
+      },
+      "56": {
+        "image": "workflows/56-r6.png",
+        "note": "Search from the current section",
+        "title": "Search from the current section"
+      },
+      "57": {
+        "image": "workflows/57-r6.png",
+        "note": "Reset zoom from the address",
+        "title": "Reset zoom from the address"
+      },
+      "58": {
+        "image": "workflows/58-r6.png",
+        "note": "Keep a draft on reload",
+        "title": "Keep a draft on reload"
+      },
+      "59": {
+        "image": "workflows/59-r6.png",
+        "note": "Hover a very long title",
+        "title": "Hover a very long title"
+      },
+      "60": {
+        "image": "workflows/60-r6.png",
+        "note": "Go back with the pointer still",
+        "title": "Go back with the pointer still"
+      },
+      "61": {
+        "image": "workflows/61-r6.png",
+        "note": "Name a new bookmark",
+        "title": "Name a new bookmark"
+      },
+      "62": {
+        "image": "workflows/62-r6.png",
+        "note": "Verify a saved name",
+        "title": "Verify a saved name"
+      },
+      "63": {
+        "image": "workflows/63-r6.png",
+        "note": "Edit a long path",
+        "title": "Edit a long path"
+      },
+      "64": {
+        "image": "workflows/64-r6.png",
+        "note": "Return to the start",
+        "title": "Return to the start"
+      },
+      "65": {
+        "image": "workflows/65-r6.png",
+        "note": "Reopen a child tab",
+        "title": "Reopen a child tab"
+      },
+      "66": {
+        "image": "workflows/66-r6.png",
+        "note": "Open South Bridge separately",
+        "title": "Open South Bridge separately"
+      }
+    },
+    "Round 7 · Classic": {
+      "53": {
+        "image": "workflows/53-r7.png",
+        "note": "Wrap to the last ferry",
+        "title": "Wrap to the last ferry"
+      },
+      "54": {
+        "image": "workflows/54-r7.png",
+        "note": "Follow a found link",
+        "title": "Follow a found link"
+      },
+      "55": {
+        "image": "workflows/55-r7.png",
+        "note": "Read a match at 200%",
+        "title": "Read a match at 200%"
+      },
+      "56": {
+        "image": "workflows/56-r7.png",
+        "note": "Search from the current section",
+        "title": "Search from the current section"
+      },
+      "57": {
+        "image": "workflows/57-r7.png",
+        "note": "Reset zoom from the address",
+        "title": "Reset zoom from the address"
+      },
+      "58": {
+        "image": "workflows/58-r7.png",
+        "note": "Keep a draft on reload",
+        "title": "Keep a draft on reload"
+      },
+      "59": {
+        "image": "workflows/59-r7.png",
+        "note": "Hover a very long title",
+        "title": "Hover a very long title"
+      },
+      "60": {
+        "image": "workflows/60-r7.png",
+        "note": "Go back with the pointer still",
+        "title": "Go back with the pointer still"
+      },
+      "61": {
+        "image": "workflows/61-r7.png",
+        "note": "Name a new bookmark",
+        "title": "Name a new bookmark"
+      },
+      "62": {
+        "image": "workflows/62-r7.png",
+        "note": "Verify a saved name",
+        "title": "Verify a saved name"
+      },
+      "63": {
+        "image": "workflows/63-r7.png",
+        "note": "Edit a long path",
+        "title": "Edit a long path"
+      },
+      "64": {
+        "image": "workflows/64-r7.png",
+        "note": "Return to the start",
+        "title": "Return to the start"
+      },
+      "65": {
+        "image": "workflows/65-r7.png",
+        "note": "Reopen a child tab",
+        "title": "Reopen a child tab"
+      },
+      "66": {
+        "image": "workflows/66-r7.png",
+        "note": "Open South Bridge separately",
+        "title": "Open South Bridge separately"
       }
     },
     "Firefox": {
@@ -1093,6 +1319,76 @@
         "image": "workflows/51-ff.png",
         "note": "Read a local tab path",
         "title": "Read a local tab path"
+      },
+      "53": {
+        "image": "workflows/53-ff.png",
+        "note": "Wrap to the last ferry",
+        "title": "Wrap to the last ferry"
+      },
+      "54": {
+        "image": "workflows/54-ff.png",
+        "note": "Follow a found link",
+        "title": "Follow a found link"
+      },
+      "55": {
+        "image": "workflows/55-ff.png",
+        "note": "Read a match at 200%",
+        "title": "Read a match at 200%"
+      },
+      "56": {
+        "image": "workflows/56-ff.png",
+        "note": "Search from the current section",
+        "title": "Search from the current section"
+      },
+      "57": {
+        "image": "workflows/57-ff.png",
+        "note": "Reset zoom from the address",
+        "title": "Reset zoom from the address"
+      },
+      "58": {
+        "image": "workflows/58-ff.png",
+        "note": "Keep a draft on reload",
+        "title": "Keep a draft on reload"
+      },
+      "59": {
+        "image": "workflows/59-ff.png",
+        "note": "Hover a very long title",
+        "title": "Hover a very long title"
+      },
+      "60": {
+        "image": "workflows/60-ff.png",
+        "note": "Go back with the pointer still",
+        "title": "Go back with the pointer still"
+      },
+      "61": {
+        "image": "workflows/61-ff.png",
+        "note": "Name a new bookmark",
+        "title": "Name a new bookmark"
+      },
+      "62": {
+        "image": "workflows/62-ff.png",
+        "note": "Verify a saved name",
+        "title": "Verify a saved name"
+      },
+      "63": {
+        "image": "workflows/63-ff.png",
+        "note": "Edit a long path",
+        "title": "Edit a long path"
+      },
+      "64": {
+        "image": "workflows/64-ff.png",
+        "note": "Return to the start",
+        "title": "Return to the start"
+      },
+      "65": {
+        "image": "workflows/65-ff.png",
+        "note": "Reopen a child tab",
+        "title": "Reopen a child tab"
+      },
+      "66": {
+        "image": "workflows/66-ff.png",
+        "note": "Open South Bridge separately",
+        "title": "Open South Bridge separately"
       }
     }
   }

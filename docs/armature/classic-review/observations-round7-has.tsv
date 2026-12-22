@@ -1,0 +1,3 @@
+12	Disruptive	The overlay is gone in the selector experiment. The repository header still stretches too far and the content starts too low.
+29	Disruptive	Focus took 2142.7 ms. The driver screenshot timed out. Desktop at eight seconds still shows blank product imagery and a consent banner.
+31	Similar	The search prompt and controls rendered in the first candidate. Compare the panic page in round6-has. No playback test.

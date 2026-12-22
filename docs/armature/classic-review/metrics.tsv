@@ -565,3 +565,49 @@ round6-on1 · Firefox	29	IKEA	1280x800	1388	True	16.3	True	True	1538	driver	-	-	
 round6-on1 · Armature	29	IKEA	1280x800		True	97.6	True	True	670	driver	-	-	-	-
 round6-on2 · Firefox	29	IKEA	1280x800	1449	True	6.9	True	True	1544	driver	-	-	-	-
 round6-on2 · Armature	29	IKEA	1280x800	2924	True	1821.3	True	True	646	headed	timed out	-	-	-
+round7 · Firefox	3	DuckDuckGo	1280x800	916	True	6.0	True	True	1480	driver	-	no distant section link	-	-
+round7 · Firefox	4	Brave Search	1280x800	574	True	11.1		True	1443	driver	-	manual	-	-
+round7 · Firefox	5	Startpage	1280x800	944	True	15.7	True	True	1470	driver	-	no distant section link	-	-
+round7 · Firefox	6	Wikipedia	1280x800	565	True	14.0	True	True	1401	driver	-	no distant section link	-	-
+round7 · Firefox	7	MDN	1280x800	612	True	30.4	True	False	1424	driver	-	#guides	39.23333358764648 > 1271.8333740234375 > 39.86666488647461	True
+round7 · Firefox	8	Rust	1280x800	593	True	15.8	True	True	1379	driver	-	no distant section link	-	-
+round7 · Firefox	11	GitHub	1280x800	1402	True	20.5	True	False	1551	driver	-	manual	-	-
+round7 · Firefox	12	GitLab	1280x800	2129	True	11.7		True	1516	driver	-	no distant section link	-	-
+round7 · Firefox	16	Hacker News	1280x800	989	True	18.3	True	True	1310	driver	-	no distant section link	-	-
+round7 · Firefox	19	Guardian	1280x800	1861	True	12.3	True	True	1597	driver	-	no distant section link	-	-
+round7 · Firefox	21	Reddit	1280x800	323	True	358.5	True	True	1392	driver	-	manual	-	-
+round7 · Firefox	22	Bluesky	1280x800	2266	True	409.4	True	True	1434	driver	-	manual	-	-
+round7 · Firefox	24	Discourse	1280x800	1710	True	21.1	True	True	1596	driver	-	manual	-	-
+round7 · Firefox	29	IKEA	1280x800	1427	True	21.5	True	True	1577	driver	-	#hri-carousel__skip-btn-hri-explore-shelf-7qoW03Xc6YceOjbSsYn76y	0 > 1344.75 > 0	True
+round7 · Firefox	31	YouTube	1280x800	1623	True	23.9		True	1841	driver	-	no distant section link	-	-
+round7 · Firefox	33	Twitch	1280x800	1383	True	259.8		True	1740	driver	-	no distant section link	-	-
+round7 · Firefox	43	Figma	1280x800	816	True	21.6	True	False	1732	driver	-	no distant section link	-	-
+round7 · Armature	3	DuckDuckGo	1280x800	1022	True	18.9	True	True	543	driver	-	no distant section link	-	-
+round7 · Armature	4	Brave Search	1280x800	825	True	25.6		True	569	driver	-	manual	-	-
+round7 · Armature	5	Startpage	1280x800	1257	True	14.6	True	True	551	driver	-	no distant section link	-	-
+round7 · Armature	6	Wikipedia	1280x800	420	True	11.9	True	True	409	driver	-	no distant section link	-	-
+round7 · Armature	7	MDN	1280x800	472	True	12.4	True	True	461	driver	-	#guides	0 > 1371 > 0	True
+round7 · Armature	8	Rust	1280x800	523	True	4.5	True	True	369	driver	-	no distant section link	-	-
+round7 · Armature	11	GitHub	1280x800	2026	True	21.5	True	True	547	driver	-	manual	-	-
+round7 · Armature	12	GitLab	1280x800	9762	True	50.5		True	579	driver	-	no distant section link	-	-
+round7 · Armature	16	Hacker News	1280x800	774	True	11.6	True	True	328	driver	-	no distant section link	-	-
+round7 · Armature	19	Guardian	1280x800		True	4215.9	True	True	2671	headed	timed out	no distant section link	-	-
+round7 · Armature	21	Reddit	1280x800	98	True	2228.9	True	True	384	headed	timed out	manual	-	-
+round7 · Armature	22	Bluesky	1280x800	1909	True	6.5	True	True	501	driver	-	manual	-	-
+round7 · Armature	24	Discourse	1280x800	2245	True	5.7	True	True	431	driver	-	no distant section link	-	-
+round7 · Armature	29	IKEA	1280x800		True	167.6	True	True	665	driver	-	#hri-carousel__skip-btn-hri-explore-shelf-7qoW03Xc6YceOjbSsYn76y	0 > 1452 > 0	True
+round7 · Armature	31	YouTube	1280x800	3238	True	77.5		True	666	driver	-	no distant section link	-	-
+round7 · Armature	33	Twitch								headed	navigation: timed out	-	-	-
+round7 · Armature	43	Figma	1280x800	927	True	1438.6	True	True	520	headed	timed out	no distant section link	-	-
+round7-check · Firefox	12	GitLab	1280x800	1596	True	12.2		True	1557	driver	-	no distant section link	-	-
+round7-check · Firefox	29	IKEA	1280x800	1741	True	14.9	True	True	1584	driver	-	#hri-carousel__skip-btn-hri-explore-shelf-7qoW03Xc6YceOjbSsYn76y	0 > 1344.75 > 0	True
+round7-check · Firefox	31	YouTube	1280x800	3200	True	17.6		True	1806	driver	-	no distant section link	-	-
+round7-check · Armature	12	GitLab	1280x800	10161	True	44.2		True	577	driver	-	no distant section link	-	-
+round7-check · Armature	29	IKEA	1280x800		True	1708.8	True	True	622	headed	timed out	#hri-carousel__skip-btn-hri-explore-shelf-7qoW03Xc6YceOjbSsYn76y	0 > 1343 > 0	True
+round7-check · Armature	31	YouTube	1280x800	2913	True	5.1		True	619	driver	-	no distant section link	-	-
+round7-has · Firefox	12	GitLab	1280x800	1419	True	12.1		True	1552	driver	-	no distant section link	-	-
+round7-has · Firefox	29	IKEA	1280x800	1913	True	9.0	True	True	1515	driver	-	#hri-carousel__skip-btn-hri-explore-shelf-7qoW03Xc6YceOjbSsYn76y	0 > 1344.75 > 0	True
+round7-has · Firefox	31	YouTube	1280x800	1491	True	20.4		True	1915	driver	-	no distant section link	-	-
+round7-has · Armature	12	GitLab	1280x800	6644	True	49.4		True	564	driver	-	no distant section link	-	-
+round7-has · Armature	29	IKEA	1280x800	5498	True	2142.7	True	True	627	headed	timed out	#hri-carousel__skip-btn-hri-explore-shelf-7qoW03Xc6YceOjbSsYn76y	0 > 1343 > 0	True
+round7-has · Armature	31	YouTube	1280x800	2191	True	5.7		True	639	driver	-	no distant section link	-	-

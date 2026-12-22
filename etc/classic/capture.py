@@ -25,7 +25,7 @@ def shutdown(proc):
         proc.wait()
 
 
-def capture(folder, binary, url, path):
+def capture(folder, binary, url, path, prefs):
     env = dict(
         os.environ,
         WLR_BACKENDS="headless",
@@ -54,7 +54,14 @@ def capture(folder, binary, url, path):
             raise RuntimeError("No isolated display")
         env["WAYLAND_DISPLAY"] = sockets[0].name
         app = subprocess.Popen(
-            [binary, "--window-size=1280x882", "--web-chrome", "--config-dir=" + str(folder / "profile"), url],
+            [
+                binary,
+                "--window-size=1280x882",
+                "--web-chrome",
+                "--config-dir=" + str(folder / "profile"),
+                *("--pref=" + p for p in prefs),
+                url,
+            ],
             env=env,
             stdout=log,
             stderr=log,
@@ -74,8 +81,9 @@ if __name__ == "__main__":
     parser.add_argument("run", type=Path)
     parser.add_argument("--binary", default="target/release/servoshell")
     args = parser.parse_args()
+    metadata = json.loads((args.run / "run.json").read_text())
     with open(args.binary, "rb") as file:
-        if hashlib.file_digest(file, "sha256").hexdigest() != json.loads((args.run / "run.json").read_text())["binary"]:
+        if hashlib.file_digest(file, "sha256").hexdigest() != metadata["binary"]:
             parser.error("Use the same executable as the WebDriver run")
     for entry in sorted(args.run.glob("??-armature.json")):
         path = entry.with_name(entry.stem + "-headed.png")
@@ -84,4 +92,4 @@ if __name__ == "__main__":
         item = json.loads(entry.read_text())
         print(item["site"], item["name"], flush=True)
         with tempfile.TemporaryDirectory() as tmp:
-            capture(Path(tmp), args.binary, item["url"], path)
+            capture(Path(tmp), args.binary, item["url"], path, metadata["prefs"])

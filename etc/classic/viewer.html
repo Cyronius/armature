@@ -48,6 +48,15 @@ dialog td,dialog th{padding:6px;border-bottom:1px solid var(--line)}
 dialog p{max-width:76ch;color:var(--muted)}
 #review table{font-size:13px}
 #review th{white-space:nowrap}
+#review .trend{overflow:auto}
+#review .walkthroughs{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+#taskList th{text-align:left;vertical-align:top}
+#taskList td{vertical-align:top}
+#taskList small{display:block;color:var(--muted);font-variant-numeric:tabular-nums}
+#taskList .grades{white-space:nowrap}
+#taskList .observation{line-height:1.5}
+#taskList a{display:inline-block;padding-left:.6em}
+#review summary{cursor:pointer;font-size:13px;margin-top:10px}
 #results{width:1060px}
 #results thead{position:sticky;top:-24px;z-index:1;background:#222d3e}
 #results td{font-size:13px}
@@ -107,8 +116,16 @@ dialog p{max-width:76ch;color:var(--muted)}
 <dialog id="review" aria-labelledby="review-title">
 <button style="float:right" id="closeReview">Close</button>
 <h2 id="review-title">Classic usability</h2>
-<table id="scores"></table>
+<div class="trend"><table id="scores" aria-label="Classic scores out of 40"></table></div>
 <div id="examples"></div>
+<section class="walkthroughs" id="walkthroughs" hidden>
+<label>Review details <select id="reviewRound"></select></label>
+<p id="reviewCommit"></p>
+<div class="trend"><table id="taskList" aria-label="Independent browsing tasks"></table></div>
+<details><summary>How to read the scores</summary>
+<p>Each reviewer gives 0–4 points for ten usability heuristics. In order, they cover system status, familiar language, control and undo, consistency, error prevention, recognition, efficiency, visual clarity, recovery and help. Each score describes the tasks tried in that round. A dash means a reviewer supplied no Firefox score.</p>
+</details>
+</section>
 <div id="findings"></div>
 </dialog>
 <script type="application/json" id="data"><!--DATA--></script>
@@ -136,7 +153,49 @@ if (db.reviews) {
       cell.append(meter);
     }
   });
-  for(const text of [...findings,...rounds.map(r=>r.name+" · "+r.revision)]){
+  const roundMenu=$("reviewRound");
+  rounds.forEach((round,index)=>{
+    if (round.tasks) roundMenu.add(new Option(round.name,index));
+  });
+  if (roundMenu.options.length) {
+    $("walkthroughs").hidden=false;
+    roundMenu.selectedIndex=roundMenu.options.length-1;
+    const showReview=()=>{
+      const {revision,scores,tasks}=rounds[Number(roundMenu.value)];
+      const grid=$("taskList");
+      grid.replaceChildren();
+      $("reviewCommit").textContent=revision+" · "+(scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1)+
+        " mean · "+scores.filter(value=>value>=32).length+" of "+scores.length+" reached 32";
+      const head=grid.insertRow();
+      for(const field of ["Reviewer","Classic","Firefox","Workflow and findings"]){
+        const th=document.createElement("th");
+        th.scope="col"; th.textContent=field; head.append(th);
+      }
+      tasks.forEach(({heuristics,firefox,text,evidence},i)=>{
+        const row=grid.insertRow(), label=document.createElement("th");
+        label.scope="row"; label.textContent=personas[i]; row.append(label);
+        const grade=row.insertCell();
+        grade.className="grades"; grade.textContent=scores[i]+" / 40";
+        const detail=document.createElement("small");
+        detail.textContent=heuristics;
+        detail.title="Scores for heuristics 1–10"; grade.append(detail);
+        row.insertCell().textContent=firefox;
+        const note=row.insertCell();
+        note.className="observation"; note.textContent=text;
+        if (evidence && db.workflows?.sites[evidence-1]) {
+          const link=document.createElement("a");
+          link.textContent="Compare";
+          link.setAttribute("aria-label","Compare "+db.workflows.sites[evidence-1][1]);
+          link.href="#ux/"+evidence;
+          link.onclick=()=> $("review").close();
+          note.append(link);
+        }
+      });
+    };
+    roundMenu.onchange=showReview;
+    showReview();
+  }
+  for(const text of findings){
     const p=document.createElement("p");
     p.textContent=text; $("findings").append(p);
   }
@@ -349,6 +408,13 @@ function openCase() {
     if(option) select.value=option.value;
   });
   draw();
+  if (mode==="review" && db.reviews && !$("review").open) {
+    const round=$("reviewRound");
+    if ([...round.options].some(option=>option.value===number)) {
+      round.value=number; round.onchange();
+    }
+    $("review").showModal();
+  }
 }
 window.addEventListener("hashchange",openCase);
 openCase();

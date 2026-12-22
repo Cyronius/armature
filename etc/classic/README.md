@@ -19,7 +19,9 @@ pane between the initial Classic build, later rounds and Firefox. **Websites** u
 numbered entries. Use the arrow keys for cases, + and − to zoom, 1 for native pixels, 0 to fit
 and / to filter. Scroll either side to pan the pair. Missing runs stay empty.
 
-**Review** shows scores and links to specific workflow changes. **Site results** lists every
+**Review** shows scores and links to specific workflow changes. Choose a round under
+**Review details** for each reviewer's findings and the ten heuristic grades. A direct
+link like `index.html#review/6` opens that round. **Site results** lists every
 site for each complete cohort. Choose Firefox or the original Classic as the reference, then
 filter to issues or sort by the latest load or focus time. Click the site name to inspect that
 pair. A dash in the scroll column can mean there was no room to scroll. The issue filter counts
@@ -88,10 +90,17 @@ Check successive “river” matches after Escape, the zoom reset, hovered desti
 middle-click, switch, close, reopen and overflow controls. Load `etc/classic/animation-order.html`
 in a headed build for the separate 192-event regression. Expect a PASS line in the page.
 
+With `xprop` installed, append `--verify` to either desktop command for a shorter,
+self-checking sequence. It verifies a typed field before and after Ctrl+R, wraps Find
+to a link with nested text, checks that Escape leaves the user on the same page, then
+checks Enter and Back. The local fixture reports its actual draft in its title. The
+harness reads the X11 window title, records each frame and exits nonzero on mismatch.
+
 For failed website screenshots run
 `python etc/classic/capture.py /tmp/classic/candidate --binary target/release/servoshell`.
 This captures the page area of a Classic window after eight seconds without waiting for driver screenshot
-readiness. Keep the original JSON and error. The viewer labels this separate visit. Copy the
+readiness. It checks the executable hash and passes the driver's preference list to the window.
+Keep the original JSON and error. The viewer labels this separate visit. Copy the
 numbered run folders beside `workflows.json` to browse everything together. Regenerating
 the report there also refreshes `metrics.tsv` when website runs are present. Keep the raw
 screenshots, page excerpts, profiles and logs local.

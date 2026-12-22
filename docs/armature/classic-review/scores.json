@@ -20,6 +20,50 @@
         25,
         21,
         25
+      ],
+      "tasks": [
+        {
+          "heuristics": "2 3 2 3 2 3 3 3 2 3",
+          "firefox": "35",
+          "text": "Jump to section 74, switch tabs and resume typing. Draft lost and same-title history indistinguishable.",
+          "evidence": 1
+        },
+        {
+          "heuristics": "2 3 3 2 2 2 3 3 2 2",
+          "firefox": "33",
+          "text": "Follow a link, go back, search and bookmark. Find obscured text. Hover gave little guidance.",
+          "evidence": 4
+        },
+        {
+          "heuristics": "2 3 2 2 1 2 2 3 2 2",
+          "firefox": "33",
+          "text": "Ctrl+B followed by typing changed a page form. Toolbar traversal stopped at Menu.",
+          "evidence": 2
+        },
+        {
+          "heuristics": "2 3 2 2 2 3 3 3 3 2",
+          "firefox": "33",
+          "text": "Escape during a 3.5 s response delay failed to stop navigation.",
+          "evidence": 6
+        },
+        {
+          "heuristics": "2 4 2 2 2 3 3 3 1 3",
+          "firefox": "35",
+          "text": "Switching tabs carried Find to an unrelated page. Reopening lost form text.",
+          "evidence": 3
+        },
+        {
+          "heuristics": "2 3 2 2 2 2 2 3 1 2",
+          "firefox": "34",
+          "text": "25 tabs, two windows. Opening 24 links required 23 trips back. Search overlooked the other window.",
+          "evidence": 5
+        },
+        {
+          "heuristics": "2 3 3 2 2 3 3 3 2 2",
+          "firefox": "34",
+          "text": "Middle-click switched tabs. A failed Find retained the previous highlight.",
+          "evidence": 5
+        }
       ]
     },
     {
@@ -33,6 +77,50 @@
         29,
         27,
         25
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 3 3 3 3 3 4 2 3",
+          "firefox": "—",
+          "text": "Address caret and Find survived switching. F3 and Ctrl+G after Escape did nothing.",
+          "evidence": 9
+        },
+        {
+          "heuristics": "3 4 2 3 2 3 3 4 2 2",
+          "firefox": "33",
+          "text": "A second star click removed the bookmark silently. Back changed the fragment without returning to the earlier position.",
+          "evidence": 13
+        },
+        {
+          "heuristics": "2 4 2 3 2 3 2 4 3 2",
+          "firefox": "35",
+          "text": "After finding “river” in section 7 and pressing Escape, Tab jumped back to Notes. At 200%, tabbing could move below the viewport.",
+          "evidence": 10
+        },
+        {
+          "heuristics": "2 3 2 3 2 3 3 4 3 2",
+          "firefox": "35",
+          "text": "During a 2.6 s wait for headers, Escape did not cancel navigation. The error omitted the port.",
+          "evidence": 11
+        },
+        {
+          "heuristics": "3 4 2 3 2 3 3 4 2 3",
+          "firefox": "36",
+          "text": "Switching preserved a note and a partial address. Reopening lost the HTTP note and scroll position.",
+          "evidence": 9
+        },
+        {
+          "heuristics": "2 4 2 3 3 3 3 3 1 3",
+          "firefox": "—",
+          "text": "Local files did not reopen. Search was limited to one window. Overflow had no visible controls.",
+          "evidence": 14
+        },
+        {
+          "heuristics": "3 3 2 2 2 3 3 3 2 2",
+          "firefox": "—",
+          "text": "Middle-click interrupted reading. The bookmarks menu survived an address edit. Local file reopen failed.",
+          "evidence": 8
+        }
       ]
     },
     {
@@ -46,6 +134,49 @@
         29,
         30,
         28
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 3 3 2 4 3 4 2 3",
+          "firefox": "33",
+          "text": "Finished a keyboard workflow in under a minute. Correcting a failed Find reset the match. Reopen lost Notes.",
+          "evidence": 18
+        },
+        {
+          "heuristics": "3 3 2 3 3 3 3 4 1 2",
+          "firefox": "35",
+          "text": "Retrieved a bookmark. Back twice left section 2 in place after removing its fragment. Missing files got network guidance."
+        },
+        {
+          "heuristics": "3 4 2 3 3 2 3 4 3 2",
+          "firefox": "33",
+          "text": "Reflowed at 200%. After finding Section 88, Escape and Tab returned to the first link. Gray highlight had low contrast.",
+          "evidence": 19
+        },
+        {
+          "heuristics": "2 3 2 2 2 3 3 4 3 2",
+          "firefox": "37",
+          "text": "Both Escape and the idle Reload button failed to interrupt a delayed response. Ctrl+R recovered after refusal.",
+          "evidence": 15
+        },
+        {
+          "heuristics": "3 4 2 3 2 3 3 4 2 3",
+          "firefox": "33",
+          "text": "Kept caret and draft on switching. Typing into the third new tab lost the query three times. Reopen lost the draft and scroll.",
+          "evidence": 20
+        },
+        {
+          "heuristics": "2 4 3 3 3 3 3 4 2 3",
+          "firefox": "35",
+          "text": "The tab switcher found another window. After a burst of 23 tabs, content and address disagreed. Reopen lost a note.",
+          "evidence": 21
+        },
+        {
+          "heuristics": "3 4 2 2 2 3 3 4 2 3",
+          "firefox": "35",
+          "text": "Background gestures worked. After recovery and opening a link, Ctrl+2 chose visible tab three. A local page lost its history and draft.",
+          "evidence": 19
+        }
       ]
     },
     {
@@ -59,6 +190,50 @@
         28,
         29,
         29
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 4 3 3 3 3 4 3 3",
+          "firefox": "32",
+          "text": "Keyboard journey completed. Correcting riverx and pressing Enter within 100 ms stayed at match one, four times.",
+          "evidence": 28
+        },
+        {
+          "heuristics": "3 4 3 3 3 4 3 4 4 3",
+          "firefox": "33",
+          "text": "Found the saved bookmark. Twice, typing field after clicking the central search control dropped the query.",
+          "evidence": 22
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 3 4 3 2",
+          "firefox": "34",
+          "text": "Zoom and menus worked. Find lost immediate input after F6 and a zoom reset. Thin dotted link focus was hard to see.",
+          "evidence": 23
+        },
+        {
+          "heuristics": "2 4 2 2 2 3 2 4 4 3",
+          "firefox": "36",
+          "text": "Escape and error recovery worked. A queued slow request silently won over the next address. No request reached the server for the second URL.",
+          "evidence": 27
+        },
+        {
+          "heuristics": "2 4 3 2 2 3 3 4 2 3",
+          "firefox": "36",
+          "text": "The caret survived four rapid opens. Ctrl+L from Notes dropped a draft, then a keystroke edited the note. Undo lost the note.",
+          "evidence": 24
+        },
+        {
+          "heuristics": "3 4 2 3 2 3 3 4 2 3",
+          "firefox": "34",
+          "text": "At 24 tabs, seven readable titles. Cross-window search found a match. Ctrl+Shift+W did nothing. Undo lost the draft.",
+          "evidence": 26
+        },
+        {
+          "heuristics": "3 4 2 3 2 2 4 4 3 2",
+          "firefox": "35",
+          "text": "Familiar modifier gestures worked. Back removed #s7 but left Section 7 visible. Undo lost the draft and Forward.",
+          "evidence": 25
+        }
       ]
     },
     {
@@ -72,6 +247,50 @@
         31,
         36,
         31
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 4 4 4 3 3 4 3 3",
+          "firefox": "33",
+          "text": "Found 100 matches and recovered the draft. A new tab still showed the previous URL at 650 ms. Gray highlight and limited Find controls.",
+          "evidence": 29
+        },
+        {
+          "heuristics": "4 4 3 3 4 3 3 4 3 3",
+          "firefox": "34",
+          "text": "Saved and reopened a bookmark. No obvious way to rename. Missing-file guidance still prioritizes retry over correction.",
+          "evidence": 37
+        },
+        {
+          "heuristics": "2 4 4 3 2 3 3 4 3 2",
+          "firefox": "32",
+          "text": "Page and menu both show focus. Thin dotted links lack a keyboard destination. Both browsers moved the current link offscreen while zooming.",
+          "evidence": 33
+        },
+        {
+          "heuristics": "2 4 3 3 3 2 4 4 4 4",
+          "firefox": "38",
+          "text": "Stop and replacement worked. The requested address was missing from Ctrl+L during a 3.5 s wait.",
+          "evidence": 31
+        },
+        {
+          "heuristics": "3 4 3 3 2 3 3 4 3 3",
+          "firefox": "36",
+          "text": "Ordinary edits, interruption and undo worked. Five Ctrl+T presses 100 ms apart followed by river produced rver and rier.",
+          "evidence": 30
+        },
+        {
+          "heuristics": "3 4 4 3 4 3 3 4 4 4",
+          "firefox": "34",
+          "text": "24 tabs, two windows, undo recovered drafts. No total when only 15 choices fit. Misleading Enter hint on a remote match. Window focus transfer unverified.",
+          "evidence": 38
+        },
+        {
+          "heuristics": "3 4 3 3 2 3 3 4 3 3",
+          "firefox": "36",
+          "text": "Modifier clicks worked. Close skipped the neighboring tab. Undo at Section 4 followed by Back lost the draft. Right-click Back did nothing.",
+          "evidence": 36
+        }
       ]
     },
     {
@@ -85,17 +304,145 @@
         36,
         32,
         34
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 4 3 3 4 3 4 3 3",
+          "firefox": "32",
+          "text": "Corrected riverx, then Escape and F3 within 100 ms. All three tries used the old query. Find and Undo hints helped.",
+          "evidence": 44
+        },
+        {
+          "heuristics": "4 4 4 3 3 3 3 4 4 3",
+          "firefox": "31",
+          "text": "Saved a bookmark, changed appearance and recovered a page. A toolbar bookmark displayed the start of a long file path. No Help action.",
+          "evidence": 48
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 3 4 4 2",
+          "firefox": "31",
+          "text": "Reached section 100 at 200%, opened an error and went Back. F10 and Alt+F failed to open the menu. Gray Find selection had 1.67 to 1 contrast against adjacent white.",
+          "evidence": 41
+        },
+        {
+          "heuristics": "3 4 3 3 3 4 4 4 3 3",
+          "firefox": "34",
+          "text": "The address 127.0.0.1:18794/ failed over HTTPS and displayed a lock. Firefox reached HTTP. Stopping a typed request lost its URL.",
+          "evidence": 49
+        },
+        {
+          "heuristics": "3 4 4 3 3 4 3 4 4 4",
+          "firefox": "35",
+          "text": "Both browsers kept a note and address edit over six rapid opens. Reselecting the active tab left suggestions above an active page caret. Ctrl+Home failed.",
+          "evidence": 45
+        },
+        {
+          "heuristics": "3 4 3 3 3 4 3 4 2 3",
+          "firefox": "35",
+          "text": "A 24-tab run restored tab four with its draft. Closing the second window's final tab defeated both reopen shortcuts. Firefox restored the window.",
+          "evidence": 43
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 3 4 3 4",
+          "firefox": "37",
+          "text": "The recovered draft and fragment history survived Back. Alt+Enter replaced the page. Back history clipped local paths. A background tab appeared at the end.",
+          "evidence": 47
+        }
+      ]
+    },
+    {
+      "name": "Round 6",
+      "revision": "b0be0fc5809",
+      "scores": [
+        29,
+        29,
+        29,
+        31,
+        36,
+        34,
+        33
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 3 2 3 3 3 3 3 2",
+          "firefox": "33",
+          "text": "Shift+Enter found the last ferry. Escape followed by Enter failed to open that link. Firefox gave it keyboard focus.",
+          "evidence": 54
+        },
+        {
+          "heuristics": "3 3 4 3 3 2 3 3 3 2",
+          "firefox": "35",
+          "text": "Saved sections 5 and 10, returned to 5 and renamed it. Identical titles and a misleading removal label made the correct entry hard to identify.",
+          "evidence": 61
+        },
+        {
+          "heuristics": "3 4 2 3 3 3 3 3 3 2",
+          "firefox": "33",
+          "text": "At 200%, Tab after Find reached the next link. A new search after Back jumped from section 42 to 1. Ctrl+0 failed from the address field.",
+          "evidence": 56
+        },
+        {
+          "heuristics": "3 4 3 3 2 3 3 3 4 3",
+          "firefox": "34",
+          "text": "Both retried a missing file and preserved text on Back and tab recovery. Ordinary reload erased an amended draft only in Classic. A long tooltip persisted across navigation.",
+          "evidence": 58
+        },
+        {
+          "heuristics": "3 4 4 4 3 3 4 3 4 4",
+          "firefox": "34",
+          "text": "A form and interrupted search kept their focus. The hovered tab looked more active than the selected one."
+        },
+        {
+          "heuristics": "3 4 3 3 4 3 3 4 4 3",
+          "firefox": "37",
+          "text": "Opened 24 background tabs and recovered a three-tab window. Shift+click replaced the directory. A recovered tab moved past its neighbor.",
+          "evidence": 65
+        },
+        {
+          "heuristics": "3 4 4 3 4 2 3 3 4 3",
+          "firefox": "34",
+          "text": "Saved and renamed a bookmark, corrected a sidebar search and recovered typing focus. Both the star and sidebar suggested deletion to reach Rename.",
+          "evidence": 62
+        }
       ]
     }
   ],
   "findings": [
-    "Round 5 averaged 34 out of 40. All seven reviewers reached 32 for the first time. The target is an average of 36 with at least 32 from each reviewer.",
-    "Two high-severity issues reset the clean review count to zero. Compare the failed HTTPS indicator and recovery of a closed window in Round 6.",
-    "Correct a typo, close Find and press F3. The latest build uses the corrected query. The gray match remains difficult to see.",
-    "Round 6 adds 13 visual checks. The GitLab overlay example compares the regular build with an experimental CSS preference. The experiment crashed on YouTube and delayed IKEA. It stays off by default.",
-    "The website captures include challenges, different content, timeouts and desktop fallbacks. Open Site results for the complete runs."
+    "Round 6 averaged 31.6 out of 40. Four of seven reviewers scored below 32. The target is an average of 36 and at least 32 for everyone.",
+    "The reviewers chose different tasks each round. Use matched screenshots to see how individual workflows changed.",
+    "Round 6 exposed draft loss on reload, missed links after Find and confusing bookmark actions. The clean streak was zero.",
+    "The Round 7 desktop replay kept eligible drafts, opened the found ferry link and stayed at section 42. Cases 53–66 show the matched comparisons.",
+    "The experimental selector fix prevented the YouTube crash in two retests. IKEA still showed blank images and a long pause. This preference remains off."
   ],
   "examples": [
+    [
+      "Find & Enter",
+      "ux/54"
+    ],
+    [
+      "Keep your place",
+      "ux/56"
+    ],
+    [
+      "Reload a draft",
+      "ux/58"
+    ],
+    [
+      "Name a bookmark",
+      "ux/61"
+    ],
+    [
+      "Edit a long address",
+      "ux/63"
+    ],
+    [
+      "Reopen in position",
+      "ux/65"
+    ],
+    [
+      "YouTube selector fix",
+      "web/31/round6-has-armature/round7-check-armature"
+    ],
     [
       "Failed HTTPS",
       "ux/41"
