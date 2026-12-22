@@ -2669,6 +2669,114 @@
       "Remove the bookmark in a narrow window",
       "",
       "Look for Undo and the star in the toolbar. The old Saved message below the page should disappear on removal."
+    ],
+    [
+      "Editing",
+      "Type over the company name",
+      "",
+      "Tab through the fields, Shift+Tab back to Send to and type r. It should replace the company name. Check the actual result, not just the caret."
+    ],
+    [
+      "Editing",
+      "Tab to a populated field",
+      "",
+      "The entire 18-character company name should be ready to replace. The title reports the selection range."
+    ],
+    [
+      "Editing",
+      "Select an order number",
+      "",
+      "Tab moves to a search field. Check that JUN-26 is selected."
+    ],
+    [
+      "Editing",
+      "Keep a multiline note",
+      "",
+      "The next Tab enters Notes. The textarea should keep its caret, with no selection."
+    ],
+    [
+      "Editing",
+      "Let the page choose the range",
+      "",
+      "When Account receives focus, the page selects just 4567. The last number in the title is the end of the range seen by the handler on entry."
+    ],
+    [
+      "Editing",
+      "Shift+Tab back to Send to",
+      "",
+      "Reverse through three fields. The entire value is ready to replace again."
+    ],
+    [
+      "Navigation",
+      "Recover from a missing receipt",
+      "",
+      "Enter opens a missing local receipt from the invoice. Check the default action. Retry is still available if the file has been restored."
+    ],
+    [
+      "Navigation",
+      "Continue the invoice",
+      "",
+      "Press Enter on Classic’s primary action or Alt+Left in Firefox. Check the visible field and the focused receipt link. Previously Enter retried the missing file."
+    ],
+    [
+      "Tabs",
+      "Compare two identically named schedules",
+      "",
+      "Ctrl+Enter opens the archive in the background. Check the first few words in the strip to distinguish current.html from archive.html."
+    ],
+    [
+      "Address",
+      "Preserve a selected address",
+      "",
+      "Use Ctrl+L, Ctrl+C, then Ctrl+Tab twice. The original address should still be selected in its own tab."
+    ],
+    [
+      "Address",
+      "Check the other tab",
+      "",
+      "One Ctrl+Tab from the selected address. Check the archive address and room number. The selection should not follow the user to this tab."
+    ],
+    [
+      "Find",
+      "Identify the active field",
+      "",
+      "Press Ctrl+F. Compare the focus outline around the query with the full width of the controls."
+    ],
+    [
+      "Find",
+      "Locate Find beside Bookmarks",
+      "",
+      "At 500 pixels open Bookmarks then Find. Check the label beside the red query and compare it with Search bookmarks."
+    ],
+    [
+      "Find",
+      "Check a 420 px window",
+      "",
+      "At 420 pixels the more compact bar still uses an icon. The outline now indicates which field receives typing."
+    ],
+    [
+      "Bookmarks",
+      "Read Save while hovering Cancel",
+      "",
+      "Ctrl+D then hover the close symbol next to Bookmark name. The tooltip should stay clear of Save bookmark."
+    ],
+    [
+      "Help",
+      "Start with the everyday shortcuts",
+      "",
+      "Open Help and shortcuts with a single tab. Search open tabs belongs to the first group. The group commands now have their own section below."
+    ],
+    [
+      "Recovery",
+      "Check the note before leaving",
+      "",
+      "After typing west in the note and 2 in the temporary code, open a service log in the background and follow the missing archive link in the original tab."
+    ],
+    [
+      "Recovery",
+      "Restore a draft one page back",
+      "",
+      "Close the error tab, reopen with Ctrl+Shift+T and go Back. Look for west in the note with an empty temporary code. The left image shows the intermittent failure from the first Round 28 candidate. Firefox lost the draft on this visit as well."
     ]
   ],
   "series": {
@@ -7523,6 +7631,190 @@
         "image": "workflows/445-r27.png",
         "note": "Remove the bookmark in a narrow window",
         "title": "Remove the bookmark in a narrow window"
+      },
+      "446": {
+        "image": "workflows/446-r27.png",
+        "note": "Type over the company name",
+        "title": "Type over the company name"
+      },
+      "447": {
+        "image": "workflows/447-r27.png",
+        "note": "Tab to a populated field",
+        "title": "Tab to a populated field"
+      },
+      "448": {
+        "image": "workflows/448-r27.png",
+        "note": "Select an order number",
+        "title": "Select an order number"
+      },
+      "449": {
+        "image": "workflows/449-r27.png",
+        "note": "Keep a multiline note",
+        "title": "Keep a multiline note"
+      },
+      "450": {
+        "image": "workflows/450-r27.png",
+        "note": "Let the page choose the range",
+        "title": "Let the page choose the range"
+      },
+      "451": {
+        "image": "workflows/451-r27.png",
+        "note": "Shift+Tab back to Send to",
+        "title": "Shift+Tab back to Send to"
+      },
+      "452": {
+        "image": "workflows/452-r27.png",
+        "note": "Recover from a missing receipt",
+        "title": "Recover from a missing receipt"
+      },
+      "453": {
+        "image": "workflows/453-r27.png",
+        "note": "Continue the invoice",
+        "title": "Continue the invoice"
+      },
+      "454": {
+        "image": "workflows/454-r27.png",
+        "note": "Compare two identically named schedules",
+        "title": "Compare two identically named schedules"
+      },
+      "455": {
+        "image": "workflows/455-r27.png",
+        "note": "Preserve a selected address",
+        "title": "Preserve a selected address"
+      },
+      "456": {
+        "image": "workflows/456-r27.png",
+        "note": "Check the other tab",
+        "title": "Check the other tab"
+      },
+      "457": {
+        "image": "workflows/457-r27.png",
+        "note": "Identify the active field",
+        "title": "Identify the active field"
+      },
+      "458": {
+        "image": "workflows/458-r27.png",
+        "note": "Locate Find beside Bookmarks",
+        "title": "Locate Find beside Bookmarks"
+      },
+      "459": {
+        "image": "workflows/459-r27.png",
+        "note": "Check a 420 px window",
+        "title": "Check a 420 px window"
+      },
+      "460": {
+        "image": "workflows/460-r27.png",
+        "note": "Read Save while hovering Cancel",
+        "title": "Read Save while hovering Cancel"
+      },
+      "461": {
+        "image": "workflows/461-r27.png",
+        "note": "Start with the everyday shortcuts",
+        "title": "Start with the everyday shortcuts"
+      }
+    },
+    "Round 28 candidate · Classic": {
+      "462": {
+        "image": "workflows/462-r28b.png",
+        "note": "Check the note before leaving",
+        "title": "Check the note before leaving"
+      },
+      "463": {
+        "image": "workflows/463-r28b.png",
+        "note": "Restore a draft one page back",
+        "title": "Restore a draft one page back"
+      }
+    },
+    "Round 28 · Classic": {
+      "446": {
+        "image": "workflows/446-r28.png",
+        "note": "Type over the company name",
+        "title": "Type over the company name"
+      },
+      "447": {
+        "image": "workflows/447-r28.png",
+        "note": "Tab to a populated field",
+        "title": "Tab to a populated field"
+      },
+      "448": {
+        "image": "workflows/448-r28.png",
+        "note": "Select an order number",
+        "title": "Select an order number"
+      },
+      "449": {
+        "image": "workflows/449-r28.png",
+        "note": "Keep a multiline note",
+        "title": "Keep a multiline note"
+      },
+      "450": {
+        "image": "workflows/450-r28.png",
+        "note": "Let the page choose the range",
+        "title": "Let the page choose the range"
+      },
+      "451": {
+        "image": "workflows/451-r28.png",
+        "note": "Shift+Tab back to Send to",
+        "title": "Shift+Tab back to Send to"
+      },
+      "452": {
+        "image": "workflows/452-r28.png",
+        "note": "Recover from a missing receipt",
+        "title": "Recover from a missing receipt"
+      },
+      "453": {
+        "image": "workflows/453-r28.png",
+        "note": "Continue the invoice",
+        "title": "Continue the invoice"
+      },
+      "454": {
+        "image": "workflows/454-r28.png",
+        "note": "Compare two identically named schedules",
+        "title": "Compare two identically named schedules"
+      },
+      "455": {
+        "image": "workflows/455-r28.png",
+        "note": "Preserve a selected address",
+        "title": "Preserve a selected address"
+      },
+      "456": {
+        "image": "workflows/456-r28.png",
+        "note": "Check the other tab",
+        "title": "Check the other tab"
+      },
+      "457": {
+        "image": "workflows/457-r28.png",
+        "note": "Identify the active field",
+        "title": "Identify the active field"
+      },
+      "458": {
+        "image": "workflows/458-r28.png",
+        "note": "Locate Find beside Bookmarks",
+        "title": "Locate Find beside Bookmarks"
+      },
+      "459": {
+        "image": "workflows/459-r28.png",
+        "note": "Check a 420 px window",
+        "title": "Check a 420 px window"
+      },
+      "460": {
+        "image": "workflows/460-r28.png",
+        "note": "Read Save while hovering Cancel",
+        "title": "Read Save while hovering Cancel"
+      },
+      "461": {
+        "image": "workflows/461-r28.png",
+        "note": "Start with the everyday shortcuts",
+        "title": "Start with the everyday shortcuts"
+      },
+      "462": {
+        "image": "workflows/462-r28.png",
+        "note": "Check the note before leaving",
+        "title": "Check the note before leaving"
+      },
+      "463": {
+        "image": "workflows/463-r28.png",
+        "note": "Restore a draft one page back",
+        "title": "Restore a draft one page back"
       }
     },
     "Firefox": {
@@ -9910,6 +10202,76 @@
         "image": "workflows/443-ff.png",
         "note": "Compare link cues after restoring a page",
         "title": "Compare link cues after restoring a page"
+      },
+      "446": {
+        "image": "workflows/446-ff.png",
+        "note": "Type over the company name",
+        "title": "Type over the company name"
+      },
+      "447": {
+        "image": "workflows/447-ff.png",
+        "note": "Tab to a populated field",
+        "title": "Tab to a populated field"
+      },
+      "448": {
+        "image": "workflows/448-ff.png",
+        "note": "Select an order number",
+        "title": "Select an order number"
+      },
+      "449": {
+        "image": "workflows/449-ff.png",
+        "note": "Keep a multiline note",
+        "title": "Keep a multiline note"
+      },
+      "450": {
+        "image": "workflows/450-ff.png",
+        "note": "Let the page choose the range",
+        "title": "Let the page choose the range"
+      },
+      "451": {
+        "image": "workflows/451-ff.png",
+        "note": "Shift+Tab back to Send to",
+        "title": "Shift+Tab back to Send to"
+      },
+      "452": {
+        "image": "workflows/452-ff.png",
+        "note": "Recover from a missing receipt",
+        "title": "Recover from a missing receipt"
+      },
+      "453": {
+        "image": "workflows/453-ff.png",
+        "note": "Continue the invoice",
+        "title": "Continue the invoice"
+      },
+      "454": {
+        "image": "workflows/454-ff.png",
+        "note": "Compare two identically named schedules",
+        "title": "Compare two identically named schedules"
+      },
+      "455": {
+        "image": "workflows/455-ff.png",
+        "note": "Preserve a selected address",
+        "title": "Preserve a selected address"
+      },
+      "456": {
+        "image": "workflows/456-ff.png",
+        "note": "Check the other tab",
+        "title": "Check the other tab"
+      },
+      "457": {
+        "image": "workflows/457-ff.png",
+        "note": "Identify the active field",
+        "title": "Identify the active field"
+      },
+      "462": {
+        "image": "workflows/462-ff.png",
+        "note": "Check the note before leaving",
+        "title": "Check the note before leaving"
+      },
+      "463": {
+        "image": "workflows/463-ff.png",
+        "note": "Restore a draft one page back",
+        "title": "Restore a draft one page back"
       }
     }
   }

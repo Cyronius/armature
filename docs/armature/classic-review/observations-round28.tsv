@@ -1,0 +1,16 @@
+1	Similar	The search field, logo and shortcut row align.
+4	Similar	The brand, field and suggestions align. The search action has a stronger gradient in Classic.
+6	Variant	The appeal covers part of the language index in Firefox. Classic shows the index without it.
+7	Similar	The reference text and sidebars line up. Ad content varies.
+9	Similar	The light-theme index, sidebar and documentation headings appear in both.
+11	Similar	Both show the branch, file tree and About panel with the same layout.
+12	Cosmetic	The sidebar is beside the file list in both. Classic still lacks external icons. Firefox shows placeholder cells.
+14	Disruptive	The npm page again shows the oversized black logo and unstyled links. Firefox has the React package summary.
+15	Cosmetic	The crate summary aligns. The search outline differs.
+16	Similar	The story rows and vote counts line up.
+24	Disruptive	Classic shows a plain list of links. The sidebar, branded heading and categories in Firefox are missing.
+44	Variant	The phone appears in both browsers. Classic places it further down, with more space before the headline and a different arrangement of the shapes behind the hand.
+45	Similar	The drawing controls and workspace align.
+46	Similar	Both have the schedule, yellow ad and green badges. The heading above the rows differs.
+48	Similar	The search box and Chinese headlines line up.
+50	Similar	The Hindi heading, welcome panel and feature columns align.

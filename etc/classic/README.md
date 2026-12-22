@@ -63,12 +63,16 @@ Use `#web/12/round24-post-armature/round25-armature` to compare GitLab across re
 Round 26 starts with Shift+click and Ctrl+L at `#ux/409`. Try `#ux/410`
 for editing while closing another tab, `#ux/412` for a match inside a
 textarea and `#ux/416` for searching similar titles. Open `#links` for the
-two sets of repeated focus measurements. The initial comparison uses the
+sets of repeated focus measurements. The initial comparison uses the
 latest matched pair of original and updated Classic visits.
 Round 27 starts with the [lost dispatch codes](../../docs/armature/classic-review/index.html#ux/424).
 Use `#ux/426` to inspect Find contrast, `#ux/429` for selected text in a page,
 `#ux/434` for keyboard focus after undo, `#ux/436` for Ctrl+D in Help
 and `#ux/441` for a bookmark removed just before a long search.
+Round 28 starts at `#ux/446` with typing over a selected value. Try
+`#ux/453` for a missing receipt, `#ux/454` for identical tab titles,
+`#ux/455` for copying an address, `#ux/457` for Find, `#ux/460` for
+bookmark actions and `#ux/463` for returning to a draft from a reopened tab.
 The tracked examples at `#ux/405` and `#ux/406` show project icons and columns.
 Use the right menu at `#ux/407` and `#ux/408` to see the second visits
 to Bluesky and Trello. The initial images stay selected by default.
@@ -514,6 +518,30 @@ Its title inherits that color. The summary should stay unchanged.
 The large sibling contains equally styled cards, each of which also
 uses a relative selector. Repeat the original fixture as a control to
 cover a selector that can change the next sibling.
+
+## Replace an invoice field and recover a missing receipt
+
+Run the same task with a keyboard in both browsers.
+
+```sh
+python etc/classic/desktop.py ./target/release/servoshell /tmp/classic-invoice --invoice
+python etc/classic/desktop.py firefox /tmp/firefox-invoice --invoice
+```
+
+Open the [June invoice](invoice.html). Tab past View receipt to Send to,
+Order number, Notes and Account. The first two values should be selected.
+Notes keeps a caret. Account selects just the digits after the prefix.
+The page records the range visible to its focus handler in the title.
+Shift+Tab three times and type `r`. The company should now read `r`.
+Return to View receipt with Shift+Tab and press Enter. The file is
+intentionally missing. In Classic press Enter on Go back. In Firefox
+use Alt+Left. Check the returned value and focus in the final screenshot.
+
+For the tab comparison, give two local files the same title and different
+filenames. Ctrl+Enter on a focused link opens the second in the background.
+Use Ctrl+L, Ctrl+C, Ctrl+Tab twice and check the first address selection.
+The matching test in `workflows.js` also changes the background URL to
+ensure an old address cannot return over a new destination.
 
 ## Recover a note, resume reading and check selected text
 

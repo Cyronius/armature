@@ -3212,14 +3212,208 @@
         }
       ],
       "cleanReviews": 0
+    },
+    {
+      "name": "Round 27",
+      "revision": "142c6ffe56d",
+      "scores": [
+        36,
+        36,
+        38,
+        36,
+        39,
+        38,
+        35
+      ],
+      "tasks": [
+        {
+          "heuristics": "4 4 4 3 4 3 4 3 4 3",
+          "firefox": "35",
+          "text": "Compared two reports, pasted the address, cancelled a bulk close and restored both reports. The selection in the address bar disappeared across switches. A menu covered half the selected-tab count.",
+          "evidence": 455
+        },
+        {
+          "heuristics": "4 4 4 4 3 3 4 3 3 4",
+          "firefox": "34",
+          "text": "Recovered a travel note from a broken link, renamed a bookmark, reopened it through the menu and searched Help. Retry led to the same missing file. The cancel hint covered Save.",
+          "evidence": 452
+        },
+        {
+          "heuristics": "3 4 4 4 4 4 4 3 4 4",
+          "firefox": "30",
+          "text": "At 200% corrected a miss, followed the Tucson link and returned to the next team with Tab. Small Find labels and a whole-row outline obscured input focus.",
+          "evidence": 457
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 4 4 4",
+          "firefox": "33",
+          "text": "Recovered the meeting note and caret across a broken link and a mistaken close. Archive and updated lists looked the same on the strip. The amber error indicator was missing on Forward.",
+          "evidence": 454
+        },
+        {
+          "heuristics": "4 4 4 4 4 3 4 4 4 4",
+          "firefox": "35",
+          "text": "Recovered a badge request twice including both fields and Escort. After an interruption had to discover Reopen in the context menu. Both browsers reached local confirmation."
+        },
+        {
+          "heuristics": "4 4 4 3 4 4 4 3 4 4",
+          "firefox": "33",
+          "text": "Opened 24 budgets and a second window. Found Singapore across windows, closed and recovered 24 reports including the queue selection and sampled reading position. Undo changed rows."
+        },
+        {
+          "heuristics": "4 4 4 3 3 3 4 3 4 3",
+          "firefox": "34",
+          "text": "Recovered a payment note and its focus after consulting an invoice and terms. Ctrl+D used two different surfaces. Help started with seven choices, including group actions on a lone tab.",
+          "evidence": 461
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P2",
+          "id": "UX-243",
+          "title": "Tab leaves the caret before a prefilled value",
+          "evidence": 446,
+          "result": "Tab into a populated text or search field. Classic prepends typed text. Firefox selects the value before firing focus, then honors the page’s handler. Leave multiline notes alone."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-246",
+          "title": "Switching loses the selected address",
+          "evidence": 455,
+          "result": "Select the address with Ctrl+L, copy it and switch away and back. Keep the selection for this tab while the address is unchanged."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-247",
+          "title": "Find focus spans unrelated controls",
+          "evidence": 457,
+          "result": "At 200% the outline surrounds the whole row. Show which part takes typing."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-212",
+          "title": "Small controls alongside large text",
+          "evidence": null,
+          "result": "At 200% toolbar text stays small. Assess a separate interface scale and preserve room for the page."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-147",
+          "title": "Retry dominates a missing file",
+          "evidence": 452,
+          "result": "Return to the referring page first when a file is missing. Keep retry available if the file was restored."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-248",
+          "title": "A tooltip covers Save bookmark",
+          "evidence": 460,
+          "result": "Hover over the cancel control in the name editor. Keep action labels clear."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-10",
+          "title": "Identical tab labels hide different files",
+          "evidence": 454,
+          "result": "Open archive and current lists with identical titles. Show a distinguishing part of the filename without hover."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-252",
+          "title": "Reopen changes rows",
+          "evidence": null,
+          "result": "Compare closing one of 25 tabs with closing the other 24. The same control changes rows and narrows the address field."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-81",
+          "title": "Compact Find loses its name",
+          "evidence": 458,
+          "result": "At 500 px type canal in both the sidebar and Find. One control says 2/5, the other No bookmark matches. Identify the search even at narrow widths."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-34",
+          "title": "Ctrl+D changes surfaces",
+          "evidence": null,
+          "result": "New bookmarks open in the address row, saved bookmarks at the star. Identify the destination of both."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-249",
+          "title": "Tab menu covers part of Clear",
+          "evidence": null,
+          "result": "Select two tabs and right-click one. Keep the selection count and its Clear action together."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-250",
+          "title": "The first Help group is crowded",
+          "evidence": 461,
+          "result": "Open Help before typing. Three group actions share the section with the everyday tab commands."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-251",
+          "title": "Error icon loses its warning on Forward",
+          "evidence": null,
+          "result": "Go Back from a missing file and return with Alt+Right. Check the address icon against the page."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-253",
+          "title": "Reopen expires during an interruption",
+          "evidence": null,
+          "result": "Leave the window idle for twelve seconds. A compact affordance could remain until further use."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-254",
+          "title": "Local filenames get cut off",
+          "evidence": null,
+          "result": "At 500 px and 110%, the resting address shows the parent path without the filename. Preserve the end without changing copy or edit behavior."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-255",
+          "title": "Saving on outside click is easy to overlook",
+          "evidence": null,
+          "result": "The footer warns about a click outside, then confirmation appears across the window. Put the consequence near Save."
+        }
+      ],
+      "cleanReviews": 1
     }
   ],
   "findings": [
-    "Classic averaged 35.6/40. Firefox averaged 34.1. The lowest score was 32.",
-    "Two new major issues. Reopening a prefilled note can discard the edit. A selected Find query can be almost unreadable.",
-    "The 25-tab recovery and four other workflows kept the draft. Classic remains below the overall target."
+    "Classic averaged 36.9/40. Firefox averaged 33.4. The lowest score was 35.",
+    "First of two required reviews without a new critical or high-severity issue. All seven completed their chosen workflows.",
+    "Two reports still look alike in tabs. The selected address is lost when switching and keyboard editing differs from Firefox."
   ],
   "examples": [
+    [
+      "Edit an invoice",
+      "ux/446"
+    ],
+    [
+      "Recover a previous page",
+      "ux/463"
+    ],
+    [
+      "Go back",
+      "ux/453"
+    ],
+    [
+      "Distinguish files",
+      "ux/454"
+    ],
+    [
+      "Return to the address",
+      "ux/455"
+    ],
+    [
+      "See where to type",
+      "ux/457"
+    ],
     [
       "Reopen a shift note",
       "ux/424"
