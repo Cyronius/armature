@@ -2610,11 +2610,18 @@ impl DocumentEventHandler {
             return input_event_result;
         }
 
-        self.do_keyboard_scroll(cx, scroll);
+        // A user explicitly returning to the start of the document should
+        // not resume Tab at a stale Find match or a clicked link after Back.
+        // Keep the normal starting point for nested scrollers and editors.
+        self.keyboard_scroll(cx, scroll, control_boundary);
         input_event_result | InputEventResult::Consumed
     }
 
     pub(crate) fn do_keyboard_scroll(&self, cx: &mut JSContext, scroll: KeyboardScroll) {
+        self.keyboard_scroll(cx, scroll, false);
+    }
+
+    fn keyboard_scroll(&self, cx: &mut JSContext, scroll: KeyboardScroll, control_boundary: bool) {
         let scroll_axis = match scroll {
             KeyboardScroll::Left | KeyboardScroll::Right => ScrollingBoxAxis::X,
             _ => ScrollingBoxAxis::Y,
@@ -2640,6 +2647,16 @@ impl DocumentEventHandler {
                 document.viewport_scrolling_box(ScrollContainerQueryFlags::Inclusive)
             });
             scrolling_box = parent;
+        }
+
+        if control_boundary &&
+            matches!(scroll, KeyboardScroll::Home) &&
+            scrolling_box.is_viewport() &&
+            document.focus_handler().focused_area().element().is_none()
+        {
+            document
+                .focus_handler()
+                .clear_sequential_focus_navigation_starting_point();
         }
 
         let calculate_current_scroll_offset_and_delta = || {

@@ -859,6 +859,10 @@ impl DocumentFocusHandler {
             .set(Some(node));
     }
 
+    pub(crate) fn clear_sequential_focus_navigation_starting_point(&self) {
+        self.sequential_focus_navigation_starting_point.set(None);
+    }
+
     fn sequential_focus_navigation_starting_point(&self) -> Option<DomRoot<Node>> {
         self.sequential_focus_navigation_starting_point
             .get()
