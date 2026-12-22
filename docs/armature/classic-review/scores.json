@@ -1959,14 +1959,200 @@
         }
       ],
       "cleanReviews": 0
+    },
+    {
+      "name": "Round 19",
+      "revision": "8ee6c1aa943",
+      "scores": [
+        35,
+        34,
+        39,
+        34,
+        38,
+        35,
+        35
+      ],
+      "tasks": [
+        {
+          "heuristics": "4 4 4 2 2 4 4 3 4 4",
+          "firefox": "36",
+          "text": "Compared three supplier quotes, restored the winner and ordered from Fern. Shift+click shifted a bulk close button under the pointer. A second click closed all three.",
+          "evidence": 262
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 3 4 4 3",
+          "firefox": "33",
+          "text": "Saved, found, renamed, deleted and recovered a travel guide. Clicking away saved it silently. An address-only hit gave no clue why it matched.",
+          "evidence": 273
+        },
+        {
+          "heuristics": "3 4 4 4 4 4 4 4 4 4",
+          "firefox": "34",
+          "text": "Corrected rampx at 200%, followed the twentieth link, returned and entered gate 6. Find hid the current zoom throughout the adjustment.",
+          "evidence": 275
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 3 4 3",
+          "firefox": "33",
+          "text": "Found a cutoff among three manifests, recovered east 4pm, followed a link, went back and refreshed. Visited cues vanished on undo and reload. Misspellings lacked an underline.",
+          "evidence": 267
+        },
+        {
+          "heuristics": "4 4 4 4 4 3 4 4 4 3",
+          "firefox": "34",
+          "text": "Recovered two checkboxes, dock 5, the caret and reading position twice, including after a 12-second interruption. Undo was clear but its shortcut was tiny.",
+          "evidence": 264
+        },
+        {
+          "heuristics": "4 4 4 3 3 4 3 3 4 3",
+          "firefox": "33",
+          "text": "Managed 24 shipments, a second window, a lost tab and an editable plan. Closing three adjacent tabs twice landed at the far end of the strip.",
+          "evidence": 264
+        },
+        {
+          "heuristics": "3 4 4 3 4 3 4 3 4 3",
+          "firefox": "35",
+          "text": "Copied NP308, resumed the draft and recovered the full handoff. The clicked link returned to blue twice. Ctrl+L left the custom page outline visible.",
+          "evidence": 270
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P1",
+          "id": "UX-157",
+          "title": "A title becomes a bulk close target",
+          "evidence": 262,
+          "result": "With four tabs at 1000 px, activate the second and Shift+click the fourth at x819. A second click closes three. With 24 tabs the count removes a whole visible tab. Keep every target fixed."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-158",
+          "title": "Bulk close skips the neighbor",
+          "evidence": 264,
+          "result": "Select the first three of 24, press Ctrl+W and look for the fourth tab. Classic jumps to the last. Choose a survivor from the original visible order before removing any tab."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-127",
+          "title": "Visited ink vanishes on recovery",
+          "evidence": 267,
+          "result": "Middle-click a reference, then undo closing its source tab. Keep the visited cue on that link alone, with no script-accessible history."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-34",
+          "title": "Click-away gives no save receipt",
+          "evidence": 272,
+          "result": "Click the star then the page. The item already exists but the editor said Enter to save. State the effect and confirm the result."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-159",
+          "title": "Bookmark actions missing",
+          "evidence": 274,
+          "result": "Right-click a sidebar bookmark. Offer Open in new tab and Copy address so readers can keep their current page."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-160",
+          "title": "Address-only matches look unrelated",
+          "evidence": 273,
+          "result": "Filter bookmarks by a term found only in the URL. Show the matching fragment in the row without requiring hover."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-161",
+          "title": "Find hides the zoom level",
+          "evidence": 275,
+          "result": "Adjust zoom with Find open. Show the percentage without forcing users to exit their search."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-162",
+          "title": "Two focus indications",
+          "evidence": 270,
+          "result": "In an editor with a strong author focus rule, press Ctrl+L. The page outline stays alongside the selected address. Check ownership and caret restoration."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-113",
+          "title": "Long Find text is clipped",
+          "evidence": 277,
+          "result": "At 1000 px enter park volunteers have offered to install. A short count takes almost as much room as the query."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-164",
+          "title": "No visible spelling feedback",
+          "evidence": null,
+          "result": "Type gijug in a note. Compare underlining under the same locale. Check installed dictionaries before drawing a general conclusion."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-145",
+          "title": "Live tab move is missing",
+          "evidence": null,
+          "result": "Move a report to an existing window without a reload. Each window has a distinct rendering context. Preserve running page state."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-155",
+          "title": "Undo chord is small",
+          "evidence": 264,
+          "result": "The title helped during recovery. Enlarge the shortcut and keep it discoverable after the prompt fades."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-163",
+          "title": "Close shortcut hint",
+          "evidence": null,
+          "result": "Hover a close button. Make the Ctrl+W scope clear when the hovered tab and the active tab differ."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-165",
+          "title": "Dismissed Find still looks active",
+          "evidence": null,
+          "result": "Press Escape after a match. Compare active highlighting with ordinary selection and keep the keyboard starting point."
+        }
+      ],
+      "cleanReviews": 0
     }
   ],
   "findings": [
-    "Classic averaged 34.0/40. Firefox averaged 33.6. The lowest score was 30.",
-    "Closing the last tab lost a second-window note. Ctrl+Home left the keyboard at an old link far down the page.",
-    "The clean streak remains at zero. Six reviewers reached 32. Both high-severity issues were reproduced."
+    "Classic averaged 35.7/40. Firefox averaged 34.0. The lowest score was 34.",
+    "One major finding resets the clean streak. Selecting tabs can move a bulk close control under the pointer.",
+    "All seven reached 32. Classic recovered drafts and made similar tabs easier to distinguish."
   ],
   "examples": [
+    [
+      "Same click, four tabs",
+      "ux/262"
+    ],
+    [
+      "Next tab after close",
+      "ux/264"
+    ],
+    [
+      "Followed links",
+      "ux/267"
+    ],
+    [
+      "Focus the address",
+      "ux/270"
+    ],
+    [
+      "Bookmark search",
+      "ux/273"
+    ],
+    [
+      "Zoom in Find",
+      "ux/275"
+    ],
+    [
+      "Long query",
+      "ux/277"
+    ],
     [
       "Tab after Home",
       "ux/246"

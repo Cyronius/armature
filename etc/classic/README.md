@@ -14,7 +14,7 @@ xdg-open docs/armature/classic-review/index.html
 
 Use **Visible problems** to browse captures with disrupted content, failed loads or
 access gates. These are visual judgments, independent of whether a driver call
-succeeded. Append `#sites/round19/visual` to the file URL to start there. Append
+succeeded. Append `#sites/round20/visual` to the file URL to start there. Append
 `#ux/112` for zoom reset, `#ux/117` for opened links, `#ux/123` for Find, `#ux/126`
 for the Python tutorial or `#ux/129` for the 25-tab picker. Round 12 adds
 `#ux/133` for reopening Find, `#ux/134` for the tab-only search,
@@ -33,6 +33,10 @@ Round 19 starts at `#ux/246` for Ctrl+Home and Tab. Try `#ux/247` to reopen
 a window, `#ux/249` to compare identical URLs, `#ux/251` to dismiss the tab
 menu over Find, `#ux/254` to cancel a bookmark, `#ux/255` to narrow the
 sidebar, `#ux/258` to group tabs and `#ux/259` to read the Undo title.
+Round 20 starts at `#ux/261` with the pointer on the fourth tab. Step to
+`#ux/262` to see where a second click lands. Try `#ux/264` for bulk close,
+`#ux/267` for link colors after undo, `#ux/270` for address focus,
+`#ux/273` for bookmark search and `#ux/275` for zoom during Find.
 Choose `round15-has` to inspect the separate CSS selector experiment.
 Open `#timing` to compare Ctrl+Tab medians, 95th percentiles and maxima.
 For Round 14, open `#ux/161` for Find in logs, `#ux/166` for Linux paragraph
@@ -194,6 +198,31 @@ link, type a note, close the last tab of that window and reopen it with
 Ctrl+Shift+N. Check `draft.png` against `reopened.png`. The harness assigns
 X focus to the topmost window after transitions on this display without a
 window manager. It checks both browsers for the note and Classic for its caret.
+
+### Tab targets, link colors and keyboard focus
+
+Run the following commands from the repository root. The link check uses
+Pillow to read Classic's actual pixels. Inspect Firefox's colors separately.
+
+```sh
+for check in selection links ownership; do
+  python etc/classic/desktop.py ./target/release/servoshell "/tmp/classic-$check" "--$check"
+  python etc/classic/desktop.py firefox "/tmp/firefox-$check" "--$check"
+done
+```
+
+* **Selection** starts with four tabs. Shift+click the fourth title,
+  then click exactly the same pixel. It must activate the fourth tab.
+  Reset to one tab before opening 23 from it. Select the first three
+  and close them. Check that the fourth is active and inspect Undo.
+* **Links** opens three links in [a station list](followed-links.html)
+  in the background, closes the source, reopens it and reloads. Check
+  that only unchanged, followed anchors retain color. The title checks
+  the page's view of selectors and styles throughout.
+* **Ownership** types in [a form](ownership.html), moves the caret left
+  and presses Ctrl+L. Read the four flags in the title for document focus,
+  `:focus`, `:focus-visible` and `:focus-within`. Classic must resume at
+  the same caret after Escape.
 
 ### Cost of moving focus
 

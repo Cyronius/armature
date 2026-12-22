@@ -1559,6 +1559,120 @@
       "Keep the queue visible",
       "",
       "Pin the first of two tabs, open ten more, and check how much of the visible titles fits beside the overflow controls. Compare the same Classic task at 1000 pixels."
+    ],
+    [
+      "Tabs",
+      "Select without moving targets",
+      "",
+      "Open four tabs, activate the second and Shift+click the fourth at x819 in Classic, x690 in Firefox. Check where its close button sits before clicking that same spot again."
+    ],
+    [
+      "Tabs",
+      "Click the same title again",
+      "",
+      "The old Classic loses three tabs. The new build and Firefox activate Delta and keep all four open."
+    ],
+    [
+      "Tabs",
+      "Keep the queue still",
+      "",
+      "Ctrl+click the second and third titles in a queue of 24. Check the last visible title and count location."
+    ],
+    [
+      "Tabs",
+      "Close three, land on the fourth",
+      "",
+      "With the first three tabs selected, press Ctrl+W. The old build activates York, the last tab. Check for Delta in the new one."
+    ],
+    [
+      "Tabs",
+      "Undo a bulk close",
+      "",
+      "Press Ctrl+Shift+T. Classic restores the group with Atlas active. Firefox lands on Birch in this run."
+    ],
+    [
+      "Links",
+      "Mark the links you open",
+      "",
+      "F2 changes the last destination. Ctrl+click the first, second and last links. The third links to the same address as the first. Firefox colors both. Classic marks individual anchors."
+    ],
+    [
+      "Links",
+      "Remember references on undo",
+      "",
+      "Close the source tab with Ctrl+W and reopen with Ctrl+Shift+T. The last link is back to its default destination. Only the two unchanged links should retain their color in Classic."
+    ],
+    [
+      "Links",
+      "Reload the source",
+      "",
+      "Press Ctrl+R. Compare East platform and West platform with the unclicked East entrance below."
+    ],
+    [
+      "Links",
+      "Change a marked address",
+      "",
+      "F4 changes East platform to another destination. Classic clears the first mark. Firefox already knows that destination."
+    ],
+    [
+      "Focus",
+      "Give the address sole focus",
+      "",
+      "Type asd and move left once in a field with a strong focus rule. Press Ctrl+L. Check the field and the four flags in the title. All should be zero."
+    ],
+    [
+      "Focus",
+      "Return to an unfinished edit",
+      "",
+      "Press Escape, then type n without submitting. Classic inserts it between s and d. On this run Firefox keeps keyboard focus in the address field."
+    ],
+    [
+      "Bookmarks",
+      "Save by clicking outside",
+      "",
+      "Press Ctrl+D and click the page. Check the bottom edge for confirmation and the shortcut to the list."
+    ],
+    [
+      "Bookmarks",
+      "Explain a match in the path",
+      "",
+      "Open Bookmarks and type rota. That term occurs in the page address alone. Look for the relevant part of the path below the result."
+    ],
+    [
+      "Bookmarks",
+      "Use a bookmark without leaving",
+      "",
+      "Right-click the sidebar result. Look for opening in another tab and copying the address."
+    ],
+    [
+      "Find",
+      "Zoom while searching",
+      "",
+      "Find garden and increase zoom twice. Classic shows 120% beside the search options. Firefox places its zoom level near the address and its search at the bottom."
+    ],
+    [
+      "Find",
+      "Reset to actual size",
+      "",
+      "Use Ctrl+0. In Classic look for Zoom 100% at the bottom left and the same query at the top."
+    ],
+    [
+      "Find",
+      "Inspect a long query",
+      "",
+      "Find the phrase park volunteers have offered to install on a page without it. Compare how much of the start of the query is visible at 1000 pixels."
+    ],
+    [
+      "Bookmarks",
+      "Paste a copied bookmark",
+      "",
+      "Choose the copy action. Press Ctrl+L and Backspace first. Paste without submitting. Compare the restored URL. Round 19 had no such list action."
+    ],
+    [
+      "Bookmarks",
+      "Open a bookmark beside the original",
+      "",
+      "Return to the result menu and choose Open in new tab. Count the tabs and check which tab is active. Round 19 had no such list action."
     ]
   ],
   "series": {
@@ -4507,6 +4621,188 @@
         "image": "workflows/260-r19.png",
         "note": "Keep the queue visible",
         "title": "Keep the queue visible"
+      },
+      "261": {
+        "image": "workflows/261-r19.png",
+        "note": "Select without moving targets",
+        "title": "Select without moving targets"
+      },
+      "262": {
+        "image": "workflows/262-r19.png",
+        "note": "Click the same title again",
+        "title": "Click the same title again"
+      },
+      "263": {
+        "image": "workflows/263-r19.png",
+        "note": "Keep the queue still",
+        "title": "Keep the queue still"
+      },
+      "264": {
+        "image": "workflows/264-r19.png",
+        "note": "Close three, land on the fourth",
+        "title": "Close three, land on the fourth"
+      },
+      "265": {
+        "image": "workflows/265-r19.png",
+        "note": "Undo a bulk close",
+        "title": "Undo a bulk close"
+      },
+      "266": {
+        "image": "workflows/266-r19.png",
+        "note": "Mark the links you open",
+        "title": "Mark the links you open"
+      },
+      "267": {
+        "image": "workflows/267-r19.png",
+        "note": "Remember references on undo",
+        "title": "Remember references on undo"
+      },
+      "268": {
+        "image": "workflows/268-r19.png",
+        "note": "Reload the source",
+        "title": "Reload the source"
+      },
+      "269": {
+        "image": "workflows/269-r19.png",
+        "note": "Change a marked address",
+        "title": "Change a marked address"
+      },
+      "270": {
+        "image": "workflows/270-r19.png",
+        "note": "Give the address sole focus",
+        "title": "Give the address sole focus"
+      },
+      "271": {
+        "image": "workflows/271-r19.png",
+        "note": "Return to an unfinished edit",
+        "title": "Return to an unfinished edit"
+      },
+      "272": {
+        "image": "workflows/272-r19.png",
+        "note": "Save by clicking outside",
+        "title": "Save by clicking outside"
+      },
+      "273": {
+        "image": "workflows/273-r19.png",
+        "note": "Explain a match in the path",
+        "title": "Explain a match in the path"
+      },
+      "274": {
+        "image": "workflows/274-r19.png",
+        "note": "Use a bookmark without leaving",
+        "title": "Use a bookmark without leaving"
+      },
+      "275": {
+        "image": "workflows/275-r19.png",
+        "note": "Zoom while searching",
+        "title": "Zoom while searching"
+      },
+      "276": {
+        "image": "workflows/276-r19.png",
+        "note": "Reset to actual size",
+        "title": "Reset to actual size"
+      },
+      "277": {
+        "image": "workflows/277-r19.png",
+        "note": "Inspect a long query",
+        "title": "Inspect a long query"
+      }
+    },
+    "Round 20 · Classic": {
+      "261": {
+        "image": "workflows/261-r20.png",
+        "note": "Select without moving targets",
+        "title": "Select without moving targets"
+      },
+      "262": {
+        "image": "workflows/262-r20.png",
+        "note": "Click the same title again",
+        "title": "Click the same title again"
+      },
+      "263": {
+        "image": "workflows/263-r20.png",
+        "note": "Keep the queue still",
+        "title": "Keep the queue still"
+      },
+      "264": {
+        "image": "workflows/264-r20.png",
+        "note": "Close three, land on the fourth",
+        "title": "Close three, land on the fourth"
+      },
+      "265": {
+        "image": "workflows/265-r20.png",
+        "note": "Undo a bulk close",
+        "title": "Undo a bulk close"
+      },
+      "266": {
+        "image": "workflows/266-r20.png",
+        "note": "Mark the links you open",
+        "title": "Mark the links you open"
+      },
+      "267": {
+        "image": "workflows/267-r20.png",
+        "note": "Remember references on undo",
+        "title": "Remember references on undo"
+      },
+      "268": {
+        "image": "workflows/268-r20.png",
+        "note": "Reload the source",
+        "title": "Reload the source"
+      },
+      "269": {
+        "image": "workflows/269-r20.png",
+        "note": "Change a marked address",
+        "title": "Change a marked address"
+      },
+      "270": {
+        "image": "workflows/270-r20.png",
+        "note": "Give the address sole focus",
+        "title": "Give the address sole focus"
+      },
+      "271": {
+        "image": "workflows/271-r20.png",
+        "note": "Return to an unfinished edit",
+        "title": "Return to an unfinished edit"
+      },
+      "272": {
+        "image": "workflows/272-r20.png",
+        "note": "Save by clicking outside",
+        "title": "Save by clicking outside"
+      },
+      "273": {
+        "image": "workflows/273-r20.png",
+        "note": "Explain a match in the path",
+        "title": "Explain a match in the path"
+      },
+      "274": {
+        "image": "workflows/274-r20.png",
+        "note": "Use a bookmark without leaving",
+        "title": "Use a bookmark without leaving"
+      },
+      "275": {
+        "image": "workflows/275-r20.png",
+        "note": "Zoom while searching",
+        "title": "Zoom while searching"
+      },
+      "276": {
+        "image": "workflows/276-r20.png",
+        "note": "Reset to actual size",
+        "title": "Reset to actual size"
+      },
+      "277": {
+        "image": "workflows/277-r20.png",
+        "note": "Inspect a long query",
+        "title": "Inspect a long query"
+      },
+      "278": {
+        "image": "workflows/278-r20.png",
+        "note": "Paste a copied bookmark",
+        "title": "Paste a copied bookmark"
+      },
+      "279": {
+        "image": "workflows/279-r20.png",
+        "note": "Open a bookmark beside the original",
+        "title": "Open a bookmark beside the original"
       }
     },
     "Firefox": {
@@ -6104,6 +6400,101 @@
         "image": "workflows/259-ff.png",
         "note": "Read the Undo target",
         "title": "Read the Undo target"
+      },
+      "261": {
+        "image": "workflows/261-ff.png",
+        "note": "Select without moving targets",
+        "title": "Select without moving targets"
+      },
+      "262": {
+        "image": "workflows/262-ff.png",
+        "note": "Click the same title again",
+        "title": "Click the same title again"
+      },
+      "263": {
+        "image": "workflows/263-ff.png",
+        "note": "Keep the queue still",
+        "title": "Keep the queue still"
+      },
+      "264": {
+        "image": "workflows/264-ff.png",
+        "note": "Close three, land on the fourth",
+        "title": "Close three, land on the fourth"
+      },
+      "265": {
+        "image": "workflows/265-ff.png",
+        "note": "Undo a bulk close",
+        "title": "Undo a bulk close"
+      },
+      "266": {
+        "image": "workflows/266-ff.png",
+        "note": "Mark the links you open",
+        "title": "Mark the links you open"
+      },
+      "267": {
+        "image": "workflows/267-ff.png",
+        "note": "Remember references on undo",
+        "title": "Remember references on undo"
+      },
+      "268": {
+        "image": "workflows/268-ff.png",
+        "note": "Reload the source",
+        "title": "Reload the source"
+      },
+      "269": {
+        "image": "workflows/269-ff.png",
+        "note": "Change a marked address",
+        "title": "Change a marked address"
+      },
+      "270": {
+        "image": "workflows/270-ff.png",
+        "note": "Give the address sole focus",
+        "title": "Give the address sole focus"
+      },
+      "271": {
+        "image": "workflows/271-ff.png",
+        "note": "Return to an unfinished edit",
+        "title": "Return to an unfinished edit"
+      },
+      "272": {
+        "image": "workflows/272-ff.png",
+        "note": "Save by clicking outside",
+        "title": "Save by clicking outside"
+      },
+      "273": {
+        "image": "workflows/273-ff.png",
+        "note": "Explain a match in the path",
+        "title": "Explain a match in the path"
+      },
+      "274": {
+        "image": "workflows/274-ff.png",
+        "note": "Use a bookmark without leaving",
+        "title": "Use a bookmark without leaving"
+      },
+      "275": {
+        "image": "workflows/275-ff.png",
+        "note": "Zoom while searching",
+        "title": "Zoom while searching"
+      },
+      "276": {
+        "image": "workflows/276-ff.png",
+        "note": "Reset to actual size",
+        "title": "Reset to actual size"
+      },
+      "277": {
+        "image": "workflows/277-ff.png",
+        "note": "Inspect a long query",
+        "title": "Inspect a long query"
+      },
+      "278": {
+        "image": "workflows/278-ff.png",
+        "note": "Paste a copied bookmark",
+        "title": "Paste a copied bookmark"
+      },
+      "279": {
+        "image": "workflows/279-ff.png",
+        "note": "Open a bookmark beside the original",
+        "title": "Open a bookmark beside the original"
       }
     }
   }
