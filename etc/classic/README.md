@@ -1,0 +1,54 @@
+# Classic desktop comparisons
+
+From the repository root, run `python etc/classic/workflows.py` after a release build. The test
+renders the bundled frontend inside the engine with synthetic shell messages and checks tab
+search, overflow, selection, drafts, Find, sidebar focus and recovery. It uses temporary profile
+data. Run actual window tests separately for input routing and compositor behavior.
+
+## Open the graphical report
+
+```sh
+python etc/classic/report.py docs/armature/classic-review
+xdg-open docs/armature/classic-review/index.html
+```
+
+The generated HTML works offline beside the captures. Under **Browser workflows**, switch either
+pane between the initial Classic build, later rounds and Firefox. **Websites** uses matching
+numbered entries. Use the arrow keys for cases, + and − to zoom, 1 for native pixels, 0 to fit
+and / to filter. Scroll either side to pan the pair. Missing runs stay empty.
+
+## Collect the website cohort
+
+Linux, Python 3.11+, Pillow with WebP, Firefox and geckodriver are required. The first reference
+run used Firefox 162.0.1 and geckodriver 0.36.0. Reserve the network and chosen loopback port on
+shared hosts. Run a small slice first, then omit `--sites` to finish the cohort. Use a different
+round name for every trial. The collector preserves existing entries, including failures.
+
+```sh
+python etc/classic/compare.py /tmp/classic baseline --sites 6 7 8 11 16
+python etc/classic/compare.py /tmp/classic baseline
+python etc/classic/compare.py /tmp/classic candidate --binary target/release/servoshell
+python etc/classic/report.py /tmp/classic
+xdg-open /tmp/classic/index.html
+```
+
+Use `--driver PATH` and `--port NUMBER` for non-default installations. Only use `--baseline`
+to match the desktop preferences of the historical release before masking was enabled.
+The default switches follow `WEB_CHROME_PREFS` in `ports/servoshell/prefs.rs`. Headless WebDriver
+measures the content area. Classic controls are covered by the separate desktop review.
+
+The numbered TSV rows are stable. Each trial alternates engine order, launches a fresh temporary
+profile with software rendering, requests a 1280 × 800 CSS pixel viewport, polls document
+readiness at 120 ms intervals for up to 10 seconds after navigation returns, then waits 650 ms.
+WebDriver commands have independent deadlines. Each JSON entry records the observed viewport,
+time from navigation request until observed completion in ms if available, process-tree RSS
+in MiB, first visible focusable target and response in ms, scroll by 400 px and return within
+2 px. RSS counts shared pages more than once. Focus latency includes WebDriver transport and
+target discovery. It is not an input-to-paint metric. PNGs are original captures. WebP files
+are viewer previews. Browser logs and temporary profiles do not belong in the repository.
+
+Treat a focusable anti-bot gate, empty app or consent prompt as a failed site journey. Inspect
+the pictures before drawing conclusions. Focus and scroll are comparable probes across all
+50 sites. They cannot establish successful playback, shopping, editing or sign-in. Keep all
+attempts, including errors, and repeat questionable runs under quiet conditions before
+attributing a timing difference to an engine change.

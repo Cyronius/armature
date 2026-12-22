@@ -1,0 +1,185 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>Classic · Browser comparisons</title>
+<style>
+:root{font:14px/1.45 system-ui,sans-serif;background:#12171f;color:#eff4ff;color-scheme:dark;--line:#364050;--muted:#b5c2d7;--blue:#a5ccff}
+*{box-sizing:border-box}
+body{margin:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100vh}
+header,nav,footer,.heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 18px}
+header,nav,.heading{border-bottom:1px solid var(--line)}
+header{background:#1b2330}
+strong{font-size:17px;font-weight:650;letter-spacing:-.02em}
+a{color:var(--blue)}
+button,select,input{font:inherit;min-height:34px;background:#222d3e;color:inherit;border:1px solid #485872;border-radius:6px;padding:4px 10px;min-width:0}
+button,select{cursor:pointer}
+button:hover{background:#354660}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.space{margin-left:auto}
+#site{max-width:30vw}
+#query{width:150px}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;min-height:0;background:var(--line)}
+article{display:flex;flex-direction:column;min-height:0;background:#171f2b}
+.heading{padding:10px 16px;align-items:baseline}
+.heading select{max-width:100%;font-weight:600;color:var(--blue)}
+.metrics,footer,#count,#zoom{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.metrics{width:100%;min-height:20px}
+.info{color:#ffe0aa;overflow-wrap:anywhere}
+.viewport{overflow:auto;min-height:0;flex:1;background:#0c1016;overscroll-behavior:contain}
+.viewport img{display:block;margin:auto;height:auto}
+.viewport p{padding:24px;line-height:1.6}
+footer{border-top:1px solid var(--line)}
+#zoom{min-width:54px;text-align:center}
+#notes{margin:0;padding:16px 20px;max-height:40vh;overflow:auto;border-top:1px solid var(--line);background:#202a38}
+#notes p{max-width:82ch}
+#notes h2{font-size:16px;margin:0 0 6px}
+[hidden]{display:none!important}
+@media(max-width:780px){main{grid-template-columns:1fr;grid-template-rows:1fr 1fr}header,nav,footer{padding:6px 10px}#site{max-width:60vw}.metrics{font-size:12px}.heading{padding:6px 10px}#keys{display:none}}
+</style>
+<header>
+<strong>Armature Classic</strong>
+<select id="mode" aria-label="Comparison type"><option value="web">Websites</option><option value="ux">Browser workflows</option></select>
+<button id="notesButton" aria-controls="notes" aria-expanded="false">Reading the results</button>
+<label class="space"><input id="sync" style="min-height:0" type="checkbox" checked> Sync scroll</label>
+<button id="out" aria-label="Zoom out">−</button><span id="zoom">Fit</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="pixel">1:1</button>
+</header>
+<nav>
+<button id="prev" aria-label="Previous case">←</button><button id="next" aria-label="Next case">→</button>
+<span id="count"></span>
+<select id="site" aria-label="Select comparison"></select>
+<input type="search" id="query" placeholder="Filter cases" aria-label="Filter cases">
+<a target="_blank" rel="noopener noreferrer" class="space" id="source">Visit page ↗</a>
+</nav>
+<main>
+<article><div class="heading"><select aria-label="Left capture"></select><div class="metrics"></div><div class="info"></div></div><div tabindex="0" aria-label="Left image" class="viewport"></div></article>
+<article><div class="heading"><select aria-label="Right capture"></select><div class="metrics"></div><div class="info"></div></div><div tabindex="0" aria-label="Right image" class="viewport"></div></article>
+</main>
+<footer><span id="keys">← → change case &nbsp; · &nbsp; + − zoom &nbsp; · &nbsp; 0 fit &nbsp; · &nbsp; 1 actual size &nbsp; · &nbsp; / filter</span>
+<span class="space" id="caption" aria-live="polite"></span></footer>
+<section id="notes" hidden>
+<h2>Read the picture first</h2>
+<p>Use the menus above each image to compare engines or different rounds of one engine. A missing capture, blocked request or consent page is a result. Matching titles and a successful focus probe do not establish that the site works.</p>
+<p>Load measures the elapsed time from WebDriver navigation until the first observed complete document. Focus measures the round trip for locating and focusing one visible link, button or search input. Scroll probes move down 400 CSS pixels and back. A dash means the measurement is unavailable or the page did not scroll. RSS sums the process tree at capture and double-counts shared pages.</p>
+<p>These are single cold visits under shared machine load, with live sites and software rendering. Treat the timings as diagnostics. Timed-out visits, unequal viewports, different site content and verification pages cannot support speed claims.</p>
+</section>
+<script type="application/json" id="data"><!--DATA--></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const db = JSON.parse($("data").textContent);
+const panels = [...document.querySelectorAll("article")];
+const views = panels.map(panel => panel.querySelector(".viewport"));
+let cases, series, scale = 0, locked = false;
+const metric = (value,unit) => value == null ? "—" : value + unit;
+const yes = v => v == null ? "—" : v ? "yes" : "no";
+const value = () => Number($("site").value);
+function chooseMode() {
+  const ux = $("mode").value === "ux";
+  cases = ux ? db.workflows.sites : db.sites;
+  series = ux ? db.workflows.series : db.series;
+  const labels = Object.keys(series);
+  const widest = labels.reduce((best,key)=>Object.keys(series[key]).length>Object.keys(series[best]).length ? key : best, labels[0]);
+  const paired = Math.max(0,labels.indexOf(widest)) & ~1;
+  panels.forEach((panel,i)=>{
+    const select=panel.querySelector("select");
+    select.replaceChildren(...labels.map(k=>new Option(k,k)));
+    select.selectedIndex=ux ? Math.min(i,labels.length-1) : paired+i;
+    select.onchange=draw;
+  });
+  $("query").value="";
+  filter();
+}
+function filter() {
+  const old=value(), query=$("query").value.trim().toLowerCase();
+  const list = cases.flatMap(([category,name],i) => (category+" "+name).toLowerCase().includes(query) ?
+      [new Option(category+" · "+name, i+1)] : []);
+  $("site").replaceChildren(...list);
+  if (list.some(opt=>Number(opt.value)===old)) $("site").value=old;
+  draw();
+}
+function draw() {
+  const item=cases[value()-1];
+  $("count").textContent=($("site").selectedIndex+1)+" / "+$("site").length;
+  $("source").hidden=!item?.[2];
+  if(item?.[2]) $("source").href=item[2];
+  $("caption").textContent=item?.[3] || (item ? item[1] : "No matching cases");
+  panels.forEach((panel,i)=>{
+    const record=series[panel.querySelector("select").value]?.[value()];
+    const box=views[i], metrics=panel.querySelector(".metrics");
+    box.replaceChildren();
+    metrics.textContent=record?.note || (!record ? "" :
+      ["Load "+metric(record.load," ms"),"Focus "+yes(record.focus?.[0])+" "+metric(record.response," ms"),
+       "Scroll "+yes(record.scroll),"Return "+yes(record.return),metric(record.rss," MiB RSS"),record.viewport?.join(" × ")].filter(Boolean).join("  ·  "));
+    panel.querySelector(".info").textContent=[record?.error,record?.captureError,record?.warning].filter(Boolean).join(" · ");
+    if(record?.image){
+      const img=new Image();
+      img.alt=record.title || item[1];
+      img.src=record.image;
+      img.onerror=()=>{box.textContent="Image unavailable"};
+      box.append(img);
+    }else{
+      const p=document.createElement("p");
+      p.textContent=record ? "No screenshot. "+(record.title || "")+" "+(record.excerpt || "") : "No capture for this case in this round.";
+      box.append(p);
+    }
+    box.scrollTop=box.scrollLeft=0;
+  });
+  zoom(scale);
+}
+function zoom(next) {
+  scale=next===0?0:Math.min(4,Math.max(.25,next));
+  $("zoom").textContent=scale?Math.round(scale*100)+"%":"Fit";
+  for(const img of document.querySelectorAll(".viewport img")) img.style.width=scale ? (Number(img.naturalWidth || (cases===db.sites?1280:1000))*scale)+"px" : "100%";
+}
+function step(delta) {
+  const list=$("site");
+  if (!list.length) return;
+  list.selectedIndex=(list.selectedIndex+delta+list.length)%list.length;
+  draw();
+}
+function changeZoom(factor) {
+  const img=document.querySelector(".viewport img");
+  zoom((scale || (img?.naturalWidth ? img.clientWidth/img.naturalWidth : 1))*factor);
+}
+views.forEach((box,i)=>box.onscroll=()=>{
+  if(locked || !$("sync").checked) return;
+  locked=true;
+  const other=views[1-i];
+  other.scrollLeft=box.scrollLeft;
+  other.scrollTop=box.scrollTop;
+  requestAnimationFrame(()=>locked=false);
+});
+$("mode").onchange=chooseMode;
+$("mode").options[1].disabled=!db.workflows;
+$("site").onchange=draw;
+$("query").oninput=filter;
+$("prev").onclick=()=>step(-1);
+$("next").onclick=()=>step(1);
+$("fit").onclick=()=>zoom(0);
+$("pixel").onclick=()=>zoom(1);
+$("out").onclick=()=>changeZoom(.8);
+$("in").onclick=()=>changeZoom(1.25);
+$("notesButton").onclick=()=>{
+  $("notes").hidden=!$("notes").hidden;
+  $("notesButton").setAttribute("aria-expanded",String(!$("notes").hidden));
+};
+document.addEventListener("keydown",event=>{
+  if(event.ctrlKey || event.altKey || event.metaKey) return;
+  if(event.target.matches("input,select")){
+    if(event.key==="Escape")event.target.blur();
+    return;
+  }
+  const action={ArrowRight:"next",ArrowLeft:"prev","+":"in","=":"in","-":"out","0":"fit","1":"pixel"}[event.key];
+  if(action){event.preventDefault();$(action).click()}
+  if(event.key==="/"){event.preventDefault();$("query").focus()}
+});
+$("mode").options[0].disabled=!Object.keys(db.series).length;
+if (db.workflows) $("mode").value="ux";
+chooseMode();
+</script>
+</html>

@@ -1,0 +1,259 @@
+# Making Classic usable every day
+
+## Daily-driver review · 21 December 2026
+
+Branch `origin/improvement/classic-daily-driver` from `66a630e6e20`. [Open the comparison guide](../../etc/classic/README.md).
+The [first matching heading](classic-review/workflows/1-1.png) stays visible while typing.
+Compare the [old result](classic-review/workflows/1-0.png) and [Firefox](classic-review/workflows/1-2.png).
+
+### Independent baseline
+
+Method: dual-agent (A: alex0, jordan0, sam0, riley0, casey0, heavy0, convert0 · B: detector0)
+
+Each reviewer drove their own isolated Classic and Firefox windows at 1000 × 740 on software
+Xwayland. These are independent heuristic judgments of tested tasks. Initial Classic includes
+the earlier strip and recovery work below. The older installed release is the website baseline.
+H1–10 follow Impeccable's Nielsen rubric in order. Scores are out of 40.
+
+| Persona | Classic H1–10 | Classic | Firefox | Workflow and principal friction |
+|---|---|---:|---:|---|
+| Alex | 2 3 2 3 2 3 3 3 2 3 | 26 | 35 | Jump to section 74, switch tabs and resume typing. Draft lost and same-title history indistinguishable. |
+| Jordan | 2 3 3 2 2 2 3 3 2 2 | 24 | 33 | Follow a link, go back, search and bookmark. Find obscured text. Hover gave little guidance. |
+| Sam | 2 3 2 2 1 2 2 3 2 2 | 21 | 33 | Ctrl+B followed by typing changed a page form. Toolbar traversal stopped at Menu. |
+| Riley | 2 3 2 2 2 3 3 3 3 2 | 25 | 33 | Escape during a 3.5 s response delay failed to stop navigation. |
+| Casey | 2 4 2 2 2 3 3 3 1 3 | 25 | 35 | Switching tabs carried Find to an unrelated page. Reopening lost form text. |
+| Heavy daily driver | 2 3 2 2 2 2 2 3 1 2 | 21 | 34 | 25 tabs, two windows. Opening 24 links required 23 trips back. Search overlooked the other window. |
+| Firefox convert | 2 3 3 2 2 3 3 3 2 2 | 25 | 34 | Middle-click switched tabs. A failed Find retained the previous highlight. |
+
+Mean Classic **23.9**, Firefox **33.9**. The goal requires 36 and every persona at least 32.
+The compact frame, simple home, visible focus rings, menu grouping and shortcut hints helped.
+The static detector reported zero flags on the frozen HTML copy. No overlay or screen reader
+was attached. The Firefox scores are context for these reviews. The target stays fixed.
+
+### Ranked backlog
+
+Frequency is the number of reviewers who reproduced a symptom, not a prevalence estimate.
+Within severity, prioritize unintended edits or lost work, then repeated interruptions.
+
+| ID | Severity | Reports | Impact and verification | State |
+|---|---|---:|---|---|
+| UX-01 | P1 | 1 | [Ctrl+B changed Notes](classic-review/workflows/2-0.png). Search should leave the draft intact. | [Round 1 verified](classic-review/workflows/2-1.png) |
+| UX-02 | P1 | 3 | [Reopen HTTP tab](classic-review/workflows/7-0.png) loses form state. File recovery silently fails too. | Open |
+| UX-03 | P1 | 5 | Find hides heading, retains stale highlight or crosses tabs. | Round 1 verified on local cases |
+| UX-04 | P1 | 3 | Address text and caret disappear on switching tabs. | Round 1 verified by pointer and keyboard |
+| UX-05 | P1 | 2 | [Middle/Ctrl+click](classic-review/workflows/5-0.png) interrupts reading. | Open |
+| UX-06 | P1 | 1 | [Delayed response](classic-review/workflows/6-0.png) shows old URL, no Stop or Escape. | Open |
+| UX-07 | P1 | 1 | Search from window B cannot switch to a tab in window A. | Open |
+| UX-08 | P1 | 1 | Tab cannot exit toolbar. F6 has no effect. | Round 1 tested without sidebar |
+| UX-09 | P2 | 2 | Missing link destinations and tooltip cues. | Open |
+| UX-10 | P2 | 2 | Identical titles, offscreen tabs and missing overflow cues. | Open |
+| UX-11 | P2 | 3 | Generic missing-file and reset guidance. | Open |
+| UX-12 | P2 | 1 | Literal Ctrl+Shift+= ignored. Zoom level absent. | Chord fixed, indicator open |
+| UX-13 | P2 | 1 | No pin or move-to-window action. | Open |
+| UX-14 | P2 | 1 | New tab bookmark tile looks actionable. | Open |
+| UX-15 | P2 | 1 | Linux Alt+number aliases absent. | Open |
+
+### Round 1 · Make the keyboard destination predictable (45c1c11b517)
+
+Find now uses toolbar space and searches incrementally. Next and Previous are reachable without
+obscuring the page. A miss clears the old selection and offers no web submission in Classic.
+Address edits and Find stay with the tab and URL, in memory. The sidebar focuses its search
+field. F6 switches focus and the shifted plus key zooms. Chromeless retains the drawer.
+
+The release built with the unrelated local script change excluded. The 35 frontend checks
+passed. All six WPT results matched expectations, including the known bidi failure. The desktop
+test preserved a typed note, edited a draft after a round trip, advanced to match 2 of 100 by
+pointer and returned focus to the page. The repository-wide tidy run flagged a specification
+link, corrected here, as well as pre-existing EyeDropper and dependency checks.
+
+The five repeated public pages all produced screenshots and accepted focus and downward
+scrolling in both engines. Return to the initial offset failed within 250 ms on Firefox MDN
+and GitHub. Single observed load times in ms were Wikipedia 484 / 734, MDN 460 / 880,
+Rust 591 / 402, GitHub 5481 / 1633, Hacker News 824 / 917 (Armature / Firefox).
+Shared machine load and live content make these diagnostic observations only.
+The full 50-site collection, long-session tests and further independent rounds are tracked separately.
+
+Questions skipped: the user authorized ongoing implementation and reevaluation.
+
+## Earlier investigation
+
+20 December 2026 · Desktop review at `66a630e6e20`
+
+## 21 December · Bulk close recovery
+
+Classic separates **Close other tabs** from **Close tab** and shows the number affected. The
+confirmation puts Cancel first. Closing a tab group uses the same flow. **Undo close** appears
+on the strip for ten seconds and stays while hovered or focused. The menu and Ctrl+Shift+T can
+still restore the last close after the button disappears.
+
+In an isolated desktop window, closing two of three local HTTP pages and undoing restored
+their order and the active page. Back reached the previous page in the restored tab. Both
+the shortcut and the pointer button passed this sequence. The 26 fixture checks also exercise
+group names, colors, folding, parent links, and a rename in a surviving group.
+
+Recovery reloads eligible pages. Form edits and running page state can be lost. Private windows
+skip recovery. Closing the last group leaves a new tab open.
+
+## First implementation pass
+
+The local release passed 16 simulated shell checks. In a separate desktop run under Xwayland,
+Ctrl+T followed by Ctrl+Shift+A, typing “lines” and pressing Enter selected the existing
+`lines.html` tab. The previous build searched the web. Ctrl+L, typing a draft and pressing
+Ctrl+Tab switched to the new tab with a cleared field. The first new-tab capture briefly
+showed an empty surface. Measure time to a usable home view under load in Phase 2.
+
+I recaptured all five pilot pages with the new release and desktop preferences. CSS masking
+restored the MDN icons. Rust’s introduction used a block-styled line break that created an
+extra line. The reduced two-line example now measures 64 px, down from 96 px. The slant of
+Rust’s section headings still differs. See the [focused test results](measurement-notes.md#20-december-2026-line-breaks-and-image-masks).
+
+The review below records the original behavior. Classic now keeps the selected title visible when its group folds, retains tab titles in crowded windows and provides a searchable tab list. A title-only update edits the existing tab in place. The bookmark overflow menu includes entries beyond the old 40-item limit. Keyboard users can open the tab menu with Shift+F10 and dismiss it back to the originating tab. Reload honors the tab under the pointer. Switching tabs dismisses an unfinished address edit. Recovering that draft on return remains open.
+
+The first regression probe uses 14 tabs and 45 bookmarks in a 720 px window. Check that a background title change preserves all tab nodes and scroll position, filtering to a single title emits the correct selection, zero matches plus Enter emits no navigation, Escape clears the combobox state, switching tabs clears the old query, and bookmark 41 is reachable. The next headed checks are click retention during load, screen-reader output and recovery from a bulk close.
+
+Start with the moment a person has several pages open, one is slow, and they need to get back to work. Can they identify the right tab, interrupt a load, edit a URL, and return to the page with one predictable action each? Make that sequence the first release test. In parallel, establish a repeatable Firefox comparison so the next engine changes follow visible breakage.
+
+Classic already has useful foundations. The two-row frame leaves room for content, the menu groups related actions and shows shortcuts, and a strong focus ring is visible on its first keyboard-selected entry. Keep those. Give the existing tab switcher and menu familiar, visible entry points. Preserve Chromeless as an independent design space. Shared engine and shell API changes need a smoke test in both layouts.
+
+## What the evidence covers
+
+- Reviewed current [Classic HTML](../../ports/servoshell/desktop/chrome.html), [shell bridge](../../ports/servoshell/desktop/chrome.rs), [desktop input](../../ports/servoshell/desktop/headed_window.rs), [product brief](../../PRODUCT.md) and [design system](../../DESIGN.md).
+- Rendered current HTML in the installed Armature engine `10255f234dc` with synthetic browser messages at 1280, 720 and 420 × 720, light theme. These fixtures exercise real layout and JavaScript. Window input routing, assistive technology and compositor timing require a headed build. The installed engine predates the checkout.
+- Captured five public pages in Firefox 162.0.1 and Armature at 1280 × 800 with fresh profiles. The images show a single moment per configuration. Capture triggers differ. No load times, current-build site scores or human task success rates can be inferred.
+- The persona walks use Impeccable’s critique rubric and Armature’s two audiences. They are expert predictions to test with people.
+
+## Phase 1 · Make navigation predictable
+
+**Check for wrong-tab navigation before changing the strip.** In the 720 px fixture, focus the address of Issue 1, replace it with “proposed destination”, dispatch input, and deliver a tab update selecting Issue 2. The field stayed focused with the first tab’s draft. A synthetic Enter emitted `navigate` with the draft and no tab ID. [The bridge](../../ports/servoshell/desktop/chrome.rs#L1450) queues Go, which [uses the active WebView](../../ports/servoshell/window.rs#L359). A physical pointer press can close the field earlier. Verify Ctrl+Tab, pointer switching and an externally selected tab separately in the headed browser. If reachable, prioritize this over cosmetic changes. Restore the destination tab’s own field and reject stale submissions. Switching back should recover the original draft.
+
+**Check focus after dismissal.** In the same fixture, focusing the menu button, sending the summon event and dispatching Escape on the first item hid the menu and emitted `focusPage`. The DOM still reported a div as active immediately afterward. Verify the next Tab and screen-reader announcement after the shell responds. Returning to the page makes sense for a shortcut invoked from content. A toolbar invocation should return to its button.
+
+**First patch — keep tabs identifiable.** In the 720 px fixture the strip showed New tab and 13 identical G icons for different GitHub issues. At 420 px it showed seven identical G icons beside the current tab. The first lost title matters more than the overall number of tabs.
+
+- `renderStrip` switches the entire strip to narrow mode when 64 × tab count exceeds window width minus 60. That happens at 11 tabs at 720 px and 20 at 1280 px. The rule ignores group chip widths. CSS hides all titles, including the active title. The strip clips overflow and handles wheel input.
+- Measure remaining strip width after fixed controls and groups. Keep a readable active title and a minimum title width for neighbors. Scroll excess tabs, show overflow affordances, and expose the existing searchable switcher beside + with its Ctrl+Shift+A hint. Keep a visible active indicator when folding a group. Preserve manual scroll position on background updates.
+- Test 1, 8, 14 and 40 tabs, repeated hosts, long RTL titles, groups, keyboard traversal and middle-click close. Pass when the selected page stays identifiable and every offscreen tab can be reached by pointer and keyboard without memorizing a shortcut.
+
+**Second patch — give typing a dependable destination.** The home search field is a button that moves focus to the toolbar. Home also intercepts single printable keys and manually copies the first one. The address field collapses selections on press to work around engine behavior. A user trying to paste into the apparent field or compose text has several paths to the same operation.
+
+- Give Ctrl+T a focused, editable address field immediately. Try removing the duplicate home field in a prototype. Compare against a genuinely editable home field with one shared query model. Test right-click paste, Ctrl+V, first character, drag selection, double-click word selection, IME composition and Escape. Pick the simpler version that passes all paths.
+- Specify focus ownership for page, field, menu, sidebar and dialog. Escape dismisses one layer and restores its invoker. A page click places the caret on the first click. Background changes preserve the draft, caret and selection. Bind drafts to their originating tab and test redirects and tab switches mid-edit.
+- The address combobox declares expanded even at rest. The 720 px probe returned expanded=true with no surface open. Bind expanded and active descendant to the visible list and clear stale references on close. Verify the spoken result, selected tab and focus return with a screen reader. Test page shortcuts separately from shell shortcuts.
+
+**Third patch — make interruption and recovery obvious.** The @ mark opens the menu and also appears as branding and a loading motif. Use a conventional menu glyph with the existing accessible label. Keep the mark on home. Give Reload a distinct Stop state while loading, route cancellation through the shell API and document it. Expose Retry on failure and retain the requested address for correction. Verify cancellation during redirects, stale completion after a tab switch and Escape with suggestions open.
+
+**Fourth patch — preserve access to saved work.** At 720 px five of twelve bookmark buttons fit. Focusing the sixth in an isolated probe scrolled the toolbar by 31.5 px, silently replacing the visible row. The single clipped row wraps extra items and `renderBookbar` limits construction to 40. Reserve an overflow button, list the remainder in order and keep clipped controls out of keyboard traversal. Reuse the sidebar for the full collection. Test items 6 and 41, resizing while focused and returning from the sidebar. Expose undo after closing a group, with its count and a way to restore order and selection.
+
+Method: dual-agent (A: /root/design · B: /root/evidence)
+
+### Independent Classic review
+
+The empty view has a clear starting point. The 420 px menu groups 12 actions into five sections and highlights the keyboard selection. The hardest transition is returning to a specific page as the strip fills. A mistaken bulk close then forces repeated recovery actions. Preserve readable titles and make bulk close reversible as a unit.
+
+The design reviewer scored Classic **26/40 (Acceptable)**. This is a heuristic judgment. The evidence reviewer verified tab and bookmark behavior in fixtures. The source detector identified three minor corner-radius exceptions. The narrow-screen occlusion warnings correspond to an open menu intentionally covering home content.
+
+| Heuristic | Score out of 4 | Findings to address for the next point |
+|---|---:|---|
+| Status visibility | 3 | F4 |
+| Real-world match | 3 | F12 |
+| Control and freedom | 2 | F3, F6 |
+| Consistency | 3 | F8 |
+| Error prevention | 2 | F2, F3 |
+| Recognition | 2 | F1, F7 |
+| Efficiency | 3 | F5 |
+| Minimalism | 3 | F11 |
+| Error recovery | 3 | F10 |
+| Help | 2 | F9 |
+
+### All Findings
+
+| ID | P | H | Where | What | Fix |
+|---|---|---|---|---|---|
+| F1 | P1 | 6 | Tab strip | 13 identical inactive icons at 720 px | Keep active title and expose tab search |
+| F2 | P1 | 5 | Tab menu | Close other tabs sits beside Close tab with the same icon | Separate, show count and undo together |
+| F3 | P1 | 3 | Group row | One action closes a group | Restore name, order and selection in one undo |
+| F4 | P2 | 1 | Strip edges | Hidden overflow lacks a cue | Show scroll controls when needed |
+| F5 | P2 | 7 | Tab context menu | Custom menu depends on secondary mouse down | Handle Menu and Shift+F10 |
+| F6 | P2 | 3 | Main menu | Escape loses the invoking control | Restore keyboard focus to opener |
+| F7 | P2 | 6 | Bookmark bar | Focus silently scrolls clipped rows | Offer explicit overflow |
+| F8 | P2 | 4 | History and Bookmarks | Menu opens sidebar while commands open a temporary panel | Name the persistent action explicitly |
+| F9 | P2 | 10 | Toolbar | Brand mark obscures the menu entry point | Use a familiar menu glyph and Alt hint |
+| F10 | P2 | 9 | Downloads | Failure cause relegated to hint | Show cause alongside Retry |
+| F11 | P3 | 8 | New tab menu | Find and Save have ambiguous targets | Gate on meaningful content |
+| F12 | P3 | 2 | Menu arrows | Downloads and All commands imply submenus | Use a consistent destination cue |
+
+Jordan’s first hurdle is locating Settings. Sam needs a keyboard path to the tab menu. Alex needs one-step recovery of a closed group. The maintainer needs consistent sidebar behavior when alternating shortcuts and pointer actions. Test whether keeping the active title saves more time than showing additional icons.
+
+### Persona walkthroughs
+
+| Person and starting condition | Where the task gets difficult | Acceptance test |
+|---|---|---|
+| Jordan, first launch with a copied address | Two search prompts look editable. The larger one moves input elsewhere. The @ button gives little clue where Settings lives. | Paste through the pointer menu, navigate, then find Settings without coaching. Record wrong clicks and time to first successful navigation. |
+| Alex, keyboard-heavy user comparing issues | Identical icons erase the distinction between issues. Selecting another tab may move the strip. | Find issue 10 among 14, open a link in the background, close and reopen it. Record wrong tabs and lost scroll position. |
+| Sam, keyboard and screen reader | The field can announce a list while closed. A keyboard-opened menu can hand focus to the page on dismissal. | Open suggestions, dismiss, open menu, dismiss, return to page. Speak the correct state at every step and keep focus visible. |
+| Armature maintainer, alternating mouse and keys in a tiled window | A background load changes the strip while a click or URL edit is in progress. Switching to History also consumes page width. | At 720 px, press a tab, update another title before release, then edit a URL while downloads update. Exactly one intended action, intact draft and stable caret. |
+| New evaluator testing a slow site | A spinner shows activity but the toolbar still offers Reload. Repeated clicks may restart the wait. | Interrupt one slow load, recover the address and navigate elsewhere without closing the tab. |
+
+Recruit five fresh testers for a first formative round plus the maintainer for a week of everyday use. Start each task from a prepared profile, give a goal without naming controls, and alternate browser order. Log completion, assistance, misclicks, focus losses and the first sentence describing confusion. Use four of five unaided completions per task as a provisional redesign trigger. Any data loss, wrong-tab action or keyboard trap blocks release even if rare.
+
+## Phase 2 · Measure the wait and keep Classic responsive
+
+Begin instrumentation alongside Phase 1. Separate the time until the browser acknowledges an action from the time until the site becomes usable.
+
+**Reproduced work amplification.** In the 720 px fixture, save references to the 14 tab elements and 27 SVGs in Classic and home. Call `updateChrome` with only tab 11’s title changed. All 14 tab elements and 27 SVGs became disconnected. This measures replaced nodes. Its contribution to latency remains open.
+
+1. Instrument input receipt, command dispatch, state delivery, DOM update, layout and first presented frame using a shared action ID. Count replaced nodes, forced geometry reads, message bytes, persistence time and frames missed. Repeat with 1, 14 and 40 tabs, idle and during loading.
+2. In `renderStrip`, update by stable tab ID. On a title-only change update one text node and accessible name. Preserve focus, hover, pressed targets and scroll. Test pointer down → background title change → pointer up. Require zero unrelated tab replacements.
+3. `reportClassic` calls `refreshIcons`, which clones non-hovered SVGs to work around stale hover. Reduce the hover bug to an engine test, then narrow the workaround. Batch geometry reads after writes. Verify hover clears and clicks survive. Measure before removing any workaround.
+4. `update_browser` builds a state object containing history, downloads and bookmarks and compares it before delivery. Measure construction, saving and serialization independently. Split high-frequency updates only if traces show material cost. Preserve ordering across navigation and profile changes.
+5. For sites, trace DNS, connect, first byte, blocking CSS/scripts, font and image completion, script execution, layout, paint and presentation. Compare fresh and warm visits. A late first byte calls for a network investigation. An early response and late text call for resource and main-thread traces. A usable page with sticky browser controls points back to the shell.
+
+**Suggested budgets to calibrate on reference hardware.** For 100 repeated local actions per condition, target p95 under 100 ms to visible feedback for Ctrl+L, opening a menu and switching to a resident tab. Track stalls over 250 ms, peak process-tree memory, idle CPU and scroll frame intervals. Require zero lost actions. For sites rank by absolute delay and paired ratio, flag a median gap over 500 ms and 1.5× Firefox. Repeat flagged cases before scheduling fixes. Record machine load and run timing trials in quiet reserved windows.
+
+## Phase 3 · Compare 50 real sites
+
+### Pilot observations and first debugging queue
+
+| Page | What the paired images show | Next discriminating check |
+|---|---|---|
+| MDN CSS | Armature shows solid black squares at navigation arrows and sidebar controls. Some inline text is fragmented near the lower edge. | Inspect one icon’s pseudo-element, computed mask, asset response and painted bounds. Reduce to a local case. Investigate inline wrapping separately. |
+| Rust homepage | Extra vertical space splits the two-line introduction and shifts the green section down. Section headings differ in slant. | Compare loaded font faces, weight/style, line boxes and break markup. Repeat with a fixed local font and explicit line height. |
+| Wikipedia portal | Main globe and search align closely. Armature exposes a language list below search. Firefox shows project links and a campaign overlay. | Match campaign and toggle state, inspect visibility and initialization, then expand and collapse the selector in both browsers. |
+| GitHub Servo repository | File tree structure is similar. Commit metadata is populated in one capture and placeholders remain in the other. | Wait for the same row to populate, open a directory and navigate back. Record errors and time to action separately. |
+| Hacker News | Similar header, story order and density. | Use as a simple control for link activation, scrolling and back-position restoration. |
+
+**Harness correction.** Default headless Armature logged “IntersectionObserver is not defined” on GitHub. [Desktop preferences](../../ports/servoshell/prefs.rs#L141) enable adopted stylesheets, IntersectionObserver and popovers. Repeating with those flags removed that error. The first pass saved PNGs but hit the process timeout without `-x`. The second used `-x` and all five exited successfully. Track screenshot success and process exit independently. Derive preferences from the tested build and confirm failures in a real Classic window.
+
+### Proposed fixed cohort
+
+Each row has five distinct sites. These are candidate journeys chosen for coverage. Freeze exact URLs, expected landmarks and action outcomes in a versioned manifest after checking availability. The first five pilot pages are included. Use public pages and owned test fixtures for any sign-in or editing work.
+
+| Workload | Sites | Task and observable result |
+|---|---|---|
+| Search | Google, Bing, DuckDuckGo, Brave Search, Startpage | Search for “Rust language”, open a result, return to the same query. |
+| Reference | Wikipedia, MDN, Rust, Python docs, Can I Use | Find a topic, follow a section link, verify target and back position. |
+| Developer tools | GitHub, GitLab, Stack Overflow, npm, crates.io | Open a project or question, change a view and follow a nested link. |
+| News | Hacker News, BBC, Reuters, The Guardian, AP | Open an article, scroll past media and return to the same list position. |
+| Community | Reddit, Bluesky, Mastodon.social, Discourse Meta, Lobsters | Open a thread and reveal replies. Record sign-in gates separately. |
+| Shopping | Amazon, eBay, Etsy, IKEA, Best Buy | Search, filter, open a product and change its image. |
+| Media | YouTube, Vimeo, Twitch, SoundCloud, Internet Archive | Start public media, observe progress, pause and seek where supported. |
+| Maps and graphics | OpenStreetMap, Google Maps, Mapillary, Wikimedia Commons, Photopea | Pan or zoom a map or image and verify a changed viewport. |
+| Productivity | Google Docs, Notion, Figma, Trello, Excalidraw | Open a prepared public example, navigate or select content, test editing on disposable copies. |
+| International text | NHK, Naver, Baidu, Al Jazeera Arabic, Hindi Wikipedia | Open a story or article and check shaping, direction, selection and wrapping. |
+
+### Capture and scoring protocol
+
+1. Pin release revision, Firefox version, executable hashes, flags, locale, timezone, font inventory, graphics backend, scale, color scheme, network region and profile state. Use equal **content** viewports at 1280 × 800 and 720 × 800, DPR 1. Test the full Classic window separately. The privileged chrome WebView is hidden from WebDriver per the [shell API](shell-api.md). Drive page tasks via WebDriver and shell tasks via desktop input or a dedicated test harness.
+2. Alternate Firefox-first and Armature-first pairs. Run five cold pairs per site and one immediate warm revisit per cold visit. Use independent fresh profiles for cold trials. Keep startup and in-process navigation separate. Validate that automation itself does not change served content.
+3. Capture at 1 s, 3 s, landmark ready, after the action and on a 30 s timeout. Check that the landmark is visible, unobstructed and actionable. Record final URL, redirects, errors, response status, failed resources, viewport, timestamps and exit reason. Use an external monotonic clock and presented frames to cross-check in-page timing.
+4. Preserve raw pairs. Align by landmark and compare text bounds, line breaks, missing assets, clipping, occlusion and screenshot differences. Mask only documented dynamic regions after reviewing raw captures. Label divergent content, consent, challenges, outages and automation failures separately. Keep every attempted site in the ledger.
+5. Give each journey one functional outcome (pass, impaired, blocked, unassessable) and one visual grade (matched, cosmetic, disruptive, unusable). Publish counts out of 50, paired sample size and reasons for exclusions. Report median cold and warm times for successful matched journeys with failure counts adjacent. Never let a fast error page improve the speed figure.
+6. Reproduce the highest-impact failures on the current release build. Cluster by shared cause and affected journeys. Prioritize lost work and blocked tasks, then widespread disruptive visuals, then cosmetic differences. Reduce each confirmed cause to a deterministic regression case. Use the targeted WPT and measurement workflow for conformance-affecting fixes.
+
+## Phase 4 · Keep improvements measurable
+
+Run local focus, overflow, cancellation and background-update fixtures on every shell change. Run the five pilot journeys plus one search, shopping, community, media and map journey nightly. Run the full cohort weekly and before releases. Keep a previous-build comparison so a Firefox change or site rollout can be investigated.
+
+Publish a separate usability table alongside WPT with build IDs, task completion, blocked sites, disruptive visuals, paired timing coverage, shell p95 and links to evidence. Start with a baseline. Require reproducible new blockers to be resolved before release. Recheck the persona tasks after each interaction change and review the maintainer’s top three recurring interruptions weekly.
+
+**First milestone:** a person can open a new tab, paste or compose a query, identify one of many similar tabs, stop a stalled load and recover a closed tab without assistance. Demonstrate it in a headed Classic build while a background page updates. Attach the input trace, the five matched site pairs and the first reduced rendering case.

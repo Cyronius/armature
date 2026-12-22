@@ -1,0 +1,50 @@
+Search	Google	https://www.google.com/
+Search	Bing	https://www.bing.com/
+Search	DuckDuckGo	https://duckduckgo.com/
+Search	Brave Search	https://search.brave.com/
+Search	Startpage	https://www.startpage.com/
+Reference	Wikipedia	https://www.wikipedia.org/
+Reference	MDN	https://developer.mozilla.org/en-US/docs/Web/CSS
+Reference	Rust	https://www.rust-lang.org/
+Reference	Python	https://docs.python.org/3/
+Reference	Can I use	https://caniuse.com/
+Development	GitHub	https://github.com/servo/servo
+Development	GitLab	https://gitlab.com/gitlab-org/gitlab
+Development	Stack Overflow	https://stackoverflow.com/questions
+Development	npm	https://www.npmjs.com/package/react
+Development	crates.io	https://crates.io/crates/serde
+News	Hacker News	https://news.ycombinator.com/
+News	BBC	https://www.bbc.com/news
+News	Reuters	https://www.reuters.com/
+News	Guardian	https://www.theguardian.com/international
+News	AP	https://apnews.com/
+Community	Reddit	https://www.reddit.com/r/rust/
+Community	Bluesky	https://bsky.app/
+Community	Mastodon	https://mastodon.social/explore
+Community	Discourse	https://meta.discourse.org/
+Community	Lobsters	https://lobste.rs/
+Shopping	Amazon	https://www.amazon.com/
+Shopping	eBay	https://www.ebay.com/
+Shopping	Etsy	https://www.etsy.com/
+Shopping	IKEA	https://www.ikea.com/us/en/
+Shopping	Best Buy	https://www.bestbuy.com/
+Media	YouTube	https://www.youtube.com/
+Media	Vimeo	https://vimeo.com/
+Media	Twitch	https://www.twitch.tv/
+Media	SoundCloud	https://soundcloud.com/
+Media	Internet Archive	https://archive.org/
+Graphics	OpenStreetMap	https://www.openstreetmap.org/
+Graphics	Google Maps	https://www.google.com/maps
+Graphics	Mapillary	https://www.mapillary.com/app/
+Graphics	Commons	https://commons.wikimedia.org/wiki/Main_Page
+Graphics	Photopea	https://www.photopea.com/
+Productivity	Google Docs	https://docs.google.com/
+Productivity	Notion	https://www.notion.com/
+Productivity	Figma	https://www.figma.com/
+Productivity	Trello	https://trello.com/
+Productivity	Excalidraw	https://excalidraw.com/
+Languages	NHK	https://www.nhk.or.jp/
+Languages	Naver	https://www.naver.com/
+Languages	Baidu	https://www.baidu.com/
+Languages	Al Jazeera	https://www.aljazeera.net/
+Languages	Hindi Wikipedia	https://hi.wikipedia.org/

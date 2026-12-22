@@ -1,0 +1,144 @@
+{
+  "sites": [
+    [
+      "Find",
+      "A single match",
+      "",
+      "Look for the word Field in the heading."
+    ],
+    [
+      "Sidebar",
+      "Search without editing Notes",
+      "",
+      "Page text should remain draft after searching for field."
+    ],
+    [
+      "Tabs",
+      "Resume an address draft",
+      "",
+      "Click away and return. The unsubmitted text should remain hello."
+    ],
+    [
+      "Find",
+      "No match",
+      "",
+      "A miss should clear the old selection and keep the search local."
+    ],
+    [
+      "Tabs",
+      "Open in background",
+      "",
+      "Middle-click a link. Keep the index in front."
+    ],
+    [
+      "Loading",
+      "Interrupt a delayed response",
+      "",
+      "The server waits for 3.5 seconds before sending headers."
+    ],
+    [
+      "Tabs",
+      "Recover an HTTP form",
+      "",
+      "Close the page and reopen it. Check the Notes field."
+    ]
+  ],
+  "series": {
+    "Initial Classic": {
+      "1": {
+        "image": "workflows/1-0.png",
+        "note": "A single match",
+        "title": "A single match"
+      },
+      "2": {
+        "image": "workflows/2-0.png",
+        "note": "Search without editing Notes",
+        "title": "Search without editing Notes"
+      },
+      "3": {
+        "image": "workflows/3-0.png",
+        "note": "Resume an address draft",
+        "title": "Resume an address draft"
+      },
+      "4": {
+        "image": "workflows/4-0.png",
+        "note": "No match",
+        "title": "No match"
+      },
+      "5": {
+        "image": "workflows/5-0.png",
+        "note": "Open in background",
+        "title": "Open in background"
+      },
+      "6": {
+        "image": "workflows/6-0.png",
+        "note": "Interrupt a delayed response",
+        "title": "Interrupt a delayed response"
+      },
+      "7": {
+        "image": "workflows/7-0.png",
+        "note": "Recover an HTTP form",
+        "title": "Recover an HTTP form"
+      }
+    },
+    "Round 1 · Classic": {
+      "1": {
+        "image": "workflows/1-1.png",
+        "note": "A single match",
+        "title": "A single match"
+      },
+      "2": {
+        "image": "workflows/2-1.png",
+        "note": "Search without editing Notes",
+        "title": "Search without editing Notes"
+      },
+      "3": {
+        "image": "workflows/3-1.png",
+        "note": "Resume an address draft",
+        "title": "Resume an address draft"
+      },
+      "4": {
+        "image": "workflows/4-1.png",
+        "note": "No match",
+        "title": "No match"
+      }
+    },
+    "Firefox": {
+      "1": {
+        "image": "workflows/1-2.png",
+        "note": "A single match",
+        "title": "A single match"
+      },
+      "2": {
+        "image": "workflows/2-2.png",
+        "note": "Search without editing Notes",
+        "title": "Search without editing Notes"
+      },
+      "3": {
+        "image": "workflows/3-2.png",
+        "note": "Resume an address draft",
+        "title": "Resume an address draft"
+      },
+      "4": {
+        "image": "workflows/4-2.png",
+        "note": "No match",
+        "title": "No match"
+      },
+      "5": {
+        "image": "workflows/5-2.png",
+        "note": "Open in background",
+        "title": "Open in background"
+      },
+      "6": {
+        "image": "workflows/6-2.png",
+        "note": "Interrupt a delayed response",
+        "title": "Interrupt a delayed response"
+      },
+      "7": {
+        "image": "workflows/7-2.png",
+        "note": "Recover an HTTP form",
+        "title": "Recover an HTTP form"
+      }
+    }
+  }
+}

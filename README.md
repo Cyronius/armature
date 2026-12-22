@@ -105,6 +105,8 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [HTML line breaks](docs/armature/measurement-notes.md#20-december-2026-line-breaks-and-image-masks) | 4 | 75.00% | 75.00% |
+| [CSS image masks, URL sources](docs/armature/measurement-notes.md#20-december-2026-line-breaks-and-image-masks) | 2 | 100.00% | 100.00% |
 | [Service Worker registration and navigation](docs/armature/measurement-notes.md#7-december-2026-service-worker-registration-storage) | 23 | 88.85% | 90.56% |
 | [WebRTC transceivers, senders, and data channels](docs/armature/measurement-notes.md#12-december-2026-webrtc-rtp-senders) | 10 | 98.33% | 60.34% |
 | [WebRTC receivers and track events](docs/armature/measurement-notes.md#12-december-2026-webrtc-receivers-and-track-events) | 10 | 96.67% | 58.19% |
@@ -923,19 +925,27 @@ still pending.
 
 Run `./target/release/servoshell` after a release build to open the Armature desktop shell. Use `--no-web-chrome`
 to open the previous desktop interface. Headless, WebDriver and remote DevTools launches use their existing modes.
-The Armature shell enables `dom_adoptedstylesheet_enabled` and `dom_intersection_observer_enabled` for sites such
-as GitHub. Use `--pref name=false` to turn either off.
+The Armature shell enables `dom_adoptedstylesheet_enabled`, `dom_intersection_observer_enabled`,
+`dom_popover_enabled` and `layout_css_masking_enabled`. Use `--pref name=false` to turn one off.
 
 The shell has two layouts, chosen in Settings under Appearance. **Classic** is the default.
 
 Classic keeps a tab strip and a toolbar at the top of the window: Back, Forward, Reload, one field for addresses and
 searches, Downloads, the sidebar button and the menu. Tapping Alt on its own opens the menu.
+The arrow at the left of the tab strip opens tab search (Ctrl+Shift+A). Type part of a title or URL,
+then press Enter to switch to the selected tab. Scroll the strip with the wheel to see more titles.
+Ctrl+Tab and Ctrl+Shift+Tab cycle forward and backward through the tabs.
 
 - **Tabs** scroll with the wheel when there are more than fit. A right-click on a tab offers Reload, Close, Close
   other tabs and Move to a new group. Tab groups show a name and a coloured mark in the strip.
+  Classic asks before closing a group or all other tabs. Click **Undo close** or press Ctrl/Cmd+Shift+T
+  once to reopen the recoverable tabs together, including their groups and navigation history.
 - **The address field** selects the address on Ctrl/Cmd+L or a click. Typing searches tabs, bookmarks, history and
   commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter in a new tab). The
-  star bookmarks the page.
+  star bookmarks the page. Switching tabs preserves an unfinished edit. Escape cancels it.
+- **Find** (Ctrl/Cmd+F) shows the current match and count inside the toolbar as you type. Enter and
+  Shift+Enter move between matches. Escape returns to the page. F6 switches between page and toolbar.
+- [Classic usability report](docs/armature/classic-usability.md) and [paired browser tests](etc/classic/README.md).
 - **The bookmarks toolbar** (Ctrl/Cmd+Shift+B) shows bookmarks under the toolbar.
 - **The sidebar** holds Tabs, Bookmarks and History panels (Ctrl/Cmd+B and Ctrl/Cmd+H). Drag its edge to resize it.
 - **A new tab** opens a home page: a search box, shortcut tiles for bookmarks and most-visited sites, and recently

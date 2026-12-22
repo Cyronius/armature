@@ -1,5 +1,19 @@
 # Armature: how the conformance numbers were measured
 
+## 20 December 2026 line breaks and image masks
+
+The Linux release build from the working tree based on `66a630e6e20` ran six reftests twice with
+two workers and software rendering. The four HTML tests cover both `the-br-element` directories
+under `html/rendering/non-replaced-elements` and `html/semantics/text-level-semantics`. Armature
+passed three of four (75.00%). The non-inline display test now passes. The remaining failure is
+`br-bidi-in-inline-ancestors.html`. Firefox 161.0 passed three of the same four, failing the
+non-inline display test. Both browsers passed `mask-image-url-image.html` and
+`mask-image-data-url-image.html` under `css/css-masking/mask-image` (100.00%).
+The two mask IDs were selected explicitly. WPT already enables masking through the experimental
+preferences. The desktop shell now enables it during ordinary browsing. The second run took
+3.1 seconds and matched all six expectations after removing the obsolete failure.
+[Firefox 161.0 WPT report][timing-firefox-report]
+
 Notes on the table in the [README](../../README.md).
 
 ## 19 December 2026 moveBefore children changed steps
