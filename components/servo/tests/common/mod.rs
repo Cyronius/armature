@@ -33,6 +33,9 @@ impl ServoTest {
     where
         F: FnOnce(ServoBuilder) -> ServoBuilder,
     {
+        // Match servoshell when both TLS providers are enabled in the test
+        // binary. Another test in this process may already have set the default.
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let rendering_context = Rc::new(
             SoftwareRenderingContext::new(PhysicalSize {
                 width: 500,
