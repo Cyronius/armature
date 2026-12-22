@@ -287,6 +287,9 @@ impl DocumentFocusHandler {
             .set_force_accessibility_update_if_active();
 
         if let Some(previously_focused_element) = self.focused_area.borrow().element() {
+            if let Some(selection) = self.window.Document().selection() {
+                selection.update_control_find_match(None);
+            }
             Self::recursively_set_focus_status(no_gc, previously_focused_element, false);
             previously_focused_element.set_focusring_state(no_gc, false);
         }

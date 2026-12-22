@@ -20,6 +20,7 @@ use servo_base::text::Utf16CodeUnits;
 use crate::dom::bindings::codegen::Bindings::HTMLFormElementBinding::SelectionMode;
 use crate::dom::bindings::error::{Error, ErrorResult};
 use crate::dom::bindings::reflector::DomGlobal;
+use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::str::DOMString;
 use crate::dom::event::inputevent::{InputEvent, InputEventFlags};
 use crate::dom::event::{EventBubbles, EventCancelable, EventFlags};
@@ -42,6 +43,7 @@ pub(crate) trait TextControlElement {
     fn set_dirty_value_flag(&self, value: bool);
     fn select_all(&self);
     fn maybe_update_shared_selection(&self);
+    fn value_node(&self) -> Option<DomRoot<Node>>;
     fn is_password_field(&self) -> bool {
         false
     }

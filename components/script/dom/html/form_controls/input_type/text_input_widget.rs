@@ -53,6 +53,15 @@ impl TextInputWidget {
             .update_placeholder(cx, element);
     }
 
+    /// The value run, never the placeholder, owns the Find highlight.
+    pub(crate) fn value_node(&self) -> Option<DomRoot<Node>> {
+        self.shadow_tree
+            .borrow()
+            .as_ref()?
+            .value_character_data()
+            .map(DomRoot::upcast)
+    }
+
     /// Returns whether `new_range` was successfully set on an existing text run.
     pub(crate) fn set_text_run_selection(
         &self,

@@ -40,6 +40,7 @@ use crate::dom::node::{Node, NodeTraits};
 use crate::dom::range::Range;
 use crate::dom::selection_range::{RootedSelectionBoundary, SelectionBoundary, SelectionRange};
 use crate::dom::staticrange::StaticRange;
+use crate::dom::text_control::TextControlElement;
 use crate::dom::traversal::FlatTreeForSelectionNoGcTraversal;
 use crate::dom::types::{HTMLInputElement, HTMLTextAreaElement, ShadowRoot};
 use crate::dom::{CharacterData, FlatTreeParent, NodeDamage, NodeFlags, StartOrEnd};
@@ -94,6 +95,10 @@ pub(crate) struct Selection {
     visible_selection_dirty: Cell<bool>,
     /// The browser has selected this text in response to Find.
     find_match: Cell<FindMatch>,
+    /// A control's internal selection is independent of the document range.
+    /// Retain the control across Escape, but only paint while Find is open.
+    find_control: MutNullableDom<crate::dom::Element>,
+    find_value_node: MutNullableDom<Node>,
 }
 
 impl Selection {
@@ -164,6 +169,8 @@ impl Selection {
             has_scheduled_selectionchange_event: Cell::new(false),
             visible_selection_dirty: Cell::new(false),
             find_match: Cell::new(FindMatch::None),
+            find_control: Default::default(),
+            find_value_node: Default::default(),
         }
     }
 
@@ -342,6 +349,75 @@ impl Selection {
         if !boundaries_changed {
             self.queue_selectionchange_task();
         }
+    }
+
+    /// A field selection that moved independently is no longer a Find result.
+    pub(crate) fn control_find_visible(
+        &self,
+        element: &crate::dom::Element,
+        changed: bool,
+    ) -> bool {
+        if self.find_control.get().as_deref() != Some(element) {
+            return false;
+        }
+        if changed {
+            self.find_control.set(None);
+            self.find_value_node.set(None);
+        }
+        self.find_value_node.get().is_some()
+    }
+
+    /// Update the field's paint state without giving the page system focus.
+    pub(crate) fn update_control_find_match(
+        &self,
+        action: Option<servo_constellation_traits::FindSelectionAction>,
+    ) {
+        use servo_constellation_traits::FindSelectionAction;
+        let area = self.document.focus_handler().focused_area();
+        let Some(element) = area.element() else {
+            return;
+        };
+        if !matches!(action, Some(FindSelectionAction::Select)) &&
+            self.find_control.get().as_deref() != Some(element)
+        {
+            return;
+        }
+        let control: &dyn TextControlElement =
+            if let Some(input) = element.downcast::<HTMLInputElement>() {
+                input
+            } else if let Some(textarea) = element.downcast::<HTMLTextAreaElement>() {
+                textarea
+            } else {
+                return;
+            };
+        match action {
+            Some(FindSelectionAction::Select | FindSelectionAction::Reopen)
+                if control.selection_api_applies() &&
+                    !control.is_password_field() &&
+                    control.has_uncollapsed_selection() =>
+            {
+                self.find_control.set(Some(element));
+                self.find_value_node.set(control.value_node().as_deref());
+            },
+            Some(FindSelectionAction::Dismiss) => self.find_value_node.set(None),
+            _ => {
+                self.find_control.set(None);
+                self.find_value_node.set(None);
+            },
+        }
+        control.maybe_update_shared_selection();
+        self.document.refresh_focus_rendering();
+    }
+
+    pub(crate) fn active_find_node(&self) -> Option<DomRoot<Node>> {
+        // Drag selection can request reflow while holding a mutable borrow
+        // of the editor. Reflow must only read the stored paint target.
+        if self.has_active_find_match() {
+            return self
+                .composed_anchor_position()
+                .map(|anchor| anchor.container);
+        }
+        self.find_value_node.get()
     }
 
     pub(crate) fn mark_find_match(&self) {

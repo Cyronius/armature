@@ -1956,9 +1956,12 @@ impl ScriptThread {
                 use servo_constellation_traits::FindSelectionAction;
                 let document = self.documents.borrow().find_document(pipeline_id);
                 if let Some(document) = document &&
-                    let Some(selection) = document.selection() &&
-                    let Some(anchor) = selection.composed_anchor_position()
+                    let Some(selection) = document.selection()
                 {
+                    let Some(anchor) = selection.composed_anchor_position() else {
+                        selection.update_control_find_match(Some(action));
+                        return;
+                    };
                     if matches!(action, FindSelectionAction::Reopen) {
                         // An ordinary selection can contain the same words. Only
                         // repaint a retained browser match, with no focus event.

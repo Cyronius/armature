@@ -1073,13 +1073,25 @@ impl TextControlElement for HTMLInputElement {
         self.maybe_update_shared_selection();
     }
 
+    fn value_node(&self) -> Option<DomRoot<Node>> {
+        self.input_type
+            .borrow()
+            .as_specific()
+            .text_input_widget()?
+            .borrow()
+            .value_node()
+    }
+
     fn maybe_update_shared_selection(&self) {
         let selection = {
             let mut text_input = self.text_input.borrow_mut();
             let selection_range = text_input.selection_start()..text_input.selection_end();
-            let enabled = self.is_textual_or_password() && self.upcast::<Element>().focus_state();
-
             let range_remained_equal = selection_range == text_input.previous_selection_range;
+            let element = self.upcast::<Element>();
+            let highlight = self.owner_document().selection().is_some_and(|s| {
+                s.control_find_visible(element, !range_remained_equal || self.is_password_field())
+            });
+            let enabled = self.is_textual_or_password() && (element.focus_state() || highlight);
             if range_remained_equal && enabled == text_input.selection_for_layout.is_some() {
                 return;
             }
