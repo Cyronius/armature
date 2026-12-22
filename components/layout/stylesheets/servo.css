@@ -290,129 +290,87 @@ input[type="range"]:disabled::slider-thumb {
 /* Checkbox and radio button inputs */
 input[type="checkbox"],
 input[type="radio"] {
+  display: inline-block;
   margin-inline: 4px 2px;
-
-  /* Offset the outline a bit so that it doesn't just make the rounded border thicker. */
   outline-offset: 0.4px;
-
-  /* Allow for centering the bullet or check. */
+  padding: 0;
+  border: none;
   position: relative;
+  overflow: clip;
+}
+
+/* Supply the preferred size as content. An author size or grid/flex
+   stretch can override it in either direction, including down to zero. */
+input[type="checkbox"]::before,
+input[type="radio"]::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
 }
 
 input[type="checkbox"] {
-  border: 1px solid grey;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px grey;
 }
 
 input[type="checkbox"]:disabled {
-  border-color: lightgrey;
+  box-shadow: inset 0 0 0 1px lightgrey;
 }
 
-input[type="checkbox"] {
-  display: inline-block;
-  position: relative;
-
-  width: 14px;
-  height: 14px;
-  max-width: 14px;
-  max-height: 14px;
-  min-width: 14px;
-  min-height: 14px;
-
-  border-radius: 2px;
-
-  /* This prevents the baseline from escaping and changing the baseline of the containing line. */
-  overflow: hidden;
-}
-
-/* Draw both marks with borders so missing glyphs cannot conceal a selection. */
 input[type="checkbox"]:is(:checked, :indeterminate) {
   background-color: #1260cf;
-  border-color: #1260cf;
+  box-shadow: none;
 }
 
 input[type="checkbox"]:disabled:is(:checked, :indeterminate) {
   background-color: #727983;
-  border-color: #727983;
 }
 
-input[type="checkbox"]:is(:checked, :indeterminate)::before {
+/* Scale the mark with the padding box. Do not depend on a check glyph. */
+input[type="checkbox"]:is(:checked, :indeterminate)::after {
   content: "";
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 4px;
-  height: 8px;
+  width: 27%;
+  height: 54%;
   border: solid white;
   border-width: 0 2px 2px 0;
   transform: translate(-50%, -62%) rotate(45deg);
+  pointer-events: none;
 }
 
-input[type="checkbox"]:indeterminate::before {
-  width: 8px;
+input[type="checkbox"]:indeterminate::after {
+  width: 57%;
   height: 0;
   border-width: 0 0 2px;
   transform: translate(-50%, -50%);
 }
 
 input[type="radio"] {
-  display: inline-block;
-
-  /* TODO: According to https://wpt.fyi/results/css/css-grid/stretch-grid-item-radio-input.html,
-     radio buttons should be able to grow / shrink depending of the width/height of the input
-     element. These values should probably be changed once `aspect-ratio` has been supported
-     for non-replaced elements.
-  */
-  min-height: 14px;
-  min-width: 14px;
-  height: 14px;
-  width: 14px;
-}
-
-/* This creates the ring of the radio input. TODO: It might be better to add a UA shadow tree instead of using pseudo elements. */
-input[type="radio"]::before {
-  content: "";
-  background: transparent;
-
-  /* TODO: The ring should be able to grow & shrink according to min(width, height).
-    However, this is currently not possible to be implemented as `aspect-ratio` hasn't
-    been supported for non-replaced elements.
-  */
-  width: 10px;
-  height: 10px;
-
-  /* Center the bullet in the containing block. */
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  border: 2px solid grey;
   border-radius: 50%;
 }
 
-/* This creates the bullet of the radio input. TODO: It might be better to add a UA shadow tree instead of using pseudo elements.*/
+/* Keep the ring circular even in a non-square box. */
 input[type="radio"]::after {
   content: "";
-  background: transparent;
-
-  /* TODO:  The bullet should be able to grow & shrink according to min(width, height).
-  However, this is currently not possible to be implemented as `aspect-ratio` hasn't been supported for non-replaced elements. */
-  width: 8px;
-  height: 8px;
-
-  /* Center the bullet in the containing block. */
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle closest-side,
+    transparent calc(100% - 2px), grey calc(100% - 1.5px), grey 94%, transparent 100%);
 }
 
 input[type="radio"]:checked::after {
-  background: black;
+  background: radial-gradient(circle closest-side,
+    #1260cf 48%, transparent 58%, transparent calc(100% - 2px),
+    #1260cf calc(100% - 1.5px), #1260cf 94%, transparent 100%);
 }
 
-input[type="radio"]:checked:disabled::after {
-  background: grey;
+input[type="radio"]:disabled::after {
+  opacity: 0.55;
 }
 
 center { text-align: -moz-center; }
