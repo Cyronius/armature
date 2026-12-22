@@ -77,6 +77,7 @@ use crate::dom::inputevent::HitTestResult;
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::keyboardevent::KeyboardEvent;
 use crate::dom::links::htmlhyperlinkelementutils::HyperlinkElementTraits;
+use crate::dom::mouseevent::MouseMotionState;
 use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::{self, Node, NodeTraits};
 use crate::dom::pointerevent::{PointerEvent, PointerId};
@@ -245,6 +246,11 @@ pub(crate) struct DocumentEventHandler {
     mouse_button_state: Cell<MouseButtons>,
     /// The element that is currently hovered by the cursor.
     current_hover_target: MutNullableDom<Element>,
+    /// When a target is detached, the nearest remaining ancestor is
+    /// already entered, but has not received an over event.
+    hover_target_removed: Cell<bool>,
+    /// A compatibility mouse event does not establish a stationary mouse.
+    hover_from_touch: Cell<bool>,
     /// The last link preview came from keyboard navigation. The next real
     /// pointer move should take over even if it stays on the same element.
     keyboard_link_status: Cell<bool>,
@@ -305,6 +311,8 @@ impl DocumentEventHandler {
             popover_pointerdown_node: Default::default(),
             mouse_button_state: Cell::new(MouseButtons::empty()),
             current_hover_target: Default::default(),
+            hover_target_removed: Cell::new(false),
+            hover_from_touch: Cell::new(false),
             keyboard_link_status: Cell::new(false),
             current_active_element: Default::default(),
             current_active_control: Default::default(),
@@ -609,7 +617,7 @@ impl DocumentEventHandler {
                     &self.window,
                     FireMouseEventType::Out,
                     &hit_test_result,
-                    input_event,
+                    input_event.into(),
                 );
 
                 // Fire pointerout before mouseout
@@ -628,7 +636,7 @@ impl DocumentEventHandler {
                     None,
                     FireMouseEventType::Leave,
                     &hit_test_result,
-                    input_event,
+                    input_event.into(),
                 );
             }
         }
@@ -649,6 +657,7 @@ impl DocumentEventHandler {
         }
 
         self.current_hover_target.set(None);
+        self.hover_target_removed.set(false);
         self.most_recent_mousemove_point.set(None);
     }
 
@@ -659,14 +668,14 @@ impl DocumentEventHandler {
         related_target: Option<&Node>,
         event_type: FireMouseEventType,
         hit_test_result: &HitTestResult,
-        input_event: &ConstellationInputEvent,
+        state: MouseMotionState,
     ) {
         assert!(matches!(
             event_type,
             FireMouseEventType::Enter | FireMouseEventType::Leave
         ));
 
-        let is_compatibility_event_for_touch = input_event.is_compatibility_event_for_touch();
+        let is_compatibility_event_for_touch = state.compatibility_for_touch;
 
         let common_ancestor = match related_target.as_ref() {
             Some(related_target) => event_target
@@ -701,7 +710,7 @@ impl DocumentEventHandler {
                 &self.window,
                 event_type,
                 hit_test_result,
-                input_event,
+                state,
             );
             mouse_event
                 .upcast::<Event>()
@@ -789,131 +798,13 @@ impl DocumentEventHandler {
             return;
         }
 
-        // Update the cursor when the mouse moves, if it has changed.
+        self.hover_from_touch.set(is_compatibility_event_for_touch);
         self.set_cursor(Some(hit_test_result.cursor));
-
-        let Some(new_target) = hit_test_result
-            .node
-            .inclusive_ancestors(ShadowIncluding::Yes)
-            .find_map(DomRoot::downcast::<Element>)
+        let Some(new_target) =
+            self.update_mouse_boundaries(cx, &hit_test_result, input_event.into(), true)
         else {
             return;
         };
-
-        let capture_is_active = !is_compatibility_event_for_touch &&
-            self.get_pointer_capture_target(pointer_id).is_some();
-        let old_hover_target = self.current_hover_target.get();
-        let target_has_changed = old_hover_target
-            .as_ref()
-            .is_none_or(|old_target| *old_target != new_target);
-
-        // Here we know the target has changed, so we must update the state,
-        // dispatch mouseout to the previous one, mouseover to the new one.
-        if target_has_changed {
-            // Dispatch pointerout/mouseout and pointerleave/mouseleave to previous target.
-            if let Some(old_target) = self.current_hover_target.get() {
-                let old_target_is_ancestor_of_new_target = old_target
-                    .upcast::<Node>()
-                    .is_ancestor_of(new_target.upcast::<Node>());
-
-                // If the old target is an ancestor of the new target, this can be skipped
-                // completely, since the node's hover state will be reset below.
-                if !old_target_is_ancestor_of_new_target {
-                    for element in old_target
-                        .upcast::<Node>()
-                        .inclusive_ancestors(ShadowIncluding::Yes)
-                        .filter_map(DomRoot::downcast::<Element>)
-                    {
-                        element.set_hover_state(cx.no_gc(), false);
-                    }
-                }
-
-                if !capture_is_active {
-                    let mouse_out_event = MouseEvent::new_for_platform_motion_event(
-                        cx,
-                        &self.window,
-                        FireMouseEventType::Out,
-                        &hit_test_result,
-                        input_event,
-                    );
-                    mouse_out_event
-                        .upcast::<Event>()
-                        .set_related_target(Some(new_target.upcast()));
-
-                    // Fire pointerout before mouseout
-                    if !is_compatibility_event_for_touch {
-                        mouse_out_event
-                            .to_pointer_hover_event(cx, "pointerout")
-                            .upcast::<Event>()
-                            .fire(cx, old_target.upcast());
-                    }
-
-                    mouse_out_event
-                        .upcast::<Event>()
-                        .fire(cx, old_target.upcast());
-
-                    if !old_target_is_ancestor_of_new_target {
-                        let event_target = old_target.upcast::<Node>();
-                        let moving_into = Some(new_target.upcast::<Node>());
-                        self.handle_mouse_enter_leave_event(
-                            cx,
-                            event_target,
-                            moving_into,
-                            FireMouseEventType::Leave,
-                            &hit_test_result,
-                            input_event,
-                        );
-                    }
-                }
-            }
-
-            // Dispatch pointerover/mouseover and pointerenter/mouseenter to new target.
-            for element in new_target
-                .upcast::<Node>()
-                .inclusive_ancestors(ShadowIncluding::Yes)
-                .filter_map(DomRoot::downcast::<Element>)
-            {
-                element.set_hover_state(cx.no_gc(), true);
-            }
-
-            if !capture_is_active {
-                let mouse_over_event = MouseEvent::new_for_platform_motion_event(
-                    cx,
-                    &self.window,
-                    FireMouseEventType::Over,
-                    &hit_test_result,
-                    input_event,
-                );
-                mouse_over_event
-                    .upcast::<Event>()
-                    .set_related_target(old_hover_target.as_ref().map(|target| target.upcast()));
-
-                // Fire pointerover before mouseover
-                if !is_compatibility_event_for_touch {
-                    mouse_over_event
-                        .to_pointer_hover_event(cx, "pointerover")
-                        .upcast::<Event>()
-                        .dispatch(cx, new_target.upcast(), false);
-                }
-
-                mouse_over_event
-                    .upcast::<Event>()
-                    .dispatch(cx, new_target.upcast(), false);
-
-                let moving_from = old_hover_target
-                    .as_ref()
-                    .map(|old_target| old_target.upcast::<Node>());
-                let event_target = new_target.upcast::<Node>();
-                self.handle_mouse_enter_leave_event(
-                    cx,
-                    event_target,
-                    moving_from,
-                    FireMouseEventType::Enter,
-                    &hit_test_result,
-                    input_event,
-                );
-            }
-        }
 
         // Send mousemove event to topmost target, unless it's an iframe, in which case
         // `Paint` should have also sent an event to the inner document.
@@ -922,7 +813,7 @@ impl DocumentEventHandler {
             &self.window,
             FireMouseEventType::Move,
             &hit_test_result,
-            input_event,
+            input_event.into(),
         );
 
         // Send pointermove event before mousemove.
@@ -953,8 +844,134 @@ impl DocumentEventHandler {
 
         // Send mousemove event. Routed to the capture target when capture is active.
         mouse_event.upcast::<Event>().fire(cx, &pointer_target);
+    }
 
-        self.update_current_hover_target_and_status(Some(new_target));
+    /// The removed node and any removed ancestors no longer participate
+    /// in subsequent boundary events. Do not dispatch events during removal.
+    pub(crate) fn hover_element_removed(&self, element: &Element, parent: &Node) {
+        if self.current_hover_target.get().as_deref() != Some(element) {
+            return;
+        }
+        let ancestor = parent
+            .inclusive_ancestors(ShadowIncluding::Yes)
+            .find_map(DomRoot::downcast::<Element>);
+        self.current_hover_target.set(ancestor.as_deref());
+        self.hover_target_removed.set(true);
+    }
+
+    /// <https://w3c.github.io/pointerevents/#boundary-events-caused-by-layout-changes>
+    fn update_mouse_boundaries(
+        &self,
+        cx: &mut JSContext,
+        hit: &HitTestResult,
+        state: MouseMotionState,
+        moved: bool,
+    ) -> Option<DomRoot<Element>> {
+        let new_target = hit
+            .node
+            .inclusive_ancestors(ShadowIncluding::Yes)
+            .find_map(DomRoot::downcast::<Element>)?;
+        let old = self.current_hover_target.get();
+        let removed = self.hover_target_removed.replace(false);
+        let changed = removed || old.as_ref() != Some(&new_target);
+
+        // A stationary pointer must not replace a keyboard link preview.
+        // Record the target before handlers run so a listener removing the
+        // target can advance it to the nearest surviving ancestor.
+        if !moved && self.keyboard_link_status.get() {
+            self.current_hover_target.set(Some(&new_target));
+        } else if moved || changed {
+            self.update_current_hover_target_and_status(Some(new_target.clone()));
+        }
+        if !changed {
+            return Some(new_target);
+        }
+
+        // Boundary listeners observe the new :hover chain even on exit.
+        // A dialog or popover in the top layer ends that chain.
+        let document = self.window.Document();
+        if let Some(previous) = &old {
+            for node in previous
+                .upcast::<Node>()
+                .inclusive_ancestors_in_flat_tree_unrooted(cx.no_gc())
+            {
+                if let Some(element) = node.downcast::<Element>() {
+                    element.set_hover_state(cx.no_gc(), false);
+                }
+            }
+        }
+        for node in new_target
+            .upcast::<Node>()
+            .inclusive_ancestors_in_flat_tree_unrooted(cx.no_gc())
+        {
+            let Some(element) = node.downcast::<Element>() else {
+                continue;
+            };
+            element.set_hover_state(cx.no_gc(), true);
+            if document.top_layer_contains(element) {
+                break;
+            }
+        }
+
+        if !state.compatibility_for_touch &&
+            self.get_pointer_capture_target(PointerId::Mouse as i32)
+                .is_some()
+        {
+            return Some(new_target);
+        }
+        let previous = old.as_ref().filter(|_| !removed);
+        if let Some(previous) = previous {
+            let out = MouseEvent::new_for_platform_motion_event(
+                cx,
+                &self.window,
+                FireMouseEventType::Out,
+                hit,
+                state,
+            );
+            out.upcast::<Event>()
+                .set_related_target(Some(new_target.upcast()));
+            if !state.compatibility_for_touch {
+                out.to_pointer_hover_event(cx, "pointerout")
+                    .upcast::<Event>()
+                    .fire(cx, previous.upcast());
+            }
+            out.upcast::<Event>().fire(cx, previous.upcast());
+        }
+        if let Some(element) = &old {
+            self.handle_mouse_enter_leave_event(
+                cx,
+                element.upcast(),
+                Some(new_target.upcast()),
+                FireMouseEventType::Leave,
+                hit,
+                state,
+            );
+        }
+        let over = MouseEvent::new_for_platform_motion_event(
+            cx,
+            &self.window,
+            FireMouseEventType::Over,
+            hit,
+            state,
+        );
+        over.upcast::<Event>()
+            .set_related_target(previous.map(|target| target.upcast()));
+        if !state.compatibility_for_touch {
+            over.to_pointer_hover_event(cx, "pointerover")
+                .upcast::<Event>()
+                .dispatch(cx, new_target.upcast(), false);
+        }
+        over.upcast::<Event>()
+            .dispatch(cx, new_target.upcast(), false);
+        self.handle_mouse_enter_leave_event(
+            cx,
+            new_target.upcast(),
+            old.as_ref().map(|element| element.upcast()),
+            FireMouseEventType::Enter,
+            hit,
+            state,
+        );
+        Some(new_target)
     }
 
     pub(crate) fn update_keyboard_link_status(&self, target: Option<&Element>) {
@@ -1026,6 +1043,23 @@ impl DocumentEventHandler {
         };
 
         self.set_cursor(Some(hit_test_result.cursor));
+        // Even a disconnected capture owns the next transition. Let the
+        // input path deliver lostpointercapture before any boundary events.
+        if self.hover_from_touch.get() ||
+            self.element_drag.borrow().is_some() ||
+            self.pointer_capture_target
+                .borrow()
+                .contains_key(&(PointerId::Mouse as i32)) ||
+            !self.window.Document().is_fully_active()
+        {
+            return;
+        }
+        let state = MouseMotionState {
+            buttons: self.mouse_button_state.get(),
+            modifiers: self.active_keyboard_modifiers.get(),
+            compatibility_for_touch: false,
+        };
+        self.update_mouse_boundaries(cx, &hit_test_result, state, false);
     }
 
     fn set_active_element(&self, no_gc: &NoGC, original_target: &Element) {
@@ -2649,14 +2683,20 @@ impl DocumentEventHandler {
             scrolling_box = parent;
         }
 
-        if control_boundary &&
-            matches!(scroll, KeyboardScroll::Home) &&
-            scrolling_box.is_viewport() &&
-            document.focus_handler().focused_area().element().is_none()
+        if control_boundary && matches!(scroll, KeyboardScroll::Home) && scrolling_box.is_viewport()
         {
-            document
-                .focus_handler()
-                .clear_sequential_focus_navigation_starting_point();
+            // Back can restore a link well below the fold. A deliberate
+            // jump to the start of the document should start Tab there.
+            let handler = document.focus_handler();
+            let link = handler.focused_area().element().is_some_and(|element| {
+                element.is::<HTMLAnchorElement>() || element.is::<HTMLAreaElement>()
+            });
+            if link {
+                handler.focus(cx, &FocusableArea::Viewport, FocusTrigger::Script);
+            }
+            if handler.focused_area().element().is_none() {
+                handler.clear_sequential_focus_navigation_starting_point();
+            }
         }
 
         let calculate_current_scroll_offset_and_delta = || {

@@ -5853,6 +5853,14 @@ impl VirtualMethods for Element {
         }
 
         let document = self.owner_document_unrooted(cx.no_gc());
+        if self.state().contains(ElementState::HOVER) {
+            // The detached subtree has lost its style data. Clear the bit
+            // without scheduling a new restyle for a disconnected node.
+            self.state.set(self.state() - ElementState::HOVER);
+            document
+                .event_handler()
+                .hover_element_removed(self, context.parent);
+        }
         let fullscreen = document.fullscreen_element();
         if fullscreen.as_deref() == Some(self) {
             self.owner_document().exit_fullscreen(cx);

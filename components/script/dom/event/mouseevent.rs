@@ -38,6 +38,25 @@ use crate::dom::pointerevent::{PointerEvent, PointerId};
 use crate::dom::uievent::UIEvent;
 use crate::dom::window::Window;
 
+/// State for motion and boundary events, including boundary crossings
+/// caused by layout without a new platform input event.
+#[derive(Clone, Copy)]
+pub(crate) struct MouseMotionState {
+    pub(crate) modifiers: Modifiers,
+    pub(crate) buttons: MouseButtons,
+    pub(crate) compatibility_for_touch: bool,
+}
+
+impl From<&ConstellationInputEvent> for MouseMotionState {
+    fn from(input: &ConstellationInputEvent) -> Self {
+        Self {
+            modifiers: input.active_keyboard_modifiers,
+            buttons: input.pressed_mouse_buttons,
+            compatibility_for_touch: input.is_compatibility_event_for_touch(),
+        }
+    }
+}
+
 /// <https://w3c.github.io/uievents/#interface-mouseevent>
 #[dom_struct]
 pub(crate) struct MouseEvent {
@@ -233,7 +252,7 @@ impl MouseEvent {
         window: &Window,
         event_name: FireMouseEventType,
         hit_test_result: &HitTestResult,
-        input_event: &ConstellationInputEvent,
+        state: MouseMotionState,
     ) -> DomRoot<Self> {
         // These values come from the event tables in
         // <https://w3c.github.io/pointerevents/#mouse-event-types>.
@@ -262,9 +281,9 @@ impl MouseEvent {
                 .point_relative_to_initial_containing_block
                 .to_i32()
                 .to_f64(),
-            input_event.active_keyboard_modifiers,
+            state.modifiers,
             MouseButton::Primary,
-            input_event.pressed_mouse_buttons,
+            state.buttons,
             None,
             None,
         );

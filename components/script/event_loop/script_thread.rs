@@ -3077,6 +3077,19 @@ impl ScriptThread {
             return;
         }
 
+        // History reactivates an existing pipeline. The constellation sends
+        // its focus state before updating activity. The top-level document
+        // already owns focus, and naming no child frame here must not erase
+        // its focused control or link. A fresh document starts at the viewport.
+        if browsing_context_id.is_none() &&
+            document.window().is_top_level() &&
+            !document.is_active() &&
+            focus_handler.has_focus() &&
+            matches!(*focus_handler.focused_area(), FocusableArea::Node { .. })
+        {
+            return;
+        }
+
         // This is separate from the next few lines in order to drop the borrow
         // on `document.iframes()`.
         let iframe_element = browsing_context_id
