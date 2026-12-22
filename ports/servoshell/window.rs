@@ -249,14 +249,6 @@ impl ServoShellWindow {
         self.set_needs_update();
     }
 
-    #[cfg_attr(any(target_os = "android", target_env = "ohos"), expect(dead_code))]
-    pub(crate) fn get_active_webview_index(&self) -> Option<usize> {
-        let active_id = self.webview_collection.borrow().active_id()?;
-        self.webviews()
-            .iter()
-            .position(|webview| webview.0 == active_id)
-    }
-
     pub(crate) fn update_and_request_repaint_if_necessary(&self, state: &RunningAppState) {
         let updated_user_interface = self.needs_update.take() &&
             self.platform_window

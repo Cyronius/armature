@@ -55,7 +55,8 @@
     addEventListener("DOMContentLoaded", () => {
       const reason = document.getElementById("reason").textContent.trim();
       const said = reason.toLowerCase();
-      const host = location.hostname || "this site";
+      const host = location.host || "this site";
+      const local = ["localhost", "[::1]"].includes(location.hostname) || /^127(\.\d+){3}$/.test(location.hostname);
       const button = (label, run, primary) => {
         const element = document.createElement("button");
         element.type = "button";
@@ -68,10 +69,18 @@
       let heading = `Armature can’t reach ${host}`;
       let explain = "The address may be mistyped, the site may be down for a moment, or this computer may be offline.";
       let retry = true, unreachable = true;
-      if (said.includes("bad port")) {
+      if (location.protocol === "file:") {
+        let filename = location.pathname.split("/").pop();
+        try { filename = decodeURIComponent(filename); } catch {}
+        heading = filename ? `Can’t open “${filename}”` : "Can’t open this file";
+        explain = "Check the file name and folder. The file may have moved, or you may need permission to read it.";
+        unreachable = false;
+      } else if (said.includes("bad port")) {
         heading = `${host} uses a port browsers block`;
         explain = `Port ${location.port || "this port"} is kept for other kinds of traffic, so browsers don’t load web pages from it. Check the address for a stray number after the colon.`;
         retry = unreachable = false;
+      } else if (local && (said.includes("connect") || said.includes("refused"))) {
+        explain = "Check that the local server is running and that the port in the address is correct.";
       } else if (said.includes("timed out") || said.includes("timeout")) {
         heading = `${host} took too long to answer`;
         explain = "The site may be busy. Trying again in a moment often works.";
@@ -84,10 +93,10 @@
         explain = `Something went wrong between Armature and ${host}. Trying again often helps.`;
         unreachable = false;
       }
-      document.title = retry ? `Can’t reach ${host}` : heading;
+      document.title = heading;
       document.getElementById("heading").textContent = heading;
       document.getElementById("explain").textContent = explain;
-      if (retry) button("Try again", () => location.reload(), true);
+      if (retry) button("Try again", () => location.reload(), true).focus();
       if (history.length > 1) button("Go back", () => history.back(), !retry);
       // A page that fails again right after one of these reloads is not checked again, so it can't loop.
       let last = 0;

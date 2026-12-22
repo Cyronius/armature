@@ -609,17 +609,47 @@ impl HeadedWindow {
             return false;
         };
 
-        let next_tab = || {
-            if let Some(index) = window.get_active_webview_index() {
-                window.activate_webview_by_index((index + 1) % window.webviews().len());
+        let tab_order = || {
+            let ids = window.webview_ids();
+            if let Some(chrome) = self.chrome.borrow().as_ref() {
+                let order = chrome.strip_order.borrow();
+                if order.0 == ids && order.1.contains(&active_webview.id()) {
+                    return order.1.clone();
+                }
+            }
+            ids
+        };
+        let number_modifier = if cfg!(target_os = "linux") &&
+            key_event.event.modifiers == Modifiers::ALT &&
+            self.chrome
+                .borrow()
+                .as_ref()
+                .is_some_and(|chrome| !chrome.strip_order.borrow().1.is_empty())
+        {
+            Modifiers::ALT
+        } else {
+            CMD_OR_CONTROL
+        };
+        let select_tab = |index: usize| {
+            let tabs = tab_order();
+            let tab = if index == 8 {
+                tabs.last()
+            } else {
+                tabs.get(index)
+            };
+            if let Some(id) = tab {
+                window.activate_webview(*id);
             }
         };
-        let previous_tab = || {
-            if let Some(index) = window.get_active_webview_index() {
-                let len = window.webviews().len();
-                window.activate_webview_by_index((index + len - 1) % len);
+        let cycle = |forward: bool| {
+            let tabs = tab_order();
+            if let Some(index) = tabs.iter().position(|id| *id == active_webview.id()) {
+                let step = if forward { 1 } else { tabs.len() - 1 };
+                window.activate_webview(tabs[(index + step) % tabs.len()]);
             }
         };
+        let next_tab = || cycle(true);
+        let previous_tab = || cycle(false);
         let repeat_find = |panel| {
             self.focus_chrome(window, true);
             self.open_chrome_panel(panel);
@@ -757,22 +787,24 @@ impl HeadedWindow {
                 Key::Named(NamedKey::Escape),
                 || active_webview.exit_fullscreen(),
             )
-            // Select the first 8 tabs via shortcuts
-            .shortcut(CMD_OR_CONTROL, '1', || window.activate_webview_by_index(0))
-            .shortcut(CMD_OR_CONTROL, '2', || window.activate_webview_by_index(1))
-            .shortcut(CMD_OR_CONTROL, '3', || window.activate_webview_by_index(2))
-            .shortcut(CMD_OR_CONTROL, '4', || window.activate_webview_by_index(3))
-            .shortcut(CMD_OR_CONTROL, '5', || window.activate_webview_by_index(4))
-            .shortcut(CMD_OR_CONTROL, '6', || window.activate_webview_by_index(5))
-            .shortcut(CMD_OR_CONTROL, '7', || window.activate_webview_by_index(6))
-            .shortcut(CMD_OR_CONTROL, '8', || window.activate_webview_by_index(7))
-            // Cmd/Ctrl 9 is a bit different in that it focuses the last tab instead of the 9th
-            .shortcut(CMD_OR_CONTROL, '9', || {
-                let len = window.webviews().len();
-                if len > 0 {
-                    window.activate_webview_by_index(len - 1)
-                }
-            })
+            .optional_shortcut(
+                !self.chrome_has_focus() &&
+                    !self.page_has_dialog(window) &&
+                    active_webview.pending_navigation().is_some(),
+                Modifiers::empty(),
+                Key::Named(NamedKey::Escape),
+                || active_webview.cancel_pending_navigation(),
+            )
+            // The ninth shortcut selects the last visible tab.
+            .shortcut(number_modifier, '1', || select_tab(0))
+            .shortcut(number_modifier, '2', || select_tab(1))
+            .shortcut(number_modifier, '3', || select_tab(2))
+            .shortcut(number_modifier, '4', || select_tab(3))
+            .shortcut(number_modifier, '5', || select_tab(4))
+            .shortcut(number_modifier, '6', || select_tab(5))
+            .shortcut(number_modifier, '7', || select_tab(6))
+            .shortcut(number_modifier, '8', || select_tab(7))
+            .shortcut(number_modifier, '9', || select_tab(8))
             .shortcut(Modifiers::CONTROL, Key::Named(NamedKey::PageDown), next_tab)
             .shortcut(
                 Modifiers::CONTROL,

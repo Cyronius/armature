@@ -949,6 +949,9 @@ pub(crate) struct Chrome {
     /// How the interface has arranged this window's tabs into lines. It is opaque to the shell,
     /// which only keeps it with the session.
     pub(crate) lines: RefCell<Value>,
+    // The keyboard follows the rendered strip. Keep the creation-order snapshot
+    // too so a close or a new tab invalidates stale indices immediately.
+    pub(crate) strip_order: RefCell<(Vec<WebViewId>, Vec<WebViewId>)>,
     /// The interface is dragging something and wants to be told where the pointer is until the
     /// button comes up, because the pointer leaves its view as it drags.
     pub(crate) capture: Cell<bool>,
@@ -1013,6 +1016,7 @@ impl Chrome {
             surface: Cell::default(),
             window_size: Cell::default(),
             lines: RefCell::new(Value::Null),
+            strip_order: RefCell::default(),
             capture: Cell::new(false),
             icons: RefCell::new(HashMap::new()),
             transfers: RefCell::new(Vec::new()),
@@ -1136,7 +1140,17 @@ impl Chrome {
                 "active": Some(id) == active,
                 "url": view.url().map(|url| url.to_string()),
                 "title": view.page_title(),
-                "loading": matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed),
+                "loading": view.pending_navigation().is_some() || matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed),
+                "pending": view.pending_navigation().map(|mut url| {
+                    // Pending text is a destination, not the identity of the current page.
+                    if matches!(url.scheme(), "http" | "https") {
+                        let _ = url.set_username("");
+                        let _ = url.set_password(None);
+                        url.to_string()
+                    } else {
+                        format!("{}:", url.scheme())
+                    }
+                }),
                 "back": view.can_go_back(),
                 "forward": view.can_go_forward(),
                 "opener": openers.get(&id).map(|opener| opener.to_string()),
@@ -1620,6 +1634,21 @@ impl Chrome {
                 data.drawer_pinned = request["pinned"] == true;
                 data.save(window.is_privacy());
             },
+            Some("tabOrder") => {
+                let all = window.webview_ids();
+                let mut by_id: HashMap<_, _> = all.iter().map(|id| (id.to_string(), *id)).collect();
+                let visible = request["visible"]
+                    .as_array()
+                    .and_then(|list| {
+                        list.iter()
+                            .map(|entry| by_id.remove(entry.as_str()?))
+                            .collect::<Option<Vec<_>>>()
+                    })
+                    .unwrap_or_default();
+                if request["count"].as_u64() == Some(all.len() as u64) {
+                    self.strip_order.replace((all, visible));
+                }
+            },
             Some("lines") => {
                 self.lines.replace(request["data"].clone());
                 // The arrangement is saved with the session, so the session has changed.
@@ -1671,9 +1700,13 @@ impl Chrome {
                     headed.toggle_browser_fullscreen();
                 }
             },
-            Some("resetZoom") => {
+            Some(op @ ("resetZoom" | "zoomIn" | "zoomOut")) => {
                 if let Some(view) = window.active_webview() {
-                    view.set_page_zoom(1.0);
+                    view.set_page_zoom(match op {
+                        "zoomIn" => view.page_zoom() + 0.1,
+                        "zoomOut" => view.page_zoom() - 0.1,
+                        _ => 1.0,
+                    });
                     window.set_needs_update();
                 }
             },
@@ -1805,18 +1838,23 @@ impl Chrome {
                 {
                     let id = request["id"].clone();
                     let messages = Rc::downgrade(&self.messages);
+                    let searched_view = view.clone();
                     view.evaluate_javascript(
                         format!(
-                            "({FIND})({}, {}, {})",
+                            "({FIND})({}, {}, {}, {})",
                             json!(text),
                             request["backward"] == true,
-                            request["restart"] == true
+                            request["restart"] == true,
+                            request["resume"].as_u64().unwrap_or_default()
                         ),
                         move |result| {
                             if let Some(messages) = messages.upgrade() &&
                                 !id.is_null()
                             {
                                 let result = result.map_or(Value::Null, json_value);
+                                if result[0].as_f64().is_some_and(|index| index > 0.0) {
+                                    searched_view.resume_focus_at_selection();
+                                }
                                 messages
                                     .replies
                                     .borrow_mut()
@@ -1854,6 +1892,14 @@ impl Chrome {
             Some("newTab") => window.queue_user_interface_command(UserInterfaceCommand::NewWebView),
             Some("back") => window.queue_user_interface_command(UserInterfaceCommand::Back),
             Some("forward") => window.queue_user_interface_command(UserInterfaceCommand::Forward),
+            Some("stopNavigation") => {
+                if let Some(view) = window.active_webview() &&
+                    request["tab"] == view.id().to_string()
+                {
+                    view.cancel_pending_navigation();
+                    focus_page(window);
+                }
+            },
             Some("reload") if request.get("tab").is_some() => {
                 if let Some(view) = target_view(window, &request["tab"]) {
                     window.set_needs_update();
@@ -2024,7 +2070,7 @@ const MUTATE: &str = r#"function(operations) {
     });
 }"#;
 
-const FIND: &str = r#"function(text, backward, restart) {
+const FIND: &str = r#"function(text, backward, restart, resume) {
     const selection = getSelection();
     if (restart) selection.removeAllRanges();
     if (!text || !document.body) return [0, 0];
@@ -2046,7 +2092,8 @@ const FIND: &str = r#"function(text, backward, restart) {
     }
     const current = matches.findIndex(([node, index]) => selection.anchorNode === node && selection.anchorOffset === index);
     const direction = backward ? -1 : 1;
-    const next = current === -1 ? (backward ? matches.length - 1 : 0) : (current + direction + matches.length) % matches.length;
+    const next = restart && resume > 0 && resume <= matches.length ? resume - 1 :
+        current === -1 ? (backward ? matches.length - 1 : 0) : (current + direction + matches.length) % matches.length;
     const [target,start] = matches[next];
     selection.setBaseAndExtent(target,start,target,start + text.length);
     target.parentElement.scrollIntoView({block:"nearest"});

@@ -105,7 +105,7 @@ impl WebViewCollection {
     }
 
     pub fn active(&self) -> Option<&WebView> {
-        self.active_webview_id.and_then(|id| self.webviews.get(&id))
+        self.active_id().and_then(|id| self.webviews.get(&id))
     }
 
     pub fn active_id(&self) -> Option<WebViewId> {
@@ -911,6 +911,10 @@ impl WebViewDelegate for RunningAppState {
     fn notify_cursor_changed(&self, webview: WebView, cursor: servo::Cursor) {
         self.platform_window_for_webview(&webview)
             .set_cursor(cursor);
+    }
+
+    fn notify_pending_navigation_changed(&self, webview: WebView) {
+        self.window_for_webview(&webview).set_needs_update();
     }
 
     fn notify_load_status_changed(&self, webview: WebView, status: LoadStatus) {

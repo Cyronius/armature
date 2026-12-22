@@ -27,6 +27,12 @@ The chrome WebView is hidden from devtools and WebDriver.
 | `focusAddress()` | — | Ctrl+L or F6 from the page. |
 | `restoreTabPlacements(entries)` | Array of `{old, id, placement}` | Before the next tab list, associate each restored tab ID with its old ID and the opaque placement supplied at close. Translate parent IDs through the same array. |
 
+A tab in `updateChrome` may report `pending`, a provisional destination for display while
+a navigation is waiting for a response. HTTP(S) destinations omit credentials. Other
+destinations expose just a scheme. Always use the committed `url` for identity, history,
+permissions and bookmarks. `loading` includes this pending phase. During Find, a successful
+selection sets the starting point for sequential keyboard navigation.
+
 The active view's `zoom` in `updateBrowser` is a rounded percentage, or null without an active view.
 For recovery, `updateBrowser` reports `reopenCount` (the number of recoverable tabs in the latest
 action) and `reopenBatch` (an opaque string for a bulk close, otherwise null). The `closed` list
@@ -108,14 +114,16 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `pageScheme` | `{scheme: "light" \| "dark" \| "system"}` | The colour scheme pages see as `prefers-color-scheme`. `"system"` (or any other value) goes back to the system's. |
 | `otherTabs` | `{id}` | Reply with an array of `{id, window, title, url}` for tabs in other regular windows. Window numbers label this snapshot only. Private windows always receive an empty list. |
 | `switchWindowTab` | `{tab}` | Activate an ID from `otherTabs` and ask the window manager to focus its window. Ignore closed and private targets. |
-| `resetZoom` | — | Reset the active page to 100%. |
+| `resetZoom`, `zoomIn`, `zoomOut` | — | Reset the active page to 100% or change its zoom by ten percentage points. |
+| `stopNavigation` | `{tab}` | Cancel the provisional top-level navigation for the active tab. Committed documents and iframe loads remain intact. The engine checks the pending pipeline ID before cancellation. |
+| `tabOrder` | `{count, visible}` | Publish all-tab count and an ordered list of visible tab IDs for numbered shortcuts and cycling. Repeated or unknown IDs invalidate the snapshot. After creation or closing, the shell uses creation order until the next valid snapshot. |
 | `bookmark` | `{remove}` optional | Toggle a bookmark for the active tab. With `remove` set to the confirmed URL, only remove an existing bookmark if that URL is still active. Private windows may not change bookmarks. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one, and `bookmarked` whether it is already bookmarked. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
 | `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |
 | `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. A value over 64 KB of JSON is ignored. |
 | `download` | `{url}` | Download to the user's downloads folder. |
 | `savePage` | — | Save the active page as HTML. |
-| `find` | `{text, backward, tab?, restart?}` | Find in the active page. Optional tab ID guards against a late request after a switch. Restart clears the old selection and starts from the first match. An empty restart clears the selection. Returns the one-based index and count, or two zeros on a miss. |
+| `find` | `{text, backward, tab?, restart?, resume?}` | Find in the active page. Optional tab ID guards against a late request after a switch. On restart, `resume` can specify a one-based match number for the same query after correcting a typo. Restart clears the old selection and starts from the first match. An empty restart clears the selection. Returns the one-based index and count, or two zeros on a miss. |
 | `dialogResponse` | `{id, accept, value, index, selected}`, or `{id, action, ...}` for a passkey prompt | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login, `color` a colour picker. |
 | `profile.*` | `{id, ...}` | Saved passwords, cards and addresses; see below. |
 | `queryDOM`, `mutateDOM`, `evaluateScript` | `{id, target, ...}` | Scripting access to a tab, answered through `finishChromeRequest`. |
