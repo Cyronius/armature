@@ -1067,6 +1067,7 @@ pub(crate) struct Chrome {
     last_browser: RefCell<Value>,
     visits: RefCell<HashMap<String, String>>,
     last_status: RefCell<Option<String>>,
+    validation_visible: Cell<bool>,
     recently_closed: RefCell<Vec<Vec<ClosedTab>>>,
     /// Clear the one-click offer on restore, even if older entries remain.
     undo_offer: Cell<Option<WebViewId>>,
@@ -1142,6 +1143,7 @@ impl Chrome {
             last_browser: RefCell::new(Value::Null),
             visits: RefCell::new(HashMap::new()),
             last_status: RefCell::new(None),
+            validation_visible: Cell::new(false),
             recently_closed: RefCell::new(Vec::new()),
             undo_offer: Cell::new(None),
             last_tab: Cell::new(None),
@@ -1332,6 +1334,27 @@ impl Chrome {
         }
         for reply in self.profile_replies.try_iter() {
             self.deliver("finishChromeRequest", &reply);
+        }
+    }
+
+    pub(crate) fn show_validation_error(
+        &self,
+        message: String,
+        field: Option<[f32; 4]>,
+        zoom: f32,
+    ) {
+        if self.ready.get() {
+            self.validation_visible.set(true);
+            self.deliver(
+                "reportValidation",
+                &json!({"message": message, "field": field, "zoom": zoom}),
+            );
+        }
+    }
+
+    pub(crate) fn dismiss_validation_error(&self) {
+        if self.validation_visible.replace(false) {
+            self.deliver("reportValidation", &Value::Null);
         }
     }
 
@@ -2137,11 +2160,12 @@ impl Chrome {
                 {
                     let id = request["id"].clone();
                     let finish = request["finish"] == true;
+                    let inspect = request["inspect"] == true;
                     let messages = Rc::downgrade(&self.messages);
                     let searched_view = view.clone();
                     view.evaluate_javascript(
                         format!(
-                            "({FIND})({}, {}, {}, {}, {}, {}, {})",
+                            "({FIND})({}, {}, {}, {}, {}, {}, {}, {inspect})",
                             json!(text),
                             request["backward"] == true,
                             request["restart"] == true,
@@ -2155,7 +2179,7 @@ impl Chrome {
                                 !id.is_null()
                             {
                                 let result = result.map_or(Value::Null, json_value);
-                                if result[0].as_f64().is_some_and(|index| index > 0.0) {
+                                if !inspect && result[0].as_f64().is_some_and(|index| index > 0.0) {
                                     searched_view.resume_focus_at_selection();
                                     if finish {
                                         searched_view.finish_find();
@@ -2427,10 +2451,10 @@ const MUTATE: &str = r#"function(operations) {
     });
 }"#;
 
-const FIND: &str = r#"function(text, backward, restart, resume, advance, matchCase, wholeWords) {
+const FIND: &str = r#"function(text, backward, restart, resume, advance, matchCase, wholeWords, inspect) {
     const selection = getSelection();
     if (!text || !document.body) {
-        if (restart) selection.removeAllRanges();
+        if (restart && !inspect) selection.removeAllRanges();
         return [0, 0];
     }
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
@@ -2464,13 +2488,19 @@ const FIND: &str = r#"function(text, backward, restart, resume, advance, matchCa
         }
     }
     if (!matches.length) {
+        if (inspect) return [0, 0];
         clearField();
         selection.removeAllRanges();
         return [0, 0];
     }
     const anchor = selectedField ? active : selection.anchorNode;
     const offset = selectedField ? active.selectionStart : selection.anchorOffset;
-    const current = matches.findIndex(([node, index]) => anchor === node && offset === index);
+    const exact = selectedField ? active.selectionEnd === offset + text.length :
+        selection.focusNode === anchor && selection.focusOffset === offset + text.length;
+    const current = exact ? matches.findIndex(([node, index]) => anchor === node && offset === index) : -1;
+    // Reopening Find should not scroll, focus a field or replace an unrelated
+    // selection. Zero with a nonzero total means no current match.
+    if (inspect) return [current + 1, matches.length];
     const direction = backward ? -1 : 1;
     const range = document.createRange();
     function rectangle(range) {

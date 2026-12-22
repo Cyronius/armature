@@ -19,7 +19,8 @@
         const el = controls[i];
         const checkbox = el.type === "checkbox";
         if (!["text", "search", "textarea", "checkbox"].includes(el.type) || el.readOnly || el.matches(":disabled") ||
-            (!checkbox && el.defaultValue) || !el.getClientRects().length || el.closest("[inert], [hidden]") ||
+            (!checkbox && el.type !== "textarea" && el.defaultValue) ||
+            !el.getClientRects().length || el.closest("[inert], [hidden]") ||
             this.getComputedStyle(el).visibility !== "visible") continue;
         if ([el, el.form].some(owner => {
             const setting = owner?.getAttribute("autocomplete")?.trim().toLowerCase();
@@ -44,18 +45,22 @@
             }
             continue;
         }
+        // An edit to a prefilled note (including deleting it) belongs only
+        // to that version of the note. Keep both strings within the budget.
+        const initial = el.defaultValue.replace(/\r\n?/g, "\n");
         if (collecting) {
             const value = el.value;
-            if (!value || value.length > budget || fields.length === 32) continue;
-            const field = {identity, value};
+            const cost = initial.length + value.length;
+            if (value === initial || cost > budget || fields.length === 32) continue;
+            const field = {identity, initial, value};
             if (el === page.activeElement) {
                 field.selection = [el.selectionStart, el.selectionEnd, el.selectionDirection];
             }
             fields.push(field);
-            budget -= value.length;
-        } else if (!el.value) {
+            budget -= cost;
+        } else if (el.value === initial) {
             const match = saved.fields.find(f => identity.every((part, index) => f.identity[index] === part));
-            if (match && typeof match.value === "string" && !el.value) {
+            if (match && match.initial === initial && typeof match.value === "string") {
                 el.value = match.value;
                 if (Array.isArray(match.selection)) editor = {el, match};
             }

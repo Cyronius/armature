@@ -28,6 +28,7 @@ The chrome WebView is hidden from devtools and WebDriver.
 
 | Function | Argument | When |
 |---|---|---|
+| `reportValidation(detail)` | `{message, field, zoom}` or null. The optional field rectangle is `[left, top, width, height]` in viewport CSS pixels. Multiply by page zoom and add the content origin. | The active page reports an unhandled form error. Show the untrusted message as plain text inside the page area without taking focus. A missing rectangle (including a subframe) calls for an unanchored notice. Null dismisses it on input, resize or focus loss. Also clear it on navigation or tab change. |
 | `updateChrome(tabs)` | Array of tabs, in window order: `{id, active, url, title, loading, back, forward, opener, icon, dialog}` | A tab changed. `icon` is a data URL or null. `dialog` is the tab's oldest open page dialog or null (see below). |
 | `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, settings, systemTheme, bookmarks, history, downloads, closed, canReopen, canReopenWindow, canRestore, networkError, profileData, ...}` | Browser-wide state changed. `settings` is what the `settings` op last stored, or null. `systemTheme` is `"light"` or `"dark"`, and the state is sent again when the system changes it. `profileData` says whether this run keeps saved passwords, cards and addresses (see below). |
 | `chromeEvent(event)` | `{type}`: `summon` (lone Alt, or F10 or Alt+F in Classic), `dismissHint` (Escape while page content has focus), `stopped` (Escape cancels a pending navigation), `dismiss` (press on the page), `focusContent` (F6 from the chrome), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture | Input the shell saw outside the interface. |
@@ -59,11 +60,15 @@ up to 20 tabs, retaining the newest action even if it exceeds 20 tabs. Private w
 recovery. Single and bulk recovery retain position and available HTTP(S) back and forward URLs.
 Local files can be reopened from this in-memory stack. Their paths stay out of `closed` and
 the saved session. In regular windows reopening a tab and reloading it in Classic can recover scroll position
-and eligible text in matching empty fields. If the active editor qualifies, the snapshot
+and eligible edits in matching fields. A text input must have an empty default. A
+textarea may have a default, but recovery requires both the original default and
+an untouched live value. Explicit deletion counts as an edit. The original and
+edited text share a 16,384 code unit budget across the snapshot. Checkboxes
+must still have the same value and default checked state. If the active editor qualifies, the snapshot
 includes its selection. Restore focus only in a visible document with no other active control.
 The snapshot lasts at most ten minutes in
 memory, requires the exact page URL and excludes credential URLs, password forms,
-sensitive fields, non-default autocomplete policies and prefilled fields. It never
+sensitive fields and non-default autocomplete policies. It never
 submits a form or dispatches input events. Changing content and script-managed forms
 can still lose work.
 
@@ -155,7 +160,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. A value over 64 KB of JSON is ignored. |
 | `download` | `{url}` | Download to the user's downloads folder. |
 | `savePage` | — | Save the active page as HTML. |
-| `find` | `{text, backward, tab?, restart?, resume?, advance?, matchCase?, wholeWords?, finish?}` | Find in the active page. Optional tab ID guards against a late request after a switch. On restart, `resume` can specify a one-based match number for the same query after correcting a typo. Optional booleans `matchCase` and `wholeWords` refine a literal match in each text node and in visible, enabled text, search, telephone and URL fields or textareas. The search excludes passwords. Both default to false. Whole words use Unicode letters, combining marks, numbers and connector punctuation as word characters. A new search starts at the visible selection or the top of the viewport and wraps to the first match if needed. When `advance` accompanies restart, move one match in the requested direction before selecting. An empty restart clears the document selection. Set `finish` on the final query when closing before an incremental search has fired. This requests the same focus handoff as `finishFind` after a match. Returns `[index, count, wrapped]` with a one-based index, or two zeros on a miss. |
+| `find` | `{text, backward, tab?, restart?, resume?, advance?, matchCase?, wholeWords?, finish?, inspect?}` | Find in the active page. Optional tab ID guards against a late request after a switch. On restart, `resume` can specify a one-based match number for the same query after correcting a typo. Optional booleans `matchCase` and `wholeWords` refine a literal match in each text node and in visible, enabled text, search, telephone and URL fields or textareas. The search excludes passwords. Both default to false. Whole words use Unicode letters, combining marks, numbers and connector punctuation as word characters. A new search starts at the visible selection or the top of the viewport and wraps to the first match if needed. When `advance` accompanies restart, move one match in the requested direction before selecting. An empty restart clears the document selection. Set `finish` on the final query when closing before an incremental search has fired. This requests the same focus handoff as `finishFind` after a match. Set `inspect` to count without selecting, focusing or scrolling. This returns `[index, count]` with index zero if there is no exact current match. Ordinary Find returns `[index, count, wrapped]` with a one-based index, or two zeros on a miss. |
 | `finishFind` | `{tab}` | On dismissal, give keyboard focus to a link containing the most recent browser-selected match if that selection is unchanged and the tab is still active. This does not follow the link. |
 | `dialogResponse` | `{id, accept, value, index, selected}`, or `{id, action, ...}` for a passkey prompt | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login, `color` a colour picker. |
 | `profile.*` | `{id, ...}` | Saved passwords, cards and addresses; see below. |

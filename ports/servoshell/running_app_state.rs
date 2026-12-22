@@ -781,6 +781,21 @@ impl WebViewDelegate for RunningAppState {
         self.window_for_webview(&webview).set_needs_update();
     }
 
+    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+    fn notify_validation_error(&self, webview: WebView, message: String, field: Option<[f32; 4]>) {
+        if self
+            .window_for_webview(&webview)
+            .active_webview()
+            .is_some_and(|active| active.id() == webview.id()) &&
+            let Some(headed) = self
+                .platform_window_for_webview(&webview)
+                .as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref()
+        {
+            chrome.show_validation_error(message, field, webview.page_zoom());
+        }
+    }
+
     fn notify_history_changed(&self, webview: WebView, _entries: Vec<Url>, _current: usize) {
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
         if self.servoshell_preferences.web_chrome {

@@ -1051,6 +1051,25 @@ impl HeadedWindow {
             .accessibility
             .adapter
             .process_event(&self.winit_window, &event);
+        if matches!(
+            &event,
+            WindowEvent::KeyboardInput {
+                event: KeyEvent {
+                    state: ElementState::Pressed,
+                    ..
+                },
+                ..
+            } | WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                ..
+            } | WindowEvent::MouseWheel { .. } |
+                WindowEvent::Ime(Ime::Commit(_)) |
+                WindowEvent::Resized(_) |
+                WindowEvent::Focused(false)
+        ) && let Some(chrome) = self.chrome.borrow().as_ref()
+        {
+            chrome.dismiss_validation_error();
+        }
         // Handle resize events first, so that any subsequent redrawing draws onto a buffer of the
         // correct size.
         let mut resized = false;
