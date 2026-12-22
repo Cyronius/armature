@@ -1,5 +1,56 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 keyboard entry and navigation approval
+
+Tab and Shift+Tab into a populated text, URL, search, telephone or
+password input now select the full value before dispatching focus events.
+A focus listener can set a more specific range. The new behavior leaves pointer focus, script
+focus, window reactivation and textareas alone.
+The [desktop invoice test](../../etc/classic/README.md#replace-an-invoice-field-and-recover-a-missing-receipt)
+compares those keyboard selections with Firefox 162.0.2 and checks the
+result of replacing the company name.
+
+Navigation approval now identifies requests targeting the active
+top-level document. Classic can queue a snapshot on the same channel
+before approval. The old approach first asked for one after the load
+started, which could be too late on local pages. A prepared snapshot
+expires after five seconds unless the pending load uses the same
+destination, outgoing page, history position and tab. Undo still
+requires a matching previous entry and the regular-window policy.
+The embedding test denies both an iframe navigation and a main
+navigation and checks their target flags.
+
+Compare the Round 27 release `a005cfddf878` with `03f2b6dc392b`
+using `./mach test-wpt --release --processes 3 --log-raw <log> <paths>`
+and the Linux software renderer. Use the
+[320 focus and input IDs](#22-december-2026-stationary-hover-and-history-focus),
+the [selection directories](#22-december-2026-selection-in-text-controls)
+and the same 363 navigation and rendering IDs used in Round 27.
+Each ID has equal weight using its subtest fraction or file verdict.
+[Firefox 161.0][timing-firefox-report] covers all public IDs in the table.
+
+| Group | IDs | Before | After | Firefox |
+|---|---:|---:|---:|---:|
+| `focus` | 43 | 98.84% | 97.67% | 90.70% |
+| `html/interaction/focus` | 208 | 80.94% | 80.94% | 55.19% |
+| `_mozilla/input-events` | 41 | 95.12% | 95.12% | — |
+| `selection` | 192 | 80.91% | 80.91% | 94.18% |
+| `html/semantics/forms/textfieldselection` | 20 | 100.00% | 100.00% | 98.99% |
+
+Of 1,320 focus outcomes only the different-site case of
+`focus/iframe-activeelement-after-focusing-out-iframes.html` changed,
+from pass to fail. Keep that result in the table. During development
+both cases of this file passed. A subtest of
+`focus/focus-event-after-switching-iframes.sub.html` failed then,
+as it also did once in three repeats of the old release. Three isolated
+runs with the updated selection code passed that file. The input padding
+click check varied during development. The copy and paste reference
+failed on all six isolated attempts. These results do not warrant
+expectation changes. All 35,427 selection records were unchanged.
+The 363-file regression group also matched all 4,552 outcomes, including
+a pre-existing crash, timeouts and the failing scrollTo-zoom reftest.
+No full-suite total changed.
+
 ## 22 December 2026 selected text and current-document links
 
 The display list now uses the foreground of the selection pseudo-element

@@ -79,7 +79,7 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | [DOM Parsing](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 94 | 78.69% (58/94) | 43.5% | 49.31% |
 | Compression Streams | 78 | 94.87% | 70.2% | 100.00% |
 | Clipboard | 61 | 71.50% | 25.8% | 93.40% |
-| [Focus](docs/armature/measurement-notes.md#22-december-2026-selected-text-and-current-document-links) | 43 | 90.70% | 60.9% | 98.84% |
+| [Focus](docs/armature/measurement-notes.md#22-december-2026-keyboard-entry-and-navigation-approval) | 43 | 90.70% | 60.9% | 97.67% |
 | Scroll-driven Animations | 17 | 100.00% | 21.6% | 100.00% |
 | WebNN | 598 | 0.43% | — | 1.84% |
 | Everything else | 3,604 | 80.19% (3,592/3,604) | 69.5% | 70.74% |
@@ -119,12 +119,12 @@ in-flight responses.
 | [Fragment scrolling](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 25 | 88.00% | 77.33% |
 | [Keyboard overscroll](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 2 | 8.33% | 16.67% |
 | [Overflow keyboard scrolling](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 1 | 100.00% | 0.00% |
-| [Servo input events](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 41 | — | 95.12% |
+| [Servo input events](docs/armature/measurement-notes.md#22-december-2026-keyboard-entry-and-navigation-approval) | 41 | — | 95.12% |
 | [Text overflow](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 95 | 83.16% | 41.05% |
 | [Input elements](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 187 | 92.01% (184/187) | 96.85% |
 | [Textarea elements](docs/armature/measurement-notes.md#22-december-2026-forms-focus-and-text-overflow) | 28 | 99.55% | 98.21% |
 | [HTML widgets](docs/armature/measurement-notes.md#22-december-2026-checkbox-sizing-and-radio-navigation) | 89 | 94.02% (85/89) | 71.53% |
-| [HTML focus](docs/armature/measurement-notes.md#22-december-2026-selected-text-and-current-document-links) | 208 | 55.19% | 80.94% |
+| [HTML focus](docs/armature/measurement-notes.md#22-december-2026-keyboard-entry-and-navigation-approval) | 208 | 55.19% | 80.94% |
 | [Keyboard and sequential focus](docs/armature/measurement-notes.md#22-december-2026-stationary-hover-and-history-focus) | 11 | 100.00% | 90.91% |
 | [Quirks](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 51 | 81.63% | 85.65% |
 | [Form constraints](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction) | 31 | 87.25% | 93.55% |
@@ -160,8 +160,8 @@ in-flight responses.
 | [Keyboard activation](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 1 | 100.00% | 25.00% |
 | [Escape and dialog cancellation](docs/armature/measurement-notes.md#21-december-2026-escape-and-dialog-cancellation) | 10 | 100.00% | 100.00% |
 | [Selector invalidation](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 145 | 96.87% | 86.69% |
-| [Selection API](docs/armature/measurement-notes.md#22-december-2026-selected-text-and-current-document-links) | 192 | 94.18% | 80.91% |
-| [Text field selection](docs/armature/measurement-notes.md#22-december-2026-selected-text-and-current-document-links) | 20 | 98.99% | 100.00% |
+| [Selection API](docs/armature/measurement-notes.md#22-december-2026-keyboard-entry-and-navigation-approval) | 192 | 94.18% | 80.91% |
+| [Text field selection](docs/armature/measurement-notes.md#22-december-2026-keyboard-entry-and-navigation-approval) | 20 | 98.99% | 100.00% |
 | [Relational selectors](docs/armature/measurement-notes.md#22-december-2026-borders-and-selector-changes) | 26 | 100.00% | 96.15% |
 | [Keyboard scrolling and fragment focus](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 2 | 100.00% | 50.00% |
 | [Form control placeholders](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 8 | 100.00% | 100.00% |
@@ -1048,7 +1048,11 @@ bring an offscreen choice into view. Checkbox and radio dimensions follow the
 page's sizing rules, including zero size and flex or grid stretch.
 When form validation blocks submission, Classic shows the first unhandled error and leaves
 focus in the field. Tab navigation reveals the full control when it fits in the scrollable area.
-The arrow at the left of the tab strip opens tab search (Ctrl+Shift+A). **Tabs** stays visible
+Tab or Shift+Tab into a populated text, search, URL, telephone or password field
+to select its contents. The page can choose a different range on focus.
+Multiline notes keep their caret. If a local file is missing and you can
+go back, Enter returns to the previous page. You can also retry after restoring the file.
+The magnifier at the left of the tab strip opens tab search (Ctrl+Shift+A). **Tabs** stays visible
 while you filter the list. Type part of a title or URL,
 then press Enter to switch. The list highlights the matching text and scrolls to the selected
 row as you type. Regular windows also list matches from other regular windows.
@@ -1058,6 +1062,9 @@ list accepts both names and shortcuts such as `Ctrl+L`. Search for `save`
 to find both bookmarking and downloading the page. Search for `find`
 to see shortcuts for the next and previous matches.
 Local file paths show readable names in the toolbar and link preview.
+When two local files have the same page title, the strip can show the
+filename or enclosing folder first. Select an address with Ctrl+L and switch
+tabs. The selection comes back on return if the address is unchanged.
 Ctrl+L still selects the exact URL, including percent escapes.
 The tab search button shows the tab count when the strip overflows.
 The list keeps the matching words visible when tabs have similar titles.
@@ -1118,7 +1125,9 @@ Recovery data for fields never enters the saved session. Private windows skip un
   toolbar, keeping the last close target in place. The main menu identifies the last closed
   tab and lists Ctrl/Cmd+Shift+T. Undo retains page zoom and adjacent same-document anchor steps.
   In Classic, closing the page after a draft, reopening it and going Back can also
-  [recover the preceding draft](docs/armature/classic-review/index.html#ux/223).
+  [recover the preceding draft](docs/armature/classic-review/index.html#ux/463).
+  For a link in the current tab, Classic requests the old form state before
+  approving navigation. It does not wait for a reply from the page.
   For ten minutes, Undo or an ordinary reload can restore a reading position and
   text in eligible fields at the same URL. Edits and deletions in prefilled textareas
   and identified single-line text and search fields come back when the default is
