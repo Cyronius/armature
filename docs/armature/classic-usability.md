@@ -446,6 +446,122 @@ Firefox recorded 8.9, 10.4, 13.5 ms.
 WEB-10 (P1) tracks the persistent delay. Round 4 recorded 452.2 ms, the original 165.5 ms.
 Separate element discovery, layout and focusing before assigning a cause. All repeats are included.
 
+### Independent review of Round 5 · a8b6fb7ecbe
+
+Method: dual-agent (A: alex5, jordan5, sam5, riley5, casey5, heavy5, convert5 · B: detector5)
+
+Seven separate profiles per browser at 1000 × 740. The reviewers used keyboard and pointer
+in the running applications. No screen reader or physical IME was attached.
+
+| Persona | Classic H1–10 | Classic | Firefox | What happened |
+|---|---|---:|---:|---|
+| Alex | 3 4 4 3 3 4 3 4 3 3 | 34 | 32 | Corrected riverx, then Escape and F3 within 100 ms. All three tries used the old query. Find and Undo hints helped. |
+| Jordan | 4 4 4 3 3 3 3 4 4 3 | 35 | 31 | Saved a bookmark, changed appearance and recovered a page. A toolbar bookmark displayed the start of a long file path. No Help action. |
+| Sam | 3 4 4 3 3 3 3 4 4 2 | 33 | 31 | Reached section 100 at 200%, opened an error and went Back. F10 and Alt+F failed to open the menu. Gray Find selection had 1.67 to 1 contrast against adjacent white. |
+| Riley | 3 4 3 3 3 4 4 4 3 3 | 34 | 34 | The address 127.0.0.1:18794/ failed over HTTPS and displayed a lock. Firefox reached HTTP. Stopping a typed request lost its URL. |
+| Casey | 3 4 4 3 3 4 3 4 4 4 | 36 | 35 | Both browsers kept a note and address edit over six rapid opens. Reselecting the active tab left suggestions above an active page caret. Ctrl+Home failed. |
+| Heavy daily driver | 3 4 3 3 3 4 3 4 2 3 | 32 | 35 | A 24-tab run restored tab four with its draft. Closing the second window's final tab defeated both reopen shortcuts. Firefox restored the window. |
+| Firefox convert | 3 4 4 3 3 3 3 4 3 4 | 34 | 37 | The recovered draft and fragment history survived Back. Alt+Enter replaced the page. Back history clipped local paths. A background tab appeared at the end. |
+
+Classic **34.0/40** (238/7), Firefox **33.6/40** (235/7). Minimum **32**, up from 30.
+The average needs another two points. Two P1 issues reset the clean-review streak to zero.
+The static detector's single padding warning did not reproduce visually. The tab picker
+clipped local paths and the two homepage customization actions shared an icon.
+
+| Priority | ID | Reports | Action |
+|---|---|---:|---|
+| P1 | UX-37 | 1 | Stop claiming encryption on a failed connection. Preserve explicit schemes. Resolve bare loopback addresses consistently. |
+| P1 | UX-38 | 1 | Recover recently closed regular windows, including closure of the last tab. Keep private windows excluded. |
+| P1 | WEB-10 | 4 runs | Trace IKEA's interaction latency to the synchronous work after focus. |
+| P2 | UX-10, UX-33 | 2 plus detector | Preserve filenames and distinguish fragments in history, bookmarks and switcher. |
+| P2 | UX-39 | 1 | Dismiss stale suggestions when clicking the active tab. Route Ctrl+Home and Ctrl+End correctly. |
+| P2 | UX-40 | 1 each | Match Firefox for Alt+Enter, F10 and Alt+F. |
+| P2 | UX-25 | 1 | F3 should use the latest corrected text even during the incremental delay. |
+| P2 | UX-06 | 1 | Keep stopped submissions available for correction. |
+| P2 | UX-41 | 2 | Make the active Find match easier to see. |
+| P2 | UX-13 | 1 | Pin, select and move tabs between windows. |
+| P3 | UX-42 | 1 each | Review placement after returning to an opener, access to Help and duplicated customization icons. |
+
+### Round 6 · Trust the address and recover a closed window
+
+The regular release has SHA-256 prefix `b73a07cc89a0`. The earlier screenshots and
+scores above remain available. All 13 new workflow cases use the regular release.
+Open **Site results** in the [comparison viewer](../../etc/classic/README.md)
+to sort full cohorts by response or load time. Select a row for the corresponding pair.
+
+| Issue | Desktop evidence |
+|---|---|
+| UX-37 | [Before](classic-review/workflows/41-r5.png) and [after](classic-review/workflows/41-r6.png) an HTTPS request to a local HTTP server. The parser marks a network error on the document. The site indicator and certificate lookup honor it, including after Back and Forward. An explicit scheme is preserved. [Bare loopback](classic-review/workflows/42-r6.png) reached the HTTP server. |
+| UX-38 | Closing the last tab of a second regular window then using Ctrl+Shift+T [reopened page 25](classic-review/workflows/43-r6.png). Ctrl+Shift+N restored [two tabs with the second selected](classic-review/workflows/52-r6.png). A third, private window was absent after close and retry. This restores history and selection, without form text or geometry. The recovery list is bounded to ten regular windows in memory. |
+| UX-25, UX-41 | Backspace, Escape and F3 at 100 ms intervals [used the corrected query](classic-review/workflows/44-r6.png) on all three tries. The gray highlight remains harder to distinguish than [Firefox's](classic-review/workflows/44-ff.png). |
+| UX-39, UX-40 | The original notes field had the only visible caret after reselecting its tab. [Ctrl+Home](classic-review/workflows/46-r6.png) worked after undo at section 16. Ctrl+End reached section 100. [Alt+Enter](classic-review/workflows/47-r6.png) kept the source open. Alt+F and [F10](classic-review/workflows/50-r6.png) each focused the first menu action. |
+| UX-06 | [Stop before headers](classic-review/workflows/49-r6.png) shows how to edit a submitted URL. Ctrl+L selected it for retry. A desktop check caught the status behind the home surface. Reordering the two layers made the hint visible. The hint expires in 15 seconds. |
+| UX-10, UX-33, UX-42 | The local file bookmark uses the basename. The [tab picker](classic-review/workflows/51-r6.png) keeps the end of a local path. [Tab history](classic-review/workflows/48-r6.png) identifies the active title and fragment. Theme and Customize now use separate icons. Earlier titles outside stored history can still fall back to URLs. |
+
+`./mach build --release` passed. The first unit run exposed outdated assertions
+about the shape of input regions. Updated the assertions and checked a clipped pass-through
+region. All 44 shell unit tests, 87 frontend checks, six field-recovery checks and Python
+format and lint checks passed. The final 101 targeted WPTs matched expectations in 63.3 s.
+Known failures remain in [measurement notes](measurement-notes.md).
+Tidy reported existing dependency diagnostics and EyeDropper link and newline issues.
+The build and test environment used the committed copy of the unrelated local
+`components/script/coop.rs` edit. The working copy remained untouched.
+
+#### Why relational selectors remain experimental
+
+The `round6-has` trial ran all 50 websites with the CSS `:has()` preference,
+followed by four additional alternating visits to IKEA and a separate release comparison.
+These are shared-machine observations, including periods of concurrent tests and desktop
+checks. Website content and network responses varied. A missing load has no timing sample.
+The number in parentheses is the measured population for each median.
+
+| Experimental cohort | Driver images | Focus successes | Scroll down | Load median | Focus probe median | RSS median |
+|---|---:|---:|---:|---:|---:|---:|
+| Firefox | 50 | 47 | 34 | 943.5 ms (48) | 10.9 ms (50) | 1508 MiB (50) |
+| Classic with `:has()` | 42 | 40 | 28 | 975.5 ms (46) | 8.4 ms (46) | 497 MiB (47) |
+
+The eight additional desktop images include a crash page. See
+[all 50 observations](classic-review/observations-round6-has.tsv) and the
+[raw measurement ledger](classic-review/metrics.tsv). The driver and the desktop
+fallback can capture different content. Neither is counted as task completion
+merely for having an image.
+
+* **WEB-08**. The GitLab project overlay disappeared with relational selectors. Project
+  details still stacked above the file list. Both engines parsed the 768 px container rule.
+  With container queries also enabled, the 1006 px ancestor still had container type
+  `normal` in Classic. Firefox reported `panel / inline-size` and used tracks of
+  684 and 290 px. The stylesheet's `container` shorthand was dropped in Classic.
+  The vendored shorthand definition and parser enable it only for Gecko.
+* **WEB-10**. The US English control on IKEA took 2096.3, 97.6 and 1821.3 ms
+  with the selector enabled and 146.6 and 228.8 ms disabled in the same executable.
+  Two enabled runs missed the screenshot deadline. Both disabled runs captured.
+  The normal release took 117.5 ms, still slow. One enabled and one disabled repeat
+  missed the load deadline. A separate instrumented visit measured 0.8 ms for
+  `focus({preventScroll:true})` followed by 230 ms for a geometry read. Prioritize
+  style and layout work on focus and mutations. Avoid attributing the full round trip
+  to a single cause.
+* **WEB-11 (P0 in the experiment)**. YouTube reproduced the same unstyled layout
+  node panic in WebDriver, a desktop window and a third isolated run with
+  `RUST_BACKTRACE=1`. The stack ran from `CounterBuilder::process_element` through
+  `LayoutNode::style` to `servo_layout_element.rs:213`. The ordinary release showed
+  the search prompt. Keep the preference off pending a reduced case and regression
+  coverage. The GitLab improvement is absent from the normal release.
+
+#### Regular release confirmation
+
+Commits `2c2f2a6e3e3` (engine), `d0ece7e840d` (browser shell) and `b99de0d31f3`
+(comparison tools) on `improvement/classic-daily-driver`. [Twelve affected pairs](classic-review/observations-round6.tsv)
+used the shipping preferences. Seven Classic captures came through WebDriver,
+five from the desktop at eight seconds. Nine controls took focus, six scrolled
+and eight returned. Firefox gave 12 captures and 12 focus successes. This is a
+particularly difficult subset. Avoid comparing its medians to the full cohort.
+Eight Classic loads completed (1741 ms median) against 11 Firefox (1260 ms).
+Classic's focus median was 65.7 ms over nine probes. Firefox's was 16.1 ms over
+12. RSS medians were 546 MiB and 1526 MiB. Reddit and the Guardian took more
+than a second to respond. Twitch, Commons and Al Jazeera hit driver navigation
+timeouts and all three produced some readable content on desktop. There were
+no panic-hook reports in the regular repeat. These gaps remain open.
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

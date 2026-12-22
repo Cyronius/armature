@@ -1,0 +1,12 @@
+2	Disruptive	The search field and background load, but the lower content is missing.
+7	Similar	Back from a section restored its position. Focus took 10 ms.
+11	Similar	The file list and repository controls render.
+12	Disruptive	The opaque panel covers the repository. Compare the experimental round6-has capture.
+19	Disruptive	Driver screenshot timed out. Focus took 4212 ms. Desktop shows a fundraising banner with selected text.
+21	Disruptive	Both screenshot and scrolling timed out. The desktop retry shows loaded cards. Focus took 1622 ms.
+22	Incomplete	The empty state shows feed placeholders. Compare the longer wait in round5-settled.
+29	Disruptive	Focus took 118 ms on the regular release. Images are missing, but the screenshot and section return succeeded.
+31	Incomplete	Search prompt visible, no unstyled-node panic. Some sidebar controls and icons differ.
+33	Incomplete	Navigation timeout. The desktop retry shows preview cards below a black main player.
+39	Disruptive	Driver timed out. Desktop shows an empty picture frame.
+49	Incomplete	Driver timed out. Desktop shows Arabic text and a central video image, with an overlay at the bottom.

@@ -73,36 +73,56 @@
         36,
         31
       ]
+    },
+    {
+      "name": "Round 5",
+      "revision": "a8b6fb7ecbe",
+      "scores": [
+        34,
+        35,
+        33,
+        34,
+        36,
+        32,
+        34
+      ]
     }
   ],
   "findings": [
-    "Classic averaged 32.9 out of 40. Three reviewers were below 32. The goal is a mean of 36 with everyone at 32 or higher.",
-    "The scores above are from Round 4. Round 5 retested five rapid opens, undo and Back, slow requests and menu focus. Compare the new screenshots below.",
-    "Seven independent reviews of the pushed release found four high-priority problems. Try five rapid Ctrl+T presses followed by typing, or undo a tab at a section link and go Back.",
-    "The requested URL was difficult to edit during a slow navigation. Page links and menus could both show focus at once.",
-    "The latest full comparison has 46 driver screenshots and four desktop fallbacks for Classic. Focus succeeded on 44 sites, up from 34. The median response probe stayed at 11.6 ms.",
-    "Pick a workflow below or choose any round for either image. The website captures include bot challenges, missing content and timeouts."
+    "Round 5 averaged 34 out of 40. All seven reviewers reached 32 for the first time. The target is an average of 36 with at least 32 from each reviewer.",
+    "Two high-severity issues reset the clean review count to zero. Compare the failed HTTPS indicator and recovery of a closed window in Round 6.",
+    "Correct a typo, close Find and press F3. The latest build uses the corrected query. The gray match remains difficult to see.",
+    "Round 6 adds 13 visual checks. The GitLab overlay example compares the regular build with an experimental CSS preference. The experiment crashed on YouTube and delayed IKEA. It stays off by default.",
+    "The website captures include challenges, different content, timeouts and desktop fallbacks. Open Site results for the complete runs."
   ],
   "examples": [
     [
-      "Rapid typing",
-      "ux/29"
+      "Failed HTTPS",
+      "ux/41"
     ],
     [
-      "Undo and Back",
-      "ux/30"
+      "Recover a window",
+      "ux/43"
     ],
     [
-      "Slow address",
-      "ux/31"
+      "Find correction",
+      "ux/44"
     ],
     [
-      "Keyboard focus",
-      "ux/33"
+      "Local HTTP",
+      "ux/42"
     ],
     [
-      "Tab history",
-      "ux/35"
+      "GitLab overlay",
+      "web/12/round6-armature/round6-has-armature"
+    ],
+    [
+      "Address recovery",
+      "ux/49"
+    ],
+    [
+      "Alt+Enter",
+      "ux/47"
     ],
     [
       "Empty input",

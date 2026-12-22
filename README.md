@@ -105,6 +105,8 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [Relational selectors](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 26 | 100.00% | 96.15% |
+| [Keyboard scrolling and fragment focus](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 2 | 100.00% | 50.00% |
 | [Form control placeholders](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 8 | 100.00% | 100.00% |
 | [Focus-visible selectors](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 8 | 87.50% | 73.96% |
 | [Animatable interface](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 5 | 94.02% | 68.69% |
@@ -940,7 +942,7 @@ The Armature shell enables `dom_adoptedstylesheet_enabled`, `dom_intersection_ob
 The shell has two layouts, chosen in Settings under Appearance. **Classic** is the default.
 
 Classic keeps a tab strip and a toolbar at the top of the window: Back, Forward, Reload, one field for addresses and
-searches, Downloads, the sidebar button and the menu. Tapping Alt on its own opens the menu.
+searches, Downloads, the sidebar button and the menu. Use Alt, Alt+F or F10 to open the menu.
 The arrow at the left of the tab strip opens tab search (Ctrl+Shift+A). Type part of a title or URL,
 then press Enter to switch. Regular windows also list matches from other regular windows.
 The desktop controls whether another window can take focus. The wheel and arrows scroll the strip.
@@ -949,10 +951,16 @@ Ctrl+Tab and Ctrl+Shift+Tab cycle through the strip in display order. Ctrl+1 thr
 by position and Ctrl+9 selects the last tab. On Linux the Alt+number shortcuts work too.
 When connecting to another page, the bottom edge shows the destination. Press Escape or click
 Stop to cancel before it arrives. Submitting a new address replaces the pending load.
-Classic marks a submitted web address **Opening** while waiting. Ctrl+L lets you edit it.
+Classic marks a submitted web address **Opening** while waiting. Ctrl+L lets you edit it,
+including for 15 seconds after you stop it. A failed connection shows the full address
+and a failure indicator. Bare loopback hosts such as 127.0.0.1 and [::1] default to HTTP.
+An explicit HTTPS address keeps its scheme.
 A page-initiated request keeps the committed address. Right-click Back or Forward for
 nearby history entries, or focus the button and press Shift+F10. Ctrl/Cmd+Shift+W closes a window and
-asks first if it contains multiple tabs.
+asks first if it contains multiple tabs. Ctrl/Cmd+Shift+N reopens a closed regular window
+while the browser is running. Ctrl/Cmd+Shift+T also reopens a window when it was closed
+more recently than this window’s last recoverable tab. Window recovery retains up to ten
+windows with their tab histories and selected tab. It excludes private windows and form text.
 
 - **Tabs** scroll with the wheel when there are more than fit. A right-click on a tab offers Reload, Close, Close
   other tabs and Move to a new group. Tab groups show a name and a coloured mark in the strip.
@@ -966,7 +974,7 @@ asks first if it contains multiple tabs.
   Dynamic forms and application state can still be lost. A reopened local file can retain
   neighboring file history without adding those paths to the saved session.
 - **The address field** selects the address on Ctrl/Cmd+L or a click. Typing searches tabs, bookmarks, history and
-  commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter in a new tab). The
+  commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter or Alt+Enter in a new tab). The
   star bookmarks the page. Select it again to rename or remove the bookmark.
   Hover a link or Tab to it to preview its destination.
   The zoom percentage resets page zoom when clicked. Switching tabs preserves an unfinished edit.

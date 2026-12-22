@@ -233,6 +233,84 @@
       "Focus an empty search box",
       "",
       "Tab to an empty field. The placeholder should have a caret without a selection."
+    ],
+    [
+      "Navigation",
+      "Check a failed HTTPS connection",
+      "",
+      "Request an explicit HTTPS URL from a server that only speaks HTTP. Look at the icon, address and instructions."
+    ],
+    [
+      "Navigation",
+      "Site information after a failure",
+      "",
+      "Click the site icon after an HTTPS failure. Firefox shows the failure page. Classic previously asserted an encrypted connection."
+    ],
+    [
+      "Navigation",
+      "Open a loopback address",
+      "",
+      "Enter 127.0.0.1:18794/ with no protocol. The server speaks only HTTP."
+    ],
+    [
+      "Windows",
+      "Recover the last tab in another window",
+      "",
+      "Close the final tab of the second window, then Ctrl+Shift+T. The first window had 24 tabs in the prior runs and one in the repeat. Check for Zoom, page 25."
+    ],
+    [
+      "Find",
+      "Repeat the corrected query",
+      "",
+      "Type riverx. Press Backspace, Escape and F3 at 100 ms intervals. Compare the active match and its visibility."
+    ],
+    [
+      "Focus",
+      "Return focus to Notes",
+      "",
+      "After six rapid tab opens, return to the first tab, click its title and press Escape. Check which field is active."
+    ],
+    [
+      "Focus",
+      "Get back to the top",
+      "",
+      "Restore a page at section 16 and press Ctrl+Home. Look for river3 in the note."
+    ],
+    [
+      "Navigation",
+      "Open an address with Alt+Enter",
+      "",
+      "Edit a local path and press Alt+Enter. Check the tab count and the original page."
+    ],
+    [
+      "Navigation",
+      "Identify the current history entry",
+      "",
+      "Follow the Section 5 link then right-click Back. Compare the title, fragment and prior page."
+    ],
+    [
+      "Navigation",
+      "Stop a slow request",
+      "",
+      "Press Escape before the response. Check the lower left for how to retrieve the address."
+    ],
+    [
+      "Focus",
+      "Open a menu with F10",
+      "",
+      "Press Alt+F, Escape and F10 from the page. The reference Firefox build does not show a menu at this step."
+    ],
+    [
+      "Tabs",
+      "Read a local tab path",
+      "",
+      "Ctrl+Shift+A opens the Classic tab picker. Check for the filename at the end of the path. Firefox maps this shortcut to add-ons."
+    ],
+    [
+      "Windows",
+      "Reopen a two-tab window",
+      "",
+      "Use Ctrl+Shift+W and confirm. Then press Ctrl+Shift+N in the surviving window. Check that North stays selected beside Zoom."
     ]
   ],
   "series": {
@@ -651,6 +729,133 @@
         "image": "workflows/39-r5.png",
         "note": "Focus an empty search box",
         "title": "Focus an empty search box"
+      },
+      "40": {
+        "image": "workflows/40-r5.png",
+        "note": "Check a failed HTTPS connection",
+        "title": "Check a failed HTTPS connection"
+      },
+      "41": {
+        "image": "workflows/41-r5.png",
+        "note": "Site information after a failure",
+        "title": "Site information after a failure"
+      },
+      "42": {
+        "image": "workflows/42-r5.png",
+        "note": "Open a loopback address",
+        "title": "Open a loopback address"
+      },
+      "43": {
+        "image": "workflows/43-r5.png",
+        "note": "Recover the last tab in another window",
+        "title": "Recover the last tab in another window"
+      },
+      "44": {
+        "image": "workflows/44-r5.png",
+        "note": "Repeat the corrected query",
+        "title": "Repeat the corrected query"
+      },
+      "45": {
+        "image": "workflows/45-r5.png",
+        "note": "Return focus to Notes",
+        "title": "Return focus to Notes"
+      },
+      "46": {
+        "image": "workflows/46-r5.png",
+        "note": "Get back to the top",
+        "title": "Get back to the top"
+      },
+      "47": {
+        "image": "workflows/47-r5.png",
+        "note": "Open an address with Alt+Enter",
+        "title": "Open an address with Alt+Enter"
+      },
+      "48": {
+        "image": "workflows/48-r5.png",
+        "note": "Identify the current history entry",
+        "title": "Identify the current history entry"
+      },
+      "49": {
+        "image": "workflows/49-r5.png",
+        "note": "Stop a slow request",
+        "title": "Stop a slow request"
+      },
+      "50": {
+        "image": "workflows/50-r5.png",
+        "note": "Open a menu with F10",
+        "title": "Open a menu with F10"
+      },
+      "51": {
+        "image": "workflows/51-r5.png",
+        "note": "Read a local tab path",
+        "title": "Read a local tab path"
+      }
+    },
+    "Round 6 · Classic": {
+      "40": {
+        "image": "workflows/40-r6.png",
+        "note": "Check a failed HTTPS connection",
+        "title": "Check a failed HTTPS connection"
+      },
+      "41": {
+        "image": "workflows/41-r6.png",
+        "note": "Site information after a failure",
+        "title": "Site information after a failure"
+      },
+      "42": {
+        "image": "workflows/42-r6.png",
+        "note": "Open a loopback address",
+        "title": "Open a loopback address"
+      },
+      "43": {
+        "image": "workflows/43-r6.png",
+        "note": "Recover the last tab in another window",
+        "title": "Recover the last tab in another window"
+      },
+      "44": {
+        "image": "workflows/44-r6.png",
+        "note": "Repeat the corrected query",
+        "title": "Repeat the corrected query"
+      },
+      "45": {
+        "image": "workflows/45-r6.png",
+        "note": "Return focus to Notes",
+        "title": "Return focus to Notes"
+      },
+      "46": {
+        "image": "workflows/46-r6.png",
+        "note": "Get back to the top",
+        "title": "Get back to the top"
+      },
+      "47": {
+        "image": "workflows/47-r6.png",
+        "note": "Open an address with Alt+Enter",
+        "title": "Open an address with Alt+Enter"
+      },
+      "48": {
+        "image": "workflows/48-r6.png",
+        "note": "Identify the current history entry",
+        "title": "Identify the current history entry"
+      },
+      "49": {
+        "image": "workflows/49-r6.png",
+        "note": "Stop a slow request",
+        "title": "Stop a slow request"
+      },
+      "50": {
+        "image": "workflows/50-r6.png",
+        "note": "Open a menu with F10",
+        "title": "Open a menu with F10"
+      },
+      "51": {
+        "image": "workflows/51-r6.png",
+        "note": "Read a local tab path",
+        "title": "Read a local tab path"
+      },
+      "52": {
+        "image": "workflows/52-r6.png",
+        "note": "Reopen a two-tab window",
+        "title": "Reopen a two-tab window"
       }
     },
     "Firefox": {
@@ -828,6 +1033,66 @@
         "image": "workflows/38-ff.png",
         "note": "Know how many tabs are open",
         "title": "Know how many tabs are open"
+      },
+      "40": {
+        "image": "workflows/40-ff.png",
+        "note": "Check a failed HTTPS connection",
+        "title": "Check a failed HTTPS connection"
+      },
+      "41": {
+        "image": "workflows/41-ff.png",
+        "note": "Site information after a failure",
+        "title": "Site information after a failure"
+      },
+      "42": {
+        "image": "workflows/42-ff.png",
+        "note": "Open a loopback address",
+        "title": "Open a loopback address"
+      },
+      "43": {
+        "image": "workflows/43-ff.png",
+        "note": "Recover the last tab in another window",
+        "title": "Recover the last tab in another window"
+      },
+      "44": {
+        "image": "workflows/44-ff.png",
+        "note": "Repeat the corrected query",
+        "title": "Repeat the corrected query"
+      },
+      "45": {
+        "image": "workflows/45-ff.png",
+        "note": "Return focus to Notes",
+        "title": "Return focus to Notes"
+      },
+      "46": {
+        "image": "workflows/46-ff.png",
+        "note": "Get back to the top",
+        "title": "Get back to the top"
+      },
+      "47": {
+        "image": "workflows/47-ff.png",
+        "note": "Open an address with Alt+Enter",
+        "title": "Open an address with Alt+Enter"
+      },
+      "48": {
+        "image": "workflows/48-ff.png",
+        "note": "Identify the current history entry",
+        "title": "Identify the current history entry"
+      },
+      "49": {
+        "image": "workflows/49-ff.png",
+        "note": "Stop a slow request",
+        "title": "Stop a slow request"
+      },
+      "50": {
+        "image": "workflows/50-ff.png",
+        "note": "Open a menu with F10",
+        "title": "Open a menu with F10"
+      },
+      "51": {
+        "image": "workflows/51-ff.png",
+        "note": "Read a local tab path",
+        "title": "Read a local tab path"
       }
     }
   }

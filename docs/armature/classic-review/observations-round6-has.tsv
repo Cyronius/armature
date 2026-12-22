@@ -1,0 +1,50 @@
+1	Similar	Logo, search and bottom controls are present.
+2	Disruptive	No news tiles or shortcuts in Classic. The history section check timed out.
+3	Similar	Both captures show the download prompt and a plain empty search box.
+4	Cosmetic	The top logo and small prompt under the field differ. The search box is usable.
+5	Cosmetic	The header wordmark is missing. The seasonal illustration is present.
+6	Variant	Firefox received a donation prompt. The language wheel and search field are present in Classic.
+7	Similar	The side navigation, heading and body align. The advertisement differs.
+8	Similar	The large Rust heading, install action and green overview align.
+9	Similar	Both browsers show the Python documentation index.
+10	Cosmetic	The rows and header are aligned. Compare the top notification.
+11	Similar	File list, tabs and sidebar are present.
+12	Disruptive	The large white overlay is gone. Project details still sit above the file list. Firefox puts them in the right column.
+13	Incomplete	Both browsers captured a blank challenge page.
+14	Blocked	Firefox shows the package. Classic received a verification prompt.
+15	Similar	Both captures include the crate header, readme and metadata.
+16	Similar	Headlines, voting links and navigation line up.
+17	Variant	Both show the leading story and images. Classic has an additional banner below the story.
+18	Blocked	Both were asked to complete verification. Viewport heights differ.
+19	Disruptive	Driver timed out. The desktop window shows a large donation banner and selected text. Both documents missed the completion deadline.
+20	Blocked	Classic shows a verification prompt. Firefox shows the news feed at a different height.
+21	Disruptive	Desktop reached the dark forum feed. Driver capture and focus timed out. Firefox showed initial loading placeholders.
+22	Incomplete	The feed shows skeletons. Firefox had post text. Compare Round 5's extra-wait sample.
+23	Incomplete	Classic still shows a spinner in the center column. Firefox has loaded posts.
+24	Disruptive	The crawler layout lacks the normal navigation and topic cards.
+25	Similar	Links, masthead and voting controls align.
+26	Variant	Firefox shows a prompt to continue. Classic shows the storefront.
+27	Blocked	Classic received an error page. Firefox shows the storefront.
+28	Blocked	Access temporarily restricted for Classic. Firefox shows product tiles.
+29	Disruptive	Capture timed out and the focus response took 2096 ms. The separate desktop visit shows gradients where photos belong.
+30	Cosmetic	Similar navigation, promotion and product categories at different viewport heights.
+31	Crash	The driver and desktop runs both hit an unstyled node panic. The experimental preference was withheld.
+32	Similar	Video thumbnails, top navigation and hero are visible.
+33	Incomplete	Classic shows multiple empty video panels. No animation panic in this run.
+34	Variant	Hero artwork and call to action loaded. Banner and viewport heights differ.
+35	Incomplete	The header is visible in Classic. The archive search box is missing.
+36	Similar	The map, navigation, search and welcome panel are present.
+37	Incomplete	Map tiles loaded. The search area and local information panel differ from Firefox.
+38	Incomplete	Neither capture shows usable map imagery.
+39	Disruptive	Driver navigation timed out. The separate desktop capture drew the main page with an empty picture frame.
+40	Cosmetic	The heading and main illustration are present. Line heights differ.
+41	Variant	Both reached sign-in. Authentication and editing were not tested.
+42	Disruptive	Different headline weight and wrapping. Editor preview absent in Classic.
+43	Variant	Driver capture timed out. The desktop capture shows a later animation frame and a sign-in prompt.
+44	Incomplete	The main illustration is missing from the Classic capture.
+45	Similar	Toolbar, editor and welcome instructions are visible.
+46	Variant	Navigation and Japanese labels are present. Promotional content differs.
+47	Incomplete	Both show little beyond a search box. Classic needed a desktop fallback.
+48	Cosmetic	Search box and trending links are visible. Top controls differ.
+49	Disruptive	The driver timed out. Desktop rendered text but missed key lead images and video. Viewport heights and overlays differ.
+50	Similar	The major panels and Hindi text line up.

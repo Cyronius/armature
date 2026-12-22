@@ -1,5 +1,36 @@
 # Armature: how the conformance numbers were measured
 
+## 21 December 2026 relational selectors and keyboard navigation
+
+On Linux with software rendering and two workers, compared the same IDs in the
+[Firefox 161.0 report][timing-firefox-report]. Each file has equal weight. This
+focused run leaves the whole-suite figure unchanged.
+
+* The 26 `css/selectors/has-*.html` cases scored 96.15% against 100% in Firefox.
+  Both `a8b6fb7ecbe` and the Round 6 release failed only `has-display-none-checked.html`.
+  WPT already sets the experimental preference. The separate desktop trial on GitLab
+  exposed an improvement. Regressions on IKEA and YouTube kept this preference off.
+* `css/css-overflow/keyboard-scroll.html` timed out with two subtests unrun.
+  `html/browsers/browsing-the-web/scroll-to-fragid/focus-changes-after-scroll-to-fragment.html`
+  passed. The two files scored 50.00% against 100% in Firefox. The Ctrl+Home and
+  Ctrl+End checks used a separate running desktop at the top and bottom of a 100-section page.
+* These 28 IDs and the 73 from the previous run all matched expectations on the
+  first build (81.8 seconds) and the experiment with the visible Stop hint
+  (SHA-256 prefix `978242473451`, 59.5 seconds). The regular release
+  `b73a07cc89a0` repeated all 101 with zero surprises in 63.3 seconds. The runner printed a semaphore
+  cleanup warning after the summaries. All previous area scores remained unchanged.
+
+The 26 selector filenames, omitting the directory and .html suffix, were
+`has-argument-with-explicit-scope`, `has-basic`, `has-display-none-checked`,
+`has-focus-display-change`, `has-matches-to-uninserted-elements`, `has-nth-of-crash`,
+`has-relative-argument`, `has-sibling-chrome-crash`, `has-specificity`, `has-style-sharing-001`,
+`has-style-sharing-002`, `has-style-sharing-003`, `has-style-sharing-004`,
+`has-style-sharing-005`, `has-style-sharing-006`, `has-style-sharing-007`,
+`has-style-sharing-pseudo-001`, `has-style-sharing-pseudo-002`, `has-style-sharing-pseudo-003`,
+`has-style-sharing-pseudo-004`, `has-style-sharing-pseudo-005`, `has-style-sharing-pseudo-006`,
+`has-style-sharing-pseudo-007`, `has-style-sharing-pseudo-008`, `has-visited`,
+`has-where-computed`.
+
 ## 21 December 2026 control selection and keyboard focus
 
 Linux release with software rendering, two WPT workers. Compared `06398350dfa`
