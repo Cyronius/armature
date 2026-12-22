@@ -2056,6 +2056,219 @@ On `origin/improvement/classic-daily-driver` the relevant commits are
   navigation through the portable file.
 
 
+### Independent review of Round 15 · b1f11346756
+
+Method: dual-agent (A: alex15, jordan15, sam15, riley15, casey15, heavy15, convert15 · B: detector15)
+
+Classic averaged **34.1/40** (239/7), up from 32.6. Firefox
+averaged 33.1. Six reviewers reached 32 and the lowest score rose
+to 30. All finished, including Jordan by manually replacing the line.
+Three high-severity problems and a crash in follow-up testing keep the
+clean streak at **zero**.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 4 4 4 3 3 3 3 4 4 3 | 35 | 35 | Compared two storage limits, restored the scroll position and pasted the source URL. Ctrl-click and Ctrl+W closed only one of two intended tabs. The menu faded the title. |
+| Jordan | 3 4 2 2 3 3 3 4 3 3 | 30 | 33 | Returned from a broken policy link and completed an expense note. Ctrl+Z failed to undo the second paste even without navigation. Firefox removed just the duplicate. |
+| Sam | 2 4 4 3 3 3 4 4 3 4 | 34 | 31 | Found workshop room 312 and added it to a calendar at 160% and 200%. Tab after Back found the field. Initial focus events and the output confirmation were missing. |
+| Riley | 3 4 4 3 3 3 4 4 4 3 | 35 | 33 | Restored a shift handoff, the insertion point and navigation history. Visited link colors vanished on restore and a failed file load counted as visited. |
+| Casey | 4 4 4 4 3 3 4 3 4 3 | 36 | 32 | Resumed Find mid-task, finished the room and lunch note and recovered the caret after an interruption. The faded Undo cue was hard to locate again. |
+| Heavy daily driver | 4 4 4 3 2 3 3 3 4 3 | 33 | 33 | Managed 25 tabs and a policy in a second window. Cross-window search found the account. Two clicks at the last close target closed then reopened the same tab. |
+| Firefox convert | 3 4 4 3 3 3 4 4 4 4 | 36 | 35 | Recovered the second Quartz mention, URL, note and caret. Enter after a middle-click and return navigated the draft tab away without a visible focus cue. |
+
+Reviewers used isolated 1000 × 740 Linux desktops, fresh profiles, real
+key and pointer input and local fixtures. Sam used AT-SPI events without
+spoken output. Heavy used harness-assisted window focus. Firefox displayed
+the remote match but its capture did not confirm the last switch. Alex
+repeated a Firefox path with explicit clicks after an unintended suggestion
+opened. No account, restart or long-session conclusions. Scenarios differ.
+
+Several reviewers praised the visible no-match state, the compact toolbar,
+the active edge and the recovered caret. The detector found one possible
+padding problem on the URL bar. The text was centered with visible clearance
+in the inspected states. Four counts progressed from 1/7 through 1/5, 1/2
+and 2/2. Clear filters worked. The detector used an isolated static copy and
+desktop screenshots. No CDP overlay or runtime console was available.
+
+| Priority | ID | Reports | Action |
+|---|---|---|---|
+| P0 | UX-119 | Follow-up to Sam | Crash on window focus change. On Linux with AT-SPI active, focus a link after Ctrl+L and F6. Move to another window. The process reported Focused ID #30 is not in the node list and terminated. |
+| P1 | UX-120 | Sam and repeat | Silent initial keyboard focus. Tab through two links, an amount and a button at startup. Only URLs were announced. Ctrl+L and F6 restored the missing focus events. |
+| P1 | UX-121 | Sam and repeat | Silent submission result. Expose the implicit live status of an HTML output. An explicit status role worked. The plain output was silent in two review runs and on a separate expense form. |
+| P1 | UX-122 | Jordan twice | Cannot undo a second paste. Paste twice into the focused note. Support Ctrl+Z and redo with separate paste steps and restore selection. Verify beforeinput cancellation and input events. |
+| P2 | UX-123 | Heavy | Closing twice reopens the tab. At 25 tabs, keep the pointer at the rightmost close icon. Move Undo away from the next close target and preserve alignment. |
+| P2 | UX-124 | Jordan | Missing editor Undo and Redo. Show Undo and Redo with shortcut hints and availability tied to the field history. |
+| P2 | UX-125 | Firefox convert | Unmarked link focus on return. Middle-click a source link, switch tabs and return. Indicate where Enter goes before the next key. |
+| P2 | UX-126 | Sam | Menu name runs into shortcut. Separate New tab from Ctrl+T in the accessible command name. |
+| P2 | UX-127 | Riley twice | Visited colors lost on restore. Test restoring the two visited local references in the same browsing context and profile. |
+| P2 | UX-128 | Riley | Broken file counts as visited. Check that a failed load and Back preserve the unvisited cue. Verify beyond local URLs. |
+| P2 | UX-129 | Alex | No additive selection. Ctrl-click two tabs, close the selection and restore both. Add a visible selection state before enabling grouped actions. |
+| P2 | UX-115 | Casey and Alex | Reopen command hard to rediscover. Keep a direct menu cue with the shortcut and identifiable title. Casey missed it after a pause. Alex found a truncated title. |
+| P2 | UX-77 | Heavy and Riley | Titles and previews. Give the distinctive title more room and reduce path repetition and hover clipping in dense lists. |
+| P2 | UX-113 | Detector | Find identity. The source still cuts off mid-word. Check the filename at 1000 px. |
+| P3 | UX-130 | Convert and detector | Ambiguous highlight after Find. Distinguish the copyable selection after Escape from a live search result. Reopening after a page click shows a total without a highlight. |
+| P3 | UX-131 | Casey | Hover outshines selection. Reduce the hover contrast on inactive tabs without losing the active edge. |
+| P3 | UX-132 | Jordan | Copy Link gives no confirmation. Briefly confirm copying without covering content or shifting focus. |
+
+### Round 16 · Getting back to work
+
+[Start with the duplicate paste](classic-review/index.html#ux/202) ·
+[Repeated close](classic-review/index.html#ux/210) ·
+[Leave a window](classic-review/index.html#ux/213) ·
+[Site problems](classic-review/index.html#sites/round16/visual) ·
+[Last independent critique](classic-review/index.html#review/15)
+
+The first priority was to keep a work session alive with accessibility
+enabled. Next came silent focus, confirmation feedback and destructive
+editing mistakes. The same builds also ran a crowded tab strip, an error
+form and a site comparison.
+
+#### What changed in the browser
+
+| ID | Reproduction and verification |
+|---|---|
+| UX-119 | Open the expense form with Linux AT-SPI active. Focus Receipts with Ctrl+L, F6 and Tab, leave the window, return and press Tab. Round 15 terminated after reporting a missing focus ID. Round 16 reached Spending limits on four repeats, as did Firefox in the comparison. |
+| UX-120 | Tab to Entrance immediately after startup. The visible focus now has a matching platform event. The initial links, field and button worked without visiting the toolbar first. |
+| UX-121 | [Submit an amount](classic-review/index.html#ux/215). Empty input signalled the required field. The corrected form exposed its plain output as a polite status. The platform reported “Key tag accepted” after activation. |
+| UX-122 | Paste Birch twice, undo one paste, redo it and cancel the next undo with beforeinput. Retry, cut a backwards selection and restore it. The new desktop check also verified grouping adjacent typing, discarding redo after a new edit and resetting after script changes. Round 15 failed. Classic and Firefox now passed. |
+| UX-123 | With 25 tabs, select the last one and click the same close position twice. Rainier → Seashell → Rainier previously left 25 tabs. Classic and Firefox now reach Bloom with 23. In a dense strip, Undo moves to the toolbar. |
+| UX-124 | [Right-click the field](classic-review/index.html#ux/206). Undo and Redo reflect the active field's history. Pointer actions and undo in the address field worked on the desktop. |
+| UX-115, UX-126, UX-131 | The application menu reserves another line for the last closed title. Shortcut labels have a separator for assistive technology. Inactive hover is quieter. Long titles can still truncate. Check these changes in another independent review. |
+
+The host accessibility adapter can receive a local document node ID while
+looking up the root window tree. It may point to an unrelated object or
+a missing one. Keep the document focus intact, briefly move the root to
+its own window node during activation and reconnect its existing frame.
+The test records AT-SPI events. It cannot establish what a specific
+screen reader speaks. Firefox accepted the test's accessibility action
+without completing that submission. A separate keyboard submission did
+work and produced a text change.
+
+Undo saves changed spans and selection direction in the live editor, up
+to 100 edits and 1 MiB of text. A single edit larger than the budget
+clears history. Passwords are excluded. Script replacements, type changes
+and composition can reset it. Closing a tab can recover the draft but
+loses the edit history. Rich text still needs separate work.
+
+#### Website comparison
+
+[Review every pair](classic-review/index.html#sites/round16) ·
+[Visual observations](classic-review/observations-round16.tsv) ·
+[Measurements](classic-review/metrics.tsv) ·
+[Page and focus times](classic-review/focus-timing.tsv)
+
+| Count or median (available samples) | Original Classic | Round 15 | Round 16 | Firefox 162.0.2 |
+|---|---:|---:|---:|---:|
+| Automated screenshots | 39 | 44 | 44 | 49 |
+| Focused target | 34 | 44 | 44 | 45 |
+| Moved down | 24 | 32 | 32 | 34 |
+| Returned, including short pages | 39 | 49 | 49 | 45 |
+| Focused, moved down and returned | 24 | 32 | 32 | 29 |
+| Load, ms | 1,264.5 (46) | 1,269 (47) | 1,278 (47) | 1,122 (49) |
+| Driver response, ms | 11.6 (39) | 13.2 (49) | 15.1 (49) | 18.3 (49) |
+| Page probe, ms | — | 8.1 (44) | 8.8 (44) | 8 (45) |
+| Focus call, ms | — | 5.7 (44) | 5.5 (44) | 7 (45) |
+| RSS, MiB | 458.5 (50) | 501 (49) | 500 (49) | 1,487 (49) |
+| Peak sampled RSS, MiB | — | 571 (50) | 565 (50) | 1,535.5 (50) |
+
+Against the original on the same 45 measured loads the median fell from
+1,284 to 1,210 ms, with 31 faster. On 39 shared driver responses it rose
+from 11.6 to 12.3 ms, with 19 faster. On 49 shared RSS samples it rose
+from 460 to 500 MiB, with six lower. Compared with Round 15, 32 of 47
+loads, 24 of 49 responses and 35 of 49 RSS readings improved. A probe
+can wait behind a failed capture. Reddit took 5,531 ms to respond.
+Network, server and machine load varied. These are observations from
+shared runs. The overall responsiveness goal remains open.
+
+Inspecting the 50 pairs gave 13 similar, 11 cosmetic, ten differing
+versions, three disrupted layouts, six incomplete pages, five gates and
+two unusable pages. Firefox exceeded the 4 GiB process-tree limit on AP.
+Both received errors at eBay. Classic missed six automatic screenshots.
+The separate desktop frames for Guardian, AP, Reddit, Amazon, Figma
+and Naver did not count as capture successes. Discourse served a plain
+topic list to Classic. The IKEA gallery, GitLab project columns,
+Vimeo header, missing Archive search and unfinished social feeds
+still need work. Focus or scroll success alone says little about
+completing a real task on these pages.
+
+#### WEB-24 · Should the existing :has implementation be switched on?
+
+[See the experimental run](classic-review/index.html#sites/round15-has/visual) ·
+[All 50 judgments](classic-review/observations-round15-has.tsv)
+
+Before testing the new revision, repeat all 50 sites with the Round 15
+executable, changing only the Classic selector preference in the harness
+(`--has-selector`). The live content still varies. The IKEA gallery
+returned. The Vimeo headline fit. The GitLab overlay disappeared but the
+project information remained stacked above the files. The GitLab load
+was 7,916 ms. No load time was available for IKEA. Several Bing thumbnails
+were black. Four follow-ups on npm, alternating default, enabled, enabled,
+default, yielded a styled page, a giant unstyled logo, a challenge and
+the same unstyled logo. This failure is reproducible in both modes.
+
+| Classic | Default | Experimental |
+|---|---:|---:|
+| Screenshots | 44 | 43 |
+| Focus, down, return together | 32 | 32 |
+| Returns, including short pages | 49 | 48 |
+| Matched load, ms (46) | 1,234 | 1,144.5 |
+| Matched driver response, ms (48) | 13.6 | 16.6 |
+| Matched RSS, MiB (49) | 501 | 500 |
+
+Of the common samples, 27 loads and 19 driver responses were faster.
+Keep the setting experimental. Follow up on invalidation and layout cost
+using local reproductions. On two fresh IKEA traces, focusing the target
+took 80.6 and 91.9 ms. Avoiding scroll reduced the focus call below
+1 ms but the full script still took 85–94 ms. Moving that work to a
+later geometry read does not speed up the interaction.
+
+#### Responsiveness and open work
+
+[Compare tab timing](classic-review/index.html#timing). Avoid measuring
+hidden overlays or refitting an unchanged uncrowded strip when switching
+tabs. Both sets of 100 Ctrl+Tab switches reached the expected page.
+Medians of 15.9 and 15.6 ms were lower than 17.8 and 17.8 in Round 15
+and 16.3 and 16.4 originally. The 95th percentiles were 24.1 and 24.8 ms,
+against 25.0 and 23.4 last round and 19.7 and 20.7 originally. The slower
+tail still matters. This test runs on two local documents with software
+rendering. Compilation and website visits overlapped the timing runs.
+
+**WEB-25 · Default column width.** [Compare two default inputs](classic-review/index.html#ux/216).
+The input was 140 × 19 in Classic and 202 × 22 in Firefox. A follow-up
+with 16 px monospace and 20 digits gave a content width of 168 px versus
+200 px. Classic clipped the end of the number. The engine substitutes
+half an em for the average advance, even for a fixed-width font.
+Check sizes, font changes and the textarea path together.
+
+Still open from the prior review are keyboard focus after following a link
+in the background (UX-125), visited states on restoration and failed
+loads (UX-127/128), additive selection (UX-129), dense titles and long
+Find sources (UX-77/113), selection after closing Find (UX-130) and Copy
+Link feedback (UX-132).
+
+#### Release verification
+
+The release build took 9m04s. The binary SHA-256 starts with
+`02f2abca34f3`. As before, the build read the committed version of
+`coop.rs` through a read-only mount and left the local edit untouched.
+All 44 shell, three Servo library, 37 accessibility and four context menu
+tests passed. The desktop and shell checks covered 174 workflow assertions,
+22 Find checks, 20 recovery checks, X11 navigation, editing, repeated
+close, platform focus, submission and recovery. The graphical viewer
+was opened in Firefox at the review table, the portable undo comparison,
+the site filter and both tab timing settings.
+
+See the [WPT measurements](measurement-notes.md#22-december-2026-editing-and-live-feedback).
+The existing zoom scroll and copy-paste reference mismatches remain.
+Formatting and Python lint passed. Repository tidy remains red on the
+unrelated EyeDropper spec comments and final newline, FFmpeg dependency
+licensing, duplicate dependencies and advisory checks.
+
+On `origin/improvement/classic-daily-driver`, the implementation and evidence
+commits are `d3ad173ddfc` (live regions), `0819f3afa66` (history),
+`225c8355240` (host focus), `32eda7ab4c1` (Classic), `8106ee3d420` (tests),
+`c7e76e35ba5` (expectation) and `ac681d97363` (comparison tools and data).
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

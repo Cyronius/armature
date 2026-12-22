@@ -1,5 +1,60 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 editing and live feedback
+
+Compare the Round 15 and 16 Linux release builds (SHA-256 prefixes
+`85ec521f7e2e` and `02f2abca34f3`). Use software rendering and select the
+same binary for WPT and WebDriver. Run one job at a time. The full editing
+directory used three workers. Weight each ID equally and average its
+passing subtest fraction, using the final file result if there are no
+subtests. All public IDs below matched the [Firefox 161.0 report][timing-firefox-report].
+The independent desktop checks used Firefox 162.0.2.
+
+| Scope | IDs | Round 15 | Round 16 | Firefox |
+|---|---:|---:|---:|---:|
+| `editing` | 860 | 51.41% | 51.41% | 89.96% |
+| `input-events` | 35 | 36.62% | 36.62% | 69.27% |
+| `html/semantics/forms/the-textarea-element` | 28 | 98.21% | 98.21% | 99.55% |
+| `html/semantics/forms/the-output-element` | 4 | 100.00% | 100.00% | 100.00% |
+| ARIA roles | 24 | 55.60% | 55.60% | 88.43% |
+| HTML role mapping | 3 | 53.10% | 53.65% | 75.66% |
+| Accessible names | 5 | 0.00% | 0.00% | 95.11% |
+
+**Editing correction.** The README's 99.42% for Editing did not reproduce.
+The [historical comparison](#historical-servo-comparison) reported 51.4%.
+The new run had 100,951 passing subtests, 15,282 failures, five not run
+and one timeout. Across files there were 701 OK, 148 PASS, six ERROR,
+four TIMEOUT and one FAIL. Large files contribute many assertions but
+have the same weight as a file with a single failure. The two runs returned identical
+statuses for all 117,099 file and subtest outcomes.
+Keep the last full-suite total and original fork comparison unchanged.
+
+The smaller 71-file run added `editing/run/undo-redo.html`,
+`editing/run/undo-redo-after-mutation.html` and the crashtests
+`update-dom-during-undoing-in-textarea.html` and
+`inserthorizontalrule-in-textarea-in-editor-and-undo-on-error-events.html`
+to the three form and input directories above. All 3,505 outcomes
+matched. The four editing IDs alone scored 37.68% against Firefox's
+100%. Count them only once in the Editing row.
+
+Repeat the [role, name and local checks](#22-december-2026-flex-ratios-and-accessibility).
+One of 744 statuses changed. The `el-output` case in `html-aam/roles.html`
+passed and passed again on an independent repeat. Remove the obsolete
+failure from its existing metadata. Keep these explicit probes separate
+from the default suite. The WebDriver computed-label limitation remains.
+The ten local accessibility cases still scored 90%.
+
+Run `_mozilla/input-events` separately. The new
+`text-control-history.html` checks changed from zero to three passes.
+The other 109 results were unchanged. The existing
+`input-events-text-input-copy-paste.html` reference mismatch persisted.
+For each side of the comparison the captured pixels were identical across
+builds. The two sides differed in 836 pixels in rows 15–27. The pasted
+text was present. See the [control sizes](classic-review/index.html#ux/216).
+No expectation was added. All 4,552 outcomes in the 363-file regression
+selection also matched, including the unexpected
+`css/cssom-view/scrollTo-zoom.html` failure.
+
 ## 22 December 2026 documents and keyboard interaction
 
 Round 15 compared the original Classic executable (`b33dd26be210`), Round 14

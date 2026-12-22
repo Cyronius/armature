@@ -59,7 +59,7 @@ show the coverage for each area. [Firefox 161.0 WPT report][firefox-161-wpt]
 | Servo-specific tests | 1,248 | — | 75.6% | 75.87% |
 | Fetch | 957 | 84.96% | 66.6% | 82.35% |
 | Content Security Policy | 942 | 87.99% | 79.5% | 95.12% |
-| Editing | 860 | 89.96% | 49.8% | 99.42% |
+| [Editing](docs/armature/measurement-notes.md#22-december-2026-editing-and-live-feedback) | 860 | 89.96% | 49.8% | 51.41% |
 | DOM | 845 | 85.86% | 76.3% | 98.46% |
 | IndexedDB | 820 | 99.30% | 57.4% | 95.54% |
 | WebSockets | 799 | 86.11% | 68.1% | 99.75% |
@@ -120,7 +120,10 @@ in-flight responses.
 | [Column and row flex ratios](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 58 | 96.55% | 94.83% |
 | [Flex items in aspect-ratio sizing](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 58 | 98.28% | 75.86% |
 | [ARIA roles](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 24 | 88.43% | 55.60% |
-| [HTML role mapping](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 3 | 75.66% | 53.10% |
+| [HTML role mapping](docs/armature/measurement-notes.md#22-december-2026-editing-and-live-feedback) | 3 | 75.66% | 53.65% |
+| [Input events](docs/armature/measurement-notes.md#22-december-2026-editing-and-live-feedback) | 35 | 69.27% | 36.62% |
+| [Text areas](docs/armature/measurement-notes.md#22-december-2026-editing-and-live-feedback) | 28 | 99.55% | 98.21% |
+| [Output element](docs/armature/measurement-notes.md#22-december-2026-editing-and-live-feedback) | 4 | 100.00% | 100.00% |
 | [Accessible names, selected files](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 5 | 95.11% | 0.00% |
 | [Language selectors](docs/armature/measurement-notes.md#21-december-2026-language-and-relational-selectors) | 45 | 97.78% | 100.00% |
 | [Visited selectors and inheritance](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 9 | 88.89% | 88.89% |
@@ -984,11 +987,17 @@ Parsing separate HTML documents with DOMParser leaves the displayed page’s lay
 alone. Reading the base URL of a detached document parsed in a srcdoc frame no longer
 requires an inherited base URL. [Measurement and test cases](docs/armature/measurement-notes.md#22-december-2026-documents-and-keyboard-interaction)
 
+Editable text inputs and textareas support Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z
+for Undo and Redo, including separate steps for consecutive pastes. The context menu
+shows which actions are available. See [the editing check](etc/classic/README.md#editing-and-clipboard).
+
 The shell has two layouts, chosen in Settings under Appearance. **Classic** is the default.
 
 When the desktop requests accessibility, the shell exposes the toolbar and the active
 document through AccessKit. The [Linux focus check](etc/classic/README.md) exercises
-Find, a matched link, an externally labeled entry, form validation, button activation and the address field.
+the first link after launch, a window focus change, Find, an externally labeled entry,
+form validation, button activation and the address field. HTML `output` exposes a polite
+status by default. An explicit `aria-live` can change the announcement priority.
 Use `--pref=accessibility_enabled=false` to disable this integration.
 
 Classic keeps a tab strip and a toolbar at the top of the window: Back, Forward, Reload, one field for addresses and
@@ -1031,7 +1040,9 @@ windows with their tab histories and selected tab. It excludes private windows a
   once to reopen the recoverable tabs together, including their groups and navigation history.
   Closing the selected tab chooses its right neighbor when available, then the left.
   Single tabs reopen in position. A temporary **Undo close** button also appears
-  for a single recoverable close. Undo retains adjacent same-document anchor steps.
+  for a single recoverable close. On crowded strips the button moves to the navigation
+  toolbar, keeping the last close target in place. The main menu identifies the last closed
+  tab and lists Ctrl/Cmd+Shift+T. Undo retains adjacent same-document anchor steps.
   For ten minutes, Undo or an ordinary reload can restore a reading position and
   text in eligible blank fields at the same URL. Edits to a prefilled textarea, including deletions,
   can also be restored if the original text is unchanged and the page has left it untouched.
@@ -1259,6 +1270,10 @@ numbers above were measured.
 - CSS `filter: url(...)` remains unsupported in computed style, even for an unencoded local fragment.
 - Some SVG non-scaling stroke reftests still differ at raster edges or under CSS transforms. The embedded SVG viewport
   correction currently covers data URL images with a `viewBox` and a `vector-effect` attribute.
+- Undo history covers text controls only. Password fields are excluded. Assigning a new
+  value from script, changing the input type or starting an IME replacement can clear
+  the history. History is local to the live editor and is not restored with a tab.
+  Rich text and document editing do not share this mechanism.
 - Many editing tests still fail: deleting across differently styled blocks, whitespace handling, and cases where the
   tests expect browser behaviour that differs from the editing spec (Armature follows the spec). `formatBlock` and
   `insertHTML` are disabled in `contenteditable=plaintext-only` hosts.
