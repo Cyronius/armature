@@ -18,7 +18,7 @@ check("validation is plain text near the field", !validation.hidden && !validati
 check("validation passes input through",JSON.parse(reported).regions?.some(r=>r.passThrough && r.x===64));
 reportValidation({message, field:[32,60,120,25], zoom:1});
 warningRect = validation.getBoundingClientRect();
-check("use room beside short fields",warningRect.left>152 && warningRect.top===topHeight()+60);
+check("keep inline and stacked actions visible",warningRect.left>152 && warningRect.top>topHeight()+85);
 reportValidation({message, field:[656,580,32,24], zoom:1});
 warningRect = validation.getBoundingClientRect();
 check("validation fits above low fields",warningRect.right<=712 && warningRect.bottom<=topHeight()+580);
@@ -177,6 +177,8 @@ updateChrome(remaining);
 updateBrowser({...state,reopenCount:2,reopenBatch:'1',canReopen:true});
 check("counted undo",menuRows().some(row=>row?.title==="Reopen 2 closed tabs"));
 check("visible undo",!byId("undo-tabs").hidden);
+check("dense recovery leaves the strip alone",byId("undo-tabs").parentNode===byId("toolbar"));
+check("main menu shows the full recovery command",menuRows().some(row=>row?.kind==="reopen" && row.key==="Ctrl+Shift+T"));
 byId("undo-tabs").click();
 check("batch scoped",messages.some(m=>m.op==='reopenTab'&&m.batch==='1'));
 initial.name='New name';

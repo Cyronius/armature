@@ -14024,6 +14024,15 @@
        "testdriver": true
       }
      ]
+    ],
+    "text-control-history.html": [
+     "cea0b5262cd9740558911e0973fb3e6270d91e84",
+     [
+      null,
+      {
+       "testdriver": true
+      }
+     ]
     ]
    },
    "memory": {

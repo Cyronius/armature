@@ -79,7 +79,7 @@ def desktop(binary, output):
             print(log.read_text(), end="")
             if session.returncode:
                 raise SystemExit(session.returncode)
-        for name in ("Staff lockers", "Key tag", "Record"):
+        for name in ("Entrance", "Staff lockers", "Key tag", "Record"):
             if not any(label == name for _, label in seen):
                 raise SystemExit(f"Missing focus event for {name}")
         if not any("find" in label.lower() for _, label in seen if label):
@@ -89,6 +89,8 @@ def desktop(binary, output):
         if "25" not in "".join(typed):
             raise SystemExit("Missing AT-SPI text insertion events for the key tag")
         if binary != "firefox":
+            if "Key tag accepted" not in feedback:
+                raise SystemExit("Missing implicit output announcement")
             if "Keys" not in feedback or "Facilities rota" not in feedback[feedback.index("Keys") + 1 :]:
                 raise SystemExit("Missing document announcements after navigation or Back")
             if not any("This field is required." in value for value in feedback):

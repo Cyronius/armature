@@ -11,11 +11,14 @@ import sys
 import tempfile
 
 if len(sys.argv) not in (3, 4) or (
-    len(sys.argv) == 4 and sys.argv[3] not in ("--verify", "--accessibility", "--timing")
+    len(sys.argv) == 4 and sys.argv[3] not in ("--verify", "--accessibility", "--timing", "--editing")
 ):
-    sys.exit("usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY [--verify|--accessibility|--timing]")
+    sys.exit(
+        "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY [--verify|--accessibility|--timing|--editing]"
+    )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
+editing = sys.argv[3:] == ["--editing"]
 timing = sys.argv[3:] == ["--timing"]
 root = Path(sys.argv[2]).resolve()
 root.mkdir(parents=True, exist_ok=True)
@@ -118,6 +121,40 @@ a{{display:block;padding:16px 48px}}p{{margin:1em 48px}}</style>
 <header>{title}</header><a href="notes.html">Open minutes</a>"""
                     + "".join(f"<p>{i}. Review the release timeline with the project leads.</p>" for i in range(500))
                 )
+        if editing:
+            (test / "demo.html").write_text(
+                r"""<!doctype html><meta charset=utf-8><title>Handover</title>
+<style>body{font:18px/1.6 system-ui;margin:40px}input,textarea{display:block;font:inherit;width:600px}
+textarea{height:120px}pre{font-size:14px;max-height:180px;overflow:auto}</style>
+<h1>Shift handover</h1><label>Meeting room<input id=source value="Birch"></label>
+<label>Note<textarea id=note></textarea></label><pre id=events></pre>
+<script>
+const field = document.querySelector("textarea");
+const log = document.querySelector("pre");
+let cancel = false;
+document.onkeydown = e => {
+  if (e.key === "F2") cancel = true;
+  if (e.key === "F4") field.value = "Updated";
+  if (e.key === "F8") field.setSelectionRange(1, 4, "backward");
+};
+field.onbeforeinput = e => {
+  if (cancel && e.inputType === "historyUndo") {
+    e.preventDefault();
+    cancel = false;
+    log.textContent += "Canceled undo  ";
+  }
+  log.textContent += "before " + e.inputType + "\n";
+};
+field.oninput = e => {
+  log.textContent += e.inputType + "\n";
+  log.scrollTop = log.scrollHeight;
+};
+setInterval(() => {
+  const next = "[" + field.value + "] " + field.selectionStart + "-" + field.selectionEnd;
+  if (document.title !== next) document.title = next;
+}, 60);
+</script>"""
+            )
         if accessibility:
             (test / "demo.html").write_text(
                 """<!doctype html><meta charset=utf-8><title>Facilities rota</title>
@@ -125,10 +162,11 @@ a{{display:block;padding:16px 48px}}p{{margin:1em 48px}}</style>
 <h1>Facilities</h1><p>Choose an area and record the key tag.</p>
 <a href="lines.html">Entrance</a><div style="height:800px"></div>
 <p><a href="lines.html">Staff lockers</a></p>
-<form onsubmit="event.preventDefault();document.title = this.querySelector('button').textContent =
+<form onsubmit="event.preventDefault();this.querySelector('output').value = 'Key tag accepted';
+    document.title = this.querySelector('button').textContent =
     'Recorded ' + this.querySelector('input').value">
 <label for="key">Key tag</label> <input id="key" size=6 required>
-<button>Record</button></form>"""
+<button>Record</button> <output></output></form>"""
             )
             (test / "lines.html").write_text("<!doctype html><title>Keys</title><p>Pick up key tag 25.</p>")
         if verify:
@@ -198,7 +236,7 @@ setInterval(() => {
             args = [sys.argv[1], "--window-size=1000x740", "--web-chrome", "--config-dir=" + str(test / "profile"), url]
         app = sp.Popen(args, env=appenv, stdout=log, stderr=log)
         time.sleep(3)
-        click(140, 310 if timing else 200)
+        click(140, 310 if timing else 149 if accessibility or editing else 200)
         from ctypes import c_ulong, c_int, byref
 
         child = c_ulong()
@@ -281,6 +319,17 @@ setInterval(() => {
 
             key(23)
             shot("first-link")
+            # A focused document node has its own local AccessKit id.
+            # Move focus off the window and back with that link still focused.
+            lib.XSetInputFocus(d, host.value, 1, 0)
+            lib.XSync(d, 0)
+            time.sleep(0.4)
+            if app.poll() is not None:
+                sys.exit("Browser exited on window focus loss")
+            lib.XSetInputFocus(d, child.value, 1, 0)
+            lib.XSync(d, 0)
+            time.sleep(0.4)
+            shot("reactivated")
             key(37, 41)
             for code in [46, 32, 54, 45]:  # lock
                 key(code)
@@ -328,7 +377,7 @@ setInterval(() => {
             if app.poll() is not None:
                 sys.exit("Browser exited during accessibility test")
             sys.exit(0)
-        if verify:
+        if verify or editing:
             failures = []
 
             def expect_title(frame, title):
@@ -342,6 +391,43 @@ setInterval(() => {
                 else:
                     failures.append(f"{frame} expected {title}, got {value.strip()}")
                 shot(frame)
+
+            if editing:
+                key(23)
+                key(37, 38)
+                key(37, 54)  # Copy Birch
+                key(23)
+                key(37, 55)
+                key(37, 55)
+                expect_title("duplicate", "[BirchBirch] 10-10")
+                key(37, 52)
+                expect_title("undo", "[Birch] 5-5")
+                key(37, 50, 52)
+                expect_title("redo", "[BirchBirch] 10-10")
+                key(68)  # F2 cancels the next beforeinput historyUndo.
+                key(37, 52)
+                expect_title("canceled", "[BirchBirch] 10-10")
+                key(37, 52)
+                expect_title("retried", "[Birch] 5-5")
+                key(74)  # F8 selects the middle three letters.
+                key(37, 53)  # Cut
+                expect_title("cut", "[Bh] 1-1")
+                key(37, 52)
+                expect_title("selection", "[Birch] 1-4")
+                key(38)
+                key(39)
+                expect_title("typing", "[Bash] 3-3")
+                key(37, 29)  # Ctrl+Y cannot replay after branching.
+                expect_title("branch", "[Bash] 3-3")
+                key(37, 52)
+                expect_title("group", "[Birch] 1-4")
+                key(70)  # F4 simulates an external update.
+                key(37, 52)
+                expect_title("external", "[Updated]")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS duplicate paste, undo, redo, cancellation, cut, selection, typing and script reset")
+                sys.exit(0)
 
             # The window is focused explicitly above. Click the field because
             # focusing the test window can dismiss the page's autofocus.

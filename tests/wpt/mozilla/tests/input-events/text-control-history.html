@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Undo and redo in text controls</title>
+<link rel="help" href="https://w3c.github.io/input-events/#interface-InputEvent">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<input id="room" value="Birch">
+<textarea id="note"></textarea>
+<script>
+const room = document.querySelector("#room");
+const note = document.querySelector("#note");
+const modifier = navigator.platform.includes("Mac") ? "\uE03D" : "\uE009";
+async function shortcut(key, shift = false) {
+  const actions = new test_driver.Actions().keyDown(modifier);
+  if (shift) actions.keyDown("\uE008");
+  actions.keyDown(key).keyUp(key);
+  if (shift) actions.keyUp("\uE008");
+  await actions.keyUp(modifier).send();
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+promise_test(async t => {
+  room.focus();
+  room.select();
+  await shortcut("c");
+  note.value = "";
+  note.focus();
+  await shortcut("v");
+  await shortcut("v");
+  assert_equals(note.value, "BirchBirch");
+  const events = [];
+  for (const name of ["beforeinput", "input"]) {
+    const record = event => {
+      events.push([name, event.inputType, event.data, event.cancelable].join("/"));
+    };
+    note.addEventListener(name, record);
+    t.add_cleanup(() => note.removeEventListener(name, record));
+  }
+  note.addEventListener("beforeinput", event => event.preventDefault(), {once: true});
+  await shortcut("z");
+  assert_equals(note.value, "BirchBirch");
+  assert_array_equals(events, ["beforeinput/historyUndo//true"]);
+  events.length = 0;
+  await shortcut("z");
+  assert_equals(note.value, "Birch");
+  assert_equals(note.selectionStart, 5);
+  assert_equals(note.selectionEnd, 5);
+  await shortcut("z", true);
+  assert_equals(note.value, "BirchBirch");
+  assert_array_equals(events, [
+    "beforeinput/historyUndo//true", "input/historyUndo//false",
+    "beforeinput/historyRedo//true", "input/historyRedo//false"
+  ]);
+}, "A canceled undo preserves both paste transactions and the second can be undone and redone");
+
+promise_test(async () => {
+  note.value = "a😀\nβb";
+  note.focus();
+  note.setSelectionRange(1, 5, "backward");
+  await shortcut("x");
+  assert_equals(note.value, "ab");
+  await shortcut("z");
+  assert_equals(note.value, "a😀\nβb");
+  assert_equals(note.selectionStart, 1);
+  assert_equals(note.selectionEnd, 5);
+  assert_equals(note.selectionDirection, "backward");
+  await shortcut("z", true);
+  assert_equals(note.value, "ab");
+  note.value = "saved";
+  await shortcut("z");
+  assert_equals(note.value, "saved");
+}, "Undo a multiline cut, restore the backward UTF-16 selection and discard history when the value is reset");
+
+promise_test(async () => {
+  room.value = "12345";
+  room.focus();
+  room.setSelectionRange(1, 4);
+  await shortcut("x");
+  assert_equals(room.value, "15");
+  room.readOnly = true;
+  await shortcut("z");
+  assert_equals(room.value, "15");
+  room.readOnly = false;
+  await shortcut("z");
+  assert_equals(room.value, "12345");
+  await shortcut("x");
+  room.type = "password";
+  room.type = "text";
+  await shortcut("z");
+  assert_equals(room.value, "15");
+}, "A read-only input rejects undo and changing the input type resets edit history");
+</script>
