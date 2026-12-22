@@ -202,6 +202,29 @@ key(document.activeElement,"Escape");
 openBrowserPanel("find");
 check("Find remembers its query across the menu",input.value==="missing");
 key(input,"Escape");
+{
+  const many = Array.from({length:30},(_,i)=>({...testTabs[0],id:String(i+1),title:"Desk "+i,active:i===29}));
+  updateChrome(many);
+  setSettings({sidebar:true,sidebarPanel:"tabs"});
+  const list = sidePart(".side-list");
+  const visible = () => {
+    const row = list.querySelector('[aria-current="true"]')?.getBoundingClientRect();
+    const box = list.getBoundingClientRect();
+    return row && row.top>=box.top-1 && row.bottom<=box.bottom+1;
+  };
+  check("sidebar reveals the selected last tab",list.scrollTop>0 && visible());
+  list.scrollTop=0;
+  updateChrome(many.map((t,i)=>i ? t : {...t,title:"Loaded"}));
+  check("background title preserves manual scroll",list.scrollTop===0 && !visible());
+  setSettings({sidebar:false});
+  setSettings({sidebar:true});
+  check("reopening tabs reveals selection",list.scrollTop>0 && visible());
+  updateChrome(many.map((t,i)=>({...t,active:i===0})));
+  check("sidebar follows first tab",visible());
+  updateChrome(many);
+  check("sidebar follows last tab",visible());
+  updateChrome(testTabs);
+}
 openBrowserPanel("bookmarks");
 check("keyboard sidebar",document.activeElement===byId("side-filter"));
 const bookmarkField = byId("side-filter");
@@ -733,10 +756,17 @@ for (const bytes of ["%2F","%3F","%23","%25","%0A","%E2%80%AE","%E2%80%8B","%ff"
 check("network locations are verbatim",displayedAddress("https://example.org/a%20b").endsWith("/a%20b"));
 updateChrome([{...beforeProof[0],url:proofUrl,title:proofUrl},...beforeProof.slice(1)]);
 check("local file at rest",input.value.includes(proofName) && titleOf(active())===proofName);
+const localPath = byId("file-path");
+check("resting file preserves name and suffix",getComputedStyle(localPath).visibility==="visible" &&
+  localPath.textContent===input.value && localPath.lastElementChild.textContent.startsWith("/"+proofName));
 focusAddress();
+check("editing has no abbreviated path",getComputedStyle(localPath).visibility==="hidden" &&
+  getComputedStyle(input).opacity==="1");
 check("editable address retains the exact URL",input.value===proofUrl && input.selectionEnd===proofUrl.length);
 key(input,"Escape");
 updateChrome(beforeProof);
+check("a network address never reuses local presentation",!input.classList.contains("local-path") &&
+  getComputedStyle(localPath).visibility==="hidden" && getComputedStyle(input).opacity==="1");
 check("file locations keep their anchor",tabLocation({url:"file:///a/home/note.html#s5"}).endsWith("/note.html#s5"));
 check("file locations keep query IDs",tabLocation({url:"file:///a/home/note.html?id=38#s5"}).endsWith("/note.html?id=38#s5"));
 updateBrowser({...state,reopenCount:1,reopenBatch:"dropped",reopenTitle:"River crossing",canReopen:true});

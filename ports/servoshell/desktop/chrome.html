@@ -359,12 +359,18 @@
   #nav button:enabled svg { stroke-width: 2; }
   #toolbar .tool { width: 32px; height: 32px; border-radius: 8px; }
   #urlbar { display: flex; align-items: center; flex: 0 1 760px; min-width: 120px; height: 32px; padding: 0 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); }
-  #urlbar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  #urlbar:has(input:focus) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   #urlbar .tool { width: 26px; height: 26px; border-radius: 6px; }
   #opening { flex: none; font-size: 12px; color: var(--accent); padding: 0 6px; }
   .finding #opening { display: none; }
   #urlbar .field { height: 100%; margin: 0 4px; }
   #urlbar #input, #urlbar #ghost { font-size: 14px; }
+  #file-path { display: none; }
+  #urlbar #file-path { position: absolute; inset: 0 4px; display: flex; align-items: center; font-size: 14px; white-space: pre; pointer-events: none; overflow: hidden; }
+  #file-path span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #file-path span:last-child { flex: none; max-width: max(50%, calc(100% - 58px)); }
+  #urlbar #input.local-path:not(:focus) { opacity: 0; }
+  #input:not(.local-path) ~ #file-path, #input:focus ~ #file-path { visibility: hidden; }
   #urlbar #crumb { height: 24px; margin-left: 2px; }
   #find-controls { display: flex; align-items: center; gap: 2px; flex: none; }
   .finding #urlbar .field { flex: 1 1 0; min-width: 54px; height: 26px; }
@@ -691,6 +697,7 @@
         <input id="input" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list"
                aria-label="Search, type an address, or pick a tab" autocomplete="off" spellcheck="false">
         <label id="ghost" for="input"></label>
+        <span id="file-path" aria-hidden="true">file:<span></span><span></span></span>
       </span>
       <kbd>Esc</kbd>
     </form>
@@ -1029,6 +1036,7 @@
     if (waiting && waiting.kind !== "permission" && name !== "dialog") return;
     if (classic && (name === "tag" || name === "corner")) name = "";
     surface = name;
+    if (name === "bar") input.classList.remove("local-path");
     if (name) byId("view-saved").hidden = true;
     const finding = classic && name === "bar" && view === "find";
     byId("toolbar").classList.toggle("finding", finding);
@@ -3324,6 +3332,17 @@
     const address = displayedAddress(addressOf(active()));
     input.value = openingAddress(active()) ? active().pending :
       browser.networkError || address.startsWith("file:") ? address : address.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
+    // Only elide parent directories in the resting local-file presentation.
+    // Keep the input value, accessible text and focus/edit path intact.
+    const path = byId("file-path");
+    const local = !openingAddress(active()) && address.startsWith("file:///");
+    input.classList.toggle("local-path", local);
+    if (local) {
+      const slash = address.split(/[?#]/, 1)[0].lastIndexOf("/");
+      const parent = address.slice(5, slash), leaf = address.slice(slash);
+      if (path.firstElementChild.textContent !== parent) path.firstElementChild.textContent = parent;
+      if (path.lastElementChild.textContent !== leaf) path.lastElementChild.textContent = leaf;
+    }
     input.scrollLeft = 0;
     input.setAttribute("aria-label", "Search or enter address");
     byId("ghost").textContent = "Search or enter address";
@@ -4379,6 +4398,7 @@
   // ==== sidebar (classic) ====
   let sideDragging = false;
   let sideDragWidth = 0, sideDrawn = "", sideHead = "";
+  let sideSelection;
   const sideFilter = {bookmarks: "", history: ""};
   const SIDE_PANELS = [["tabs", "Tabs", "drawer"], ["bookmarks", "Bookmarks", "bookmark"], ["history", "History", "clock"]];
   PATHS.route = '<path d="M1.75 8h6.5"/><circle cx="11" cy="8" r="2.75"/>';
@@ -4641,7 +4661,11 @@
     };
   }
   function renderSidebar() {
-    if (!classic || !settings.sidebar || lineDrag?.active) return;
+    if (!classic || !settings.sidebar) {
+      sideSelection = undefined;
+      return;
+    }
+    if (lineDrag?.active) return;
     const side = byId("sidebar");
     if (!side.firstChild) buildSidebar(side);
     if (!sideDragging) { side.classList.toggle("wide", sideWidth() >= 300); side.classList.toggle("mid", sideWidth() >= 260 && sideWidth() < 300); }
@@ -4656,7 +4680,12 @@
     if (filtered && field.value !== sideFilter[panel]) field.value = sideFilter[panel];
     filter.classList.toggle("filled", Boolean(filtered && sideFilter[panel]));
     const key = sideKey(panel, query);
-    if (key === sideDrawn) return;
+    // Follow external selection changes, but keep a deliberate scroll
+    // position through title, favicon and background tab updates.
+    const current = filtered ? undefined : active()?.id;
+    const reveal = current !== undefined && current !== sideSelection;
+    sideSelection = current;
+    if (key === sideDrawn && !reveal) return;
     sideDrawn = key;
     const head = panel + "\u0001" + query, moved = head !== sideHead, switched = !sideHead.startsWith(panel + "\u0001");
     sideHead = head;
@@ -4710,6 +4739,7 @@
       const rows = list.querySelectorAll(".row");
       rows[Math.min(place, rows.length - 1)]?.focus();
     }
+    if (reveal) list.querySelector('.row[aria-current="true"]')?.scrollIntoView({block: "nearest"});
   }
   // ==== end sidebar ====
 
