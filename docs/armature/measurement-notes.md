@@ -1,5 +1,35 @@
 # Armature: how the conformance numbers were measured
 
+## 21 December 2026 selector invalidation and Find
+
+Linux software rendering, two WPT workers. Each test file contributes its fraction
+of passing subtests or its own result when there are no subtests. The
+[Firefox 161.0 report][timing-firefox-report] contained all 149 public IDs.
+This run leaves the whole-suite total unchanged.
+
+* All 145 files in `css/selectors/invalidation/` scored 84.18% on `b0be0fc5809`
+  and 86.00% on release binary `327120f736b1` (SHA-256 prefix). Firefox scored
+  96.87%. WPT enables relative selectors. On the same 2,987 subtests, passes rose
+  from 2,598 to 2,858. There were 128 remaining failures and one timeout.
+  The initial traversal change lost eight cases involving complex selectors,
+  reproduced on repeat. The revised sibling invalidation removed the losses.
+  No outcome worsened across 3,132 matching file and subtest records. The final
+  two candidate runs agreed. Removed 264 obsolete failure expectations in ten
+  files. Four already passed on two baseline runs (media and dialog state).
+* The local regression `_mozilla/css/has-new-sibling.html` checks insertion
+  and replacement after a class mutation in another subtree. It passed. This
+  local case has no Firefox counterpart and contributes to neither score.
+* In `selection/`, `anchor-removal.html`, `removeAllRanges.html` and
+  `setBaseAndExtent.html` passed. Both checks in
+  `selection-focused-element-becomes-nonfocusable.html` failed. These four
+  files scored 75.00% against Firefox's 100.00%. Separate desktop checks cover
+  activation of a link found with the toolbar and focus after Escape.
+* The other 101 files repeat the previous batch. Their scores were unchanged.
+  The previously expected crash in `abort-document-load.html` remains.
+  The first 251-file release run took 86.8 seconds and reported only the 264
+  unexpected passes. The repeat after updating expectations took 79.1 seconds,
+  with 251 expected results. The runner emitted a semaphore cleanup warning on exit.
+
 ## 21 December 2026 relational selectors and keyboard navigation
 
 On Linux with software rendering and two workers, compared the same IDs in the

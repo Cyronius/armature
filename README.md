@@ -105,6 +105,8 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [Selector invalidation](docs/armature/measurement-notes.md#21-december-2026-selector-invalidation-and-find) | 145 | 96.87% | 86.00% |
+| [Selection API](docs/armature/measurement-notes.md#21-december-2026-selector-invalidation-and-find) | 4 | 100.00% | 75.00% |
 | [Relational selectors](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 26 | 100.00% | 96.15% |
 | [Keyboard scrolling and fragment focus](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 2 | 100.00% | 50.00% |
 | [Form control placeholders](docs/armature/measurement-notes.md#21-december-2026-control-selection-and-keyboard-focus) | 8 | 100.00% | 100.00% |
@@ -947,6 +949,7 @@ The arrow at the left of the tab strip opens tab search (Ctrl+Shift+A). Type par
 then press Enter to switch. Regular windows also list matches from other regular windows.
 The desktop controls whether another window can take focus. The wheel and arrows scroll the strip.
 Middle-click or Ctrl+click a link to open it in the background. Adding Shift brings the new tab forward.
+Shift+click a link to open a separate window.
 Ctrl+Tab and Ctrl+Shift+Tab cycle through the strip in display order. Ctrl+1 through Ctrl+8 select
 by position and Ctrl+9 selects the last tab. On Linux the Alt+number shortcuts work too.
 When connecting to another page, the bottom edge shows the destination. Press Escape or click
@@ -968,19 +971,23 @@ windows with their tab histories and selected tab. It excludes private windows a
   once to reopen the recoverable tabs together, including their groups and navigation history.
   Closing the selected tab chooses its right neighbor when available, then the left.
   Single tabs reopen in position. Undo retains adjacent same-document anchor steps.
-  For ten minutes, Undo can restore a reading position and
+  For ten minutes, Undo or an ordinary reload can restore a reading position and
   text in eligible blank fields at the same URL. These snapshots stay in memory in the regular
   window. Login pages, autocomplete opt-outs and private windows exclude text recovery.
   Dynamic forms and application state can still be lost. A reopened local file can retain
   neighboring file history without adding those paths to the saved session.
 - **The address field** selects the address on Ctrl/Cmd+L or a click. Typing searches tabs, bookmarks, history and
   commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter or Alt+Enter in a new tab). The
-  star bookmarks the page. Select it again to rename or remove the bookmark.
+  star or Ctrl/Cmd+D saves the page and selects its name for editing. Press Enter to save a new name.
+  To rename or remove a saved bookmark, use the star or right-click its toolbar or sidebar entry.
+  Shift+F10 opens the same menu on a focused entry.
   Hover a link or Tab to it to preview its destination.
   The zoom percentage resets page zoom when clicked. Switching tabs preserves an unfinished edit.
   Escape hides suggestions first. With suggestions closed, Escape cancels the edit.
 - **Find** (Ctrl/Cmd+F) shows the current match and count inside the toolbar as you type. Enter and
-  Shift+Enter move between matches. Escape returns to the page. F3 and Ctrl+G repeat the last Find.
+  Shift+Enter move between matches. A new search starts near the current reading position.
+  Escape returns to the page. If the match is in a link, press Enter to open it.
+  F3 and Ctrl+G repeat the last Find.
   Hold Shift to move backwards. After a match, Escape then Tab moves to the next focusable element
   from the match. F6 switches between page and toolbar.
 - [Classic usability report](docs/armature/classic-usability.md) and [paired browser tests](etc/classic/README.md).
@@ -1088,6 +1095,9 @@ the [WebNN notes](docs/armature/webnn.md).
 Per-area detail (what changed, what is still missing) is in [docs/armature](docs/armature/README.md), along with how the
 numbers above were measured.
 
+- Relative selectors remain experimental. Style updates now reach newly inserted nodes when a
+  change elsewhere widens the traversal. Some dynamic matches still fail. Enabling the preference
+  can cause long pauses on large pages. See the [desktop trials](docs/armature/classic-usability.md#web-11--the-missing-style-path).
 - CSS counter support still lacks some predefined and custom numbering systems, counter-style descriptors, and
   `CSSCounterStyleRule` mutation. Four reversed-list counter scope reftests still fail.
 - `margin-trim` still needs flex and grid item trimming and some block fragmentation cases; its WPT directory remains

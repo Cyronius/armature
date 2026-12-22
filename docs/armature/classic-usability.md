@@ -562,6 +562,187 @@ than a second to respond. Twitch, Commons and Al Jazeera hit driver navigation
 timeouts and all three produced some readable content on desktop. There were
 no panic-hook reports in the regular repeat. These gaps remain open.
 
+### Independent review of Round 6 · b0be0fc5809
+
+Method: dual-agent (A: alex6, jordan6, sam6, riley6, casey6, heavy6, convert6 · B: detector6)
+
+Seven fresh, isolated desktop sessions compared the pushed release with Firefox on local pages.
+Each reviewer chose a task. These scores measure different samples of the browsing experience
+each round. The before/after pairs below are the controlled replays.
+
+| Persona | Classic H1–10 | Classic | Firefox | Observation |
+|---|---|---:|---:|---|
+| Alex | 3 4 3 2 3 3 3 3 3 2 | 29 | 33 | Shift+Enter found the last ferry. Escape followed by Enter failed to open that link. Firefox gave it keyboard focus. |
+| Jordan | 3 3 4 3 3 2 3 3 3 2 | 29 | 35 | Saved sections 5 and 10, returned to 5 and renamed it. Identical titles and a misleading removal label made the correct entry hard to identify. |
+| Sam | 3 4 2 3 3 3 3 3 3 2 | 29 | 33 | At 200%, Tab after Find reached the next link. A new search after Back jumped from section 42 to 1. Ctrl+0 failed from the address field. |
+| Riley | 3 4 3 3 2 3 3 3 4 3 | 31 | 34 | Both retried a missing file and preserved text on Back and tab recovery. Ordinary reload erased an amended draft only in Classic. A long tooltip persisted across navigation. |
+| Casey | 3 4 4 4 3 3 4 3 4 4 | 36 | 34 | A form and interrupted search kept their focus. The hovered tab looked more active than the selected one. |
+| Heavy daily driver | 3 4 3 3 4 3 3 4 4 3 | 34 | 37 | Opened 24 background tabs and recovered a three-tab window. Shift+click replaced the directory. A recovered tab moved past its neighbor. |
+| Firefox convert | 3 4 4 3 4 2 3 3 4 3 | 33 | 34 | Saved and renamed a bookmark, corrected a sidebar search and recovered typing focus. Both the star and sidebar suggested deletion to reach Rename. |
+
+Classic **31.6/40** (221/7), Firefox **34.3/40** (240/7). Minimum **29**. Four reviewers
+scored below 32. The mean fell by 2.4 points. High-severity findings reset the streak to zero.
+
+The isolated static scan reported one padding warning on the address bar. The detector
+found normal vertical clearance at 100% and 120%. It did confirm the caret disappearing
+when editing the end of a long path. Browser overlays and screen-reader output were
+unavailable. Local workflows used isolated 1000 × 740 software-rendered windows.
+An initial auxiliary window launched with the wrong working directory was repeated
+from the repository root. The repeat loaded successfully.
+
+| Priority | ID | Reports | User impact and next check |
+|---|---|---:|---|
+| P0 experimental | WEB-11 | 3 runs | A layout panic with relative selectors enabled blocks rollout. Test sibling insertion and recheck YouTube. |
+| P1 | UX-43 | 1, twice | Keep eligible unsaved input across ordinary reload. Verify both named and unnamed fields, private windows and sensitive-field exclusions. |
+| P1 | UX-44 | 2 | Preserve reading position on new searches and allow Enter on a found link after Escape. Keep Tab behavior on plain text. |
+| P1 | UX-34 | 2 | People feared deleting a bookmark to rename it. Fix both entry points, offer a name at save time and acknowledge changes. |
+| P1 | UX-45 | detector | The address caret disappeared past the right edge, hiding edits. Check End, append, ArrowLeft, Home and Escape. |
+| P1 | WEB-10 | prior runs | Keep measuring slow focus and layout on IKEA. |
+| P2 | UX-41 | 2 | Distinguish the active match from the page at normal and high zoom. Show wraparound and keep matches away from the edge. |
+| P2 | UX-46 | 1 each | Make the active tab distinct under hover. Limit stale or oversized tooltips and dismiss on Escape. |
+| P2 | UX-47 | 1 | Honor Shift+click and preserve the position of a reopened child among its siblings. |
+| P2 | UX-40 | 1 | Reset zoom from the address editor. |
+| P2 | UX-33 | 1 | Distinguish anchors in bookmark lists and support editing without reopening. |
+| P2 | UX-48 | 1 | Check visited-link styling in controlled HTTP and local-file cases. Preserve history privacy. |
+| P3 | UX-49 | 1 each | De-emphasize the home field while editing the address. Improve discoverability of Reopen when the stack is empty. |
+
+### Round 7 · Preserve the reading position and the task
+
+#### First candidate
+
+The release built in 9 min 25 s. In the same new X11 window test, Firefox passed
+draft restoration and activating a found link. The pushed Round 6 binary failed both
+assertions after a successful typing check. The first Round 7 candidate passed them,
+including Back. Its separate unnamed-field trial recovered “river” while a private
+window and a field marked `autocomplete="off"` both reloaded empty. The synthetic
+bridge passed 97 checks and the release shell passed 44 unit tests.
+
+Three problems surfaced during verification.
+
+* The first bookmark name appeared selected while Ctrl+A selected the page behind
+  the editor. The shell must explicitly transfer the keyboard to the interface.
+* At 200%, the search outline drew a vertical stroke in the middle of “Section 42”.
+  The text was split across two paint fragments.
+* The selector traversal fix made 232 subtests pass and exposed eight failures
+  across the `:is()` and `:not()` complex-selector cases. All eight reproduced.
+  Four more unexpected passes already occurred on `b0be0fc5809`.
+
+#### WEB-11 · The missing style path
+
+A class change in one branch plus an insertion in its neighbor left an unstyled
+node during the subsequent width read. Relative matching had widened the traversal
+to the root after script had cleared dirty flags above the local subtree.
+[The reduced case](../../tests/wpt/mozilla/tests/css/has-new-sibling.html)
+checks both insertion and replacement. Before the change, the reduced probe
+reported the same unstyled-node panic as YouTube, a zero-width item and black
+text. The candidate produced 42 px and green text.
+
+A separate [three-site diagnostic](classic-review/observations-round7-has.tsv)
+used the first candidate (`a1218a718bb7` SHA-256 prefix) with the experimental
+selector preference, Linux software rendering and a 1280 × 800 content area.
+Firefox 162.0.1 was the live reference. Driver load and focus are milliseconds.
+RSS is in MiB. Each cell shows Classic / Firefox. These single cold visits
+under shared load test functionality and flag outliers. They cannot establish
+a general speed improvement.
+
+| Site | Load | Focus | RSS | Observed result |
+|---|---:|---:|---:|---|
+| GitLab | 6644 / 1419 | 49.4 / 12.1 | 564 / 1552 | The overlay is gone in the experiment. Header width and content placement differ. |
+| IKEA | 5498 / 1913 | 2142.7 / 9.0 | 627 / 1515 | Focus and scroll returned. A driver timeout required a separate desktop screenshot. Images remained blank. |
+| YouTube | 2191 / 1491 | 5.7 / 20.4 | 639 / 1915 | Search page rendered and Guide took focus. No panic in this run. Playback remains untested. |
+
+Keep `:has()` disabled by default while WEB-10 remains open. The fallback capture
+now reads the same preference overrides as its driver run. Timeouts remain in the ledger.
+
+#### Verification on the second candidate
+
+The rebuilt release (`327120f736b1` SHA-256 prefix) moves keyboard focus to
+the bookmark editor and paints the match across adjacent text fragments.
+When a nested sibling selector can reach below a neighboring element, layout
+now also visits its subtree. A second rebuild removed an unused import.
+
+All 14 matched checks are in **Browser workflows**, cases 53–66. These are
+repeatable comparisons for specific reports. The independent critique uses
+new tasks. The links below show screenshots in order of execution.
+
+| Issue | Before | After | Firefox | What to inspect |
+|---|---|---|---|---|
+| UX-41 | [Round 6](classic-review/workflows/53-r6.png) | [Round 7](classic-review/workflows/53-r7.png) | [Firefox](classic-review/workflows/53-ff.png) | Shift+Enter wraps and shows 3 of 3 on the last ferry. |
+| UX-44 | [Round 6](classic-review/workflows/54-r6.png) | [Round 7](classic-review/workflows/54-r7.png) | [Firefox](classic-review/workflows/54-ff.png) | Escape then Enter opens Fares to Seaport. |
+| UX-41 | [Round 6](classic-review/workflows/55-r6.png) | [Round 7](classic-review/workflows/55-r7.png) | [Firefox](classic-review/workflows/55-ff.png) | Section 42 has a continuous yellow highlight at 200%. |
+| UX-44 | [Round 6](classic-review/workflows/56-r6.png) | [Round 7](classic-review/workflows/56-r7.png) | [Firefox](classic-review/workflows/56-ff.png) | After Back, a new query finds river at 42 of 100. |
+| UX-40 | [Round 6](classic-review/workflows/57-r6.png) | [Round 7](classic-review/workflows/57-r7.png) | [Firefox](classic-review/workflows/57-ff.png) | Ctrl+0 resets the page from the address field. Check the different reading position after zoom. |
+| UX-43 | [Round 6](classic-review/workflows/58-r6.png) | [Round 7](classic-review/workflows/58-r7.png) | [Firefox](classic-review/workflows/58-ff.png) | The draft bridge 123q survives Ctrl+R. |
+| UX-46 | [Round 6](classic-review/workflows/59-r6.png) | [Round 7](classic-review/workflows/59-r7.png) | [Firefox](classic-review/workflows/59-ff.png) | The long tab hint stays within a compact box. |
+| UX-46 | [Round 6](classic-review/workflows/60-r6.png) | [Round 7](classic-review/workflows/60-r7.png) | [Firefox](classic-review/workflows/60-ff.png) | Back clears the hint even if the pointer stays still. |
+| UX-34 | [Round 6](classic-review/workflows/61-r6.png) | [Round 7](classic-review/workflows/61-r7.png) | [Firefox](classic-review/workflows/61-ff.png) | Ctrl+D saves the page and selects the name. |
+| UX-34 | [Round 6](classic-review/workflows/62-r6.png) | [Round 7](classic-review/workflows/62-r7.png) | [Firefox](classic-review/workflows/62-ff.png) | Enter commits river 5. The acknowledgement is small and transient. |
+| UX-45 | [Round 6](classic-review/workflows/63-r6.png) | [Round 7](classic-review/workflows/63-r7.png) | [Firefox](classic-review/workflows/63-ff.png) | The appended x and the end of East-shore.html remain visible. |
+| UX-45 | [Round 6](classic-review/workflows/64-r6.png) | [Round 7](classic-review/workflows/64-r7.png) | [Firefox](classic-review/workflows/64-ff.png) | Home shows the beginning of the URL again. |
+| UX-47 | [Round 6](classic-review/workflows/65-r6.png) | [Round 7](classic-review/workflows/65-r7.png) | [Firefox](classic-review/workflows/65-ff.png) | Reopened lines.html is third and keeps its opener. |
+| UX-47 | [Round 6](classic-review/workflows/66-r6.png) | [Round 7](classic-review/workflows/66-r7.png) | [Firefox](classic-review/workflows/66-ff.png) | Shift+click creates a window with a single tab. |
+
+Other changes distinguish the selected tab under hover, dismiss hints on Escape
+and allow renaming from the sidebar and bookmarks bar. The regular release
+again recovered text in an unnamed input while the autocomplete opt-out and
+private profile stayed empty. The snapshot requires the same URL, still-empty
+fields and a matching identity. It cannot recover arbitrary application state.
+
+The experimental retest repeated the three visits with the same preference.
+The YouTube prompt returned without the panic, with some navigation controls
+missing. GitLab still put the file list below the fold. IKEA reached interactive
+state, missed the ten-second load cutoff and timed out taking a screenshot.
+A separate headed capture still lacked the product images.
+
+| Site | Load | Focus | RSS |
+|---|---:|---:|---:|
+| GitLab | 10161 / 1596 | 44.2 / 12.2 | 577 / 1557 |
+| IKEA | — / 1741 | 1708.8 / 14.9 | 622 / 1584 |
+| YouTube | 2913 / 3200 | 5.1 / 17.6 | 619 / 1806 |
+
+#### Regular release comparison
+
+[17 regular visits](classic-review/observations-round7.tsv) with matching Firefox
+visits, same method and an optional section jump. The subset covers the search
+pages, reading and documentation tasks, repositories, and sites with previous
+crashes or slow responses. Each median uses the available observations.
+Differences in load completion and page content limit speed comparisons.
+
+| 17-site subset | Original Classic | Round 4 Classic | Round 7 Classic | Round 7 Firefox |
+|---|---:|---:|---:|---:|
+| Median load ms (completed) | 1171 (14) | 1251.5 (16) | 974.5 (14) | 989 (17) |
+| Median focus ms (measured) | 11.1 (14) | 15.9 (17) | 20.2 (16) | 20.5 (17) |
+| Median RSS MiB (measured) | 507 (17) | 535 (17) | 531.5 (16) | 1480 (17) |
+| Focus succeeded | 13 | 16 | 16 | 17 |
+| Downward scroll moved | 10 | 12 | 13 | 13 |
+| Return to original offset | 14 | 17 | 16 | 14 |
+
+Both browsers completed the two applicable section jumps, on MDN and IKEA.
+The Guardian, Reddit and Figma timed out during capture. Their focus times
+were 4215.9, 2228.9 and 1438.6 ms. Twitch again timed out in navigation.
+The separate desktop captures preserve those four failures in the ledger.
+The Guardian and IKEA missed the load cutoff. The GitLab overlay persists
+with default settings. Discourse delivers a simpler topic list. Investigate
+the response and application startup before assuming a layout cause.
+
+#### Release checks
+
+* Release build succeeded. All 44 release shell unit tests, 97 frontend checks,
+  six recovery checks and the desktop draft, Find and Back test passed.
+* In [251 WPT files](measurement-notes.md#21-december-2026-selector-invalidation-and-find)
+  all results matched expectations on repeat. Relative invalidation gained
+  260 subtests with zero losses. The focused 145-file score rose from 84.18%
+  to 86.00%. Existing failures, including the abort test crash, still count.
+* Scoped Python and Rust formatting and diff checks passed. Repository tidy
+  remains blocked by existing EyeDropper specification comments, a missing
+  final newline and dependency checks. The unrelated local edit to
+  `components/script/coop.rs` stayed outside the release and commits.
+* Firefox displayed both the offline review and the standalone comparison
+  of following a found link. Use **Review details** to switch rounds and
+  **Compare** for the paired task.
+* Branch `improvement/classic-daily-driver` contains `9145ee3f49b` (browser
+  and regressions), `60bb5f3ab67` (expectations) and `485ad5cc5df` (viewer and evidence).
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`
