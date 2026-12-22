@@ -436,6 +436,12 @@ impl Activatable for HTMLAnchorElement {
         target: &EventTarget,
     ) {
         let element = self.as_element();
+        // An editor click places the insertion point. Check at activation
+        // time since mousedown can itself switch the link into editing mode.
+        // Scripted click() retains its usual activation behavior.
+        if event.IsTrusted() && element.upcast::<Node>().is_editable_or_editing_host() {
+            return;
+        }
         let mouse_event = event.downcast::<MouseEvent>().unwrap();
         let mut ismap_suffix = None;
 
