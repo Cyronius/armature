@@ -1,0 +1,7 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="files" viewBox="0 0 24 24"><path d="M2 4h8l3 3h9v13H2Z"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M2 13h5v8H2zM10 8h5v13h-5zM18 3h4v18h-4z"/></symbol>
+</svg>

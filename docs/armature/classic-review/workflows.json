@@ -2278,7 +2278,175 @@
       "Rendering",
       "Why the columns stack",
       "",
-      "Each section is 890 px wide. The top uses the container shorthand. The bottom sets name and type separately. Only the latter works with experimental queries enabled. Press F to compare with Firefox."
+      "Each section is 890 px wide. The first uses the container shorthand and the second uses separate properties. Compare the desktop defaults, the Round 24 experiment and Firefox."
+    ],
+    [
+      "Forms",
+      "Append to a prefilled handoff",
+      "",
+      "Check three rows, click in the note and press Ctrl+End. Type hold. Check whether it landed after the period."
+    ],
+    [
+      "Forms",
+      "Reopen a checklist and draft",
+      "",
+      "Press Ctrl+W and Ctrl+Shift+T. Look at all three checkmarks and the appended note. The title includes the field value and focus state."
+    ],
+    [
+      "Forms",
+      "Type immediately after Reopen",
+      "",
+      "Click the close button and then Reopen tab. Without clicking in the field, type a space and 2h. Both the checks and note should survive."
+    ],
+    [
+      "Editing",
+      "Change the decision",
+      "",
+      "In the restored field, press Ctrl+Home then Ctrl+Shift+End and type send. Check where the new word lands."
+    ],
+    [
+      "Forms",
+      "Finish the expense claim",
+      "",
+      "Close the claim with its tab button. Use Reopen tab and keep typing. The complete memo should read parking 12 lunch 32.50."
+    ],
+    [
+      "Tabs",
+      "Look along the tab strip",
+      "",
+      "Open 12 reports behind this editor. Click the right scroll arrow. Did the page keep keyboard focus?"
+    ],
+    [
+      "Tabs",
+      "Continue typing after panning",
+      "",
+      "Without touching the editor, type a space and 2h. Look for the characters at the end of the note."
+    ],
+    [
+      "Tabs",
+      "Find the first tab again",
+      "",
+      "Press Alt+1 while the first tab is active but offscreen. Check the left edge of the tab strip."
+    ],
+    [
+      "Find",
+      "Resume Find on the current result",
+      "",
+      "Find mint in Oak prices, press Escape and reopen Find. Compare the current highlight on line 10 and the counter."
+    ],
+    [
+      "Find",
+      "Keep the reading position",
+      "",
+      "Close Find, press Page Down, then reopen Find. The current match is above the viewport. Check the scroll offset in the title."
+    ],
+    [
+      "Find",
+      "Continue from the saved result",
+      "",
+      "Press Enter. Check the new highlight at line 20 and the match count."
+    ],
+    [
+      "Find",
+      "Wrap to the first match",
+      "",
+      "Continue past the last result. Look for the direction in the count."
+    ],
+    [
+      "Help",
+      "Search with an ordinary question",
+      "",
+      "Open Help and shortcuts from the menu. Type how to save. Compare the list of commands and their shortcuts."
+    ],
+    [
+      "Help",
+      "Recover from an unknown command",
+      "",
+      "Append xy to the same query. Check the examples and whether an unavailable action is offered."
+    ],
+    [
+      "Bookmarks",
+      "Filter the saved page",
+      "",
+      "Bookmark Field notes, open the sidebar and type field. Compare the vertical position with the cleared search in the next frame. Firefox uses its own sidebar focus and folder controls."
+    ],
+    [
+      "Bookmarks",
+      "Clear the filter",
+      "",
+      "Select the query and delete it. Watch the position of Field notes and look for Edit bookmark."
+    ],
+    [
+      "Bookmarks",
+      "Remove at 390 pixels",
+      "",
+      "Remove the bookmark and resize to 390 px. Look for both Undo and the main menu."
+    ],
+    [
+      "Bookmarks",
+      "Remove at 320 pixels",
+      "",
+      "While the notice is up, resize to 320 px. Check the right edge of the navigation toolbar."
+    ],
+    [
+      "Bookmarks",
+      "Save again",
+      "",
+      "Before the old Undo expires, save the same page again with Ctrl+D and Enter. Look for any stale action."
+    ],
+    [
+      "Find",
+      "Wrap to the last result",
+      "",
+      "At 320 px find river in Field notes and press Shift+Enter. Check the end signal, count and query."
+    ],
+    [
+      "Find",
+      "Clear both filters",
+      "",
+      "Search for riv and enable Match case and Whole words at 320 px. Look for Clear alongside the two filter buttons."
+    ],
+    [
+      "Find",
+      "Bring back the results",
+      "",
+      "Click Clear at the right edge of Find. Compare the counter and check which filters are active."
+    ],
+    [
+      "Tabs",
+      "Open reports from an index",
+      "",
+      "Open Report 1 and Report 2 with the middle button. Visit the first report and go back to the index. Middle-click 3 and 4. Read the order of the four titles."
+    ],
+    [
+      "Tabs",
+      "Switch to the new report",
+      "",
+      "Press Alt+2 after returning to the reports index and opening two more tabs in the background. Which report is next?"
+    ],
+    [
+      "Rendering",
+      "Load project icons from a shared file",
+      "",
+      "Each pair uses the same two shapes. The right column references a separate SVG served by the same host. Press F for Firefox."
+    ],
+    [
+      "Websites",
+      "Fit the GitLab project beside its files",
+      "",
+      "Compare the number of visible file rows. The new layout still lacks the small icons in the navigation and file list. Press F for Firefox."
+    ],
+    [
+      "Websites",
+      "Wait for the first Bluesky target",
+      "",
+      "Use the right menu to see each follow-up. The first retry still lacks a focus target. A separate visit after six more seconds shows a dialog over the feed."
+    ],
+    [
+      "Websites",
+      "Recheck a blank Trello page",
+      "",
+      "The Round 25 capture is nearly white. Choose First retry on the right for the same build or press F for Firefox. Keep the blank attempt in the results."
     ]
   ],
   "series": {
@@ -6422,6 +6590,146 @@
         "image": "workflows/380-r24.png",
         "note": "Round 24 · Classic",
         "title": "Project columns"
+      },
+      "381": {
+        "image": "workflows/381-r24.png",
+        "note": "Append to a prefilled handoff",
+        "title": "Append to a prefilled handoff"
+      },
+      "382": {
+        "image": "workflows/382-r24.png",
+        "note": "Reopen a checklist and draft",
+        "title": "Reopen a checklist and draft"
+      },
+      "383": {
+        "image": "workflows/383-r24.png",
+        "note": "Type immediately after Reopen",
+        "title": "Type immediately after Reopen"
+      },
+      "384": {
+        "image": "workflows/384-r24.png",
+        "note": "Change the decision",
+        "title": "Change the decision"
+      },
+      "385": {
+        "image": "workflows/385-r24.png",
+        "note": "Finish the expense claim",
+        "title": "Finish the expense claim"
+      },
+      "386": {
+        "image": "workflows/386-r24.png",
+        "note": "Look along the tab strip",
+        "title": "Look along the tab strip"
+      },
+      "387": {
+        "image": "workflows/387-r24.png",
+        "note": "Continue typing after panning",
+        "title": "Continue typing after panning"
+      },
+      "388": {
+        "image": "workflows/388-r24.png",
+        "note": "Find the first tab again",
+        "title": "Find the first tab again"
+      },
+      "389": {
+        "image": "workflows/389-r24.png",
+        "note": "Resume Find on the current result",
+        "title": "Resume Find on the current result"
+      },
+      "390": {
+        "image": "workflows/390-r24.png",
+        "note": "Keep the reading position",
+        "title": "Keep the reading position"
+      },
+      "391": {
+        "image": "workflows/391-r24.png",
+        "note": "Continue from the saved result",
+        "title": "Continue from the saved result"
+      },
+      "392": {
+        "image": "workflows/392-r24.png",
+        "note": "Wrap to the first match",
+        "title": "Wrap to the first match"
+      },
+      "393": {
+        "image": "workflows/393-r24.png",
+        "note": "Search with an ordinary question",
+        "title": "Search with an ordinary question"
+      },
+      "394": {
+        "image": "workflows/394-r24.png",
+        "note": "Recover from an unknown command",
+        "title": "Recover from an unknown command"
+      },
+      "395": {
+        "image": "workflows/395-r24.png",
+        "note": "Filter the saved page",
+        "title": "Filter the saved page"
+      },
+      "396": {
+        "image": "workflows/396-r24.png",
+        "note": "Clear the filter",
+        "title": "Clear the filter"
+      },
+      "397": {
+        "image": "workflows/397-r24.png",
+        "note": "Remove at 390 pixels",
+        "title": "Remove at 390 pixels"
+      },
+      "398": {
+        "image": "workflows/398-r24.png",
+        "note": "Remove at 320 pixels",
+        "title": "Remove at 320 pixels"
+      },
+      "399": {
+        "image": "workflows/399-r24.png",
+        "note": "Save again",
+        "title": "Save again"
+      },
+      "400": {
+        "image": "workflows/400-r24.png",
+        "note": "Wrap to the last result",
+        "title": "Wrap to the last result"
+      },
+      "401": {
+        "image": "workflows/401-r24.png",
+        "note": "Clear both filters",
+        "title": "Clear both filters"
+      },
+      "402": {
+        "image": "workflows/402-r24.png",
+        "note": "Bring back the results",
+        "title": "Bring back the results"
+      },
+      "403": {
+        "image": "workflows/403-r24.png",
+        "note": "Open reports from an index",
+        "title": "Open reports from an index"
+      },
+      "404": {
+        "image": "workflows/404-r24.png",
+        "note": "Switch to the new report",
+        "title": "Switch to the new report"
+      },
+      "405": {
+        "image": "workflows/405-r24.png",
+        "title": "Project icons",
+        "note": "Project icons"
+      },
+      "406": {
+        "image": "workflows/406-r24.webp",
+        "title": "178 links · target focused",
+        "note": "178 links · target focused"
+      },
+      "407": {
+        "image": "workflows/407-r24.webp",
+        "title": "3 links · target focused",
+        "note": "3 links · target focused"
+      },
+      "408": {
+        "image": "workflows/408-r24.webp",
+        "title": "90 links · target focused",
+        "note": "90 links · target focused"
       }
     },
     "Round 24 · Experimental container queries": {
@@ -6429,6 +6737,201 @@
         "image": "workflows/380-cq.png",
         "note": "Round 24 · Experimental container queries",
         "title": "Project columns"
+      }
+    },
+    "Round 25 · Classic": {
+      "380": {
+        "image": "workflows/380-r25.png",
+        "note": "Project columns",
+        "title": "Project columns"
+      },
+      "381": {
+        "image": "workflows/381-r25.png",
+        "note": "Append to a prefilled handoff",
+        "title": "Append to a prefilled handoff"
+      },
+      "382": {
+        "image": "workflows/382-r25.png",
+        "note": "Reopen a checklist and draft",
+        "title": "Reopen a checklist and draft"
+      },
+      "383": {
+        "image": "workflows/383-r25.png",
+        "note": "Type immediately after Reopen",
+        "title": "Type immediately after Reopen"
+      },
+      "384": {
+        "image": "workflows/384-r25.png",
+        "note": "Change the decision",
+        "title": "Change the decision"
+      },
+      "385": {
+        "image": "workflows/385-r25.png",
+        "note": "Finish the expense claim",
+        "title": "Finish the expense claim"
+      },
+      "386": {
+        "image": "workflows/386-r25.png",
+        "note": "Look along the tab strip",
+        "title": "Look along the tab strip"
+      },
+      "387": {
+        "image": "workflows/387-r25.png",
+        "note": "Continue typing after panning",
+        "title": "Continue typing after panning"
+      },
+      "388": {
+        "image": "workflows/388-r25.png",
+        "note": "Find the first tab again",
+        "title": "Find the first tab again"
+      },
+      "389": {
+        "image": "workflows/389-r25.png",
+        "note": "Resume Find on the current result",
+        "title": "Resume Find on the current result"
+      },
+      "390": {
+        "image": "workflows/390-r25.png",
+        "note": "Keep the reading position",
+        "title": "Keep the reading position"
+      },
+      "391": {
+        "image": "workflows/391-r25.png",
+        "note": "Continue from the saved result",
+        "title": "Continue from the saved result"
+      },
+      "392": {
+        "image": "workflows/392-r25.png",
+        "note": "Wrap to the first match",
+        "title": "Wrap to the first match"
+      },
+      "393": {
+        "image": "workflows/393-r25.png",
+        "note": "Search with an ordinary question",
+        "title": "Search with an ordinary question"
+      },
+      "394": {
+        "image": "workflows/394-r25.png",
+        "note": "Recover from an unknown command",
+        "title": "Recover from an unknown command"
+      },
+      "395": {
+        "image": "workflows/395-r25.png",
+        "note": "Filter the saved page",
+        "title": "Filter the saved page"
+      },
+      "396": {
+        "image": "workflows/396-r25.png",
+        "note": "Clear the filter",
+        "title": "Clear the filter"
+      },
+      "397": {
+        "image": "workflows/397-r25.png",
+        "note": "Remove at 390 pixels",
+        "title": "Remove at 390 pixels"
+      },
+      "398": {
+        "image": "workflows/398-r25.png",
+        "note": "Remove at 320 pixels",
+        "title": "Remove at 320 pixels"
+      },
+      "399": {
+        "image": "workflows/399-r25.png",
+        "note": "Save again",
+        "title": "Save again"
+      },
+      "400": {
+        "image": "workflows/400-r25.png",
+        "note": "Wrap to the last result",
+        "title": "Wrap to the last result"
+      },
+      "401": {
+        "image": "workflows/401-r25.png",
+        "note": "Clear both filters",
+        "title": "Clear both filters"
+      },
+      "402": {
+        "image": "workflows/402-r25.png",
+        "note": "Bring back the results",
+        "title": "Bring back the results"
+      },
+      "403": {
+        "image": "workflows/403-r25.png",
+        "note": "Open reports from an index",
+        "title": "Open reports from an index"
+      },
+      "404": {
+        "image": "workflows/404-r25.png",
+        "note": "Switch to the new report",
+        "title": "Switch to the new report"
+      },
+      "405": {
+        "image": "workflows/405-r25.png",
+        "title": "Project icons",
+        "note": "Project icons"
+      },
+      "406": {
+        "image": "workflows/406-r25.webp",
+        "title": "197 links · target focused",
+        "note": "197 links · target focused"
+      },
+      "407": {
+        "image": "workflows/407-r25.webp",
+        "title": "3 links · no focused target",
+        "note": "3 links · no focused target"
+      },
+      "408": {
+        "image": "workflows/408-r25.webp",
+        "title": "2 links · no focused target",
+        "note": "2 links · no focused target"
+      }
+    },
+    "Round 25 · First retry": {
+      "407": {
+        "image": "workflows/407-first.webp",
+        "title": "0 links · no focused target",
+        "note": "0 links · no focused target"
+      },
+      "408": {
+        "image": "workflows/408-first.webp",
+        "title": "92 links · target focused",
+        "note": "92 links · target focused"
+      }
+    },
+    "Round 25 · Queries off": {
+      "407": {
+        "image": "workflows/407-off.webp",
+        "title": "3 links · target focused",
+        "note": "3 links · target focused"
+      },
+      "408": {
+        "image": "workflows/408-off.webp",
+        "title": "92 links · target focused",
+        "note": "92 links · target focused"
+      }
+    },
+    "Round 25 · Second retry": {
+      "407": {
+        "image": "workflows/407-second.webp",
+        "title": "3 links · target focused",
+        "note": "3 links · target focused"
+      },
+      "408": {
+        "image": "workflows/408-second.webp",
+        "title": "92 links · target focused",
+        "note": "92 links · target focused"
+      }
+    },
+    "Round 25 · Six seconds later": {
+      "407": {
+        "image": "workflows/407-later.webp",
+        "title": "99 links · target focused",
+        "note": "99 links · target focused"
+      },
+      "408": {
+        "image": "workflows/408-later.webp",
+        "title": "92 links · target focused",
+        "note": "92 links · target focused"
       }
     },
     "Firefox": {
@@ -8581,6 +9084,91 @@
         "image": "workflows/380-ff.png",
         "note": "Firefox",
         "title": "Project columns"
+      },
+      "381": {
+        "image": "workflows/381-ff.png",
+        "note": "Append to a prefilled handoff",
+        "title": "Append to a prefilled handoff"
+      },
+      "382": {
+        "image": "workflows/382-ff.png",
+        "note": "Reopen a checklist and draft",
+        "title": "Reopen a checklist and draft"
+      },
+      "386": {
+        "image": "workflows/386-ff.png",
+        "note": "Look along the tab strip",
+        "title": "Look along the tab strip"
+      },
+      "387": {
+        "image": "workflows/387-ff.png",
+        "note": "Continue typing after panning",
+        "title": "Continue typing after panning"
+      },
+      "388": {
+        "image": "workflows/388-ff.png",
+        "note": "Find the first tab again",
+        "title": "Find the first tab again"
+      },
+      "389": {
+        "image": "workflows/389-ff.png",
+        "note": "Resume Find on the current result",
+        "title": "Resume Find on the current result"
+      },
+      "390": {
+        "image": "workflows/390-ff.png",
+        "note": "Keep the reading position",
+        "title": "Keep the reading position"
+      },
+      "391": {
+        "image": "workflows/391-ff.png",
+        "note": "Continue from the saved result",
+        "title": "Continue from the saved result"
+      },
+      "392": {
+        "image": "workflows/392-ff.png",
+        "note": "Wrap to the first match",
+        "title": "Wrap to the first match"
+      },
+      "395": {
+        "image": "workflows/395-ff.png",
+        "note": "Filter the saved page",
+        "title": "Filter the saved page"
+      },
+      "396": {
+        "image": "workflows/396-ff.png",
+        "note": "Clear the filter",
+        "title": "Clear the filter"
+      },
+      "403": {
+        "image": "workflows/403-ff.png",
+        "note": "Open reports from an index",
+        "title": "Open reports from an index"
+      },
+      "404": {
+        "image": "workflows/404-ff.png",
+        "note": "Switch to the new report",
+        "title": "Switch to the new report"
+      },
+      "405": {
+        "image": "workflows/405-ff.png",
+        "title": "Project icons",
+        "note": "Project icons"
+      },
+      "406": {
+        "image": "workflows/406-ff.webp",
+        "title": "197 links · target focused",
+        "note": "197 links · target focused"
+      },
+      "407": {
+        "image": "workflows/407-ff.webp",
+        "title": "13 links · target focused",
+        "note": "13 links · target focused"
+      },
+      "408": {
+        "image": "workflows/408-ff.webp",
+        "title": "94 links · target focused",
+        "note": "94 links · target focused"
       }
     }
   }

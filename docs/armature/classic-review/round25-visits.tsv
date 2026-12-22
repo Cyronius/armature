@@ -1,0 +1,45 @@
+visit	release	site	browser	utc	settle	load	response	pageMs	links	focused	scroll	back	peakMiB	screenshot	error
+round24-post	f785f0f30df1	12	armature	2026-12-22T13:56:48Z	0	6604	35.9	27.9	178	True		True	561	True	—
+round24-post	Mozilla Firefox 162.0.2	12	firefox	2026-12-22T13:56:54Z	0	1647	13.9	3	197	True		True	1517	True	—
+round24-post	f785f0f30df1	19	armature	2026-12-22T13:58:19Z	0	3441	4183.2	18.8	362	True	True	True	1138	False	timed out
+round24-post	Mozilla Firefox 162.0.2	19	firefox	2026-12-22T13:58:03Z	0	4955	17.8	2	362	True	True	True	3767	True	—
+round24-post	f785f0f30df1	22	armature	2026-12-22T13:59:20Z	0	2274	6.3	2.1	3	True	True	True	557	True	—
+round24-post	Mozilla Firefox 162.0.2	22	firefox	2026-12-22T13:59:28Z	0	2280	500.1	10	13	True	True	True	1542	True	—
+round24-post	f785f0f30df1	44	armature	2026-12-22T13:59:15Z	0	865	6.1	3.8	90	True	True	True	582	True	—
+round24-post	Mozilla Firefox 162.0.2	44	firefox	2026-12-22T13:59:23Z	0	3041	17.7	9	94	True	True	True	2430	True	—
+round25	42ace5eb25c3	12	armature	2026-12-22T14:34:54Z	0	6466	52.4	48.2	197	True		True	626	True	—
+round25	Mozilla Firefox 162.0.2	12	firefox	2026-12-22T14:35:00Z	0	1436	8.2	2	197	True		True	1534	True	—
+round25	42ace5eb25c3	19	armature	2026-12-22T14:36:58Z	0		4066.9	26.3	369	True	True	True	1037	False	timed out
+round25	Mozilla Firefox 162.0.2	19	firefox	2026-12-22T14:36:36Z	0		13.8	4	369	True	True	True	3639	True	—
+round25	42ace5eb25c3	22	armature	2026-12-22T14:37:50Z	0	1635	2.2		3	False	True	True	579	True	—
+round25	Mozilla Firefox 162.0.2	22	firefox	2026-12-22T14:37:56Z	0	1993	402.3	7	13	True	True	True	1554	True	—
+round25	42ace5eb25c3	44	armature	2026-12-22T14:37:32Z	0	2497	2.8		2	False		True	734	True	—
+round25	Mozilla Firefox 162.0.2	44	firefox	2026-12-22T14:37:39Z	0	2764	14.5	7	94	True	True	True	2400	True	—
+revisit25-on	42ace5eb25c3	22	armature	2026-12-22T14:39:56Z	0	2186	185.0		0	False	True	True	540	True	—
+revisit25-on	Mozilla Firefox 162.0.2	22	firefox	2026-12-22T14:40:03Z	0	2508	24.2	9	13	True	True	True	1448	True	—
+revisit25-on	42ace5eb25c3	44	armature	2026-12-22T14:40:06Z	0	826	6.0	3.6	92	True	True	True	588	True	—
+revisit25-on	Mozilla Firefox 162.0.2	44	firefox	2026-12-22T14:40:11Z	0	1468	15.8	7	94	True	True	True	2318	True	—
+revisit25-off	42ace5eb25c3	22	armature	2026-12-22T14:40:17Z	0	2758	9.6	4.1	3	True	True	True	611	True	—
+revisit25-off	Mozilla Firefox 162.0.2	22	firefox	2026-12-22T14:40:24Z	0	2000	476.9	9	13	True	True	True	1536	True	—
+revisit25-off	42ace5eb25c3	44	armature	2026-12-22T14:40:27Z	0	588	12.1	2.9	92	True	True	True	590	True	—
+revisit25-off	Mozilla Firefox 162.0.2	44	firefox	2026-12-22T14:40:34Z	0	3019	15.6	9	94	True	True	True	2439	True	—
+revisit25-old	f785f0f30df1	22	armature	2026-12-22T14:40:39Z	0	1804	9.1	3.1	3	True	True	True	593	True	—
+revisit25-old	Mozilla Firefox 162.0.2	22	firefox	2026-12-22T14:40:46Z	0	1877	22.0	11	13	True	True	True	1513	True	—
+revisit25-old	f785f0f30df1	44	armature	2026-12-22T14:40:50Z	0	1993	9.5	6.3	94	True	True	True	966	True	—
+revisit25-old	Mozilla Firefox 162.0.2	44	firefox	2026-12-22T14:40:57Z	0	2766	17.7	8	94	True	True	True	2362	True	—
+revisit25-on2	42ace5eb25c3	22	armature	2026-12-22T14:41:02Z	0	1646	7.7	2.8	3	True	True	True	610	True	—
+revisit25-on2	Mozilla Firefox 162.0.2	22	firefox	2026-12-22T14:41:10Z	0	3034	21.5	10	3	True	True	True	1508	True	—
+revisit25-on2	42ace5eb25c3	44	armature	2026-12-22T14:41:12Z	0	817	7.0	4.1	92	True	True	True	594	True	—
+revisit25-on2	Mozilla Firefox 162.0.2	44	firefox	2026-12-22T14:41:21Z	0	3265	19.1	10	94	True	True	True	2391	True	—
+revisit25-delayed	42ace5eb25c3	22	armature	2026-12-22T14:41:31Z	6.0	2001	17.5	14.1	99	True	True	True	666	True	—
+revisit25-delayed	Mozilla Firefox 162.0.2	22	firefox	2026-12-22T14:41:44Z	6.0	1945	7.8	3	105	True	True	True	1537	True	—
+revisit25-delayed	42ace5eb25c3	44	armature	2026-12-22T14:41:52Z	6.0	669	8.4	4.0	92	True	True	True	563	True	—
+revisit25-delayed	Mozilla Firefox 162.0.2	44	firefox	2026-12-22T14:42:06Z	6.0	3068	17.4	9	94	True	True	True	2425	True	—
+shutdown25	789045bf2442	12	armature	2026-12-22T14:46:27Z	0	7439	24.4	21.7	200	True		True	576	True	—
+shutdown25	Mozilla Firefox 162.0.2	12	firefox	2026-12-22T14:46:34Z	0	1579	15.2	1	200	True		True	1468	True	—
+shutdown25	789045bf2442	19	armature	2026-12-22T14:47:01Z	0		4047.8	21.4	369	True	True	True	1048	False	timed out
+shutdown25	Mozilla Firefox 162.0.2	19	firefox	2026-12-22T14:46:39Z	0	740	20.2	7	365	True	True	True	1627	True	—
+shutdown25	789045bf2442	22	armature	2026-12-22T14:47:05Z	0	2770	6.2	2.5	3	True	True	True	573	True	—
+shutdown25	Mozilla Firefox 162.0.2	22	firefox	2026-12-22T14:47:11Z	0	1515	14.2	6	103	True	True	True	1598	True	—
+shutdown25	789045bf2442	44	armature	2026-12-22T14:47:13Z	0	808	8.1	5.4	92	True	True	True	559	True	—
+shutdown25	Mozilla Firefox 162.0.2	44	firefox	2026-12-22T14:47:21Z	0	2822	14.8	6	94	True	True	True	2429	True	—

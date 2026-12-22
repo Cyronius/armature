@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Project navigation icons</title>
+<style>
+  body { margin: 52px auto; width: min(90%, 780px); font: 18px/1.5 system-ui; color: #162c42 }
+  h1 { font-size: 28px; margin: 0 }
+  h2 { font-size: 19px; border-bottom: 1px solid #bdccd7; padding-bottom: 10px }
+  main { display: grid; grid-template-columns: repeat(2, 1fr); gap: 42px }
+  section p { display: flex; align-items: center; gap: 18px }
+  p svg { width: 32px; height: 32px; fill: currentColor; color: #165fa8 }
+  section p:last-of-type svg { color: #147853 }
+  output { color: #41556a; font-size: 15px }
+  @media (max-width: 540px) { main { grid-template-columns: 1fr } }
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="files" viewBox="0 0 24 24"><path d="M2 4h8l3 3h9v13H2Z"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M2 13h5v8H2zM10 8h5v13h-5zM18 3h4v18h-4z"/></symbol>
+</svg>
+<h1>Project navigation</h1>
+<p>Both columns should have a blue folder and a green chart.</p>
+<main>
+  <section>
+    <h2>Icons in this page</h2>
+    <p><svg aria-hidden="true"><use href="#files"/></svg>Browse files</p>
+    <p><svg aria-hidden="true"><use xlink:href="#chart"/></svg>Activity</p>
+    <output></output>
+  </section>
+  <section>
+    <h2>Icons from a shared SVG file</h2>
+    <p><svg aria-hidden="true"><use href="icons.svg#files"/></svg>Browse files</p>
+    <p><svg aria-hidden="true"><use xlink:href="icons.svg#chart"/></svg>Activity</p>
+    <output></output>
+  </section>
+</main>
+<script>
+addEventListener("load", () => {
+  for (const section of document.querySelectorAll("section")) {
+    const icons = Array.from(section.querySelectorAll("use"), use => use.getBoundingClientRect());
+    const count = icons.filter(rect => rect.width && rect.height).length;
+    section.querySelector("output").textContent = count + " of 2 icons have nonempty bounds";
+  }
+});
+</script>

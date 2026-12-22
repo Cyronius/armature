@@ -156,6 +156,20 @@ dialog p{max-width:76ch;color:var(--muted)}
 <h2 id="review-title">Classic usability</h2>
 <div id="targets" aria-label="Latest review progress"></div>
 <div id="findings"></div>
+<details id="linkTiming" hidden>
+<summary>How quickly does focus move between links?</summary>
+<p>Each visit moves focus between two visible links 14 times without clicking. Times include a layout read. Each cell averages the last 12 moves in milliseconds. The comparison uses sites where the same two links received focus throughout both runs.</p>
+<div class="pairing">
+<label>From <select id="linkFrom"></select></label>
+<label>To <select id="linkTo"></select></label>
+<label>Show <select id="linkFilter"><option>All sites</option><option>Slower</option><option>Faster</option><option>Not comparable</option></select></label>
+</div>
+<p id="moveSummary" aria-live="polite"></p>
+<div class="trend"><table aria-label="Moving focus between links">
+<thead><tr><th>Website</th><th>From · ms</th><th>To · ms</th><th>Change · ms</th><th>Visit notes</th></tr></thead>
+<tbody id="linkRows"></tbody></table></div>
+<p>A dash indicates a failed or unavailable test. Links are matched by host, path and text. Page content and machine load vary. Firefox’s timer often rounds individual samples to whole milliseconds. This measures synchronous work before painting.</p>
+</details>
 <details id="responseTiming" hidden>
 <summary>How fast do sites respond without a screenshot request?</summary>
 <p>These separate visits measure the first visible link, button or search field that the browser can focus. No clicks or submissions. Choose two runs and a measurement to compare matching sites.</p>
@@ -345,6 +359,51 @@ if (db.reviews) {
     const cell=header.querySelector(".selected");
     if (cell) table.parentNode.scrollLeft=Math.max(0,cell.offsetLeft - table.parentNode.clientWidth/2);
   });
+  if (db.transitions) {
+    $("linkTiming").hidden=false;
+    const menus=[$("linkFrom"),$("linkTo")];
+    const runs=Object.keys(db.transitions);
+    for (const menu of menus) for (const name of runs) menu.add(new Option(name,name));
+    menus[1].value=runs.filter(name=>name.endsWith(" · Classic")).at(-1);
+    const drawMoves=()=>{
+      const [from,to]=menus.map(menu=>db.transitions[menu.value]);
+      const body=$("linkRows");
+      body.replaceChildren();
+      const pairs=[];
+      let faster=0, slower=0;
+      for (const [i,site] of db.sites.entries()) {
+        const a=from[i+1], b=to[i+1];
+        const ok=a?.move && b?.move && a.pair && a.pair===b.pair;
+        const change=ok ? Number(b.move)-Number(a.move) : null;
+        if (ok) {
+          pairs.push([Number(a.move),Number(b.move)]);
+          if (change<0) faster++;
+          if (change>0) slower++;
+        }
+        const filter=$("linkFilter").selectedIndex;
+        if ((filter===1 && !(change>0)) || (filter===2 && !(change<0)) || (filter===3 && ok)) continue;
+        const row=body.insertRow(), title=document.createElement("th");
+        title.scope="row";
+        title.textContent=(i+1)+". "+site[1];
+        row.append(title);
+        for (const entry of [a,b]) row.insertCell().textContent=entry?.move ? Number(entry.move).toFixed(2) : "—";
+        const delta=row.insertCell();
+        delta.textContent=ok ? (change>0 ? "+" : "")+change.toFixed(2) : "—";
+        if (change) delta.className=change>0 ? "slower" : "faster";
+        const notes=[ok ? "Same links" : a?.move && b?.move ? "Different links" : "Incomplete"];
+        for (const [label,entry] of [["From",a],["To",b]]) if (entry?.error && entry.error!=="—") notes.push(label+" · "+entry.error);
+        row.insertCell().textContent=notes.join(" · ");
+      }
+      const median=k=>{
+        const times=pairs.map(pair=>pair[k]).sort((a,b)=>a-b), n=times.length;
+        return n ? ((times[(n-1)>>1]+times[n>>1])/2).toFixed(2) : "—";
+      };
+      $("moveSummary").textContent="Median across "+pairs.length+" matching sites · "+median(0)+" → "+median(1)+
+        " ms · "+faster+" faster, "+slower+" slower, "+(pairs.length-faster-slower)+" unchanged.";
+    };
+    for (const menu of [...menus,$("linkFilter")]) menu.onchange=drawMoves;
+    drawMoves();
+  }
   if (db.interaction) {
     $("responseTiming").hidden=false;
     const runs=Object.keys(db.interaction);
@@ -721,12 +780,17 @@ function openCase() {
     if ([...$("subset").options].some(option=>option.value===left)) $("subset").value=left;
     $("showResults").click();
   }
-  if (["review","timing","response"].includes(mode) && db.reviews && !$("review").open) {
+  if (["review","timing","response","links"].includes(mode) && db.reviews && !$("review").open) {
     const round=$("reviewRound");
     if ([...round.options].some(option=>option.value===number)) {
       round.value=number; round.onchange();
     }
     $("review").showModal();
+    if(mode==="links" && db.transitions) {
+      $("linkTiming").open=true;
+      $("linkTiming").scrollIntoView({block:"start"});
+      $("linkFilter").focus({preventScroll:true});
+    }
     if(mode==="response" && db.interaction) {
       $("responseTiming").open=true;
       $("responseTiming").scrollIntoView({block:"start"});

@@ -2728,14 +2728,225 @@
         }
       ],
       "cleanReviews": 1
+    },
+    {
+      "name": "Round 24",
+      "revision": "0244d733058",
+      "scores": [
+        32,
+        32,
+        35,
+        36,
+        35,
+        37,
+        33
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 3 3 2 4 4 4 2 3",
+          "firefox": "35",
+          "text": "Copied a failed QA result to the handoff, closed and reopened two report tabs in place. Ctrl+L then Esc returned to the draft. Undoing closure of the handoff lost the pasted verdict and, on a fresh attempt, a typed edit. Firefox kept both.",
+          "evidence": 382
+        },
+        {
+          "heuristics": "4 3 4 3 3 3 4 3 3 2",
+          "firefox": "33",
+          "text": "Kept a reminder through a broken warehouse map. Saved and retrieved the replacement guide after a typo. Missed the first click when the bookmark moved. Help could not answer “how to save”.",
+          "evidence": 393
+        },
+        {
+          "heuristics": "3 3 4 3 4 4 3 3 4 4",
+          "firefox": "31",
+          "text": "Corrected a search for a booking at 200%, opened the room details and returned to the right link and zoom. Firefox reset both. The active match appeared gray when reopening the search.",
+          "evidence": 389
+        },
+        {
+          "heuristics": "3 4 3 3 4 4 3 4 4 4",
+          "firefox": "32",
+          "text": "Compared nine reports, reopened a handover, refreshed and found Tallinn after mistyping the name. City names distinguished the tabs. Moving the strip lost the draft’s focus outline.",
+          "evidence": 387
+        },
+        {
+          "heuristics": "3 4 4 3 3 4 3 4 3 4",
+          "firefox": "34",
+          "text": "Kept the travel expense memo, review flag and position through tab switches and keyboard undo. Clicking Reopen returned the draft and outline, then typing failed twice.",
+          "evidence": 385
+        },
+        {
+          "heuristics": "4 4 4 4 4 3 3 3 4 4",
+          "firefox": "35",
+          "text": "Searched 26 tabs across two windows, recovered a Fargo draft, restored four selected reports in order with Fargo active and returned to the inbox. Had to set X input focus after window transitions. Firefox focused Durham after the bulk undo.",
+          "evidence": 388
+        },
+        {
+          "heuristics": "3 4 3 3 2 4 4 4 3 3",
+          "firefox": "36",
+          "text": "Checked three receipts and went Back from a missing one. Ctrl+W then Ctrl+Shift+T cleared all checks twice. Firefox restored them. A new receipt opened after earlier background tabs even after switching away and back.",
+          "evidence": 403
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P1",
+          "id": "UX-205",
+          "title": "Undo loses the handoff",
+          "evidence": 382,
+          "result": "Reopen a prefilled textarea with a wrapping label and “both checks pass” in the starting text. The sensitive field check reads the starting text as part of the label. Separating the label or substituting “succeed” restores the edit."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-206",
+          "title": "Reopen shows focus but drops typing",
+          "evidence": 385,
+          "result": "Click the active tab’s close button, then Reopen. Continue typing without clicking the field again. Keyboard undo works. The pointer path needs to route keys to the restored editor."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-217",
+          "title": "Reopening clears the checklist",
+          "evidence": 382,
+          "result": "Check two or three receipt rows. Undo closing the tab resets them. The anonymous checkboxes need an unambiguous row identity that rejects replaced or ambiguous entries."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-207",
+          "title": "Moving the strip interrupts typing",
+          "evidence": 387,
+          "result": "Click the right scroll arrow while editing. The page stays visible, loses focus and receives no further letters. Return to the prior keyboard destination after using the pointer."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-208",
+          "title": "Reopening Find shows a gray result",
+          "evidence": 389,
+          "result": "Search, dismiss, open a link, go Back, reset zoom and reopen Find. Restore the active color only if the selection is still the search result. Preserve the reading position."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-209",
+          "title": "Help is hard to search",
+          "evidence": 393,
+          "result": "Help and shortcuts opens All commands. Typing “how to save” finds nothing and still offers Enter to run. Give examples, handle ordinary wording and hide unavailable hints."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-210",
+          "title": "Bookmark rows jump",
+          "evidence": 396,
+          "result": "Filter a bookmark by its first letters. The page action disappears and a pointer aimed at the result misses. Keep the first result at a fixed height."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-211",
+          "title": "Find cannot highlight every match",
+          "evidence": null,
+          "result": "Compare 20 adjacent bookings. Consider an optional Highlight All control that keeps the current match distinct."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-212",
+          "title": "Toolbar remains small at 200%",
+          "evidence": null,
+          "result": "Page zoom preserves a compact toolbar. Assess larger browser text and controls independently of page zoom. Desktop scaling was untested."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-213",
+          "title": "No window destination in tab menu",
+          "evidence": null,
+          "result": "Select several tabs. Offer a way to move them together to a new or existing window. Dragging was untested."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-218",
+          "title": "A new receipt lands after the old group",
+          "evidence": 403,
+          "result": "Return to the parent tab, open a new background link, then Ctrl+Tab. Start a fresh group next to the parent after switching tabs."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-219",
+          "title": "Undo pushes Menu offscreen",
+          "evidence": 398,
+          "result": "Remove a bookmark at 390 px. Keep Menu and the recovery action reachable during the 12-second interval."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-220",
+          "title": "Undo persists after a new save",
+          "evidence": 399,
+          "result": "Remove and then re-save a page under a new title. Retire the obsolete action without disturbing the new bookmark."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-214",
+          "title": "Active tab stays offscreen",
+          "evidence": 388,
+          "result": "Pan the strip while the first tab is active. Repeat Alt+1 or Ctrl+1 to bring its label back into view. Firefox also left it hidden."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-215",
+          "title": "Find says Wrap",
+          "evidence": 392,
+          "result": "At the first or last result explain which direction the search wrapped."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-216",
+          "title": "Repeated ellipses clutter the strip",
+          "evidence": null,
+          "result": "With 25 reports compare the repeated ellipses with Firefox’s fading titles. Preserve distinguishing suffixes and the active outline."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-221",
+          "title": "Clear filters disappears at 320 px",
+          "evidence": 401,
+          "result": "Individual filters remain available. Keep the shortcut to clear both reachable when the result count is zero."
+        }
+      ],
+      "cleanReviews": 0
     }
   ],
   "findings": [
-    "Classic averaged 35.6/40. Firefox averaged 33.4. The lowest score was 34.",
-    "All seven finished their tasks. No new critical or major finding. One clean review of two.",
-    "Selecting tabs and toggling Find filters moved focus. Bookmark confirmations disappeared on navigation."
+    "Classic averaged 34.3/40. Firefox averaged 33.7. The lowest score was 32.",
+    "Three new major issues. Undo lost a QA verdict and receipt checks. Reopening with the pointer dropped the next keystrokes.",
+    "The task reviews also found problems with strip navigation, Find, bookmark positioning and Help."
   ],
   "examples": [
+    [
+      "Reopen the handoff",
+      "ux/382"
+    ],
+    [
+      "Finish an expense claim",
+      "ux/385"
+    ],
+    [
+      "Move along a busy strip",
+      "ux/387"
+    ],
+    [
+      "Resume Find",
+      "ux/389"
+    ],
+    [
+      "Look up a shortcut",
+      "ux/393"
+    ],
+    [
+      "Compare project columns",
+      "ux/380"
+    ],
+    [
+      "Compare GitLab",
+      "ux/406"
+    ],
+    [
+      "Check project icons",
+      "ux/405"
+    ],
     [
       "Click a label and type",
       "ux/351"

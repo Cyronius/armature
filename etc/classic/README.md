@@ -56,10 +56,17 @@ Round 24 starts at `#ux/351` with typing after a label click. Try
 `#ux/369` for a crowded strip, `#ux/374` for a local address and
 `#ux/378` for shortcut discovery. Compare [two ways of defining a
 container](columns.html) at `#ux/380` with and without the experimental
-container query preference.
+container query preference. Round 25 makes this the desktop default.
+Open `#ux/381` to see the shift checklist, `#ux/385` for an expense claim,
+`#ux/389` for Find and `#ux/395` to compare the bookmark list while filtering.
+Use `#web/12/round24-post-armature/round25-armature` to compare GitLab across releases.
+The tracked examples at `#ux/405` and `#ux/406` show project icons and columns.
+Use the right menu at `#ux/407` and `#ux/408` to see the second visits
+to Bluesky and Trello. The initial images stay selected by default.
 Choose `round15-has` to inspect the separate CSS selector experiment.
 Open `#timing` to compare Ctrl+Tab medians, 95th percentiles and maxima.
 Open `#response` to compare the separate visits without screenshot requests.
+Open `#links` to compare the cost of moving focus between two links.
 For Round 14, open `#ux/161` for Find in logs, `#ux/166` for Linux paragraph
 reading, `#ux/170` for tab search, `#ux/174` for bookmark names, `#ux/176`
 for a reopened form or `#ux/177` for control alignment. The captions under
@@ -90,6 +97,13 @@ explicit failures and missing captures. It cannot judge whether a page looks usa
 
 ## Collect the website cohort
 
+To check the project icons independently, serve this directory locally with
+`python -m http.server 18919 --bind 127.0.0.1 --directory etc/classic`.
+Open `http://127.0.0.1:18919/icons.html` in Firefox and Classic. Check the
+two rendered shapes and the bounds count in each column. The server log
+should show an additional request for `icons.svg`. The two columns exercise
+both `href` and `xlink:href` on SVG `use` elements.
+
 Linux, Python 3.11+, Pillow with WebP, Firefox and geckodriver are required. The first reference
 run used Firefox 162.0.1 and geckodriver 0.36.0. Reserve the network and chosen loopback port on
 shared hosts. Run a small slice first, then omit `--sites` to finish the cohort. Use a different
@@ -113,7 +127,8 @@ are listed separately. The probe uses fragment navigation without executing clic
 Use `--driver PATH` and `--port NUMBER` for non-default installations. Only use `--baseline`
 to match the desktop preferences of the historical release before masking was enabled.
 Use `--pre-animations` for rounds 1–4. The desktop defaults include Web Animations from
-round 5 and `:has()` from round 21. Add `--pre-has` for standard rounds 5–20.
+round 5, `:has()` from round 21 and container queries from round 25.
+Add `--pre-has` for standard rounds 5–20 and `--pre-container` for rounds 21–24.
 Use `--has-selector` to label an earlier experiment with that feature enabled. Keep experimental and standard runs in separate directories. For a separate delayed capture add `--settle 6` and
 choose a fresh run name. The extra six seconds precede the probes and screenshot.
 The viewer marks the delay. Keep the original visit for timing comparisons.
@@ -198,6 +213,31 @@ both values. Focus counts include the full cohort. A short page can
 lack a scroll opportunity, and a verification page can still have a
 focusable button. Inspect the visual comparisons as well.
 
+### Move focus between links
+
+Use two completed visual run directories and the matching executables.
+The collector checks the file hashes, reuses each run's preference list
+and rotates the order of the three browsers. Use a separate destination
+for each experiment. The export requires all 150 visits, including failures.
+
+```sh
+python etc/classic/transitions.py /tmp/moves /tmp/classic/transitions.tsv \
+    --before Original "$initial" /tmp/classic/baseline \
+    --after Current target/release/servoshell /tmp/classic/candidate
+python etc/classic/report.py /tmp/classic
+```
+
+The probe visits each page without capturing a screenshot and looks for
+two visible links with unobstructed centers among the first 200 links.
+It alternates focus 14 times without following the links. Each sample
+includes a synchronous read of the element's width. All 14 changes must
+succeed. The per-site mean omits two warmups. Compare the median of those
+means on sites with identical link fingerprints (host, path and text).
+The TSV retains the times, unsuccessful visits and the separate first
+focus command. The probe ends before painting and excludes physical
+keyboard and display latency. Dynamic content, interstitials, shared
+machine load and timer resolution can all affect the comparison.
+
 ## Repeat the desktop review
 
 On Linux with Sway, Xwayland, libXtst, grim and a US keyboard layout, collect both sequences
@@ -248,6 +288,26 @@ the final elapsed time in milliseconds. Leave the debugger disconnected.
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 ./target/release/servoshell --headless -x "file://$PWD/etc/classic/console-preview.html" | tail -c 96
 ```
+
+### Return to an editor after a tab operation
+
+```sh
+for mode in handoff pan; do
+    python etc/classic/desktop.py firefox "/tmp/firefox-$mode" --"$mode"
+    python etc/classic/desktop.py target/release/servoshell "/tmp/classic-$mode" --"$mode"
+done
+```
+
+Both use [the same shift handoff](handoff.html) with a prefilled editor.
+In `--handoff`, check three rows, use Ctrl+End to append a note,
+close the tab and reopen it with Ctrl+Shift+T. Classic also tests
+its Reopen button, immediate typing and selecting back to a field
+boundary. In `--pan`, open twelve background reports, click the
+tab strip arrow, continue typing and press Alt+1. Check the page
+title and inspect the strip in the first and last screenshots.
+The label, row wording and original value are deliberately significant
+to recovery. Keep checks for sensitive labels and ambiguous rows in
+`recovery.py` alongside these positive cases.
 
 ### Check keyboard focus, control sizes and tab selection
 

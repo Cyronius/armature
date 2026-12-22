@@ -110,7 +110,7 @@ def memory(pid):
     return round(pages * os.sysconf("SC_PAGE_SIZE") / 1048576)
 
 
-def visit(args, engine, url, stem, folder):
+def visit(args, engine, url, stem, folder, *, traverse=None):
     firefox = engine == "firefox"
     caps = {"pageLoadStrategy": "none"}
     if firefox:
@@ -254,6 +254,9 @@ def visit(args, engine, url, stem, folder):
                 result["focusMs"] = round(focus_ms, 1)
             else:
                 result["focus"] = None
+            if traverse:
+                phase = "traverse"
+                result["traverse"] = js(traverse)
             phase = "scroll"
             y, height, vh = js(SCROLL)
             time.sleep(0.35)
@@ -312,6 +315,7 @@ def main():
     selectors.add_argument("--has-selector", action="store_true", help="Reproduce the earlier experimental :has() runs")
     selectors.add_argument("--pre-has", action="store_true", help="Desktop prefs for rounds 5 to 20")
     parser.add_argument("--pre-animations", action="store_true", help="Desktop prefs for rounds 1 to 4")
+    parser.add_argument("--pre-container", action="store_true", help="Desktop prefs for rounds 21 to 24")
     args = parser.parse_args()
     args.prefs = ["dom_adoptedstylesheet_enabled", "dom_intersection_observer_enabled", "dom_popover_enabled"]
     if not args.baseline:
@@ -320,6 +324,8 @@ def main():
             args.prefs.append("dom_web_animations_enabled")
             if not args.pre_has:
                 args.prefs.append("layout_css_has_selector_enabled")
+                if not args.has_selector and not args.pre_container:
+                    args.prefs.append("layout_css_container_queries_enabled")
     target = args.out / args.round
     target.mkdir(parents=True, exist_ok=True)
     with open(args.binary, "rb") as file:

@@ -92,14 +92,16 @@ def report(root, portable=None):
     scores = root / "scores.json"
     if scores.exists():
         payload["reviews"] = json.loads(scores.read_text())
-    interaction = root / "interaction.tsv"
-    if interaction.exists():
-        payload["interaction"] = {}
-        with interaction.open() as samples:
+    for kind in ("interaction", "transitions"):
+        path = root / f"{kind}.tsv"
+        if not path.exists():
+            continue
+        payload[kind] = {}
+        with path.open() as samples:
             for row in csv.DictReader(samples, delimiter="\t"):
                 engine = "Classic" if row["engine"] == "armature" else "Firefox"
                 label = row["run"] + " · " + engine
-                sample = payload["interaction"].setdefault(label, {})
+                sample = payload[kind].setdefault(label, {})
                 sample[int(row["site"])] = row
     timing = root / "tab-switch.tsv"
     if timing.exists():
