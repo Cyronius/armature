@@ -1227,6 +1227,20 @@ impl HeadedWindow {
                 }
 
                 if let WindowEvent::Focused(focused) = event {
+                    // A new window can take focus without a cursor-leave
+                    // event. The old page must release its hover and URL
+                    // preview even if the pointer stays at the same pixel.
+                    if !focused &&
+                        let Some(previous) = self.hovered_webview.take() &&
+                        let Some(view) = window.webview_by_id(previous).or_else(|| {
+                            self.visible_chrome_view()
+                                .filter(|view| view.id() == previous)
+                        })
+                    {
+                        view.notify_input_event(InputEvent::MouseLeftViewport(
+                            MouseLeftViewportEvent::default(),
+                        ));
+                    }
                     state.set_window_has_focus(window.clone(), *focused);
                 }
 

@@ -184,7 +184,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `removeSavedBookmark` | `{url}` | Remove the specified existing bookmark in a regular window, even if a different page is active. |
 | `bookmark` | `{add}` or `{remove}` optional | Toggle a bookmark for the active tab. With `add` set to the displayed URL, only add the bookmark if the URL is still active and unsaved. With `remove` set to the confirmed URL, only remove an existing bookmark if that URL is still active. For Escape during an initial save, pass `cancel: true` with `remove` to require an exact match with that window’s latest newly inserted entry. Private windows may not change bookmarks. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one, and `bookmarked` whether it is already bookmarked. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
-| `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |
+| `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. Classic can include a zero-based `slot` in each tab placement in `lines` to preserve display order through close and restore. Older sessions without it use the original tab order. |
 | `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. A value over 64 KB of JSON is ignored. |
 | `download` | `{url}` | Download to the user's downloads folder. |
 | `savePage` | — | Save the active page as HTML. |

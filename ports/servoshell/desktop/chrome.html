@@ -307,12 +307,16 @@
   #undo-bookmark { flex: none; color: var(--accent); padding: 0 8px; height: 30px; border-radius: 6px; font-weight: 600; }
   #undo-bookmark:hover { background: var(--hover); }
   #toolbar.finding #undo-bookmark { display: none; }
-  #undo-tabs { display: flex; align-items: center; flex: none; gap: 6px; margin-left: auto; padding: 0 10px; height: 30px; color: var(--accent); font-weight: 600; border-radius: 6px; }
+  #undo-tabs { display: flex; align-items: center; flex: none; gap: 6px; margin-left: auto; padding: 0 10px; height: 30px; color: var(--accent); font-weight: 600; border-radius: 6px; white-space: nowrap; }
+  #undo-tabs > :not(.closed-title) { flex: none; }
   /* Recovery must never displace another tab's close target. */
   #undo-tabs .shortcut { font-size: 13px; font-weight: 400; color: var(--text); }
-  #undo-tabs .closed-title { display: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 400; }
+  #undo-tabs .closed-title { display: none; min-width: 0; max-width: min(32vw, 360px); overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 400; }
   #strip #undo-tabs.named .closed-title { display: block; }
-  #toolbar #undo-tabs .shortcut, #toolbar.finding #undo-tabs { display: none; }
+  #toolbar.finding #undo-tabs, #toolbar.naming #undo-tabs { display: none; }
+  @media (max-width: 900px) {
+    #toolbar #undo-tabs .shortcut { display: none; }
+  }
   @media (max-width: 700px) {
     #toolbar #undo-tabs { padding: 0 6px; }
     #toolbar #undo-tabs span { display: none; }
@@ -352,7 +356,12 @@
   }
   @media (max-width: 1100px) {
     #find-controls .option { font-size: 0; padding: 0 5px; }
-    #find-controls .option::before { content: attr(data-short); font-size: 12px; }
+    #find-controls .option::after { content: attr(data-short); font-size: 12px; }
+  }
+  @media (min-width: 970px) {
+    #find-controls:not(.long-query) .option { font-size: 12px; }
+    #find-controls:not(.long-query) .option::after { content: none; }
+    #find-controls.long-query #find-source:not(.clear) { flex-basis: 84px; width: 84px; }
   }
   @media (max-width: 840px) {
     .finding #nav, .finding #actions { display: none; }
@@ -361,6 +370,7 @@
     #find-source { flex-basis: 44px; width: 44px; font-size: 0; margin: 0; }
     #find-source:not(.clear) { visibility: hidden; }
     #find-source.clear::before { content: "Clear"; font-size: 12px; }
+    #find-source.reveal::before { content: "Show"; }
   }
   @media (max-width: 414px) {
     #find-controls .option { padding: 0 3px; }
@@ -391,6 +401,11 @@
   #control-hint.bookmark, #control-hint.filename { max-height: 120px; white-space: pre-line; }
   #zoom-level { flex: none; padding: 3px 6px; border-radius: 6px; color: var(--text); background: var(--active); font-size: 12px; font-variant-numeric: tabular-nums; }
   #zoom-level:hover { background: var(--hover); }
+  #view-saved { flex: none; height: 24px; padding: 0 6px; color: var(--accent); font-weight: 600; white-space: nowrap; }
+  #view-saved:hover { text-decoration: underline; }
+  @media (max-width: 700px) {
+    #view-saved { display: none; }
+  }
   .finding #site, .finding #star { display: none; }
   @media (max-width: 640px) {
     .finding #zoom-level { display: none; }
@@ -707,6 +722,7 @@
           <button type="button" id="find-source" aria-label="Show page address"><span></span></button>
         </div>
         <button type="button" id="zoom-level" hidden title="Reset zoom (Ctrl+0)"></button>
+        <button type="button" id="view-saved" hidden title="Open Bookmarks (Ctrl+B)">View bookmarks</button>
         <button type="button" class="tool star" id="star" hidden aria-pressed="false"></button>
       </div>
       <!-- The count must never shift a tab's close target under the pointer. -->
@@ -948,6 +964,7 @@
     if (waiting && waiting.kind !== "permission" && name !== "dialog") return;
     if (classic && (name === "tag" || name === "corner")) name = "";
     surface = name;
+    if (name) byId("view-saved").hidden = true;
     const finding = classic && name === "bar" && view === "find";
     byId("toolbar").classList.toggle("finding", finding);
     const naming = classic && name === "bar" && view === "bookmarkName";
@@ -1035,7 +1052,8 @@
     });
     saved.tabs.forEach((entry, index) => {
       const parent = Number.isInteger(entry?.p) && entry.p >= 0 && entry.p < index ? tabs[entry.p].id : null;
-      placed.set(tabs[index].id, {group: ids[entry?.g] ?? ids[0] ?? newGroup(), parent, pin: entry?.pin === true});
+      const slot = Number.isInteger(entry?.slot) && entry.slot >= 0 && entry.slot < tabs.length ? entry.slot : index;
+      placed.set(tabs[index].id, {group: ids[entry?.g] ?? ids[0] ?? newGroup(), parent, pin: entry?.pin === true, slot});
     });
   }
   // A restored session brings its tabs back one at a time, so the saved arrangement is taken up
@@ -1058,7 +1076,8 @@
       groups: groups.map(({name, colour, folded}) => ({name, colour, folded})),
       tabs: tabs.map(tab => {
         const entry = placed.get(tab.id);
-        return {g: order.get(entry?.group) ?? 0, p: position.get(entry?.parent) ?? -1, pin: entry?.pin || undefined};
+        return {g: order.get(entry?.group) ?? 0, p: position.get(entry?.parent) ?? -1, pin: entry?.pin || undefined,
+          slot: classic ? entry?.slot : undefined};
       }),
     };
     const encoded = JSON.stringify(data);
@@ -1072,11 +1091,14 @@
   const closedPlacements = new Map();
   function syncLines() {
     const live = new Set(tabs.map(tab => tab.id));
+    let changed = false;
     for (const [id, entry] of placed) {
       if (live.has(id)) continue;
+      changed = true;
       if (classic && !browser.privacy) {
         const index = groups.findIndex(group => group.id === entry.group);
-        if (index >= 0) closedPlacements.set(id, {group: groups[index], index, parent: entry.parent, pin: entry.pin});
+        if (index >= 0) closedPlacements.set(id, {group: groups[index], index, parent: entry.parent, pin: entry.pin,
+          slot: entry.slot});
         if (closedPlacements.size > 64) closedPlacements.delete(closedPlacements.keys().next().value);
       }
       // A closed tab hands its branch to the tab it came from.
@@ -1086,6 +1108,7 @@
     let previous = null;
     for (const tab of tabs) {
       if (!placed.has(tab.id)) {
+        changed = true;
         const opener = placed.get(tab.opener);
         let group, parent = null;
         if (pendingGroup) { group = pendingGroup; pendingGroup = 0; }
@@ -1096,6 +1119,14 @@
       previous = tab.id;
     }
     groups = groups.filter(group => group.id === pendingGroup || [...placed.values()].some(entry => entry.group === group.id));
+    // When an opener disappears its children become siblings of older
+    // tabs. Their visual positions, not creation dates, break those ties.
+    if (classic && changed) {
+      let slot = 0;
+      for (const group of groups) {
+        for (const {tab} of members(group)) placed.get(tab.id).slot = slot++;
+      }
+    }
     lastActive = active()?.id ?? lastActive;
     saveLines();
   }
@@ -1104,15 +1135,28 @@
     const mine = tabs.filter(tab => placed.get(tab.id)?.group === group.id);
     const inside = new Set(mine.map(tab => tab.id));
     const ordered = [];
-    const walk = (parent, depth) => {
-      for (const tab of mine) {
-        const from = placed.get(tab.id).parent;
-        if ((inside.has(from) ? from : null) !== parent) continue;
-        ordered.push({tab, depth});
-        if (depth < 8) walk(tab.id, depth + 1);
-      }
-    };
-    walk(null, 0);
+    const children = new Map();
+    const slot = tab => placed.get(tab.id).slot ?? tabs.length;
+    if (classic) mine.sort((a,b) => slot(a) - slot(b));
+    for (const tab of mine) {
+      const parent = placed.get(tab.id).parent;
+      const key = inside.has(parent) ? parent : null;
+      if (!children.has(key)) children.set(key, []);
+      children.get(key).push(tab);
+    }
+    // Cap indentation, never the number of reachable descendants.
+    const pending = [];
+    function pushChildren(parent, depth) {
+      const list = children.get(parent);
+      if (!list) return;
+      for (let i = list.length - 1; i >= 0; --i) pending.push({tab: list[i], depth});
+    }
+    pushChildren(null, 0);
+    while (pending.length) {
+      const item = pending.pop();
+      ordered.push(item);
+      pushChildren(item.tab.id, Math.min(8, item.depth + 1));
+    }
     return ordered;
   }
   // An unnamed group is called after its sites: "github & docs", or "github, docs +2".
@@ -1193,7 +1237,7 @@
       const entry = placed.get(tab.id);
       if (!entry) continue;
       const index = groups.findIndex(group => group.id === entry.group);
-      batch[tab.id] = {group: groups[index], index, parent: entry.parent, pin: entry.pin};
+      batch[tab.id] = {group: groups[index], index, parent: entry.parent, pin: entry.pin, slot: entry.slot};
     }
     send("closeTabs", {tabs: batch});
   }
@@ -1227,6 +1271,17 @@
       const {group, index, parent} = placement;
       if (!groups.some(item => item.id === group.id)) groups.splice(index, 0, group);
       placed.set(id, {group: group.id, parent: ids.get(parent) ?? parent, pin: placement.pin});
+    }
+    if (classic && entries.length) {
+      const order = [...placed.keys()].filter(id => Number.isInteger(placed.get(id).slot));
+      order.sort((a,b) => placed.get(a).slot - placed.get(b).slot);
+      entries.sort((a,b) => a.placement.slot - b.placement.slot);
+      // Only tabs restored together regain their old relationship.
+      // Surviving tabs keep their position after newly opened children.
+      for (const {id, placement} of entries) {
+        order.splice(placement.slot ?? order.length, 0, id);
+      }
+      order.forEach((id, slot) => { placed.get(id).slot = slot; });
     }
   };
   function reopenLabel() {
@@ -1368,9 +1423,10 @@
   }
   function closeBar(returnFocus = true, rememberFind = returnFocus) {
     if (surface !== "bar") return;
+    const pending = provisionalBookmark();
     if (classic && view === "bookmarkName" && !returnFocus) {
       saveBookmarkName();
-      if (justBookmarked && (!input.value.trim() || input.value === opened)) showNotice("Saved to Bookmarks · Ctrl+B");
+      if (justBookmarked && (!input.value.trim() || input.value === opened)) bookmarkReceipt();
     }
     if (classic && view === "find") {
       const tab = active();
@@ -1404,6 +1460,7 @@
       syncUrl();
     }
     // On a new tab this view is the page, so the keyboard stays with it.
+    if (pending) renderSidebar();
     if (returnFocus && !home && !settingsTab) send("focusPage");
     updateTag();
     syncDialog();
@@ -1578,6 +1635,11 @@
     };
   }
   byId("find-source").onclick = () => {
+    if (byId("find-source").classList.contains("reveal")) {
+      runFind(false);
+      input.focus();
+      return;
+    }
     if (!byId("find-source").classList.contains("clear")) return window.focusAddress();
     findOptions.matchCase = findOptions.wholeWords = false;
     lastMatch = null;
@@ -1660,7 +1722,7 @@
           const unchanged = classic && justBookmarked && input.value === opened;
           saveBookmarkName();
           closeBar();
-          if (unchanged) showNotice("Saved to Bookmarks · Ctrl+B");
+          if (unchanged) bookmarkReceipt();
           else confirmName();
         }});
       list.push({icon: "bookmark", title: "View bookmarks", sub: classic ? "" : tabLocation({url: bookmarkBeingEdited}),
@@ -1674,6 +1736,7 @@
       const counted = findState.text === input.value && input.value;
       if (classic) {
         const {at, count, failed} = findState;
+        byId("find-controls").classList.toggle("long-query", input.value.length > 18);
         const status = !input.value ? "" : !counted ? "Finding…" : failed ? "Unavailable" :
           !count ? "No matches" : !at ? (count === 1 ? "1 match" : count + (count >= 1000 ? "+" : "") + " matches") :
           (findState.wrapped ? "Wrapped · " : "") + at + " of " + count + (count >= 1000 ? "+" : "");
@@ -1689,12 +1752,15 @@
           identity = url.protocol === "file:" ? decodeURIComponent(url.pathname.split("/").pop()) : url.host;
         } catch {}
         const filteredMiss = miss && (findOptions.matchCase || findOptions.wholeWords);
-        source.hidden = !filteredMiss && !identity;
-        source.classList.toggle("clear", filteredMiss);
-        const label = filteredMiss ? "Clear filters" : identity;
+        const reveal = Boolean(counted && count && !at && !failed);
+        source.hidden = !filteredMiss && !reveal && !identity;
+        source.classList.toggle("clear", filteredMiss || reveal);
+        source.classList.toggle("reveal", reveal);
+        const label = filteredMiss ? "Clear filters" : reveal ? "Show match ↵" : identity;
         if (source.textContent !== label) source.firstElementChild.textContent = label;
-        source.title = filteredMiss ? "Try again without Match case or Whole words" : identity + " · Show address (Ctrl+L)";
-        source.setAttribute("aria-label", filteredMiss ? "Clear Find filters" : "Show page address");
+        source.title = filteredMiss ? "Try again without Match case or Whole words" :
+          reveal ? "Press Enter to show the next match" : identity + " · Show address (Ctrl+L)";
+        source.setAttribute("aria-label", filteredMiss ? "Clear Find filters" : reveal ? source.title : "Show page address");
         const compact = status.replace("Wrapped · ", "Wrap ").replace(" of ", "/");
         byId("find-count").dataset.compact = compact.length > 12 ? compact.replace("Wrap ", "↻ ") : compact;
         byId("find-count").classList.toggle("long", status.length > 14);
@@ -3199,7 +3265,7 @@
     strip.classList.toggle("tiled", tiled);
     if (tiled) {
       const available = strip.clientWidth + 2;
-      const count = Math.max(1, Math.floor(available / 146));
+      const count = Math.max(1, Math.floor(available / 118));
       const pitch = Math.max(118, available / count);
       const cell = (pitch - 2) + "px";
       if (strip.style.getPropertyValue("--tab-cell") !== cell) strip.style.setProperty("--tab-cell", cell);
@@ -3637,8 +3703,10 @@
   function placeUndo() {
     // Only use the trailing space once all ungrouped tabs fit at their
     // full width, including the gap, the controls and the shortcut hint.
-    const roomy = groups.length <= 1 && !groups[0]?.name && tabs.length * 266 + 320 <= windowWidth;
-    undoTabs.classList.toggle("named", roomy && tabs.length * 266 + 500 <= windowWidth);
+    const spare = windowWidth - tabs.length * 266;
+    const roomy = groups.length <= 1 && !groups[0]?.name && spare >= 380;
+    undoTabs.classList.toggle("named", roomy && spare >= 500);
+    undoTabs.style.maxWidth = roomy ? (spare - 96) + "px" : "";
     if (roomy && undoTabs.parentNode !== byId("strip")) byId("strip").append(undoTabs);
     if (!roomy && undoTabs.parentNode !== byId("toolbar")) byId("actions").before(undoTabs);
   }
@@ -3647,7 +3715,8 @@
     undoTabs.hidden = !batch;
     if (!batch) return;
     placeUndo();
-    undoTabs.replaceChildren(iconNode("undo"), make("span", "", "Undo close"), make("span", "shortcut", "Ctrl+Shift+T"));
+    const action = browser.reopenCount > 1 ? "Undo close · " + browser.reopenCount + " tabs" : "Undo close";
+    undoTabs.replaceChildren(iconNode("undo"), make("span", "", action), make("span", "shortcut", "Ctrl+Shift+T"));
     if (browser.reopenCount === 1 && browser.reopenTitle) {
       undoTabs.lastChild.before(make("span", "closed-title", browser.reopenTitle));
     }
@@ -3666,6 +3735,28 @@
   }
   byId("zoom-level").onclick = () => send("resetZoom");
   let bookmarkBeingEdited, bookmarkSource, pendingBookmark, pendingName;
+  const viewSaved = byId("view-saved");
+  let receiptTimer;
+  viewSaved.onclick = () => {
+    viewSaved.hidden = true;
+    openSidebar("bookmarks");
+  };
+  function bookmarkReceipt(message = "Saved to Bookmarks · Ctrl+B") {
+    showNotice(message);
+    if (settings.sidebar && sidePanel() === "bookmarks") return;
+    clearTimeout(receiptTimer);
+    viewSaved.hidden = false;
+    receiptTimer = setTimeout(function hideReceipt() {
+      if (document.activeElement === viewSaved || viewSaved.matches(":hover")) {
+        receiptTimer = setTimeout(hideReceipt, 1000);
+      } else {
+        viewSaved.hidden = true;
+      }
+    }, 6000);
+  }
+  function provisionalBookmark() {
+    return classic && surface === "bar" && view === "bookmarkName" && justBookmarked ? bookmarkBeingEdited : null;
+  }
   function cancelBookmarkEdit() {
     if (view !== "bookmarkName") return;
     if (justBookmarked) send("bookmark", {remove: bookmarkBeingEdited, cancel: true});
@@ -3690,6 +3781,7 @@
     bookmarkSource = addressOf(active());
     send("focusChrome");
     openBar("bookmarkName", {value: titleOf(entry)});
+    if (created) renderSidebar();
     input.select();
   }
   let removedTimer;
@@ -3822,7 +3914,7 @@
       {icon: "reload", title: "Reload tab", key: tab.active ? "Ctrl+R" : "", run: () => send("reload", {tab: tab.id})},
       group && members(group).length > 1 && {icon: "route", title: "Move to a new group", run: () => moveTab(tab.id, 0)},
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
-      {icon: "close", title: "Close tab", key: "Ctrl+W", run: () => send("closeTab", {tab: tab.id})},
+      {icon: "close", title: "Close tab", key: tab.active ? "Ctrl+W" : "", run: () => send("closeTab", {tab: tab.id})},
       browser.canReopen && {icon: "undo", kind: "reopen", title: reopenLabel(), key: "Ctrl+Shift+T", run: () => send("reopenTab")},
       browser.canReopenWindow && {icon: "undo", title: "Reopen closed window", key: "Ctrl+Shift+N", run: () => send("reopenWindow")},
       others.length > 0 && null,
@@ -4062,16 +4154,19 @@
       return list;
     }
     if (panel === "bookmarks") {
-      const all = browser.bookmarks || [];
+      const pending = provisionalBookmark();
+      const all = (browser.bookmarks || []).filter(entry => entry.url !== pending);
       const found = all.filter(entry => entry?.url && matches(query, entry.title, entry.url));
-      if (browser.canBookmark && !query) {
+      if (pending) {
+        list.push({label: "New bookmark · pending"});
+      } else if (browser.canBookmark && !query) {
         list.push({icon: "star", title: browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page", key: "Ctrl+D", run: bookmarkPage});
       }
       if (found.length) {
         list.push({label: query ? `${found.length} of ${all.length} match` : all.length === 1 ? "1 bookmark" : all.length + " bookmarks"});
         list.push(...found.map(entry => ({...pageRow(entry), bookmark: entry, title: bookmarkTitle(entry), hint: entry.url,
           addressMatch: query && !matches(query, bookmarkTitle(entry))})));
-      } else {
+      } else if (!pending || query) {
         list.push({empty: query ? "No bookmark matches. Try a shorter word, or part of the address." : "No bookmarks yet. Use the star in the address bar to keep a page."});
       }
       return list;
@@ -4106,7 +4201,7 @@
   function sideKey(panel, query) {
     const head = [panel, query, themeId, browser.origin, browser.canBookmark, browser.bookmarked, [...iconOf].map(([host, icon]) => host + icon.length).join()].join("\u0001");
     if (panel === "tabs") return head + JSON.stringify(lineRows(), (name, value) => name === "closeLine" ? undefined : value);
-    if (panel === "bookmarks") return head + JSON.stringify(browser.bookmarks || []);
+    if (panel === "bookmarks") return head + JSON.stringify([provisionalBookmark(), browser.bookmarks || []]);
     const history = browser.history || [];
     return head + JSON.stringify([history.length, history[0], history[history.length - 1], browser.closed, browser.reopenCount, browser.canReopen, new Date().toDateString()]);
   }
@@ -4867,7 +4962,7 @@
   }
   function confirmName() {
     if (!pendingName || !browser.bookmarks?.some(item => item.url === pendingName.url && item.title === pendingName.title)) return;
-    showNotice("Saved as “" + pendingName.title + "”");
+    bookmarkReceipt("Saved as “" + pendingName.title + "”");
     pendingName = null;
   }
   function showNotice(text) {
@@ -4941,6 +5036,7 @@
       hoveredDestination = "";
       returnToFind = null;
       pendingBookmark = pendingName = null;
+      viewSaved.hidden = true;
       savedNotice = "";
     }
     if (moved && classic) {
