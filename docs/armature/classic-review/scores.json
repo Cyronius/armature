@@ -572,14 +572,165 @@
           "evidence": 104
         }
       ]
+    },
+    {
+      "name": "Round 10",
+      "revision": "821033a682f",
+      "scores": [
+        35,
+        32,
+        30,
+        37,
+        39,
+        36,
+        34
+      ],
+      "tasks": [
+        {
+          "heuristics": "4 4 4 3 4 3 4 3 3 3",
+          "firefox": "34",
+          "text": "Restored the correct balance even after a rapid close and reopen. Both opened ledger links still looked new. Find options competed with the arrows.",
+          "evidence": 117
+        },
+        {
+          "heuristics": "3 3 4 3 3 3 3 3 4 3",
+          "firefox": "33",
+          "text": "Corrected a bookmark typo and canceled a rename. The first save instruction clipped before the Enter hint. The confirmation was far from the star.",
+          "evidence": 121
+        },
+        {
+          "heuristics": "3 4 3 3 3 3 3 3 3 2",
+          "firefox": "35",
+          "text": "Found section 54 at 160%. Resetting zoom jumped to sections 83–94 with the focused link offscreen. The badge repeated it at 200%. Find controls were small.",
+          "evidence": 112
+        },
+        {
+          "heuristics": "3 4 4 4 4 3 4 4 4 3",
+          "firefox": "36",
+          "text": "Recovered from a missing file. The draft and caret survived reload and undo. Two tabs had identical visible titles and the reference link stayed blue.",
+          "evidence": 117
+        },
+        {
+          "heuristics": "4 4 4 4 4 3 4 4 4 4",
+          "firefox": "36",
+          "text": "Resumed a shift handoff at the exact insertion point after closing it. The short tab menu named the closed tab but faded the end of handoff.",
+          "evidence": 120
+        },
+        {
+          "heuristics": "3 4 4 4 3 3 4 3 4 4",
+          "firefox": "34",
+          "text": "Opened 24 routes and another window, keeping both notes. No link indicated a route already opened. A clipped row appeared below the tab list heading.",
+          "evidence": 118
+        },
+        {
+          "heuristics": "4 4 4 3 3 3 4 4 3 2",
+          "firefox": "32",
+          "text": "Restored a directory and finished an incident note. A failed Find preserved the reading position. Unmarked opened links and unclear Find toggles needed work.",
+          "evidence": 123
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P1",
+          "id": "UX-75",
+          "title": "Zoom lost the focused link",
+          "evidence": 112,
+          "result": "Round 11 kept section 54 visible after Ctrl+0 and a badge click. Reflow of very tall blocks and nested scrollers needs more coverage."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-48",
+          "title": "Opened links looked new",
+          "evidence": 117,
+          "result": "Round 11 colors links opened from the current document. New documents and duplicate links have no shared history."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-76",
+          "title": "Crowded Find controls",
+          "evidence": 124,
+          "result": "Round 11 groups the arrows with the count and shows keyboard hints on focus. Small windows use shorter labels."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-62",
+          "title": "First save text was cut off",
+          "evidence": 121,
+          "result": "Round 11 labels the completion action Done. The saved name remains editable."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-77",
+          "title": "Indistinguishable tab titles",
+          "evidence": 120,
+          "result": "Round 11 reveals the end of similar titles and wraps the recovery menu. Identical titles can still require opening the tab list."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-78",
+          "title": "Clipped tab list rows",
+          "evidence": 129,
+          "result": "Round 11 sizes the picker in complete rows and names both scroll directions."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-74",
+          "title": "Restrictive Find filters",
+          "evidence": 123,
+          "result": "Clear filters retries the query on wide windows. Shortcuts work at narrow widths."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-79",
+          "title": "Distant confirmation",
+          "evidence": 121,
+          "result": "Open. The name confirmation remains at the bottom of the window. A long Find source can still clip."
+        }
+      ]
     }
   ],
   "findings": [
-    "Round 9 reached 34.3 out of 40. All seven reviewers reached 32. The mean target is 36.",
-    "One new high-severity issue resets the clean review count. A checked box looked empty at 160% and 200%.",
-    "Two reviewers lost the typing position after reopening a draft. Find, bookmarks and tab search also need attention."
+    "Classic reached 34.7 out of 40 across seven workflows. Firefox averaged 34.3. Sam scored 30, below the minimum of 32.",
+    "One new high-severity issue resets the clean review count. Resetting zoom lost the focused passage.",
+    "Four reviewers could not tell which links they opened. Find labels and near-identical tab titles also slowed people down."
   ],
   "examples": [
+    [
+      "Stay on section 54",
+      "ux/112"
+    ],
+    [
+      "Python tutorial",
+      "ux/126"
+    ],
+    [
+      "Zoom badge",
+      "ux/114"
+    ],
+    [
+      "Opened links",
+      "ux/117"
+    ],
+    [
+      "25 tabs",
+      "ux/129"
+    ],
+    [
+      "Change a link",
+      "ux/119"
+    ],
+    [
+      "Closed tab name",
+      "ux/120"
+    ],
+    [
+      "Finish saving",
+      "ux/121"
+    ],
+    [
+      "Clear filters",
+      "ux/123"
+    ],
     [
       "Check at 160%",
       "ux/98"

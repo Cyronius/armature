@@ -14,8 +14,9 @@ xdg-open docs/armature/classic-review/index.html
 
 Use **Visible problems** to browse captures with disrupted content, failed loads or
 access gates. These are visual judgments, independent of whether a driver call
-succeeded. Append `#sites/round8/visual` to the file URL to start there. Append
-`#ux/84` for keyboard focus, `#ux/92` for Find or `#ux/95` for silent playback.
+succeeded. Append `#sites/round11/visual` to the file URL to start there. Append
+`#ux/112` for zoom reset, `#ux/117` for opened links, `#ux/123` for Find, `#ux/126`
+for the Python tutorial or `#ux/129` for the 25-tab picker.
 
 To repeat the grid comparison, open `etc/classic/relational-grid.html` in
 Firefox and in Classic. Toggle Hall twice. Expect five, four and five distinct
@@ -125,7 +126,13 @@ in a headed build for the separate 192-event regression. Expect a PASS line in t
 With `xprop` installed, append `--verify` to either desktop command for a shorter,
 self-checking sequence. It verifies a typed field before and after Ctrl+R, wraps Find
 to a link with nested text, checks that Escape leaves the user on the same page, then
-checks Enter and Back. The local fixture reports its actual draft in its title. The
+checks Enter and Back. After following the link, it zooms in, finds section 54,
+tabs to a link and resets the zoom. It verifies the focused link's visibility,
+then uses Ctrl+Enter to open a background tab. The page checks that a canceled
+script click was untrusted and the keyboard click was trusted and retained Ctrl.
+Both selector matching and computed styles must stay unvisited. Inspect `opened.png`
+for a purple link at the focused section. The local fixture reports the draft
+and check results in its title. The
 harness reads the X11 window title, records each frame and exits nonzero on mismatch.
 
 For failed website screenshots run
@@ -162,3 +169,18 @@ insertion and removal, then forces layout. Each line gives the check result,
 row count, lower median and 23rd fastest update of 24 in milliseconds after
 two warmups. A run with the preference disabled prints `off` and is useful
 only as a performance reference. It cannot pass the styling checks.
+
+## Rebuild a dense list of links
+
+Run the following command with each release, alternating the order across
+three fresh processes per build. Each of seven samples replaces 1,200 links
+and reads the container height. This includes parsing, style and synchronous
+layout. It does not time network requests or displaying a frame.
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 target/release/servoshell --headless -x "file://$PWD/etc/classic/link-list.html"
+```
+
+For the separate paint check, open the fixture in a window and follow the
+third link. Move the pointer away. Both words of the followed link should
+be purple while its neighbors stay blue.

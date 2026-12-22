@@ -1,0 +1,50 @@
+1	Similar	Search box, logo and shortcut row are aligned.
+2	Disruptive	The photo fills the lower half where the news and video cards should appear.
+3	Cosmetic	Search and both download cards appear. Compare the card borders and account controls.
+4	Cosmetic	Both have the same centered search. The action at the right of the input has a stronger gradient.
+5	Cosmetic	The illustration and search input align. The wordmark is absent above the input in Classic.
+6	Variant	Firefox shows a donation panel over the languages. Classic has an expanded list instead.
+7	Similar	The three columns and article header align. The ads differ.
+8	Similar	The heading, call to action and three-column introduction line up.
+9	Similar	The index and side navigation align. See the separate live Python tutorial task in workflow 126.
+10	Cosmetic	Search and support tables align. A thin vertical line crosses the Classic search field.
+11	Similar	The repository list, tabs and About section are all readable.
+12	Disruptive	The project overview is compressed into a narrow strip beside a large empty area. Compare the experimental selector run.
+13	Gated	Both titles indicate a challenge. Firefox shows a verification message. Classic is blank.
+14	Gated	Firefox has package details. Classic displays verification in place of the package.
+15	Cosmetic	The package page and sidebar render. Compare the search bar outline.
+16	Similar	The ranked links and discussion counts occupy the same rows.
+17	Variant	The headline and photo grid align. Only Classic shows a cookie prompt.
+18	Gated	The Classic driver found article links, then capture and focus timed out. The separate desktop visit and Firefox both show verification.
+19	Variant	Classic timed out on capture. The desktop retry has a fundraising panel where Firefox shows news.
+20	Gated	Firefox reached the 4096 MiB process limit. Classic shows a verification page. Neither visit established article access.
+21	Variant	Classic timed out on capture. The separate desktop visit shows the dark community page with different media and prompts.
+22	Incomplete	Both feeds still show empty placeholder cards at capture. The Classic sidebar contains fewer items.
+23	Incomplete	Both Explore pages show a loading indicator in place of the post list.
+24	Variant	Classic shows the simple topic table while Firefox shows the full application with navigation and a welcome panel.
+25	Similar	Story titles and vote columns align.
+26	Gated	Firefox stops at a continuation screen. Classic timed out on capture. A separate desktop visit shows sale cards and a spinner.
+27	Gated	Firefox received the store. Classic got a site error page.
+28	Gated	The Classic visit was temporarily restricted. Firefox shows seasonal products.
+29	Disruptive	The Classic desktop retry shows a gray card and consent prompt beside a blank area where Firefox shows the product photo grid. Driver capture timed out.
+30	Variant	Classic has blank ad space above navigation. The main offer and shopping categories are visible in both.
+31	Similar	The initial search prompt and header appear in both. This does not exercise playback.
+32	Cosmetic	The hero banner is shorter in Classic. The same row of video thumbnails appears higher.
+33	Variant	Firefox shows a light player placeholder. Classic shows a video frame with a dark rectangle. Both have channel tiles.
+34	Variant	The hero slide differs. Both have a search field and upload action.
+35	Unusable	Classic shows the masthead over an empty page. The Firefox view includes the archive search panel but also lacks lower content.
+36	Similar	The North America tiles, controls and welcome panel are aligned.
+37	Cosmetic	The streets and places render. Compare the missing lower-left layer preview in Classic.
+38	Incomplete	Both have a blank canvas under their map controls.
+39	Similar	Both show the picture of the day and article links. Compare the missing image in Round 8.
+40	Similar	The editor introduction, illustration and primary button align.
+41	Gated	Both show the Google sign-in page. No personal account was used.
+42	Incomplete	The heading and action render but the interface preview is missing above the background artwork.
+43	Variant	The Classic driver timed out on capture. The desktop retry shows the logo row, a later title animation and a Google sign-in prompt.
+44	Cosmetic	The phone and hand render again. Floating application icons are still missing in Classic.
+45	Similar	The canvas, drawing tools and welcome screen appear in both. Drawing itself was not tested here.
+46	Cosmetic	The Japanese navigation and main blocks align. Several small channel icons are blank in Classic.
+47	Variant	Both portals loaded search and news cards this time. The masthead decoration and media panels differ.
+48	Similar	The logo, search bar and two columns of suggestions align.
+49	Incomplete	The center video frame is visible in Classic. Most sidebar photos are missing beside the Arabic reports.
+50	Similar	The Hindi heading, introductory links, article boxes and illustrations align.

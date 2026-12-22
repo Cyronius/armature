@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Link list layout and paint</title>
+<style>
+  a { display: block }
+  a:link { color: blue }
+  a:visited, a:visited b { color: purple }
+  a:hover { color: green }
+</style>
+<main></main>
+<script>
+  const main = document.querySelector("main");
+  const items = Array.from({length: 1200}, (_, i) =>
+    '<a href="#' + i + '"><b>Open</b> report ' + i + '</a>').join("");
+  const timings = [];
+  for (let i = 0; i < 7; ++i) {
+    const start = performance.now();
+    main.innerHTML = items;
+    const height = main.offsetHeight;
+    timings.push(+(performance.now() - start).toFixed(1));
+    if (!height) throw Error("Expected a nonempty list");
+  }
+  console.log("LINKS " + JSON.stringify(timings));
+</script>

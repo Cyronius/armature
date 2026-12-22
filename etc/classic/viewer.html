@@ -53,6 +53,12 @@ dialog td,dialog th{padding:6px;border-bottom:1px solid var(--line)}
 #review #findings p{line-height:1.5;margin:6px 0 12px;max-width:90ch}
 #review #findings p:first-child{color:inherit;font-weight:600}
 #review .older{margin:8px 0}
+#review #issues{margin:14px 0}
+#review #issues summary{color:var(--blue);font-weight:600}
+#issues table{margin:8px 0}
+#issues :is(th,td){text-align:left;vertical-align:top;line-height:1.5}
+#issues th small{display:block;font-weight:normal;color:var(--muted)}
+#issues .high{color:#ffc478}
 dialog p{max-width:76ch;color:var(--muted)}
 #review table{font-size:13px}
 #review th{white-space:nowrap}
@@ -127,6 +133,13 @@ dialog p{max-width:76ch;color:var(--muted)}
 <div id="findings"></div>
 <div class="trend"><table id="scores" aria-label="Classic scores out of 40"></table></div>
 <div id="examples"></div>
+<details id="issues" hidden>
+<summary></summary>
+<div class="trend"><table aria-label="Issues and outcomes">
+<thead><tr><th scope="col">Priority</th><th scope="col">Issue</th><th scope="col">Outcome</th></tr></thead>
+<tbody id="issueRows"></tbody>
+</table></div>
+</details>
 <section class="walkthroughs" id="walkthroughs" hidden>
 <label>Review details <select id="reviewRound"></select></label>
 <p id="reviewCommit"></p>
@@ -187,6 +200,26 @@ if (db.reviews) {
       const {revision,scores,tasks}=rounds[index];
       for (const row of table.rows) {
         Array.from(row.cells).forEach((cell,i)=>cell.classList.toggle("selected",i===index+1));
+      }
+      const issues=rounds[index].issues || [];
+      $("issues").hidden=!issues.length;
+      $("issues").querySelector("summary").textContent=rounds[index].name+" · "+issues.length+" issues and outcomes";
+      $("issueRows").replaceChildren();
+      for(const {priority,id,title,result,evidence} of issues) {
+        const row=$("issueRows").insertRow(), label=document.createElement("th");
+        label.scope="row"; label.textContent=id;
+        const severity=document.createElement("small");
+        severity.textContent=priority;
+        if (priority==="P1" || priority==="P0") severity.className="high";
+        label.append(severity); row.append(label);
+        const issue=row.insertCell();
+        if(evidence && db.workflows?.sites[evidence-1]) {
+          const link=document.createElement("a");
+          link.textContent=title; link.href="#ux/"+evidence;
+          link.onclick=()=> $("review").close();
+          issue.append(link);
+        } else issue.textContent=title;
+        row.insertCell().textContent=result;
       }
       const grid=$("taskList");
       grid.replaceChildren();

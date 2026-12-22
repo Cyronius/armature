@@ -665,6 +665,120 @@
       "Read after opening a bookmark",
       "",
       "Press Enter, then Page Down. Confirm that the document and keyboard focus agree."
+    ],
+    [
+      "Zoom",
+      "Reset without losing section 54",
+      "",
+      "Enlarge the article, find 54, press Esc and Tab, then Ctrl+0. Check that section 54 and the focused link are still visible."
+    ],
+    [
+      "Zoom",
+      "Check the focused passage at 200%",
+      "",
+      "Zoom back to 200%. Compare the keyboard ring and article position."
+    ],
+    [
+      "Zoom",
+      "Reset from the toolbar",
+      "",
+      "Click the zoom percentage. Section 54 should stay in view after the text rewraps."
+    ],
+    [
+      "Zoom",
+      "Find a reading position",
+      "",
+      "Press Page Down five times. Note the section numbers before enlarging."
+    ],
+    [
+      "Zoom",
+      "Keep reading enlarged text",
+      "",
+      "Press Ctrl+= six times without selecting a link. Compare each browser’s section numbers with its own previous view."
+    ],
+    [
+      "Links",
+      "Open two worksheets",
+      "",
+      "Ctrl-click East, then middle-click West. Look at the link colors and the distinguishing ends of the three tab titles."
+    ],
+    [
+      "Links",
+      "Compare visible and computed styles",
+      "",
+      "Click View the manifest. Three links have now been followed. The page should still report zero visited matches, unchanged font sizes and unvisited colors."
+    ],
+    [
+      "Links",
+      "Change an opened destination",
+      "",
+      "Reassign the East link to a new address. The second link should retain its mark."
+    ],
+    [
+      "Recovery",
+      "Read the name of a closed tab",
+      "",
+      "Close the queue, then right-click the next tab. Check which title would reopen."
+    ],
+    [
+      "Bookmarks",
+      "Finish the first save",
+      "",
+      "Use Ctrl+D. Check whether the saved state, current name and completion action can all be read."
+    ],
+    [
+      "Find",
+      "Find a partial word",
+      "",
+      "Type rive in Find. Look for the count, arrows and two filter states."
+    ],
+    [
+      "Find",
+      "Recover from a restrictive filter",
+      "",
+      "Press Alt+W. The partial word has no whole-word match. Look for a way back."
+    ],
+    [
+      "Find",
+      "Move to the next control",
+      "",
+      "Switch Whole words off, then press Tab. Check the keyboard hint and focus ring."
+    ],
+    [
+      "Python",
+      "Look up the Python tutorial",
+      "",
+      "Open docs.python.org/3/ in a fresh profile. Use Find for tutorial and Escape to focus its link."
+    ],
+    [
+      "Python",
+      "Read the live tutorial",
+      "",
+      "Press Ctrl+Enter, Ctrl+Tab and Page Down. Enlarge five steps. Check where the introduction ends and chapter links start."
+    ],
+    [
+      "Python",
+      "Return to the documentation",
+      "",
+      "Reset zoom and press Alt+1. Inspect the original page and its highlighted link."
+    ],
+    [
+      "Tabs",
+      "See where 24 links opened",
+      "",
+      "Tab through 24 deliveries. Use Ctrl+Enter on each link. Which destinations have already been opened?"
+    ],
+    [
+      "Tabs",
+      "Find delivery 23",
+      "",
+      "Switch to the last tab, move back one and open the tab list. Inspect the top and bottom of the list for clipped rows and navigation cues."
+    ],
+    [
+      "Links",
+      "Resume a keyboard lookup",
+      "",
+      "Zoom in and find section 54. Restore normal zoom, then press Ctrl+Enter. Check the focused link and the new background tab."
     ]
   ],
   "series": {
@@ -1810,6 +1924,198 @@
         "image": "workflows/111-r10.png",
         "note": "Read after opening a bookmark",
         "title": "Read after opening a bookmark"
+      },
+      "112": {
+        "image": "workflows/112-r10.png",
+        "note": "Reset without losing section 54",
+        "title": "Reset without losing section 54"
+      },
+      "113": {
+        "image": "workflows/113-r10.png",
+        "note": "Check the focused passage at 200%",
+        "title": "Check the focused passage at 200%"
+      },
+      "114": {
+        "image": "workflows/114-r10.png",
+        "note": "Reset from the toolbar",
+        "title": "Reset from the toolbar"
+      },
+      "115": {
+        "image": "workflows/115-r10.png",
+        "note": "Find a reading position",
+        "title": "Find a reading position"
+      },
+      "116": {
+        "image": "workflows/116-r10.png",
+        "note": "Keep reading enlarged text",
+        "title": "Keep reading enlarged text"
+      },
+      "117": {
+        "image": "workflows/117-r10.png",
+        "note": "Open two worksheets",
+        "title": "Open two worksheets"
+      },
+      "118": {
+        "image": "workflows/118-r10.png",
+        "note": "Compare visible and computed styles",
+        "title": "Compare visible and computed styles"
+      },
+      "119": {
+        "image": "workflows/119-r10.png",
+        "note": "Change an opened destination",
+        "title": "Change an opened destination"
+      },
+      "120": {
+        "image": "workflows/120-r10.png",
+        "note": "Read the name of a closed tab",
+        "title": "Read the name of a closed tab"
+      },
+      "121": {
+        "image": "workflows/121-r10.png",
+        "note": "Finish the first save",
+        "title": "Finish the first save"
+      },
+      "122": {
+        "image": "workflows/122-r10.png",
+        "note": "Find a partial word",
+        "title": "Find a partial word"
+      },
+      "123": {
+        "image": "workflows/123-r10.png",
+        "note": "Recover from a restrictive filter",
+        "title": "Recover from a restrictive filter"
+      },
+      "124": {
+        "image": "workflows/124-r10.png",
+        "note": "Move to the next control",
+        "title": "Move to the next control"
+      },
+      "125": {
+        "image": "workflows/125-r10.png",
+        "note": "Look up the Python tutorial",
+        "title": "Look up the Python tutorial"
+      },
+      "126": {
+        "image": "workflows/126-r10.png",
+        "note": "Read the live tutorial",
+        "title": "Read the live tutorial"
+      },
+      "127": {
+        "image": "workflows/127-r10.png",
+        "note": "Return to the documentation",
+        "title": "Return to the documentation"
+      },
+      "128": {
+        "image": "workflows/128-r10.png",
+        "note": "See where 24 links opened",
+        "title": "See where 24 links opened"
+      },
+      "129": {
+        "image": "workflows/129-r10.png",
+        "note": "Find delivery 23",
+        "title": "Find delivery 23"
+      },
+      "130": {
+        "image": "workflows/130-r10.png",
+        "note": "Resume a keyboard lookup",
+        "title": "Resume a keyboard lookup"
+      }
+    },
+    "Round 11 · Classic": {
+      "112": {
+        "image": "workflows/112-r11.png",
+        "note": "Reset without losing section 54",
+        "title": "Reset without losing section 54"
+      },
+      "113": {
+        "image": "workflows/113-r11.png",
+        "note": "Check the focused passage at 200%",
+        "title": "Check the focused passage at 200%"
+      },
+      "114": {
+        "image": "workflows/114-r11.png",
+        "note": "Reset from the toolbar",
+        "title": "Reset from the toolbar"
+      },
+      "115": {
+        "image": "workflows/115-r11.png",
+        "note": "Find a reading position",
+        "title": "Find a reading position"
+      },
+      "116": {
+        "image": "workflows/116-r11.png",
+        "note": "Keep reading enlarged text",
+        "title": "Keep reading enlarged text"
+      },
+      "117": {
+        "image": "workflows/117-r11.png",
+        "note": "Open two worksheets",
+        "title": "Open two worksheets"
+      },
+      "118": {
+        "image": "workflows/118-r11.png",
+        "note": "Compare visible and computed styles",
+        "title": "Compare visible and computed styles"
+      },
+      "119": {
+        "image": "workflows/119-r11.png",
+        "note": "Change an opened destination",
+        "title": "Change an opened destination"
+      },
+      "120": {
+        "image": "workflows/120-r11.png",
+        "note": "Read the name of a closed tab",
+        "title": "Read the name of a closed tab"
+      },
+      "121": {
+        "image": "workflows/121-r11.png",
+        "note": "Finish the first save",
+        "title": "Finish the first save"
+      },
+      "122": {
+        "image": "workflows/122-r11.png",
+        "note": "Find a partial word",
+        "title": "Find a partial word"
+      },
+      "123": {
+        "image": "workflows/123-r11.png",
+        "note": "Recover from a restrictive filter",
+        "title": "Recover from a restrictive filter"
+      },
+      "124": {
+        "image": "workflows/124-r11.png",
+        "note": "Move to the next control",
+        "title": "Move to the next control"
+      },
+      "125": {
+        "image": "workflows/125-r11.png",
+        "note": "Look up the Python tutorial",
+        "title": "Look up the Python tutorial"
+      },
+      "126": {
+        "image": "workflows/126-r11.png",
+        "note": "Read the live tutorial",
+        "title": "Read the live tutorial"
+      },
+      "127": {
+        "image": "workflows/127-r11.png",
+        "note": "Return to the documentation",
+        "title": "Return to the documentation"
+      },
+      "128": {
+        "image": "workflows/128-r11.png",
+        "note": "See where 24 links opened",
+        "title": "See where 24 links opened"
+      },
+      "129": {
+        "image": "workflows/129-r11.png",
+        "note": "Find delivery 23",
+        "title": "Find delivery 23"
+      },
+      "130": {
+        "image": "workflows/130-r11.png",
+        "note": "Resume a keyboard lookup",
+        "title": "Resume a keyboard lookup"
       }
     },
     "Firefox": {
@@ -2342,6 +2648,101 @@
         "image": "workflows/111-ff.png",
         "note": "Read after opening a bookmark",
         "title": "Read after opening a bookmark"
+      },
+      "112": {
+        "image": "workflows/112-ff.png",
+        "note": "Reset without losing section 54",
+        "title": "Reset without losing section 54"
+      },
+      "113": {
+        "image": "workflows/113-ff.png",
+        "note": "Check the focused passage at 200%",
+        "title": "Check the focused passage at 200%"
+      },
+      "114": {
+        "image": "workflows/114-ff.png",
+        "note": "Reset from the toolbar",
+        "title": "Reset from the toolbar"
+      },
+      "115": {
+        "image": "workflows/115-ff.png",
+        "note": "Find a reading position",
+        "title": "Find a reading position"
+      },
+      "116": {
+        "image": "workflows/116-ff.png",
+        "note": "Keep reading enlarged text",
+        "title": "Keep reading enlarged text"
+      },
+      "117": {
+        "image": "workflows/117-ff.png",
+        "note": "Open two worksheets",
+        "title": "Open two worksheets"
+      },
+      "118": {
+        "image": "workflows/118-ff.png",
+        "note": "Compare visible and computed styles",
+        "title": "Compare visible and computed styles"
+      },
+      "119": {
+        "image": "workflows/119-ff.png",
+        "note": "Change an opened destination",
+        "title": "Change an opened destination"
+      },
+      "120": {
+        "image": "workflows/120-ff.png",
+        "note": "Read the name of a closed tab",
+        "title": "Read the name of a closed tab"
+      },
+      "121": {
+        "image": "workflows/121-ff.png",
+        "note": "Finish the first save",
+        "title": "Finish the first save"
+      },
+      "122": {
+        "image": "workflows/122-ff.png",
+        "note": "Find a partial word",
+        "title": "Find a partial word"
+      },
+      "123": {
+        "image": "workflows/123-ff.png",
+        "note": "Recover from a restrictive filter",
+        "title": "Recover from a restrictive filter"
+      },
+      "124": {
+        "image": "workflows/124-ff.png",
+        "note": "Move to the next control",
+        "title": "Move to the next control"
+      },
+      "125": {
+        "image": "workflows/125-ff.png",
+        "note": "Look up the Python tutorial",
+        "title": "Look up the Python tutorial"
+      },
+      "126": {
+        "image": "workflows/126-ff.png",
+        "note": "Read the live tutorial",
+        "title": "Read the live tutorial"
+      },
+      "127": {
+        "image": "workflows/127-ff.png",
+        "note": "Return to the documentation",
+        "title": "Return to the documentation"
+      },
+      "128": {
+        "image": "workflows/128-ff.png",
+        "note": "See where 24 links opened",
+        "title": "See where 24 links opened"
+      },
+      "129": {
+        "image": "workflows/129-ff.png",
+        "note": "Find delivery 23",
+        "title": "Find delivery 23"
+      },
+      "130": {
+        "image": "workflows/130-ff.png",
+        "note": "Resume a keyboard lookup",
+        "title": "Resume a keyboard lookup"
       }
     }
   }

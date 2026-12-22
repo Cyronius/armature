@@ -1,0 +1,8 @@
+2	Disruptive	The news strip is absent again. The background photo covers the lower half.
+7	Similar	The left navigation, article and in-page destinations align. The promotional banner differs.
+9	Similar	The index and sidebar align. See workflow 126 for the live desktop zoom test.
+11	Similar	The file list and sidebar fit the page. The metadata differs between visits.
+12	Disruptive	The main GitLab panel is compressed again. More than half of the viewport is empty.
+29	Disruptive	One photograph appears at the lower right. The product card grid still collapses.
+43	Variant	Classic reached the landing page but timed out on capture. The desktop retry shows a sign-in prompt over the upper right corner.
+49	Incomplete	The center video has a frame but the surrounding photographs are absent.
