@@ -264,7 +264,7 @@
   .tab:hover { --row: var(--hover); color: var(--text); }
   .tab[aria-selected="true"] { min-width: 156px; --row: var(--toolbar); color: var(--text); box-shadow: inset 0 3px 0 var(--accent), 0 0 0 1px var(--line); }
   .tab .close { display: none; margin-left: -4px; }
-  .tab:hover .close, .tab[aria-selected="true"] .close { display: grid; }
+  #tabs.roomy .tab .close, .tab:hover .close, .tab[aria-selected="true"] .close { display: grid; }
   .tab .close:hover { background: var(--active); color: var(--text); }
   .tab .route { position: absolute; right: 10px; bottom: 2px; left: 10px; height: 2px; border-radius: 1px; }
   .group-chip { display: flex; align-items: center; gap: 6px; flex: none; max-width: 140px; height: 24px; margin: 0 2px 0 4px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: var(--dim); overflow: hidden; white-space: nowrap; }
@@ -1235,6 +1235,10 @@
   // `address` opens the bar on the page's address, selected. `dock` opens it as the drawer; left
   // out, the bar stays where it is, and a pinned drawer always stays docked.
   let listTabs = false;   // the tab switcher lists the open tabs before anything is typed
+  // Keep Firefox's tab-search prefix in the editable text so Backspace
+  // and paste work naturally. A URL escape such as %20 is ordinary input.
+  const tabPrefix = () => classic && !pristine && !listTabs && /^\s*%(?:\s|$)/.test(input.value);
+  const searchingOpenTabs = () => view === "root" && (listTabs || tabPrefix());
   let otherTabs = [], tabQuery = 0;
   const otherTabRow = tab => ({
     title: titleOf(tab), sub: tabLocation(tab), key: "Window " + tab.window, site: tab.url, switchTab: true,
@@ -1286,6 +1290,11 @@
   function closeBar(returnFocus = true) {
     if (surface !== "bar") return;
     if (classic && view === "find") {
+      const tab = active();
+      if (returnFocus && tab) {
+        if (input.value) closedFind.set(tab.id, {url: tab.url, text: input.value, state: findState, options: {...findOptions}});
+        else closedFind.delete(tab.id);
+      }
       if (returnFocus && findTimer != null) runFind(false, true, true);
       else if (returnFocus && findState.count && input.value === findState.text) send("finishFind", {tab: active()?.id});
       resetFind();
@@ -1385,7 +1394,9 @@
     {label: "Reload", key: "Ctrl+R", icon: "reload", when: () => active(), run: () => { closeBar(); send("reload"); }},
     {label: "Back", key: "Alt+Left", icon: "back", when: () => active()?.back, run: () => { closeBar(); send("back"); }},
     {label: "Forward", key: "Alt+Right", icon: "forward", when: () => active()?.forward, run: () => { closeBar(); send("forward"); }},
-    {label: "Find in page", key: "Ctrl+F", icon: "search", when: () => active(), run: () => openBar("find")},
+    {label: "Find in page", key: "Ctrl+F", icon: "search", when: () => active(), run: () => window.openBrowserPanel("find")},
+    {label: "Search open tabs", key: "Ctrl+Shift+A", icon: "search", when: () => classic, run: () => openBar("root", {tabs: true})},
+    {label: "Select address", key: "Ctrl+L", icon: "globe", when: () => classic, run: () => window.focusAddress()},
     {label: () => browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page", icon: "star", when: () => browser.canBookmark, run: () => bookmarkPage()},
     {label: "History", icon: "clock", more: true, run: () => openBar("history")},
     {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
@@ -1467,6 +1478,7 @@
   // The page reports where the match is and how many there are, so a miss can say so.
   let findState = {text: "", at: 0, count: 0};
   let lastFind = "", lastMatch = null, returnToFind = null;
+  const closedFind = new Map();
   const findOptions = {matchCase: false, wholeWords: false};
   for (const id of Object.keys(findOptions)) {
     const tick = make("i", "");
@@ -1506,6 +1518,8 @@
   function runFind(backward, restart = false, finish = false) {
     const text = input.value;
     if (!text && !restart) return;
+    // A match can move the page under a stationary pointer.
+    if (classic && hoveredDestination) window.updateStatus(null);
     // Enter during the incremental delay should advance from the same
     // match as Enter just after the delay. Compute both in one request.
     const advance = classic && !restart && findTimer != null;
@@ -1533,21 +1547,26 @@
 
   function build() {
     const text = pristine ? "" : input.value.trim();
-    const query = text.toLowerCase();
+    const query = (view === "root" && tabPrefix() ? text.slice(1).trimStart() : text).toLowerCase();
     const list = [];
     const section = (label, items) => { if (items.length) list.push({label}, ...items); };
     // On a new tab the board already shows everything, so the resting field lists nothing.
-    if ((home || classic) && !docked && view === "root" && !query && !listTabs) return list;
-    if (view === "root" && listTabs) {
+    if ((home || classic) && !docked && view === "root" && !query && !searchingOpenTabs()) return list;
+    if (searchingOpenTabs()) {
       const matchesTab = tab => matches(query, titleOf(tab), tab.url);
       const found = tabs.filter(matchesTab);
       const remote = otherTabs.filter(matchesTab);
       if (!found.length && !remote.length) return [{empty: "No matching tabs"}];
-      section("This window", found.map(tab => ({...tabRow(tab), sub: tabLocation(tab), key: tab.active ? "You are here" : ""})));
+      const labels = stripLabels([...found, ...remote]);
+      const distinguish = tab => {
+        const {label, title} = labels.get(String(tab.id));
+        return label ? {title: label, hint: title} : {};
+      };
+      section("This window", found.map(tab => ({...tabRow(tab), ...distinguish(tab), sub: tabLocation(tab), key: tab.active ? "You are here" : ""})));
       const windows = new Map();
       for (const tab of remote) {
         if (!windows.has(tab.window)) windows.set(tab.window, []);
-        windows.get(tab.window).push({...otherTabRow(tab), key: ""});
+        windows.get(tab.window).push({...otherTabRow(tab), ...distinguish(tab), key: ""});
       }
       for (const [number, members] of windows) section("Window " + number, members);
     } else if (view === "bookmarkName") {
@@ -1628,7 +1647,7 @@
       if (!transfers.length) list.push({empty: "No downloads yet."});
       if (active()) list.push({icon: "download", title: "Save this page as HTML", run: () => send("savePage")});
     } else if (view === "commands") {
-      const found = COMMANDS.filter(available).filter(command => matches(query, labelOf(command)));
+      const found = COMMANDS.filter(available).filter(command => matches(query, labelOf(command), classic && command.key));
       if (found.length) section("Commands", found.map(commandRow));
       else list.push({empty: "No command matches."});
     } else if (view === "saved") {
@@ -1708,6 +1727,7 @@
       element.onclick = event => { if (!suppressClick) activate(position, event.ctrlKey || event.metaKey); };
     }
     if (row.hint) element.title = row.hint;
+    if (row.hint && (row.kind === "station" || row.switchTab)) element.setAttribute("aria-label", row.hint);
     if (row.bookmark) bookmarkActions(element, row.bookmark);
     if (row.group) element.dataset.group = row.group;
     if (row.kind === "station") {
@@ -1778,7 +1798,7 @@
       crumb.prepend(label);
       crumb.setAttribute("aria-label", "Leave " + label);
     }
-    const searchingTabs = view === "root" && listTabs;
+    const searchingTabs = searchingOpenTabs();
     const prompt = searchingTabs ? "Search open tabs" : PLACEHOLDER[view];
     byId("ghost").textContent = classic && view === "find" ? "Type to find" :
       classic && view === "root" && !searchingTabs ? "Search or enter address" : prompt;
@@ -1806,12 +1826,13 @@
     report();
   }
   function renderHints(hasResults) {
-    const searchingTabs = view === "root" && listTabs;
+    const searchingTabs = searchingOpenTabs();
     const switching = classic && (rows[selected]?.kind === "station" || rows[selected]?.switchTab);
     const leave = view === "root" ? classic && !listTabs ? "Esc to hide suggestions" : "Esc to close" : "Backspace to go back";
     const tabCount = rows.length === 1 ? (input.value.trim() ? "1 match" : "1 tab") :
       `${selected + 1} of ${rows.length} ${input.value.trim() ? "matches" : "tabs"}`;
-    const keys = searchingTabs && rows.length ? [tabCount, "Arrows to move", "Enter to switch", "Esc to close"] :
+    const keys = searchingTabs ? (rows.length ? [tabCount, "Arrows to move", "Enter to switch", "Esc to close"] :
+      ["Try part of the title or address", "Esc to close"]) :
       switching ? ["Arrows to move", "Enter to switch", leave] :
       view === "bookmarkName" ? [justBookmarked && input.value === opened ? "Enter to finish" : "Enter to save name", "Esc keeps the original name"] :
       view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
@@ -2133,7 +2154,7 @@
       if (view === "find") runFind(event.shiftKey);
       else {
         const newTab = event.ctrlKey || event.metaKey || (classic && event.altKey);
-        if (classic && view === "root" && !listTabs && !rows.length) {
+        if (classic && view === "root" && !searchingOpenTabs() && !rows.length) {
           if (input.value.trim()) go(input.value.trim(), newTab);
         } else activate(selected, newTab);
       }
@@ -2145,7 +2166,7 @@
         if (state.text === text) { findState = state; render(); }
         else runFind(false, true);
         input.select();
-      } else if (classic && view === "root" && !listTabs && rows.length && !pristine) {
+      } else if (classic && view === "root" && !searchingOpenTabs() && rows.length && !pristine) {
         suggestionsDismissed = true;
         render();
       } else closeBar();
@@ -2950,7 +2971,7 @@
         event.target === (last || byId("menu-button"));
       if (leave || (event.key === "Escape" && !surface)) {
         event.preventDefault();
-        focusContent();
+        focusContent(leave);
         return;
       }
     }
@@ -2981,6 +3002,8 @@
     const reserve = search.classList.contains("counted") ? search.offsetWidth - 30 : 0;
     const room = strip.clientWidth + (scrollStart.hidden ? 0 : 56) + reserve;
     const overflow = strip.scrollWidth > room + 1;
+    const background = strip.querySelector('.tab[aria-selected="false"]');
+    strip.classList.toggle("roomy", !overflow && background?.offsetWidth >= 170);
     scrollStart.hidden = scrollEnd.hidden = !overflow;
     const count = String(tabs.length);
     if (search.dataset.count !== (overflow ? count : "")) {
@@ -3003,10 +3026,10 @@
   }
   // When a project or folder name fills the whole tab, lead with the
   // distinctive part. Retain the original title for hover and assistive tech.
-  function stripLabels() {
+  function stripLabels(candidates = tabs) {
     const prefixes = new Map();
     const labels = new Map();
-    for (const tab of tabs) {
+    for (const tab of candidates) {
       const title = titleOf(tab);
       const key = title.slice(0, 18);
       labels.set(String(tab.id), {title, key});
@@ -3259,6 +3282,7 @@
       byId("downloads-button").title = done ? "Download finished" : "Downloads";
     }
     byId("sidebar-button").setAttribute("aria-pressed", String(Boolean(settings.sidebar)));
+    byId("sidebar-button").title = settings.sidebar ? "Hide sidebar" : "Show sidebar";
     byId("bookbar").hidden = !settings.bookmarksBar;
     document.body.classList.toggle("bookbar", Boolean(settings.bookmarksBar));
     byId("sidebar").hidden = !settings.sidebar;
@@ -3288,6 +3312,7 @@
         undoTimer = setTimeout(hideUndo, 1000);
       } else {
         undoTabs.hidden = true;
+        fitStrip();
       }
     }, 10000);
     byId("tabs").querySelector('.tab[aria-selected="true"]')?.scrollIntoView({block: "nearest", inline: "nearest"});
@@ -3394,7 +3419,7 @@
       {icon: "bookmark", title: settings.bookmarksBar ? "Hide bookmarks toolbar" : "Show bookmarks toolbar", key: "Ctrl+Shift+B", run: () => setSettings({bookmarksBar: !settings.bookmarksBar})},
       {icon: "drawer", title: settings.sidebar ? "Hide sidebar" : "Show sidebar", run: () => setSettings({sidebar: !settings.sidebar})}, null,
       {icon: "settings", title: "Settings", run: openSettings},
-      {icon: "commands", title: "All commands", more: true, run: () => openBar("commands")},
+      {icon: "commands", title: "Commands and shortcuts", more: true, run: () => openBar("commands")},
     ].filter(entry => entry === null || (entry && (entry.title || available(entry)))).map(entry => entry && (entry.title ? entry : commandRow(entry)));
   }
   function tabMenuRows(tab) {
@@ -3554,11 +3579,14 @@
     field.focus();
     field.select();
   }
-  function focusContent() {
+  function focusContent(fromToolbar = false) {
     closeMenu(false);
     closeBar(false);
     document.activeElement?.blur();
-    if (!home && !settingsTab) send("focusPage");
+    if (!home && !settingsTab) {
+      send("focusPage");
+      if (fromToolbar) showNotice("Page focused · Tab to move forward");
+    }
     else if (classic) byId(settingsTab ? "settings" : "homepage").querySelector("button:not([disabled])")?.focus();
   }
   const sideLimit = () => Math.floor((windowWidth || 1280) / 2);
@@ -4378,7 +4406,7 @@
     scheduleHint(event.target.closest?.("#classic [title], #toolbar [title]"), false);
   });
   document.addEventListener("focusin", event => {
-    if (event.target.matches?.("#zoom-level, [data-bookmark], #find-controls button, .finding #crumb")) scheduleHint(event.target, true);
+    if (event.target.matches?.("#toolbar button[title], #strip button[title], [data-bookmark], .finding #crumb")) scheduleHint(event.target, true);
   });
   document.addEventListener("focusout", event => {
     if (hintOwner === event.target) dismissHint();
@@ -4392,8 +4420,11 @@
   let savedNotice = "", noticeTimer;
   function confirmName() {
     if (!pendingName || !browser.bookmarks?.some(item => item.url === pendingName.url && item.title === pendingName.title)) return;
-    savedNotice = "Saved as “" + pendingName.title + "”";
+    showNotice("Saved as “" + pendingName.title + "”");
     pendingName = null;
+  }
+  function showNotice(text) {
+    savedNotice = text;
     showDestination();
     reportClassic();
     clearTimeout(noticeTimer);
@@ -4438,7 +4469,7 @@
     if (moved || previous?.url !== active()?.url || previous?.title !== active()?.title) dismissHint();
     shownTab = active()?.id ?? null;
     if (moved || previous?.url !== active()?.url) {
-      if (!moved) hoveredDestination = "";
+      hoveredDestination = "";
       returnToFind = null;
       pendingBookmark = pendingName = null;
       savedNotice = "";
@@ -4458,6 +4489,13 @@
       // requests. A newly created view can be reported before its URL arrives.
       if (creating && view === "root" && document.activeElement === input) openBar("root");
       else closeBar(false);
+    }
+    if (closedFind.size) {
+      const current = new Map(tabs.map(tab => [tab.id, tab]));
+      for (const [id, item] of closedFind) {
+        const tab = current.get(id);
+        if (!tab || tab.loading || tab.url !== item.url) closedFind.delete(id);
+      }
     }
     if (drafts.size) {
       const urls = new Map(tabs.map(tab => [tab.id, tab.url]));
@@ -4606,7 +4644,21 @@
     }
     else if (name === "settings") openSettings();
     else if (name === "bookmark") { if (browser.canBookmark) bookmarkPage(); }
-    else if (classic && name === "find" && view === "find" && surface === "bar") {
+    else if (classic && name === "find") {
+      if (view !== "find" || surface !== "bar") {
+        const saved = closedFind.get(active()?.id);
+        if (saved) Object.assign(findOptions, saved.options);
+        openBar("find", {value: saved?.text || ""});
+        // Preserve the reading position. Enter will ask the page for
+        // the next match, including any changes since closing Find.
+        if (saved && saved.state.text === saved.text) {
+          findState = saved.state;
+          render();
+        } else if (saved) {
+          // Escape can finish the search before the count reaches the toolbar.
+          runFind(false, true);
+        }
+      }
       input.focus();
       input.select();
     }

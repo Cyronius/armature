@@ -39,7 +39,9 @@ document after a failed request. Show the original address for correction. Omit 
 certificate details even for an HTTPS URL. The flag follows the active document during history traversal.
 The active view's `zoom` in `updateBrowser` is a rounded percentage, or null without an active view.
 For recovery, `updateBrowser` reports `reopenCount` (the number of recoverable tabs in the latest
-action) and `reopenBatch` (an opaque string for a bulk close, otherwise null). For a single
+action) and `reopenBatch` (an opaque string for the latest single or bulk close).
+Restoring clears the token even when older actions remain available via
+`canReopen`. Use the token for a temporary Undo button. For a single
 recoverable tab, `reopenTitle` is its page title, capped at 128 characters, or null if
 missing or identical to its address. Treat it as untrusted text. The `closed` list
 contains up to 20 individual HTTP(S) URLs. The undo stack is per window and keeps whole actions

@@ -1068,6 +1068,8 @@ pub(crate) struct Chrome {
     visits: RefCell<HashMap<String, String>>,
     last_status: RefCell<Option<String>>,
     recently_closed: RefCell<Vec<Vec<ClosedTab>>>,
+    /// Clear the one-click offer on restore, even if older entries remain.
+    undo_offer: Cell<Option<WebViewId>>,
     last_tab: Cell<Option<Rc<SavedTab>>>,
     resuming: RefCell<HashMap<WebViewId, TabResume>>,
     /// Where the interface asked to be drawn.
@@ -1141,6 +1143,7 @@ impl Chrome {
             visits: RefCell::new(HashMap::new()),
             last_status: RefCell::new(None),
             recently_closed: RefCell::new(Vec::new()),
+            undo_offer: Cell::new(None),
             last_tab: Cell::new(None),
             resuming: RefCell::default(),
             surface: Cell::default(),
@@ -1384,10 +1387,6 @@ impl Chrome {
         let url = page.as_ref().and_then(|url| web_url(url.as_str()));
         let bookmark = page.as_ref().and_then(|url| bookmark_url(url.as_str()));
         let closed = self.recently_closed.borrow();
-        let batch = closed
-            .last()
-            .and_then(|tabs| tabs.first())
-            .filter(|tab| !tab.placement.is_null());
         let closed_urls: Vec<_> = closed
             .iter()
             .rev()
@@ -1414,7 +1413,7 @@ impl Chrome {
                 [tab] => tab.title.as_deref().filter(|title| *title != tab.history.url.as_str()),
                 _ => None,
             }),
-            "reopenBatch":batch.map(|tab| tab.id.to_string()),
+            "reopenBatch":self.undo_offer.get().map(|id| id.to_string()),
             "window":[self.window_size.get().0.round(), self.window_size.get().1.round()],
             "drawer":{"width":data.drawer_width, "pinned":data.drawer_pinned},
             "lines":*self.lines.borrow(),
@@ -1436,6 +1435,7 @@ impl Chrome {
             return;
         }
         let mut closed = self.recently_closed.borrow_mut();
+        self.undo_offer.set(Some(tabs[0].id));
         closed.push(tabs);
         // Keep the most recent action intact even when it alone exceeds the usual limit.
         while closed.len() > 1 && closed.iter().map(Vec::len).sum::<usize>() > 20 {
@@ -1569,6 +1569,7 @@ impl Chrome {
         let Some(tabs) = self.recently_closed.borrow_mut().pop() else {
             return;
         };
+        self.undo_offer.set(None);
         let mut selected = window.active_webview().map(|view| view.id());
         let mut restored = Vec::new();
         for tab in tabs {
