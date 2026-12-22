@@ -934,6 +934,19 @@ impl WebViewDelegate for RunningAppState {
             .set_cursor(cursor);
     }
 
+    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+    fn request_navigation(&self, webview: WebView, request: servo::NavigationRequest) {
+        if request.is_top_level &&
+            self.servoshell_preferences.web_chrome &&
+            let Some(window) = self.maybe_window_for_webview(&webview) &&
+            let Some(headed) = window.platform_window().as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref()
+        {
+            chrome.prepare_navigation(&webview, &window, &request.url);
+        }
+        request.allow();
+    }
+
     fn notify_pending_navigation_changed(&self, webview: WebView) {
         let window = self.window_for_webview(&webview);
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]

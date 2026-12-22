@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>June invoice</title>
+<style>
+  body { background: #f7f7f9; font: 22px system-ui; margin: 60px; color: #171730 }
+  input, textarea { font: inherit; display: block; padding: 6px; width: 520px; margin: 5px 0 15px }
+  :focus { outline: 2px solid #214bc9 }
+</style>
+<h2>June invoice</h2>
+<a href="missing-receipt.html">View receipt</a>
+<p><label>Send to<input id="company" value="West Street Studio"></label>
+<label>Order number<input id="order" value="JUN-26" type="search"></label>
+<label>Notes<textarea id="notes">Check for late charges</textarea></label>
+<label>Account<input id="account" value="ACC-4567"></label>
+<script>
+  const company = document.getElementById("company");
+  const account = document.getElementById("account");
+  let initial;
+  account.onfocus = () => {
+    initial = account.selectionEnd;
+    account.setSelectionRange(4, 8);
+  };
+  setInterval(() => {
+    const field = document.activeElement;
+    const title = field.selectionStart == null ? "June invoice" :
+      [field.id, field.selectionStart, field.selectionEnd, company.value, initial].join(" ");
+    if (document.title !== title) document.title = title;
+  }, 80);
+</script>

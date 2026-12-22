@@ -118,6 +118,7 @@
   .row:hover .sub, .row:hover .key, .row:hover .count, .row:hover .close,
   .row[aria-selected="true"] .sub, .row[aria-selected="true"] .key, .row[aria-selected="true"] .count, .row[aria-selected="true"] .close { color: var(--text-on-active); }
   #bar.naming .save-bookmark { font-weight: 600; }
+  #bar.naming #foot { color: var(--text); }
   #bar.naming .save-bookmark[aria-selected="true"] { --row: var(--accent-fill); color: var(--on-accent); }
   #bar.naming .save-bookmark[aria-selected="true"] :is(.sub, .key, svg) { color: var(--on-accent); }
   #bar.naming .save-bookmark .sub { display: flex; font-weight: 400; max-width: 56%; }
@@ -366,7 +367,9 @@
   #urlbar #input, #urlbar #ghost { font-size: 14px; }
   #urlbar #crumb { height: 24px; margin-left: 2px; }
   #find-controls { display: flex; align-items: center; gap: 2px; flex: none; }
-  .finding #urlbar .field { flex: 1 1 0; min-width: 54px; }
+  .finding #urlbar .field { flex: 1 1 0; min-width: 54px; height: 26px; }
+  .finding #urlbar:focus-within { border-color: var(--line); box-shadow: none; }
+  .finding #input:focus { border-radius: 5px; box-shadow: 0 0 0 2px var(--accent); }
   .finding #input[aria-invalid="true"] { background: var(--danger-fill); color: var(--on-danger); caret-color: currentColor; border-radius: 5px; }
   /* A wrap or a miss must not move the pointer targets during repeated clicks. */
   #find-count { flex: 0 0 112px; min-width: 0; margin: 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--dim); text-align: right; }
@@ -451,7 +454,10 @@
     .naming #nav, .naming #actions, .naming #site, .naming #zoom-level { display: none; }
     .naming #urlbar .field { flex: 1 1 0; min-width: 84px; }
     #bar.naming .save-bookmark .sub { display: none; }
-    .finding #urlbar #crumb { font-size: 0; gap: 0; padding: 0 6px; }
+    .finding #urlbar #crumb { gap: 3px; padding: 0 4px; }
+  }
+  @media (max-width: 439px) {
+    .finding #urlbar #crumb { font-size: 0; gap: 0; }
   }
   #downloads-button { position: relative; }
   #downloads-button.done { color: var(--accent); }
@@ -1637,10 +1643,10 @@
     {label: "Browser preferences", icon: "settings", run: () => go("servo:preferences")},
     {label: "AI", icon: "settings", run: () => go("servo:preferences#ai")},
     {label: "Passwords, cards and addresses", icon: "key", when: () => browser.profileData, run: () => { openBar("saved"); loadSaved(); }},
-    {group: "Tabs and windows", get label() { return classic ? "New tab group" : "New line"; }, icon: "plus", run: newLine},
-    {group: "Tabs and windows", get label() { return classic ? "Rename this tab group" : "Rename this line"; }, icon: "pencil", when: currentGroup, run: () => openBar("rename", {value: currentGroup().name || suggestedName(members(currentGroup()))})},
-    {group: "Tabs and windows", get label() { return classic ? "Move this tab to a new group" : "Move this tab to a new line"; }, icon: "right", when: () => currentGroup() && members(currentGroup()).length > 1, run: () => { moveToNewLine(); openBar("root"); }},
-    {group: "Tabs and windows", get label() { return classic ? "Close this tab group" : "Close this line"; }, icon: "close", when: currentGroup, run: () => { const group = currentGroup(); closeBar(); closeLine(group); }},
+    {group: "Tab groups", get label() { return classic ? "New tab group" : "New line"; }, icon: "plus", run: newLine},
+    {group: "Tab groups", get label() { return classic ? "Rename this tab group" : "Rename this line"; }, icon: "pencil", when: currentGroup, run: () => openBar("rename", {value: currentGroup().name || suggestedName(members(currentGroup()))})},
+    {group: "Tab groups", get label() { return classic ? "Move this tab to a new group" : "Move this tab to a new line"; }, icon: "right", when: () => currentGroup() && members(currentGroup()).length > 1, run: () => { moveToNewLine(); openBar("root"); }},
+    {group: "Tab groups", get label() { return classic ? "Close this tab group" : "Close this line"; }, icon: "close", when: currentGroup, run: () => { const group = currentGroup(); closeBar(); closeLine(group); }},
     {label: () => pinned ? "Unpin the drawer" : "Keep the drawer open", icon: "drawer", when: () => !classic, run: () => setPinned(!pinned)},
     {group: "Bookmarks, history and files", label: () => settings.bookmarksBar ? "Hide the bookmarks toolbar" : "Show the bookmarks toolbar", key: "Ctrl+Shift+B", icon: "bookmark", when: () => classic, run: () => { closeBar(); setSettings({bookmarksBar: !settings.bookmarksBar}); }},
     {label: () => settings.sidebar ? "Hide the sidebar" : "Show the sidebar", icon: "drawer", when: () => classic, run: () => { closeBar(); setSettings({sidebar: !settings.sidebar}); }},
@@ -3307,7 +3313,9 @@
       const rect = menu.getBoundingClientRect();
       const right = Math.round(byId("menu-button").getBoundingClientRect().right) || width - 6;
       menu.style.left = Math.max(0, Math.min(width - rect.width, menuAt ? menuAt.x : right - rect.width)) + "px";
-      menu.style.top = Math.max(0, Math.min(height - rect.height, menuAt ? menuAt.y : under)) + "px";
+      // Keep the selected count and Clear action together above a tab menu.
+      const top = menuAt && !markedTabs.size ? menuAt.y : Math.max(under, menuAt?.y || 0);
+      menu.style.top = Math.max(0, Math.min(height - rect.height, top)) + "px";
     }
   }
   function syncUrl() {
@@ -3487,7 +3495,7 @@
   }
   // When a project or folder name fills the whole tab, lead with the
   // distinctive part. Retain the original title for hover and assistive tech.
-  function stripLabels(candidates = tabs) {
+  function stripLabels(candidates = tabs, inStrip = false) {
     const prefixes = new Map();
     const leadWords = new Map();
     const labels = new Map();
@@ -3523,7 +3531,30 @@
         group.prefix = group.prefix.slice(0, end);
       }
     }
+    // Search already shows a separate location. On the strip, identical
+    // document titles can conceal different local files until hover.
+    if (inStrip) {
+      const files = new Map();
+      for (const entry of labels.values()) {
+        if (!entry.hint || !entry.tab.url?.startsWith("file:///")) continue;
+        const path = entry.tab.url.split(/[?#]/, 1)[0].split("/");
+        const name = readablePath(path.pop());
+        if (!name) continue;
+        if (!files.has(entry.title)) files.set(entry.title, []);
+        files.get(entry.title).push({entry, name, path: readablePath(path.pop()) + "/" + name});
+      }
+      for (const [title, group] of files) {
+        const paths = new Set(group.map(file => file.path));
+        if (paths.size < 2) continue;
+        const names = new Set(group.map(file => file.name));
+        for (const {entry, name, path} of group) {
+          const file = names.size === paths.size ? name : path;
+          if (file !== title) entry.fileLabel = entry.label = file + " · " + title;
+        }
+      }
+    }
     for (const entry of labels.values()) {
+      if (entry.label) continue;
       const {prefix, shared} = prefixes.get(entry.key);
       const start = prefix.lastIndexOf(" ") + 1;
       if (shared && prefix !== entry.title && start >= 12) {
@@ -3641,17 +3672,18 @@
     syncLines();
     renderClassic();
   }
-  function updateTabLabel(element, {title, label = title, tab}) {
+  function updateTabLabel(element, {title, label = title, fileLabel, tab}) {
     const location = tabLocation(tab);
     const hint = (placed.get(tab.id)?.pin ? "Pinned · " : "") + title +
       (location && location !== title ? " · " + location : "");
     const text = element.querySelector(".title");
     if (text.textContent !== label) text.textContent = label;
-    if (element.title === hint) return;
+    const accessible = fileLabel || title;
+    if (element.title === hint && element.getAttribute("aria-label") === accessible) return;
     if (hintOwner === element) dismissHint();
     element.title = hint;
-    element.setAttribute("aria-label", title);
-    element.querySelector(".close").setAttribute("aria-label", "Close " + title);
+    element.setAttribute("aria-label", accessible);
+    element.querySelector(".close").setAttribute("aria-label", "Close " + accessible);
   }
   function tabElement(tab, colour) {
     const element = make("div", "tab");
@@ -3711,10 +3743,10 @@
     return element;
   }
   function stripTitles() {
-    if (undoTabs.hidden || browser.reopenCount !== 1 || !browser.reopenTitle) return stripLabels();
+    if (undoTabs.hidden || browser.reopenCount !== 1 || !browser.reopenTitle) return stripLabels(tabs, true);
     // Keep the distinguishing parts visible until the undo offer expires.
     const closed = {id: "closed", title: browser.reopenTitle};
-    const titles = stripLabels([...tabs, closed]);
+    const titles = stripLabels([...tabs, closed], true);
     const description = undoTabs.querySelector(".closed-title");
     const label = titles.get(closed.id).label || closed.title;
     if (description && description.textContent !== label) description.textContent = label;
@@ -5244,7 +5276,9 @@
       hint.hidden = false;
       const side = byId("sidebar").contains(control);
       const left = side ? byId("sidebar").getBoundingClientRect().right + 5 : rect.left;
-      const top = side ? rect.top : rect.bottom + 6;
+      // Keep the save action visible when reading the name editor's cancel hint.
+      const above = control === byId("crumb") && view === "bookmarkName" && rect.top >= hint.offsetHeight + 6;
+      const top = side ? rect.top : above ? rect.top - hint.offsetHeight - 6 : rect.bottom + 6;
       hint.style.left = Math.max(6, Math.min(left, windowWidth - hint.offsetWidth - 6)) + "px";
       hint.style.top = Math.max(0, Math.min(top, innerHeight - hint.offsetHeight - 4)) + "px";
       reportClassic();
@@ -5370,8 +5404,10 @@
     }
     if (classic && surface === "bar" && view === "bookmarkName" && (moved || addressOf(active()) !== bookmarkSource)) closeBar(false);
     if (moved && classic && surface === "bar" && (view === "find" || (view === "root" && !listTabs))) {
-      if (previous && input.value && !pristine) {
-        drafts.set(previous.id, {url: previous.url, view, value: input.value,
+      const addressSelected = pristine && document.activeElement === input &&
+        input.selectionStart !== input.selectionEnd && input.value === editableAddress(previous);
+      if (previous && input.value && (!pristine || addressSelected)) {
+        drafts.set(previous.id, {url: previous.url, view, value: input.value, pristine,
           start: input.selectionStart, end: input.selectionEnd, direction: input.selectionDirection, find: findState,
           options: {...findOptions}});
       }
@@ -5399,7 +5435,8 @@
       const urls = new Map(tabs.map(tab => [tab.id, tab.url]));
       for (const [id, draft] of drafts) {
         if (!urls.has(id) && draft.view === "find") rememberClosedQuery(id, {...draft, text: draft.value});
-        if (!urls.has(id) || urls.get(id) !== draft.url) drafts.delete(id);
+        if (!urls.has(id) || urls.get(id) !== draft.url ||
+            (draft.pristine && id === shownTab && draft.value !== editableAddress(active()))) drafts.delete(id);
       }
     }
     iconOf.clear();
@@ -5425,7 +5462,7 @@
       drafts.delete(shownTab);
       send("focusChrome");
       if (draft.view === "find") Object.assign(findOptions, draft.options);
-      openBar(draft.view, {value: draft.value});
+      openBar(draft.view, draft.pristine ? {address: draft.value, mark: false} : {value: draft.value});
       input.setSelectionRange(draft.start, draft.end, draft.direction);
       if (draft.view === "find") {
         if (draft.find.text === draft.value) { findState = draft.find; render(); }

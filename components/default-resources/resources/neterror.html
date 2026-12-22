@@ -68,15 +68,16 @@
       };
       let heading = `Armature can’t reach ${host}`;
       let explain = "The address may be mistyped, the site may be down for a moment, or this computer may be offline.";
-      let retry = true, unreachable = true;
+      let retry = true, unreachable = true, missingFile = false;
       if (location.protocol === "file:") {
         let path = location.pathname;
         try { path = decodeURIComponent(path); } catch {}
         const filename = path.split("/").pop();
         const file = filename ? `“${filename}”` : "this file";
         if (said.includes("file not found")) {
+          missingFile = true;
           heading = `Can’t find ${file}`;
-          explain = "Check the file name and folder. The file may have moved or been deleted.";
+          explain = "Check the file name and folder. If the file was moved or deleted, restore it and try again.";
         } else if (said.includes("file access denied")) {
           heading = `Access denied to ${file}`;
           explain = "Armature doesn’t have permission to read this file. Check its permissions or ask its owner for access.";
@@ -110,8 +111,16 @@
       document.title = heading;
       document.getElementById("heading").textContent = heading;
       document.getElementById("explain").textContent = explain;
-      if (retry) button("Try again", () => location.reload(), true).focus();
-      if (history.length > 1) button("Go back", () => history.back(), !retry);
+      const canGoBack = window.navigation?.canGoBack ?? history.length > 1;
+      const goBack = () => history.back();
+      const reload = () => location.reload();
+      if (canGoBack && (missingFile || !retry)) {
+        button("Go back", goBack, true).focus();
+        if (retry) button("Try again", reload, false);
+      } else if (retry) {
+        button("Try again", reload, true).focus();
+        if (canGoBack) button("Go back", goBack, false);
+      }
       // A page that fails again right after one of these reloads is not checked again, so it can't loop.
       let last = 0;
       try { last = Number(sessionStorage.getItem("armature-watch") || 0); } catch {}

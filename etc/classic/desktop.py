@@ -23,6 +23,7 @@ if len(sys.argv) not in (3, 4) or (
         "--boundary",
         "--reading",
         "--dispatch",
+        "--invoice",
         "--contrast",
         "--fields",
         "--selection",
@@ -44,7 +45,7 @@ if len(sys.argv) not in (3, 4) or (
 ):
     sys.exit(
         "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY "
-        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--reading|--dispatch|--contrast|--fields|--selection|--order|--edges|--motion|--resume|--purchase|--marks|--handoff|--pan|--choices|--radios|--labels|--capture|--links|--ownership]"
+        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--reading|--dispatch|--invoice|--contrast|--fields|--selection|--order|--edges|--motion|--resume|--purchase|--marks|--handoff|--pan|--choices|--radios|--labels|--capture|--links|--ownership]"
     )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
@@ -66,6 +67,7 @@ links = sys.argv[3:] == ["--links"]
 ownership = sys.argv[3:] == ["--ownership"]
 fields = sys.argv[3:] == ["--fields"]
 dispatch = sys.argv[3:] == ["--dispatch"]
+invoice = sys.argv[3:] == ["--invoice"]
 contrast = sys.argv[3:] == ["--contrast"]
 reading = sys.argv[3:] == ["--reading"]
 boundary = sys.argv[3:] == ["--boundary"]
@@ -348,6 +350,8 @@ a {{color:#2255ca;padding:8px}}
             url = Path(__file__).resolve().with_name("ownership.html").as_uri()
         if dispatch:
             url = Path(__file__).resolve().with_name("shift-note.html").as_uri()
+        if invoice:
+            url = Path(__file__).resolve().with_name("invoice.html").as_uri()
         if reading:
             url = Path(__file__).resolve().with_name("handbook.html").as_uri()
         if contrast:
@@ -392,7 +396,7 @@ for (const field of document.querySelectorAll("input,textarea")) {
             args = [sys.argv[1], "--window-size=1000x740", "--web-chrome", "--config-dir=" + str(test / "profile"), url]
         app = sp.Popen(args, env=appenv, stdout=log, stderr=log)
         time.sleep(3)
-        click(140, 310 if timing else 149 if accessibility or editing else 200)
+        click(140, 310 if timing else 149 if accessibility or editing or invoice else 200)
         from ctypes import c_ulong, c_int, byref
 
         child = c_ulong()
@@ -579,6 +583,7 @@ for (const field of document.querySelectorAll("input,textarea")) {
             or boundary
             or reading
             or dispatch
+            or invoice
             or contrast
             or selection
             or order
@@ -1127,6 +1132,36 @@ for (const field of document.querySelectorAll("input,textarea")) {
                 if failures:
                     sys.exit("\n".join(failures))
                 print("PASS selected text colors and failed query")
+                sys.exit(0)
+
+            if invoice:
+                key(23)
+                key(23)
+                expect_title("company", "company 0 18 West Street Studio")
+                key(23)
+                expect_title("order", "order 0 6")
+                key(23)
+                expect_title("notes", "notes 0 0")
+                key(23)
+                expect_title("override", "account 4 8 West Street Studio 8")
+                for _ in range(3):
+                    key(50, 23)
+                if "company" not in expect_title("return", "company 0 18"):
+                    sys.exit("Did not return to the company field")
+                key(27)
+                expect_title("replace", "company 1 1 r ")
+                key(50, 23)
+                key(36)
+                time.sleep(0.8)
+                shot("missing")
+                if sys.argv[1] == "firefox":
+                    key(64, 113)
+                else:
+                    key(36)
+                expect_title("back", "June invoice")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS keyboard selection, replacement, focus override and missing receipt recovery")
                 sys.exit(0)
 
             if dispatch:

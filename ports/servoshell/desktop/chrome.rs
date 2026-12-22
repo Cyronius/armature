@@ -1156,6 +1156,8 @@ pub(crate) struct Chrome {
     undo_offer: Cell<Option<WebViewId>>,
     last_tab: Cell<Option<(Rc<SavedTab>, TabRecovery)>>,
     resuming: RefCell<HashMap<WebViewId, TabResume>>,
+    /// A navigation request may be superseded before it enters the pending list.
+    preparing: RefCell<HashMap<WebViewId, (Url, usize, TabResume)>>,
     /// One outgoing entry per regular tab. Match both the URL and its exact
     /// history position before carrying it into an explicit undo.
     previous: RefCell<HashMap<WebViewId, (usize, TabResume)>>,
@@ -1241,6 +1243,7 @@ impl Chrome {
             undo_offer: Cell::new(None),
             last_tab: Cell::new(None),
             resuming: RefCell::default(),
+            preparing: RefCell::default(),
             previous: RefCell::default(),
             awaiting_back: RefCell::default(),
             surface: Cell::default(),
@@ -1327,6 +1330,10 @@ impl Chrome {
             entry.1.captured_at.elapsed() <= std::time::Duration::from_secs(600) &&
                 window.webview_by_id(*id).is_some()
         };
+        self.preparing.borrow_mut().retain(|id, (_, _, resume)| {
+            resume.captured_at.elapsed() < std::time::Duration::from_secs(5) &&
+                window.webview_by_id(*id).is_some()
+        });
         self.previous.borrow_mut().retain(keep);
         self.awaiting_back.borrow_mut().retain(keep);
         self.resuming.borrow_mut().retain(|id, resume| {
@@ -1570,17 +1577,44 @@ impl Chrome {
         }
     }
 
-    pub(crate) fn leaving_page(&self, view: &WebView, window: &ServoShellWindow) {
-        if window.is_privacy() ||
-            self.strip_order.borrow().1.is_empty() ||
-            !self.strip_order.borrow().1.contains(&view.id())
+    fn can_resume(&self, view: &WebView, window: &ServoShellWindow) -> bool {
+        !window.is_privacy() && self.strip_order.borrow().1.contains(&view.id())
+    }
+
+    pub(crate) fn prepare_navigation(
+        &self,
+        view: &WebView,
+        window: &ServoShellWindow,
+        destination: &Url,
+    ) {
+        self.preparing.borrow_mut().remove(&view.id());
+        if !self.can_resume(view, window) ||
+            !matches!(destination.scheme(), "http" | "https" | "file") ||
+            !destination.username().is_empty() ||
+            destination.password().is_some()
         {
+            return;
+        }
+        // Queue evaluation before the approval response on the same channel.
+        // Otherwise a fast local load can replace the outgoing document before
+        // the pending notification reaches us. Never wait for page script.
+        if let Some(snapshot) = TabResume::capture(view) {
+            let (_, index) = view.navigation_history();
+            self.preparing
+                .borrow_mut()
+                .insert(view.id(), (destination.clone(), index, snapshot));
+        }
+    }
+
+    pub(crate) fn leaving_page(&self, view: &WebView, window: &ServoShellWindow) {
+        if !self.can_resume(view, window) {
             return;
         }
         let Some(destination) = view.pending_navigation() else {
             return;
         };
         let id = view.id();
+        let prepared = self.preparing.borrow_mut().remove(&id);
         if self
             .awaiting_back
             .borrow()
@@ -1594,11 +1628,17 @@ impl Chrome {
         if !matches!(destination.scheme(), "http" | "https" | "file") {
             return;
         }
-        // Request the old page while its pipeline is still active. Navigation
-        // does not wait for script. If it has already left, the URL guard in
-        // tab_state.js discards the request.
-        if let Some(snapshot) = TabResume::capture(view) {
-            let (_, index) = view.navigation_history();
+        // Browser-initiated loads may not have had an approval request.
+        let (_, index) = view.navigation_history();
+        let snapshot = prepared
+            .filter(|(target, position, state)| {
+                *target == destination &&
+                    *position == index &&
+                    view.url().as_ref() == Some(&state.url)
+            })
+            .map(|(_, _, state)| state)
+            .or_else(|| TabResume::capture(view));
+        if let Some(snapshot) = snapshot {
             self.previous.borrow_mut().insert(id, (index, snapshot));
         }
     }

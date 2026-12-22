@@ -129,6 +129,19 @@ key(input,"Enter");
 check("no accidental navigation",surface==="bar");
 key(input,"Escape");
 check("collapsed",input.getAttribute('aria-expanded')==="false" && !input.hasAttribute("aria-activedescendant"));
+const schedules = ["current", "archive"].map((name,i)=>({...testTabs[i],title:"Room assignments",
+  url:"file:///reports/"+name+".html?source=/same"}));
+updateChrome(schedules);
+const currentReport = strip.querySelector(".tab");
+check("identical local titles lead with the filename",currentReport.querySelector(".title").textContent.startsWith("current.html") &&
+  currentReport.getAttribute("aria-label")==="current.html · Room assignments" &&
+  strip.lastElementChild.querySelector(".title").textContent.startsWith("archive.html"));
+check("same document keeps its title",!stripLabels(schedules.map(t=>({...t,url:schedules[0].url})),true).get("1").label);
+check("repeated filename uses its folder",stripLabels(schedules.map((t,i)=>({...t,
+  url:"file:///records/"+(i?"June":"May")+"/calendar.html"})),true).get("1").label.startsWith("May/calendar.html"));
+updateChrome(schedules.slice(0,1));
+check("unique title returns",strip.querySelector(".tab").getAttribute("aria-label")==="Room assignments");
+updateChrome(testTabs);
 focusAddress();
 typeText("old draft");
 updateChrome(tabs.map((tab,i)=>({...tab,active:i===13})));
@@ -151,6 +164,17 @@ key(input,"Escape");
 key(input,"Escape");
 updateChrome(testTabs);
 check("Escape discards draft",surface==="" && input.value.includes("issues/0"));
+focusAddress();
+input.setSelectionRange(8,18,"backward");
+updateChrome(lastTab);
+check("selected address detached",surface==="" && input.value.includes("issues/13"));
+updateChrome(testTabs);
+check("tab retains exact address selection",pristine && document.activeElement===input && input.value===testTabs[0].url &&
+  input.selectionStart===8 && input.selectionEnd===18 && input.selectionDirection==="backward");
+updateChrome(lastTab);
+updateChrome(testTabs.map((t,i)=>i?t:{...t,url:"https://example.org/changed"}));
+check("background navigation discards the old selection",surface==="" && input.value.endsWith("/changed"));
+updateChrome(testTabs);
 openBrowserPanel("find");
 typeText("needle");
 runFind(false,true);
@@ -360,6 +384,10 @@ function checkStripSelection() {
   check("additive selection keeps active tab",active().id==="one" && markedTabs.size===2 && retained.getAttribute("aria-selected")==="true");
   check("selection count and close scope",selectionCount.textContent.includes("2 selected") && retained.querySelector(".close").title.includes("2 tabs"));
   check("selection owner sent",messages.some(m=>m.op==="tabSelection"&&m.tab==="one"));
+  openMenu(tabMenuRows(second), {x: 180, y: 42}, true);
+  placeClassic(720,720);
+  check("selection menu clears the count",byId("appmenu").getBoundingClientRect().top>=selectionCount.getBoundingClientRect().bottom);
+  closeMenu(false);
   select({ctrlKey:true});
   check("toggle off",!markedTabs.size && selectionCount.hidden && retained.getAttribute("aria-selected")==="false");
   select({shiftKey:true});
@@ -493,6 +521,7 @@ key(input,"Escape");
 const notes = [{title:"Field notes", url:first.url}, {title:"Field notes",url:first.url+"#s10"}];
 updateBrowser({...state,canBookmark:true,bookmarks:[]});
 openBar("commands");
+check("Help separates tab groups",Array.from(results.querySelectorAll(".label")).some(label=>label.textContent==="Tab groups"));
 typeText("how do I save a page?");
 check("help accepts a short question",byId("crumb").textContent.includes("Help and shortcuts") &&
   rows.some(row=>row.title==="Save this page as HTML") && rows.some(row=>row.title==="Bookmark this page"));
