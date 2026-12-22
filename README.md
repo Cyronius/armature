@@ -105,6 +105,13 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [Text ranges and client rectangles](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 31 | 92.47% | 65.05% |
+| [Form control baselines](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 3 | 95.45% | 94.70% |
+| [Button layout](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 21 | 96.56% | 76.87% |
+| [Baseline source](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 18 | 98.99% | 71.84% |
+| [Baseline shift](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 10 | 100.00% | 50.00% |
+| [Baseline alignment](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 65 | 92.31% | 47.69% |
+| [Flexbox baseline files](docs/armature/measurement-notes.md#22-december-2026-text-geometry-and-controls) | 62 | 100.00% | 65.65% |
 | [Column and row flex ratios](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 58 | 96.55% | 94.83% |
 | [Flex items in aspect-ratio sizing](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 58 | 98.28% | 75.86% |
 | [ARIA roles](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 24 | 88.43% | 55.60% |
@@ -145,6 +152,9 @@ in-flight responses.
 In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
 89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)
 
+- **Text ranges and controls.** A selection within a line can report the position and advance
+  of the selected glyphs. Find uses those rectangles to reveal a result several screens into
+  a log. Text fields and buttons export baselines that move with their centered contents.
 - **Column flex sizing.** A frame with a preferred aspect ratio can contribute height even if
   its only child is an absolutely positioned image. This restores the photos alongside the
   lead story in the [Classic site comparison](docs/armature/classic-usability.md#round-13--using-the-browser-with-assistive-technology).
@@ -975,7 +985,8 @@ Use `--pref=accessibility_enabled=false` to disable this integration.
 Classic keeps a tab strip and a toolbar at the top of the window: Back, Forward, Reload, one field for addresses and
 searches, Downloads, the sidebar button and the menu. Use Alt, Alt+F or F10 to open the menu.
 The arrow at the left of the tab strip opens tab search (Ctrl+Shift+A). Type part of a title or URL,
-then press Enter to switch. Regular windows also list matches from other regular windows.
+then press Enter to switch. The list highlights the matching text and scrolls to the selected
+row as you type. Regular windows also list matches from other regular windows.
 In Classic, type `%` and a space in the address field to search only open tabs.
 Enter stays in tab search if nothing matches. The menu's **Commands and shortcuts**
 list accepts both names and shortcuts such as `Ctrl+L`.
@@ -1010,14 +1021,17 @@ windows with their tab histories and selected tab. It excludes private windows a
   Single tabs reopen in position. A temporary **Undo close** button also appears
   for a single recoverable close. Undo retains adjacent same-document anchor steps.
   For ten minutes, Undo or an ordinary reload can restore a reading position and
-  text in eligible blank fields at the same URL. The last editor can regain its selection and caret
+  text in eligible blank fields at the same URL. It can restore a changed checkbox when the
+  control still has the same identity, value and default state and the page has left it at that default.
+  The last editor can regain its selection and caret
   if no other control took focus. These snapshots stay in memory in the regular
   window. Login pages, autocomplete opt-outs and private windows exclude text recovery.
   Dynamic forms and application state can still be lost. A reopened local file can retain
   neighboring file history without adding those paths to the saved session.
 - **The address field** selects the address on Ctrl/Cmd+L or a click. Typing searches tabs, bookmarks, history and
   commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter or Alt+Enter in a new tab). The
-  star or Ctrl/Cmd+D saves the page and selects its name for editing. Press Enter to save a new name.
+  star or Ctrl/Cmd+D saves the page and selects its name for editing. Press Enter, choose
+  **View bookmarks** or click outside the editor to keep a new name.
   Escape keeps the bookmark under its original name. Choose Undo bookmark to remove a new save.
   Hover a bookmark or focus it from the keyboard to inspect its title and destination.
   To rename or remove a saved bookmark, use the star or right-click its toolbar or sidebar entry.
@@ -1032,7 +1046,7 @@ windows with their tab histories and selected tab. It excludes private windows a
   Press Ctrl/Cmd+F again to select the current query and keep its position.
   After Escape, reopening Find on the same page selects the last query and
   restores its filters and last count. Enter checks the page again.
-  If a filter leaves no matches, choose **Clear filters** on wide windows to retry the same text.
+  If a filter leaves no matches, choose **Clear filters** (**Clear** in narrow windows) to retry the same text.
   Use Match case (Alt+C) and Whole words (Alt+W) to refine the search. Find looks within
   individual text nodes and visible, enabled text, search, telephone and URL inputs
   and textareas. It skips passwords and counts up to 1,000 matches. Ctrl/Cmd+L lets you inspect the address.
@@ -1147,8 +1161,11 @@ the [WebNN notes](docs/armature/webnn.md).
 Per-area detail (what changed, what is still missing) is in [docs/armature](docs/armature/README.md), along with how the
 numbers above were measured.
 
-- Accessibility support remains partial. The WebDriver name tests still fail, names from
-  external labels are incomplete and the Linux focus check does not verify spoken output.
+- Accessibility support remains partial. Linux clients can read ordinary paragraph text,
+  receive text insertion events and receive Find status through platform announcements.
+  The WebDriver name tests still fail and names from external labels are incomplete.
+  The [AT-SPI test](etc/classic/README.md#keyboard-focus-through-linux-accessibility)
+  checks events and text ranges. Screen reader speech and virtual cursor movement remain unverified.
 - Relative selectors remain experimental. A card matching `.card:has(img)` can restyle
   without changing its neighbors. Some dynamic matches still fail. Enabling the preference
   can cause long pauses on large pages. See the [desktop trials](docs/armature/classic-usability.md#web-11--the-missing-style-path).

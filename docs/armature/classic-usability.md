@@ -1636,6 +1636,186 @@ four new local assertions passing and unchanged outcomes across 363 regression
 files. The zoom reference mismatch and the heading mutation failure remain.
 No whole-suite estimate was recalculated.
 
+### Independent review of Round 13 · 3591032286e
+
+Method: dual-agent (A: alex13, jordan13, sam13, riley13, casey13, heavy13, convert13 · B: detector13)
+
+The mean fell from 33.0 to **32.0/40** (224/7), with a minimum of 25.
+Firefox averaged **34.4/40** (241/7). The clean count stays at zero.
+The Linux desktop now receives focus events, but a nonvisual user could
+not read the phone numbers. Text entry, result visibility, bookmark saving
+and narrow Find controls also blocked or misdirected actions.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 2 4 4 3 3 3 3 3 3 3 | 31 | 34 | Drafted prod 7 test 1. Find advanced to the second retry offscreen in both logs. Escape and three PageDown presses were needed per log. Separate block rows worked. |
+| Jordan | 3 4 3 3 2 3 4 3 3 3 | 31 | 33 | Saved office, corrected a search and finished west oak. View bookmarks and clicking outside lost the new name. An old filter hid a renamed bookmark. |
+| Sam | 2 4 3 2 2 2 3 3 2 2 | 25 | 33 | At 200% followed the duty-list link and returned. AT-SPI could not read either extension. A failed search and typing digits provided no spoken-software events. Recovered by sight and Shift+Tab. |
+| Riley | 4 3 4 3 3 3 3 3 4 3 | 33 | 35 | Recovered a broken report and copied the count. After Forward and Back the note survived but typing was lost. The Find field clipped the start of the query. Québec appeared percent-encoded. |
+| Casey | 3 4 3 3 3 4 4 4 3 4 | 35 | 36 | Looked up Amy’s shift, reopened a draft and previewed it. The text survived, but Cover confirmed was unchecked through both undo routes. Firefox kept both. |
+| Heavy daily driver | 2 4 4 3 3 3 3 3 4 4 | 33 | 35 | Managed 24 runbooks and a draft across two windows. Recovered notes and switched windows successfully. Filtering for roll twice left the first two matches hidden. Shift-click could not select a range. |
+| Firefox convert | 4 4 4 4 3 3 4 4 3 3 | 36 | 35 | Copied a source address into the handover, reopened it and kept the full draft. The two Service desk tabs had identical hover titles. The open tabs list showed distinct file paths. |
+
+All seven used temporary profiles, 1000 × 740 local pages, desktop clicks,
+keyboard input and screenshots in both releases. Roles and tasks were
+chosen separately. This round does not establish network behavior or
+persistence after restart. Sam checked actual AT-SPI objects and events
+without a speech engine. Heavy explicitly focused the new window before
+the return search. The compact frame, visible selection, Undo close,
+error recovery and legible Find counts were common strengths.
+
+The detector reported cramped padding at #urlbar line 648, but the controls
+had visible clearance. A separate live pointer test confirmed collisions
+in the narrow Find row. Clicking (574, 61) at 641 px or (684, 61) at 741 px
+opened Sidebar. The same timetable worked at 1000 px. Static detection used
+a temporary copy. CDP, console overlays and a live server were unavailable.
+
+| Priority | ID | Reports | Action |
+|---|---|---|---|
+| P0 | UX-94 | Sam, independent paragraph probe | Text missing from Linux assistive reading. Expose ordinary text through AT-SPI and check the actual contents of a paragraph, including non-ASCII characters. |
+| P1 | UX-95 | Sam | Silent editing and Find status. Deliver text-change and match-status events. Cover the first edit, a typo, a recovery and a protected password. |
+| P1 | UX-96 | Alex on three pages | Find counted a result offscreen. Measure and reveal the selected glyphs inside a long block. Check preformatted logs and explicit line breaks. |
+| P1 | UX-97 | Heavy twice | Selected tab search result out of view. Reset stale scroll on filtering and reveal the chosen row even when its index stays unchanged. |
+| P1 | UX-98 | Jordan twice | Renaming lost work on dismissal. Commit a changed name on View bookmarks or outside click and make the cancellation path clear. |
+| P1 | UX-104 | Detector, pointer at 641 and 741 px | Find controls activated Sidebar. Reserve enough room for Whole words and Clear filters before the toolbar runs out of space. |
+| P2 | UX-99 | Casey twice | Undo silently lost a checked control. Restore eligible checkbox states with the same document and identity guards as drafts. |
+| P2 | UX-100 | Riley and Sam | History lost draft focus. Return focus and caret when the user returns to a draft, and respect a subsequent move to the top. |
+| P2 | UX-81 | Alex and Riley | Find query and hint clipped. Give the text more room. Keep the count legible and secondary controls discoverable. |
+| P2 | UX-101 | Jordan | Old bookmark filter hid renamed item. Clear a stale filter on fresh entry and simplify the save action. |
+| P2 | UX-92 | Heavy and earlier reviews | Range selection unavailable. Select several tabs and offer actions scoped to the selection. |
+| P2 | UX-102 | Heavy | Identical weights in tab results. Emphasize the query within each matching title or address. |
+| P2 | UX-103 | Riley | Escaped filename hard to scan. Keep the actual navigation URL and show readable filename characters where safe. |
+| P2 | UX-77 | Convert | Hover titles indistinguishable. Include a distinguishing path when the full titles collide. |
+
+### Round 14 · Finding and reading the right line
+
+The previous review gave the highest priority to three tasks. Read a plain
+paragraph without sight, see the result that Find counts, and recover work
+when closing a bookmark editor or a tab. The graphical report opens with
+[Find in a log](classic-review/index.html#ux/161). Press **F** to put
+Firefox on the left and the right arrow to step through the workflow.
+
+| Task | Round 13 | Round 14 | Firefox | Result |
+|---|---|---|---|---|
+| Find the second retry | [Before](classic-review/workflows/161-r13.png) | [After](classic-review/workflows/161-r14.png) | [Firefox](classic-review/workflows/161-ff.png) | Enter moves from row 17 to 55 in both a single preformatted block and a log with explicit line breaks. Shift+Enter returns to 17. |
+| Read Monday's number | [Before](classic-review/workflows/168-r13.png) | [After](classic-review/workflows/168-r14.png) | [Firefox](classic-review/workflows/168-ff.png) | Linux AT-SPI Text returned “Monday • 2345” and “Tuesday • 3489” at 200% zoom. The earlier tree had neither. |
+| Search 25 tabs | [Before](classic-review/workflows/170-r13.png) | [After](classic-review/workflows/170-r14.png) | [Firefox](classic-review/workflows/170-ff.png) | Filtering from the last tab reveals the selected first result. Down, Up, Enter opens Rollout 1. |
+| Rename a bookmark | [Before](classic-review/workflows/174-r13.png) | [After](classic-review/workflows/174-r14.png) | [Firefox](classic-review/workflows/174-ff.png) | Ctrl+D, type office, click the page and open bookmarks. The new name survives. Escape cancels the rename. |
+| Restore a handoff | [Before](classic-review/workflows/176-r13.png) | [After](classic-review/workflows/176-r14.png) | [Firefox](classic-review/workflows/176-ff.png) | Reopening restored the note and Cover confirmed. Preview accepted it without further input. |
+| Use adjacent controls | [Before](classic-review/workflows/177-r13.png) | [After](classic-review/workflows/177-r14.png) | [Firefox](classic-review/workflows/177-ff.png) | In the 54 px row the baseline spread fell from 34 px to zero. Firefox differed by 1 px. Its date and time affordances remain absent in Classic. |
+
+#### What changed
+
+* **UX-94 and UX-95**. AccessKit now exposes ordinary text through a label
+  with a text run. The first edit of a field with a placeholder emits its
+  actual text. A real listener received “No matches” for lockx and “1 of 1”
+  after Backspace. The client read the key number from a paragraph, observed
+  2 then 5 in the entry, clicked Record through AT-SPI and verified the
+  title “Recorded 25”. Firefox exposed the text and edits. Its action left
+  the title unchanged in this harness. A seven-character test password
+  remained masked and absent from the text and insertion events. AT-SPI
+  still logged signature warnings. Speech, reading order through mixed
+  markup and virtual cursor movement need independent validation.
+* **UX-96, UX-81 and UX-104**. Text ranges map UTF-16 offsets to selected
+  glyphs, with justification, scroll offsets and writing direction. Classic
+  gives the query more space and keeps the controls together. At 641 px,
+  clicking Word checked it. At 741 px, Clear filters reset both switches.
+  Visual examples 179 and 180 reuse those coordinates on the older layout.
+* **UX-97, UX-102 and UX-77**. The switcher reveals the selection below
+  the sticky heading and marks matching text. Duplicate titles get
+  additional location context. Multi-selection remains open as UX-92.
+* **UX-98, UX-101 and UX-99**. Viewing bookmarks or clicking outside saves
+  a changed name. Returning to the list clears the stale filter. Recovery
+  stores changed checkboxes in memory and verifies the URL, control identity,
+  default, value and form restrictions. It leaves an edited or mixed
+  checkbox alone. History focus and caret restoration (UX-100) and
+  escaped file names (UX-103) remain open.
+* **WEB-20**. Buttons and single-line controls now export their centered
+  baselines, including under minimum heights. The first attempt broke
+  twelve checks, including color and image controls. Narrowing the logic
+  to controls with text baselines and centering the editor even when only
+  the minimum is definite recovered all twelve.
+
+#### Website comparison
+
+[Browse all 50 pairs](classic-review/index.html#sites/round14/visual) ·
+[Measurements](classic-review/metrics.tsv) · [Focus timing](classic-review/focus-timing.tsv) ·
+[Visual notes](classic-review/observations-round14.tsv).
+All sites were visited in both browsers with cold profiles at 1280 × 800,
+the normal preference set, a 4,096 MiB process tree limit and section-link
+checks. The original run predates the revised focus timing and memory
+sampler. Live traffic, content variation and overlapping tests affect
+timings. These are one-pass observations on a shared host.
+
+| Count or median (available samples) | Original Classic | Round 11 | Round 14 | Firefox 162.0.2 |
+|---|---:|---:|---:|---:|
+| Driver screenshots | 39 | 44 | 44 | 49 |
+| Focused target | 34 | 45 | 44 | 46 |
+| Moved down | 24 | 31 | 30 | 35 |
+| Returned to start, including short pages | 39 | 49 | 48 | 45 |
+| Focused, moved down and returned | 24 | 31 | 30 | 30 |
+| Load, ms | 1,264.5 (46) | 1,170 (46) | 1,215 (46) | 1,211 (49) |
+| Driver response, ms | 11.6 (39) | 15.5 (49) | 12.5 (48) | 20.9 (49) |
+| Page probe, ms | — | 8.0 (45) | 8.1 (44) | 11.0 (46) |
+| Focus call, ms | — | 5.8 (45) | 5.3 (44) | 10.0 (46) |
+| RSS, MiB | 458.5 (50) | 504.5 (50) | 484 (50) | 1,473 (49) |
+| Peak sampled RSS, MiB | — | 570.5 (50) | 561.5 (50) | 1,527 (50) |
+
+Against the original 39 common responses, the median went from 11.6 to
+12.3 ms. Twenty got faster. Of 46 common loads, 24 got faster. RSS dropped
+on eight sites. Against Round 11, 26 of 48 common driver responses were
+faster and 39 of 50 used less RSS at measurement. The improvements in
+coverage coexist with several slower responses. There is no general
+speedup claim. Both browsers followed section links and restored position
+on MDN, IKEA, Best Buy, Commons and Naver. Those five tasks do not establish
+complete shopping or account workflows.
+
+Classic had 14 similar views, nine cosmetic differences, 11 content variants,
+seven access gates, four incomplete views, three disruptive layouts and two
+unusable visits. Firefox reached 4,191 MiB on AP and was stopped. Classic
+timed out capturing Reuters, Guardian, Reddit, Amazon, SoundCloud and Figma.
+Separate eight-second desktop frames cover those six. Reuters and Amazon
+also timed out on focus. The other four timings can include time spent
+waiting for a screenshot. No missing observation was counted as fast.
+
+* The Arabic story photos beside Al Jazeera's lead video remain visible.
+  Bing's cards, GitLab's collapsed project area and IKEA's gallery are still
+  disruptive. Internet Archive lacks the search area. eBay returned an
+  error page to Classic. No cause is assigned to the differing server response.
+* The **Compare loading** control for sites 22–24 shows independent desktop
+  visits at 3, 8, 15, 25 and 40 seconds. The initial feeds were incomplete.
+  By 40 seconds Mastodon had a post and Bluesky showed an account prompt.
+  Discourse retained the simple topic list. These visits used a different
+  desktop color preference and cannot replace the original captures.
+
+#### Release verification
+
+On `origin/improvement/classic-daily-driver`, ranges `4a9bafc6764`,
+baselines `854a90fbaf0`, accessibility `ad4b1f0afa0`, shell `9a837f0e83f`,
+regression tests `0979740b932` and expectations `432b7c011b2`.
+Viewer and measurements `07b05069128`. The release build passed in 1m50s,
+SHA-256 prefix `c6324eaaab7d`. The tests ran with a clean copy of
+`components/script/coop.rs` mounted over the unrelated working copy.
+
+* 159 workflow assertions, 17 Find checks and 14 recovery checks passed.
+  Desktop checks covered reload, Find, link activation, zoom, selector
+  privacy, returning to the draft and the Linux text and activation task.
+* 44 shell, three Servo and 35 isolated accessibility tests passed. The
+  first integration run exposed two stale assertions. The click test now
+  checks both the label's text range and its underlying text run. The
+  move test checks exact parent and child IDs in document order instead
+  of depending on hash iteration order.
+* [Targeted WPT results](measurement-notes.md#22-december-2026-text-geometry-and-controls)
+  gained 91 control checks and six soft-hyphen cases. A separate SVG
+  Element check became intermittent (WEB-22). The 363-file regression
+  set matched all 4,552 previous outcomes, including the zoom mismatch.
+  The heading mutation failure remains. The initial platform tree now
+  sends one additional node in the partial move test, with unchanged DOM
+  work. That expectation change contributes no behavioral gain.
+* Python lint and formatting, Rust formatting and whitespace checks passed.
+  Repository tidy remains blocked by the existing EyeDropper links and
+  IDL newline, dependency duplication, licenses and advisory findings.
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

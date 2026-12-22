@@ -1,5 +1,57 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 text geometry and controls
+
+Compare release builds `108ec2091eb0` and `c6324eaaab7d` on Linux using software
+rendering. These are SHA-256 prefixes. Supply each binary to both WPT and
+WebDriver. Average the subtest pass fraction per file, using the file result
+when there are no subtests. The [Firefox 161.0 report][timing-firefox-report]
+contains all 210 public IDs below, including query variants. The interactive
+comparisons used Firefox 162.0.2.
+
+| Scope | Files | Before | After | Firefox |
+|---|---:|---:|---:|---:|
+| CSSOM View ranges and client rectangles | 31 | 65.05% | 65.05% | 92.47% |
+| Form control baselines | 3 | 71.97% | 94.70% | 95.45% |
+| `html/rendering/widgets/button-layout` | 21 | 72.10% | 76.87% | 96.56% |
+| `css/css-inline/baseline-source` | 18 | 71.84% | 71.84% | 98.99% |
+| `css/css-inline/baseline-shift` | 10 | 50.00% | 50.00% | 100.00% |
+| `css/css-inline/alignment-baseline` | 65 | 47.69% | 47.69% | 92.31% |
+| `css/css-flexbox/*baseline*.html` | 62 | 65.65% | 65.65% | 100.00% |
+
+Under `css/cssom-view`, take the sorted union of `*[rR]ange*.html` and
+`*[cC]lient[Rr]ect*.html` without paths containing `ref` or `support`.
+Six subtests on soft hyphens gained passes. The SVG tspan Element check
+in `cssom-getBoundingClientRect-003.html` went from pass to fail. It saw
+a left edge of 80 instead of 108. In six isolated repeats per binary the
+Element check passed six times before and four times after. Its Range check
+failed all twelve times. Retain the original run in the table and the existing
+SVG expectations. The intermittent Element result cancels the gain in
+the file-weighted score. The exact cause remains open.
+
+Under `html/rendering/widgets`, select `baseline-alignment-and-overflow.tentative.html`,
+`input-date-baseline.html`, `input-date-baseline-min-height.html` and
+`input-date-baseline-print.html` beside the button directory. WPT scheduled
+three individual files. Run these and the three CSS Inline directories
+with two workers. The 117 files gained 90 control subtests and one scrollable
+button reference test, with no losses. The flexbox glob omits reference
+files. Its 133 outcomes stayed the same. Repeat the three improved files
+before and after updating their expectations. All three ran as expected
+afterward, including one already passing collapsed soft-hyphen case.
+
+The new local tests `_mozilla/css/text-range-within-block.html` and
+`_mozilla/css/inline-control-baselines.html` changed from 0/4 and 1/5 to
+4/4 and 5/5. Firefox passed all nine. A new platform label makes the initial
+serialized node count in the partial subtree move test 30 instead of 29.
+Traversal, bounds and later mutation counts stayed unchanged. This count
+adjustment is separate from the behavioral gains.
+
+The [previous accessibility selection](#22-december-2026-flex-ratios-and-accessibility)
+with accessibility enabled repeated all 744 outcomes including the heading
+mutation failure. All 4,552 outcomes across the 363 regression files also
+repeated. The unexpected `scrollTo-zoom.html` image hash again started
+with `ea70877259d9`. These focused runs leave the full-suite total unchanged.
+
 ## 22 December 2026 flex ratios and accessibility
 
 Compare release builds `da10687821a7` and `108ec2091eb0` (SHA-256 prefixes)
