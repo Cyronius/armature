@@ -1075,7 +1075,7 @@ impl Preferences {
             layout_css_text_decoration_skip_ink_enabled: false,
             layout_css_text_emphasis_enabled: false,
             layout_css_text_indent_keywords_enabled: false,
-            layout_css_text_overflow_enabled: false,
+            layout_css_text_overflow_enabled: true,
             layout_css_text_underline_enabled: false,
             layout_css_text_wrap_style_balance_enabled: false,
             layout_css_text_wrap_style_pretty_enabled: false,

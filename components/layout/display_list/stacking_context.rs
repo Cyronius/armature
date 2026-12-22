@@ -1604,7 +1604,7 @@ impl BoxFragment {
                     },
                     Fragment::Positioning(positioning_fragment) => {
                         clear_stacking_context_tree_traversal_data_on_fragments(
-                            &positioning_fragment.children,
+                            positioning_fragment.paint_children(),
                         );
                     },
                     _ => {},
@@ -1640,7 +1640,7 @@ impl PositioningFragment {
         let new_containing_block_info =
             containing_block_info.new_for_non_absolute_descendants(&new_containing_block);
 
-        for child in &self.children {
+        for child in self.paint_children() {
             child.build_stacking_context_tree(
                 stacking_context_tree,
                 &new_containing_block_info,

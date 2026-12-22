@@ -114,7 +114,6 @@ pub(crate) static EXPERIMENTAL_PREFS: &[&str] = &[
     "layout_css_text_decoration_skip_ink_enabled",
     "layout_css_text_emphasis_enabled",
     "layout_css_text_indent_keywords_enabled",
-    "layout_css_text_overflow_enabled",
     "layout_css_text_underline_enabled",
     "layout_css_text_wrap_style_balance_enabled",
     "layout_css_text_wrap_style_pretty_enabled",

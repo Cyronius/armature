@@ -15,6 +15,7 @@ use super::{BaseFragment, BaseFragmentInfo, Fragment};
 use crate::SharedStyle;
 use crate::fragment_tree::CumulativeContentRectCalculation;
 use crate::geom::{PhysicalRect, SyncPhysicalRectAu};
+use crate::style_ext::ComputedValuesExt;
 
 /// Can contain child fragments with relative coordinates, but does not contribute to painting
 /// itself. [`PositioningFragment`]s may be completely anonymous, or just non-painting Fragments
@@ -27,6 +28,10 @@ pub(crate) struct PositioningFragment {
     pub style: SharedStyle,
 
     pub children: Vec<Fragment>,
+
+    /// A text-overflow marker and its visible prefix affect painting only.
+    /// Queries, selection and scroll extents still use the unabridged line.
+    pub(crate) elided: Option<Box<[Fragment]>>,
 
     /// The scrollable overflow of this anonymous fragment's children.
     scrollable_overflow: SyncPhysicalRectAu,
@@ -76,6 +81,7 @@ impl PositioningFragment {
             base: BaseFragment::new(base_fragment_info, rect),
             style: style.into(),
             children,
+            elided: None,
             scrollable_overflow: Default::default(),
             scrollable_overflow_is_up_to_date: AtomicBool::new(false),
             cumulative_parent_content_rect: Default::default(),
@@ -86,6 +92,36 @@ impl PositioningFragment {
     #[inline]
     pub(crate) fn set_cumulative_content_rect(&self, content_rect: &PhysicalRect<Au>) {
         self.cumulative_parent_content_rect.set(*content_rect);
+    }
+
+    pub(crate) fn paint_children(&self) -> &[Fragment] {
+        let Some(elided) = self.elided.as_deref() else {
+            return &self.children;
+        };
+        // A caret can move without reflow. Keep the text under the insertion
+        // point visible while editing, even if it would be under the marker.
+        // https://drafts.csswg.org/css-overflow-3/#ellipsis-interaction
+        fn contains_caret(children: &[Fragment]) -> bool {
+            children.iter().any(|child| match child {
+                Fragment::Text(text) => text.run_data.selection.borrow().is_some_and(|range| {
+                    let Some(at) = range.start() else {
+                        return false;
+                    };
+                    range.end() == Some(at) &&
+                        text.character_range_in_dom_node.start <= at &&
+                        at <= text.character_range_in_dom_node.end
+                }),
+                Fragment::Box(fragment) if fragment.style().is_inline_box(fragment.base.flags) => {
+                    contains_caret(&fragment.children)
+                },
+                _ => false,
+            })
+        }
+        if contains_caret(&self.children) {
+            &self.children
+        } else {
+            elided
+        }
     }
 
     pub fn offset_by_containing_block(

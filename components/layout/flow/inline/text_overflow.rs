@@ -256,7 +256,12 @@ pub(super) fn apply_text_overflow(
         .map_or(Au::zero(), |glyphs| glyphs.total_advance());
 
     for (index, baseline) in lines {
-        let Fragment::Positioning(line) = &fragments[index] else {
+        let Fragment::Positioning(line) = &mut fragments[index] else {
+            continue;
+        };
+        // These lines belong to the current formatting pass. Never change
+        // an already shared line from an earlier layout.
+        let Some(line) = Arc::get_mut(line) else {
             continue;
         };
         let rect = line.base.rect();
@@ -291,12 +296,7 @@ pub(super) fn apply_text_overflow(
                 is_empty_for_text_cursor: false,
             })));
         }
-        fragments[index] = Fragment::Positioning(PositioningFragment::new_anonymous(
-            style.clone(),
-            rect,
-            children,
-            true,
-        ));
+        line.elided = Some(children.into_boxed_slice());
     }
 }
 

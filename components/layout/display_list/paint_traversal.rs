@@ -289,9 +289,9 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                     saw_inline_level_or_replaced = true;
                 }
 
-                if !positioning_fragment.children.is_empty() {
+                if !positioning_fragment.paint_children().is_empty() {
                     let state = state.push_positioning_fragment(positioning_fragment);
-                    for child in positioning_fragment.children.iter() {
+                    for child in positioning_fragment.paint_children() {
                         saw_inline_level_or_replaced |=
                             self.traverse_block_level_descendants_decorations(&state, child);
                     }
@@ -378,14 +378,14 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                 let state = state.push_positioning_fragment(positioning_fragment);
                 let line_box_rect =
                     PhysicalRect::new(state.origin, positioning_fragment.base.rect().size);
-                for child in &positioning_fragment.children {
+                for child in positioning_fragment.paint_children() {
                     self.traverse_fragment_in_a_line_box(&state, child, line_box_rect);
                 }
             },
             Fragment::Positioning(positioning_fragment) => {
-                if !positioning_fragment.children.is_empty() {
+                if !positioning_fragment.paint_children().is_empty() {
                     let state = state.push_positioning_fragment(positioning_fragment);
-                    for child in &positioning_fragment.children {
+                    for child in positioning_fragment.paint_children() {
                         self.traverse_line_boxes_and_replaced(
                             &state, child, false, /* at at_root_of_stacking_context */
                         );
