@@ -1979,7 +1979,14 @@ impl ScriptThread {
             },
             ScriptThreadMessage::Reload(pipeline_id) => self.handle_reload(cx, pipeline_id),
             ScriptThreadMessage::Resize(id, size, size_type) => {
+                let window = self.documents.borrow().find_window(id);
+                let anchor = window
+                    .as_ref()
+                    .and_then(|window| window.zoom_anchor(cx, size));
                 self.handle_resize_message(id, size, size_type);
+                if let (Some(window), Some((node, fraction))) = (window, anchor) {
+                    window.restore_zoom_anchor(cx, &node, fraction);
+                }
             },
             ScriptThreadMessage::ExitPipeline(
                 webview_id,

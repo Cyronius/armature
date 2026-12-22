@@ -3840,6 +3840,81 @@ impl Window {
         self.dom_static.windowproxy_handler
     }
 
+    /// Page zoom can rewrap every line above the viewport. Preserve the vertical
+    /// position of a visible focused control, or the passage being read. Ordinary
+    /// resizes and pinch zoom should not force a layout or change scroll position.
+    pub(crate) fn zoom_anchor(
+        &self,
+        cx: &mut JSContext,
+        next: ViewportDetails,
+    ) -> Option<(DomRoot<Node>, f32)> {
+        let old = self.viewport_details();
+        if old.hidpi_scale_factor == next.hidpi_scale_factor ||
+            old.size.is_empty() ||
+            next.size.is_empty() ||
+            !self.is_top_level()
+        {
+            return None;
+        }
+        let document = self.Document();
+        if !document.is_fully_active() {
+            return None;
+        }
+        let height = old.size.height;
+        let visible_anchor = |cx: &mut JSContext, element: &Element| {
+            let node = element.upcast::<Node>();
+            let rect = node.border_box(cx)?;
+            let top = rect.origin.y.to_f32_px();
+            let h = rect.size.height.to_f32_px();
+            if h <= 0.0 ||
+                h >= height ||
+                top + h <= 0.0 ||
+                top >= height ||
+                rect.max_x().to_f32_px() <= 0.0 ||
+                rect.origin.x.to_f32_px() >= old.size.width
+            {
+                return None;
+            }
+            Some((DomRoot::from_ref(node), (top + h * 0.5) / height))
+        };
+        let focused = document
+            .focus_handler()
+            .focused_area()
+            .element()
+            .map(DomRoot::from_ref);
+        if let Some(anchor) = focused.as_deref().and_then(|e| visible_anchor(cx, e)) {
+            return Some(anchor);
+        }
+        // Keep the start of the document pinned when no control needs tracking.
+        if self.scroll_offset().y <= 0.0 {
+            return None;
+        }
+        for fraction in [0.5, 0.4, 0.6] {
+            let element = document.ElementFromPoint(
+                cx,
+                Finite::wrap(f64::from(old.size.width * 0.5)),
+                Finite::wrap(f64::from(height * fraction)),
+            );
+            if let Some(anchor) = element.as_deref().and_then(|e| visible_anchor(cx, e)) {
+                return Some(anchor);
+            }
+        }
+        None
+    }
+
+    pub(crate) fn restore_zoom_anchor(&self, cx: &mut JSContext, node: &Node, fraction: f32) {
+        let Some(rect) = node.border_box(cx) else {
+            return;
+        };
+        if rect.size.is_empty() {
+            return;
+        }
+        let offset = self.scroll_offset();
+        let center = rect.origin.y.to_f32_px() + rect.size.height.to_f32_px() * 0.5;
+        let y = offset.y + center - self.viewport_details().size.height * fraction;
+        self.scroll(cx, offset.x, y, ScrollBehavior::Instant);
+    }
+
     pub(crate) fn add_resize_event(&self, event: ViewportDetails, event_type: WindowSizeType) {
         if self.viewport_details() == event {
             return;
