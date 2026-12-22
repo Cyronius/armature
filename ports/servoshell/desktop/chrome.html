@@ -120,7 +120,11 @@
   #bar.naming .save-bookmark { font-weight: 600; }
   #bar.naming .save-bookmark[aria-selected="true"] { --row: var(--accent-fill); color: var(--on-accent); }
   #bar.naming .save-bookmark[aria-selected="true"] :is(.sub, .key, svg) { color: var(--on-accent); }
-  #bar.naming .save-bookmark .sub { display: flex; font-weight: 400; }
+  #bar.naming .save-bookmark .sub { display: flex; font-weight: 400; max-width: 56%; }
+  .naming #urlbar #crumb { color: var(--on-accent); background: var(--accent-fill); font-weight: 600; }
+  .naming #urlbar #crumb svg { color: inherit; }
+  #bar.commands #results .row:hover:not([aria-selected="true"]) { --row: var(--ground); }
+  #bar.commands #results .row:not([aria-selected="true"]) .key { color: var(--dim); }
   #bar.naming .save-bookmark .prefix { overflow: hidden; text-overflow: ellipsis; }
   #bar.naming .save-bookmark .suffix { flex: none; }
   .star[aria-pressed="true"] svg { fill: currentColor; color: var(--accent); }
@@ -299,7 +303,9 @@
   .group-chip:hover { background: var(--hover); color: var(--text); }
   .group-chip i { width: 8px; height: 8px; flex: none; border-radius: 2px; }
   #strip .tool { width: 30px; height: 30px; margin-left: 2px; border-radius: 8px; }
-  #strip .scroll-tabs { width: 24px; }
+  #strip .scroll-tabs { position: relative; width: 24px; }
+  #strip .scroll-tabs.current-side { color: var(--accent); }
+  #strip .scroll-tabs.current-side::after { content: ""; position: absolute; bottom: 2px; width: 14px; height: 3px; border-radius: 2px; background: currentColor; }
   #strip #tab-search.counted { width: auto; display: flex; align-items: center; gap: 3px; padding: 0 7px; font-variant-numeric: tabular-nums; color: var(--accent); }
   #strip #tab-search.counted svg { width: 14px; }
   #bar.show-tabs #results > .label { height: 30px; padding: 0 10px; line-height: 30px; position: sticky; top: 0; background: var(--ground); z-index: 1; }
@@ -322,7 +328,7 @@
   #undo-tabs > :not(.closed-title) { flex: none; }
   /* Recovery must never displace another tab's close target. */
   #undo-tabs .shortcut { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--text); }
-  #undo-tabs .closed-title { display: none; min-width: 0; max-width: min(32vw, 360px); overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 400; }
+  #undo-tabs .closed-title { margin-left: 4px; padding-left: 10px; border-left: 1px solid var(--line); display: none; min-width: 0; max-width: min(32vw, 360px); overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 400; }
   #strip #undo-tabs.named .closed-title { display: block; }
   #toolbar.finding #undo-tabs, #toolbar.naming #undo-tabs { display: none; }
   @media (max-width: 900px) {
@@ -338,6 +344,8 @@
   body.bookbar #toolbar { border-bottom-color: transparent; }
   #nav, #actions { display: flex; align-items: center; gap: 2px; flex: 1 1 0; }
   #actions { justify-content: flex-end; }
+  #nav button:enabled { color: var(--text); }
+  #nav button:enabled svg { stroke-width: 2; }
   #toolbar .tool { width: 32px; height: 32px; border-radius: 8px; }
   #urlbar { display: flex; align-items: center; flex: 0 1 760px; min-width: 120px; height: 32px; padding: 0 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); }
   #urlbar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -488,7 +496,7 @@
   #sidebar .address-match { height: 48px; }
   #sidebar .address-match .title::after { display: none; }
   #sidebar .matched-url { display: block; font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
-  #sidebar .matched-url mark { background: var(--active); color: var(--text); }
+  #sidebar mark { color: var(--accent); font-weight: 650; background: transparent; }
   #sidebar .row[aria-current="true"] { --row: var(--active); }
   #sidebar .row[aria-current="true"] .close, #sidebar .row[aria-current="true"] .count { color: var(--text-on-active); }
   #sidebar .empty { padding: 10px; line-height: 1.45; }
@@ -814,6 +822,7 @@
     settings: '<path d="M2.5 5H8m3 0h2.5M2.5 11h2m3 0h6"/><circle cx="9.5" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/>',
     fullscreen: '<path d="M3 6V3h3m4 0h3v3m0 4v3h-3m-4 0H3v-3"/>',
     right: '<path d="m6.5 4.5 3.5 3.5-3.5 3.5"/>',
+    up: '<path d="m4.5 9.75 3.5-3.5 3.5 3.5"/>',
     down: '<path d="m4.5 6.25 3.5 3.5 3.5-3.5"/>',
     menu: '<path d="M2 3.5h12M2 8h12M2 12.5h12"/>',
     check: '<path d="m3.5 8.5 3 3 6-7"/>',
@@ -891,13 +900,29 @@
   const active = () => tabs.find(tab => tab.active);
   const SETTINGS_URL = "servo:newtab#settings";
   const addressOf = tab => !tab?.url || tab.url === "servo:newtab" || tab.url === SETTINGS_URL ? "" : tab.url;
+  // Decode only letters, numbers, combining marks and interior spaces
+  // for display. Never turn escapes into delimiters or direction changes.
+  function readablePath(path) {
+    return path.replace(/(?:%[89a-f][a-f\d])+/gi, bytes => {
+      try {
+        const text = decodeURIComponent(bytes);
+        if (/^[\p{L}\p{N}\p{M}]+$/u.test(text) && !/\p{Default_Ignorable_Code_Point}/u.test(text)) return text;
+      } catch {}
+      return bytes;
+    }).replace(/([^/])%20(?=[^/])/gi, "$1 ");
+  }
+  function displayedAddress(url) {
+    if (!classic || !url.startsWith("file:///")) return url;
+    const end = url.search(/[?#]/);
+    return end < 0 ? readablePath(url) : readablePath(url.slice(0, end)) + url.slice(end);
+  }
   const titleOf = tab => {
     if (tab.url === SETTINGS_URL) return "Settings";
     if (tab.url === "servo:newtab") return "New tab";
     if (tab.title && tab.title !== tab.url) return tab.title;
     if (classic && tab.url?.startsWith("file:")) {
       try {
-        const name = decodeURIComponent(new URL(tab.url).pathname.split("/").pop());
+        const name = readablePath(new URL(tab.url).pathname.split("/").pop());
         if (name) return name;
       } catch {}
     }
@@ -910,7 +935,7 @@
     try {
       const parsed = new URL(url);
       const path = parsed.pathname.split("/");
-      return "…/" + decodeURIComponent(path.slice(-2).join("/") + parsed.search + parsed.hash);
+      return "…/" + readablePath(path.slice(-2).join("/")) + parsed.search + parsed.hash;
     } catch { return url; }
   };
   const connectionIcon = () => browser.networkError ? "info" : browser.scheme === "http" ? "unlocked" : "lock";
@@ -979,6 +1004,7 @@
     const naming = classic && name === "bar" && view === "bookmarkName";
     byId("toolbar").classList.toggle("naming", naming);
     byId("bar").classList.toggle("naming", naming);
+    byId("bar").classList.toggle("commands", classic && name === "bar" && view === "commands");
     byId("find-controls").hidden = !finding;
     if (!finding) input.removeAttribute("aria-invalid");
     if (name !== "bar" && !boardHome()) {
@@ -1296,7 +1322,8 @@
   function reopenLabel() {
     if (browser.reopenCount > 1) return "Reopen " + browser.reopenCount + " closed tabs";
     const title = classic && browser.reopenTitle?.trim().replace(/\s+/g, " ");
-    return title ? "Reopen closed tab · " + title : "Reopen closed tab";
+    if (!classic) return "Reopen closed tab";
+    return title ? "Reopen tab · " + title : "Reopen tab";
   }
   // The route map is drawn a row at a time: each row holds its own station and the pieces of
   // line that pass through it, so the map scrolls and folds with the list.
@@ -1540,34 +1567,36 @@
   }
 
   const COMMANDS = [
-    {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => send("newTab")},
-    {label: "New privacy window", key: "Ctrl+Shift+P", icon: "lock", run: () => { closeBar(); send("newPrivacyWindow"); }},
-    {label: "Close this tab", key: "Ctrl+W", icon: "close", when: () => active(), run: () => { const tab = active(); closeBar(); send("closeTab", {tab: tab.id}); }},
-    {label: "Reload", key: "Ctrl+R", icon: "reload", when: () => active(), run: () => { closeBar(); send("reload"); }},
-    {label: "Back", key: "Alt+Left", icon: "back", when: () => active()?.back, run: () => { closeBar(); send("back"); }},
-    {label: "Forward", key: "Alt+Right", icon: "forward", when: () => active()?.forward, run: () => { closeBar(); send("forward"); }},
-    {label: "Find in page", key: "Ctrl+F", icon: "search", when: () => active(), run: () => window.openBrowserPanel("find")},
-    {label: "Search open tabs", key: "Ctrl+Shift+A", icon: "search", when: () => classic, run: () => openBar("root", {tabs: true})},
-    {label: "Select address", key: "Ctrl+L", icon: "globe", when: () => classic, run: () => window.focusAddress()},
-    {label: () => browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page", aliases: "save for later", icon: "star", when: () => browser.canBookmark, run: () => bookmarkPage()},
-    {label: "History", icon: "clock", more: true, run: () => openBar("history")},
-    {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
-    {label: "Downloads", icon: "download", more: true, run: () => openBar("downloads")},
+    {group: "Tabs and windows", label: "New tab", key: "Ctrl+T", icon: "plus", run: () => send("newTab")},
+    {group: "Tabs and windows", label: "New privacy window", key: "Ctrl+Shift+P", icon: "lock", run: () => { closeBar(); send("newPrivacyWindow"); }},
+    {group: "Tabs and windows", label: "Close this tab", key: "Ctrl+W", icon: "close", when: () => active(), run: () => { const tab = active(); closeBar(); send("closeTab", {tab: tab.id}); }},
+    {group: "Navigation", label: "Reload", key: "Ctrl+R", icon: "reload", when: () => active(), run: () => { closeBar(); send("reload"); }},
+    {group: "Navigation", label: "Back", key: "Alt+Left", icon: "back", when: () => active()?.back, run: () => { closeBar(); send("back"); }},
+    {group: "Navigation", label: "Forward", key: "Alt+Right", icon: "forward", when: () => active()?.forward, run: () => { closeBar(); send("forward"); }},
+    {group: "Find on this page", label: "Find in page", key: "Ctrl+F", icon: "search", when: () => active(), run: () => window.openBrowserPanel("find")},
+    {group: "Find on this page", label: "Find next", key: "Ctrl+G", aliases: "F3", icon: "down", when: () => classic && active(), run: () => window.openBrowserPanel("findNext")},
+    {group: "Find on this page", label: "Find previous", key: "Ctrl+Shift+G", aliases: "Shift+F3", icon: "up", when: () => classic && active(), run: () => window.openBrowserPanel("findPrevious")},
+    {group: "Tabs and windows", label: "Search open tabs", key: "Ctrl+Shift+A", icon: "search", when: () => classic, run: () => openBar("root", {tabs: true})},
+    {group: "Navigation", label: "Select address", key: "Ctrl+L", icon: "globe", when: () => classic, run: () => window.focusAddress()},
+    {group: "Bookmarks, history and files", label: () => browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page", aliases: "save for later", icon: "star", when: () => browser.canBookmark, run: () => bookmarkPage()},
+    {group: "Bookmarks, history and files", label: "History", icon: "clock", more: true, run: () => openBar("history")},
+    {group: "Bookmarks, history and files", label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
+    {group: "Bookmarks, history and files", label: "Downloads", icon: "download", more: true, run: () => openBar("downloads")},
     {label: "Settings", icon: "settings", more: true, run: () => openSettings()},
-    {label: "Fullscreen", key: "F11", icon: "fullscreen", run: () => { closeBar(); send("fullscreen"); }},
-    {label: "Reopen closed window", key: "Ctrl+Shift+N", icon: "undo", when: () => classic && browser.canReopenWindow, run: () => { closeBar(); send("reopenWindow"); }},
-    {label: reopenLabel, key: "Ctrl+Shift+T", icon: "undo", when: () => browser.canReopen, run: () => { closeBar(); send("reopenTab"); }},
-    {label: "Restore previous windows", icon: "undo", when: () => browser.canRestore, run: () => { closeBar(); send("restoreTabs"); }},
-    {label: "Save this page as HTML", icon: "download", when: () => active(), run: () => { send("savePage"); openBar("downloads"); }},
+    {group: "Navigation", label: "Fullscreen", key: "F11", icon: "fullscreen", run: () => { closeBar(); send("fullscreen"); }},
+    {group: "Tabs and windows", label: "Reopen closed window", key: "Ctrl+Shift+N", icon: "undo", when: () => classic && browser.canReopenWindow, run: () => { closeBar(); send("reopenWindow"); }},
+    {group: "Tabs and windows", label: reopenLabel, aliases: "undo close reopen closed tab", key: "Ctrl+Shift+T", icon: "undo", when: () => browser.canReopen, run: () => { closeBar(); send("reopenTab"); }},
+    {group: "Tabs and windows", label: "Restore previous windows", icon: "undo", when: () => browser.canRestore, run: () => { closeBar(); send("restoreTabs"); }},
+    {group: "Bookmarks, history and files", label: "Save this page as HTML", icon: "download", when: () => active(), run: () => { send("savePage"); openBar("downloads"); }},
     {label: "Browser preferences", icon: "settings", run: () => go("servo:preferences")},
     {label: "AI", icon: "settings", run: () => go("servo:preferences#ai")},
     {label: "Passwords, cards and addresses", icon: "key", when: () => browser.profileData, run: () => { openBar("saved"); loadSaved(); }},
-    {get label() { return classic ? "New tab group" : "New line"; }, icon: "plus", run: newLine},
-    {get label() { return classic ? "Rename this tab group" : "Rename this line"; }, icon: "pencil", when: currentGroup, run: () => openBar("rename", {value: currentGroup().name || suggestedName(members(currentGroup()))})},
-    {get label() { return classic ? "Move this tab to a new group" : "Move this tab to a new line"; }, icon: "right", when: () => currentGroup() && members(currentGroup()).length > 1, run: () => { moveToNewLine(); openBar("root"); }},
-    {get label() { return classic ? "Close this tab group" : "Close this line"; }, icon: "close", when: currentGroup, run: () => { const group = currentGroup(); closeBar(); closeLine(group); }},
+    {group: "Tabs and windows", get label() { return classic ? "New tab group" : "New line"; }, icon: "plus", run: newLine},
+    {group: "Tabs and windows", get label() { return classic ? "Rename this tab group" : "Rename this line"; }, icon: "pencil", when: currentGroup, run: () => openBar("rename", {value: currentGroup().name || suggestedName(members(currentGroup()))})},
+    {group: "Tabs and windows", get label() { return classic ? "Move this tab to a new group" : "Move this tab to a new line"; }, icon: "right", when: () => currentGroup() && members(currentGroup()).length > 1, run: () => { moveToNewLine(); openBar("root"); }},
+    {group: "Tabs and windows", get label() { return classic ? "Close this tab group" : "Close this line"; }, icon: "close", when: currentGroup, run: () => { const group = currentGroup(); closeBar(); closeLine(group); }},
     {label: () => pinned ? "Unpin the drawer" : "Keep the drawer open", icon: "drawer", when: () => !classic, run: () => setPinned(!pinned)},
-    {label: () => settings.bookmarksBar ? "Hide the bookmarks toolbar" : "Show the bookmarks toolbar", key: "Ctrl+Shift+B", icon: "bookmark", when: () => classic, run: () => { closeBar(); setSettings({bookmarksBar: !settings.bookmarksBar}); }},
+    {group: "Bookmarks, history and files", label: () => settings.bookmarksBar ? "Hide the bookmarks toolbar" : "Show the bookmarks toolbar", key: "Ctrl+Shift+B", icon: "bookmark", when: () => classic, run: () => { closeBar(); setSettings({bookmarksBar: !settings.bookmarksBar}); }},
     {label: () => settings.sidebar ? "Hide the sidebar" : "Show the sidebar", icon: "drawer", when: () => classic, run: () => { closeBar(); setSettings({sidebar: !settings.sidebar}); }},
     {label: () => classic ? "Use the chromeless layout" : "Use the classic layout", icon: "page", run: () => { closeBar(); setSettings({layout: classic ? "chromeless" : "classic"}); }},
     {label: () => arranging ? "Finish arranging tiles" : "Arrange tiles", icon: "grip", when: () => boardHome(), run: () => { closeBar(); toggleArranging(); }},
@@ -1638,12 +1667,15 @@
     tick.innerHTML = svg("check");
     byId(id).prepend(tick);
     byId(id).onclick = () => {
+      // Keyboard activation stays on the toggle. Space can then undo it,
+      // and Tab advances to the next control without editing the query.
+      const stay = document.activeElement === byId(id);
       findOptions[id] = !findOptions[id];
       lastMatch = null;
       resetFind();
       render();
       if (input.value) runFind(false, true);
-      input.focus();
+      if (!stay) input.focus();
     };
   }
   byId("find-source").onclick = () => {
@@ -1767,7 +1799,7 @@
         let identity = "";
         try {
           const url = new URL(address);
-          identity = url.protocol === "file:" ? decodeURIComponent(url.pathname.split("/").pop()) : url.host;
+          identity = url.protocol === "file:" ? readablePath(url.pathname.split("/").pop()) : url.host;
         } catch {}
         const filteredMiss = miss && (findOptions.matchCase || findOptions.wholeWords);
         const reveal = Boolean(counted && count && !at && !failed);
@@ -1815,7 +1847,15 @@
       if (active()) list.push({icon: "download", title: "Save this page as HTML", run: () => send("savePage")});
     } else if (view === "commands") {
       const found = COMMANDS.filter(available).filter(command => matches(query, labelOf(command), classic && command.key, classic && command.aliases));
-      if (found.length) section("Commands", found.map(commandRow));
+      if (classic && found.length) {
+        const groups = new Map();
+        for (const command of found) {
+          const group = command.group || "Settings and tools";
+          if (!groups.has(group)) groups.set(group, []);
+          groups.get(group).push(commandRow(command));
+        }
+        for (const [label, items] of groups) section(label, items);
+      } else if (found.length) section("Commands", found.map(commandRow));
       else list.push({empty: "No command matches."});
     } else if (view === "saved") {
       if (!query) section("Add", Object.entries(KINDS).map(([kind, {add}]) => ({icon: "plus", title: add, run: () => openEditor(kind, null)})));
@@ -2037,12 +2077,16 @@
   function renderHints(hasResults) {
     const searchingTabs = searchingOpenTabs();
     const switching = classic && (rows[selected]?.kind === "station" || rows[selected]?.switchTab);
-    const leave = view === "root" ? classic && !listTabs ? "Esc to hide suggestions" : "Esc to close" : "Backspace to go back";
+    let leave = "Esc to close";
+    if (view === "root" && classic && !listTabs) leave = "Esc to hide suggestions";
+    if (view !== "root" && (!classic || !input.value)) leave = "Backspace to go back";
     const tabCount = rows.length === 1 ? (input.value.trim() ? "1 match" : "1 tab") :
       `${selected + 1} of ${rows.length} ${input.value.trim() ? "matches" : "tabs"}`;
     const keys = searchingTabs ? (rows.length ? [tabCount, "Arrows to move", "Enter to switch", "Esc to close"] :
       ["Try part of the title or address", "Esc to close"]) :
       switching ? ["Arrows to move", "Enter to switch", leave] :
+      classic && view === "commands" ? ["Type a task or shortcut", "Enter to run", leave] :
+      classic && view === "bookmarkName" ? ["Clicking outside also saves the bookmark"] :
       view === "bookmarkName" ? (justBookmarked ?
         ["Enter or click away to save", "Esc to cancel"] : ["Enter to save name", "Esc keeps the original name"]) :
       view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
@@ -3170,7 +3214,9 @@
   function syncUrl() {
     if (!classic || surface === "bar") return;
     // At rest the address reads without its scheme, as a person would say it.
-    input.value = openingAddress(active()) ? active().pending : browser.networkError ? addressOf(active()) : addressOf(active()).replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
+    const address = displayedAddress(addressOf(active()));
+    input.value = openingAddress(active()) ? active().pending :
+      browser.networkError || address.startsWith("file:") ? address : address.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
     input.scrollLeft = 0;
     input.setAttribute("aria-label", "Search or enter address");
     byId("ghost").textContent = "Search or enter address";
@@ -3273,6 +3319,20 @@
     const strip = byId("tabs");
     scrollStart.disabled = strip.scrollLeft <= 1;
     scrollEnd.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+    const rect = strip.getBoundingClientRect();
+    const current = strip.querySelector(".tab[aria-current]")?.getBoundingClientRect();
+    for (const [button, direction, clipped] of [
+      [scrollStart, "left", current && current.left < rect.left - 1],
+      [scrollEnd, "right", current && current.right > rect.right + 1],
+    ]) {
+      const marked = Boolean(clipped && !button.disabled && !button.hidden);
+      button.classList.toggle("current-side", marked);
+      const hint = "Scroll tabs " + direction + (marked ? " toward the active tab" : "");
+      if (button.title !== hint) {
+        button.title = hint;
+        button.setAttribute("aria-label", hint);
+      }
+    }
   }
   function fitStrip() {
     const strip = byId("tabs");
@@ -3325,6 +3385,7 @@
   // distinctive part. Retain the original title for hover and assistive tech.
   function stripLabels(candidates = tabs) {
     const prefixes = new Map();
+    const leadWords = new Map();
     const labels = new Map();
     const seen = new Map();
     for (const tab of candidates) {
@@ -3333,7 +3394,15 @@
       // Group on a leading segment only at a visible separator.
       const segment = classic && title.match(/^.{6,15}?\s[·|–—-]\s/);
       const key = segment ? segment[0] : title.slice(0, 18);
-      const entry = {title, key, tab};
+      // On a crowded strip a single repeated word can consume the entire
+      // label. Only elide it when several long titles differ after it.
+      const lead = classic && candidates.length >= 10 && title.length >= 18 &&
+        title.match(/^\p{L}{5,15} +(?=\p{L}|\p{N})/u)?.[0];
+      if (lead) {
+        if (!leadWords.has(lead)) leadWords.set(lead, new Set());
+        leadWords.get(lead).add(title);
+      }
+      const entry = {title, key, tab, lead};
       labels.set(String(tab.id), entry);
       if (classic && seen.has(title)) {
         const first = seen.get(title);
@@ -3352,10 +3421,12 @@
     }
     for (const entry of labels.values()) {
       const {prefix, shared} = prefixes.get(entry.key);
-      if (!shared || prefix === entry.title) continue;
       const start = prefix.lastIndexOf(" ") + 1;
-      if (start < 12) continue;
-      entry.label = "… " + entry.title.slice(start);
+      if (shared && prefix !== entry.title && start >= 12) {
+        entry.label = "… " + entry.title.slice(start);
+      } else if (entry.lead && leadWords.get(entry.lead).size >= 3) {
+        entry.label = entry.title.slice(entry.lead.length);
+      }
     }
     return labels;
   }
@@ -3419,6 +3490,11 @@
     else markedTabs.add(id);
     markedTabs.add(current);
     syncSelection();
+    // Pressing the strip focuses its WebView. Restore a reading or typing
+    // session after a pointer selection without leaving an open editor.
+    if (event.type === "click" && !surface && !home && !settingsTab && byId("appmenu").hidden) {
+      send("focusPage");
+    }
     return true;
   }
   function closeInStrip(id) {
@@ -3762,7 +3838,7 @@
     undoTabs.hidden = !batch;
     if (!batch) return;
     placeUndo();
-    const action = browser.reopenCount > 1 ? "Undo close · " + browser.reopenCount + " tabs" : "Undo close";
+    const action = browser.reopenCount > 1 ? "Reopen " + browser.reopenCount + " tabs" : "Reopen tab";
     undoTabs.replaceChildren(iconNode("undo"), make("span", "", action), make("span", "shortcut", "Ctrl+Shift+T"));
     if (browser.reopenCount === 1 && browser.reopenTitle) {
       undoTabs.lastChild.before(make("span", "closed-title", browser.reopenTitle));
@@ -3790,8 +3866,9 @@
     viewSaved.hidden = true;
     openSidebar("bookmarks");
   };
-  function bookmarkReceipt(message = "Saved to Bookmarks · Ctrl+B") {
-    showNotice(message);
+  function bookmarkReceipt(message) {
+    if (!message) message = opened ? "Saved to Bookmarks · “" + opened + "”" : "Saved to Bookmarks · Ctrl+B";
+    showNotice(message, true);
     if (settings.sidebar && sidePanel() === "bookmarks") return;
     clearTimeout(receiptTimer);
     viewSaved.hidden = false;
@@ -3879,6 +3956,7 @@
     if (browser.privacy) return;
     if (classic) {
       element.dataset.bookmark = bookmarkTitle(entry);
+      element.setAttribute("aria-label", element.dataset.bookmark);
       element.dataset.address = entry.url;
       element.title = element.dataset.bookmark + " · " + entry.url;
     }
@@ -3954,7 +4032,7 @@
       {icon: "bookmark", title: settings.bookmarksBar ? "Hide bookmarks toolbar" : "Show bookmarks toolbar", key: "Ctrl+Shift+B", run: () => setSettings({bookmarksBar: !settings.bookmarksBar})},
       {icon: "drawer", title: settings.sidebar ? "Hide sidebar" : "Show sidebar", run: () => setSettings({sidebar: !settings.sidebar})}, null,
       {icon: "settings", title: "Settings", run: openSettings},
-      {icon: "commands", title: "Commands and shortcuts", more: true, run: () => openBar("commands")},
+      {icon: "commands", title: "Help and shortcuts", more: true, run: () => openBar("commands")},
     ].filter(entry => entry === null || (entry && (entry.title || available(entry)))).map(entry => entry && (entry.title ? entry : commandRow(entry)));
   }
   function tabMenuRows(tab) {
@@ -4038,9 +4116,9 @@
       }});
       element.setAttribute("role", "menuitem");
       if (row.key) element.setAttribute("aria-label", row.title + " · " + row.key);
-      if (row.kind === "reopen" && row.title.startsWith("Reopen closed tab · ")) {
+      if (row.kind === "reopen" && row.title.startsWith("Reopen tab · ")) {
         const title = element.querySelector(".title");
-        title.replaceChildren("Reopen closed tab", make("span", "source", row.title.slice("Reopen closed tab · ".length)));
+        title.replaceChildren("Reopen tab", make("span", "source", row.title.slice("Reopen tab · ".length)));
         element.title = row.title;
       }
       if (!row.zoomControls) { menu.append(element); continue; }
@@ -4228,8 +4306,19 @@
       }
       if (found.length) {
         list.push({label: query ? `${found.length} of ${all.length} match` : all.length === 1 ? "1 bookmark" : all.length + " bookmarks"});
-        list.push(...found.map(entry => ({...pageRow(entry), bookmark: entry, title: bookmarkTitle(entry), hint: entry.url,
-          current: classic && entry.url === addressOf(active()), addressMatch: query && !matches(query, bookmarkTitle(entry))})));
+        // Group before filtering so even a single result keeps its
+        // distinguishing words. Preserve the full name for hover and speech.
+        const labels = stripLabels(all.map(entry => ({id: entry.url, url: entry.url, title: bookmarkTitle(entry)})));
+        for (const entry of found) {
+          const {label, title} = labels.get(entry.url);
+          const at = query ? title.toLowerCase().indexOf(query) : -1;
+          let visible = label || title;
+          if (at >= 0 && (!matches(query, visible) || visible.toLowerCase().indexOf(query) > 16)) {
+            visible = at > 16 ? "… " + title.slice(at - 7) : title;
+          }
+          list.push({...pageRow(entry), bookmark: entry, title: visible, hint: entry.url, match: query,
+            current: classic && entry.url === addressOf(active()), addressMatch: query && at < 0});
+        }
       } else if (!pending || query) {
         list.push({empty: query ? "No bookmark matches. Try a shorter word, or part of the address." : "No bookmarks yet. Use the star in the address bar to keep a page."});
       }
@@ -5036,17 +5125,19 @@
     bookmarkReceipt("Saved as “" + pendingName.title + "”");
     pendingName = null;
   }
-  function showNotice(text) {
+  let bookmarkNotice = false;
+  function showNotice(text, bookmark = false) {
+    bookmarkNotice = bookmark;
     savedNotice = text;
     showDestination();
     reportClassic();
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => { savedNotice = ""; showDestination(); reportClassic(); }, 2400);
+    noticeTimer = setTimeout(() => { bookmarkNotice = false; savedNotice = ""; showDestination(); reportClassic(); }, 2400);
   }
   let hoveredDestination = "";
   function showDestination() {
     const pending = active()?.pending;
-    const text = pending ? "Opening " + pending + " …" : savedNotice || hoveredDestination ||
+    const text = pending ? "Opening " + pending + " …" : savedNotice || displayedAddress(hoveredDestination) ||
       (stopped && !surface ? "Stopped · Ctrl+L to edit " + stopped.url : "");
     const destination = byId("destination");
     if (destination.textContent !== text) destination.textContent = text;
@@ -5106,9 +5197,15 @@
     if (moved || previous?.url !== active()?.url) {
       hoveredDestination = "";
       returnToFind = null;
-      pendingBookmark = pendingName = null;
-      viewSaved.hidden = true;
-      savedNotice = "";
+      pendingBookmark = null;
+      // A click through the editor can save and navigate in one gesture.
+      // The receipt belongs to that tab, even after its next URL commits.
+      if (moved) pendingName = null;
+      if (moved || !bookmarkNotice) {
+        viewSaved.hidden = true;
+        savedNotice = "";
+        bookmarkNotice = false;
+      }
     }
     if (moved && classic) {
       closeMenu(false);
