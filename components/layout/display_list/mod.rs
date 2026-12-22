@@ -3064,6 +3064,27 @@ impl<'a> BuilderForBoxFragment<'a> {
             return;
         }
 
+        // Stylo snaps visible borders to at least one device pixel.
+        // Its integer app units per pixel can truncate that minimum
+        // at fractional zoom. If an edge straddles a rounding boundary
+        // WebRender can snap its two sides to the same position.
+        let units = Au::from_px(1).0 as f32 / builder.device_pixel_ratio.get();
+        let truncated = Au(units as i32).to_f32_px();
+        let pixel = Au(units.ceil() as i32).to_f32_px();
+        let snap = |width: f32| {
+            if width > 0.0 && width == truncated {
+                pixel
+            } else {
+                width
+            }
+        };
+        let border_widths = SideOffsets2D::new(
+            snap(border_widths.top),
+            snap(border_widths.right),
+            snap(border_widths.bottom),
+            snap(border_widths.left),
+        );
+
         let current_color = style.get_inherited_text().get_color();
         let style_color = BorderStyleColor::from_border(border, current_color);
         let details = wr::BorderDetails::Normal(wr::NormalBorder {
