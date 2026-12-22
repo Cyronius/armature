@@ -408,17 +408,19 @@ function draw() {
   $("source").hidden=!item?.[2];
   if(item?.[2]) $("source").href=item[2];
   const captions=[];
-  // A loading sequence exists only for the pages actually recorded.
-  // Leave both panes usable when advancing to an ordinary comparison.
-  if (cases===db.sites) {
-    for(const [i,panel] of panels.entries()) {
-      const selector=panel.querySelector("select");
-      for(const option of selector.options) {
-        if(!/ · \d+s$/.test(option.value)) continue;
-        option.hidden=!series[option.value]?.[value()]?.timeline;
-        option.disabled=option.hidden;
-        if(option.hidden && option.selected) selector.value=i ? "armature" : "firefox";
-      }
+  // A workflow or a partial visit may only exist in a few rounds. Keep
+  // failed visits selectable, including any with no image or measurements.
+  const ux=cases===db.workflows?.sites;
+  for(const [i,panel] of panels.entries()) {
+    const selector=panel.querySelector("select");
+    const selected=selector.value;
+    for(const option of selector.options) {
+      if(!(option.value in series)) continue;
+      option.hidden=!series[option.value][value()];
+      option.disabled=option.hidden;
+    }
+    if(selected in series && !series[selected][value()]){
+      selector.value=ux ? (i ? "latest" : "earliest") : (i ? "armature" : "firefox");
     }
   }
   const left=panels[0].querySelector("select").value;
@@ -429,8 +431,11 @@ function draw() {
     right.endsWith(" · Armature") ? right.replace(/Armature$/, "Firefox") : "firefox";
   const showingFirefox=left==="firefox" || left==="Firefox" || left.endsWith(" · Firefox");
   if(!showingFirefox) previousReference=left;
+  if(previousReference in series && !series[previousReference][value()]){
+    previousReference=ux ? "earliest" : "armature";
+  }
   const alternate=showingFirefox ? previousReference : firefox;
-  reference.hidden=!(alternate in series || alternate==="earliest" || alternate==="firefox") ||
+  reference.hidden=!(series[alternate]?.[value()] || ["earliest","firefox","armature"].includes(alternate)) ||
     alternate===right || right==="Firefox" || right==="firefox" || right.endsWith(" · Firefox");
   reference.textContent=showingFirefox ? "Show Classic" : "Show Firefox";
   const frames=Object.keys(series).filter(key=>series[key][value()]?.timeline);

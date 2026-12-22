@@ -989,14 +989,196 @@
         }
       ],
       "cleanReviews": 0
+    },
+    {
+      "name": "Round 13",
+      "revision": "3591032286e",
+      "scores": [
+        31,
+        31,
+        25,
+        33,
+        35,
+        33,
+        36
+      ],
+      "tasks": [
+        {
+          "heuristics": "2 4 4 3 3 3 3 3 3 3",
+          "firefox": "34",
+          "text": "Drafted prod 7 test 1. Find advanced to the second retry offscreen in both logs. Escape and three PageDown presses were needed per log. Separate block rows worked.",
+          "evidence": 161
+        },
+        {
+          "heuristics": "3 4 3 3 2 3 4 3 3 3",
+          "firefox": "33",
+          "text": "Saved office, corrected a search and finished west oak. View bookmarks and clicking outside lost the new name. An old filter hid a renamed bookmark.",
+          "evidence": 174
+        },
+        {
+          "heuristics": "2 4 3 2 2 2 3 3 2 2",
+          "firefox": "33",
+          "text": "At 200% followed the duty-list link and returned. AT-SPI could not read either extension. A failed search and typing digits provided no spoken-software events. Recovered by sight and Shift+Tab.",
+          "evidence": 168
+        },
+        {
+          "heuristics": "4 3 4 3 3 3 3 3 4 3",
+          "firefox": "35",
+          "text": "Recovered a broken report and copied the count. After Forward and Back the note survived but typing was lost. The Find field clipped the start of the query. Québec appeared percent-encoded.",
+          "evidence": 175
+        },
+        {
+          "heuristics": "3 4 3 3 3 4 4 4 3 4",
+          "firefox": "36",
+          "text": "Looked up Amy’s shift, reopened a draft and previewed it. The text survived, but Cover confirmed was unchecked through both undo routes. Firefox kept both.",
+          "evidence": 176
+        },
+        {
+          "heuristics": "2 4 4 3 3 3 3 3 4 4",
+          "firefox": "35",
+          "text": "Managed 24 runbooks and a draft across two windows. Recovered notes and switched windows successfully. Filtering for roll twice left the first two matches hidden. Shift-click could not select a range.",
+          "evidence": 170
+        },
+        {
+          "heuristics": "4 4 4 4 3 3 4 4 3 3",
+          "firefox": "35",
+          "text": "Copied a source address into the handover, reopened it and kept the full draft. The two Service desk tabs had identical hover titles. The open tabs list showed distinct file paths.",
+          "evidence": 171
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P0",
+          "id": "UX-94",
+          "title": "Text missing from Linux assistive reading",
+          "evidence": 168,
+          "result": "Expose ordinary text through AT-SPI and check the actual contents of a paragraph, including non-ASCII characters."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-95",
+          "title": "Silent editing and Find status",
+          "evidence": 164,
+          "result": "Deliver text-change and match-status events. Cover the first edit, a typo, a recovery and a protected password."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-96",
+          "title": "Find counted a result offscreen",
+          "evidence": 161,
+          "result": "Measure and reveal the selected glyphs inside a long block. Check preformatted logs and explicit line breaks."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-97",
+          "title": "Selected tab search result out of view",
+          "evidence": 170,
+          "result": "Reset stale scroll on filtering and reveal the chosen row even when its index stays unchanged."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-98",
+          "title": "Renaming lost work on dismissal",
+          "evidence": 174,
+          "result": "Commit a changed name on View bookmarks or outside click and make the cancellation path clear."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-104",
+          "title": "Find controls activated Sidebar",
+          "evidence": 179,
+          "result": "Reserve enough room for Whole words and Clear filters before the toolbar runs out of space."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-99",
+          "title": "Undo silently lost a checked control",
+          "evidence": 176,
+          "result": "Restore eligible checkbox states with the same document and identity guards as drafts."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-100",
+          "title": "History lost draft focus",
+          "evidence": null,
+          "result": "Return focus and caret when the user returns to a draft, and respect a subsequent move to the top."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-81",
+          "title": "Find query and hint clipped",
+          "evidence": 161,
+          "result": "Give the text more room. Keep the count legible and secondary controls discoverable."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-101",
+          "title": "Old bookmark filter hid renamed item",
+          "evidence": 173,
+          "result": "Clear a stale filter on fresh entry and simplify the save action."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-92",
+          "title": "Range selection unavailable",
+          "evidence": null,
+          "result": "Select several tabs and offer actions scoped to the selection."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-102",
+          "title": "Identical weights in tab results",
+          "evidence": 171,
+          "result": "Emphasize the query within each matching title or address."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-103",
+          "title": "Escaped filename hard to scan",
+          "evidence": null,
+          "result": "Keep the actual navigation URL and show readable filename characters where safe."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-77",
+          "title": "Hover titles indistinguishable",
+          "evidence": null,
+          "result": "Include a distinguishing path when the full titles collide."
+        }
+      ],
+      "cleanReviews": 0
     }
   ],
   "findings": [
-    "Classic averaged 33.0 out of 40. The lowest score was 28. Firefox averaged 33.4 on the same tasks.",
-    "A missing Linux accessibility tree and failed cross-window activation reset the clean review streak to zero.",
-    "The reviewers completed their visual tasks. Draft recovery, keyboard zoom, error recovery and explicit Find counts stood out."
+    "Classic averaged 32.0 out of 40. The lowest score was 25. Firefox averaged 34.4 on the same tasks.",
+    "Focus was exposed to Linux accessibility, but two ordinary paragraphs could not be read. The clean review count remains zero.",
+    "Undo close recovered text but lost a checkbox. Search counters advanced past the visible results in both logs and a 25-tab window."
   ],
   "examples": [
+    [
+      "Find in logs",
+      "ux/161"
+    ],
+    [
+      "Read text",
+      "ux/166"
+    ],
+    [
+      "25 tabs",
+      "ux/170"
+    ],
+    [
+      "Rename",
+      "ux/174"
+    ],
+    [
+      "Restore a form",
+      "ux/176"
+    ],
+    [
+      "Alignment",
+      "ux/177"
+    ],
     [
       "Linux focus",
       "ux/146"

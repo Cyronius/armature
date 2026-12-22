@@ -959,6 +959,126 @@
       "Article cards and form baselines",
       "",
       "Five column flex cards have a 3:2 image region. Only the third permits visible overflow. Both form controls specify 54 px height."
+    ],
+    [
+      "Find",
+      "Locate the second retry",
+      "",
+      "Search for retry in a release log and press Enter. Look for line 055. Compare the count with what the viewport actually shows."
+    ],
+    [
+      "Find",
+      "Go back to the first retry",
+      "",
+      "Press Shift+Enter in that log. Check the position of the first result."
+    ],
+    [
+      "Find",
+      "Find across explicit line breaks",
+      "",
+      "Same log with explicit HTML line breaks. Search for retry and press Enter."
+    ],
+    [
+      "Keyboard",
+      "Correct a typo with assistive feedback",
+      "",
+      "Type lockx. The page contains Staff lockers. Inspect the platform feedback beneath each screenshot."
+    ],
+    [
+      "Keyboard",
+      "Find the locker",
+      "",
+      "Backspace to correct lockx to lock. Compare the screen and platform feedback."
+    ],
+    [
+      "Keyboard",
+      "Read an ordinary paragraph",
+      "",
+      "Escape, then Enter on the locker link. Can a Linux text client read the tag number? The result comes from AT-SPI Text."
+    ],
+    [
+      "Keyboard",
+      "Use the code from that paragraph",
+      "",
+      "Go back, find the link again, Escape, Tab, type 25 and Tab. Invoke Record via an AT-SPI action. Verify the window title."
+    ],
+    [
+      "Keyboard",
+      "Read the rota at 200%",
+      "",
+      "Find field, follow the link and read the Monday and Tuesday rows via AT-SPI. These captures show the same lookup at double zoom."
+    ],
+    [
+      "Tabs",
+      "Search 25 tabs",
+      "",
+      "Open 24 rollout documents and switch to the last. Open the tab switcher in Classic or use Firefox’s % search."
+    ],
+    [
+      "Tabs",
+      "Find the first rollout tab",
+      "",
+      "Type roll. Check whether the selected result is visible without manually scrolling the list."
+    ],
+    [
+      "Tabs",
+      "Navigate the results",
+      "",
+      "Press Down. Look at the title, file name and selection state."
+    ],
+    [
+      "Tabs",
+      "Return to the first rollout",
+      "",
+      "Press Up and Enter. Check which document opens."
+    ],
+    [
+      "Bookmarks",
+      "Rename a new bookmark",
+      "",
+      "Press Ctrl+D and type office. The original page is titled Getting to your first meeting."
+    ],
+    [
+      "Bookmarks",
+      "Check the name after dismissal",
+      "",
+      "Click the page outside the editor, then Ctrl+B. Look for office in the sidebar."
+    ],
+    [
+      "Tabs",
+      "Undo a closed handoff",
+      "",
+      "Type amy 2, check Cover confirmed, open a second tab, return, close the draft and reopen it with Ctrl+Shift+T."
+    ],
+    [
+      "Tabs",
+      "Preview the handoff",
+      "",
+      "Press Preview without editing the restored form. Check whether the confirmation survived the close."
+    ],
+    [
+      "Layout",
+      "Align text fields with actions",
+      "",
+      "Compare a label, filled, placeholder and empty fields, a button and a submit input at six sizes. Each number measures the baseline from the top in CSS pixels."
+    ],
+    [
+      "Layout",
+      "Compare minimum and fixed heights",
+      "",
+      "Compare the first two rows. Both specify 54 px, the second with min-height. The three fields here are text, date and time."
+    ],
+    [
+      "Find",
+      "Toggle Word at 641 px",
+      "",
+      "Type rivex and press Alt+C. Click at x 492 and y 63. The Classic layout must keep Whole words away from the adjacent toolbar controls."
+    ],
+    [
+      "Find",
+      "Clear filters at 741 px",
+      "",
+      "Resize to 741 px and click at x 703 and y 63. The buttons should stay within the Find row."
     ]
   ],
   "series": {
@@ -2600,6 +2720,208 @@
         "image": "workflows/160-r13.png",
         "note": "Article cards and form baselines",
         "title": "Article cards and form baselines"
+      },
+      "161": {
+        "image": "workflows/161-r13.png",
+        "note": "Locate the second retry",
+        "title": "Locate the second retry"
+      },
+      "162": {
+        "image": "workflows/162-r13.png",
+        "note": "Go back to the first retry",
+        "title": "Go back to the first retry"
+      },
+      "163": {
+        "image": "workflows/163-r13.png",
+        "note": "Find across explicit line breaks",
+        "title": "Find across explicit line breaks"
+      },
+      "164": {
+        "image": "workflows/164-r13.png",
+        "note": "No status or text insertion event",
+        "title": "Correct a typo with assistive feedback"
+      },
+      "165": {
+        "image": "workflows/165-r13.png",
+        "note": "No status or text insertion event",
+        "title": "Find the locker"
+      },
+      "166": {
+        "image": "workflows/166-r13.png",
+        "note": "AT-SPI Text ⋅ No readable tag number",
+        "title": "Read an ordinary paragraph"
+      },
+      "167": {
+        "image": "workflows/167-r13.png",
+        "note": "Entry ⋅ no insertion events   •   Recorded 25",
+        "title": "Use the code from that paragraph"
+      },
+      "168": {
+        "image": "workflows/168-r13.png",
+        "note": "AT-SPI Text ⋅ No readable shift numbers",
+        "title": "Read the rota at 200%"
+      },
+      "169": {
+        "image": "workflows/169-r13.png",
+        "note": "Search 25 tabs",
+        "title": "Search 25 tabs"
+      },
+      "170": {
+        "image": "workflows/170-r13.png",
+        "note": "Find the first rollout tab",
+        "title": "Find the first rollout tab"
+      },
+      "171": {
+        "image": "workflows/171-r13.png",
+        "note": "Navigate the results",
+        "title": "Navigate the results"
+      },
+      "172": {
+        "image": "workflows/172-r13.png",
+        "note": "Return to the first rollout",
+        "title": "Return to the first rollout"
+      },
+      "173": {
+        "image": "workflows/173-r13.png",
+        "note": "Rename a new bookmark",
+        "title": "Rename a new bookmark"
+      },
+      "174": {
+        "image": "workflows/174-r13.png",
+        "note": "Check the name after dismissal",
+        "title": "Check the name after dismissal"
+      },
+      "175": {
+        "image": "workflows/175-r13.png",
+        "note": "Undo a closed handoff",
+        "title": "Undo a closed handoff"
+      },
+      "176": {
+        "image": "workflows/176-r13.png",
+        "note": "Preview the handoff",
+        "title": "Preview the handoff"
+      },
+      "177": {
+        "image": "workflows/177-r13.png",
+        "note": "Align text fields with actions",
+        "title": "Align text fields with actions"
+      },
+      "178": {
+        "image": "workflows/178-r13.png",
+        "note": "Compare minimum and fixed heights",
+        "title": "Compare minimum and fixed heights"
+      },
+      "179": {
+        "image": "workflows/179-r13.png",
+        "note": "Toggle Word at 641 px",
+        "title": "Toggle Word at 641 px"
+      },
+      "180": {
+        "image": "workflows/180-r13.png",
+        "note": "Clear filters at 741 px",
+        "title": "Clear filters at 741 px"
+      }
+    },
+    "Round 14 · Classic": {
+      "161": {
+        "image": "workflows/161-r14.png",
+        "note": "Locate the second retry",
+        "title": "Locate the second retry"
+      },
+      "162": {
+        "image": "workflows/162-r14.png",
+        "note": "Go back to the first retry",
+        "title": "Go back to the first retry"
+      },
+      "163": {
+        "image": "workflows/163-r14.png",
+        "note": "Find across explicit line breaks",
+        "title": "Find across explicit line breaks"
+      },
+      "164": {
+        "image": "workflows/164-r14.png",
+        "note": "Announcement ⋅ No matches",
+        "title": "Correct a typo with assistive feedback"
+      },
+      "165": {
+        "image": "workflows/165-r14.png",
+        "note": "Announcement ⋅ 1 of 1",
+        "title": "Find the locker"
+      },
+      "166": {
+        "image": "workflows/166-r14.png",
+        "note": "AT-SPI Text ⋅ Pick up key tag 25.",
+        "title": "Read an ordinary paragraph"
+      },
+      "167": {
+        "image": "workflows/167-r14.png",
+        "note": "Entry ⋅ 2 → 5   •   Recorded 25",
+        "title": "Use the code from that paragraph"
+      },
+      "168": {
+        "image": "workflows/168-r14.png",
+        "note": "AT-SPI Text ⋅ Monday • 2345  /  Tuesday • 3489",
+        "title": "Read the rota at 200%"
+      },
+      "169": {
+        "image": "workflows/169-r14.png",
+        "note": "Search 25 tabs",
+        "title": "Search 25 tabs"
+      },
+      "170": {
+        "image": "workflows/170-r14.png",
+        "note": "Find the first rollout tab",
+        "title": "Find the first rollout tab"
+      },
+      "171": {
+        "image": "workflows/171-r14.png",
+        "note": "Navigate the results",
+        "title": "Navigate the results"
+      },
+      "172": {
+        "image": "workflows/172-r14.png",
+        "note": "Return to the first rollout",
+        "title": "Return to the first rollout"
+      },
+      "173": {
+        "image": "workflows/173-r14.png",
+        "note": "Rename a new bookmark",
+        "title": "Rename a new bookmark"
+      },
+      "174": {
+        "image": "workflows/174-r14.png",
+        "note": "Check the name after dismissal",
+        "title": "Check the name after dismissal"
+      },
+      "175": {
+        "image": "workflows/175-r14.png",
+        "note": "Undo a closed handoff",
+        "title": "Undo a closed handoff"
+      },
+      "176": {
+        "image": "workflows/176-r14.png",
+        "note": "Preview the handoff",
+        "title": "Preview the handoff"
+      },
+      "177": {
+        "image": "workflows/177-r14.png",
+        "note": "Align text fields with actions",
+        "title": "Align text fields with actions"
+      },
+      "178": {
+        "image": "workflows/178-r14.png",
+        "note": "Compare minimum and fixed heights",
+        "title": "Compare minimum and fixed heights"
+      },
+      "179": {
+        "image": "workflows/179-r14.png",
+        "note": "Toggle Word at 641 px",
+        "title": "Toggle Word at 641 px"
+      },
+      "180": {
+        "image": "workflows/180-r14.png",
+        "note": "Clear filters at 741 px",
+        "title": "Clear filters at 741 px"
       }
     },
     "Firefox": {
@@ -3377,6 +3699,96 @@
         "image": "workflows/160-ff.png",
         "note": "Article cards and form baselines",
         "title": "Article cards and form baselines"
+      },
+      "161": {
+        "image": "workflows/161-ff.png",
+        "note": "Locate the second retry",
+        "title": "Locate the second retry"
+      },
+      "162": {
+        "image": "workflows/162-ff.png",
+        "note": "Go back to the first retry",
+        "title": "Go back to the first retry"
+      },
+      "163": {
+        "image": "workflows/163-ff.png",
+        "note": "Find across explicit line breaks",
+        "title": "Find across explicit line breaks"
+      },
+      "164": {
+        "image": "workflows/164-ff.png",
+        "note": "Text insertion ⋅ Phrase not found",
+        "title": "Correct a typo with assistive feedback"
+      },
+      "165": {
+        "image": "workflows/165-ff.png",
+        "note": "Text insertion ⋅ Find field corrected to lock",
+        "title": "Find the locker"
+      },
+      "166": {
+        "image": "workflows/166-ff.png",
+        "note": "AT-SPI Text ⋅ Pick up key tag 25.",
+        "title": "Read an ordinary paragraph"
+      },
+      "167": {
+        "image": "workflows/167-ff.png",
+        "note": "Entry ⋅ 2 → 5   •   Window title did not change",
+        "title": "Use the code from that paragraph"
+      },
+      "168": {
+        "image": "workflows/168-ff.png",
+        "note": "AT-SPI Text ⋅ Monday • 2345  /  Tuesday • 3489",
+        "title": "Read the rota at 200%"
+      },
+      "169": {
+        "image": "workflows/169-ff.png",
+        "note": "Search 25 tabs",
+        "title": "Search 25 tabs"
+      },
+      "170": {
+        "image": "workflows/170-ff.png",
+        "note": "Find the first rollout tab",
+        "title": "Find the first rollout tab"
+      },
+      "171": {
+        "image": "workflows/171-ff.png",
+        "note": "Navigate the results",
+        "title": "Navigate the results"
+      },
+      "172": {
+        "image": "workflows/172-ff.png",
+        "note": "Return to the first rollout",
+        "title": "Return to the first rollout"
+      },
+      "173": {
+        "image": "workflows/173-ff.png",
+        "note": "Rename a new bookmark",
+        "title": "Rename a new bookmark"
+      },
+      "174": {
+        "image": "workflows/174-ff.png",
+        "note": "Check the name after dismissal",
+        "title": "Check the name after dismissal"
+      },
+      "175": {
+        "image": "workflows/175-ff.png",
+        "note": "Undo a closed handoff",
+        "title": "Undo a closed handoff"
+      },
+      "176": {
+        "image": "workflows/176-ff.png",
+        "note": "Preview the handoff",
+        "title": "Preview the handoff"
+      },
+      "177": {
+        "image": "workflows/177-ff.png",
+        "note": "Align text fields with actions",
+        "title": "Align text fields with actions"
+      },
+      "178": {
+        "image": "workflows/178-ff.png",
+        "note": "Compare minimum and fixed heights",
+        "title": "Compare minimum and fixed heights"
       }
     }
   }

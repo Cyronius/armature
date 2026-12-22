@@ -14,12 +14,18 @@ xdg-open docs/armature/classic-review/index.html
 
 Use **Visible problems** to browse captures with disrupted content, failed loads or
 access gates. These are visual judgments, independent of whether a driver call
-succeeded. Append `#sites/round11/visual` to the file URL to start there. Append
+succeeded. Append `#sites/round14/visual` to the file URL to start there. Append
 `#ux/112` for zoom reset, `#ux/117` for opened links, `#ux/123` for Find, `#ux/126`
 for the Python tutorial or `#ux/129` for the 25-tab picker. Round 12 adds
 `#ux/133` for reopening Find, `#ux/134` for the tab-only search,
 `#ux/136` for closing one tab and `#ux/142` for keyboard focus at 200%.
-Press **F** to swap the left image between Firefox and the Classic reference.
+For Round 14, open `#ux/161` for Find in logs, `#ux/166` for Linux paragraph
+reading, `#ux/170` for tab search, `#ux/174` for bookmark names, `#ux/176`
+for a reopened form or `#ux/177` for control alignment. The captions under
+the Linux workflows report observations from an AT-SPI client.
+Press **F** to swap the left image between Firefox and the Classic reference
+when both exist. Round menus list the visits for the current example,
+including failed visits.
 
 To repeat the grid comparison, open `etc/classic/relational-grid.html` in
 Firefox and in Classic. Toggle Hall twice. Expect five, four and five distinct
@@ -31,7 +37,7 @@ images and can be opened alone. Both files are generated locally. Website screen
 remain local. The branch includes workflow evidence and the site measurement ledger. Under **Browser workflows**, switch either
 pane between the initial Classic build, later rounds and Firefox. **Websites** uses matching
 numbered entries. Use the arrow keys for cases, + and − to zoom, 1 for native pixels, 0 to fit
-and / to filter. Scroll either side to pan the pair. Missing runs stay empty.
+and / to filter. Scroll either side to pan the pair. A failed capture retains its original error.
 
 **Review** shows scores and links to specific workflow changes. Choose a round under
 **Review details** for each reviewer's findings and the ten heuristic grades. A direct
@@ -214,9 +220,11 @@ python etc/classic/accessibility.py ./target/release/servoshell /tmp/classic-foc
 ```
 
 The test enables `org.a11y.Status.IsEnabled` on a private bus with a temporary
-configuration. It records focus from a real AT-SPI event listener while
-finding Staff lockers, following it, going Back, entering a key tag, moving
-to Record and invoking the address bar. It requests the Record action via
+configuration. It types `lockx`, corrects it to `lock`, follows Staff lockers,
+reads the tag number from a paragraph through AT-SPI Text, goes Back, types
+the number and moves to Record. It measures focus, text insertion and status
+events. Classic should announce “No matches” then “1 of 1”. Firefox can send
+its own wording through a text change. The test requests the Record action via
 AT-SPI and checks that the window title changes to `Recorded 25`. An accepted
 action alone is insufficient. It also opens and closes a tab.
 The screenshots are stored in the displayed session directory. The focus
