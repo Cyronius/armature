@@ -1,6 +1,6 @@
 # Making Classic usable every day
 
-## Daily-driver review · 21 December 2026
+## Daily-driver review · 22 December 2026
 
 Branch `origin/improvement/classic-daily-driver` from `66a630e6e20`. [Open the comparison guide](../../etc/classic/README.md).
 The [first matching heading](classic-review/workflows/1-1.png) stays visible while typing.
@@ -1503,6 +1503,138 @@ and [separate clocks](classic-review/focus-timing.tsv). Shared-machine
 conditions included other tests. GitLab's project strip and IKEA's collapsed
 grid remain P1 problems. Focus on IKEA still used 227 ms inside the page.
 This targeted run leaves the most recent full cohort at Round 11.
+
+### Independent review of Round 12 · a404d573dad
+
+Method: dual-agent (A: alex12, jordan12, sam12, riley12, casey12, heavy12, convert12 · B: detector12)
+
+Classic averaged **33.0/40** (231/7), down from 35.1. The minimum fell to
+28. Firefox averaged **33.4/40** (234/7). One critical and one high issue
+reset the clean review count to zero. The participants chose different tasks
+from earlier rounds. In particular this round included a direct AT-SPI probe.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 4 4 4 3 3 3 3 4 4 3 | 35 | 34 | Compared deployment plans, recovered a tab and pasted its address back into the draft. Ctrl-click switched tabs instead of selecting a group. F3 worked across tabs but was hard to discover. |
+| Jordan | 3 4 3 3 3 3 3 3 3 4 | 32 | 32 | Saved the commute as bus, recovered from a typo and reopened it. Ctrl+D failed from bookmark search twice. Removing it required recreating the bookmark. |
+| Sam | 2 4 4 2 3 3 2 3 3 2 | 28 | 32 | Found Staff lockers at 200% and recorded key tag 25 by keyboard. The enabled Linux accessibility registry found no Classic application. Address and page both appeared focused after F6. |
+| Riley | 3 4 4 3 3 3 4 3 4 3 | 34 | 34 | Recovered a broken reference and restored the 600 ms decision. A long hover preview lost its fragment. Similar tabs began with a number stripped of its context. |
+| Casey | 3 4 4 3 3 3 4 4 4 3 | 35 | 34 | Reopened and saved meet 3 with the caret restored. Visited color disappeared. The adjacent Save button sat 30 px below the input and a click missed. |
+| Heavy daily driver | 2 4 3 3 2 4 3 4 3 4 | 32 | 33 | Managed 27 tabs across two windows. The right issue opened behind the current window. Undo displaced New tab under a stationary pointer. |
+| Firefox convert | 4 4 3 3 3 4 4 3 4 3 | 35 | 35 | Found the Oregon shipping price and resumed the order. Escape kept a new bookmark that Firefox discarded. Three cues competed to explain completion. |
+
+Seven separate 1000 × 740 Linux desktops used temporary profiles, local
+fixtures and actual keyboard and pointer input. Reviewers inspected both
+browsers independently. They could finish the visual tasks, and praised
+the active tab, focused draft recovery and legible Find status. Firefox
+clipped some status text. Heavy needed to raise a window manually. The
+isolated XWayland display lacked a window manager. Sam used an isolated
+accessibility registry and focus listener. No spoken output was tested.
+The detector checked Whole words, Match case, wrap, a miss and clearing
+filters. Its single static cramped-padding flag on #urlbar at line 646 did
+not show clipping at this width. No CDP or overlay was available.
+
+| Priority | ID | Reports | Action |
+|---|---|---|---|
+| P0 | UX-88 | Sam, reproduced | Missing Linux accessibility tree. Register Classic when AT-SPI is enabled. Expose the toolbar, active document and actual focus changes. |
+| P1 | UX-89 | Heavy, two runs including only three tabs | Tab search left a different window in front. Raise the selected tab’s window on an explicit switch. If the desktop denies activation, explain where to look. |
+| P2 | UX-83 | Heavy and Casey | Undo displaced New tab. Keep the plus at its edge when the strip overflows. The named undo tooltip already exists. |
+| P2 | UX-90 | Jordan twice | Ctrl+D ignored in bookmark search. Honor the advertised shortcut while the toolbar or sidebar has focus. |
+| P2 | UX-82 | Sam | Stale page focus feedback. Clear the page hint on F6. Investigate retained CSS focus outlines independently. |
+| P2 | UX-48 | Casey and previous rounds | Reopen lost visited color. Preserve the visual mark without exposing destinations to pages, other tabs or disk. |
+| P2 | WEB-20 | Casey | Misaligned inline controls. Reduce to a form-control baseline test. Check vertical alignment with matching heights. |
+| P2 | UX-34 | Convert and Jordan | Esc kept a new bookmark. State explicitly that Escape keeps it, remove repeated completion instructions and clarify the saved destination. |
+| P2 | UX-91 | Jordan | No undo after removal. Allow recovering a deleted bookmark with its original title and position. |
+| P2 | UX-92 | Alex | Ctrl-click could not select several tabs. Design selection, batch close and undo together. Test shift ranges and groups. |
+| P2 | UX-81 | Alex | Find repeat shortcut hidden. Hint F3 on a new tab when the last search is available. |
+| P2 | UX-93 | Riley | Long destinations clipped. Retain origin and fragment in hover previews. Indicate overflow in the resting address. |
+| P2 | UX-77 | Riley | A leading number lost its label. Keep a distinguishing phrase such as Draft 2 together in compact titles. |
+| P3 | UX-86 | Riley | Reload shortcut missing. Teach Ctrl+R for the current tab without suggesting that it reloads a background tab. |
+| P3 | UX-56 | Detector | Old Find highlight. Check when the highlight should clear after Escape. |
+
+### Round 13 · Using the browser with assistive technology
+
+Open the [Linux focus comparison](classic-review/index.html#ux/146) in the
+local viewer. Each panel includes the controls that the Linux listener
+actually identified. Use Right to follow the task and F to check Firefox.
+There are now 160 workflow comparisons. The [site results](classic-review/index.html#sites/round13/visual)
+show this round’s ten sites. A full run remains the default for the results button.
+
+| ID | Before | Round 13 | Firefox | Outcome |
+|---|---|---|---|---|
+| UX-88 | [Find](classic-review/workflows/146-r12.png) | [Find](classic-review/workflows/146-r13.png) | [Find](classic-review/workflows/146-ff.png) | Find in this page, Staff lockers, Key tag, Record and the address field generated named focus events in Classic. The previous release produced none. |
+| UX-82 | [F6](classic-review/workflows/151-r12.png) | [F6](classic-review/workflows/151-r13.png) | [F6](classic-review/workflows/151-ff.png) | Focus reaches the address bar and the previous page hint clears. A page can retain its outline. |
+| UX-89 | [Enter](classic-review/workflows/153-r12.png) | [Enter](classic-review/workflows/153-r13.png) | [Enter](classic-review/workflows/153-ff.png) | Search for notes from a second window. This time the original dispatch window returned to the front and received keyboard focus. |
+| UX-83 | [Click](classic-review/workflows/156-r12.png) | [Click](classic-review/workflows/156-r13.png) | [Click](classic-review/workflows/156-ff.png) | Close one of 14 tabs and click at the old plus position. New tab stays under the pointer. |
+| UX-90 | [Save](classic-review/workflows/159-r12.png) | [Save](classic-review/workflows/159-r13.png) | [Save](classic-review/workflows/159-ff.png) | Ctrl+D works while filtering bookmarks. Enter saves the name. Escape explains that the new bookmark remains. Firefox discards it. |
+| WEB-20 | [Cards](classic-review/workflows/160-r12.png) | [Cards](classic-review/workflows/160-r13.png) | [Cards](classic-review/workflows/160-ff.png) | Five image frames keep their height. The button beside the text input still sits too low. |
+
+**What the Linux test proves.** On a private accessibility bus the old build
+had no registered browser focus stream. On the new build the listener called
+the Record action directly and verified the resulting window title, Recorded 25.
+With Firefox the same call returned true twice without the title changing.
+The original keyboard path worked in both browsers. A separate 200% repeat
+reported the named controls through Back and the updated Noted button.
+The Classic task also passed with four additional tabs, twelve switches
+and four closes. Early attempts lost the toolbar on the first page switch.
+The final adapter detaches background documents and waits for a complete
+replacement tree before accepting incremental changes.
+
+The Linux test still produces occasional cache signature warnings and
+lookups of objects already removed during navigation. It covers a subset
+of labels and one action. Orca was unavailable. Spoken feedback, keyboard
+editing through assistive software, external label references and virtual
+cursor reading need more work. UX-88 needs independent confirmation.
+UX-89 was verified under unmanaged XWayland. The explicit switch respects
+managed desktop focus policy. Classic gives a hint if the original window
+retains focus. Native Wayland activation needs a separate check.
+
+#### Live layout and responsiveness
+
+[Al Jazeera, before and after](classic-review/index.html#web/49/round12-armature/round13-armature)
+shows the missing pictures. The browser had decoded the originals at 1280 px.
+A frame in a column flex container had a resolved width, a 3:2 ratio and an
+absolutely positioned child. It contributed zero height. Transferring the
+ratio for intrinsic contributions changed one measured frame from 267 × 0
+to 267 × 178. The automatic minimum still uses its own content measurement.
+Bing thumbnails still begin at y=1132 versus 610 in Firefox. GitLab remains
+narrow and IKEA's grid collapses. Figma timed out on direct capture and needed
+a separate desktop image. Keep these failures in the comparison.
+
+| Median or count | Round 12 | Round 13 | Firefox this round |
+|---|---:|---:|---:|
+| Direct screenshots | 9/10 | 9/10 | 10/10 |
+| Focus, scroll, return | 10, 7, 10 | 10, 7, 10 | 10, 7, 7 |
+| Load, available samples | 1,970 ms (8) | 2,252 ms (10) | 1,212 ms (10) |
+| Driver response | 100.8 ms | 77.1 ms | 32.6 ms |
+| In-page probe | 9.1 ms | 11.7 ms | 9.5 ms |
+| Focus call | 7.5 ms | 8.7 ms | 7.0 ms |
+| Peak sampled RSS | 557.5 MiB | 543.0 MiB | 1,531 MiB |
+
+Matching the eight available Classic loads gives 1,970 → 1,410 ms.
+Only four of ten driver round trips got faster. Figma took 4,032 ms.
+Eight page probes and seven focus calls failed to improve. This single
+live pass overlapped local checks and cannot establish a general speedup.
+
+#### Release verification
+
+Branch `improvement/classic-daily-driver`. Layout `b66b408ce8f`,
+expectations `ad882d718b1`, test setup `1dea90eb211`, shell and semantics
+`056f5eeeecb`, comparison tools and captures `0eaf2a74a81`.
+`./mach build --release` succeeded, SHA-256 prefix `108ec2091eb0`.
+The desktop checks passed along with 153 workflow assertions, 17 Find checks,
+10 recovery checks, 44 shell and 3 Servo unit tests. The first integration
+run stalled when rustls could not choose between providers. Initializing
+the same provider as the shell in the test harness let all 34 accessibility
+tests pass in separate processes. Python lint, formatting and whitespace
+checks passed. Repository tidy still flags the EyeDropper source and IDL,
+FFmpeg licenses, duplicate dependencies and advisories.
+
+The [targeted WPT results](measurement-notes.md#22-december-2026-flex-ratios-and-accessibility)
+include 98 new accessibility subtest passes, three new public layout passes,
+four new local assertions passing and unchanged outcomes across 363 regression
+files. The zoom reference mismatch and the heading mutation failure remain.
+No whole-suite estimate was recalculated.
 
 ## Earlier investigation
 

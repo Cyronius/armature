@@ -105,6 +105,11 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [Column and row flex ratios](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 58 | 96.55% | 94.83% |
+| [Flex items in aspect-ratio sizing](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 58 | 98.28% | 75.86% |
+| [ARIA roles](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 24 | 88.43% | 55.60% |
+| [HTML role mapping](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 3 | 75.66% | 53.10% |
+| [Accessible names, selected files](docs/armature/measurement-notes.md#22-december-2026-flex-ratios-and-accessibility) | 5 | 95.11% | 0.00% |
 | [Language selectors](docs/armature/measurement-notes.md#21-december-2026-language-and-relational-selectors) | 45 | 97.78% | 100.00% |
 | [Visited selectors and inheritance](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 9 | 88.89% | 88.89% |
 | [CSSOM zoom and resize](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 7 | 100.00% | 85.71% |
@@ -140,6 +145,9 @@ in-flight responses.
 In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
 89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)
 
+- **Column flex sizing.** A frame with a preferred aspect ratio can contribute height even if
+  its only child is an absolutely positioned image. This restores the photos alongside the
+  lead story in the [Classic site comparison](docs/armature/classic-usability.md#round-13--using-the-browser-with-assistive-technology).
 - **WebGL2 texture sources and dEQP coverage**: WebGL2 image and subimage uploads now accept canvas, image, SVG,
   video and `ImageData` sources in 2D and 3D. Typed-array 3D subimages and pixel unpack buffer 2D subimages are
   supported. Twelve WebGL2 texture source directories and eight dEQP groups (456 tests) are enabled, bringing the
@@ -959,6 +967,11 @@ The Armature shell enables `dom_adoptedstylesheet_enabled`, `dom_intersection_ob
 
 The shell has two layouts, chosen in Settings under Appearance. **Classic** is the default.
 
+When the desktop requests accessibility, the shell exposes the toolbar and the active
+document through AccessKit. The [Linux focus check](etc/classic/README.md) exercises
+Find, a matched link, a labeled entry, button activation and the address field.
+Use `--pref=accessibility_enabled=false` to disable this integration.
+
 Classic keeps a tab strip and a toolbar at the top of the window: Back, Forward, Reload, one field for addresses and
 searches, Downloads, the sidebar button and the menu. Use Alt, Alt+F or F10 to open the menu.
 The arrow at the left of the tab strip opens tab search (Ctrl+Shift+A). Type part of a title or URL,
@@ -1134,6 +1147,8 @@ the [WebNN notes](docs/armature/webnn.md).
 Per-area detail (what changed, what is still missing) is in [docs/armature](docs/armature/README.md), along with how the
 numbers above were measured.
 
+- Accessibility support remains partial. The WebDriver name tests still fail, names from
+  external labels are incomplete and the Linux focus check does not verify spoken output.
 - Relative selectors remain experimental. A card matching `.card:has(img)` can restyle
   without changing its neighbors. Some dynamic matches still fail. Enabling the preference
   can cause long pauses on large pages. See the [desktop trials](docs/armature/classic-usability.md#web-11--the-missing-style-path).

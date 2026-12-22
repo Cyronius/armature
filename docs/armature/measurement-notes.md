@@ -1,5 +1,47 @@
 # Armature: how the conformance numbers were measured
 
+## 22 December 2026 flex ratios and accessibility
+
+Compare release builds `da10687821a7` and `108ec2091eb0` (SHA-256 prefixes)
+on Linux with software rendering. Both WPT binaries, including the WebDriver
+binary, used the corresponding build. For each file average the pass fraction
+of its subtests or use the file result for a test with no subtests. Every
+public ID matched the [Firefox 161.0 report][timing-firefox-report]. The
+installed Firefox used for interactive checks was 162.0.2.
+
+| Scope | Files | Before | After | Firefox |
+|---|---:|---:|---:|---:|
+| `css/css-flexbox/*aspect-ratio*.html` | 58 | 93.10% | 94.83% | 96.55% |
+| `css/css-sizing/aspect-ratio/*flex*.html` | 58 | 72.41% | 75.86% | 98.28% |
+| `wai-aria/role` | 24 | 37.55% | 55.60% | 88.43% |
+| `html-aam` role mapping | 3 | 45.32% | 53.10% | 75.66% |
+| Accessible names | 5 | 0.00% | 0.00% | 95.11% |
+
+The flex globs omit paths containing `ref` or `support`. Three of 149
+outcomes improved, with no losses. After removing their expectations,
+`flex-aspect-ratio-content-box-padding-001.html`, `flex-aspect-ratio-003.html`
+and `flex-aspect-ratio-020.html` passed again along with the new
+`_mozilla/css/flex-column-aspect-ratio-contribution.html`. The local test
+improved from 3/7 to 7/7. Firefox passed 7/7 on desktop.
+
+The accessibility run used `--pref accessibility_enabled=true` and one WPT
+worker. Use `html-aam/roles.html`, `roles-generic.html` and
+`roles-minimum.tentative.html` for role mapping. Names cover
+`accname/basic.html` and four HTML files in
+`html-aam/accname-computation-by-element/` named `button`,
+`input-button-submit-reset`, `inputs-with-placeholders` and
+`other-form-elements`. Also run the ten local `_mozilla/accessibility-tree`
+tests. Across 42 files the passing subtest count rose from 174 to 272 of
+702. ARIA roles gained 84 and HTML role mapping gained 14. No passes
+were lost. The local average stayed at 90%. Updating a heading's children
+still fails. The name endpoint in WebDriver remains incomplete even where
+AT-SPI reports the name to desktop clients. Keep the explicit probes
+outside normal coverage separate from the full-suite score.
+
+All 4,552 file and subtest results in the 363-file Round 12 regression
+selection repeated unchanged. Only `css/cssom-view/scrollTo-zoom.html`
+was unexpected. Its image hash remained `ea70877259d9679354e5006f2b4cd976c22be665`.
+
 ## 21 December 2026 language and relational selectors
 
 Round 12 repeated the 318 files from the previous round and added all
