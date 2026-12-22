@@ -132,11 +132,9 @@ a:link[rel~=help], a:visited[rel~=help],
 area:link[rel~=help], area:visited[rel~=help],
 link:link[rel~=help], link:visited[rel~=help] { cursor: help; }
 
-/*
- * FIXME: use `outline: auto;`
- */
-a:focus, area:focus {
-  outline: thin dotted;
+a:focus-visible, area:focus-visible {
+  outline: 2px auto currentColor;
+  outline-offset: 2px;
 }
 
 input:focus, textarea:focus, button:focus {

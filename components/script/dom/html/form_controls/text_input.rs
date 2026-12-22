@@ -350,6 +350,12 @@ impl<T: ClipboardProvider> TextInput<T> {
         let rope = &self.rope;
         let start = self.selection_start();
         let end = self.selection_end();
+        // An empty editor shares its selection with the visible placeholder
+        // run. Two unbounded ends would select the entire hint, instead of
+        // painting a caret before it.
+        if start == end && start == rope.first_index() {
+            return RangeAny::new(None, Some(Utf32CodeUnits(0)));
+        }
         let start = (start != rope.first_index()).then(|| rope.index_to_character_offset(start));
         let end = (end != rope.last_index()).then(|| rope.index_to_character_offset(end));
         RangeAny::new(start, end)

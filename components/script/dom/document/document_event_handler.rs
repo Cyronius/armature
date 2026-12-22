@@ -244,6 +244,9 @@ pub(crate) struct DocumentEventHandler {
     mouse_button_state: Cell<MouseButtons>,
     /// The element that is currently hovered by the cursor.
     current_hover_target: MutNullableDom<Element>,
+    /// The last link preview came from keyboard navigation. The next real
+    /// pointer move should take over even if it stays on the same element.
+    keyboard_link_status: Cell<bool>,
     /// The element that was most recently activated during a mouse button press or touch
     /// event.
     current_active_element: MutNullableDom<Element>,
@@ -301,6 +304,7 @@ impl DocumentEventHandler {
             popover_pointerdown_node: Default::default(),
             mouse_button_state: Cell::new(MouseButtons::empty()),
             current_hover_target: Default::default(),
+            keyboard_link_status: Cell::new(false),
             current_active_element: Default::default(),
             current_active_control: Default::default(),
             active_from_keyboard: Default::default(),
@@ -952,9 +956,22 @@ impl DocumentEventHandler {
         self.update_current_hover_target_and_status(Some(new_target));
     }
 
+    pub(crate) fn update_keyboard_link_status(&self, target: Option<&Element>) {
+        let status = target
+            .and_then(|element| element.downcast::<HTMLAnchorElement>())
+            .and_then(|anchor| anchor.full_href_url_for_user_interface())
+            .map(|url| url.to_string());
+        let previous = self.keyboard_link_status.replace(status.is_some());
+        if previous || status.is_some() {
+            self.window
+                .send_to_embedder(EmbedderMsg::Status(self.window.webview_id(), status));
+        }
+    }
+
     fn update_current_hover_target_and_status(&self, new_hover_target: Option<DomRoot<Element>>) {
         let current_hover_target = self.current_hover_target.get();
-        if current_hover_target == new_hover_target {
+        let had_keyboard_status = self.keyboard_link_status.replace(false);
+        if !had_keyboard_status && current_hover_target == new_hover_target {
             return;
         }
 
@@ -981,12 +998,14 @@ impl DocumentEventHandler {
         // should be `None`. Set that now. If `previous_hover_target` is `None` that means this
         // is the first mouse move event we are seeing after getting the cursor. In that case,
         // we also clear the status.
-        if previous_hover_target.is_none_or(|previous_hover_target| {
-            previous_hover_target
-                .upcast::<Node>()
-                .inclusive_ancestors(ShadowIncluding::Yes)
-                .any(|node| node.is::<HTMLAnchorElement>())
-        }) {
+        if had_keyboard_status ||
+            previous_hover_target.is_none_or(|previous_hover_target| {
+                previous_hover_target
+                    .upcast::<Node>()
+                    .inclusive_ancestors(ShadowIncluding::Yes)
+                    .any(|node| node.is::<HTMLAnchorElement>())
+            })
+        {
             self.window
                 .send_to_embedder(EmbedderMsg::Status(self.window.webview_id(), None));
         }

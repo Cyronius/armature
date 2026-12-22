@@ -233,6 +233,27 @@ impl DocumentFocusHandler {
                 .is_some_and(|html_element| html_element.is_editing_host())
     }
 
+    /// System focus can move to the browser controls without changing the
+    /// document's active element. Only the active view should indicate focus.
+    fn indicate_focus(&self, no_gc: &NoGC, area: &FocusableArea, active: bool) {
+        let keyboard = self.last_non_script_focus_triggered_by_keyboard.get();
+        if let Some(element) = area.element() {
+            element.set_focusring_state(
+                no_gc,
+                active && (keyboard || Self::focused_element_supports_keyboard_input(element)),
+            );
+        }
+        let target = if active && keyboard {
+            area.element()
+        } else {
+            None
+        };
+        self.window
+            .Document()
+            .event_handler()
+            .update_keyboard_link_status(target);
+    }
+
     /// Set the element that currently has focus and update the focus state for both the previously
     /// set element (if any) and the new one, as well as the new one. This will not do anything if
     /// the new element is the same as the previous one. Note that this *will not* fire any focus
@@ -272,12 +293,12 @@ impl DocumentFocusHandler {
         }
         if let Some(newly_focused_element) = new_focusable_area.element() {
             recursively_set_focus_status(no_gc, newly_focused_element, true);
-            if self.last_non_script_focus_triggered_by_keyboard.get() ||
-                Self::focused_element_supports_keyboard_input(newly_focused_element)
-            {
-                newly_focused_element.set_focusring_state(no_gc, true);
-            }
         }
+        self.indicate_focus(
+            no_gc,
+            &new_focusable_area,
+            self.window.webview_state().has_system_focus.get(),
+        );
 
         *self.focused_area.borrow_mut() = new_focusable_area;
     }
@@ -1078,6 +1099,7 @@ impl DocumentFocusHandler {
         }
 
         rooted!(&in(cx) let focused_area = self.focused_area().clone());
+        self.indicate_focus(cx.no_gc(), &focused_area, gained_focus);
         rooted!(&in(cx) let new_focus_chain = if gained_focus {
             self.current_focus_chain()
         } else {
