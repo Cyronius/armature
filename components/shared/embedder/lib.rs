@@ -473,6 +473,9 @@ pub struct BluetoothDeviceDescription {
 pub enum EmbedderMsg {
     /// A status message to be displayed by the browser chrome.
     Status(WebViewId, Option<String>),
+    /// Report an uncancelled form validation error. The optional field rectangle
+    /// is [x, y, width, height] in viewport CSS pixels. Treat text as untrusted.
+    ValidationError(WebViewId, String, Option<[f32; 4]>),
     /// Alerts the embedder that the current page has changed its title.
     ChangePageTitle(WebViewId, Option<String>),
     /// Move the window to a point

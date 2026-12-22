@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+use embedder_traits::EmbedderMsg;
 use js::context::{JSContext, NoGC};
 
 use crate::dom::bindings::codegen::Bindings::HTMLElementBinding::HTMLElementMethods;
@@ -72,19 +73,72 @@ pub(crate) trait Validatable {
         // Step 1.2. If `report` is true, for the element,
         // report the problem, run focusing steps, scroll into view.
         if report {
-            let flags = self.validity_state(cx).invalid_flags();
-            println!(
-                "Validation error: {}",
-                validation_message_for_flags(&self.validity_state(cx), flags)
-            );
-            if let Some(html_elem) = self.as_element().downcast::<HTMLElement>() {
-                // Run focusing steps and scroll into view.
-                html_elem.Focus(cx, &FocusOptions::default());
-            }
+            self.report_problem(cx);
         }
 
         // Step 1.3.
         false
+    }
+
+    /// Report an unhandled invalid event without dispatching it a second time.
+    fn report_problem(&self, cx: &mut JSContext) {
+        let node = self.as_element().upcast::<Node>();
+        let document = node.owner_doc();
+        if let Some(element) = node.downcast::<HTMLElement>() {
+            element.Focus(cx, &FocusOptions::default());
+        }
+        // Focusing the control can invoke script or navigate the page.
+        if !node.is_connected() || !document.is_fully_active() || node.owner_doc() != document {
+            return;
+        }
+        let state = self.validity_state(cx);
+        let flags = state.invalid_flags();
+        if flags.is_empty() {
+            return;
+        }
+        let message = if flags.contains(ValidationFlags::CUSTOM_ERROR) {
+            state
+                .custom_error_message()
+                .clone()
+                .root()
+                .str()
+                .chars()
+                .take(512)
+                .collect()
+        } else if flags.contains(ValidationFlags::VALUE_MISSING) {
+            String::from("This field is required.")
+        } else if flags.contains(ValidationFlags::PATTERN_MISMATCH) {
+            String::from("Use the requested format for this field.")
+        } else if flags.contains(ValidationFlags::TYPE_MISMATCH) {
+            String::from("Enter a valid value for this field.")
+        } else if flags
+            .intersects(ValidationFlags::RANGE_OVERFLOW | ValidationFlags::RANGE_UNDERFLOW)
+        {
+            String::from("Enter a value within the allowed range.")
+        } else if flags.contains(ValidationFlags::TOO_SHORT) {
+            String::from("Enter more characters in this field.")
+        } else if flags.contains(ValidationFlags::TOO_LONG) {
+            String::from("Shorten the text in this field.")
+        } else {
+            String::from("Check the value in this field.")
+        };
+        let field = if document.window().is_top_level() {
+            node.border_box(cx).map(|rect| {
+                [
+                    rect.origin.x.to_f32_px(),
+                    rect.origin.y.to_f32_px(),
+                    rect.size.width.to_f32_px(),
+                    rect.size.height.to_f32_px(),
+                ]
+            })
+        } else {
+            None
+        };
+        document.send_to_embedder(EmbedderMsg::ValidationError(
+            document.webview_id(),
+            message,
+            field,
+        ));
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-cva-validationmessage>

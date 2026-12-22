@@ -988,6 +988,17 @@ pub trait WebViewDelegate {
     /// The status text of the currently loaded page in this [`WebView`] has changed. The new
     /// status text can accessed via [`WebView::status_text`].
     fn notify_status_text_changed(&self, _webview: WebView, _status: Option<String>) {}
+
+    /// A page attempted interactive form validation. The message may contain
+    /// arbitrary page text. The field location, if present, is [x, y, width,
+    /// height] in CSS pixels relative to the top-level viewport.
+    fn notify_validation_error(
+        &self,
+        _webview: WebView,
+        _message: String,
+        _field: Option<[f32; 4]>,
+    ) {
+    }
     /// This [`WebView`] has either started to animate or stopped animating. When a
     /// [`WebView`] is animating, it is up to the embedding application ensure that
     /// `Servo::spin_event_loop` is called at regular intervals in order to update the

@@ -33,11 +33,9 @@ use crate::dom::bindings::codegen::Bindings::BlobBinding::BlobMethods;
 use crate::dom::bindings::codegen::Bindings::DocumentBinding::DocumentMethods;
 use crate::dom::bindings::codegen::Bindings::EventBinding::EventMethods;
 use crate::dom::bindings::codegen::Bindings::HTMLButtonElementBinding::HTMLButtonElementMethods;
-use crate::dom::bindings::codegen::Bindings::HTMLElementBinding::HTMLElementMethods;
 use crate::dom::bindings::codegen::Bindings::HTMLFormControlsCollectionBinding::HTMLFormControlsCollectionMethods;
 use crate::dom::bindings::codegen::Bindings::HTMLFormElementBinding::HTMLFormElementMethods;
 use crate::dom::bindings::codegen::Bindings::HTMLInputElementBinding::HTMLInputElementMethods;
-use crate::dom::bindings::codegen::Bindings::HTMLOrSVGOrMathMLElementBinding::FocusOptions;
 use crate::dom::bindings::codegen::Bindings::HTMLTextAreaElementBinding::HTMLTextAreaElementMethods;
 use crate::dom::bindings::codegen::Bindings::NodeBinding::{NodeConstants, NodeMethods};
 use crate::dom::bindings::codegen::Bindings::NodeListBinding::NodeListMethods;
@@ -1239,21 +1237,10 @@ impl HTMLFormElement {
 
         // Step 3: Report the problems with the constraints of at least one of the elements
         // given in unhandled invalid controls to the user.
-        let mut first = true;
-
         for elem in unhandled_invalid_controls {
             if let Some(validatable) = elem.as_maybe_validatable() {
-                error!("Validation error: {}", validatable.validation_message(cx));
-            }
-            if first && let Some(html_elem) = elem.downcast::<HTMLElement>() {
-                // Step 3.1: User agents may focus one of those elements in the process,
-                // by running the focusing steps for that element,
-                // and may change the scrolling position of the document, or perform
-                // some other action that brings the element to the user's attention.
-
-                // Here we run focusing steps and scroll element into view.
-                html_elem.Focus(cx, &FocusOptions::default());
-                first = false;
+                validatable.report_problem(cx);
+                break;
             }
         }
 
