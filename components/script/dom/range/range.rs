@@ -410,8 +410,6 @@ impl Range {
     }
 
     fn client_rects(&self, cx: &mut JSContext) -> Vec<Rect<Au, CSSPixel>> {
-        // FIXME: For text nodes that are only partially selected, this should return the client
-        // rect of the selected part, not the whole text node.
         let start = self.start_container();
         let end = self.end_container();
         // > The getClientRects() method, when invoked, must return an empty DOMRectList
@@ -423,8 +421,12 @@ impl Range {
         // Per the spec, only Text nodes contribute rects when the range is collapsed
         // (including when the boundary points are identical).
         if self.collapsed() {
-            if start.is::<CharacterData>() {
-                return start.border_boxes();
+            if start.is::<Text>() {
+                return start.owner_window().text_range_query(
+                    &start,
+                    self.start_offset(),
+                    self.start_offset(),
+                );
             } else {
                 return vec![];
             }
@@ -457,6 +459,8 @@ impl Range {
             };
             if let Some(rect) = self.svg_text_client_rect(cx, &node, first, last) {
                 rects.push(rect);
+            } else if node.is::<Text>() {
+                rects.extend(node.owner_window().text_range_query(&node, first, last));
             } else {
                 rects.extend(node.border_boxes());
             }

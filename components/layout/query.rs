@@ -177,6 +177,104 @@ pub(crate) fn process_box_areas_request(
         .collect()
 }
 
+/// Text runs have no layout box. Start at the nearest ancestor with boxes,
+/// then walk its line fragments, retaining only slices of the requested node.
+/// <https://drafts.csswg.org/cssom-view/#dom-range-getclientrects>
+pub(crate) fn text_range_rects(
+    layout: &LayoutThread,
+    tree: &StackingContextTree,
+    node: ServoLayoutNode<'_>,
+    range: std::ops::Range<Utf32CodeUnits>,
+) -> CSSPixelRectVec {
+    let mut rects = Vec::new();
+    let mut ancestor = node;
+    // SAFETY: the query runs while script is blocked on layout.
+    #[expect(unsafe_code)]
+    while let Some(parent) = unsafe { ancestor.dangerous_flat_tree_parent() } {
+        ancestor = parent;
+        let boxes = parent.fragments_for_pseudo(None);
+        let Some(transform) = root_transform_for_fragments(&tree.paint_info.scroll_tree, &boxes)
+        else {
+            continue;
+        };
+        for container in boxes {
+            let Some(bounds) =
+                container.cumulative_box_area_rect(BoxAreaType::Content, layout.into())
+            else {
+                continue;
+            };
+            let Some(children) = container.children() else {
+                continue;
+            };
+            for child in children.iter() {
+                child.find(&bounds, 0, &mut |fragment, _, containing| -> Option<()> {
+                    let Fragment::Text(text) = fragment else {
+                        return None;
+                    };
+                    if text.base.tag?.node != node.opaque() {
+                        return None;
+                    }
+                    let selected = text
+                        .run_data
+                        .map_dom_range_to_transformed_range(range.clone().into());
+                    let span = &text.character_range_in_dom_node;
+                    if selected.end < span.start ||
+                        selected.start > span.end ||
+                        (!selected.is_empty() &&
+                            (selected.end == span.start || selected.start == span.end))
+                    {
+                        return None;
+                    }
+                    // Use the same advances as selection painting, including
+                    // justification. A boundary inside a ligature includes it.
+                    let mut pos = span.start;
+                    let mut before = Au::zero();
+                    let mut extent = Au::zero();
+                    for glyph in text.glyphs.iter().flat_map(|slice| slice.glyphs()) {
+                        if pos >= selected.end {
+                            break;
+                        }
+                        pos += glyph.character_count();
+                        let mut advance = glyph.advance();
+                        if glyph.char_is_word_separator() {
+                            advance += text.justification_adjustment;
+                        }
+                        if pos <= selected.start {
+                            before += advance;
+                        } else {
+                            extent += advance;
+                        }
+                    }
+                    let mut rect = text.base.rect().translate(containing.origin.to_vector());
+                    let mode = text.style().writing_mode;
+                    let offset = |size| {
+                        if mode.is_bidi_ltr() {
+                            before
+                        } else {
+                            size - before - extent
+                        }
+                    };
+                    if mode.is_horizontal() {
+                        rect.origin.x += offset(rect.size.width);
+                        rect.size.width = extent;
+                    } else {
+                        rect.origin.y += offset(rect.size.height);
+                        rect.size.height = extent;
+                    }
+                    if let Some(rect) = transform_au_rectangle(rect, transform) {
+                        rects.push(rect);
+                    }
+                    None
+                });
+            }
+        }
+        if !rects.is_empty() {
+            break;
+        }
+    }
+    rects
+}
+
 pub fn process_client_rect_request(node: ServoLayoutNode<'_>) -> Rect<i32, CSSPixel> {
     node.fragments_for_pseudo(None)
         .first()

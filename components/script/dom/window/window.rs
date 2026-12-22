@@ -3378,6 +3378,15 @@ impl Window {
             .query_box_areas(node.to_trusted_node_address(), area)
     }
 
+    pub(crate) fn text_range_query(&self, node: &Node, first: u32, last: u32) -> CSSPixelRectVec {
+        self.layout_reflow_deprecated(QueryMsg::BoxAreas);
+        let start = Utf32CodeUnits(node.to_sibling_or_utf32_offset(first).0);
+        let end = Utf32CodeUnits(node.to_sibling_or_utf32_offset(last).0);
+        self.layout
+            .borrow()
+            .query_text_range(node.to_trusted_node_address(), start..end)
+    }
+
     pub(crate) fn client_rect_query(&self, node: &Node) -> Rect<i32, CSSPixel> {
         self.layout_reflow_deprecated(QueryMsg::ClientRectQuery);
         self.layout

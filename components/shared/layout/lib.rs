@@ -412,6 +412,12 @@ pub trait Layout {
     /// The CSS transform from a box's untransformed document coordinates to the viewport.
     fn query_box_transform(&self, node: TrustedNodeAddress) -> Option<[f64; 6]>;
     fn query_box_areas(&self, node: TrustedNodeAddress, area: BoxAreaType) -> CSSPixelRectVec;
+    /// Viewport rectangles for the selected text in a single DOM text node.
+    fn query_text_range(
+        &self,
+        node: TrustedNodeAddress,
+        range: std::ops::Range<Utf32CodeUnits>,
+    ) -> CSSPixelRectVec;
     fn query_client_rect(&self, node: TrustedNodeAddress) -> Rect<i32, CSSPixel>;
     fn query_current_css_zoom(&self, node: TrustedNodeAddress) -> f32;
     fn query_element_inner_outer_text(&self, node: TrustedNodeAddress) -> String;

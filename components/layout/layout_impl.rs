@@ -675,6 +675,22 @@ impl Layout for LayoutThread {
     }
 
     #[servo_tracing::instrument(skip_all)]
+    fn query_text_range(
+        &self,
+        node: TrustedNodeAddress,
+        range: std::ops::Range<Utf32CodeUnits>,
+    ) -> CSSPixelRectVec {
+        with_layout_state(|| {
+            let node = unsafe { ServoLayoutNode::new(&node) };
+            let tree = self.stacking_context_tree.borrow();
+            let Some(tree) = tree.as_ref() else {
+                return CSSPixelRectVec::default();
+            };
+            crate::query::text_range_rects(self, tree, node, range)
+        })
+    }
+
+    #[servo_tracing::instrument(skip_all)]
     fn query_text_index(
         &self,
         node: TrustedNodeAddress,
