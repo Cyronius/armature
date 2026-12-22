@@ -8,7 +8,9 @@ use html5ever::{local_name, ns};
 use js::context::JSContext;
 use malloc_size_of::malloc_size_of_is_0;
 use net_traits::request::Referrer;
-use servo_constellation_traits::{LoadData, LoadOrigin, NavigationHistoryBehavior};
+use servo_constellation_traits::{
+    AuxiliaryViewTarget, LoadData, LoadOrigin, NavigationHistoryBehavior,
+};
 use servo_url::ServoUrl;
 use style::str::HTML_SPACE_CHARACTERS;
 
@@ -489,11 +491,16 @@ pub(crate) fn follow_hyperlink(
     let modified_click = document
         .event_handler()
         .alternate_action_keyboard_modifier_active();
+    let target = match (modified_click, document.event_handler().shift_pressed()) {
+        (true, false) => AuxiliaryViewTarget::BackgroundTab,
+        (false, true) => AuxiliaryViewTarget::NewWindow,
+        _ => AuxiliaryViewTarget::Foreground,
+    };
     let target_attribute_value = if subject.is::<HTMLAreaElement>() ||
         subject.is::<HTMLAnchorElement>() ||
         subject.is::<SVGAElement>()
     {
-        if modified_click {
+        if modified_click || target == AuxiliaryViewTarget::NewWindow {
             Some(DOMString::from_static("_blank"))
         } else {
             get_element_target(subject, None)
@@ -521,8 +528,7 @@ pub(crate) fn follow_hyperlink(
     };
     let (maybe_chosen, history_handling) = match target_attribute_value {
         Some(name) => {
-            let background = modified_click && !document.event_handler().shift_pressed();
-            let (maybe_chosen, new) = source.choose_link_target(cx, name, noopener, background);
+            let (maybe_chosen, new) = source.choose_link_target(cx, name, noopener, target);
             let history_handling = if new {
                 NavigationHistoryBehavior::Replace
             } else {

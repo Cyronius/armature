@@ -863,7 +863,9 @@ impl WebViewDelegate for RunningAppState {
         // When WebDriver wants to open a new WebView, do this in a new window. Normally, servoshell
         // throttles WebViews that are hidden, but WebDriver expects all opened WebViews to stay
         // active. Using a separate window ensures this.
-        if self.servoshell_preferences.webdriver_port.get().is_some() {
+        if self.servoshell_preferences.webdriver_port.get().is_some() ||
+            (request.new_window && self.servoshell_preferences.web_chrome)
+        {
             window.queue_user_interface_command(UserInterfaceCommand::NewWindow(
                 TopLevelWebViewCreationRequest::WithCreateRequest(request),
             ));

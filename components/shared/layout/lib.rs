@@ -821,6 +821,8 @@ pub struct ReflowRequest {
     /// Whether or not this document has system focus and is the focused frame
     /// in the frame tree.
     pub frame_focused: bool,
+    /// Text node containing the active browser Find result, if any.
+    pub find_match: Option<OpaqueNode>,
     /// Whether LCP computation should be halted for this reflow.
     /// From <https://www.w3.org/TR/largest-contentful-paint/#limitations>:
     /// > The LargestContentfulPaint ... algorithm halts ... inputs.

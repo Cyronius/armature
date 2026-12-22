@@ -400,6 +400,13 @@ impl ServoShellWindow {
                 UserInterfaceCommand::Reload => {
                     self.set_needs_update();
                     if let Some(active_webview) = self.active_webview() {
+                        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+                        if let Some(headed) = self.platform_window.as_headed_window() &&
+                            let Some(chrome) = headed.chrome().as_ref()
+                        {
+                            chrome.reload(&active_webview);
+                            continue;
+                        }
                         active_webview.reload();
                     }
                 },
@@ -451,7 +458,12 @@ impl ServoShellWindow {
                         },
                     };
                     let platform_window = create_platform_window(url);
-                    state.open_window(platform_window, creation_request, false);
+                    let inherit_privacy = self.is_privacy() &&
+                        matches!(
+                            creation_request,
+                            TopLevelWebViewCreationRequest::WithCreateRequest(..)
+                        );
+                    state.open_window(platform_window, creation_request, inherit_privacy);
                 },
                 UserInterfaceCommand::NewPrivacyWindow => {
                     let Some(create_platform_window) = create_platform_window else {

@@ -983,7 +983,7 @@ fn open_with_desktop(path: &std::path::Path) {
 }
 
 // This object never enters BrowserData, a disk session or the chrome bridge.
-// Only an explicit undo in the same regular window can consume it.
+// Only an explicit undo or reload in the same regular window can consume it.
 struct TabResume {
     url: Url,
     snapshot: Rc<Cell<Option<String>>>,
@@ -1004,7 +1004,7 @@ impl TabResume {
         }
         let snapshot = Rc::new(Cell::new(None));
         let target = Rc::downgrade(&snapshot);
-        // Send before CloseWebView, without retaining the closed page. Keep the
+        // Send before CloseWebView or Reload, without retaining the page. Keep the
         // response as untrusted text, with a hard limit even for modified globals.
         view.evaluate_javascript(
             format!("{TAB_STATE}.call(this, {}, null)", json!(url.as_str())),
@@ -1464,6 +1464,21 @@ impl Chrome {
         }]);
     }
 
+    pub(crate) fn reload(&self, view: &WebView) {
+        // The snapshot request and reload reach the old document in order.
+        // WebView::reload marks the load Started synchronously so tick waits
+        // for the new document before consuming this one-shot snapshot.
+        if self.last_browser.borrow()["privacy"] == false &&
+            !self.strip_order.borrow().1.is_empty() &&
+            view.load_status() == LoadStatus::Complete &&
+            view.pending_navigation().is_none() &&
+            let Some(resume) = TabResume::capture(view)
+        {
+            self.resuming.borrow_mut().insert(view.id(), resume);
+        }
+        view.reload();
+    }
+
     fn close_tabs(
         &self,
         window: &Rc<ServoShellWindow>,
@@ -1562,13 +1577,11 @@ impl Chrome {
                     collection.creation_order[index..].rotate_right(1);
                 }
             }
-            if !tab.placement.is_null() {
-                restored.push(json!({
-                    "old": tab.id.to_string(),
-                    "id": view.id().to_string(),
-                    "placement": tab.placement,
-                }));
-            }
+            restored.push(json!({
+                "old": tab.id.to_string(),
+                "id": view.id().to_string(),
+                "placement": tab.placement,
+            }));
         }
         if let Some(id) = selected {
             window.activate_webview(id);
@@ -1959,11 +1972,18 @@ impl Chrome {
                     }
                 }
             },
+            Some("removeSavedBookmark") => {
+                if !window.is_privacy() &&
+                    let Some(url) = request["url"].as_str().and_then(bookmark_url)
+                {
+                    let mut data = state.browser_data.borrow_mut();
+                    data.bookmarks.retain(|entry| entry["url"] != url.as_str());
+                    data.save(false);
+                }
+            },
             Some("renameBookmark") => {
                 if !window.is_privacy() &&
-                    let Some(view) = window.active_webview() &&
-                    let Some(url) = view.url().and_then(|url| bookmark_url(url.as_str())) &&
-                    request["url"] == url.as_str() &&
+                    let Some(url) = request["url"].as_str().and_then(bookmark_url) &&
                     let Some(title) = request["title"].as_str().map(str::trim) &&
                     !title.is_empty()
                 {
@@ -1986,8 +2006,9 @@ impl Chrome {
                 if let Some(view) = window.active_webview() &&
                     let Some(url) = view.url().and_then(|url| bookmark_url(url.as_str()))
                 {
-                    if let Some(expected) = request["remove"].as_str() &&
-                        expected != url.as_str()
+                    if ["add", "remove"]
+                        .iter()
+                        .any(|key| !request[*key].is_null() && request[*key] != url.as_str())
                     {
                         return;
                     }
@@ -1997,7 +2018,9 @@ impl Chrome {
                         .iter()
                         .position(|item| item["url"] == url.as_str())
                     {
-                        data.bookmarks.remove(index);
+                        if request["add"].is_null() {
+                            data.bookmarks.remove(index);
+                        }
                     } else if request["remove"].is_null() {
                         data.bookmarks
                             .insert(0, json!({"url":url.as_str(),"title":view.page_title()}));
@@ -2029,6 +2052,13 @@ impl Chrome {
             Some("dismissUnclean") => state.browser_data.borrow_mut().unclean = false,
             Some("restoreTabs") => {
                 window.queue_user_interface_command(UserInterfaceCommand::RestoreSession)
+            },
+            Some("finishFind") => {
+                if let Some(view) = window.active_webview() &&
+                    request["tab"] == view.id().to_string()
+                {
+                    view.finish_find();
+                }
             },
             Some("focusPage") => focus_page(window),
             Some("dialogResponse") => self.answer_dialog(&request),
@@ -2143,7 +2173,7 @@ impl Chrome {
             Some("reload") if request.get("tab").is_some() => {
                 if let Some(view) = target_view(window, &request["tab"]) {
                     window.set_needs_update();
-                    view.reload();
+                    self.reload(&view);
                 }
             },
             Some("reload") => window.queue_user_interface_command(UserInterfaceCommand::Reload),
@@ -2312,8 +2342,10 @@ const MUTATE: &str = r#"function(operations) {
 
 const FIND: &str = r#"function(text, backward, restart, resume, advance) {
     const selection = getSelection();
-    if (restart) selection.removeAllRanges();
-    if (!text || !document.body) return [0, 0];
+    if (!text || !document.body) {
+        if (restart) selection.removeAllRanges();
+        return [0, 0];
+    }
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const matches = [];
     let node;
@@ -2330,13 +2362,47 @@ const FIND: &str = r#"function(text, backward, restart, resume, advance) {
         selection.removeAllRanges();
         return [0, 0];
     }
-    const current = matches.findIndex(([node, index]) => selection.anchorNode === node && selection.anchorOffset === index);
+    const anchor = selection.anchorNode;
+    const offset = selection.anchorOffset;
+    const current = matches.findIndex(([node, index]) => anchor === node && offset === index);
     const direction = backward ? -1 : 1;
-    const base = restart && resume > 0 && resume <= matches.length ? resume - 1 : 0;
-    const next = restart ? (base + (advance ? direction : 0) + matches.length) % matches.length :
-        current === -1 ? (backward ? matches.length - 1 : 0) : (current + direction + matches.length) % matches.length;
+    const range = document.createRange();
+    function rectangle(range) {
+        // Text nodes can lack their own fragment in the layout tree.
+        const rect = range.getBoundingClientRect();
+        return rect.height ? rect : range.startContainer.parentElement?.getBoundingClientRect();
+    }
+    function bounds([node, index]) {
+        range.setStart(node, index);
+        range.setEnd(node, index + text.length);
+        return rectangle(range);
+    }
+    let base = current;
+    if (restart && resume > 0 && resume <= matches.length) {
+        base = resume - 1;
+    } else if (restart) {
+        // Keep the reading position across a new query. A visible selection
+        // is a better starting point than the top of the viewport.
+        const rect = selection.rangeCount && rectangle(selection.getRangeAt(0));
+        if (rect && rect.bottom > 0 && rect.top < innerHeight) {
+            base = matches.findIndex(([node, index]) => anchor === node ? index >= offset :
+                anchor.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING);
+        } else {
+            base = scrollY ? matches.findIndex(match => bounds(match).bottom > 0) : 0;
+        }
+    }
+    const raw = restart ? Math.max(0, base) + (advance ? direction : 0) :
+        current < 0 ? (backward ? matches.length - 1 : 0) : current + direction;
+    const wrapped = raw < 0 || raw >= matches.length || (restart && base < 0);
+    const next = (raw + matches.length) % matches.length;
     const [target,start] = matches[next];
     selection.setBaseAndExtent(target,start,target,start + text.length);
-    target.parentElement.scrollIntoView({block:"nearest"});
-    return [next + 1, matches.length];
+    const rect = bounds(matches[next]);
+    if (rect.top < 24 || rect.bottom > innerHeight - 24 || rect.left < 0 || rect.right > innerWidth) {
+        target.parentElement.scrollIntoView({block:"center",inline:"nearest"});
+        // The parent can be much taller than the viewport.
+        const hit = bounds(matches[next]);
+        if (hit.top < 0 || hit.bottom > innerHeight) scrollBy(0, hit.top - innerHeight / 2);
+    }
+    return [next + 1, matches.length, wrapped];
 }"#;

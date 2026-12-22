@@ -317,7 +317,7 @@ pub enum ScriptThreadMessage {
     /// Reload the given page.
     Reload(PipelineId),
     /// Move the sequential focus navigation starting point to the selected text.
-    ResumeFocusAtSelection(PipelineId),
+    ResumeFocusAtSelection(PipelineId, bool),
     /// Notifies the script thread about a new recorded paint metric.
     PaintMetric(PipelineId, PaintMetricEvent),
     /// Notifies the media session about a user requested media session action.

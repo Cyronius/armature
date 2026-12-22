@@ -20,13 +20,13 @@ The chrome WebView is hidden from devtools and WebDriver.
 |---|---|---|
 | `updateChrome(tabs)` | Array of tabs, in window order: `{id, active, url, title, loading, back, forward, opener, icon, dialog}` | A tab changed. `icon` is a data URL or null. `dialog` is the tab's oldest open page dialog or null (see below). |
 | `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, settings, systemTheme, bookmarks, history, downloads, closed, canReopen, canReopenWindow, canRestore, networkError, profileData, ...}` | Browser-wide state changed. `settings` is what the `settings` op last stored, or null. `systemTheme` is `"light"` or `"dark"`, and the state is sent again when the system changes it. `profileData` says whether this run keeps saved passwords, cards and addresses (see below). |
-| `chromeEvent(event)` | `{type}`: `summon` (lone Alt, or F10 or Alt+F in Classic), `stopped` (Escape cancels a pending navigation), `dismiss` (press on the page), `focusContent` (F6 from the chrome), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture | Input the shell saw outside the interface. |
+| `chromeEvent(event)` | `{type}`: `summon` (lone Alt, or F10 or Alt+F in Classic), `dismissHint` (Escape while page content has focus), `stopped` (Escape cancels a pending navigation), `dismiss` (press on the page), `focusContent` (F6 from the chrome), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture | Input the shell saw outside the interface. |
 | `finishChromeRequest(reply)` | `{id, result}` or `{id, error}` | Answer to a request that carried an `id`. |
 | `updateStatus(text)` | A string or null | The active view's status changed. Display hovered link destinations as text. Null clears the preview. |
 | `openBrowserPanel(name)` | `closeWindow` (Ctrl+Shift+W), `find` (Ctrl+F), `findNext` (F3, Ctrl+G), `findPrevious` (Shift+F3, Ctrl+Shift+G), `switcher` (Ctrl+Shift+A), `bookmarks` (Ctrl+B), `history` (Ctrl+H) or `bookmarksBar` (Ctrl+Shift+B) | A shell shortcut asked for a panel, or to show or hide the bookmarks toolbar. The last three are sent only when the page did not use the key itself. |
 | `focusNewTab()` | — | Focus a new address field. Preserve typing if already editing it. |
 | `focusAddress()` | — | Ctrl+L or F6 from the page. |
-| `restoreTabPlacements(entries)` | Array of `{old, id, placement}` | Before the next tab list, associate each restored tab ID with its old ID and the opaque placement supplied at close. Translate parent IDs through the same array. |
+| `restoreTabPlacements(entries)` | Array of `{old, id, placement}` | Before the next tab list, associate each restored tab ID with its old ID and the opaque placement supplied at close. A null placement identifies a single-tab close. The frontend can recover the old opener and group by ID. Translate parent IDs through the same array. |
 
 A tab in `updateChrome` may report `pending`, a provisional destination for display while
 a navigation is waiting for a response. HTTP(S) destinations omit credentials. Other
@@ -44,7 +44,12 @@ contains up to 20 individual HTTP(S) URLs. The undo stack is per window and keep
 up to 20 tabs, retaining the newest action even if it exceeds 20 tabs. Private windows skip
 recovery. Single and bulk recovery retain position and available HTTP(S) back and forward URLs.
 Local files can be reopened from this in-memory stack. Their paths stay out of `closed` and
-the saved session. Reopening reloads the URL and can lose scroll position or form data.
+the saved session. In regular windows reopening a tab and reloading it in Classic can recover scroll position
+and eligible text in matching empty fields. The snapshot lasts at most ten minutes in
+memory, requires the exact page URL and excludes credential URLs, password forms,
+sensitive fields, non-default autocomplete policies and prefilled fields. It never
+submits a form or dispatches input events. Changing content and script-managed forms
+can still lose work.
 
 ### Page dialogs
 
@@ -125,14 +130,16 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `tabOrder` | `{count, visible}` | Publish all-tab count and an ordered list of visible tab IDs for numbered shortcuts and cycling. Repeated or unknown IDs invalidate the snapshot. After creation or closing, the shell uses creation order until the next valid snapshot. |
 | `tabHistory` | `{id, tab, direction}` | Request up to 15 nearest history steps toward `back` or `forward` in the active tab. Returns an array of `{index, current, url}` in nearest-first order. Omits internal pages and strips web credentials. |
 | `traverseTab` | `{tab, index, current, url}` | Jump to a previously listed history entry. The tab, current index and sanitized destination must still match. |
-| `renameBookmark` | `{url, title}` | Rename an existing bookmark of the active page in a regular window. Blank titles are ignored. Saves up to 512 characters. |
-| `bookmark` | `{remove}` optional | Toggle a bookmark for the active tab. With `remove` set to the confirmed URL, only remove an existing bookmark if that URL is still active. Private windows may not change bookmarks. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one, and `bookmarked` whether it is already bookmarked. |
+| `renameBookmark` | `{url, title}` | Rename the existing bookmark with this URL in a regular window, including entries selected from the sidebar or toolbar. Blank titles are ignored. Saves up to 512 characters. |
+| `removeSavedBookmark` | `{url}` | Remove the specified existing bookmark in a regular window, even if a different page is active. |
+| `bookmark` | `{add}` or `{remove}` optional | Toggle a bookmark for the active tab. With `add` set to the displayed URL, only add the bookmark if the URL is still active and unsaved. With `remove` set to the confirmed URL, only remove an existing bookmark if that URL is still active. Private windows may not change bookmarks. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one, and `bookmarked` whether it is already bookmarked. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
 | `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |
 | `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. A value over 64 KB of JSON is ignored. |
 | `download` | `{url}` | Download to the user's downloads folder. |
 | `savePage` | — | Save the active page as HTML. |
-| `find` | `{text, backward, tab?, restart?, resume?, advance?}` | Find in the active page. Optional tab ID guards against a late request after a switch. On restart, `resume` can specify a one-based match number for the same query after correcting a typo. Restart clears the old selection and starts from the first match by default. When `advance` accompanies restart, move one match in the requested direction before selecting. An empty restart clears the selection. Returns the one-based index and count, or two zeros on a miss. |
+| `find` | `{text, backward, tab?, restart?, resume?, advance?}` | Find in the active page. Optional tab ID guards against a late request after a switch. On restart, `resume` can specify a one-based match number for the same query after correcting a typo. A new search starts at the visible selection or the top of the viewport and wraps to the first match if needed. When `advance` accompanies restart, move one match in the requested direction before selecting. An empty restart clears the selection. Returns `[index, count, wrapped]` with a one-based index, or two zeros on a miss. |
+| `finishFind` | `{tab}` | On dismissal, give keyboard focus to a link containing the most recent browser-selected match if that selection is unchanged and the tab is still active. This does not follow the link. |
 | `dialogResponse` | `{id, accept, value, index, selected}`, or `{id, action, ...}` for a passkey prompt | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login, `color` a colour picker. |
 | `profile.*` | `{id, ...}` | Saved passwords, cards and addresses; see below. |
 | `queryDOM`, `mutateDOM`, `evaluateScript` | `{id, target, ...}` | Scripting access to a tab, answered through `finishChromeRequest`. |

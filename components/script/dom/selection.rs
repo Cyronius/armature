@@ -85,6 +85,8 @@ pub(crate) struct Selection {
     /// Whether or not this [`Selection`] needs to remark DOM nodes with selection flags
     /// after a change to its underlying [`Range`].
     visible_selection_dirty: Cell<bool>,
+    /// The browser has selected this text in response to Find.
+    find_match: Cell<bool>,
 }
 
 impl Selection {
@@ -154,6 +156,7 @@ impl Selection {
             direction: Cell::new(Direction::Directionless),
             has_scheduled_selectionchange_event: Cell::new(false),
             visible_selection_dirty: Cell::new(false),
+            find_match: Cell::new(false),
         }
     }
 
@@ -334,7 +337,17 @@ impl Selection {
         }
     }
 
+    pub(crate) fn mark_find_match(&self) {
+        self.find_match.set(true);
+        self.document.refresh_focus_rendering();
+    }
+
+    pub(crate) fn is_find_match(&self) -> bool {
+        self.find_match.get()
+    }
+
     fn selection_boundaries_changed(&self) {
+        self.find_match.set(false);
         self.set_visible_selection_dirty();
         self.queue_selectionchange_task();
 

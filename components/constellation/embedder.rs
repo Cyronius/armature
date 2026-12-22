@@ -35,7 +35,11 @@ pub enum ConstellationToEmbedderMsg {
         Result<JSValue, JavaScriptEvaluationError>,
     ),
     /// Whether or not to allow script to open a new tab/browser
-    AllowOpeningWebView(WebViewId, bool, GenericSender<Option<NewWebViewDetails>>),
+    AllowOpeningWebView(
+        WebViewId,
+        servo_constellation_traits::AuxiliaryViewTarget,
+        GenericSender<Option<NewWebViewDetails>>,
+    ),
     /// Whether or not to allow a pipeline to load a url.
     AllowNavigationRequest(WebViewId, PipelineId, ServoUrl),
     /// A top-level request started or left the pending list, before history commits.

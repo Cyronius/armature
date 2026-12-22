@@ -658,11 +658,19 @@ pub trait ServiceWorkerManagerFactory {
     ) -> std::io::Result<std::thread::JoinHandle<()>>;
 }
 
+/// Where the user asked the embedder to put a new browsing context.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub enum AuxiliaryViewTarget {
+    Foreground,
+    BackgroundTab,
+    NewWindow,
+}
+
 /// Specifies the information required to load an auxiliary browsing context.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct AuxiliaryWebViewCreationRequest {
-    /// Whether a link gesture requested a new background tab.
-    pub background: bool,
+    /// The destination requested by a link gesture.
+    pub target: AuxiliaryViewTarget,
     /// Load data containing the url to load
     pub load_data: LoadData,
     /// The webview that caused this request.

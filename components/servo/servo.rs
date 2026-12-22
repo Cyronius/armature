@@ -1102,11 +1102,11 @@ impl ServoInner {
             },
             ConstellationToEmbedderMsg::AllowOpeningWebView(
                 webview_id,
-                background,
+                target,
                 response_sender,
             ) => {
                 if let Some(webview) = self.get_webview_handle(webview_id) {
-                    webview.request_create_new(background, response_sender);
+                    webview.request_create_new(target, response_sender);
                 }
             },
             ConstellationToEmbedderMsg::WebViewClosed(webview_id) => {

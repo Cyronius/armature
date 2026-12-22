@@ -91,7 +91,7 @@ pub enum EmbedderToConstellationMessage {
     /// Reload a top-level browsing context.
     Reload(WebViewId),
     /// Resume keyboard navigation at a browser-selected search result.
-    ResumeFocusAtSelection(WebViewId),
+    ResumeFocusAtSelection(WebViewId, bool),
     /// Cancel only the named provisional top-level navigation.
     CancelNavigation(WebViewId, PipelineId),
     /// A log entry, with the top-level browsing context id and thread name

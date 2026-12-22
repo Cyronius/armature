@@ -143,7 +143,7 @@ use crate::dom::node::{Node, NodeTraits};
 use crate::dom::servoparser::{ParserContext, ServoParser};
 #[cfg(feature = "devtools")]
 use crate::dom::types::DebuggerGlobalScope;
-use crate::dom::types::SharedWorker;
+use crate::dom::types::{HTMLAnchorElement, SharedWorker};
 #[cfg(feature = "webgpu")]
 use crate::dom::webgpu::identityhub::IdentityHub;
 use crate::dom::window::Window;
@@ -1952,18 +1952,29 @@ impl ScriptThread {
             ScriptThreadMessage::ReportCSSError(pipeline_id, filename, line, column, msg) => {
                 self.handle_css_error_reporting(pipeline_id, filename, line, column, msg)
             },
-            ScriptThreadMessage::ResumeFocusAtSelection(pipeline_id) => {
+            ScriptThreadMessage::ResumeFocusAtSelection(pipeline_id, finish) => {
                 let document = self.documents.borrow().find_document(pipeline_id);
                 if let Some(document) = document &&
-                    let Some(anchor) = document
-                        .selection()
-                        .and_then(|s| s.composed_anchor_position())
+                    let Some(selection) = document.selection() &&
+                    let Some(anchor) = selection.composed_anchor_position()
                 {
-                    // Find is a browser action. Ordinary script-created selections must not
-                    // redirect the user's next Tab, and searching must not activate a link.
-                    let handler = document.focus_handler();
-                    handler.focus(cx, &FocusableArea::Viewport, FocusTrigger::Script);
-                    handler.set_sequential_focus_navigation_starting_point(&anchor.container);
+                    if finish {
+                        // Focus, never activate. A selection changed since the last search
+                        // no longer identifies a browser Find result.
+                        if selection.is_find_match() &&
+                            let Some(link) = anchor
+                                .container
+                                .ancestors()
+                                .find(|node| node.is::<HTMLAnchorElement>())
+                        {
+                            link.run_the_focusing_steps(cx, None, FocusTrigger::Keyboard);
+                        }
+                    } else {
+                        selection.mark_find_match();
+                        let handler = document.focus_handler();
+                        handler.focus(cx, &FocusableArea::Viewport, FocusTrigger::Script);
+                        handler.set_sequential_focus_navigation_starting_point(&anchor.container);
+                    }
                 }
             },
             ScriptThreadMessage::Reload(pipeline_id) => self.handle_reload(cx, pipeline_id),

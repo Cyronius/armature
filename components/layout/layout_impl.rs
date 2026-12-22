@@ -1374,7 +1374,7 @@ impl LayoutThread {
     ) -> (ReflowPhasesRun, IFrameSizes, WebFontSetDifference) {
         let mut snapshot_map = SnapshotMap::new();
         let _snapshot_setter = match reflow_request.restyle.as_mut() {
-            Some(restyle) => SnapshotSetter::new(restyle, &mut snapshot_map),
+            Some(restyle) => SnapshotSetter::new(restyle, &mut snapshot_map, &self.stylist),
             None => return Default::default(),
         };
 
@@ -1470,17 +1470,27 @@ impl LayoutThread {
         {
             let _span = profile_traits::trace_span!("Styling").entered();
 
-            // Relative selector invalidation can restyle elements outside of the
-            // dirty root, such as the ancestors and earlier siblings of changed elements.
-            let original_dirty_root = if relative_selectors_invalidated {
+            let original_dirty_root = unsafe {
+                ServoLayoutNode::new(&restyle.dirty_root.unwrap())
+                    .as_element()
+                    .unwrap()
+                    .dangerous_style_element()
+            };
+            // Document::note_dirty_element clears dirty bits above its chosen root.
+            // Relative selectors can widen the traversal to reach an ancestor or
+            // sibling. Reconnect the original subtree so its pending restyles
+            // and newly inserted elements are visited in the same traversal.
+            let traversal_root = if relative_selectors_invalidated {
+                let mut ancestor = original_dirty_root.traversal_parent();
+                while let Some(parent) = ancestor {
+                    // SAFETY: the restyle root is connected, and traversal has
+                    // not yet started on any worker.
+                    unsafe { parent.set_dirty_descendants() };
+                    ancestor = parent.traversal_parent();
+                }
                 dangerous_root_element
             } else {
-                unsafe {
-                    ServoLayoutNode::new(&restyle.dirty_root.unwrap())
-                        .as_element()
-                        .unwrap()
-                        .dangerous_style_element()
-                }
+                original_dirty_root
             };
 
             recalc_style_traversal = RecalcStyle::new(&layout_context);
@@ -1488,7 +1498,7 @@ impl LayoutThread {
                 let shared = DomTraversal::<ServoDangerousStyleElement>::shared_context(
                     &recalc_style_traversal,
                 );
-                RecalcStyle::pre_traverse(original_dirty_root, shared)
+                RecalcStyle::pre_traverse(traversal_root, shared)
             };
 
             if !token.should_traverse() {
@@ -1817,6 +1827,7 @@ impl LayoutThread {
             paint_timing_handler,
             reflow_statistics,
             reflow_request.frame_focused,
+            reflow_request.find_match,
         );
 
         stacking_context_tree.paint_info.paint_timing_info = reflow_request.paint_timing_info;
@@ -2239,6 +2250,9 @@ fn invalidate_relative_selectors(
     elements: &[ServoLayoutElement<'_>],
 ) -> bool {
     use style::invalidation::element::element_wrapper::{ElementSnapshot, Snapshots};
+    use style::invalidation::element::invalidation_map::{
+        DependencyInvalidationKind, NormalDependencyInvalidationKind,
+    };
     use style::invalidation::element::invalidator::{InvalidationResult, SiblingTraversalMap};
     use style::invalidation::element::relative_selector::RelativeSelectorInvalidator;
 
@@ -2305,10 +2319,25 @@ fn invalidate_relative_selectors(
             invalidated: invalidated_at,
             sibling_traversal_map: SiblingTraversalMap::default(),
         };
+        let mut nested_sibling = false;
         invalidator.invalidate_relative_selectors_for_this(
             stylist,
             |element, scope, data, quirks_mode, collector| {
                 let map = data.relative_selector_invalidation_map();
+                // A complex selector inside :is(), :not() or :where() can
+                // reach outside the relative search path. For instance the
+                // changed .a in .box:has(:is(.a ~ .b .item)) can be a
+                // sibling of an ancestor of .box.
+                let mut add = |dependency| {
+                    collector.add_dependency(dependency, *element, scope);
+                    found_dependencies = true;
+                    nested_sibling |= matches!(
+                        dependency.invalidation_kind(),
+                        DependencyInvalidationKind::Normal(
+                            NormalDependencyInvalidationKind::Siblings
+                        )
+                    );
+                };
                 if !state_changes.is_empty() {
                     map.state_affecting_selectors.lookup_with_additional(
                         *element,
@@ -2318,8 +2347,7 @@ fn invalidate_relative_selectors(
                         state_changes,
                         |dependency| {
                             if dependency.state.intersects(state_changes) {
-                                found_dependencies = true;
-                                collector.add_dependency(&dependency.dep, *element, scope);
+                                add(&dependency.dep);
                             }
                             true
                         },
@@ -2329,8 +2357,7 @@ fn invalidate_relative_selectors(
                     for id in old_id.into_iter().chain(element.id()) {
                         if let Some(dependencies) = map.id_to_selector.get(id, quirks_mode) {
                             for dependency in dependencies {
-                                found_dependencies = true;
-                                collector.add_dependency(dependency, *element, scope);
+                                add(dependency);
                             }
                         }
                     }
@@ -2341,8 +2368,7 @@ fn invalidate_relative_selectors(
                     for class in &classes {
                         if let Some(dependencies) = map.class_to_selector.get(class, quirks_mode) {
                             for dependency in dependencies {
-                                found_dependencies = true;
-                                collector.add_dependency(dependency, *element, scope);
+                                add(dependency);
                             }
                         }
                     }
@@ -2350,13 +2376,19 @@ fn invalidate_relative_selectors(
                 snapshot.each_attr_changed(|name| {
                     if let Some(dependencies) = map.other_attribute_affecting_selectors.get(name) {
                         for dependency in dependencies {
-                            found_dependencies = true;
-                            collector.add_dependency(dependency, *element, scope);
+                            add(dependency);
                         }
                     }
                 });
             },
         );
+        if nested_sibling &&
+            let Some(parent) = element.traversal_parent() &&
+            let Some(mut data) = parent.mutate_data()
+        {
+            data.hint.insert(RestyleHint::restyle_subtree());
+            mark_dirty_up_from(parent);
+        }
     }
     found_dependencies
 }
@@ -2366,7 +2398,12 @@ struct SnapshotSetter<'dom> {
 }
 
 impl SnapshotSetter<'_> {
-    fn new(restyle: &mut ReflowRequestRestyle, snapshot_map: &mut SnapshotMap) -> Self {
+    fn new(
+        restyle: &mut ReflowRequestRestyle,
+        snapshot_map: &mut SnapshotMap,
+        stylist: &Stylist,
+    ) -> Self {
+        use selectors::matching::ElementSelectorFlags;
         debug!("Draining restyles: {}", restyle.pending_restyles.len());
         let restyles = std::mem::take(&mut restyle.pending_restyles);
 
@@ -2378,6 +2415,27 @@ impl SnapshotSetter<'_> {
 
         for (element, restyle) in restyles {
             let element = unsafe { ServoLayoutNode::new(&element).as_element().unwrap() };
+            // children_changed marks later siblings for a self restyle.
+            // A nested sibling combinator in :has() can change a match
+            // anywhere inside one of these siblings, even if the sibling's
+            // own computed style stays the same.
+            let mut hint = restyle.hint;
+            if restyle.snapshot.is_none() &&
+                hint.contains(RestyleHint::RESTYLE_SELF) &&
+                !restyle.damage.is_empty()
+            {
+                let target = unsafe { element.dangerous_style_element() };
+                if target.traversal_parent().is_some_and(|parent| {
+                    parent
+                        .has_selector_flags(ElementSelectorFlags::HAS_SLOW_SELECTOR_LATER_SIBLINGS)
+                }) {
+                    stylist.for_each_cascade_data_with_scope(target, |data, _| {
+                        if data.relative_invalidation_map_attributes().used {
+                            hint.insert(RestyleHint::restyle_subtree());
+                        }
+                    });
+                }
+            }
 
             // If we haven't styled this node yet, we don't need to track a
             // restyle.
@@ -2396,7 +2454,7 @@ impl SnapshotSetter<'_> {
             }
 
             // Stash the data on the element for processing by the style system.
-            style_data.hint.insert(restyle.hint);
+            style_data.hint.insert(hint);
             style_data.damage = restyle.damage;
         }
         Self {

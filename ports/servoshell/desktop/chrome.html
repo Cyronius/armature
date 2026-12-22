@@ -262,7 +262,7 @@
   #tabs { display: flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; height: 100%; overflow: hidden; }
   .tab { --row: var(--frame); position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 200px; width: 200px; min-width: 116px; height: 32px; padding: 0 6px 0 10px; border-radius: 8px; background: var(--row); color: var(--dim); cursor: default; }
   .tab:hover { --row: var(--hover); color: var(--text); }
-  .tab[aria-selected="true"] { min-width: 156px; --row: var(--toolbar); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+  .tab[aria-selected="true"] { min-width: 156px; --row: var(--toolbar); color: var(--text); box-shadow: inset 0 3px 0 var(--accent), 0 0 0 1px var(--line); }
   .tab .close { display: none; margin-left: -4px; }
   .tab:hover .close, .tab[aria-selected="true"] .close { display: grid; }
   .tab .close:hover { background: var(--active); color: var(--text); }
@@ -294,7 +294,8 @@
   #find-controls { display: flex; align-items: center; gap: 2px; }
   #find-count { margin: 0 6px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--dim); }
   #find-previous svg { transform: rotate(180deg); }
-  #control-hint { position: fixed; z-index: 30; max-width: calc(100vw - 20px); box-sizing: border-box;
+  #control-hint { position: fixed; z-index: 30; max-width: min(360px, 100vw - 20px); box-sizing: border-box;
+    overflow: hidden; max-height: 48px;
     padding: 5px 9px; color: var(--text); background: var(--toolbar); border: 1px solid var(--line-strong);
     border-radius: 5px; font-size: 12px; line-height: 18px; pointer-events: none; overflow-wrap: anywhere; }
   #zoom-level { flex: none; padding: 3px 6px; border-radius: 6px; color: var(--text); background: var(--active); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -937,10 +938,18 @@
       send("lines", {data});
     }
   }
+  // Single-tab closes can come directly from a keyboard shortcut in the
+  // shell. Retain placement only, keyed by the old opaque tab ID for undo.
+  const closedPlacements = new Map();
   function syncLines() {
     const live = new Set(tabs.map(tab => tab.id));
     for (const [id, entry] of placed) {
       if (live.has(id)) continue;
+      if (classic && !browser.privacy) {
+        const index = groups.findIndex(group => group.id === entry.group);
+        if (index >= 0) closedPlacements.set(id, {group: groups[index], index, parent: entry.parent});
+        if (closedPlacements.size > 64) closedPlacements.delete(closedPlacements.keys().next().value);
+      }
       // A closed tab hands its branch to the tab it came from.
       for (const other of placed.values()) if (other.parent === id) other.parent = entry.parent;
       placed.delete(id);
@@ -1075,6 +1084,11 @@
   // A surviving group may have been renamed or folded since the close.
   window.restoreTabPlacements = entries => {
     const ids = new Map(entries.map(entry => [entry.old, entry.id]));
+    for (const entry of entries) {
+      entry.placement ??= closedPlacements.get(entry.old);
+      closedPlacements.delete(entry.old);
+    }
+    entries = entries.filter(entry => entry.placement);
     entries.sort((a, b) => a.placement.index - b.placement.index);
     for (const {id, placement} of entries) {
       const {group, index, parent} = placement;
@@ -1191,7 +1205,10 @@
   }
   function closeBar(returnFocus = true) {
     if (surface !== "bar") return;
-    if (classic && view === "find") resetFind();
+    if (classic && view === "find") {
+      if (returnFocus && findState.count && input.value === findState.text) send("finishFind", {tab: active()?.id});
+      resetFind();
+    }
     input.blur();
     forgetEditor();
     if (!classic && (pinned || home)) {
@@ -1287,7 +1304,7 @@
     {label: "Back", key: "Alt+Left", icon: "back", when: () => active()?.back, run: () => { closeBar(); send("back"); }},
     {label: "Forward", key: "Alt+Right", icon: "forward", when: () => active()?.forward, run: () => { closeBar(); send("forward"); }},
     {label: "Find in page", key: "Ctrl+F", icon: "search", when: () => active(), run: () => openBar("find")},
-    {label: () => browser.bookmarked ? "Remove bookmark" : "Bookmark this page", icon: "star", when: () => browser.canBookmark, run: () => bookmarkPage()},
+    {label: () => browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page", icon: "star", when: () => browser.canBookmark, run: () => bookmarkPage()},
     {label: "History", icon: "clock", more: true, run: () => openBar("history")},
     {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
     {label: "Downloads", icon: "download", more: true, run: () => openBar("downloads")},
@@ -1396,8 +1413,8 @@
       lastMatch.text === text ? lastMatch.at : 0;
     request("find", {text, backward, restart, tab, resume, advance}).then(result => {
       if (version !== findVersion || view !== "find" || tab !== active()?.id || text !== input.value) return;
-      const [at, count] = Array.isArray(result) ? result : [0, 0];
-      findState = {text, at, count, failed: !Array.isArray(result)};
+      const [at, count, wrapped] = Array.isArray(result) ? result : [0, 0];
+      findState = {text, at, count, wrapped, failed: !Array.isArray(result)};
       if (at > 0) lastMatch = {text, at, tab, url: active()?.url};
       render();
     }).catch(() => {
@@ -1425,7 +1442,14 @@
     } else if (view === "bookmarkName") {
       if (!text) return [{empty: "Enter a bookmark name"}];
       list.push({title: "Save bookmark name", icon: "star", sub: text, key: "Enter",
-        run: () => { send("renameBookmark", {url: bookmarkBeingEdited, title: text}); closeBar(); }});
+        run: () => {
+          pendingName = {url: bookmarkBeingEdited, title: Array.from(text.trim()).slice(0, 512).join("")};
+          send("renameBookmark", pendingName);
+          closeBar();
+          confirmName();
+        }});
+      if (!settings.bookmarksBar) list.push({icon: "bookmark", title: "Show bookmarks toolbar", key: "Ctrl+Shift+B",
+        run: () => setSettings({bookmarksBar: true})});
     } else if (view === "rename") {
       const group = currentGroup();
       if (group) list.push({icon: "pencil", title: text ? `Name this ${classic ? "tab group" : "line"} ${text}` : `Type a name for this ${classic ? "tab group" : "line"}`, key: "Enter",
@@ -1435,7 +1459,7 @@
       if (classic) {
         const {at, count, failed} = findState;
         const status = !input.value ? "" : !counted ? "Finding…" : failed ? "Unavailable" :
-          !count ? "No matches" : at + " of " + count + (count >= 1000 ? "+" : "");
+          !count ? "No matches" : (findState.wrapped ? "Wrapped · " : "") + at + " of " + count + (count >= 1000 ? "+" : "");
         if (byId("find-count").textContent !== status) byId("find-count").textContent = status;
         for (const id of ["find-previous", "find-next"]) byId(id).disabled = !input.value || Boolean(counted && !count);
         return list;
@@ -1546,6 +1570,7 @@
       element.onclick = event => { if (!suppressClick) activate(position, event.ctrlKey || event.metaKey); };
     }
     if (row.hint) element.title = row.hint;
+    if (row.bookmark) bookmarkActions(element, row.bookmark);
     if (row.group) element.dataset.group = row.group;
     if (row.kind === "station") {
       element.onmousedown = event => {
@@ -1564,7 +1589,7 @@
     else if (row.key) element.append(make("span", "key", row.key));
     if (row.star !== undefined) {
       const star = make("button", "close star");
-      const label = row.star ? "Remove bookmark" : "Bookmark this page";
+      const label = row.star ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page";
       star.type = "button";
       star.innerHTML = svg("star");
       star.title = label;
@@ -2681,10 +2706,38 @@
     if (!classic || surface === "bar") return;
     // At rest the address reads without its scheme, as a person would say it.
     input.value = openingAddress(active()) ? active().pending : browser.networkError ? addressOf(active()) : addressOf(active()).replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
+    input.scrollLeft = 0;
     byId("ghost").textContent = "Search or enter address";
     byId("ghost").hidden = Boolean(input.value);
     byId("crumb").hidden = true;
   }
+  // Single-line controls currently clip overflowing text without following
+  // the insertion point. Keep the address editor's real selection and native
+  // hit testing. Only measure a prefix for edits inside a long address.
+  let caretFrame;
+  function followAddressCaret() {
+    if (!classic || caretFrame || document.activeElement !== input) return;
+    caretFrame = requestAnimationFrame(() => {
+      caretFrame = null;
+      if (document.activeElement !== input || surface !== "bar") return;
+      const start = input.selectionStart, end = input.selectionEnd;
+      const index = input.selectionDirection === "backward" ? start : end;
+      if (!index || (!start && end === input.value.length)) { input.scrollLeft = 0; return; }
+      const width = input.clientWidth;
+      if (input.scrollWidth <= width) return;
+      if (index === input.value.length) { input.scrollLeft = input.scrollWidth; return; }
+      const measure = make("span", "", input.value.slice(0, index));
+      const style = getComputedStyle(input);
+      Object.assign(measure.style, {position: "fixed", visibility: "hidden", whiteSpace: "pre",
+        fontFamily: style.fontFamily, fontSize: style.fontSize, fontWeight: style.fontWeight});
+      document.body.append(measure);
+      const x = measure.getBoundingClientRect().width + 4;
+      measure.remove();
+      if (x < input.scrollLeft + 4) input.scrollLeft = Math.max(0, x - 24);
+      else if (x > input.scrollLeft + width - 4) input.scrollLeft = x - width + 24;
+    });
+  }
+  for (const type of ["input", "selectionchange", "keyup"]) input.addEventListener(type, followAddressCaret);
   let selectOnRelease = false, pressed = false;
   document.addEventListener("mousedown", event => {
     pressed = true;
@@ -2766,6 +2819,7 @@
   }
   function updateTabLabel(element, title) {
     if (element.title === title) return;
+    if (hintOwner === element) dismissHint();
     element.title = title;
     element.querySelector(".title").textContent = title;
     element.querySelector(".close").setAttribute("aria-label", "Close " + title);
@@ -2904,7 +2958,8 @@
       const chip = make("button", "chip");
       chip.type = "button";
       chip.title = entry.url;
-      chip.append(siteIcon(entry.url), make("span", "title", entry.url.startsWith("file:") ? titleOf(entry) : entry.title || hostOf(entry.url) || entry.url));
+      chip.append(siteIcon(entry.url), make("span", "title", bookmarkTitle(entry)));
+      bookmarkActions(chip, entry);
       chip.onclick = event => go(entry.url, event.ctrlKey || event.metaKey);
       chip.onauxclick = event => { if (event.button === 1) go(entry.url, true); };
       bar.append(chip);
@@ -2968,7 +3023,7 @@
       zoom.textContent = browser.zoom + "%";
       zoom.setAttribute("aria-label", "Zoom " + browser.zoom + "%. Reset zoom");
     }
-    const starLabel = browser.bookmarked ? "Remove bookmark" : "Bookmark this page";
+    const starLabel = browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page";
     star.hidden = opening || !browser.canBookmark || home || settingsTab;
     star.title = starLabel + " (Ctrl+D)";
     star.setAttribute("aria-label", starLabel);
@@ -3018,21 +3073,55 @@
     byId("tabs").querySelector('.tab[aria-selected="true"]')?.scrollIntoView({block: "nearest", inline: "nearest"});
   }
   byId("zoom-level").onclick = () => send("resetZoom");
-  let bookmarkBeingEdited;
-  function bookmarkPage() {
-    if (!classic || !browser.bookmarked) { send("bookmark"); return; }
-    const url = addressOf(active());
-    const anchor = byId("star").getBoundingClientRect();
-    openMenu([{label: "Page bookmarked"},
+  let bookmarkBeingEdited, bookmarkSource, pendingBookmark, pendingName;
+  function bookmarkTitle(entry) {
+    const name = titleOf(entry);
+    if (!entry.url.includes("#")) return name;
+    const hash = entry.url.slice(entry.url.indexOf("#"));
+    return name.endsWith(hash) ? name : name + " · " + hash;
+  }
+  function renameBookmark(entry) {
+    bookmarkBeingEdited = entry.url;
+    bookmarkSource = addressOf(active());
+    send("focusChrome");
+    openBar("bookmarkName", {value: titleOf(entry)});
+    input.select();
+  }
+  function bookmarkMenu(entry, at, keyboard, saved = false) {
+    const url = entry.url;
+    openMenu([{label: bookmarkTitle(entry)},
       {icon: "star", title: "Keep bookmark", run: () => {}},
-      {icon: "pencil", title: "Rename bookmark…", run: () => {
-        bookmarkBeingEdited = url;
-        const saved = browser.bookmarks?.find(item => item.url === url);
-        openBar("bookmarkName", {value: saved?.title || titleOf(active())});
-        input.select();
-      }},
-      {icon: "close", title: "Remove bookmark", run: () => send("bookmark", {remove: url})}],
-      {x: anchor.right - 300, y: 81, id: "remove-bookmark"}, byKeyboard);
+      {icon: "pencil", title: "Rename bookmark…", run: () => renameBookmark(entry)},
+      {icon: "close", title: "Remove bookmark", run: () => saved ?
+        send("removeSavedBookmark", {url}) : send("bookmark", {remove: url})}],
+      {...at, id: "edit-bookmark"}, keyboard);
+  }
+  function bookmarkActions(element, entry) {
+    if (browser.privacy) return;
+    element.oncontextmenu = event => event.preventDefault();
+    element.addEventListener("mousedown", event => {
+      if (event.button !== 2) return;
+      event.preventDefault();
+      bookmarkMenu(entry, {x: event.clientX, y: event.clientY}, false, true);
+    });
+    element.addEventListener("keydown", event => {
+      if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+      event.preventDefault();
+      const rect = element.getBoundingClientRect();
+      bookmarkMenu(entry, {x: rect.left, y: rect.bottom}, true, true);
+    });
+  }
+  function bookmarkPage() {
+    if (!classic) { send("bookmark"); return; }
+    const url = addressOf(active());
+    if (!browser.bookmarked) {
+      pendingBookmark = url;
+      send("bookmark", {add: url});
+      return;
+    }
+    const anchor = byId("star").getBoundingClientRect();
+    const saved = browser.bookmarks?.find(item => item.url === url);
+    bookmarkMenu(saved || active(), {x: anchor.right - 300, y: 81}, byKeyboard);
   }
   byId("star").innerHTML = svg("star");
   byId("star").onclick = bookmarkPage;
@@ -3278,11 +3367,11 @@
       const all = browser.bookmarks || [];
       const found = all.filter(entry => entry?.url && matches(query, entry.title, entry.url));
       if (browser.canBookmark && !query) {
-        list.push({icon: "star", title: browser.bookmarked ? "Remove bookmark" : "Bookmark this page", key: "Ctrl+D", run: bookmarkPage});
+        list.push({icon: "star", title: browser.bookmarked ? (classic ? "Edit bookmark" : "Remove bookmark") : "Bookmark this page", key: "Ctrl+D", run: bookmarkPage});
       }
       if (found.length) {
         list.push({label: query ? `${found.length} of ${all.length} match` : all.length === 1 ? "1 bookmark" : all.length + " bookmarks"});
-        list.push(...found.map(entry => pageRow(entry)));
+        list.push(...found.map(entry => ({...pageRow(entry), bookmark: entry, title: bookmarkTitle(entry), hint: entry.url})));
       } else {
         list.push({empty: query ? "No bookmark matches. Try a shorter word, or part of the address." : "No bookmarks yet. Use the star in the address bar to keep a page."});
       }
@@ -4009,7 +4098,8 @@
     hintDelay = setTimeout(() => {
       if (!control.isConnected || !control.matches(":hover") || !control.title) return;
       const rect = control.getBoundingClientRect();
-      hint.textContent = control.title;
+      const title = control.title.trim().replace(/\s+/g, " ");
+      hint.textContent = title.length > 84 ? title.slice(0, 81) + "…" : title;
       hint.style.left = "0";
       hint.style.top = Math.ceil(rect.bottom + 6) + "px";
       hint.hidden = false;
@@ -4023,10 +4113,20 @@
   document.addEventListener("mouseout", event => {
     if (hintOwner && !hintOwner.contains(event.relatedTarget)) dismissHint();
   });
+  let savedNotice = "", noticeTimer;
+  function confirmName() {
+    if (!pendingName || !browser.bookmarks?.some(item => item.url === pendingName.url && item.title === pendingName.title)) return;
+    savedNotice = "Saved as “" + pendingName.title + "”";
+    pendingName = null;
+    showDestination();
+    reportClassic();
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { savedNotice = ""; showDestination(); reportClassic(); }, 2400);
+  }
   let hoveredDestination = "";
   function showDestination() {
     const pending = active()?.pending;
-    const text = pending ? "Opening " + pending + " …" : hoveredDestination ||
+    const text = pending ? "Opening " + pending + " …" : savedNotice || hoveredDestination ||
       (stopped && !surface ? "Stopped · Ctrl+L to edit " + stopped.url : "");
     const destination = byId("destination");
     if (destination.textContent !== text) destination.textContent = text;
@@ -4055,10 +4155,14 @@
     const moved = shownTab !== (active()?.id ?? null);
     if (stopped && (moved || active()?.url !== stopped.page ||
         (active()?.pending && active().pending !== stopped.url))) stopped = null;
-    if (moved) dismissHint();
+    if (moved || previous?.url !== active()?.url || previous?.title !== active()?.title) dismissHint();
     shownTab = active()?.id ?? null;
+    if (moved || previous?.url !== active()?.url) {
+      pendingBookmark = pendingName = null;
+      savedNotice = "";
+    }
     if (moved && classic) closeMenu(false);
-    if (classic && surface === "bar" && view === "bookmarkName" && (moved || addressOf(active()) !== bookmarkBeingEdited)) closeBar(false);
+    if (classic && surface === "bar" && view === "bookmarkName" && (moved || addressOf(active()) !== bookmarkSource)) closeBar(false);
     if (moved && classic && surface === "bar" && (view === "find" || (view === "root" && !listTabs))) {
       if (previous && input.value && !pristine) {
         drafts.set(previous.id, {url: previous.url, view, value: input.value,
@@ -4113,11 +4217,8 @@
     if (wasSettings !== settingsTab || classic) report();
     syncDialog();
   };
-  let bookmarkCount = null;
   window.updateBrowser = state => {
     const batchChanged = browser.reopenBatch !== state.reopenBatch;
-    const firstBookmark = bookmarkCount === 0 && (state.bookmarks || []).length > 0;
-    bookmarkCount = (state.bookmarks || []).length;
     browser = state;
     if (batchChanged) showUndo(state.reopenBatch);
     document.body.classList.toggle("privacy", Boolean(state.privacy));
@@ -4156,19 +4257,16 @@
     renderBoard();
     renderPages();
     if (classic) report();
-    if (firstBookmark) offerBookmarksBar();
+    if (classic && pendingBookmark && state.bookmarked && addressOf(active()) === pendingBookmark) {
+      const entry = state.bookmarks?.find(item => item.url === pendingBookmark);
+      pendingBookmark = null;
+      if (entry) renameBookmark(entry);
+    }
+    confirmName();
   };
-  function offerBookmarksBar() {
-    if (!classic || settings.bookmarksBar || settings.bookmarksBarOffered || !byId("appmenu").hidden) return;
-    setSettings({bookmarksBarOffered: true});
-    const rect = byId("star").getBoundingClientRect();
-    openMenu([{label: "Page bookmarked. Keep bookmarks in view?"},
-      {icon: "bookmark", title: "Show the bookmarks toolbar", hint: "Ctrl+Shift+B", run: () => setSettings({bookmarksBar: true})},
-      {icon: "close", title: "Not now", run: () => {}}],
-      {x: Math.round(rect.right) - 300, y: 81, id: "bookmarked"});
-  }
   window.chromeEvent = ({type, x}) => {
-    if (type === "pointer") {
+    if (type === "dismissHint") dismissHint();
+    else if (type === "pointer") {
       if (dragging) setDrawerWidth(x);
       if (sideDragging) dragSidebar(x);
     } else if (type === "pointerUp") {

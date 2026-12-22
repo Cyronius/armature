@@ -155,6 +155,7 @@ pub(crate) struct DisplayListBuilder<'a> {
     /// Whether or not the `WebView` this display list is being rendered for has system focus
     /// and is the focused frame in the frame tree.
     frame_focused: bool,
+    find_match: Option<OpaqueNode>,
 
     /// Glyphs of the text fragment being built, reused across fragments to avoid
     /// an allocation per fragment.
@@ -211,6 +212,7 @@ impl DisplayListBuilder<'_> {
         paint_timing_handler: &mut PaintTimingHandler,
         reflow_statistics: &mut ReflowStatistics,
         frame_focused: bool,
+        find_match: Option<OpaqueNode>,
     ) -> BuiltDisplayList {
         // Build the rest of the display list which inclues all of the WebRender primitives.
         let paint_info = &mut stacking_context_tree.paint_info;
@@ -256,6 +258,7 @@ impl DisplayListBuilder<'_> {
             container_timing_enabled: pref!(container_timing_enabled),
             shell_background_color,
             frame_focused,
+            find_match,
             glyph_buffer: Vec::new(),
         };
 
@@ -1517,7 +1520,8 @@ impl Fragment {
             );
         }
 
-        Self::build_display_list_for_text_selection(fragment, builder, state, line_box_rect);
+        let find_rect =
+            Self::build_display_list_for_text_selection(fragment, builder, state, line_box_rect);
 
         for decoration in [
             TextDecorationLine::UNDERLINE,
@@ -1543,6 +1547,20 @@ impl Fragment {
             rgba(color),
             None,
         );
+
+        if let Some(rect) = find_rect {
+            // A light-on-dark page also needs a contrasting foreground on the
+            // browser's yellow highlight. Leave neighboring glyphs unchanged.
+            let highlight = builder.common_properties(state, rect, &parent_style);
+            builder.webrender_display_list_builder.push_text(
+                &highlight,
+                glyph_bounds,
+                &builder.glyph_buffer,
+                fragment.font_key,
+                rgba(AbsoluteColor::srgb_legacy(25, 24, 18, 1.0)),
+                None,
+            );
+        }
 
         if builder
             .paint_timing_handler
@@ -1792,10 +1810,10 @@ impl Fragment {
         builder: &mut DisplayListBuilder<'_>,
         state: &TraversalState,
         line_box_rect: &PhysicalRect<Au>,
-    ) {
+    ) -> Option<LayoutRect> {
         let run_data = &fragment.run_data;
         let Some(selection) = *run_data.selection.borrow() else {
-            return;
+            return None;
         };
 
         // The selection character range is in pre-transformed character offsets, so use the
@@ -1806,7 +1824,7 @@ impl Fragment {
         if fragment.character_range_in_dom_node.start > selection_character_range.end ||
             fragment.character_range_in_dom_node.end < selection_character_range.start
         {
-            return;
+            return None;
         }
 
         // When there is an active selection, the line is empty, and there is a forced linebreak,
@@ -1818,7 +1836,7 @@ impl Fragment {
                 .character_range_in_dom_node
                 .contains(&selection_character_range.start)
         {
-            return;
+            return None;
         }
 
         let mut current_character_index = fragment.character_range_in_dom_node.start;
@@ -1873,6 +1891,35 @@ impl Fragment {
             )
             .to_webrender();
 
+            if !selection_rect.is_empty() &&
+                builder.find_match.is_some_and(|target| {
+                    fragment.base.tag.is_some_and(|tag| tag.node == target)
+                })
+            {
+                // Keep the result visible while focus remains in the browser's Find bar.
+                // Adjacent fragments (e.g. a space followed by a number)
+                // form one highlight. Only frame the two outer edges.
+                let mut outline = selection_rect.inflate(0.0, 1.0);
+                if selection_character_range.start >= fragment.character_range_in_dom_node.start {
+                    outline.min.x -= 1.0;
+                }
+                if selection_character_range.end <= fragment.character_range_in_dom_node.end {
+                    outline.max.x += 1.0;
+                }
+                let common = builder.common_properties(state, outline, &parent_style);
+                builder.wr().push_rect(
+                    &common,
+                    outline,
+                    rgba(AbsoluteColor::srgb_legacy(99, 67, 0, 1.0)),
+                );
+                builder.wr().push_rect(
+                    &common,
+                    selection_rect,
+                    rgba(AbsoluteColor::srgb_legacy(255, 218, 79, 1.0)),
+                );
+                return Some(selection_rect);
+            }
+
             let unfocused_color = *UNFOCUSED_SELECTION_COLOR;
             let selected_style = fragment.selected_style();
             let selection_color = if builder.frame_focused {
@@ -1889,17 +1936,17 @@ impl Fragment {
                 .wr()
                 .push_rect(&selection_common, selection_rect, rgba(*selection_color));
 
-            return;
+            return None;
         }
 
         if !fragment.run_data.paints_caret {
-            return;
+            return None;
         }
 
         // Never paint a caret when the WebView does not have system focus. This matches
         // the behavior of other browsers.
         if !builder.frame_focused {
-            return;
+            return None;
         }
 
         let insertion_point_rect = Rect::new(
@@ -1937,6 +1984,7 @@ impl Fragment {
             insertion_point_rect,
             property_binding,
         );
+        None
     }
 }
 

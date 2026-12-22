@@ -10,8 +10,9 @@ import time
 import sys
 import tempfile
 
-if len(sys.argv) != 3:
-    sys.exit("usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY")
+if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--verify"):
+    sys.exit("usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY [--verify]")
+verify = len(sys.argv) == 4
 root = Path(sys.argv[2]).resolve()
 root.mkdir(parents=True, exist_ok=True)
 test = Path(tempfile.mkdtemp(dir=root, prefix="session-"))
@@ -102,6 +103,26 @@ with open(test / "session.log", "w") as log:
             '<!doctype html><title>Line spacing</title><p>One<br style="display:block">Two</p>'
         )
         url = (test / "demo.html").as_uri()
+        if verify:
+            # Report the observed field value through the window title. Read the
+            # native window, not the JS globals of the browser under test.
+            fixture = test / "crossings.html"
+            fixture.write_text(
+                """<!doctype html><meta charset=utf-8><title>Departures</title>
+<style>body{margin:40px;font:20px/1.5 system-ui}input{font:inherit}p{margin:90px 0}</style>
+<h1>Departures</h1><label>Draft <input name="draft" autofocus></label>
+<p><a href="demo.html">Ferry to Finch</a></p>
+<div style="height:700px"></div>
+<p><a href="lines.html"><strong>Ferry</strong> to Lake</a></p>
+<script>
+const field = document.querySelector("input");
+setInterval(() => {
+  const title = "Departures [" + field.value + "]";
+  if (document.title !== title) document.title = title;
+}, 100);
+</script>"""
+            )
+            url = fixture.as_uri()
         if sys.argv[1] == "firefox":
             profile = test / "ff"
             profile.mkdir()
@@ -125,6 +146,46 @@ with open(test / "session.log", "w") as log:
         assert child.value
         lib.XSetInputFocus(d, child, 1, 0)
         lib.XSync(d, 0)
+        if verify:
+            failures = []
+
+            def expect_title(frame, title):
+                for _ in range(20):
+                    value = sp.check_output(
+                        ["xprop", "-id", str(child.value), "_NET_WM_NAME"], env=appenv, timeout=3, text=True
+                    )
+                    if title in value:
+                        break
+                    time.sleep(0.1)
+                else:
+                    failures.append(f"{frame} expected {title}, got {value.strip()}")
+                shot(frame)
+
+            # The window is focused explicitly above. Click the field because
+            # focusing the test window can dismiss the page's autofocus.
+            click(183, 240 if sys.argv[1] == "firefox" else 228)
+            for k in [27, 31, 55, 26, 27]:
+                key(k)  # river
+            expect_title("edited", "Departures [river]")
+            key(37, 27)  # Ctrl+R
+            time.sleep(1)
+            expect_title("reloaded", "Departures [river]")
+            key(37, 41)
+            for k in [41, 26, 27, 27, 29]:
+                key(k)  # ferry
+            time.sleep(0.5)
+            key(50, 36)  # Shift+Enter wraps to the last, nested match
+            shot("last")
+            key(9)
+            expect_title("dismissed", "Departures")
+            key(36)
+            expect_title("followed", "Line spacing")
+            key(64, 113)
+            expect_title("back", "Departures")
+            if failures:
+                sys.exit("\n".join(failures))
+            print("PASS draft reload, Find link activation and return")
+            sys.exit(0)
         # X11 keycodes for a US keyboard. Keep the search case independent of tab order.
         key(37, 41)  # Ctrl+F
         for k in [27, 31, 55, 26, 27]:

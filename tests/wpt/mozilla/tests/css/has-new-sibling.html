@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>A :has() change preserves a pending insertion in a neighboring branch</title>
+<link rel="help" href="https://drafts.csswg.org/selectors/#relational">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .group:has(.selected) { color: green; }
+  aside > b { display: block; width: 42px; }
+</style>
+<main>
+  <section>
+    <article>
+      <div class="group"><span>Label</span></div>
+      <aside></aside>
+    </article>
+  </section>
+</main>
+<script>
+test(() => {
+  const label = document.querySelector(".group span");
+  const item = document.createElement("b");
+  item.textContent = "New item";
+  const container = document.querySelector("aside");
+  document.body.offsetWidth;
+  label.classList.add("selected");
+  container.appendChild(item);
+  document.body.offsetWidth;
+  assert_equals(item.clientWidth, 42, "The inserted sibling has style and layout");
+  assert_equals(getComputedStyle(label).color, "rgb(0, 128, 0)", "The anchor was restyled");
+  label.classList.remove("selected");
+  container.replaceChildren(item.cloneNode(true));
+  assert_equals(container.firstChild.clientWidth, 42);
+  assert_equals(getComputedStyle(label).color, getComputedStyle(document.body).color);
+}, "A wider relative selector traversal must still style the original dirty subtree");
+</script>

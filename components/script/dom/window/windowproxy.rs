@@ -64,8 +64,8 @@ use servo_base::generic_channel;
 use servo_base::generic_channel::GenericSend;
 use servo_base::id::{BrowsingContextId, PipelineId, WebViewId};
 use servo_constellation_traits::{
-    AuxiliaryWebViewCreationRequest, LoadData, LoadOrigin, NavigationHistoryBehavior,
-    ScriptToConstellationMessage, TargetSnapshotParams,
+    AuxiliaryViewTarget, AuxiliaryWebViewCreationRequest, LoadData, LoadOrigin,
+    NavigationHistoryBehavior, ScriptToConstellationMessage, TargetSnapshotParams,
 };
 use servo_url::{ImmutableOrigin, OriginSnapshot, ServoUrl};
 use storage_traits::webstorage_thread::WebStorageThreadMsg;
@@ -329,7 +329,7 @@ impl WindowProxy {
         cx: &mut JSContext,
         name: DOMString,
         noopener: bool,
-        background: bool,
+        target: AuxiliaryViewTarget,
     ) -> Option<DomRoot<WindowProxy>> {
         let (response_sender, response_receiver) = generic_channel::channel().unwrap();
         let window = self
@@ -383,7 +383,7 @@ impl WindowProxy {
         );
         load_data.is_initial_about_blank = true;
         let load_info = AuxiliaryWebViewCreationRequest {
-            background,
+            target,
             load_data: load_data.clone(),
             opener_webview_id: window.webview_id(),
             opener_pipeline_id: self.currently_active.get().unwrap(),
@@ -683,7 +683,7 @@ impl WindowProxy {
         name: DOMString,
         noopener: bool,
     ) -> (Option<DomRoot<WindowProxy>>, bool) {
-        self.choose_link_target(cx, name, noopener, false)
+        self.choose_link_target(cx, name, noopener, AuxiliaryViewTarget::Foreground)
     }
 
     /// Preserve the user's tab preference through the normal sandbox and opener checks.
@@ -692,7 +692,7 @@ impl WindowProxy {
         cx: &mut JSContext,
         name: DOMString,
         noopener: bool,
-        background: bool,
+        target: AuxiliaryViewTarget,
     ) -> (Option<DomRoot<WindowProxy>>, bool) {
         // Step 1. Let chosen be null.
         // Step 2. Let windowType be "existing or none".
@@ -766,7 +766,7 @@ impl WindowProxy {
                 document.window().consume_user_activation();
             }
             (
-                self.create_auxiliary_browsing_context(cx, name, noopener, background),
+                self.create_auxiliary_browsing_context(cx, name, noopener, target),
                 true,
             )
         }

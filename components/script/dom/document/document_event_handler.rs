@@ -3370,7 +3370,11 @@ impl DocumentEventHandler {
             cx,
             DOMString::from_static("_blank"),
             true, /* noopener */
-            !self.shift_pressed(),
+            if self.shift_pressed() {
+                servo_constellation_traits::AuxiliaryViewTarget::Foreground
+            } else {
+                servo_constellation_traits::AuxiliaryViewTarget::BackgroundTab
+            },
         );
         let Some(browsing_context) = browsing_context else {
             return;

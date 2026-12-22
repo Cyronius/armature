@@ -955,6 +955,8 @@ impl PromptDialog {
 pub struct CreateNewWebViewRequest {
     /// The user requested a background tab. Embedders decide whether to honor it.
     pub background: bool,
+    /// The user requested a separate window, for instance via Shift+click.
+    pub new_window: bool,
     pub(crate) servo: Servo,
     pub(crate) responder: AutomaticResponder<Option<NewWebViewDetails>>,
 }

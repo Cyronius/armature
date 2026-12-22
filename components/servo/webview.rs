@@ -269,11 +269,12 @@ impl WebView {
 
     pub(crate) fn request_create_new(
         &self,
-        background: bool,
+        target: servo_constellation_traits::AuxiliaryViewTarget,
         response_sender: GenericSender<Option<NewWebViewDetails>>,
     ) {
         let request = CreateNewWebViewRequest {
-            background,
+            background: target == servo_constellation_traits::AuxiliaryViewTarget::BackgroundTab,
+            new_window: target == servo_constellation_traits::AuxiliaryViewTarget::NewWindow,
             servo: self.servo(),
             responder: AutomaticResponder::new(response_sender, None),
         };
@@ -606,7 +607,14 @@ impl WebView {
     /// Resume sequential keyboard navigation at the current selection after a browser Find.
     pub fn resume_focus_at_selection(&self) {
         self.servo().constellation_proxy().send(
-            EmbedderToConstellationMessage::ResumeFocusAtSelection(self.id()),
+            EmbedderToConstellationMessage::ResumeFocusAtSelection(self.id(), false),
+        );
+    }
+
+    /// When the user dismisses Find, give a link containing the current hit keyboard focus.
+    pub fn finish_find(&self) {
+        self.servo().constellation_proxy().send(
+            EmbedderToConstellationMessage::ResumeFocusAtSelection(self.id(), true),
         );
     }
 

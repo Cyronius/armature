@@ -1768,7 +1768,7 @@ where
                     self.handle_abort_load_url_msg(webview_id, pipeline_id);
                 }
             },
-            EmbedderToConstellationMessage::ResumeFocusAtSelection(webview_id) => {
+            EmbedderToConstellationMessage::ResumeFocusAtSelection(webview_id, finish) => {
                 if let Some(context) = self
                     .browsing_contexts
                     .get(&BrowsingContextId::from(webview_id))
@@ -1776,7 +1776,7 @@ where
                     let pipeline = context.pipeline_id;
                     self.send_message_to_pipeline(
                         pipeline,
-                        ScriptThreadMessage::ResumeFocusAtSelection(pipeline),
+                        ScriptThreadMessage::ResumeFocusAtSelection(pipeline, finish),
                         "Find result in a closed document",
                     );
                 }
@@ -4454,7 +4454,7 @@ where
     #[servo_tracing::instrument(skip_all)]
     fn handle_script_new_auxiliary(&mut self, load_info: AuxiliaryWebViewCreationRequest) {
         let AuxiliaryWebViewCreationRequest {
-            background,
+            target,
             load_data,
             opener_webview_id,
             opener_pipeline_id,
@@ -4477,7 +4477,7 @@ where
         self.constellation_to_embedder_proxy
             .send(ConstellationToEmbedderMsg::AllowOpeningWebView(
                 opener_webview_id,
-                background,
+                target,
                 webview_id_sender,
             ));
         let NewWebViewDetails {

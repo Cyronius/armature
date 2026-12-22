@@ -397,6 +397,14 @@ impl HeadedWindow {
         }
     }
 
+    fn reload(&self, view: &WebView) {
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.reload(view);
+        } else {
+            view.reload();
+        }
+    }
+
     /// The web chrome draws nothing at rest. A lone tap of Alt, or the pointer resting in the
     /// top-left corner of the window, asks it to show itself.
     fn track_chrome_summons(&self, window: &ServoShellWindow, event: &WindowEvent) {
@@ -667,8 +675,27 @@ impl HeadedWindow {
             self.focus_chrome(window, true);
             self.chrome_event("summon");
         };
+        if classic && key_event.event.key == Key::Named(NamedKey::Escape) {
+            self.chrome_event("dismissHint");
+        }
+        let zoom_from_chrome = classic && self.chrome_has_focus();
+        let zoom_in = || active_webview.set_page_zoom(active_webview.page_zoom() + 0.1);
         let mut handled = true;
         ShortcutMatcher::from_event(key_event.event.clone())
+            .optional_shortcut(zoom_from_chrome, CMD_OR_CONTROL, '=', zoom_in)
+            .optional_shortcut(zoom_from_chrome, CMD_OR_CONTROL, '+', zoom_in)
+            .optional_shortcut(
+                zoom_from_chrome,
+                CMD_OR_CONTROL | Modifiers::SHIFT,
+                '+',
+                zoom_in,
+            )
+            .optional_shortcut(zoom_from_chrome, CMD_OR_CONTROL, '-', || {
+                active_webview.set_page_zoom(active_webview.page_zoom() - 0.1);
+            })
+            .optional_shortcut(zoom_from_chrome, CMD_OR_CONTROL, '0', || {
+                active_webview.set_page_zoom(1.0);
+            })
             .optional_shortcut(
                 classic,
                 Modifiers::empty(),
@@ -905,13 +932,13 @@ impl HeadedWindow {
                 },
             )
             .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, 'R', || {
-                active_webview.reload()
+                self.reload(&active_webview)
             })
             .optional_shortcut(
                 self.chrome_has_focus(),
                 Modifiers::empty(),
                 Key::Named(NamedKey::F5),
-                || active_webview.reload(),
+                || self.reload(&active_webview),
             )
             .shortcut(CMD_OR_CONTROL, 'Q', || state.schedule_exit())
             .otherwise(|| handled = false);
@@ -1621,9 +1648,9 @@ impl PlatformWindow for HeadedWindow {
             .shortcut(CMD_OR_CONTROL, '0', || {
                 webview.set_page_zoom(1.0);
             })
-            .shortcut(CMD_OR_CONTROL, 'R', || webview.reload())
+            .shortcut(CMD_OR_CONTROL, 'R', || self.reload(webview))
             .shortcut(Modifiers::empty(), Key::Named(NamedKey::F5), || {
-                webview.reload()
+                self.reload(webview)
             })
             // A page may use these keys itself (bold, for one), so they open panels only if it does not.
             .optional_shortcut(
