@@ -254,6 +254,25 @@ impl DocumentFocusHandler {
             .update_keyboard_link_status(target);
     }
 
+    // From <https://html.spec.whatwg.org/multipage/#selector-focus>
+    // > For the purposes of the CSS :focus pseudo-class, an element has the focus when:
+    // >  - it is not itself a navigable container; and
+    // >  - any of the following are true:
+    // >    - it is one of the elements listed in the current focus chain of the top-level
+    // >      traversable; or
+    // >    - its shadow root shadowRoot is not null and shadowRoot is the root of at least one
+    // >      element that has the focus.
+    //
+    // We are trying to accomplish the last requirement here, by walking up the tree and
+    // marking each shadow host as focused.
+    fn recursively_set_focus_status(no_gc: &NoGC, element: &Element, new_state: bool) {
+        if let Some(shadow_root) = element.containing_shadow_root() {
+            Self::recursively_set_focus_status(no_gc, &shadow_root.Host(), new_state);
+        }
+        // Set the innermost element last so :focus-within reaches it too.
+        element.set_focus_state(no_gc, new_state);
+    }
+
     /// Set the element that currently has focus and update the focus state for both the previously
     /// set element (if any) and the new one, as well as the new one. This will not do anything if
     /// the new element is the same as the previous one. Note that this *will not* fire any focus
@@ -267,38 +286,15 @@ impl DocumentFocusHandler {
             .layout()
             .set_force_accessibility_update_if_active();
 
-        // From <https://html.spec.whatwg.org/multipage/#selector-focus>
-        // > For the purposes of the CSS :focus pseudo-class, an element has the focus when:
-        // >  - it is not itself a navigable container; and
-        // >  - any of the following are true:
-        // >    - it is one of the elements listed in the current focus chain of the top-level
-        // >      traversable; or
-        // >    - its shadow root shadowRoot is not null and shadowRoot is the root of at least one
-        // >      element that has the focus.
-        //
-        // We are trying to accomplish the last requirement here, by walking up the tree and
-        // marking each shadow host as focused.
-        fn recursively_set_focus_status(no_gc: &NoGC, element: &Element, new_state: bool) {
-            element.set_focus_state(no_gc, new_state);
-
-            let Some(shadow_root) = element.containing_shadow_root() else {
-                return;
-            };
-            recursively_set_focus_status(no_gc, &shadow_root.Host(), new_state);
-        }
-
         if let Some(previously_focused_element) = self.focused_area.borrow().element() {
-            recursively_set_focus_status(no_gc, previously_focused_element, false);
+            Self::recursively_set_focus_status(no_gc, previously_focused_element, false);
             previously_focused_element.set_focusring_state(no_gc, false);
         }
-        if let Some(newly_focused_element) = new_focusable_area.element() {
-            recursively_set_focus_status(no_gc, newly_focused_element, true);
+        let active = self.window.webview_state().has_system_focus.get();
+        if active && let Some(element) = new_focusable_area.element() {
+            Self::recursively_set_focus_status(no_gc, element, true);
         }
-        self.indicate_focus(
-            no_gc,
-            &new_focusable_area,
-            self.window.webview_state().has_system_focus.get(),
-        );
+        self.indicate_focus(no_gc, &new_focusable_area, active);
 
         *self.focused_area.borrow_mut() = new_focusable_area;
     }
@@ -1119,6 +1115,11 @@ impl DocumentFocusHandler {
         }
 
         rooted!(&in(cx) let focused_area = self.focused_area().clone());
+        // The active element and caret survive a trip to the browser
+        // controls, but the page no longer owns the keyboard.
+        if let Some(element) = focused_area.element() {
+            Self::recursively_set_focus_status(cx.no_gc(), element, gained_focus);
+        }
         self.indicate_focus(cx.no_gc(), &focused_area, gained_focus);
         rooted!(&in(cx) let new_focus_chain = if gained_focus {
             self.current_focus_chain()
