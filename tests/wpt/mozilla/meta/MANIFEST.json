@@ -13405,6 +13405,13 @@
       {}
      ]
     ],
+    "detached-parser-layout.html": [
+     "6fe06834865592bb16f4d5e0ea48516a16cc64b5",
+     [
+      null,
+      {}
+     ]
+    ],
     "empty-keyframes.html": [
      "9f8935fb7f51219bb3ee07335e208a63c9edde81",
      [
@@ -13469,7 +13476,7 @@
      ]
     ],
     "inline-control-baselines.html": [
-     "0d70fdcb06ba2e1e54c5c57c0dcd907ce0d3d46c",
+     "396806559e98e31535ed1797c7698f17e26dbdbe",
      [
       null,
       {}
@@ -13515,6 +13522,15 @@
      [
       null,
       {}
+     ]
+    ],
+    "tab-reveals-clipped-control.html": [
+     "269a2d6eb1a72e04ce16f872ed359b14db8b356a",
+     [
+      null,
+      {
+       "testdriver": true
+      }
      ]
     ],
     "test-font-family-parsing.html": [

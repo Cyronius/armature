@@ -51,6 +51,18 @@ check(find("taxi", false, false)[0] === 2 && document.activeElement===memo &&
 check(find("taxi", true, false)[0] === 1 && document.activeElement===draft, "return to previous field");
 check(search("old words")[1] === 0, "ignore obsolete textarea default");
 check(draft.value==="taxi 51" && memo.value==="Second taxi", "search preserves drafts");
+const inspect = text => find(text, false, false, 0, false, false, false, true);
+const selectedText = () => String(getSelection().getRangeAt(0));
+search("river");
+check(inspect("river")[0] === 1 && selectedText() === "River", "verify the current match");
+getSelection().collapse(first, first.textContent.indexOf("River"));
+const cleared = inspect("river");
+check(cleared[0] === 0 && cleared[1] === 7 && getSelection().isCollapsed, "click clears the current index");
+getSelection().extend(first, first.textContent.indexOf("River") + 2);
+check(inspect("river")[0] === 0 && selectedText() === "Ri", "keep a partial selection");
+check(inspect("riverz")[1] === 0 && selectedText() === "Ri", "inspection miss keeps the selection");
+search("taxi");
+check(inspect("taxi")[0] === 1 && document.activeElement === draft, "retain the current field");
 console.log("DONE");
 </script>"""
 with tempfile.TemporaryDirectory() as tmp:
@@ -67,5 +79,5 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     log = run.stdout + run.stderr
     print(log)
-    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 17:
+    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 22:
         sys.exit("Check Find results and selection")

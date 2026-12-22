@@ -99,6 +99,34 @@ cover.checked = false;
 cover.indeterminate = true;
 restore(draft);
 check(!cover.checked && cover.indeterminate, "preserve a mixed state");
+const plan = document.body.appendChild(document.createElement("textarea"));
+plan.name = "plan";
+plan.defaultValue = "Max attempts";
+const hasPlan = snapshot => snapshot.fields.some(field => field.identity[3] === plan.name);
+check(!hasPlan(capture()), "skip untouched prefilled notes");
+plan.value = "Max attempts 5";
+plan.focus();
+plan.setSelectionRange(4, 12);
+const edit = capture();
+plan.blur();
+plan.defaultValue = plan.value = "Updated elsewhere";
+restore(edit);
+check(plan.value === "Updated elsewhere", "ignore changed default");
+plan.defaultValue = "Max attempts";
+restore(edit);
+check(plan.value === "Updated elsewhere", "respect newer page value");
+plan.value = plan.defaultValue;
+restore(edit);
+check(plan.value === "Max attempts 5" && document.activeElement === plan &&
+    plan.selectionStart === 4 && plan.selectionEnd === 12, "restore prefilled notes and selection");
+plan.value = "";
+const deletion = capture();
+plan.value = plan.defaultValue;
+restore(deletion);
+check(plan.value === "", "keep deliberate deletion");
+plan.defaultValue = "x".repeat(16384);
+plan.value = "small";
+check(!hasPlan(capture()), "include original note in capture budget");
 console.log("DONE");
 </script>"""
 with tempfile.TemporaryDirectory() as tmp:
@@ -115,5 +143,5 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     log = run.stdout + run.stderr
     print(log)
-    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 14:
+    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 20:
         sys.exit("Check closed-tab restoration")

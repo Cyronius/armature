@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Keyboard navigation reveals a partially clipped button</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/#sequential-focus-navigation">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<style>
+  #pane { overflow: auto; height: 200px; width: 300px }
+  button { display: block; height: 40px; width: 90px }
+</style>
+<div id="pane">
+  <button id="first">Start</button>
+  <div style="height:150px"></div>
+  <button id="save">Save</button>
+  <div style="height:300px"></div>
+</div>
+<script>
+promise_test(async () => {
+  const first = document.querySelector("#first");
+  const save = document.querySelector("#save");
+  const pane = document.querySelector("#pane");
+  first.focus();
+  const bounds = pane.getBoundingClientRect();
+  assert_less_than(save.getBoundingClientRect().top, bounds.bottom, "Top edge starts visible");
+  assert_greater_than(save.getBoundingClientRect().bottom, bounds.bottom, "Bottom edge starts clipped");
+  await test_driver.send_keys(first, "\ue004");
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  assert_equals(document.activeElement, save);
+  const finalRect = save.getBoundingClientRect();
+  assert_greater_than_equal(finalRect.top, bounds.top, "Top edge is visible");
+  assert_less_than_equal(finalRect.bottom, bounds.bottom, "Bottom edge is visible");
+}, "Tab reveals the full height of a partially visible control in a scroller");
+</script>

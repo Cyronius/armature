@@ -9,6 +9,26 @@ const typeText = value => {input.value=value;input.dispatchEvent(new Event('inpu
 const check = (name,ok) => console.log((ok?"PASS ":"FAIL ")+name);
 updateBrowser(state);
 updateChrome(testTabs);
+const validation = byId("validation");
+const message = 'Check <img src="x"> before sending';
+reportValidation({message, field:[32,60,320,25], zoom:2});
+let warningRect = validation.getBoundingClientRect();
+check("validation is plain text near the field", !validation.hidden && !validation.querySelector("img") &&
+  validation.textContent.includes(message) && warningRect.left===64 && warningRect.top===topHeight()+176);
+check("validation passes input through",JSON.parse(reported).regions?.some(r=>r.passThrough && r.x===64));
+reportValidation({message, field:[32,60,120,25], zoom:1});
+warningRect = validation.getBoundingClientRect();
+check("use room beside short fields",warningRect.left>152 && warningRect.top===topHeight()+60);
+reportValidation({message, field:[656,580,32,24], zoom:1});
+warningRect = validation.getBoundingClientRect();
+check("validation fits above low fields",warningRect.right<=712 && warningRect.bottom<=topHeight()+580);
+reportValidation(null);
+check("dismiss old message",validation.hidden && !validation.textContent.includes(message));
+check("announce the foreground title",byId("page-announcement").textContent===testTabs[0].title);
+updateChrome([{...testTabs[0],url:"https://example.org/return"},...testTabs.slice(1)]);
+updateChrome([{...testTabs[0],url:"https://example.org/return",title:"Return to work"},...testTabs.slice(1)]);
+check("wait for the restored page title",byId("page-announcement").textContent==="Return to work");
+updateChrome(testTabs);
 const strip = byId("tabs");
 const original = [...strip.children];
 strip.scrollLeft=300;
@@ -197,6 +217,9 @@ updateStatus(null);
 check("clear hover",byId("destination").hidden);
 openBrowserPanel("findNext");
 check("repeat Find after Escape",input.value==="missing" && !byId("find-controls").hidden);
+typeText("");
+openBrowserPanel("findNext");
+check("F3 in an empty Find repeats the last query",input.value==="missing" && input.selectionEnd===7);
 key(input,"Escape");
 openBrowserPanel("switcher");
 const remote = [{id:"other",window:1,title:"External",url:"https://example.org/external"}];
@@ -204,6 +227,7 @@ finishChromeRequest({id:nextId,result:remote});
 Promise.resolve().then(()=>{
 typeText("external");
 check("other window result",rows.length===1 && rows[0].sub===remote[0].url);
+check("keep tab search visible while typing",!byId("crumb").hidden && byId("crumb").textContent==="Tabs");
 check("switcher single match",byId("foot").textContent.includes("1 match")&&byId("foot").textContent.includes("Enter to switch"));
 key(input,"Enter");
 check("switch window",messages.some(m=>m.op==="switchWindowTab"&&m.tab==="other"&&m.id));
@@ -391,8 +415,11 @@ check("Find survives copying address",view==="find" && input.value==="river" && 
 key(input,"Escape");
 check("finish Find in active tab",messages.some(m=>m.op==="finishFind"&&m.tab===first.id));
 openBrowserPanel("find");
-check("reopen Find selects old query and count",input.value==="river" && input.selectionStart===0 &&
-  input.selectionEnd===5 && byId("find-count").textContent==="1 of 4");
+check("reopen Find selects the query and checks the live selection",input.value==="river" && input.selectionStart===0 &&
+  input.selectionEnd===5 && messages.some(m=>m.op==="find" && m.inspect && m.text==="river"));
+findState={text:"river",at:0,count:4};
+render();
+check("no current index after a page click",byId("find-count").textContent==="4 matches");
 updateStatus("https://example.org/preview");
 runFind(false);
 check("Find removes the previous link preview",!hoveredDestination && !byId("destination").textContent.endsWith("/preview"));
@@ -479,6 +506,20 @@ check("keyboard zoom row",document.activeElement===byId("menu-percent"));
 byId("menu-percent").click();
 check("inline reset",messages.at(-1).op==="resetZoom");
 closeMenu();
+shownDialog={id:101,kind:"menu",items:[
+  {label:"Open Link in New View",enabled:true},{separator:true},
+  {label:"Cut",enabled:false},{label:"Copy",enabled:false},{label:"Paste",enabled:false},{separator:true},
+  {label:"Back",enabled:true}
+]};
+drawMenu(shownDialog);
+check("link menu names the destination",menuItems[0].textContent==="Open Link in New Tab" &&
+  byId("dialog-menu").childElementCount===3);
+menuItems[1].click();
+check("menu answers retain original positions",messages.at(-1).op==="dialogResponse"&&messages.at(-1).index===6);
+shownDialog.items[4].enabled=true;
+drawMenu(shownDialog);
+check("retain edit commands in editors",byId("dialog-menu").childElementCount===7 && menuItems[1].textContent==="Paste");
+shownDialog=null;
 console.log("DONE");
 });
 });

@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Parsing an inert quirks document must not change the active document's layout mode</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/#dom-domparser-parsefromstring">
+<link rel="help" href="https://quirks.spec.whatwg.org/#the-percentage-height-calculation-quirk">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+function measure() {
+  const outer = document.createElement("div");
+  outer.style.height = "600px";
+  outer.innerHTML = '<div><div style="position:relative;top:calc(100% - 47px);height:70px"></div></div>';
+  document.body.append(outer);
+  const parent = outer.firstChild;
+  const offset = parent.firstChild.getBoundingClientRect().top - parent.getBoundingClientRect().top;
+  outer.remove();
+  return offset;
+}
+test(() => {
+  assert_equals(measure(), 0, "Initial inset");
+  const parser = new DOMParser();
+  const doc = parser.parseFromString("<p>sample", "text/html");
+  assert_equals(doc.compatMode, "BackCompat", "Parsed document mode");
+  assert_equals(document.compatMode, "CSS1Compat", "Active document mode");
+  assert_equals(measure(), 0, "Inset under an auto-height parent after parsing");
+}, "Parsing legacy HTML does not enable percentage height quirks on the caller");
+</script>

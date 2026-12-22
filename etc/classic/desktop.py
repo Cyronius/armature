@@ -10,10 +10,13 @@ import time
 import sys
 import tempfile
 
-if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] not in ("--verify", "--accessibility")):
-    sys.exit("usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY [--verify|--accessibility]")
+if len(sys.argv) not in (3, 4) or (
+    len(sys.argv) == 4 and sys.argv[3] not in ("--verify", "--accessibility", "--timing")
+):
+    sys.exit("usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY [--verify|--accessibility|--timing]")
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
+timing = sys.argv[3:] == ["--timing"]
 root = Path(sys.argv[2]).resolve()
 root.mkdir(parents=True, exist_ok=True)
 test = Path(tempfile.mkdtemp(dir=root, prefix="session-"))
@@ -104,6 +107,17 @@ with open(test / "session.log", "w") as log:
             '<!doctype html><title>Line spacing</title><p>One<br style="display:block">Two</p>'
         )
         url = (test / "demo.html").as_uri()
+        if timing:
+            # A distinct header color makes the document swap observable in
+            # X11 without instrumentation or clocks inside either browser.
+            for slug, title, color in (("demo", "Schedule", "234b75"), ("notes", "Minutes", "7c3826")):
+                (test / f"{slug}.html").write_text(
+                    f"""<!doctype html><meta charset="utf-8"><title>{title}</title>
+<style>body{{margin:0;font:18px/1.5 system-ui}} header{{background:#{color};color:white;padding:24px 48px}}
+a{{display:block;padding:16px 48px}}p{{margin:1em 48px}}</style>
+<header>{title}</header><a href="notes.html">Open minutes</a>"""
+                    + "".join(f"<p>{i}. Review the release timeline with the project leads.</p>" for i in range(500))
+                )
         if accessibility:
             (test / "demo.html").write_text(
                 """<!doctype html><meta charset=utf-8><title>Facilities rota</title>
@@ -111,8 +125,10 @@ with open(test / "session.log", "w") as log:
 <h1>Facilities</h1><p>Choose an area and record the key tag.</p>
 <a href="lines.html">Entrance</a><div style="height:800px"></div>
 <p><a href="lines.html">Staff lockers</a></p>
-<label>Key tag <input size=6></label>
-<button onclick="document.title = this.textContent = 'Recorded ' + document.querySelector('input').value">Record</button>"""
+<form onsubmit="event.preventDefault();document.title = this.querySelector('button').textContent =
+    'Recorded ' + this.querySelector('input').value">
+<label for="key">Key tag</label> <input id="key" size=6 required>
+<button>Record</button></form>"""
             )
             (test / "lines.html").write_text("<!doctype html><title>Keys</title><p>Pick up key tag 25.</p>")
         if verify:
@@ -182,7 +198,7 @@ setInterval(() => {
             args = [sys.argv[1], "--window-size=1000x740", "--web-chrome", "--config-dir=" + str(test / "profile"), url]
         app = sp.Popen(args, env=appenv, stdout=log, stderr=log)
         time.sleep(3)
-        click(140, 200)
+        click(140, 310 if timing else 200)
         from ctypes import c_ulong, c_int, byref
 
         child = c_ulong()
@@ -193,6 +209,60 @@ setInterval(() => {
         assert child.value
         lib.XSetInputFocus(d, child, 1, 0)
         lib.XSync(d, 0)
+        if timing:
+            from statistics import median
+
+            lib.XGetImage.restype = c_void_p
+            lib.XGetPixel.restype = c_ulong
+
+            def pixel():
+                image = lib.XGetImage(d, child, 610, 135, 1, 1, c_ulong(-1), 2)
+                if not image:
+                    raise RuntimeError("Could not read the test window")
+                try:
+                    return lib.XGetPixel(c_void_p(image), 0, 0) & 0xFFFFFF
+                finally:
+                    lib.XDestroyImage(c_void_p(image))
+
+            # The original shell activated middle-clicked links. Normalize
+            # the selected tab before the four untimed warm-up switches.
+            xt.XTestFakeMotionEvent(d, -1, 132, 195, 0)
+            xt.XTestFakeButtonEvent(d, 2, 1, 0)
+            xt.XTestFakeButtonEvent(d, 2, 0, 0)
+            lib.XSync(d, 0)
+            time.sleep(1)
+            if pixel() == 0x7C3826:
+                key(37, 23)
+            shot("schedule")
+            samples = []
+            with (test / "switch.tsv").open("w") as output:
+                print("trial\texpected\tobserved\telapsed_ms", file=output)
+                for trial in range(-4, 100):
+                    source, target = (0x7C3826, 0x234B75) if trial % 2 else (0x234B75, 0x7C3826)
+                    if pixel() != source:
+                        shot("unexpected")
+                        sys.exit(f"Unexpected source document at trial {trial}, pixel {pixel():06x}")
+                    start = time.perf_counter_ns()
+                    for code, down in ((37, 1), (23, 1), (23, 0), (37, 0)):
+                        xt.XTestFakeKeyEvent(d, code, down, 0)
+                    lib.XFlush(d)
+                    while True:
+                        observed = pixel()
+                        elapsed = (time.perf_counter_ns() - start) / 1e6
+                        if observed == target or elapsed >= 2000:
+                            break
+                        time.sleep(0.002)
+                    print(f"{trial}\t{target:06x}\t{observed:06x}\t{elapsed:.3f}", file=output, flush=True)
+                    if observed != target:
+                        shot("timeout")
+                        sys.exit(f"Tab switch timed out at trial {trial}")
+                    if trial == -4:
+                        shot("minutes")
+                    if trial >= 0:
+                        samples.append(elapsed)
+                    time.sleep(0.18 + 0.007 * (trial % 5))
+            print(f"Ctrl+Tab n={len(samples)} median={median(samples):.1f} p95={sorted(samples)[94]:.1f} ms")
+            sys.exit(0)
         if accessibility:
             import gi
 
@@ -235,6 +305,8 @@ setInterval(() => {
             key(9)
             key(23)
             shot("entry")
+            key(36)
+            shot("required")
             key(11)
             key(14)
             key(23)

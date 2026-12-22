@@ -88,6 +88,11 @@ def desktop(binary, output):
             raise SystemExit("The key tag paragraph was unavailable through AT-SPI Text")
         if "25" not in "".join(typed):
             raise SystemExit("Missing AT-SPI text insertion events for the key tag")
+        if binary != "firefox":
+            if "Keys" not in feedback or "Facilities rota" not in feedback[feedback.index("Keys") + 1 :]:
+                raise SystemExit("Missing document announcements after navigation or Back")
+            if not any("This field is required." in value for value in feedback):
+                raise SystemExit("Missing required field announcement")
         if binary != "firefox" and not any(
             value == "No matches" and "1 of 1" in feedback[i + 1 :] for i, value in enumerate(feedback)
         ):
