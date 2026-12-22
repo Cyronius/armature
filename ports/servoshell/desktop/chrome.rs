@@ -547,6 +547,14 @@ impl WebViewDelegate for ChromeDelegate {
         }
     }
 
+    fn request_focus_traversal(&self, view: WebView, forward: bool) {
+        if let Some(window) = self.window.upgrade() &&
+            let Some(headed) = window.platform_window().as_headed_window()
+        {
+            headed.traverse_focus(&window, &view, forward);
+        }
+    }
+
     fn notify_cursor_changed(&self, view: WebView, cursor: Cursor) {
         if let Some(window) = self.window.upgrade() &&
             let Some(headed) = window.platform_window().as_headed_window()
@@ -1087,9 +1095,14 @@ pub(crate) struct Chrome {
     /// How the interface has arranged this window's tabs into lines. It is opaque to the shell,
     /// which only keeps it with the session.
     pub(crate) lines: RefCell<Value>,
+    // Only this active tab can route Ctrl+W to a multi-tab selection.
+    pub(crate) selection_owner: Cell<Option<WebViewId>>,
     // The keyboard follows the rendered strip. Keep the creation-order snapshot
     // too so a close or a new tab invalidates stale indices immediately.
     pub(crate) strip_order: RefCell<(Vec<WebViewId>, Vec<WebViewId>)>,
+    // Cancellation can only remove the exact addition made by this window.
+    fresh_bookmark: RefCell<Option<Value>>,
+    removed_bookmark: RefCell<Option<(Instant, usize, Value)>>,
     /// The interface is dragging something and wants to be told where the pointer is until the
     /// button comes up, because the pointer leaves its view as it drags.
     pub(crate) capture: Cell<bool>,
@@ -1160,6 +1173,9 @@ impl Chrome {
             surface: Cell::default(),
             window_size: Cell::default(),
             lines: RefCell::new(Value::Null),
+            selection_owner: Cell::new(None),
+            fresh_bookmark: RefCell::default(),
+            removed_bookmark: RefCell::default(),
             strip_order: RefCell::default(),
             capture: Cell::new(false),
             icons: RefCell::new(HashMap::new()),
@@ -1934,6 +1950,10 @@ impl Chrome {
                 data.drawer_pinned = request["pinned"] == true;
                 data.save(window.is_privacy());
             },
+            Some("tabSelection") => {
+                self.selection_owner
+                    .set(target_view(window, &request["tab"]).map(|view| view.id()));
+            },
             Some("tabOrder") => {
                 let all = window.webview_ids();
                 let mut by_id: HashMap<_, _> = all.iter().map(|id| (id.to_string(), *id)).collect();
@@ -2134,8 +2154,33 @@ impl Chrome {
                     let Some(url) = request["url"].as_str().and_then(bookmark_url)
                 {
                     let mut data = state.browser_data.borrow_mut();
-                    data.bookmarks.retain(|entry| entry["url"] != url.as_str());
-                    data.save(false);
+                    if let Some(index) = data
+                        .bookmarks
+                        .iter()
+                        .position(|entry| entry["url"] == url.as_str())
+                    {
+                        let removed = data.bookmarks.remove(index);
+                        self.removed_bookmark
+                            .replace(Some((Instant::now(), index, removed)));
+                        data.save(false);
+                    }
+                }
+            },
+            Some("restoreBookmark") if !window.is_privacy() => {
+                if let Some((when, index, removed)) = self.removed_bookmark.take() &&
+                    when.elapsed() < std::time::Duration::from_secs(60) &&
+                    request["url"] == removed["url"]
+                {
+                    let mut data = state.browser_data.borrow_mut();
+                    if !data
+                        .bookmarks
+                        .iter()
+                        .any(|entry| entry["url"] == removed["url"])
+                    {
+                        let index = index.min(data.bookmarks.len());
+                        data.bookmarks.insert(index, removed);
+                        data.save(false);
+                    }
                 }
             },
             Some("renameBookmark") => {
@@ -2170,17 +2215,24 @@ impl Chrome {
                         return;
                     }
                     let mut data = state.browser_data.borrow_mut();
+                    let fresh = self.fresh_bookmark.take();
                     if let Some(index) = data
                         .bookmarks
                         .iter()
                         .position(|item| item["url"] == url.as_str())
                     {
-                        if request["add"].is_null() {
+                        if request["add"].is_null() &&
+                            (request["cancel"] != true ||
+                                fresh.as_ref() == data.bookmarks.get(index))
+                        {
                             data.bookmarks.remove(index);
                         }
                     } else if request["remove"].is_null() {
-                        data.bookmarks
-                            .insert(0, json!({"url":url.as_str(),"title":view.page_title()}));
+                        let entry = json!({"url":url.as_str(),"title":view.page_title()});
+                        if !request["add"].is_null() {
+                            self.fresh_bookmark.replace(Some(entry.clone()));
+                        }
+                        data.bookmarks.insert(0, entry);
                     }
                     data.save(false);
                 }
@@ -2217,7 +2269,14 @@ impl Chrome {
                     view.finish_find();
                 }
             },
-            Some("focusPage") => focus_page(window),
+            Some("focusPage") => {
+                focus_page(window);
+                if let Some(forward) = request["forward"].as_bool() &&
+                    let Some(view) = window.active_webview()
+                {
+                    view.focus_sequentially(forward);
+                }
+            },
             Some("dialogResponse") => self.answer_dialog(&request),
             Some("focusChrome") => {
                 if let Some(headed) = window.platform_window().as_headed_window() {

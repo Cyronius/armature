@@ -31,7 +31,7 @@
   [hidden] { display: none !important; }
   button, input { font: inherit; color: inherit; }
   button { border: 0; padding: 0; background: none; cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  :focus-visible, #classic .from-page:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
   ::selection { background: var(--selection); color: var(--text); }
   svg { width: 16px; height: 16px; flex: none; display: block; }
 
@@ -111,7 +111,7 @@
   .row.head .title { font-weight: 600; }
   .rail { margin: 0 -4px 0 -6px; }
   .count { flex: none; color: var(--faint); font-variant-numeric: tabular-nums; }
-  /* The engine does not draw text-overflow: ellipsis yet, so a long title fades out instead. */
+  /* Classic overrides this fade on its strip and menu rows. */
   .title { position: relative; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
   .title::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 28px; background: linear-gradient(to right, transparent, var(--row)); }
   .sub, .key { flex: none; max-width: 220px; overflow: hidden; white-space: nowrap; color: var(--faint); font-variant-numeric: tabular-nums; }
@@ -264,9 +264,20 @@
   .tab:hover { --row: color-mix(in srgb, var(--hover) 55%, var(--frame)); color: var(--text); }
   .tab .title, #appmenu .title { text-overflow: ellipsis; }
   .tab .title::after, #appmenu .title::after { display: none; }
-  .tab[aria-selected="true"] { min-width: 156px; --row: var(--toolbar); color: var(--text); box-shadow: inset 0 3px 0 var(--accent), 0 0 0 1px var(--line); }
-  .tab .close { display: none; margin-left: -4px; }
-  #tabs.roomy .tab .close, .tab:hover .close, .tab[aria-selected="true"] .close { display: grid; }
+  .tab[aria-current] { min-width: 156px; --row: var(--toolbar); color: var(--text); box-shadow: inset 0 3px 0 var(--accent), 0 0 0 1px var(--line); }
+  #tabs.tiled .tab { flex: none; width: var(--tab-cell); min-width: 0; }
+  .tab .close { display: none; width: 24px; height: 24px; color: var(--dim); margin-left: -4px; }
+  .tab.marked { --row: var(--active); color: var(--text); box-shadow: inset 0 0 0 2px var(--accent); }
+  .tab.marked[aria-current] { --row: var(--toolbar); box-shadow: inset 0 0 0 2px var(--accent), inset 0 5px 0 var(--accent); }
+  #strip.selecting .tab:focus-visible { outline: 1px dashed var(--text); outline-offset: -5px; }
+  .tab.menu-target { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #selection-count { flex: none; padding: 0 8px; height: 30px; border-radius: 6px; color: var(--accent); font-weight: 600; }
+  #selection-count:hover { background: var(--hover); }
+  #pins { display: flex; flex: none; max-width: 32%; gap: 2px; overflow: hidden; }
+  #pins .tab { width: 44px; flex: none; min-width: 44px; padding: 0; justify-content: center; }
+  #pins .tab .title, #pins .tab .close { display: none; }
+  #pins .tab::after { content: ""; position: absolute; bottom: 2px; width: 10px; height: 2px; border-radius: 1px; background: var(--dim); }
+  #tabs.roomy .tab .close, .tab:hover .close, .tab[aria-current] .close { display: grid; }
   .tab .close:hover { background: var(--active); color: var(--text); }
   .tab .route { position: absolute; right: 10px; bottom: 2px; left: 10px; height: 2px; border-radius: 1px; }
   .group-chip { display: flex; align-items: center; gap: 6px; flex: none; max-width: 140px; height: 24px; margin: 0 2px 0 4px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: var(--dim); overflow: hidden; white-space: nowrap; }
@@ -289,6 +300,9 @@
   #destination { position: absolute; z-index: 3; bottom: 0; left: var(--side-inset); max-width: min(78vw, calc(100vw - var(--side-inset)));
     padding: 4px 8px; font-size: 12px; color: var(--text); background: var(--toolbar); border: 1px solid var(--line-strong);
     white-space: nowrap; text-overflow: ellipsis; overflow: hidden; direction: ltr; pointer-events: none; }
+  #undo-bookmark { flex: none; color: var(--accent); padding: 0 8px; height: 30px; border-radius: 6px; font-weight: 600; }
+  #undo-bookmark:hover { background: var(--hover); }
+  #toolbar.finding #undo-bookmark { display: none; }
   #undo-tabs { display: flex; align-items: center; flex: none; gap: 6px; margin-left: auto; padding: 0 10px; height: 30px; color: var(--accent); font-weight: 600; border-radius: 6px; }
   /* Recovery must never displace another tab's close target. */
   #undo-tabs .shortcut { font-size: 11px; font-weight: 400; color: var(--dim); }
@@ -660,9 +674,11 @@
     <div id="strip">
       <button type="button" class="tool" id="tab-search" aria-label="Search open tabs" title="Search open tabs (Ctrl+Shift+A)"></button>
       <button type="button" class="tool scroll-tabs" id="scroll-start" aria-label="Scroll tabs left" hidden></button>
-      <div id="tabs" role="tablist" aria-label="Tabs"></div>
+      <div id="pins" role="tablist" aria-label="Pinned tabs" aria-multiselectable="true" hidden></div>
+      <div id="tabs" role="tablist" aria-label="Tabs" aria-multiselectable="true"></div>
       <button type="button" class="tool scroll-tabs" id="scroll-end" aria-label="Scroll tabs right" hidden></button>
       <button type="button" class="tool" id="newtab-button" aria-label="New tab" title="New tab (Ctrl+T)"></button>
+      <button type="button" id="selection-count" aria-live="polite" title="Clear tab selection (Esc)" hidden></button>
       <button type="button" id="undo-tabs" hidden></button>
     </div>
     <div id="toolbar" role="toolbar" aria-label="Navigation">
@@ -681,6 +697,7 @@
         <button type="button" id="zoom-level" hidden title="Reset zoom (Ctrl+0)"></button>
         <button type="button" class="tool star" id="star" hidden aria-pressed="false"></button>
       </div>
+      <button type="button" id="undo-bookmark" hidden>Undo removal</button>
       <div id="actions">
         <button type="button" class="tool" id="downloads-button" hidden aria-label="Downloads" title="Downloads"></button>
         <button type="button" class="tool" id="sidebar-button" aria-pressed="false" aria-label="Sidebar" title="Sidebar"></button>
@@ -765,6 +782,7 @@
     folder: '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.5 1.5h4.9A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/>',
     info: '<circle cx="8" cy="8" r="5.75"/><path d="M8 7.25v4M8 4.9v.01"/>',
     grip: '<path d="M6 4.5h.01M10 4.5h.01M6 8h.01M10 8h.01M6 11.5h.01M10 11.5h.01"/>',
+    pin: '<path d="M5 2h6M6 2v5L3.5 10h9L10 7V2M8 10v4"/>',
     drawer: '<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M6.2 3v10"/>',
     pencil: '<path d="m3 13 .7-2.9 7.2-7.2 2.2 2.2-7.2 7.2z"/>',
     globe: '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c2.2 2 2.2 9 0 11m0-11c-2.2 2-2.2 9 0 11"/>',
@@ -1002,7 +1020,7 @@
     });
     saved.tabs.forEach((entry, index) => {
       const parent = Number.isInteger(entry?.p) && entry.p >= 0 && entry.p < index ? tabs[entry.p].id : null;
-      placed.set(tabs[index].id, {group: ids[entry?.g] ?? ids[0] ?? newGroup(), parent});
+      placed.set(tabs[index].id, {group: ids[entry?.g] ?? ids[0] ?? newGroup(), parent, pin: entry?.pin === true});
     });
   }
   // A restored session brings its tabs back one at a time, so the saved arrangement is taken up
@@ -1025,7 +1043,7 @@
       groups: groups.map(({name, colour, folded}) => ({name, colour, folded})),
       tabs: tabs.map(tab => {
         const entry = placed.get(tab.id);
-        return {g: order.get(entry?.group) ?? 0, p: position.get(entry?.parent) ?? -1};
+        return {g: order.get(entry?.group) ?? 0, p: position.get(entry?.parent) ?? -1, pin: entry?.pin || undefined};
       }),
     };
     const encoded = JSON.stringify(data);
@@ -1043,7 +1061,7 @@
       if (live.has(id)) continue;
       if (classic && !browser.privacy) {
         const index = groups.findIndex(group => group.id === entry.group);
-        if (index >= 0) closedPlacements.set(id, {group: groups[index], index, parent: entry.parent});
+        if (index >= 0) closedPlacements.set(id, {group: groups[index], index, parent: entry.parent, pin: entry.pin});
         if (closedPlacements.size > 64) closedPlacements.delete(closedPlacements.keys().next().value);
       }
       // A closed tab hands its branch to the tab it came from.
@@ -1154,6 +1172,17 @@
     else for (const tab of targets) send("closeTab", {tab: tab.id});
   }
 
+  function closeBatch(targets) {
+    const batch = {};
+    for (const tab of targets) {
+      const entry = placed.get(tab.id);
+      if (!entry) continue;
+      const index = groups.findIndex(group => group.id === entry.group);
+      batch[tab.id] = {group: groups[index], index, parent: entry.parent, pin: entry.pin};
+    }
+    send("closeTabs", {tabs: batch});
+  }
+
   function confirmCloseTabs(targets, groupName) {
     if (!targets.length) return;
     const count = targets.length;
@@ -1164,14 +1193,7 @@
       {label},
       {icon: "undo", title: "Cancel", key: "Esc", run: () => {}},
       {icon: "close", title: action, run: () => {
-        const batch = {};
-        for (const tab of targets) {
-          const entry = placed.get(tab.id);
-          if (!entry) continue;
-          const index = groups.findIndex(group => group.id === entry.group);
-          batch[tab.id] = {group: groups[index], index, parent: entry.parent};
-        }
-        send("closeTabs", {tabs: batch});
+        closeBatch(targets);
       }},
     ], at, byKeyboard);
   }
@@ -1189,7 +1211,7 @@
     for (const {id, placement} of entries) {
       const {group, index, parent} = placement;
       if (!groups.some(item => item.id === group.id)) groups.splice(index, 0, group);
-      placed.set(id, {group: group.id, parent: ids.get(parent) ?? parent});
+      placed.set(id, {group: group.id, parent: ids.get(parent) ?? parent, pin: placement.pin});
     }
   };
   function reopenLabel() {
@@ -1624,10 +1646,7 @@
         }});
       list.push({icon: "bookmark", title: "View bookmarks", sub: classic ? "" : tabLocation({url: bookmarkBeingEdited}),
         key: "Ctrl+B", run: () => openSidebar("bookmarks")});
-      if (classic && justBookmarked) list.push({icon: "undo", title: "Undo bookmark", run: () => {
-        send("bookmark", {remove: bookmarkBeingEdited});
-        closeBar();
-      }});
+      if (classic && justBookmarked) list.push({icon: "undo", title: "Undo bookmark", key: "Esc", run: cancelNewBookmark});
     } else if (view === "rename") {
       const group = currentGroup();
       if (group) list.push({icon: "pencil", title: text ? `Name this ${classic ? "tab group" : "line"} ${text}` : `Type a name for this ${classic ? "tab group" : "line"}`, key: "Enter",
@@ -1905,8 +1924,8 @@
     const keys = searchingTabs ? (rows.length ? [tabCount, "Arrows to move", "Enter to switch", "Esc to close"] :
       ["Try part of the title or address", "Esc to close"]) :
       switching ? ["Arrows to move", "Enter to switch", leave] :
-      view === "bookmarkName" ? (justBookmarked && input.value === opened ?
-        ["Esc keeps bookmark", "Choose Undo to remove it"] : ["Enter to save name", "Esc keeps the original name"]) :
+      view === "bookmarkName" ? (justBookmarked ?
+        ["Enter to keep bookmark", "Esc to cancel"] : ["Enter to save name", "Esc keeps the original name"]) :
       view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       docked ? [leave, "Type for commands"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
@@ -2233,7 +2252,9 @@
       }
     } else if (event.key === "Escape") {
       event.preventDefault();
-      if (pristine && returnToFind && returnToFind.tab === active()?.id && returnToFind.url === active()?.url) {
+      if (classic && view === "bookmarkName" && justBookmarked) {
+        cancelNewBookmark();
+      } else if (pristine && returnToFind && returnToFind.tab === active()?.id && returnToFind.url === active()?.url) {
         const {text, state} = returnToFind;
         openBar("find", {value: text});
         if (state.text === text) { findState = state; render(); }
@@ -3077,6 +3098,7 @@
   });
   document.addEventListener("mousedown", event => {
     if (!classic) return;
+    clearTraversalRing();
     const inside = id => byId(id).contains(event.target);
     downloadsWereOpen = !byId("appmenu").hidden && menuAt?.id === "downloads" && inside("downloads-button");
     if (!byId("appmenu").hidden && !inside("appmenu") && !inside("menu-button")) closeMenu(false);
@@ -3087,12 +3109,9 @@
   document.addEventListener("keydown", event => {
     if (classic && !home && !settingsTab && !event.defaultPrevented && surface !== "dialog" &&
         byId("appmenu").hidden && byId("classic").contains(event.target)) {
-      const last = settings.bookmarksBar ? byId("bookbar").lastElementChild : null;
-      const leave = event.key === "Tab" && !event.shiftKey && !event.ctrlKey && !settings.sidebar &&
-        event.target === (last || byId("menu-button"));
-      if (leave || (event.key === "Escape" && !surface)) {
+      if (event.key === "Escape" && !surface) {
         event.preventDefault();
-        focusContent(leave);
+        focusContent();
         return;
       }
     }
@@ -3102,6 +3121,10 @@
     }
   });
 
+  function clearTraversalRing() {
+    byId("classic").querySelector(".from-page")?.classList.remove("from-page");
+  }
+  window.addEventListener("blur", clearTraversalRing);
   document.addEventListener("focusin", event => {
     clearPageHint();
     if (classic && surface === "bar" && event.target !== input && !byId("bar").contains(event.target) &&
@@ -3124,8 +3147,12 @@
     const search = byId("tab-search");
     const reserve = search.classList.contains("counted") ? search.offsetWidth - 30 : 0;
     const room = strip.clientWidth + (scrollStart.hidden ? 0 : 56) + reserve;
-    const overflow = strip.scrollWidth > room + 1;
-    const background = strip.querySelector('.tab[aria-selected="false"]');
+    // Keep one width across active and inactive tabs when scrolling a
+    // single line. This also keeps adjacent close targets still on switch.
+    const plain = !strip.querySelector(".group-chip");
+    const background = strip.querySelector('.tab:not([aria-current])');
+    const minimum = strip.childElementCount * 118 - 2 + (strip.querySelector(".tab[aria-current]") ? 40 : 0);
+    const overflow = (plain ? minimum : strip.scrollWidth) > room + 1;
     strip.classList.toggle("roomy", !overflow && background?.offsetWidth >= 170);
     scrollStart.hidden = scrollEnd.hidden = !overflow;
     const count = String(tabs.length);
@@ -3136,14 +3163,27 @@
       if (overflow) search.prepend(count);
       search.setAttribute("aria-label", overflow ? `Search ${count} open tabs` : "Search open tabs");
     }
-    strip.querySelector('.tab[aria-selected="true"]')?.scrollIntoView({block: "nearest", inline: "nearest"});
+    const tiled = plain && overflow;
+    strip.classList.toggle("tiled", tiled);
+    if (tiled) {
+      const available = strip.clientWidth + 2;
+      const count = Math.max(1, Math.floor(available / 118));
+      const pitch = Math.max(118, available / count);
+      const cell = (pitch - 2) + "px";
+      if (strip.style.getPropertyValue("--tab-cell") !== cell) strip.style.setProperty("--tab-cell", cell);
+      strip.pitch = pitch;
+      strip.page = Math.max(count - 1, 1) * pitch;
+    }
+    byId("strip").querySelector('.tab[aria-current]')?.scrollIntoView({block: "nearest", inline: "nearest"});
+    if (tiled) strip.scrollLeft = Math.round(strip.scrollLeft / strip.pitch) * strip.pitch;
     updateArrows();
   }
   byId("tabs").onscroll = updateArrows;
   for (const button of [scrollStart, scrollEnd]) {
     button.onclick = () => {
       const strip = byId("tabs");
-      strip.scrollLeft += Math.max(116, strip.clientWidth - 116) * (button === scrollStart ? -1 : 1);
+      const step = strip.classList.contains("tiled") ? strip.page : Math.max(116, strip.clientWidth - 116);
+      strip.scrollLeft += step * (button === scrollStart ? -1 : 1);
       updateArrows();
     };
   }
@@ -3156,7 +3196,7 @@
     for (const tab of candidates) {
       const title = titleOf(tab);
       const key = title.slice(0, 18);
-      const entry = {title, key};
+      const entry = {title, key, tab};
       labels.set(String(tab.id), entry);
       if (classic && seen.has(title)) {
         const first = seen.get(title);
@@ -3182,7 +3222,86 @@
     }
     return labels;
   }
-  function updateTabLabel(element, {title, label = title, hint = title}) {
+  const markedTabs = new Set();
+  const selectionCount = byId("selection-count");
+  let selectionOwner = null;
+  function stripNodes() {
+    return [...byId("strip").querySelectorAll(".tab")];
+  }
+  function syncSelection() {
+    const nodes = stripNodes();
+    const current = active()?.id;
+    const visible = new Set(nodes.map(node => node.dataset.tab));
+    if (selectionOwner !== current || [...markedTabs].some(id => !visible.has(id))) markedTabs.clear();
+    if (markedTabs.size < 2) markedTabs.clear();
+    selectionOwner = markedTabs.size ? current : null;
+    selectionCount.hidden = !markedTabs.size;
+    byId("strip").classList.toggle("selecting", markedTabs.size > 0);
+    selectionCount.textContent = markedTabs.size ? markedTabs.size + " selected ×" : "";
+    for (const node of nodes) {
+      const selected = markedTabs.has(node.dataset.tab);
+      const foreground = node.dataset.tab === current;
+      node.classList.toggle("marked", selected);
+      node.setAttribute("aria-selected", String(foreground || selected));
+      const close = node.querySelector(".close");
+      close.title = selected ? "Close " + markedTabs.size + " tabs (Ctrl+W)" : foreground ? "Close tab (Ctrl+W)" : "Close tab";
+      close.setAttribute("aria-label", selected ? close.title : "Close " + node.getAttribute("aria-label"));
+    }
+    send("tabSelection", {tab: selectionOwner});
+    fitStrip();
+  }
+  function clearSelection() {
+    if (!markedTabs.size) return;
+    markedTabs.clear();
+    syncSelection();
+  }
+  selectionCount.onclick = clearSelection;
+  function markTab(event, id) {
+    const toggle = event.ctrlKey || event.metaKey;
+    if (!toggle && !event.shiftKey) {
+      clearSelection();
+      return false;
+    }
+    const current = active()?.id;
+    const nodes = stripNodes();
+    const ids = nodes.map(node => node.dataset.tab);
+    if (!ids.includes(current) || !ids.includes(id)) return false;
+    // A pointer press in the strip preserves focus for address edits. If
+    // focus was on a different tab, anchor it on the current selection
+    // instead of leaving a third tab outlined and targeted by Delete.
+    if (event.type === "click" && document.activeElement?.matches(".tab")) {
+      nodes[ids.indexOf(current)].focus({preventScroll: true});
+    }
+    selectionOwner = current;
+    if (event.shiftKey) {
+      if (!toggle) markedTabs.clear();
+      const a = ids.indexOf(current), b = ids.indexOf(id);
+      for (const key of ids.slice(Math.min(a,b), Math.max(a,b)+1)) markedTabs.add(key);
+    } else if (markedTabs.has(id)) markedTabs.delete(id);
+    else markedTabs.add(id);
+    markedTabs.add(current);
+    syncSelection();
+    return true;
+  }
+  function closeInStrip(id) {
+    if (!markedTabs.has(id)) return send("closeTab", {tab: id});
+    const batch = tabs.filter(tab => markedTabs.has(tab.id));
+    clearSelection();
+    closeBatch(batch);
+  }
+  function setTabPin(id, pin) {
+    const entry = placed.get(id);
+    if (!entry) return;
+    clearSelection();
+    entry.pin = pin;
+    saveLines();
+    renderStrip();
+    if (pin) byId("pins").querySelector(`[data-tab="${id}"]`)?.scrollIntoView({inline:"nearest"});
+  }
+  function updateTabLabel(element, {title, label = title, tab}) {
+    const location = tabLocation(tab);
+    const hint = (placed.get(tab.id)?.pin ? "Pinned · " : "") + title +
+      (location && location !== title ? " · " + location : "");
     const text = element.querySelector(".title");
     if (text.textContent !== label) text.textContent = label;
     if (element.title === hint) return;
@@ -3196,6 +3315,7 @@
     const title = titleOf(tab);
     element.setAttribute("role", "tab");
     element.setAttribute("aria-selected", String(Boolean(tab.active)));
+    if (tab.active) element.setAttribute("aria-current", "page");
     element.tabIndex = tab.active ? 0 : -1;
     element.title = title;
     element.setAttribute("aria-label", title);
@@ -3207,14 +3327,15 @@
     close.title = tab.active ? "Close tab (Ctrl+W)" : "Close tab";
     close.innerHTML = svg("close");
     close.setAttribute("aria-label", "Close " + title);
-    close.onclick = event => { event.stopPropagation(); send("closeTab", {tab: tab.id}); };
+    close.onclick = event => { event.stopPropagation(); closeInStrip(tab.id); };
     element.append(close);
     if (colour) {
       const route = make("i", "route");
       route.style.background = colour;
       element.append(route);
     }
-    element.onclick = () => {
+    element.onclick = event => {
+      if (markTab(event, tab.id)) return;
       // Selecting the already active tab has no updateChrome transition.
       // Dismiss its suggestions before the shell hands focus to the page.
       if (active()?.id === tab.id) closeBar(false);
@@ -3222,17 +3343,25 @@
     };
     element.onauxclick = event => { if (event.button === 1) send("closeTab", {tab: tab.id}); };
     element.oncontextmenu = event => event.preventDefault();
-    element.onmousedown = event => { if (event.button === 2) openMenu(tabMenuRows(tab), {x: event.clientX, y: event.clientY}); };
+    const contextMenu = keyboard => {
+      const target = tabs.find(item => item.id === tab.id);
+      if (!target) return;
+      if (!markedTabs.has(tab.id)) clearSelection();
+      const rect = element.getBoundingClientRect();
+      openMenu(tabMenuRows(target), {x: rect.left, y: rect.bottom + 3}, keyboard);
+      element.classList.add("menu-target");
+    };
+    element.onmousedown = event => { if (event.button === 2) contextMenu(false); };
     element.onkeydown = event => {
       const step = {ArrowLeft: -1, ArrowRight: 1}[event.key];
       if (step) {
-        const all = [...byId("tabs").querySelectorAll(".tab")];
+        const all = stripNodes();
         all[(all.indexOf(element) + step + all.length) % all.length]?.focus();
       } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
-        const rect = element.getBoundingClientRect();
-        openMenu(tabMenuRows(tab), {x: rect.left, y: rect.bottom}, true);
-      } else if (event.key === "Enter" || event.key === " ") send("selectTab", {tab: tab.id});
-      else if (event.key === "Delete") send("closeTab", {tab: tab.id});
+        contextMenu(true);
+      } else if (event.key === "Enter" || event.key === " ") {
+        if (!markTab(event, tab.id)) send("selectTab", {tab: tab.id});
+      } else if (event.key === "Delete") closeInStrip(tab.id);
       else return;
       event.preventDefault();
     };
@@ -3240,7 +3369,7 @@
   }
   function renderStrip() {
     const named = groups.length > 1 || groups.some(group => group.name);
-    const signature = JSON.stringify([themeId, named, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.loading, tab.icon?.length, placed.get(tab.id)?.group])]);
+    const signature = JSON.stringify([themeId, named, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.loading, tab.icon?.length, placed.get(tab.id)?.group, placed.get(tab.id)?.pin])]);
     const strip = byId("tabs");
     const resized = stripWidth !== windowWidth;
     if (!undoTabs.hidden) placeUndo();
@@ -3251,7 +3380,7 @@
       stripTabs = tabs;
       // A background title update must not move the strip or replace a pressed tab.
       const titles = stripLabels();
-      for (const element of strip.querySelectorAll(".tab")) {
+      for (const element of stripNodes()) {
         updateTabLabel(element, titles.get(element.dataset.tab));
       }
       return;
@@ -3259,10 +3388,12 @@
     stripTabs = tabs;
     stripDrawn = signature;
     const titles = stripLabels();
-    const held = document.activeElement?.closest?.("#tabs .tab")?.dataset.tab;
+    const held = document.activeElement?.closest?.("#strip .tab")?.dataset.tab;
     // Retain the live buttons, SVG images and keyboard focus of unchanged tabs.
     // A burst of Ctrl+T should create one tab node per key, not rebuild every icon.
-    const reusable = new Map([...strip.querySelectorAll(".tab")].map(node => [node.dataset.tab, node]));
+    const reusable = new Map(stripNodes().map(node => [node.dataset.tab, node]));
+    const pins = byId("pins");
+    let pinCursor = pins.firstChild;
     let cursor = strip.firstChild;
     const place = node => {
       if (cursor === node) cursor = node.nextSibling;
@@ -3281,22 +3412,34 @@
         place(chip);
       }
       for (const {tab} of line) {
-        if (group.folded && !tab.active) continue;
-        const colour = named && routeOf(group);
+        const pin = placed.get(tab.id)?.pin;
+        if (group.folded && !tab.active && !pin) continue;
+        const colour = !pin && named && routeOf(group);
         const key = JSON.stringify([colour, tab.url, tab.loading, tab.icon?.length]);
         let node = reusable.get(String(tab.id));
         if (!node || node.graphic !== key) {
           node = tabElement(tab, colour);
           node.graphic = key;
         } else {
-          if (node.getAttribute("aria-selected") !== String(Boolean(tab.active))) {
+          if (node.hasAttribute("aria-current") !== Boolean(tab.active)) {
+            if (tab.active) node.setAttribute("aria-current", "page");
+            else node.removeAttribute("aria-current");
             node.setAttribute("aria-selected", String(Boolean(tab.active)));
             node.tabIndex = tab.active ? 0 : -1;
             node.querySelector(".close").title = tab.active ? "Close tab (Ctrl+W)" : "Close tab";
           }
         }
         updateTabLabel(node, titles.get(String(tab.id)));
-        place(node);
+        if (pin) {
+          if (pinCursor === node) pinCursor = node.nextSibling;
+          else {
+            if (cursor === node) cursor = cursor.nextSibling;
+            pins.insertBefore(node, pinCursor);
+          }
+        } else {
+          if (pinCursor === node) pinCursor = pinCursor.nextSibling;
+          place(node);
+        }
       }
     }
     while (cursor) {
@@ -3304,8 +3447,15 @@
       cursor = cursor.nextSibling;
       obsolete.remove();
     }
-    const visible = [...strip.querySelectorAll(".tab")].map(node => node.dataset.tab);
-    const order = JSON.stringify([tabs.length, visible]);
+    while (pinCursor) {
+      const obsolete = pinCursor;
+      pinCursor = pinCursor.nextSibling;
+      obsolete.remove();
+    }
+    pins.hidden = !pins.firstChild;
+    const visible = stripNodes().map(node => node.dataset.tab);
+    if (markedTabs.size) syncSelection();
+    const order = JSON.stringify([tabs.length, visible, pins.childElementCount]);
     // Plain tabs have fixed flex bases. Changing which one is active
     // doesn't change their total minimum width. Avoid a synchronous
     // layout and scrollIntoView on a strip that already fits.
@@ -3314,7 +3464,7 @@
       lastOrder = order;
       send("tabOrder", {visible, count: tabs.length});
     }
-    if (held) strip.querySelector(`[data-tab="${held}"]`)?.focus();
+    if (held) byId("strip").querySelector(`[data-tab="${held}"]`)?.focus();
     if (needsFit) fitStrip();
   }
   let bookbarDrawn = "";
@@ -3462,6 +3612,11 @@
   }
   byId("zoom-level").onclick = () => send("resetZoom");
   let bookmarkBeingEdited, bookmarkSource, pendingBookmark, pendingName;
+  function cancelNewBookmark() {
+    if (!justBookmarked || view !== "bookmarkName") return;
+    send("bookmark", {remove: bookmarkBeingEdited, cancel: true});
+    closeBar();
+  }
   function saveBookmarkName() {
     const title = Array.from(input.value.trim()).slice(0, 512).join("");
     if (!title || (classic && input.value === opened)) return;
@@ -3483,13 +3638,26 @@
     openBar("bookmarkName", {value: titleOf(entry)});
     input.select();
   }
-  function bookmarkMenu(entry, at, keyboard, saved = false) {
+  let removedTimer;
+  function removeBookmark(entry) {
+    const undo = byId("undo-bookmark");
     const url = entry.url;
+    send("removeSavedBookmark", {url});
+    undo.hidden = false;
+    undo.title = "Restore “" + bookmarkTitle(entry) + "”";
+    undo.setAttribute("aria-label", undo.title);
+    clearTimeout(removedTimer);
+    removedTimer = setTimeout(() => { undo.hidden = true; }, 12000);
+    undo.onclick = () => {
+      undo.hidden = true;
+      send("restoreBookmark", {url});
+    };
+  }
+  function bookmarkMenu(entry, at, keyboard) {
     openMenu([{label: bookmarkTitle(entry)},
       {icon: "star", title: "Keep bookmark", run: () => {}},
       {icon: "pencil", title: "Rename bookmark…", run: () => renameBookmark(entry)},
-      {icon: "close", title: "Remove bookmark", run: () => saved ?
-        send("removeSavedBookmark", {url}) : send("bookmark", {remove: url})}],
+      {icon: "close", title: "Remove bookmark", run: () => removeBookmark(entry)}],
       {...at, id: "edit-bookmark"}, keyboard);
   }
   function bookmarkActions(element, entry) {
@@ -3503,13 +3671,13 @@
     element.addEventListener("mousedown", event => {
       if (event.button !== 2) return;
       event.preventDefault();
-      bookmarkMenu(entry, {x: event.clientX, y: event.clientY}, false, true);
+      bookmarkMenu(entry, {x: event.clientX, y: event.clientY}, false);
     });
     element.addEventListener("keydown", event => {
       if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
       event.preventDefault();
       const rect = element.getBoundingClientRect();
-      bookmarkMenu(entry, {x: rect.left, y: rect.bottom}, true, true);
+      bookmarkMenu(entry, {x: rect.left, y: rect.bottom}, true);
     });
   }
   function bookmarkPage() {
@@ -3575,8 +3743,14 @@
   }
   function tabMenuRows(tab) {
     const group = groups.find(entry => entry.id === placed.get(tab.id)?.group);
-    const others = tabs.filter(other => other.id !== tab.id);
+    const pin = placed.get(tab.id)?.pin;
+    const others = tabs.filter(other => other.id !== tab.id && !placed.get(other.id)?.pin);
+    if (markedTabs.has(tab.id)) return [
+      {icon: "close", title: "Close " + markedTabs.size + " tabs", key: "Ctrl+W", run: () => closeInStrip(tab.id)},
+      {icon: "undo", title: "Clear selection", key: "Esc", run: clearSelection},
+    ];
     return [
+      {icon: "pin", title: pin ? "Unpin tab" : "Pin tab", run: () => setTabPin(tab.id, !pin)},
       {icon: "reload", title: "Reload tab", key: tab.active ? "Ctrl+R" : "", run: () => send("reload", {tab: tab.id})},
       group && members(group).length > 1 && {icon: "route", title: "Move to a new group", run: () => moveTab(tab.id, 0)},
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
@@ -3679,6 +3853,7 @@
   function closeMenu(returnFocus = true) {
     if (byId("appmenu").hidden) return;
     byId("appmenu").hidden = true;
+    byId("strip").querySelector(".menu-target")?.classList.remove("menu-target");
     byId("menu-button").setAttribute("aria-expanded", "false");
     report();
     const opener = menuOpener;
@@ -3737,13 +3912,13 @@
     field.focus();
     field.select();
   }
-  function focusContent(fromToolbar = false) {
+  function focusContent(forward) {
     closeMenu(false);
     closeBar(false);
     document.activeElement?.blur();
     if (!home && !settingsTab) {
-      send("focusPage");
-      if (fromToolbar) showNotice(pageHint);
+      send("focusPage", {forward});
+      if (forward !== undefined) showNotice(pageHint);
     }
     else if (classic) byId(settingsTab ? "settings" : "homepage").querySelector("button:not([disabled])")?.focus();
   }
@@ -4591,7 +4766,7 @@
   document.addEventListener("mouseout", event => {
     if (hintOwner && !hintOwner.contains(event.relatedTarget)) dismissHint();
   });
-  const pageHint = "Page focused · Tab to move forward";
+  const pageHint = "Page focused · Ctrl+L for address";
   let savedNotice = "", noticeTimer;
   function clearPageHint() {
     if (savedNotice !== pageHint) return;
@@ -4801,7 +4976,13 @@
     confirmName();
   };
   window.chromeEvent = ({type, x}) => {
-    if (type === "dismissHint") dismissHint();
+    if (type === "dismissHint") {
+      dismissHint();
+      if (classic && !surface && byId("appmenu").hidden) clearSelection();
+    }
+    else if (classic && type === "closeSelected") {
+      if (markedTabs.has(active()?.id)) closeInStrip(active().id);
+    }
     else if (type === "pointer") {
       if (dragging) setDrawerWidth(x);
       if (sideDragging) dragSidebar(x);
@@ -4817,7 +4998,7 @@
     } else if (classic) {
       if (type === "stopped") rememberStopped();
       else if (type === "summon") toggleMenu(true);
-      else if (type === "dismiss") { closeMenu(); closeBar(false); }
+      else if (type === "dismiss") { clearTraversalRing(); closeMenu(); closeBar(false); }
     } else if (type === "summon") {
       // The lone Alt opens the drawer, and puts it away again. A pinned drawer cannot be put
       // away, so there the key moves the keyboard in and out of it.
@@ -4835,6 +5016,26 @@
   };
   window.openBrowserPanel = name => {
     if (name === "bookmarksBar") { if (classic) setSettings({bookmarksBar: !settings.bookmarksBar}); }
+    else if (classic && (name === "enterForward" || name === "enterBackward")) {
+      if (surface === "dialog") return;
+      closeMenu(false);
+      closeBar(false);
+      const strip = byId("strip");
+      const sidebar = settings.sidebar && byId("sidebar").querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex="0"]');
+      const last = sidebar?.[sidebar.length - 1] ||
+        (settings.bookmarksBar && byId("bookbar").lastElementChild) || byId("menu-button");
+      const first = strip.querySelector('.tab[tabindex="0"]') || byId("tab-search");
+      // Tab occurred in another document, so :focus-visible here may
+      // still reflect the last pointer interaction with the toolbar.
+      const target = name === "enterForward" ? first : last;
+      byKeyboard = true;
+      target.classList.add("from-page");
+      target.addEventListener("blur", clearTraversalRing, {once: true});
+      target.focus();
+    }
+    else if (classic && (name === "leaveForward" || name === "leaveBackward")) {
+      if (!surface && !home && !settingsTab && byId("appmenu").hidden) focusContent(name === "leaveForward");
+    }
     else if (name === "closeWindow") {
       if (tabs.length < 2) send("closeWindow", {count: tabs.length});
       else {

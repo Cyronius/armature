@@ -782,6 +782,15 @@ impl WebViewDelegate for RunningAppState {
     }
 
     #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+    fn request_focus_traversal(&self, webview: WebView, forward: bool) {
+        if let Some(window) = self.maybe_window_for_webview(&webview) &&
+            let Some(headed) = window.platform_window().as_headed_window()
+        {
+            headed.traverse_focus(&window, &webview, forward);
+        }
+    }
+
+    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
     fn notify_validation_error(&self, webview: WebView, message: String, field: Option<[f32; 4]>) {
         if self
             .window_for_webview(&webview)

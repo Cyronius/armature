@@ -332,6 +332,42 @@ impl HeadedWindow {
         window.active_webview()
     }
 
+    pub(crate) fn traverse_focus(
+        &self,
+        window: &ServoShellWindow,
+        source: &WebView,
+        forward: bool,
+    ) {
+        // Discard late replies from inactive tabs, closed dialogs and old windows.
+        if !source.focused() ||
+            self.focused_webview(window)
+                .is_none_or(|view| view.id() != source.id()) ||
+            self.visible_chrome_view().is_none() ||
+            self.page_has_dialog(window) ||
+            !self
+                .chrome
+                .borrow()
+                .as_ref()
+                .is_some_and(|chrome| !chrome.strip_order.borrow().1.is_empty())
+        {
+            return;
+        }
+        if self.chrome_has_focus() {
+            self.open_chrome_panel(if forward {
+                "leaveForward"
+            } else {
+                "leaveBackward"
+            });
+        } else {
+            self.focus_chrome(window, true);
+            self.open_chrome_panel(if forward {
+                "enterForward"
+            } else {
+                "enterBackward"
+            });
+        }
+    }
+
     fn open_chrome_panel(&self, panel: &str) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             chrome.open_panel(panel);
@@ -720,7 +756,17 @@ impl HeadedWindow {
                 },
             )
             .shortcut(CMD_OR_CONTROL, 'W', || {
-                window.close_webview(active_webview.id());
+                // The strip owns the range and undo placement. Preserve synchronous
+                // single-tab close for key repeat and for every other frontend.
+                if classic &&
+                    self.chrome.borrow().as_ref().is_some_and(|chrome| {
+                        chrome.selection_owner.get() == Some(active_webview.id())
+                    })
+                {
+                    self.chrome_event("closeSelected");
+                } else {
+                    window.close_webview(active_webview.id());
+                }
             })
             .optional_shortcut(
                 self.chrome.borrow().is_some(),
