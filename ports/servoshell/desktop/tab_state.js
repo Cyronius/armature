@@ -73,10 +73,24 @@
         }
         return rows.get(control) || "";
     }
+    // Selecting a radio also clears its previous sibling selection. Check
+    // every option in the group, including those we cannot restore, before
+    // changing any of them. A form can own inputs outside its subtree.
+    const radioGroups = new Map();
+    function groupFor(el) {
+        if (!el.name || controls.length > 256) return null;
+        if (!radioGroups.has(el.form)) radioGroups.set(el.form, new Map());
+        const groups = radioGroups.get(el.form);
+        if (!groups.has(el.name)) groups.set(el.name, {size: 0, options: []});
+        return groups.get(el.name);
+    }
     for (let i = 0; !hasPassword && i < Math.min(controls.length, 256); i++) {
         const el = controls[i];
         const checkbox = el.type === "checkbox";
-        if (!["text", "search", "textarea", "checkbox"].includes(el.type) || el.readOnly || el.matches(":disabled") ||
+        const group = el.type === "radio" ? groupFor(el) : null;
+        if (group) group.size++;
+        if ((!group && !checkbox && !["text", "search", "textarea"].includes(el.type)) ||
+            el.readOnly || el.matches(":disabled") ||
             !el.getClientRects().length || el.closest("[inert], [hidden]") ||
             this.getComputedStyle(el).visibility !== "visible") continue;
         if ([el, el.form].some(owner => {
@@ -98,11 +112,24 @@
             if (!prompt) continue;
             identity.push(prompt);
         }
-        if (checkbox) {
-            if (el.indeterminate) continue;
+        if (checkbox || group) {
+            if (checkbox && el.indeterminate) continue;
             identity.push(el.defaultChecked, el.value);
         }
-        if (identity.some(part => String(part).length > 512 || sensitive.test(part))) continue;
+        if (identity.some((part, index) => {
+            if (String(part).length > 512) return true;
+            // A stand-alone word in a checkbox caption ("boarding pass",
+            // "checks pass") is not an editor or a credential. Keep the
+            // stricter filter for IDs, values and all free-form fields.
+            if (checkbox && index === 5 && /\s/.test(label)) {
+                part = label.replace(/\bpass\b(?![\s_-]*(?:word|code|phrase|key))/gi, "");
+            }
+            return sensitive.test(part);
+        })) continue;
+        if (group) {
+            group.options.push({el, identity});
+            continue;
+        }
         if (checkbox) {
             // Save only changed choices. Never replace a choice made by the
             // new document, or copy it to a control with a different default.
@@ -136,6 +163,26 @@
             if (match && match.initial === initial && typeof match.value === "string") {
                 el.value = match.value;
                 if (Array.isArray(match.selection)) editor = {el, match};
+            }
+        }
+    }
+    for (const groups of radioGroups.values()) {
+        for (const {size, options} of groups.values()) {
+            if (size !== options.length || size > 32) continue;
+            // A stable option needs more than its ordinal or initial
+            // selection. Compare the full ordered group again on restore.
+            const keys = options.map(({identity: id}) => JSON.stringify([...id.slice(2, 9), id[10]]));
+            if (new Set(keys).size !== size || options.filter(o => o.el.defaultChecked).length > 1) continue;
+            const members = JSON.stringify(options.map(o => o.identity));
+            if (collecting) {
+                const selected = options.find(o => o.el.checked);
+                if (!selected || selected.el.defaultChecked || fields.length === 32 || members.length > budget) continue;
+                fields.push({identity: selected.identity, members});
+                budget -= members.length;
+            } else if (options.every(o => o.el.checked === o.el.defaultChecked)) {
+                const match = saved.fields.find(field => field.members === members);
+                const selected = match && options.find(o => o.identity[0] === match.identity[0]);
+                if (selected) selected.el.checked = true;
             }
         }
     }

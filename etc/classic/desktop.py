@@ -24,6 +24,7 @@ if len(sys.argv) not in (3, 4) or (
         "--reading",
         "--dispatch",
         "--invoice",
+        "--receiving",
         "--contrast",
         "--fields",
         "--selection",
@@ -45,7 +46,7 @@ if len(sys.argv) not in (3, 4) or (
 ):
     sys.exit(
         "usage: desktop.py firefox|/path/to/servoshell OUTPUT_DIRECTORY "
-        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--reading|--dispatch|--invoice|--contrast|--fields|--selection|--order|--edges|--motion|--resume|--purchase|--marks|--handoff|--pan|--choices|--radios|--labels|--capture|--links|--ownership]"
+        "[--verify|--accessibility|--timing|--editing|--history|--strip|--boundary|--reading|--dispatch|--invoice|--receiving|--contrast|--fields|--selection|--order|--edges|--motion|--resume|--purchase|--marks|--handoff|--pan|--choices|--radios|--labels|--capture|--links|--ownership]"
     )
 verify = sys.argv[3:] == ["--verify"]
 accessibility = sys.argv[3:] == ["--accessibility"]
@@ -68,6 +69,7 @@ ownership = sys.argv[3:] == ["--ownership"]
 fields = sys.argv[3:] == ["--fields"]
 dispatch = sys.argv[3:] == ["--dispatch"]
 invoice = sys.argv[3:] == ["--invoice"]
+receiving = sys.argv[3:] == ["--receiving"]
 contrast = sys.argv[3:] == ["--contrast"]
 reading = sys.argv[3:] == ["--reading"]
 boundary = sys.argv[3:] == ["--boundary"]
@@ -352,6 +354,10 @@ a {{color:#2255ca;padding:8px}}
             url = Path(__file__).resolve().with_name("shift-note.html").as_uri()
         if invoice:
             url = Path(__file__).resolve().with_name("invoice.html").as_uri()
+        if receiving:
+            (test / "gates.html").write_text("<!doctype html><title>Gate list</title><h1>Use the south gate</h1>")
+            (test / "receiving.html").write_bytes(Path(__file__).with_name("receiving.html").read_bytes())
+            url = (test / "receiving.html").as_uri()
         if reading:
             url = Path(__file__).resolve().with_name("handbook.html").as_uri()
         if contrast:
@@ -396,7 +402,7 @@ for (const field of document.querySelectorAll("input,textarea")) {
             args = [sys.argv[1], "--window-size=1000x740", "--web-chrome", "--config-dir=" + str(test / "profile"), url]
         app = sp.Popen(args, env=appenv, stdout=log, stderr=log)
         time.sleep(3)
-        click(140, 310 if timing else 149 if accessibility or editing or invoice else 200)
+        click(140, 310 if timing else 149 if accessibility or editing or invoice or receiving else 200)
         from ctypes import c_ulong, c_int, byref
 
         child = c_ulong()
@@ -584,6 +590,7 @@ for (const field of document.querySelectorAll("input,textarea")) {
             or reading
             or dispatch
             or invoice
+            or receiving
             or contrast
             or selection
             or order
@@ -622,6 +629,24 @@ for (const field of document.querySelectorAll("input,textarea")) {
                 xt.XTestFakeKeyEvent(d, code, 0, 0)
                 lib.XSync(d, 0)
 
+            if receiving:
+                offset = 7 if sys.argv[1] == "firefox" else 0
+                for y in (273, 329):
+                    click(192, y + offset)
+                click(161, 216 + offset, 2)
+                key(37, 23)
+                expect_title("reference", "Gate list")
+                key(37, 23)
+                click(179, 441 + offset)
+                expect_title("ready", "Receiving 1101")
+                key(37, 25)
+                expect_title("closed", "Gate list")
+                key(37, 50, 28)
+                expect_title("reopened", "Receiving 1101")
+                if failures:
+                    sys.exit("\n".join(failures))
+                print("PASS two checks and a radio choice after switching and undo")
+                sys.exit(0)
             if handoff or pan:
                 ff = sys.argv[1] == "firefox"
                 offset = 7 if ff else 0

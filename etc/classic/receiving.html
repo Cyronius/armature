@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Receiving</title>
+<style>
+  body { margin: 42px 72px; color: #173747; font: 20px system-ui }
+  h1 { font-size: 31px }
+  section { position: absolute; top: 106px }
+  label, a { display: block; line-height: 56px }
+  label:has(:checked) { color: #036746 }
+  input { width: 22px; height: 22px; margin: 0 12px 0 0; vertical-align: middle }
+  output { display: block; margin-top: 28px; font-weight: bold }
+</style>
+<h1>Receiving · River Street</h1>
+<section>
+  <a href="gates.html">Gate assignments</a>
+  <label><input type="checkbox" name="call">Contacted receiving team</label>
+  <label><input type="checkbox" name="driver">Driver has loading pass</label>
+  <label><input type="radio" name="gate" value="north">North gate</label>
+  <label><input type="radio" name="gate" value="south">South gate</label>
+  <output></output>
+</section>
+<script>
+setInterval(() => {
+  const state = Array.from(document.querySelectorAll("input"), input => Number(input.checked)).join("");
+  if (document.title === "Receiving " + state) return;
+  document.title = "Receiving " + state;
+  document.querySelector("output").textContent = state === "1101" ? "Ready for delivery" : "Check pass and gate";
+}, 80);
+</script>

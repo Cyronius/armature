@@ -67,11 +67,20 @@ a label, ID, name or aria-label. For single-line controls compare defaults after
 removing line breaks. For textareas normalize line endings and exclude the default text
 from the wrapping label used for identity. Recovery requires
 the original default and an untouched live value. Explicit deletion counts as an edit. The original and
-edited text share a 16,384 code unit budget across the snapshot. Checkboxes
+edited text share a 16,384 code unit budget with serialized radio group identities. Checkboxes
 must still have the same value and default checked state. An unidentified
 checkbox in a table row or list item may match using its position and unique
 row text when it is the sole control. Pages with more than 256 controls
-skip that fallback. If the active editor qualifies, the snapshot
+skip that fallback. The word “pass” in a longer checkbox caption such as
+“Driver has loading pass” can describe a document. Credential terms still
+exclude the control. Free-text fields retain the stricter filter.
+
+Recovery treats named radio buttons with the same form owner as one choice.
+All options must qualify, have distinct identities and retain their original
+order, values, labels and defaults. A group with more than one default,
+more than 32 options or a newly selected option is skipped. Pages with more
+than 256 inputs and textareas skip radio recovery. Only a selection that
+differs from the default is saved. If the active editor qualifies, the snapshot
 includes its selection. Restore focus only in a visible document with no other active control.
 The snapshot lasts at most ten minutes in
 memory, requires the exact page URL and excludes credential URLs, password forms,

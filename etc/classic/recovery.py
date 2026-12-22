@@ -266,6 +266,53 @@ check(document.activeElement !== terms, "ignore a hidden target");
 terms.hidden = false;
 restore(reading);
 check(document.activeElement === terms && !location.hash, "resume at a link without activating it");
+document.body.innerHTML = '<label><input type="checkbox" name="driver">Driver has loading pass</label>' +
+    '<label><input type="checkbox">Remember password</label><label><input type="checkbox">Show pass code</label>' +
+    '<input type="checkbox" name="pass"><label>Loading pass<input></label>' +
+    '<form><label><input type="radio" name="gate" checked>North</label>' +
+    '<label><input type="radio" name="gate">South</label><label><input type="radio" name="gate">West</label></form>' +
+    '<form><input type="radio" name="gate" checked><input type="radio" name="gate"></form>';
+const [driver,remember,show,pass,editor,north,south,west,first,second] = document.querySelectorAll("input");
+for (const el of [driver,remember,show,pass,south,second]) el.checked = true;
+editor.value = "private";
+const receiving = capture();
+check(receiving?.fields.length === 2 && !JSON.stringify(receiving).includes("private"),
+    "exclude sensitive fields and duplicate radio options while saving ordinary choices");
+let restoredEvents = 0;
+document.body.onchange = document.body.oninput = () => restoredEvents++;
+for (const el of [driver,remember,show,pass]) el.checked = false;
+north.checked = first.checked = true;
+restore(receiving);
+check(driver.checked && !remember.checked && !show.checked && !pass.checked, "recover only the non-secret checkbox");
+check(south.checked && !north.checked && first.checked && !restoredEvents, "restore one radio group without input events");
+west.checked = true;
+restore(receiving);
+check(west.checked, "keep a newer choice in a radio group");
+north.checked = true;
+west.disabled = true;
+restore(receiving);
+check(north.checked, "skip the whole group if an option is disabled");
+west.disabled = false;
+west.value = "elsewhere";
+restore(receiving);
+check(north.checked, "skip a changed option even when it was not selected");
+west.removeAttribute("value");
+north.defaultChecked = north.checked = false;
+restore(receiving);
+check(!south.checked, "skip a changed radio default");
+south.checked = true;
+const noDefault = capture();
+south.checked = false;
+restore(noDefault);
+check(south.checked, "restore a selection where the form had no default");
+west.autocomplete = "off";
+check(!capture().fields.some(f => f.identity[1] === "radio"), "honor autocomplete off on a sibling");
+west.removeAttribute("autocomplete");
+west.hidden = true;
+check(!capture().fields.some(f => f.identity[1] === "radio"), "reject a group with hidden options");
+west.hidden = false;
+west.value = "token";
+check(!capture().fields.some(f => f.identity[1] === "radio"), "reject a sensitive sibling");
 console.log("DONE");
 </script>"""
 with tempfile.TemporaryDirectory() as tmp:
