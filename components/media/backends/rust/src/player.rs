@@ -63,6 +63,7 @@ struct Inner {
     media: Option<DecodedMedia>,
     decode_thread_running: bool,
     info_sent: bool,
+    prerolled: bool,
     eos_decoded: bool,
     playback_started: bool,
     state: PlaybackState,
@@ -87,7 +88,6 @@ pub struct RustPlayer {
     factory: StreamingFactory,
     renderer: Arc<Mutex<Option<Arc<Mutex<dyn VideoFrameRenderer>>>>>,
     ticker_running: Arc<AtomicBool>,
-    weak_self: Mutex<Option<Arc<Mutex<RustPlayer>>>>,
     weak_ref: Mutex<Option<std::sync::Weak<Mutex<RustPlayer>>>>,
 }
 
@@ -108,6 +108,7 @@ impl RustPlayer {
                 media: None,
                 decode_thread_running: false,
                 info_sent: false,
+                prerolled: false,
                 eos_decoded: false,
                 playback_started: false,
                 state: PlaybackState::Stopped,
@@ -138,12 +139,10 @@ impl RustPlayer {
             decode,
             renderer: Arc::new(Mutex::new(video_renderer)),
             ticker_running: Arc::new(AtomicBool::new(false)),
-            weak_self: Mutex::new(None),
             weak_ref: Mutex::new(None),
         }));
         {
             let locked = player.lock().unwrap();
-            *locked.weak_self.lock().unwrap() = Some(player.clone());
             *locked.weak_ref.lock().unwrap() = Some(Arc::downgrade(&player));
         }
         player
@@ -338,6 +337,7 @@ impl RustPlayer {
                     } else {
                         pb.wall_pos
                     };
+                    drop(pb);
                     let inner_g = inner.lock().unwrap();
                     let dur = inner_g.media.as_ref().map_or(0.0, |m| m.duration);
                     (
@@ -364,7 +364,7 @@ impl RustPlayer {
                     let Some((pts, w, h, rgba)) = frame else {
                         break;
                     };
-                    if pts > pos_sec && !eos {
+                    if pts > pos_sec {
                         break;
                     }
                     if let Some(renderer) = renderer.lock().unwrap().as_ref() &&
@@ -463,6 +463,7 @@ impl RustPlayer {
             return;
         }
         let mut fire_info = false;
+        let mut ready = None;
         let mut buffer_duration = 0.0f64;
         {
             let mut inner = self.inner.lock().unwrap();
@@ -548,8 +549,25 @@ impl RustPlayer {
                     },
                 }
             }
+            let has_data = if media.width > 0 {
+                !media.frames.is_empty()
+            } else {
+                media
+                    .audio
+                    .as_ref()
+                    .is_some_and(|(samples, _, _)| !samples.is_empty())
+            };
             if info_sent {
                 inner.info_sent = true;
+                if has_data && !inner.prerolled {
+                    inner.prerolled = true;
+                    inner.state = if inner.want_playing {
+                        PlaybackState::Playing
+                    } else {
+                        PlaybackState::Paused
+                    };
+                    ready = Some(inner.state.clone());
+                }
             }
         }
         if let Some(state) = &buffer_state &&
@@ -562,6 +580,11 @@ impl RustPlayer {
         }
         if fire_info {
             self.fire_metadata();
+        }
+        // A state signal after metadata tells the element the first sample
+        // is available, even if play() was requested before decoding began.
+        if let Some(state) = ready {
+            self.notify(PlayerEvent::StateChanged(state));
         }
     }
 
@@ -707,6 +730,12 @@ impl RustPlayer {
     }
 }
 
+impl Drop for RustPlayer {
+    fn drop(&mut self) {
+        self.ticker_running.store(false, Ordering::SeqCst);
+    }
+}
+
 impl MediaInstance for RustPlayer {
     fn get_id(&self) -> usize {
         use std::hash::{Hash, Hasher};
@@ -845,6 +874,10 @@ impl Player for RustPlayer {
     }
 
     fn set_seekable(&self, _seekable: bool) -> Result<(), PlayerError> {
+        // The element sets seekability once response headers arrive, including
+        // for streams with unknown length. Its byte queue is locked until the
+        // backend asks for data. Requesting it in new() can precede the fetch.
+        self.notify(PlayerEvent::NeedData);
         Ok(())
     }
 
@@ -885,9 +918,9 @@ impl Player for RustPlayer {
             return Err(PlayerError::SetStreamFailed);
         };
         self.inner.lock().unwrap().mse_source = Some(source.clone());
-        let weak_self = self.weak_self.lock().unwrap().clone();
+        let weak_self = self.weak_ref.lock().unwrap().clone();
         source.set_on_append(Box::new(move || {
-            if let Some(player) = &weak_self {
+            if let Some(player) = weak_self.as_ref().and_then(|weak| weak.upgrade()) {
                 player.lock().unwrap().ensure_decode_thread();
             }
         }));
@@ -1110,6 +1143,36 @@ mod tests {
             }
         })
         .unwrap()
+    }
+
+    #[test]
+    fn requests_input_and_releases_the_player() {
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let player = RustPlayer::new(
+            ClientContextId::build(2, 2),
+            stub_callback(events.clone()),
+            None,
+            None,
+            Box::new(StubGl),
+            Arc::new(crate::decode::decode_rust),
+        );
+        let weak = Arc::downgrade(&player);
+        player.lock().unwrap().set_seekable(false).unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        while !events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| matches!(event, PlayerEvent::NeedData))
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "player never requested input"
+            );
+            thread::sleep(Duration::from_millis(10));
+        }
+        drop(player);
+        assert!(weak.upgrade().is_none(), "player retained its own buffers");
     }
 
     #[test]
