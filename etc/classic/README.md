@@ -45,6 +45,10 @@ Round 22 starts at `#ux/301`. Compare Tab after Back at `#ux/302`, a draft
 after closing three tabs at `#ux/305`, reordered links at `#ux/309` and
 25 surveys at `#ux/313`. Try `#ux/316` for Undo, `#ux/321` and `#ux/322`
 for two clicks on Match case, and `#ux/324` for an unconfirmed bookmark.
+Round 23 starts at `#ux/328` with the recovered purchase note. Use
+`#ux/332` for captured clicks, `#ux/334` for Escape after a match,
+`#ux/339` for Tab at high zoom, `#ux/343` for saving a long filename,
+`#ux/344` for editing in the sidebar and `#ux/347` for crowded titles.
 Choose `round15-has` to inspect the separate CSS selector experiment.
 Open `#timing` to compare Ctrl+Tab medians, 95th percentiles and maxima.
 For Round 14, open `#ux/161` for Find in logs, `#ux/166` for Linux paragraph
@@ -223,14 +227,27 @@ window manager. It checks both browsers for the note and Classic for its caret.
 
 ### Resuming work and following a stationary pointer
 
-Run both desktop checks on the 1000 × 740 display.
+Run the desktop checks on the 1000 × 740 display.
 
 ```sh
-for check in resume motion; do
+for check in resume motion purchase capture; do
   python etc/classic/desktop.py ./target/release/servoshell "/tmp/classic-$check" "--$check"
   python etc/classic/desktop.py firefox "/tmp/firefox-$check" "--$check"
 done
 ```
+
+In [Delivery method](capture.html) click the Compare button in the
+upper row, the lower row and then the upper one again. The upper row
+should receive pointerup, mouseup and click. The lower one cancels
+pointerdown. Only pointerup and click should follow. The last press
+should behave like the first.
+
+In the [purchase request](purchase.html) append `elm 270`, open
+both quotes in background tabs and put the caret before the last digit.
+Undo Ctrl+W and then a middle-click close. Reload and type `a` in Classic.
+Expect `Office printer elm 27a0`. Compare the validation line, focus ring
+and event list after each step. The asterisk marks an untrusted event.
+Firefox restores the value without restoring the original caret.
 
 In [Requisitions](requisitions.html), follow the third link by keyboard
 and go Back. Tab should reach Reviewed. Select three background tabs,

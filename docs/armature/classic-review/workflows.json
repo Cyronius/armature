@@ -1961,6 +1961,144 @@
       "Locate the open page",
       "",
       "Press Ctrl+B. Look for the current entry in the list."
+    ],
+    [
+      "Recovery",
+      "Undo a purchase note",
+      "",
+      "After closing the request, press Ctrl+Shift+T. Check the number, focus ring and validation line. Firefox restores the message. Classic restores the caret."
+    ],
+    [
+      "Recovery",
+      "Before closing",
+      "",
+      "Append elm 270 to Office printer, open two quotes and move the caret back one place. The title includes its position and whether the field has focus."
+    ],
+    [
+      "Recovery",
+      "Check the other quotes",
+      "",
+      "Close the request with Ctrl+W. The first quote is next and the second is still open."
+    ],
+    [
+      "Recovery",
+      "Reload the recovered tab",
+      "",
+      "Press Ctrl+R after Undo. The field and caret should stay put. Look for messages from the page’s input handler."
+    ],
+    [
+      "Pointer",
+      "Release over a captured row",
+      "",
+      "Click Compare in each row. The row captures the pointer. Green indicates that click reached the row directly. In the lower row pointerdown also cancels the compatibility events."
+    ],
+    [
+      "Find",
+      "Find West",
+      "",
+      "Enter west. The first of four stops should stand out from the surrounding text."
+    ],
+    [
+      "Find",
+      "Dismiss and keep the match",
+      "",
+      "Press Escape. The result can still be copied. Compare the color with the active search."
+    ],
+    [
+      "Find",
+      "Inspect the address",
+      "",
+      "Press Ctrl+L after closing Find. Check the address selection and the first occurrence of West."
+    ],
+    [
+      "Find",
+      "Reopen without moving",
+      "",
+      "Return to the page and press Ctrl+F again. The count should reflect the original match without changing the selection."
+    ],
+    [
+      "Find",
+      "Advance with Enter",
+      "",
+      "Enter moves to stop two. Check which line has the search highlight."
+    ],
+    [
+      "Find",
+      "Press Escape twice",
+      "",
+      "Dismiss Find and clear the selection. Neither stop should retain a highlight in Classic."
+    ],
+    [
+      "Find",
+      "Tab out at high zoom",
+      "",
+      "Increase page zoom five times, find west and press Tab seven times. Check whether the query disappears as the sidebar button takes focus."
+    ],
+    [
+      "Find",
+      "Reach the menu",
+      "",
+      "Tab once more. Look for a visible ring on the menu button and the retained query."
+    ],
+    [
+      "Find",
+      "Recover from a miss",
+      "",
+      "Find west1 on this page. Check which action appears beside the filters."
+    ],
+    [
+      "Find",
+      "Edit the failed search",
+      "",
+      "Tab three times on a miss and press Enter. The query should be selected for editing."
+    ],
+    [
+      "Bookmarks",
+      "Read the filename",
+      "",
+      "Open a file with a long path and press Ctrl+D. Check for group-721.html and what will happen if you choose the second action."
+    ],
+    [
+      "Bookmarks",
+      "Edit in the sidebar",
+      "",
+      "Open Bookmarks and choose Edit bookmark on the left. Compare the menu’s distance from its trigger."
+    ],
+    [
+      "Bookmarks",
+      "Check a saved destination",
+      "",
+      "Hover on a bookmark while another page is open. Look for the name and location."
+    ],
+    [
+      "Bookmarks",
+      "Follow the bookmark",
+      "",
+      "Activate the row without moving the pointer. After two seconds look for a lingering hint over the fresh page."
+    ],
+    [
+      "Tabs",
+      "Identify the last log",
+      "",
+      "Open twelve team logs in the background. Alt+9 selects the last tab. Look for both 721 and Logs in its title."
+    ],
+    [
+      "Tabs",
+      "Step back one tab",
+      "",
+      "Ctrl+Shift+Tab selects 720. Compare the title space with the close button present."
+    ],
+    [
+      "Tabs",
+      "Check a tab by hovering",
+      "",
+      "Hover over a tab beside the current one. Classic shows its full title and location."
+    ],
+    [
+      "Tabs",
+      "Focus the address under a hint",
+      "",
+      "Leave the mouse still and press Ctrl+L. A stale hint should not overlap the address bar."
     ]
   ],
   "series": {
@@ -5575,6 +5713,238 @@
         "image": "workflows/327-r22.png",
         "note": "Locate the open page",
         "title": "Locate the open page"
+      },
+      "328": {
+        "image": "workflows/328-r22.png",
+        "note": "Undo a purchase note",
+        "title": "Undo a purchase note"
+      },
+      "329": {
+        "image": "workflows/329-r22.png",
+        "note": "Before closing",
+        "title": "Before closing"
+      },
+      "330": {
+        "image": "workflows/330-r22.png",
+        "note": "Check the other quotes",
+        "title": "Check the other quotes"
+      },
+      "331": {
+        "image": "workflows/331-r22.png",
+        "note": "Reload the recovered tab",
+        "title": "Reload the recovered tab"
+      },
+      "332": {
+        "image": "workflows/332-r22.png",
+        "note": "Release over a captured row",
+        "title": "Release over a captured row"
+      },
+      "333": {
+        "image": "workflows/333-r22.png",
+        "note": "Find West",
+        "title": "Find West"
+      },
+      "334": {
+        "image": "workflows/334-r22.png",
+        "note": "Dismiss and keep the match",
+        "title": "Dismiss and keep the match"
+      },
+      "335": {
+        "image": "workflows/335-r22.png",
+        "note": "Inspect the address",
+        "title": "Inspect the address"
+      },
+      "336": {
+        "image": "workflows/336-r22.png",
+        "note": "Reopen without moving",
+        "title": "Reopen without moving"
+      },
+      "337": {
+        "image": "workflows/337-r22.png",
+        "note": "Advance with Enter",
+        "title": "Advance with Enter"
+      },
+      "338": {
+        "image": "workflows/338-r22.png",
+        "note": "Press Escape twice",
+        "title": "Press Escape twice"
+      },
+      "339": {
+        "image": "workflows/339-r22.png",
+        "note": "Tab out at high zoom",
+        "title": "Tab out at high zoom"
+      },
+      "340": {
+        "image": "workflows/340-r22.png",
+        "note": "Reach the menu",
+        "title": "Reach the menu"
+      },
+      "341": {
+        "image": "workflows/341-r22.png",
+        "note": "Recover from a miss",
+        "title": "Recover from a miss"
+      },
+      "342": {
+        "image": "workflows/342-r22.png",
+        "note": "Edit the failed search",
+        "title": "Edit the failed search"
+      },
+      "343": {
+        "image": "workflows/343-r22.png",
+        "note": "Read the filename",
+        "title": "Read the filename"
+      },
+      "344": {
+        "image": "workflows/344-r22.png",
+        "note": "Edit in the sidebar",
+        "title": "Edit in the sidebar"
+      },
+      "345": {
+        "image": "workflows/345-r22.png",
+        "note": "Check a saved destination",
+        "title": "Check a saved destination"
+      },
+      "346": {
+        "image": "workflows/346-r22.png",
+        "note": "Follow the bookmark",
+        "title": "Follow the bookmark"
+      },
+      "347": {
+        "image": "workflows/347-r22.png",
+        "note": "Identify the last log",
+        "title": "Identify the last log"
+      },
+      "348": {
+        "image": "workflows/348-r22.png",
+        "note": "Step back one tab",
+        "title": "Step back one tab"
+      },
+      "349": {
+        "image": "workflows/349-r22.png",
+        "note": "Check a tab by hovering",
+        "title": "Check a tab by hovering"
+      },
+      "350": {
+        "image": "workflows/350-r22.png",
+        "note": "Focus the address under a hint",
+        "title": "Focus the address under a hint"
+      }
+    },
+    "Round 23 · Classic": {
+      "328": {
+        "image": "workflows/328-r23.png",
+        "note": "Undo a purchase note",
+        "title": "Undo a purchase note"
+      },
+      "329": {
+        "image": "workflows/329-r23.png",
+        "note": "Before closing",
+        "title": "Before closing"
+      },
+      "330": {
+        "image": "workflows/330-r23.png",
+        "note": "Check the other quotes",
+        "title": "Check the other quotes"
+      },
+      "331": {
+        "image": "workflows/331-r23.png",
+        "note": "Reload the recovered tab",
+        "title": "Reload the recovered tab"
+      },
+      "332": {
+        "image": "workflows/332-r23.png",
+        "note": "Release over a captured row",
+        "title": "Release over a captured row"
+      },
+      "333": {
+        "image": "workflows/333-r23.png",
+        "note": "Find West",
+        "title": "Find West"
+      },
+      "334": {
+        "image": "workflows/334-r23.png",
+        "note": "Dismiss and keep the match",
+        "title": "Dismiss and keep the match"
+      },
+      "335": {
+        "image": "workflows/335-r23.png",
+        "note": "Inspect the address",
+        "title": "Inspect the address"
+      },
+      "336": {
+        "image": "workflows/336-r23.png",
+        "note": "Reopen without moving",
+        "title": "Reopen without moving"
+      },
+      "337": {
+        "image": "workflows/337-r23.png",
+        "note": "Advance with Enter",
+        "title": "Advance with Enter"
+      },
+      "338": {
+        "image": "workflows/338-r23.png",
+        "note": "Press Escape twice",
+        "title": "Press Escape twice"
+      },
+      "339": {
+        "image": "workflows/339-r23.png",
+        "note": "Tab out at high zoom",
+        "title": "Tab out at high zoom"
+      },
+      "340": {
+        "image": "workflows/340-r23.png",
+        "note": "Reach the menu",
+        "title": "Reach the menu"
+      },
+      "341": {
+        "image": "workflows/341-r23.png",
+        "note": "Recover from a miss",
+        "title": "Recover from a miss"
+      },
+      "342": {
+        "image": "workflows/342-r23.png",
+        "note": "Edit the failed search",
+        "title": "Edit the failed search"
+      },
+      "343": {
+        "image": "workflows/343-r23.png",
+        "note": "Read the filename",
+        "title": "Read the filename"
+      },
+      "344": {
+        "image": "workflows/344-r23.png",
+        "note": "Edit in the sidebar",
+        "title": "Edit in the sidebar"
+      },
+      "345": {
+        "image": "workflows/345-r23.png",
+        "note": "Check a saved destination",
+        "title": "Check a saved destination"
+      },
+      "346": {
+        "image": "workflows/346-r23.png",
+        "note": "Follow the bookmark",
+        "title": "Follow the bookmark"
+      },
+      "347": {
+        "image": "workflows/347-r23.png",
+        "note": "Identify the last log",
+        "title": "Identify the last log"
+      },
+      "348": {
+        "image": "workflows/348-r23.png",
+        "note": "Step back one tab",
+        "title": "Step back one tab"
+      },
+      "349": {
+        "image": "workflows/349-r23.png",
+        "note": "Check a tab by hovering",
+        "title": "Check a tab by hovering"
+      },
+      "350": {
+        "image": "workflows/350-r23.png",
+        "note": "Focus the address under a hint",
+        "title": "Focus the address under a hint"
       }
     },
     "Firefox": {
@@ -7492,6 +7862,91 @@
         "image": "workflows/327-ff.png",
         "note": "Locate the open page",
         "title": "Locate the open page"
+      },
+      "328": {
+        "image": "workflows/328-ff.png",
+        "note": "Undo a purchase note",
+        "title": "Undo a purchase note"
+      },
+      "329": {
+        "image": "workflows/329-ff.png",
+        "note": "Before closing",
+        "title": "Before closing"
+      },
+      "330": {
+        "image": "workflows/330-ff.png",
+        "note": "Check the other quotes",
+        "title": "Check the other quotes"
+      },
+      "331": {
+        "image": "workflows/331-ff.png",
+        "note": "Reload the recovered tab",
+        "title": "Reload the recovered tab"
+      },
+      "332": {
+        "image": "workflows/332-ff.png",
+        "note": "Release over a captured row",
+        "title": "Release over a captured row"
+      },
+      "333": {
+        "image": "workflows/333-ff.png",
+        "note": "Find West",
+        "title": "Find West"
+      },
+      "334": {
+        "image": "workflows/334-ff.png",
+        "note": "Dismiss and keep the match",
+        "title": "Dismiss and keep the match"
+      },
+      "335": {
+        "image": "workflows/335-ff.png",
+        "note": "Inspect the address",
+        "title": "Inspect the address"
+      },
+      "336": {
+        "image": "workflows/336-ff.png",
+        "note": "Reopen without moving",
+        "title": "Reopen without moving"
+      },
+      "337": {
+        "image": "workflows/337-ff.png",
+        "note": "Advance with Enter",
+        "title": "Advance with Enter"
+      },
+      "338": {
+        "image": "workflows/338-ff.png",
+        "note": "Press Escape twice",
+        "title": "Press Escape twice"
+      },
+      "339": {
+        "image": "workflows/339-ff.png",
+        "note": "Tab out at high zoom",
+        "title": "Tab out at high zoom"
+      },
+      "340": {
+        "image": "workflows/340-ff.png",
+        "note": "Reach the menu",
+        "title": "Reach the menu"
+      },
+      "347": {
+        "image": "workflows/347-ff.png",
+        "note": "Identify the last log",
+        "title": "Identify the last log"
+      },
+      "348": {
+        "image": "workflows/348-ff.png",
+        "note": "Step back one tab",
+        "title": "Step back one tab"
+      },
+      "349": {
+        "image": "workflows/349-ff.png",
+        "note": "Check a tab by hovering",
+        "title": "Check a tab by hovering"
+      },
+      "350": {
+        "image": "workflows/350-ff.png",
+        "note": "Focus the address under a hint",
+        "title": "Focus the address under a hint"
       }
     }
   }

@@ -2112,7 +2112,7 @@
           "priority": "P3",
           "id": "UX-165",
           "title": "Dismissed Find still looks active",
-          "evidence": null,
+          "evidence": 334,
           "result": "Press Escape after a match. Compare active highlighting with ordinary selection and keep the keyboard starting point."
         }
       ],
@@ -2263,7 +2263,7 @@
           "priority": "P3",
           "id": "UX-165",
           "title": "Highlight survives dismissal",
-          "evidence": null,
+          "evidence": 334,
           "result": "After Escape, the same yellow match remains visible during address editing. Distinguish ongoing search from ordinary text selection."
         }
       ],
@@ -2398,14 +2398,182 @@
         }
       ],
       "cleanReviews": 1
+    },
+    {
+      "name": "Round 22",
+      "revision": "71c6e41f058",
+      "scores": [
+        34,
+        34,
+        35,
+        37,
+        35,
+        37,
+        33
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 3 3 3 4 4 4 3 3",
+          "firefox": "35",
+          "text": "Read two job records in background tabs and entered 714. Closing the completed form and undoing restored 714 and focus twice. The input-driven Ready for dispatch message vanished. Firefox restored it.",
+          "evidence": 328
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 3 4 3",
+          "firefox": "34",
+          "text": "Recovered an obsolete link, bookmarked the new guide, corrected a typo, recovered the deadline and went Back. The tooltip hid the deadline after opening the bookmark. Sidebar Edit opened a menu at the far side of the screen, and View bookmarks silently kept the edited name.",
+          "evidence": 344
+        },
+        {
+          "heuristics": "4 4 4 3 3 3 4 3 3 4",
+          "firefox": "31",
+          "text": "Corrected docks to dock at 150%, read the deadline, resumed at a nearby link and confirmed the shipment with the keyboard. Back restored focus and zoom. Tabbing into the sidebar button at 180% dismissed Find. Controls remained small even at 200%.",
+          "evidence": 339
+        },
+        {
+          "heuristics": "3 4 4 3 4 4 4 3 4 4",
+          "firefox": "34",
+          "text": "Compared similar reports, corrected a typo, recovered from a broken link, finished and reopened a draft. Scroll and caret survived. The North tab tooltip kept showing its address above the memo after Ctrl+1.",
+          "evidence": 350
+        },
+        {
+          "heuristics": "3 4 4 3 3 4 4 3 4 3",
+          "firefox": "34",
+          "text": "Recovered a travel request by keyboard and pointer. Both browsers kept values, checkbox and scroll. Classic retained focus. A parked tab tooltip obscured the selected address twice after Ctrl+L. A 22 px checkbox looked closer to 14 px.",
+          "evidence": 346
+        },
+        {
+          "heuristics": "4 4 4 4 4 3 3 3 4 4",
+          "firefox": "33",
+          "text": "Reviewed 24 changes with the duty roster in a second window, searched for Logs, closed three tabs and recovered them in order. Selecting Logs hid the description behind the close button. There was no move-to-window action.",
+          "evidence": 347
+        },
+        {
+          "heuristics": "3 4 3 3 2 4 4 4 2 4",
+          "firefox": "36",
+          "text": "Compared two printer quotes, returned to the purchase note and entered the qualifying amount. Both keyboard and pointer undo returned the right tab but reset the input to its initial value. Firefox retained the note. Retyped it to finish.",
+          "evidence": 328
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P1",
+          "id": "UX-188",
+          "title": "Undo silently loses changes to the purchase note",
+          "evidence": 328,
+          "result": "Edit the purchase note with two quote tabs open. Close it with Ctrl+W or middle-click. Reopen it with the shortcut or Undo. Both recoveries show the original text. Firefox kept the edits."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-179",
+          "title": "Hints cover the next task",
+          "evidence": 346,
+          "result": "Dismiss a tooltip after opening a bookmark, switching tabs or focusing the address bar. Keep it hidden until new pointer movement or a deliberate keyboard focus change."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-185",
+          "title": "Validation goes missing on undo",
+          "evidence": 328,
+          "result": "After reopening a dispatch form the correct value and caret came back. The text driven by its input handler did not. Check the restoration events without causing duplicate side effects."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-182",
+          "title": "Find closes on Tab",
+          "evidence": 339,
+          "result": "Keep a search in progress when moving beyond its filters through the toolbar. At 150% Tab seven focused the sidebar button and discarded the visible search."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-180",
+          "title": "Editing a bookmark moves across the window",
+          "evidence": 344,
+          "result": "Anchor the Edit menu by the sidebar button that opened it. Keep the star menu at the star."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-181",
+          "title": "Viewing bookmarks commits the edit",
+          "evidence": 343,
+          "result": "Make View bookmarks describe the save when it also confirms a changed title."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-184",
+          "title": "The active tab loses its subject",
+          "evidence": 347,
+          "result": "At 25 tabs the close control crowds out Logs in 721 · Logs. Keep the first useful word in view without moving close targets."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-145",
+          "title": "Send live tabs to another window",
+          "evidence": null,
+          "result": "Preserve unsaved work and running scripts across the two windows' separate rendering contexts."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-183",
+          "title": "Small controls at high page zoom",
+          "evidence": 339,
+          "result": "At 200% the search count and controls still have their original size. Make browser controls independently scalable."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-186",
+          "title": "The end of the filename disappears",
+          "evidence": 343,
+          "result": "Keep the distinguishing filename suffix in the Save bookmark row before the Enter hint."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-187",
+          "title": "No matches offers little guidance",
+          "evidence": 341,
+          "result": "Offer a way to shorten a search or revisit active filters. Clear filters already appears on a filtered miss."
+        },
+        {
+          "priority": "P3",
+          "id": "WEB-34",
+          "title": "Checkbox size needs verification",
+          "evidence": null,
+          "result": "Measure the painted size of a 22 px checkbox inside an input rule with 6 px padding and compare with Firefox."
+        }
+      ],
+      "cleanReviews": 0
     }
   ],
   "findings": [
-    "Classic averaged 35.3/40. Firefox averaged 34.0. The lowest score was 33.",
-    "All seven completed their tasks. One consecutive review found no new major or critical issues.",
-    "Back lost keyboard position. Closing a group left page focus behind. The Find filters moved on a miss."
+    "Classic averaged 35.0/40. Firefox averaged 33.9. The lowest score was 33.",
+    "Undo lost the purchase note twice. One new major issue resets the clean streak.",
+    "Three reviewers saw hints over the new task. Form feedback, Find and bookmark controls need attention."
   ],
   "examples": [
+    [
+      "Undo a purchase note",
+      "ux/328"
+    ],
+    [
+      "Release a click",
+      "ux/332"
+    ],
+    [
+      "Dismiss Find",
+      "ux/334"
+    ],
+    [
+      "Tab at high zoom",
+      "ux/339"
+    ],
+    [
+      "Edit a bookmark",
+      "ux/344"
+    ],
+    [
+      "Read a crowded tab",
+      "ux/347"
+    ],
     [
       "Resume after Back",
       "ux/301"
