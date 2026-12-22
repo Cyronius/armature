@@ -34,6 +34,11 @@ article{display:flex;flex-direction:column;min-height:0;background:#171f2b}
 .viewport{overflow:auto;min-height:0;flex:1;background:#0c1016;overscroll-behavior:contain}
 .viewport img{display:block;margin:auto;height:auto}
 .viewport p{padding:24px;line-height:1.6}
+.tree{margin:12px 14px 16px;border-bottom:1px solid var(--line)}
+.tree summary{cursor:pointer;color:var(--blue);font-weight:600;padding:6px 0 10px}
+.tree ul{margin:0 0 16px;padding:0;list-style:none}
+.tree li{padding:5px 0 5px calc(var(--level)*16px);border-top:1px solid #263242;display:flex;align-items:baseline;gap:12px}
+.tree li span{color:var(--muted);font-size:12px;min-width:92px}
 footer{border-top:1px solid var(--line)}
 #zoom{min-width:54px;text-align:center}
 #notes{margin:0;padding:16px 20px;max-height:40vh;overflow:auto;border-top:1px solid var(--line);background:#202a38}
@@ -539,6 +544,24 @@ function draw() {
     panel.querySelector(".info").textContent=[db.experiments?.[label],record?.error,
       record?.captureError && ("Capture "+record.captureError+" · Focus time may include waiting for capture"),record?.warning,
       record?.settle && ("Extra wait before capture · "+record.settle+" s")].filter(Boolean).join(" · ");
+    if(record?.accessible){
+      const details=document.createElement("details");
+      details.open=true;
+      details.className="tree";
+      const title=document.createElement("summary");
+      title.textContent="Accessibility tree · "+record.accessible.label;
+      const list=document.createElement("ul");
+      for(const [level,role,name] of record.accessible.nodes){
+        const row=document.createElement("li");
+        row.style.setProperty("--level",Math.max(0,Math.min(10,Number(level))));
+        const kind=document.createElement("span");
+        kind.textContent=role;
+        row.append(kind,document.createTextNode(name || "Unnamed"));
+        list.append(row);
+      }
+      details.append(title,list);
+      box.append(details);
+    }
     if(record?.image){
       const img=new Image();
       img.alt=record.title || item[1];

@@ -14,7 +14,7 @@ xdg-open docs/armature/classic-review/index.html
 
 Use **Visible problems** to browse captures with disrupted content, failed loads or
 access gates. These are visual judgments, independent of whether a driver call
-succeeded. Append `#sites/round16/visual` to the file URL to start there. Append
+succeeded. Append `#sites/round17/visual` to the file URL to start there. Append
 `#ux/112` for zoom reset, `#ux/117` for opened links, `#ux/123` for Find, `#ux/126`
 for the Python tutorial or `#ux/129` for the 25-tab picker. Round 12 adds
 `#ux/133` for reopening Find, `#ux/134` for the tab-only search,
@@ -24,6 +24,9 @@ Round 15 adds `#ux/181` for a blocked claim, `#ux/188` for an edited draft,
 Round 16 adds `#ux/202` for duplicate paste, `#ux/206` for the context menu,
 `#ux/210` for repeated clicks at the end of a crowded strip, `#ux/213` for
 a window switch and `#ux/215` for a confirmation delivered to AT-SPI.
+Round 17 adds `#ux/217` through `#ux/219` for expandable Linux accessibility
+trees above the pictures. Use F for the Firefox reference. Try `#ux/223` for
+Back after undo, `#ux/224` for zoom, `#ux/226` for Find and `#ux/228` for bookmarks.
 Choose `round15-has` to inspect the separate CSS selector experiment.
 Open `#timing` to compare Ctrl+Tab medians, 95th percentiles and maxima.
 For Round 14, open `#ux/161` for Find in logs, `#ux/166` for Linux paragraph
@@ -231,6 +234,13 @@ Report median and nearest-rank p95 alongside machine load and browser builds.
 
 ### Editing and clipboard
 
+Run `python etc/classic/desktop.py ./target/release/servoshell /tmp/classic-history --history`
+to exercise recovery one entry back. The fixture types a short note and a temporary
+code, opens a log in the background, follows a broken link and closes the error tab.
+Ctrl+Shift+T then Alt+Left should restore the note and leave the code blank.
+Use `firefox` in place of the binary for the same task. A failed title assertion
+leaves the evidence in the session directory.
+
 Run `python etc/classic/desktop.py ./target/release/servoshell /tmp/classic-edit --editing`
 with the desktop prerequisites above. Substitute `firefox` for the executable to compare.
 The temporary page reports the textarea value and selection through the window title.
@@ -271,6 +281,9 @@ action alone is insufficient. It also opens and closes a tab.
 The first Tab should announce Entrance before Find opens. The harness moves X
 focus away and back while the document link is focused. The browser must survive
 the switch and the plain `output` must announce “Key tag accepted” on submission.
+The helper walks the tree separately from the event listener. In Classic it
+checks the named page, tab list, toolbar, address field, menu and Find controls.
+`details.tsv` and `find.tsv` record the traversed roles and names.
 The screenshots are stored in the displayed session directory. The focus
 assertions exercise both the toolbar and the page. This checks the platform
 events available to assistive technology. Spoken output, virtual cursor

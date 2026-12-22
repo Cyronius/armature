@@ -1488,14 +1488,194 @@
         }
       ],
       "cleanReviews": 0
+    },
+    {
+      "name": "Round 16",
+      "revision": "e40c56f0ed0",
+      "scores": [
+        35,
+        32,
+        32,
+        32,
+        36,
+        36,
+        33
+      ],
+      "tasks": [
+        {
+          "heuristics": "4 4 4 3 3 3 3 4 3 4",
+          "firefox": "34",
+          "text": "Compared release notes and finished the cache handoff. The draft kept its caret. Shift-click then Ctrl+W closed only one tab."
+        },
+        {
+          "heuristics": "3 4 3 3 3 3 3 3 4 3",
+          "firefox": "32",
+          "text": "Completed a claim and corrected a misspelled policy bookmark. Reopening search overlaid old text and a placeholder. Back lost the mileage caret.",
+          "evidence": 228
+        },
+        {
+          "heuristics": "3 4 4 3 3 2 3 4 3 3",
+          "firefox": "34",
+          "text": "Kept the note and 200% zoom while finding a lift location. Find announced counts. Walking the browser tree reached only Search open tabs.",
+          "evidence": 218
+        },
+        {
+          "heuristics": "3 4 3 3 2 3 4 4 3 3",
+          "firefox": "31",
+          "text": "Recovered the dispatch handoff and found the right log. Closing on an error then reopening and going Back lost the earlier draft in both browsers.",
+          "evidence": 223
+        },
+        {
+          "heuristics": "3 4 4 3 4 3 4 4 4 3",
+          "firefox": "34",
+          "text": "Recovered the dispatch reminder in two clicks after an interruption and resumed typing. The menu separated a live match from the query.",
+          "evidence": 226
+        },
+        {
+          "heuristics": "4 4 4 3 4 3 3 3 4 4",
+          "firefox": "34",
+          "text": "Navigated 25 tabs, duplicated a ticket in another window and finished the checklist. Missing Pin Tab and chopped letters made it harder to identify."
+        },
+        {
+          "heuristics": "3 4 3 3 4 3 4 3 3 3",
+          "firefox": "35",
+          "text": "Restored the notes, caret and schedule position. Reopening lost 110% zoom twice and reset the visited link color.",
+          "evidence": 224
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P1",
+          "id": "UX-133",
+          "title": "Toolbar absent from tree",
+          "evidence": 218,
+          "result": "Ctrl+L, Tab and Ctrl+F produced named focus events. Traversal found only Search open tabs. Raw D-Bus confirmed it. A hidden button with a child between visible controls truncates the accessible list."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-134",
+          "title": "Earlier draft lost on undo",
+          "evidence": 223,
+          "result": "Type a note, visit a missing archive in that tab, close the error, reopen and go Back. Both browsers lost the note. Retain eligible state for the previous history entry in memory."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-135",
+          "title": "Bookmark filter and text disagree",
+          "evidence": 228,
+          "result": "Ctrl+B, type ratex, close and reopen. Old text overlaps the placeholder and the list ignores it. Synchronize query and field. Reproduced with three queries."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-136",
+          "title": "Lost focus after a bookmark",
+          "evidence": null,
+          "result": "Enter 65, visit a bookmark from the sidebar, close the sidebar and go Back. The value survives but typing needs another click. Test keyboard and pointer activation."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-137",
+          "title": "Find state after menu",
+          "evidence": 226,
+          "result": "With one match open the app menu, Escape, Ctrl+F. Restore the query and count or clear the stale yellow highlight."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-138",
+          "title": "Zoom lost on reopening",
+          "evidence": 224,
+          "result": "Zoom to 110%, close a tab and reopen it. Restore page zoom before restoring the reading position."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-127",
+          "title": "Visited links reset",
+          "evidence": 223,
+          "result": "After restoring the notes tab, preserve cues for eligible links to open pages. Both reports used local files."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-139",
+          "title": "Unnamed documents",
+          "evidence": 217,
+          "result": "Name the web document after the page and give browser controls their own distinct name. Check a title change and Back."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-129",
+          "title": "Range selection",
+          "evidence": null,
+          "result": "Shift-click the third tab from the second. Outline both, close the selection and restore the group. Include Ctrl-click from the previous review."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-140",
+          "title": "No Pin Tab command",
+          "evidence": null,
+          "result": "Keep the checklist reachable while moving among 24 tickets. Offer pinning via the tab context menu."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-77",
+          "title": "Truncated tab labels",
+          "evidence": null,
+          "result": "A crowded strip cuts off a letter even on the active tab. Indicate truncation and retain the full hover text."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-113",
+          "title": "Find source truncation",
+          "evidence": null,
+          "result": "The filename still ends mid-word at 1000 px. Hover works."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-115",
+          "title": "Undo hint",
+          "evidence": null,
+          "result": "Show the closed title where space permits and increase the shortcut size. Menu recovery succeeded after a pause."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-141",
+          "title": "Bookmark result selection",
+          "evidence": null,
+          "result": "From the search field with one match, Enter did nothing. Show the Down and Enter hint or open the sole match."
+        }
+      ],
+      "cleanReviews": 0
     }
   ],
   "findings": [
-    "Classic averaged 34.1/40. Firefox averaged 33.1. The lowest score was 30.",
-    "All seven finished their tasks. Six reached 32. Four recovered a draft or its caret after closing the tab.",
-    "Initial keyboard focus and plain output were silent. Ctrl+Z failed after paste. A window switch with a focused link crashed Classic with AT-SPI active. The clean streak remains zero."
+    "Classic averaged 33.7/40. Firefox averaged 33.4. The lowest score was 32.",
+    "All seven reached 32. Immediate undo preserved text and the caret. Both browsers lost a draft when the reviewer closed an error page, reopened and went Back.",
+    "An accessibility tree walk missed most toolbar controls despite working focus announcements. Two high-severity findings keep the clean streak at zero."
   ],
   "examples": [
+    [
+      "Toolbar tree",
+      "ux/218"
+    ],
+    [
+      "Page buttons",
+      "ux/217"
+    ],
+    [
+      "Draft after Back",
+      "ux/223"
+    ],
+    [
+      "Zoom on reopen",
+      "ux/224"
+    ],
+    [
+      "Interrupted Find",
+      "ux/226"
+    ],
+    [
+      "Bookmark search",
+      "ux/228"
+    ],
     [
       "Undo paste",
       "ux/202"

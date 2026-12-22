@@ -1,0 +1,50 @@
+1	Similar	Search, logo and lower links occupy the same regions. The field has different actions.
+2	Cosmetic	News and video cards are visible again. The row starts about 46 px higher than Firefox in these captures.
+3	Cosmetic	Both have the introductory text, store links and download cards. The header actions differ.
+4	Cosmetic	Search and branding align. The gradient on the right side of the search field is stronger in Classic.
+5	Cosmetic	The wordmark above search is missing in Classic. The rest of the holiday artwork and field align.
+6	Variant	Firefox has a donation panel and Classic has an extended language list. Both center the globe and search.
+7	Similar	The header and documentation columns align. The ads differ.
+8	Similar	The introductory headline, yellow action and green three-column section align.
+9	Similar	The version, navigation sidebar, index headings and columns match closely.
+10	Cosmetic	The tables align. A fine vertical mark crosses the Classic search field.
+11	Similar	The Servo repository tree, header and About sidebar align. The last-commit information differs.
+12	Disruptive	The project area collapses into a narrow column beside the sidebar. The right side stays empty.
+13	Gated	Both titles indicate a challenge. Both screenshots are empty.
+14	Variant	The React package details appear in both. A pink alert above search moves the Classic content down.
+15	Cosmetic	The crate summary aligns. The search outline differs.
+16	Similar	The story rows and vote counts line up.
+17	Variant	The lead story and photos align. Classic shows an ad and a dark sign-in strip across the bottom.
+18	Gated	Both show the verification request.
+19	Variant	Classic missed capture. Its separate desktop frame shows the yellow fundraising appeal above the masthead. Firefox places the masthead above the stories.
+20	Incomplete	Firefox exceeded the 4096 MiB limit. Classic timed out. The separate Classic desktop capture shows headlines and an empty image area.
+21	Variant	The automatic Classic capture failed. Its desktop follow-up shows a dark theme and featured posts. Firefox has a light theme and other promotions.
+22	Incomplete	Both show a placeholder feed. Only Firefox has populated trends.
+23	Incomplete	Firefox shows an empty feed and spinner. Classic shows one post with a blurred image and a connection notice.
+24	Disruptive	Firefox shows the search header, navigation and forum panels. Classic shows a plain topic table.
+25	Similar	Story rows and vote totals line up.
+26	Gated	Firefox shows Continue shopping. Classic timed out on capture. A separate desktop visit shows four promotional tiles.
+27	Unusable	Firefox reached the storefront. Classic received the eBay error page.
+28	Gated	Classic received a temporary access restriction. Firefox shows the catalogue.
+29	Disruptive	Classic has a large blank area with part of a room visible at the lower right. Firefox shows a tiled promotion.
+30	Variant	Classic has an empty banner space and a clipped gift on the right of the promotion.
+31	Incomplete	The search prompt appears in both. The left navigation is empty in Classic.
+32	Cosmetic	The top of the hero text is clipped and the videos start higher in Classic.
+33	Variant	Classic reached a stream frame while Firefox had a blank player. The subsequent Classic focus probe timed out.
+34	Similar	The separate Classic desktop visit matches the Firefox hero image, controls and title. Automated Classic capture timed out.
+35	Unusable	Only the masthead appears in Classic. Firefox shows the archive search. The lower area is empty in both.
+36	Similar	The map, welcome panel and controls line up.
+37	Cosmetic	The roads and place labels render. Classic lacks the layer preview in the lower left.
+38	Incomplete	Both show controls around an empty map.
+39	Similar	The photo, upload action and language links occupy the same columns.
+40	Similar	The laptop, introduction and startup button align. No editing tested.
+41	Gated	Both reached the Google account form. No login attempted.
+42	Variant	Classic has a wider first line and the background animation without the document at capture.
+43	Similar	Both show the opening animation at a similar point and the logo row beneath it.
+44	Cosmetic	The phone sits lower in Classic. Several floating icons and most of the colored artwork are absent.
+45	Similar	The drawing controls and workspace align.
+46	Variant	Firefox shows a schedule grid. Classic has three news columns in that space.
+47	Incomplete	Firefox shows a populated portal. Automatic Classic capture timed out. Its separate desktop visit shows only a faint search bar.
+48	Similar	The wordmark, search and Chinese link columns line up.
+49	Variant	The Arabic headline and picture columns align. Video frames differ.
+50	Similar	The Hindi heading, welcome panel and feature columns align.

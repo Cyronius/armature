@@ -1295,6 +1295,78 @@
       "Compare default input size",
       "",
       "The same pair of text inputs appears in a standards frame and in a quirks frame. Both show the right text. Compare the measured box sizes and the baseline of copy_me."
+    ],
+    [
+      "Accessibility",
+      "Reach every button",
+      "",
+      "Three pairs of buttons. A hidden button with a child separates each pair. Compare the visible page and the Linux accessibility tree. Expand or collapse the tree above each image."
+    ],
+    [
+      "Accessibility",
+      "Browse the navigation toolbar",
+      "",
+      "Compare the names and roles under Navigation without using a shortcut. Round 16 only exposed Search open tabs. The trees include the navigation controls and omit unrelated Firefox panels."
+    ],
+    [
+      "Accessibility",
+      "Discover Find controls",
+      "",
+      "Press Ctrl+F. A named focus event can occur even when the field is missing from the accessible hierarchy. Compare the exposed Find controls."
+    ],
+    [
+      "Recovery",
+      "Before leaving a draft",
+      "",
+      "Type west in the note and 2 in a field with autocomplete off. Open West service log in a background tab."
+    ],
+    [
+      "Recovery",
+      "A missing archive",
+      "",
+      "Follow the missing archive link in the first tab. Close the error tab with Ctrl+W."
+    ],
+    [
+      "Recovery",
+      "Reopen the error",
+      "",
+      "Press Ctrl+Shift+T. The archive is still missing. The draft was one history step back."
+    ],
+    [
+      "Recovery",
+      "Go Back after reopening",
+      "",
+      "Press Alt+Left. The note should contain west. The temporary code should stay blank. Check the link colors too."
+    ],
+    [
+      "Recovery",
+      "Reopen at the same zoom",
+      "",
+      "Zoom the handoff to 110%, close it and reopen it. Look at the zoom badge and the width of the note."
+    ],
+    [
+      "Find",
+      "Interrupt Find with the menu",
+      "",
+      "Search for west. Open the main menu. Firefox keeps its Find bar at the foot of the page."
+    ],
+    [
+      "Find",
+      "Return to the highlighted word",
+      "",
+      "Press Escape and Ctrl+F. The query should agree with the yellow highlight and result count."
+    ],
+    [
+      "Bookmarks",
+      "Misspell a bookmark",
+      "",
+      "Open bookmarks and type ratex. The empty profiles contain no match."
+    ],
+    [
+      "Bookmarks",
+      "Reopen bookmark search",
+      "",
+      "Close the sidebar and press Ctrl+B. Inspect the field above the empty list. Round 16 puts the old text over the prompt."
     ]
   ],
   "series": {
@@ -3502,6 +3574,423 @@
         "image": "workflows/216-r16.png",
         "note": "Compare default input size",
         "title": "Compare default input size"
+      },
+      "217": {
+        "image": "workflows/217-r16.png",
+        "note": "Reach every button",
+        "title": "Reach every button",
+        "accessible": {
+          "label": "1 of 6 visible buttons",
+          "nodes": [
+            [
+              0,
+              "document web",
+              ""
+            ],
+            [
+              1,
+              "button",
+              "One"
+            ]
+          ]
+        }
+      },
+      "218": {
+        "image": "workflows/218-r16.png",
+        "note": "Browse the navigation toolbar",
+        "title": "Browse the navigation toolbar",
+        "accessible": {
+          "label": "Browser controls",
+          "nodes": [
+            [
+              0,
+              "document web",
+              ""
+            ],
+            [
+              1,
+              "button",
+              "Search open tabs"
+            ]
+          ]
+        }
+      },
+      "219": {
+        "image": "workflows/219-r16.png",
+        "note": "Discover Find controls",
+        "title": "Discover Find controls",
+        "accessible": {
+          "label": "Browser controls with Find open",
+          "nodes": [
+            [
+              0,
+              "document web",
+              ""
+            ],
+            [
+              1,
+              "button",
+              "Search open tabs"
+            ]
+          ]
+        }
+      },
+      "220": {
+        "image": "workflows/220-r16.png",
+        "note": "Before leaving a draft",
+        "title": "Before leaving a draft"
+      },
+      "221": {
+        "image": "workflows/221-r16.png",
+        "note": "A missing archive",
+        "title": "A missing archive"
+      },
+      "222": {
+        "image": "workflows/222-r16.png",
+        "note": "Reopen the error",
+        "title": "Reopen the error"
+      },
+      "223": {
+        "image": "workflows/223-r16.png",
+        "note": "Go Back after reopening",
+        "title": "Go Back after reopening"
+      },
+      "224": {
+        "image": "workflows/224-r16.png",
+        "note": "Reopen at the same zoom",
+        "title": "Reopen at the same zoom"
+      },
+      "225": {
+        "image": "workflows/225-r16.png",
+        "note": "Interrupt Find with the menu",
+        "title": "Interrupt Find with the menu"
+      },
+      "226": {
+        "image": "workflows/226-r16.png",
+        "note": "Return to the highlighted word",
+        "title": "Return to the highlighted word"
+      },
+      "227": {
+        "image": "workflows/227-r16.png",
+        "note": "Misspell a bookmark",
+        "title": "Misspell a bookmark"
+      },
+      "228": {
+        "image": "workflows/228-r16.png",
+        "note": "Reopen bookmark search",
+        "title": "Reopen bookmark search"
+      }
+    },
+    "Round 17 · Classic": {
+      "217": {
+        "image": "workflows/217-r17.png",
+        "note": "Reach every button",
+        "title": "Reach every button",
+        "accessible": {
+          "label": "6 of 6 visible buttons",
+          "nodes": [
+            [
+              0,
+              "document web",
+              "Tree"
+            ],
+            [
+              1,
+              "button",
+              "One"
+            ],
+            [
+              1,
+              "button",
+              "Two"
+            ],
+            [
+              1,
+              "button",
+              "Three"
+            ],
+            [
+              1,
+              "button",
+              "Four"
+            ],
+            [
+              1,
+              "button",
+              "Five"
+            ],
+            [
+              1,
+              "button",
+              "Six"
+            ]
+          ]
+        }
+      },
+      "218": {
+        "image": "workflows/218-r17.png",
+        "note": "Browse the navigation toolbar",
+        "title": "Browse the navigation toolbar",
+        "accessible": {
+          "label": "Browser controls",
+          "nodes": [
+            [
+              0,
+              "document web",
+              "Armature browser controls"
+            ],
+            [
+              1,
+              "button",
+              "Search open tabs"
+            ],
+            [
+              1,
+              "page tab list",
+              "Tabs"
+            ],
+            [
+              2,
+              "page tab",
+              "Tree"
+            ],
+            [
+              3,
+              "button",
+              "Close Tree"
+            ],
+            [
+              1,
+              "button",
+              "New tab"
+            ],
+            [
+              1,
+              "tool bar",
+              "Navigation"
+            ],
+            [
+              2,
+              "button",
+              "Back"
+            ],
+            [
+              2,
+              "button",
+              "Forward"
+            ],
+            [
+              2,
+              "button",
+              "Reload"
+            ],
+            [
+              2,
+              "button",
+              "Armature · Site information"
+            ],
+            [
+              2,
+              "combo box",
+              "Search, type an address, or pick a tab"
+            ],
+            [
+              2,
+              "toggle button",
+              "Bookmark this page"
+            ],
+            [
+              2,
+              "toggle button",
+              "Sidebar"
+            ],
+            [
+              2,
+              "button",
+              "Armature menu"
+            ],
+            [
+              1,
+              "status bar",
+              "Tree"
+            ]
+          ]
+        }
+      },
+      "219": {
+        "image": "workflows/219-r17.png",
+        "note": "Discover Find controls",
+        "title": "Discover Find controls",
+        "accessible": {
+          "label": "Browser controls with Find open",
+          "nodes": [
+            [
+              0,
+              "document web",
+              "Armature browser controls"
+            ],
+            [
+              1,
+              "button",
+              "Search open tabs"
+            ],
+            [
+              1,
+              "page tab list",
+              "Tabs"
+            ],
+            [
+              2,
+              "page tab",
+              "Tree"
+            ],
+            [
+              3,
+              "button",
+              "Close Tree"
+            ],
+            [
+              1,
+              "button",
+              "New tab"
+            ],
+            [
+              1,
+              "tool bar",
+              "Navigation"
+            ],
+            [
+              2,
+              "button",
+              "Back"
+            ],
+            [
+              2,
+              "button",
+              "Forward"
+            ],
+            [
+              2,
+              "button",
+              "Reload"
+            ],
+            [
+              2,
+              "button",
+              "Armature · Site information"
+            ],
+            [
+              2,
+              "button",
+              "Leave Find in page"
+            ],
+            [
+              2,
+              "combo box",
+              "Find in this page"
+            ],
+            [
+              2,
+              "label",
+              "Find"
+            ],
+            [
+              2,
+              "status bar",
+              ""
+            ],
+            [
+              2,
+              "button",
+              "Previous match"
+            ],
+            [
+              2,
+              "button",
+              "Next match"
+            ],
+            [
+              2,
+              "toggle button",
+              "Match case"
+            ],
+            [
+              2,
+              "toggle button",
+              "Whole words"
+            ],
+            [
+              2,
+              "button",
+              "Show page address"
+            ],
+            [
+              2,
+              "toggle button",
+              "Bookmark this page"
+            ],
+            [
+              2,
+              "toggle button",
+              "Sidebar"
+            ],
+            [
+              2,
+              "button",
+              "Armature menu"
+            ],
+            [
+              1,
+              "status bar",
+              "Tree"
+            ]
+          ]
+        }
+      },
+      "220": {
+        "image": "workflows/220-r17.png",
+        "note": "Before leaving a draft",
+        "title": "Before leaving a draft"
+      },
+      "221": {
+        "image": "workflows/221-r17.png",
+        "note": "A missing archive",
+        "title": "A missing archive"
+      },
+      "222": {
+        "image": "workflows/222-r17.png",
+        "note": "Reopen the error",
+        "title": "Reopen the error"
+      },
+      "223": {
+        "image": "workflows/223-r17.png",
+        "note": "Go Back after reopening",
+        "title": "Go Back after reopening"
+      },
+      "224": {
+        "image": "workflows/224-r17.png",
+        "note": "Reopen at the same zoom",
+        "title": "Reopen at the same zoom"
+      },
+      "225": {
+        "image": "workflows/225-r17.png",
+        "note": "Interrupt Find with the menu",
+        "title": "Interrupt Find with the menu"
+      },
+      "226": {
+        "image": "workflows/226-r17.png",
+        "note": "Return to the highlighted word",
+        "title": "Return to the highlighted word"
+      },
+      "227": {
+        "image": "workflows/227-r17.png",
+        "note": "Misspell a bookmark",
+        "title": "Misspell a bookmark"
+      },
+      "228": {
+        "image": "workflows/228-r17.png",
+        "note": "Reopen bookmark search",
+        "title": "Reopen bookmark search"
       }
     },
     "Firefox": {
@@ -4549,6 +5038,421 @@
         "image": "workflows/216-ff.png",
         "note": "Compare default input size",
         "title": "Compare default input size"
+      },
+      "217": {
+        "image": "workflows/217-ff.png",
+        "note": "Reach every button",
+        "title": "Reach every button",
+        "accessible": {
+          "label": "6 of 6 visible buttons",
+          "nodes": [
+            [
+              0,
+              "document web",
+              "Tree"
+            ],
+            [
+              1,
+              "section",
+              ""
+            ],
+            [
+              2,
+              "button",
+              "One"
+            ],
+            [
+              2,
+              "button",
+              "Two"
+            ],
+            [
+              1,
+              "section",
+              ""
+            ],
+            [
+              2,
+              "button",
+              "Three"
+            ],
+            [
+              2,
+              "button",
+              "Four"
+            ],
+            [
+              1,
+              "section",
+              ""
+            ],
+            [
+              2,
+              "button",
+              "Five"
+            ],
+            [
+              2,
+              "button",
+              "Six"
+            ]
+          ]
+        }
+      },
+      "218": {
+        "image": "workflows/218-ff.png",
+        "note": "Browse the navigation toolbar",
+        "title": "Browse the navigation toolbar",
+        "accessible": {
+          "label": "Navigation",
+          "nodes": [
+            [
+              0,
+              "tool bar",
+              "Navigation"
+            ],
+            [
+              1,
+              "button",
+              "Sidebars"
+            ],
+            [
+              1,
+              "button",
+              "Back"
+            ],
+            [
+              2,
+              "menu",
+              "Back"
+            ],
+            [
+              1,
+              "button",
+              "Forward"
+            ],
+            [
+              2,
+              "menu",
+              "Forward"
+            ],
+            [
+              1,
+              "button",
+              "Reload"
+            ],
+            [
+              1,
+              "separator",
+              ""
+            ],
+            [
+              1,
+              "panel",
+              ""
+            ],
+            [
+              2,
+              "button",
+              "View site information"
+            ],
+            [
+              2,
+              "combo box",
+              "Search with Google or enter address"
+            ],
+            [
+              2,
+              "button",
+              "Bookmark this page (Ctrl+D)"
+            ],
+            [
+              2,
+              "panel",
+              ""
+            ],
+            [
+              3,
+              "list box",
+              ""
+            ],
+            [
+              4,
+              "list item",
+              "Wikipedia wikipedia.org"
+            ],
+            [
+              5,
+              "image",
+              ""
+            ],
+            [
+              5,
+              "section",
+              ""
+            ],
+            [
+              5,
+              "section",
+              ""
+            ],
+            [
+              6,
+              "section",
+              ""
+            ],
+            [
+              6,
+              "section",
+              ""
+            ],
+            [
+              6,
+              "section",
+              ""
+            ],
+            [
+              4,
+              "list item",
+              "YouTube youtube.com"
+            ],
+            [
+              5,
+              "image",
+              ""
+            ],
+            [
+              5,
+              "section",
+              ""
+            ],
+            [
+              5,
+              "section",
+              ""
+            ],
+            [
+              6,
+              "section",
+              ""
+            ],
+            [
+              6,
+              "section",
+              ""
+            ],
+            [
+              6,
+              "section",
+              ""
+            ],
+            [
+              4,
+              "list item",
+              "AP News apnews.com"
+            ],
+            [
+              5,
+              "image",
+              ""
+            ],
+            [
+              5,
+              "section",
+              ""
+            ],
+            [
+              5,
+              "section",
+              ""
+            ],
+            [
+              6,
+              "section",
+              ""
+            ],
+            [
+              6,
+              "section",
+              ""
+            ],
+            [
+              6,
+              "section",
+              ""
+            ],
+            [
+              4,
+              "list item",
+              "Reddit reddit.com"
+            ],
+            [
+              5,
+              "image",
+              ""
+            ],
+            [
+              5,
+              "section",
+              ""
+            ],
+            [
+              5,
+              "section",
+              ""
+            ],
+            [
+              6,
+              "section",
+              ""
+            ],
+            [
+              6,
+              "section",
+              ""
+            ],
+            [
+              6,
+              "section",
+              ""
+            ],
+            [
+              1,
+              "separator",
+              ""
+            ],
+            [
+              1,
+              "button",
+              "Account"
+            ],
+            [
+              1,
+              "button",
+              "Extensions"
+            ],
+            [
+              1,
+              "button",
+              "Firefox"
+            ]
+          ]
+        }
+      },
+      "219": {
+        "image": "workflows/219-ff.png",
+        "note": "Discover Find controls",
+        "title": "Discover Find controls",
+        "accessible": {
+          "label": "Find",
+          "nodes": [
+            [
+              0,
+              "tool bar",
+              ""
+            ],
+            [
+              1,
+              "entry",
+              "Find in page"
+            ],
+            [
+              1,
+              "button",
+              "Find the previous occurrence of the phrase"
+            ],
+            [
+              2,
+              "label",
+              ""
+            ],
+            [
+              1,
+              "button",
+              "Find the next occurrence of the phrase"
+            ],
+            [
+              2,
+              "label",
+              ""
+            ],
+            [
+              1,
+              "check box",
+              "Highlight All"
+            ],
+            [
+              1,
+              "check box",
+              "Match Case"
+            ],
+            [
+              1,
+              "check box",
+              "Match Diacritics"
+            ],
+            [
+              1,
+              "check box",
+              "Whole Words"
+            ],
+            [
+              1,
+              "label",
+              ""
+            ],
+            [
+              1,
+              "button",
+              "Close find bar"
+            ]
+          ]
+        }
+      },
+      "220": {
+        "image": "workflows/220-ff.png",
+        "note": "Before leaving a draft",
+        "title": "Before leaving a draft"
+      },
+      "221": {
+        "image": "workflows/221-ff.png",
+        "note": "A missing archive",
+        "title": "A missing archive"
+      },
+      "222": {
+        "image": "workflows/222-ff.png",
+        "note": "Reopen the error",
+        "title": "Reopen the error"
+      },
+      "223": {
+        "image": "workflows/223-ff.png",
+        "note": "Go Back after reopening",
+        "title": "Go Back after reopening"
+      },
+      "224": {
+        "image": "workflows/224-ff.png",
+        "note": "Reopen at the same zoom",
+        "title": "Reopen at the same zoom"
+      },
+      "225": {
+        "image": "workflows/225-ff.png",
+        "note": "Interrupt Find with the menu",
+        "title": "Interrupt Find with the menu"
+      },
+      "226": {
+        "image": "workflows/226-ff.png",
+        "note": "Return to the highlighted word",
+        "title": "Return to the highlighted word"
+      },
+      "227": {
+        "image": "workflows/227-ff.png",
+        "note": "Misspell a bookmark",
+        "title": "Misspell a bookmark"
+      },
+      "228": {
+        "image": "workflows/228-ff.png",
+        "note": "Reopen bookmark search",
+        "title": "Reopen bookmark search"
       }
     }
   }
