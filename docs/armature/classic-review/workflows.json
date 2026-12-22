@@ -2099,6 +2099,186 @@
       "Focus the address under a hint",
       "",
       "Leave the mouse still and press Ctrl+L. A stale hint should not overlap the address bar."
+    ],
+    [
+      "Forms",
+      "Type after clicking Customer name",
+      "",
+      "Click the words Customer name, then type elm. Check the field and the page title, which reports the focused element."
+    ],
+    [
+      "Forms",
+      "Toggle a paper receipt",
+      "",
+      "Click Paper copy beside the checkbox. Press Space to clear it without touching the box."
+    ],
+    [
+      "Forms",
+      "Reach pickup below the rates",
+      "",
+      "Click Bike courier, then press Down twice. The selected pickup option should appear below the long list."
+    ],
+    [
+      "Forms",
+      "Wrap to the first delivery choice",
+      "",
+      "From pickup press Down. Bike courier should be visible and checked."
+    ],
+    [
+      "Forms",
+      "Size the shipping choices",
+      "",
+      "Inspect the six columns. The small print reports both control rectangles. Check the rightmost column for unwanted browser marks on custom controls."
+    ],
+    [
+      "Forms",
+      "Click near the edge",
+      "",
+      "Click the right edge of the 22 px Email control. Check the blue fill, focus ring and event text below the columns."
+    ],
+    [
+      "Forms",
+      "Press Space after a click",
+      "",
+      "The same Email control should clear. The row underneath stays checked."
+    ],
+    [
+      "Tabs",
+      "Select both quotes",
+      "",
+      "Open Oak and Elm behind the index. Find Mint in Oak, close Find and Shift-click Elm. The title reports whether the page still has focus."
+    ],
+    [
+      "Tabs",
+      "Keep reading after selecting tabs",
+      "",
+      "Press Page Down after selecting the quotes. Compare the first visible price and the scroll position shown in the tab title."
+    ],
+    [
+      "Tabs",
+      "Close the selected quotes",
+      "",
+      "Press Ctrl+W. The index should be the only tab left. Look for the action that restores the quotes."
+    ],
+    [
+      "Find",
+      "Toggle Match case",
+      "",
+      "Search for west, reach Match case with Tab and press Space. Check which control keeps the focus ring. Firefox has a different tab order."
+    ],
+    [
+      "Find",
+      "Toggle Match case a second time",
+      "",
+      "Press Space again. Look for an unchanged query and the return of matches."
+    ],
+    [
+      "Find",
+      "Continue to the next option",
+      "",
+      "Press Tab. In Classic the next stop should be Whole words."
+    ],
+    [
+      "Bookmarks",
+      "Name the index page",
+      "",
+      "Press Ctrl+D. Find the destination, the editable name and the ways to save or cancel."
+    ],
+    [
+      "Bookmarks",
+      "Follow a link while saving",
+      "",
+      "Click Oak prices underneath the bookmark panel. Check for a confirmation of which page was saved."
+    ],
+    [
+      "Bookmarks",
+      "Check the saved page",
+      "",
+      "Open Bookmarks and look for the index. Firefox groups bookmarks into folders."
+    ],
+    [
+      "Bookmarks",
+      "Distinguish two grant requests",
+      "",
+      "Bookmark January and February, then open the sidebar. Both titles start with the same committee name."
+    ],
+    [
+      "Bookmarks",
+      "Search for February",
+      "",
+      "Type feb. Look at the visible text of the result. Firefox’s sidebar opens with its own folder and focus state."
+    ],
+    [
+      "Tabs",
+      "Read the city desk",
+      "",
+      "Open 24 background stories whose titles start with Review. Check how many subjects you can tell apart."
+    ],
+    [
+      "Tabs",
+      "Find the active tab to the left",
+      "",
+      "Leave the city desk active and scroll right using the arrow three times. Check the left edge of the tab strip."
+    ],
+    [
+      "Tabs",
+      "Find the active tab to the right",
+      "",
+      "Select the last story, then scroll left. Check the cue at the right edge."
+    ],
+    [
+      "Tabs",
+      "Reopen one story",
+      "",
+      "Select tab two and close it. Compare the label and shortcut in the recovery action. The crowded strip leaves no room for the title."
+    ],
+    [
+      "Navigation",
+      "Preview a proof",
+      "",
+      "Hover over São Vicente 1. Compare the link at the top and its destination along the bottom edge."
+    ],
+    [
+      "Navigation",
+      "Identify a missing proof",
+      "",
+      "Follow the missing proof. Compare its filename in the address field, error message and title."
+    ],
+    [
+      "Navigation",
+      "Edit the exact URL",
+      "",
+      "Press Ctrl+L. Classic keeps the original percent escapes for editing and copying."
+    ],
+    [
+      "Navigation",
+      "Compare the two proofs",
+      "",
+      "Go back, open the valid proof and go back again. A failed attempt still changes the color in Classic."
+    ],
+    [
+      "Help",
+      "Find help in the menu",
+      "",
+      "After searching for west, close Find and open the main menu. Look for a way to learn shortcuts."
+    ],
+    [
+      "Help",
+      "Find the shortcut for the next match",
+      "",
+      "Search Classic’s commands for find. Firefox uses its own Find toolbar in this sequence."
+    ],
+    [
+      "Help",
+      "Check the Backspace hint",
+      "",
+      "Press Backspace with a nonempty query. Does the hint match the effect of the key?"
+    ],
+    [
+      "Rendering",
+      "Why the columns stack",
+      "",
+      "Each section is 890 px wide. The top uses the container shorthand. The bottom sets name and type separately. Only the latter works with experimental queries enabled. Press F to compare with Firefox."
     ]
   ],
   "series": {
@@ -5945,6 +6125,310 @@
         "image": "workflows/350-r23.png",
         "note": "Focus the address under a hint",
         "title": "Focus the address under a hint"
+      },
+      "351": {
+        "image": "workflows/351-r23.png",
+        "note": "Type after clicking Customer name",
+        "title": "Type after clicking Customer name"
+      },
+      "352": {
+        "image": "workflows/352-r23.png",
+        "note": "Toggle a paper receipt",
+        "title": "Toggle a paper receipt"
+      },
+      "353": {
+        "image": "workflows/353-r23.png",
+        "note": "Reach pickup below the rates",
+        "title": "Reach pickup below the rates"
+      },
+      "354": {
+        "image": "workflows/354-r23.png",
+        "note": "Wrap to the first delivery choice",
+        "title": "Wrap to the first delivery choice"
+      },
+      "355": {
+        "image": "workflows/355-r23.png",
+        "note": "Size the shipping choices",
+        "title": "Size the shipping choices"
+      },
+      "356": {
+        "image": "workflows/356-r23.png",
+        "note": "Click near the edge",
+        "title": "Click near the edge"
+      },
+      "357": {
+        "image": "workflows/357-r23.png",
+        "note": "Press Space after a click",
+        "title": "Press Space after a click"
+      },
+      "358": {
+        "image": "workflows/358-r23.png",
+        "note": "Select both quotes",
+        "title": "Select both quotes"
+      },
+      "359": {
+        "image": "workflows/359-r23.png",
+        "note": "Keep reading after selecting tabs",
+        "title": "Keep reading after selecting tabs"
+      },
+      "360": {
+        "image": "workflows/360-r23.png",
+        "note": "Close the selected quotes",
+        "title": "Close the selected quotes"
+      },
+      "361": {
+        "image": "workflows/361-r23.png",
+        "note": "Toggle Match case",
+        "title": "Toggle Match case"
+      },
+      "362": {
+        "image": "workflows/362-r23.png",
+        "note": "Toggle Match case a second time",
+        "title": "Toggle Match case a second time"
+      },
+      "363": {
+        "image": "workflows/363-r23.png",
+        "note": "Continue to the next option",
+        "title": "Continue to the next option"
+      },
+      "364": {
+        "image": "workflows/364-r23.png",
+        "note": "Name the index page",
+        "title": "Name the index page"
+      },
+      "365": {
+        "image": "workflows/365-r23.png",
+        "note": "Follow a link while saving",
+        "title": "Follow a link while saving"
+      },
+      "366": {
+        "image": "workflows/366-r23.png",
+        "note": "Check the saved page",
+        "title": "Check the saved page"
+      },
+      "367": {
+        "image": "workflows/367-r23.png",
+        "note": "Distinguish two grant requests",
+        "title": "Distinguish two grant requests"
+      },
+      "368": {
+        "image": "workflows/368-r23.png",
+        "note": "Search for February",
+        "title": "Search for February"
+      },
+      "369": {
+        "image": "workflows/369-r23.png",
+        "note": "Read the city desk",
+        "title": "Read the city desk"
+      },
+      "370": {
+        "image": "workflows/370-r23.png",
+        "note": "Find the active tab to the left",
+        "title": "Find the active tab to the left"
+      },
+      "371": {
+        "image": "workflows/371-r23.png",
+        "note": "Find the active tab to the right",
+        "title": "Find the active tab to the right"
+      },
+      "372": {
+        "image": "workflows/372-r23.png",
+        "note": "Reopen one story",
+        "title": "Reopen one story"
+      },
+      "373": {
+        "image": "workflows/373-r23.png",
+        "note": "Preview a proof",
+        "title": "Preview a proof"
+      },
+      "374": {
+        "image": "workflows/374-r23.png",
+        "note": "Identify a missing proof",
+        "title": "Identify a missing proof"
+      },
+      "375": {
+        "image": "workflows/375-r23.png",
+        "note": "Edit the exact URL",
+        "title": "Edit the exact URL"
+      },
+      "376": {
+        "image": "workflows/376-r23.png",
+        "note": "Compare the two proofs",
+        "title": "Compare the two proofs"
+      },
+      "377": {
+        "image": "workflows/377-r23.png",
+        "note": "Find help in the menu",
+        "title": "Find help in the menu"
+      },
+      "378": {
+        "image": "workflows/378-r23.png",
+        "note": "Find the shortcut for the next match",
+        "title": "Find the shortcut for the next match"
+      },
+      "379": {
+        "image": "workflows/379-r23.png",
+        "note": "Check the Backspace hint",
+        "title": "Check the Backspace hint"
+      }
+    },
+    "Round 24 · Classic": {
+      "351": {
+        "image": "workflows/351-r24.png",
+        "note": "Type after clicking Customer name",
+        "title": "Type after clicking Customer name"
+      },
+      "352": {
+        "image": "workflows/352-r24.png",
+        "note": "Toggle a paper receipt",
+        "title": "Toggle a paper receipt"
+      },
+      "353": {
+        "image": "workflows/353-r24.png",
+        "note": "Reach pickup below the rates",
+        "title": "Reach pickup below the rates"
+      },
+      "354": {
+        "image": "workflows/354-r24.png",
+        "note": "Wrap to the first delivery choice",
+        "title": "Wrap to the first delivery choice"
+      },
+      "355": {
+        "image": "workflows/355-r24.png",
+        "note": "Size the shipping choices",
+        "title": "Size the shipping choices"
+      },
+      "356": {
+        "image": "workflows/356-r24.png",
+        "note": "Click near the edge",
+        "title": "Click near the edge"
+      },
+      "357": {
+        "image": "workflows/357-r24.png",
+        "note": "Press Space after a click",
+        "title": "Press Space after a click"
+      },
+      "358": {
+        "image": "workflows/358-r24.png",
+        "note": "Select both quotes",
+        "title": "Select both quotes"
+      },
+      "359": {
+        "image": "workflows/359-r24.png",
+        "note": "Keep reading after selecting tabs",
+        "title": "Keep reading after selecting tabs"
+      },
+      "360": {
+        "image": "workflows/360-r24.png",
+        "note": "Close the selected quotes",
+        "title": "Close the selected quotes"
+      },
+      "361": {
+        "image": "workflows/361-r24.png",
+        "note": "Toggle Match case",
+        "title": "Toggle Match case"
+      },
+      "362": {
+        "image": "workflows/362-r24.png",
+        "note": "Toggle Match case a second time",
+        "title": "Toggle Match case a second time"
+      },
+      "363": {
+        "image": "workflows/363-r24.png",
+        "note": "Continue to the next option",
+        "title": "Continue to the next option"
+      },
+      "364": {
+        "image": "workflows/364-r24.png",
+        "note": "Name the index page",
+        "title": "Name the index page"
+      },
+      "365": {
+        "image": "workflows/365-r24.png",
+        "note": "Follow a link while saving",
+        "title": "Follow a link while saving"
+      },
+      "366": {
+        "image": "workflows/366-r24.png",
+        "note": "Check the saved page",
+        "title": "Check the saved page"
+      },
+      "367": {
+        "image": "workflows/367-r24.png",
+        "note": "Distinguish two grant requests",
+        "title": "Distinguish two grant requests"
+      },
+      "368": {
+        "image": "workflows/368-r24.png",
+        "note": "Search for February",
+        "title": "Search for February"
+      },
+      "369": {
+        "image": "workflows/369-r24.png",
+        "note": "Read the city desk",
+        "title": "Read the city desk"
+      },
+      "370": {
+        "image": "workflows/370-r24.png",
+        "note": "Find the active tab to the left",
+        "title": "Find the active tab to the left"
+      },
+      "371": {
+        "image": "workflows/371-r24.png",
+        "note": "Find the active tab to the right",
+        "title": "Find the active tab to the right"
+      },
+      "372": {
+        "image": "workflows/372-r24.png",
+        "note": "Reopen one story",
+        "title": "Reopen one story"
+      },
+      "373": {
+        "image": "workflows/373-r24.png",
+        "note": "Preview a proof",
+        "title": "Preview a proof"
+      },
+      "374": {
+        "image": "workflows/374-r24.png",
+        "note": "Identify a missing proof",
+        "title": "Identify a missing proof"
+      },
+      "375": {
+        "image": "workflows/375-r24.png",
+        "note": "Edit the exact URL",
+        "title": "Edit the exact URL"
+      },
+      "376": {
+        "image": "workflows/376-r24.png",
+        "note": "Compare the two proofs",
+        "title": "Compare the two proofs"
+      },
+      "377": {
+        "image": "workflows/377-r24.png",
+        "note": "Find help in the menu",
+        "title": "Find help in the menu"
+      },
+      "378": {
+        "image": "workflows/378-r24.png",
+        "note": "Find the shortcut for the next match",
+        "title": "Find the shortcut for the next match"
+      },
+      "379": {
+        "image": "workflows/379-r24.png",
+        "note": "Check the Backspace hint",
+        "title": "Check the Backspace hint"
+      },
+      "380": {
+        "image": "workflows/380-r24.png",
+        "note": "Round 24 · Classic",
+        "title": "Project columns"
+      }
+    },
+    "Round 24 · Experimental container queries": {
+      "380": {
+        "image": "workflows/380-cq.png",
+        "note": "Round 24 · Experimental container queries",
+        "title": "Project columns"
       }
     },
     "Firefox": {
@@ -7947,6 +8431,156 @@
         "image": "workflows/350-ff.png",
         "note": "Focus the address under a hint",
         "title": "Focus the address under a hint"
+      },
+      "351": {
+        "image": "workflows/351-ff.png",
+        "note": "Type after clicking Customer name",
+        "title": "Type after clicking Customer name"
+      },
+      "352": {
+        "image": "workflows/352-ff.png",
+        "note": "Toggle a paper receipt",
+        "title": "Toggle a paper receipt"
+      },
+      "353": {
+        "image": "workflows/353-ff.png",
+        "note": "Reach pickup below the rates",
+        "title": "Reach pickup below the rates"
+      },
+      "354": {
+        "image": "workflows/354-ff.png",
+        "note": "Wrap to the first delivery choice",
+        "title": "Wrap to the first delivery choice"
+      },
+      "355": {
+        "image": "workflows/355-ff.png",
+        "note": "Size the shipping choices",
+        "title": "Size the shipping choices"
+      },
+      "356": {
+        "image": "workflows/356-ff.png",
+        "note": "Click near the edge",
+        "title": "Click near the edge"
+      },
+      "357": {
+        "image": "workflows/357-ff.png",
+        "note": "Press Space after a click",
+        "title": "Press Space after a click"
+      },
+      "358": {
+        "image": "workflows/358-ff.png",
+        "note": "Select both quotes",
+        "title": "Select both quotes"
+      },
+      "359": {
+        "image": "workflows/359-ff.png",
+        "note": "Keep reading after selecting tabs",
+        "title": "Keep reading after selecting tabs"
+      },
+      "360": {
+        "image": "workflows/360-ff.png",
+        "note": "Close the selected quotes",
+        "title": "Close the selected quotes"
+      },
+      "361": {
+        "image": "workflows/361-ff.png",
+        "note": "Toggle Match case",
+        "title": "Toggle Match case"
+      },
+      "362": {
+        "image": "workflows/362-ff.png",
+        "note": "Toggle Match case a second time",
+        "title": "Toggle Match case a second time"
+      },
+      "363": {
+        "image": "workflows/363-ff.png",
+        "note": "Continue to the next option",
+        "title": "Continue to the next option"
+      },
+      "364": {
+        "image": "workflows/364-ff.png",
+        "note": "Name the index page",
+        "title": "Name the index page"
+      },
+      "365": {
+        "image": "workflows/365-ff.png",
+        "note": "Follow a link while saving",
+        "title": "Follow a link while saving"
+      },
+      "366": {
+        "image": "workflows/366-ff.png",
+        "note": "Check the saved page",
+        "title": "Check the saved page"
+      },
+      "367": {
+        "image": "workflows/367-ff.png",
+        "note": "Distinguish two grant requests",
+        "title": "Distinguish two grant requests"
+      },
+      "368": {
+        "image": "workflows/368-ff.png",
+        "note": "Search for February",
+        "title": "Search for February"
+      },
+      "369": {
+        "image": "workflows/369-ff.png",
+        "note": "Read the city desk",
+        "title": "Read the city desk"
+      },
+      "370": {
+        "image": "workflows/370-ff.png",
+        "note": "Find the active tab to the left",
+        "title": "Find the active tab to the left"
+      },
+      "371": {
+        "image": "workflows/371-ff.png",
+        "note": "Find the active tab to the right",
+        "title": "Find the active tab to the right"
+      },
+      "372": {
+        "image": "workflows/372-ff.png",
+        "note": "Reopen one story",
+        "title": "Reopen one story"
+      },
+      "373": {
+        "image": "workflows/373-ff.png",
+        "note": "Preview a proof",
+        "title": "Preview a proof"
+      },
+      "374": {
+        "image": "workflows/374-ff.png",
+        "note": "Identify a missing proof",
+        "title": "Identify a missing proof"
+      },
+      "375": {
+        "image": "workflows/375-ff.png",
+        "note": "Edit the exact URL",
+        "title": "Edit the exact URL"
+      },
+      "376": {
+        "image": "workflows/376-ff.png",
+        "note": "Compare the two proofs",
+        "title": "Compare the two proofs"
+      },
+      "377": {
+        "image": "workflows/377-ff.png",
+        "note": "Find help in the menu",
+        "title": "Find help in the menu"
+      },
+      "378": {
+        "image": "workflows/378-ff.png",
+        "note": "Find the shortcut for the next match",
+        "title": "Find the shortcut for the next match"
+      },
+      "379": {
+        "image": "workflows/379-ff.png",
+        "note": "Check the Backspace hint",
+        "title": "Check the Backspace hint"
+      },
+      "380": {
+        "image": "workflows/380-ff.png",
+        "note": "Firefox",
+        "title": "Project columns"
       }
     }
   }

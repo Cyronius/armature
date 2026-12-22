@@ -49,8 +49,17 @@ Round 23 starts at `#ux/328` with the recovered purchase note. Use
 `#ux/332` for captured clicks, `#ux/334` for Escape after a match,
 `#ux/339` for Tab at high zoom, `#ux/343` for saving a long filename,
 `#ux/344` for editing in the sidebar and `#ux/347` for crowded titles.
+Round 24 starts at `#ux/351` with typing after a label click. Try
+`#ux/353` for a distant radio option, `#ux/355` for checkbox sizes,
+`#ux/359` for scrolling after selecting two tabs, `#ux/362` for Find,
+`#ux/365` for a bookmark confirmation, `#ux/368` for matching a month,
+`#ux/369` for a crowded strip, `#ux/374` for a local address and
+`#ux/378` for shortcut discovery. Compare [two ways of defining a
+container](columns.html) at `#ux/380` with and without the experimental
+container query preference.
 Choose `round15-has` to inspect the separate CSS selector experiment.
 Open `#timing` to compare Ctrl+Tab medians, 95th percentiles and maxima.
+Open `#response` to compare the separate visits without screenshot requests.
 For Round 14, open `#ux/161` for Find in logs, `#ux/166` for Linux paragraph
 reading, `#ux/170` for tab search, `#ux/174` for bookmark names, `#ux/176`
 for a reopened form or `#ux/177` for control alignment. The captions under
@@ -163,6 +172,32 @@ the pictures before drawing conclusions. Focus and scroll are comparable probes 
 attempts, including errors, and repeat questionable runs under quiet conditions before
 attributing a timing difference to an engine change.
 
+### Separate page interaction from screenshot delays
+
+Repeat the same site list with `--skip-capture` in new directories. Keep
+the original visual runs. A driver can still be processing a screenshot
+after the client stops waiting, so the next command can include several
+seconds of queue time. This diagnostic omits that request. It also
+starts the probe sooner, which can affect dynamic pages. The two
+procedures answer different questions.
+
+```sh
+python etc/classic/compare.py /tmp/visits interaction-initial --binary "$initial" --baseline --skip-capture --sections --memory-limit-mib 4096
+python etc/classic/compare.py /tmp/visits interaction-current --binary target/release/servoshell --skip-capture --sections --memory-limit-mib 4096
+python etc/classic/interaction.py docs/armature/classic-review/interaction.tsv \
+    "Initial=/tmp/visits/interaction-initial" "Current=/tmp/visits/interaction-current"
+python etc/classic/report.py docs/armature/classic-review
+```
+
+Set `initial` to the initial Classic release executable. Use the same
+Firefox and geckodriver for both runs. The exporter checks each site
+and retains failures. Add further `label=directory` arguments in
+chronological order to include more runs. The viewer defaults to the
+earliest and latest Classic visits. Each median uses only sites with
+both values. Focus counts include the full cohort. A short page can
+lack a scroll opportunity, and a verification page can still have a
+focusable button. Inspect the visual comparisons as well.
+
 ## Repeat the desktop review
 
 On Linux with Sway, Xwayland, libXtst, grim and a US keyboard layout, collect both sequences
@@ -213,6 +248,38 @@ the final elapsed time in milliseconds. Leave the debugger disconnected.
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 ./target/release/servoshell --headless -x "file://$PWD/etc/classic/console-preview.html" | tail -c 96
 ```
+
+### Check keyboard focus, control sizes and tab selection
+
+Run each mode with Classic and Firefox in separate profiles. The fixtures
+use local documents. Inspect the images in addition to checking the log.
+
+```sh
+for mode in choices labels radios marks
+do
+    python etc/classic/desktop.py target/release/servoshell "/tmp/classic-$mode" "--$mode"
+    python etc/classic/desktop.py firefox "/tmp/firefox-$mode" "--$mode"
+done
+```
+
+* [Shipping choices](choices.html) reports checkbox and radio dimensions.
+  Click the right edge of the 22 px checkbox, press Space, then select
+  Office. The other radio in that column must clear. Compare the final
+  column with custom borders separately.
+* [Receipt](receipt.html) starts with a separate label for Customer name.
+  Click the words, type elm, click Paper copy and press Space. The page
+  title reports focus, text, checked controls and the active fragment.
+  Check that the disabled option and canceled click stay unchecked and
+  the nested link reaches its destination.
+* [Delivery](delivery.html) starts on the text of Bike courier. Press
+  Down to choose the parcel service without scrolling. Press Down again
+  to reach pickup below the price list. Use Down then Up to wrap both
+  ways. The title records the selected control, checked state, visibility
+  and scroll offset.
+* [Business cards](prices.html) opens two quotes in background tabs.
+  Switch to Oak, scroll one screen, search for Mint and press Esc.
+  Shift-click Elm. Page Down should scroll Oak and Ctrl+W should close
+  both quotes. Inspect the scroll offset and focus flag in the tab title.
 
 ### Returning to the first control and reopening a window
 

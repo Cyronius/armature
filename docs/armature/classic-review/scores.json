@@ -2542,14 +2542,224 @@
         }
       ],
       "cleanReviews": 0
+    },
+    {
+      "name": "Round 23",
+      "revision": "cc7c473d791",
+      "scores": [
+        36,
+        34,
+        35,
+        35,
+        37,
+        36,
+        36
+      ],
+      "tasks": [
+        {
+          "heuristics": "4 4 4 3 3 3 4 4 4 3",
+          "firefox": "33",
+          "text": "Compared two price lists, found the 500-card Mint quote, recorded Elm’s $124 bid against Oak’s $144 and recovered the draft and caret. Shift-clicking another tab selected the address and Page Down stopped working three times. Firefox kept page focus.",
+          "evidence": 359
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 3 4 3",
+          "firefox": "33",
+          "text": "Recovered a broken guide, found room 403, renamed and retrieved a bookmark and returned to the checked task. Clicking a link while saving hid the confirmation. The field resembled an address. Firefox auto-saved during reading.",
+          "evidence": 365
+        },
+        {
+          "heuristics": "3 4 4 3 3 4 3 3 4 4",
+          "firefox": "32",
+          "text": "At 200% used the keyboard to correct marx to mark, read room 23, go Back, enter 23 and check Ready. Both restored link focus. Classic kept zoom. Space on Match case lost the focus ring and changed the next Tab stop.",
+          "evidence": 362
+        },
+        {
+          "heuristics": "4 3 4 3 3 3 4 3 4 4",
+          "firefox": "34",
+          "text": "Recovered a missing attachment, opened the valid proof in a new tab and preserved hold proof 8 through undo and reload. Classic restored the caret. The address and hover label were encoded. Both failed and working links appeared visited.",
+          "evidence": 374
+        },
+        {
+          "heuristics": "4 4 4 3 4 3 4 3 4 4",
+          "firefox": "34",
+          "text": "Recovered door 7 and Packed twice, added 1345 and reached Ready for handoff. Undo restored the caret. Both reset temporary validation. Firefox previewed the draft. Classic used different labels for the same action.",
+          "evidence": 372
+        },
+        {
+          "heuristics": "3 4 4 4 3 3 4 3 4 4",
+          "firefox": "34",
+          "text": "Opened 24 stories, searched for rail, compared a style guide in a second window and recovered the article and caret. Classic listed all 26 tabs by window. Scrolling hid the active tab without a cue, and the close button cut into similar titles.",
+          "evidence": 369
+        },
+        {
+          "heuristics": "4 4 4 3 4 3 4 3 4 3",
+          "firefox": "34",
+          "text": "Found the £450 weekend rate, copied its URL to the draft and recovered the text and caret twice. Filtering Commands still offered Backspace to go back, omitted Find next and showed two highlighted commands.",
+          "evidence": 378
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P2",
+          "id": "UX-189",
+          "title": "Selecting tabs takes the keyboard",
+          "evidence": 359,
+          "result": "Shift-click a tab after searching a price list. Page Down leaves the page at 506 px. Preserve content focus while keeping explicit address edits and selected-tab shortcuts."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-190",
+          "title": "Space leaves Match case",
+          "evidence": 362,
+          "result": "Reach Match case with Tab. Space returns focus to the query, where a second Space edits the text. Keep focus on the toggle so Tab advances to Whole words."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-191",
+          "title": "A save receipt vanishes on navigation",
+          "evidence": 365,
+          "result": "Click a link while confirming a bookmark. Identify the saved page briefly after navigation in the same tab."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-192",
+          "title": "Naming looks like changing the address",
+          "evidence": 364,
+          "result": "Distinguish the name field and expose more of the destination while naming a bookmark."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-193",
+          "title": "Help is hard to find",
+          "evidence": 377,
+          "result": "Offer an explicit route to everyday instructions in the main menu."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-201",
+          "title": "Backspace hint is wrong",
+          "evidence": 379,
+          "result": "After typing find into Commands, Backspace removes the last letter. Reserve the back hint for an empty query."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-202",
+          "title": "Find next is missing in Commands",
+          "evidence": 378,
+          "result": "Search for find. Show Find next and previous with their working shortcuts."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-203",
+          "title": "Two bookmarks look identical",
+          "evidence": 368,
+          "result": "Keep January and February visible when long bookmark titles share the same prefix. Filtering should expose the text matched."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-194",
+          "title": "The active tab disappears off the edge",
+          "evidence": 370,
+          "result": "Scroll the strip to the far end with the first tab active. Show which arrow leads back to it."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-184",
+          "title": "Similar titles still truncate",
+          "evidence": 369,
+          "result": "The short numeric titles fit. In 25 longer Review titles the topic still disappears when the close button shows."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-195",
+          "title": "Encoded filenames are hard to recognize",
+          "evidence": 374,
+          "result": "Review São Vicente in the hover cue, address and error page. Keep delimiters and unsafe characters unambiguous and preserve the actual URL."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-196",
+          "title": "A broken link looks visited",
+          "evidence": 376,
+          "result": "A missing local proof and a successfully opened one have the same cue. Verify completion without exposing history to the page."
+        },
+        {
+          "priority": "P2",
+          "id": "WEB-34",
+          "title": "Checkbox width is clamped to 14 px",
+          "evidence": 355,
+          "result": "On the shipping form, compare widths of 11, 22 and 32 px. Classic sizes all three at 14. Radio rings stay 14 px inside enlarged controls."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-197",
+          "title": "Hover gives no preview of a draft",
+          "evidence": null,
+          "result": "Consider an optional preview of the tab on sustained hover. Account for sensitive content, screen space and capture cost."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-198",
+          "title": "Close recovery labels disagree",
+          "evidence": 372,
+          "result": "The strip offers Undo close. The menu offers Reopen closed tab. Separate the action from the title and unify the wording."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-199",
+          "title": "Duplicate bookmark instructions",
+          "evidence": 364,
+          "result": "Keep the click-away explanation in the footer and avoid repeating Enter and Esc on the rows."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-200",
+          "title": "Back is too faint",
+          "evidence": 365,
+          "result": "Compare Back with disabled Forward after jumping to another section."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-204",
+          "title": "Commands has two highlights",
+          "evidence": 378,
+          "result": "Opening the panel under a stationary pointer should leave one selected action. Group related commands for scanning."
+        }
+      ],
+      "cleanReviews": 1
     }
   ],
   "findings": [
-    "Classic averaged 35.0/40. Firefox averaged 33.9. The lowest score was 33.",
-    "Undo lost the purchase note twice. One new major issue resets the clean streak.",
-    "Three reviewers saw hints over the new task. Form feedback, Find and bookmark controls need attention."
+    "Classic averaged 35.6/40. Firefox averaged 33.4. The lowest score was 34.",
+    "All seven finished their tasks. No new critical or major finding. One clean review of two.",
+    "Selecting tabs and toggling Find filters moved focus. Bookmark confirmations disappeared on navigation."
   ],
   "examples": [
+    [
+      "Click a label and type",
+      "ux/351"
+    ],
+    [
+      "Scroll after selecting tabs",
+      "ux/359"
+    ],
+    [
+      "Toggle Find twice",
+      "ux/362"
+    ],
+    [
+      "Save and navigate",
+      "ux/365"
+    ],
+    [
+      "Filter bookmarks",
+      "ux/368"
+    ],
+    [
+      "Read a busy strip",
+      "ux/369"
+    ],
     [
       "Undo a purchase note",
       "ux/328"

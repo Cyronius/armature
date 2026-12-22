@@ -1,1 +1,15 @@
 site	engine	binary	visit	utc	load_ms	capture_ms	capture_error	response_ms	page_ms	focus_ms	peak_mib	focus	scroll	return	error
+19	armature	810a15aa0b32	round22	2026-12-22T12:15:12Z	6799						865	False			snapshot: [Errno 104] Connection reset by peer
+19	firefox	162.0.2	round22	2026-12-22T12:15:00Z	8054	245.7		17.4	6	3	3865	True	True	True	—
+19	armature	97c3f1d39c19	round22-post	2026-12-22T12:36:22Z		6006.9	timed out	4035.0	16.4	10.2	1066	True	True	True	—
+19	firefox	162.0.2	round22-post	2026-12-22T12:36:00Z	4949	262.1		29.4	2	1	3701	True	True	True	—
+19	armature	c96303a395bc	round23	2026-12-22T12:55:43Z							839	False			navigation: [Errno 104] Connection reset by peer
+19	firefox	162.0.2	round23	2026-12-22T12:55:29Z	6560	207.9		27.2	3	2	3828	True	True	True	—
+19	armature	c96303a395bc	guardian23-1	2026-12-22T12:57:36Z		6007.5	timed out	4041.1	21.4	14.7	1105	True	True	True	—
+19	firefox	162.0.2	guardian23-1	2026-12-22T12:57:14Z	1040	201.4		20.4	10	10	1655	True	True	True	—
+19	armature	97c3f1d39c19	guardian23-2	2026-12-22T12:58:09Z		6005.9	timed out	4069.7	17.0	10.7	1098	True	True	True	—
+19	firefox	162.0.2	guardian23-2	2026-12-22T12:57:47Z	4848	243.6		9.7	3	2	3510	True	True	True	—
+19	armature	c96303a395bc	guardian23-3	2026-12-22T12:58:37Z		6006.0	timed out	4043.8	26.8	17.7	1160	True	True	True	—
+19	firefox	162.0.2	guardian23-3	2026-12-22T12:58:15Z	771	197.5		21.7	9	9	1731	True	True	True	—
+19	armature	97c3f1d39c19	guardian23-4	2026-12-22T12:59:06Z		6006.7	timed out	4036.9	23.1	13.9	1114	True	True	True	—
+19	firefox	162.0.2	guardian23-4	2026-12-22T12:58:44Z	1075	192.6		22.9	11	10	1680	True	True	True	—

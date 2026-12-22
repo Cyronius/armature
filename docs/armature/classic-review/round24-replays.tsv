@@ -1,0 +1,15 @@
+site	engine	binary	visit	utc	load_ms	capture_ms	capture_error	response_ms	page_ms	focus_ms	peak_mib	focus	scroll	return	error
+19	armature	c96303a395bc	round23-post	2026-12-22T13:06:18Z		6007.1	timed out	4047.5	22.3	12.8	1079	True	True	True	—
+19	firefox	162.0.2	round23-post	2026-12-22T13:05:57Z	1156	221.2		26.7	14	13	2610	True	True	True	—
+19	armature	5a54c102d1e6	guardian24-1	2026-12-22T13:23:46Z	2084	6005.8	timed out	4066.1	25.8	15.7	1043	True	True	True	—
+19	firefox	162.0.2	guardian24-1	2026-12-22T13:23:32Z	510	89.5		11.8	2	1	1672	True	True	True	—
+19	armature	c96303a395bc	guardian24-2	2026-12-22T13:24:13Z		6006.7	timed out	4027.8	25.6	9.7	1077	True	True	True	—
+19	firefox	162.0.2	guardian24-2	2026-12-22T13:23:52Z	660	125.7		16.4	11	9	1632	True	True	True	—
+19	armature	5a54c102d1e6	guardian24-3	2026-12-22T13:24:42Z		6007.4	timed out	4019.4	15.1	4.1	1112	True	True	True	—
+19	firefox	162.0.2	guardian24-3	2026-12-22T13:24:20Z	926	224.5		22.1	10	8	1603	True	True	True	—
+19	armature	c96303a395bc	guardian24-4	2026-12-22T13:25:13Z		6006.9	timed out	4020.0	13.2	6.6	1077	True	True	True	—
+19	firefox	162.0.2	guardian24-4	2026-12-22T13:24:52Z	3879	402.9		45.3	2	0	3367	True	True	True	—
+19	armature	f785f0f30df1	round24	2026-12-22T13:40:03Z		6006.6	timed out	4018.2	16.9	9.8	1059	True	True	True	—
+19	firefox	162.0.2	round24	2026-12-22T13:39:41Z	5213	238.2		9.7	2	1	3358	True	True	True	—
+20	armature	f785f0f30df1	ap24-retry	2026-12-22T13:47:52Z							857	False			snapshot: timed out
+20	firefox	162.0.2	ap24-retry	2026-12-22T13:48:03Z							6281	False			navigation: exceeded 6144 MiB process tree limit

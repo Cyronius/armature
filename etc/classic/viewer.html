@@ -71,8 +71,14 @@ dialog p{max-width:76ch;color:var(--muted)}
 #review table{font-size:13px}
 #review th{white-space:nowrap}
 #review .trend{overflow:auto}
-#switchTiming{margin:12px 0}
-#switchTiming summary{font-weight:600;color:var(--blue)}
+#responseTiming .pairing{display:flex;flex-wrap:wrap;gap:12px}
+#responseTiming .trend{max-height:48vh}
+#responseTiming thead{position:sticky;top:0;background:#202a38}
+#pairRows td{white-space:nowrap}
+#pairRows .faster{color:#72dfba}
+#pairRows .slower{color:#ffc478}
+#responseTiming,#switchTiming{margin:12px 0}
+#responseTiming summary,#switchTiming summary{font-weight:600;color:var(--blue)}
 #switchTiming p{max-width:88ch;color:var(--muted);font-size:13px}
 #switchTiming td{text-align:right;white-space:nowrap}
 #switchTiming th{text-align:left}
@@ -150,6 +156,26 @@ dialog p{max-width:76ch;color:var(--muted)}
 <h2 id="review-title">Classic usability</h2>
 <div id="targets" aria-label="Latest review progress"></div>
 <div id="findings"></div>
+<details id="responseTiming" hidden>
+<summary>How fast do sites respond without a screenshot request?</summary>
+<p>These separate visits measure the first visible link, button or search field that the browser can focus. No clicks or submissions. Choose two runs and a measurement to compare matching sites.</p>
+<div class="pairing">
+<label>From <select id="fromRun"></select></label>
+<label>To <select id="toRun"></select></label>
+<label>Measure <select id="measure">
+<option value="response">Driver round trip · ms</option>
+<option value="pageMs">Page probe · ms</option>
+<option value="focusMs">Focus call · ms</option>
+<option value="ready">First ready state · ms</option>
+<option value="load">Load complete · ms</option>
+<option value="peakRss">Peak RSS · MiB</option>
+</select></label></div>
+<p id="pairSummary" aria-live="polite"></p>
+<div class="trend"><table aria-label="Results without screenshots">
+<thead><tr><th scope="col">Website</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Change</th><th scope="col">Focus achieved</th><th scope="col">Scroll and return</th></tr></thead>
+<tbody id="pairRows"></tbody></table></div>
+<p>Lower values are better. A dash marks a missing value. The page probe includes looking for a control. The driver also includes command handling. A focus miss can mean no visible target. Short pages may have no room to scroll. Different content and machine load affect these timings.</p>
+</details>
 <details id="switchTiming" hidden>
 <summary>How quickly does Ctrl+Tab show the next page?</summary>
 <p>Each run switches 100 times between two local documents. Timing starts at key injection and ends when the new page’s color appears in the test window. The 95th percentile shows how long 95 of 100 switches took or less.</p>
@@ -319,6 +345,54 @@ if (db.reviews) {
     const cell=header.querySelector(".selected");
     if (cell) table.parentNode.scrollLeft=Math.max(0,cell.offsetLeft - table.parentNode.clientWidth/2);
   });
+  if (db.interaction) {
+    $("responseTiming").hidden=false;
+    const runs=Object.keys(db.interaction);
+    for (const name of runs) {
+      for (const menu of [$("fromRun"),$("toRun")]) menu.add(new Option(name,name));
+    }
+    const classicRuns=runs.filter(name=>name.endsWith(" · Classic"));
+    $("toRun").value=classicRuns.at(-1);
+    if (classicRuns.length===1) $("fromRun").value=runs.find(name=>name.endsWith(" · Firefox"));
+    const drawPairs=()=>{
+      const from=db.interaction[$("fromRun").value], to=db.interaction[$("toRun").value];
+      const key=$("measure").value;
+      const value=item=>item?.[key] ? Number(item[key]) : null;
+      const display=n=>n==null ? "—" : Number(n.toFixed(2)).toLocaleString();
+      const body=$("pairRows");
+      body.replaceChildren();
+      const pairs=[];
+      const describe=item=>item?.focused==="True" ? "Yes" : item?.error && item.error!=="—" ? "Error" : "Miss";
+      const scroll=item=>!item?.scroll ? "—" : item.scroll==="True" && item.return==="True" ? "Yes" : "No";
+      for (const [i,site] of db.sites.entries()) {
+        const a=from[i+1], b=to[i+1], before=value(a), after=value(b);
+        const row=body.insertRow(), title=document.createElement("th");
+        title.scope="row";
+        title.textContent=(i+1)+". "+site[1];
+        row.append(title);
+        row.insertCell().textContent=display(before);
+        row.insertCell().textContent=display(after);
+        const change=row.insertCell();
+        if (before!=null && after!=null) {
+          pairs.push([before,after]);
+          change.textContent=(after>before ? "+" : "")+display(after-before);
+          if(after!==before) change.className=after<before ? "faster" : "slower";
+        } else change.textContent="—";
+        for(const state of [describe,scroll]) row.insertCell().textContent=state(a)+" → "+state(b);
+      }
+      const midpoint=index=>{
+        const values=pairs.map(pair=>pair[index]).sort((a,b)=>a-b), n=values.length;
+        return n ? display((values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2) : "—";
+      };
+      const focused=run=>Object.values(run).filter(row=>row.focused==="True").length;
+      const lower=pairs.filter(([a,b])=>a>b).length, higher=pairs.filter(([a,b])=>b>a).length;
+      $("pairSummary").textContent="Median across "+pairs.length+" matched sites · "+midpoint(0)+" → "+midpoint(1)+
+        (key==="peakRss" ? " MiB" : " ms")+" · "+lower+" lower, "+higher+" higher, "+(pairs.length-higher-lower)+
+        " unchanged. Focused on "+focused(from)+" → "+focused(to)+" of "+db.sites.length+" sites.";
+    };
+    for (const id of ["fromRun","toRun","measure"]) $(id).onchange=drawPairs;
+    drawPairs();
+  }
   if (db.switches) {
     $("switchTiming").hidden=false;
     const drawSwitches=()=>{
@@ -647,12 +721,17 @@ function openCase() {
     if ([...$("subset").options].some(option=>option.value===left)) $("subset").value=left;
     $("showResults").click();
   }
-  if ((mode==="review" || mode==="timing") && db.reviews && !$("review").open) {
+  if (["review","timing","response"].includes(mode) && db.reviews && !$("review").open) {
     const round=$("reviewRound");
     if ([...round.options].some(option=>option.value===number)) {
       round.value=number; round.onchange();
     }
     $("review").showModal();
+    if(mode==="response" && db.interaction) {
+      $("responseTiming").open=true;
+      $("responseTiming").scrollIntoView({block:"start"});
+      $("measure").focus({preventScroll:true});
+    }
     if(mode==="timing" && db.switches) {
       $("switchTiming").open=true;
       $("switchTiming").scrollIntoView({block:"start"});
