@@ -3049,14 +3049,197 @@
         }
       ],
       "cleanReviews": 0
+    },
+    {
+      "name": "Round 26",
+      "revision": "1451258724c",
+      "scores": [
+        32,
+        34,
+        35,
+        38,
+        37,
+        36,
+        37
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 3 3 2 4 4 4 2 3",
+          "firefox": "34",
+          "text": "Two dispatch logs, a Find typo and F3. The compact counter and named undo helped. Reopening twice returned just Lines, losing both hold codes. Firefox recovered them.",
+          "evidence": 424
+        },
+        {
+          "heuristics": "4 3 4 3 3 3 4 3 4 3",
+          "firefox": "33",
+          "text": "Recovered from a broken plan, saved a workshop and returned to room 425. Help omitted Ctrl+D and did not distinguish saving a link from downloading a copy. Undo moved the star.",
+          "evidence": 436
+        },
+        {
+          "heuristics": "4 4 4 3 3 3 4 3 3 4",
+          "firefox": "33",
+          "text": "At 200%, corrected a typo, read directions, returned and checked the right box. Focus and AT-SPI worked. Reopening a failed query selected white text on pale blue, measured at 1.44 to 1.",
+          "evidence": 426
+        },
+        {
+          "heuristics": "4 4 4 4 3 4 4 3 4 4",
+          "firefox": "35",
+          "text": "Three long titles stayed distinct. After updating the agenda on disk, the edited note survived both undo and reload. No spelling cue on rqqm. The airplane glyph was missing."
+        },
+        {
+          "heuristics": "4 4 4 4 3 3 4 3 4 4",
+          "firefox": "35",
+          "text": "Completed a pickup preview after looking up an agenda and a map. Text, caret and focus recovered. The tab-search chevron and close marks were easy to overlook.",
+          "evidence": 438
+        },
+        {
+          "heuristics": "4 4 4 4 4 3 3 3 4 3",
+          "firefox": "34",
+          "text": "25 tabs and two windows. Reopening three restored order, Denver and the draft. The tab list hides its opening shortcut. Repeated paths distract and moving a group to a new window is missing.",
+          "evidence": 439
+        },
+        {
+          "heuristics": "4 4 4 3 4 4 3 3 4 4",
+          "firefox": "35",
+          "text": "The $58 reference, history and edited note survived undo. Tab focused the note without selecting it. Hovering Reopen repeated the title and shortcut over the address."
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P1",
+          "id": "UX-234",
+          "title": "Undo discards a prefilled shift note",
+          "evidence": 424,
+          "result": "A visible prompt in a separate paragraph does not identify the field to the recovery script. Reopen the tab after typing e44 w38. Keep the edited text and selection only if a unique prompt, default and field still agree."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-235",
+          "title": "Selected text is nearly unreadable",
+          "evidence": 426,
+          "result": "In Daylight, search for liftx, Escape and press Ctrl+F. White on pale blue measured 1.44 to 1. Ordinary selected text and editors also ignore the declared foreground. Fix the shared paint operation."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-150",
+          "title": "Help omits Ctrl+D",
+          "evidence": 436,
+          "result": "The star teaches Ctrl+D but Help cannot find it. Show search results for the same shortcuts the toolbar offers."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-236",
+          "title": "Save a link or download a copy",
+          "evidence": 437,
+          "result": "Search for save in Help. Explain what each command keeps next to its name."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-164",
+          "title": "No spelling feedback",
+          "evidence": null,
+          "result": "Type rqqm in notes. Firefox underlines it, Classic leaves it unmarked. Review language and dictionary support."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-237",
+          "title": "Tab search looks like a menu",
+          "evidence": 438,
+          "result": "The chevron needs a hover to reveal search. Include a search cue and Ctrl+Shift+A beside the other keyboard hints."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-145",
+          "title": "Move selected tabs to a new window",
+          "evidence": null,
+          "result": "Shift-select three quotes and right-click. Offer transfer of live tabs without losing order, drafts and current selection."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-241",
+          "title": "Find hides a timed undo action",
+          "evidence": 441,
+          "result": "Remove a bookmark then search for longer than twelve seconds. Give the visible Undo button its full duration, including during keyboard focus and hover."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-243",
+          "title": "Tab into a note leaves the text unselected",
+          "evidence": null,
+          "result": "Return with Alt+1 then Tab to a single-line field. Firefox selects its contents. Check conventions and preserve deliberate caret positions."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-148",
+          "title": "Close symbols are easy to overlook",
+          "evidence": 439,
+          "result": "Inspect the resting × on a tab and in the list. Improve contrast and size inside the existing target."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-238",
+          "title": "Bookmark removal moves the star",
+          "evidence": 440,
+          "result": "Keep the star in place while offering to undo removal."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-239",
+          "title": "Missing airplane in a tab title",
+          "evidence": null,
+          "result": "Map followed by U+2708 shows a missing glyph in both the strip and the tooltip. Check font fallback on Linux."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-240",
+          "title": "Redundant paths in the tab list",
+          "evidence": null,
+          "result": "Inspect 25 similar quotes. Keep distinguishing filenames, reduce repeated directories and show full paths on focus."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-242",
+          "title": "A narrow sidebar cuts the save label",
+          "evidence": 444,
+          "result": "At 420 px, keep the bookmark action readable beside Ctrl+D. Compact Find also switches its checkboxes to Aa and Word."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-244",
+          "title": "Reopen tooltip duplicates the whole action",
+          "evidence": null,
+          "result": "Suppress the tooltip when the title and shortcut both fit. Check the compact button separately."
+        }
+      ],
+      "cleanReviews": 0
     }
   ],
   "findings": [
-    "Classic averaged 36.1/40. Firefox averaged 33.1. The lowest score was 34.",
-    "Two new major issues. A foreground window can leave keys going to a hidden page. Closing an inactive tab can interrupt typing.",
-    "Every reviewer reached 34 or more. Other issues concern Find in text fields, tab search, link state and keyboard recovery."
+    "Classic averaged 35.6/40. Firefox averaged 34.1. The lowest score was 32.",
+    "Two new major issues. Reopening a prefilled note can discard the edit. A selected Find query can be almost unreadable.",
+    "The 25-tab recovery and four other workflows kept the draft. Classic remains below the overall target."
   ],
   "examples": [
+    [
+      "Reopen a shift note",
+      "ux/424"
+    ],
+    [
+      "Read a failed search",
+      "ux/426"
+    ],
+    [
+      "Select text",
+      "ux/429"
+    ],
+    [
+      "Continue reading",
+      "ux/434"
+    ],
+    [
+      "Find a shortcut",
+      "ux/436"
+    ],
     [
       "Choose a window",
       "ux/409"

@@ -2537,6 +2537,138 @@
       "Drag across the request",
       "",
       "Repeat the drag in the multiline draft. Compare the selection and the focus ring."
+    ],
+    [
+      "Editing",
+      "Reopen a shift handoff",
+      "",
+      "Close the shift handoff with Lines e44 w38 in the prefilled input. Press Ctrl+Shift+T. Check both the codes and the caret."
+    ],
+    [
+      "Editing",
+      "Check the draft before closing",
+      "",
+      "This is the state just before Ctrl+W. The paragraph above the input is the only visible prompt."
+    ],
+    [
+      "Find",
+      "Correct a selected query in Daylight",
+      "",
+      "Search for liftx. Press Escape then Ctrl+F. Zoom to 1:1 to read the selected text. Compare the text against the pale blue rather than the surrounding red field."
+    ],
+    [
+      "Find",
+      "Check the unselected message",
+      "",
+      "Look for white text on red and No matches before closing Find. Firefox has a separate bar near the bottom."
+    ],
+    [
+      "Find",
+      "Correct a selected query in Slate",
+      "",
+      "Repeat in Classic’s dark theme. The query should have the theme’s selected text color."
+    ],
+    [
+      "Selection",
+      "Read a partial selection in an input",
+      "",
+      "Read entrance between two unselected words. The page requests navy text on yellow. Both other words should remain white."
+    ],
+    [
+      "Selection",
+      "Read a selection in a textarea",
+      "",
+      "Look at the words the lift inside the draft. The selection covers only part of the first line."
+    ],
+    [
+      "Selection",
+      "Select part of a paragraph",
+      "",
+      "Check the selected phrase in by. Both surrounding words should stay white on blue."
+    ],
+    [
+      "Recovery",
+      "Find Payroll and move to the next link",
+      "",
+      "Select See exceptions with Tab after leaving Find. The page has scrolled well past the Overview link."
+    ],
+    [
+      "Recovery",
+      "Recover the focused link",
+      "",
+      "Close and reopen the handbook. Look for the orange outline on See exceptions. Scroll alone does not establish keyboard focus."
+    ],
+    [
+      "Recovery",
+      "Continue reading with Tab",
+      "",
+      "Press Tab once. The next stop below See exceptions is Contact payroll. Watch for a jump back to Overview."
+    ],
+    [
+      "Find",
+      "Return to the previous search",
+      "",
+      "Open Find with Ctrl+F after reopening the tab. The payroll query should be selected for editing. No search runs until requested."
+    ],
+    [
+      "Help",
+      "Search Help for Ctrl+D",
+      "",
+      "The star advertises Ctrl+D. Search for that same shortcut in the menu’s Help and shortcuts. Check both the result and the key label."
+    ],
+    [
+      "Help",
+      "Choose between a bookmark and a file",
+      "",
+      "Search for save. Read the descriptions of the two actions without executing either."
+    ],
+    [
+      "Tabs",
+      "Recognize the tab search control",
+      "",
+      "Look at the upper-left control and the shortcut hint in the empty search field. Firefox uses the percent prefix."
+    ],
+    [
+      "Tabs",
+      "Close one of two similar reports",
+      "",
+      "Look at the × controls in the tab strip and the list, including contrast at rest. Both matches should remain visible."
+    ],
+    [
+      "Bookmarks",
+      "Keep the star in place after removal",
+      "",
+      "Save the page with Ctrl+D and Enter, then use Ctrl+D, End and Enter. Look for Undo removal beside the star. The earlier save message should disappear."
+    ],
+    [
+      "Bookmarks",
+      "Recover after a long search",
+      "",
+      "Open Find after removing a bookmark, wait thirteen seconds and press Escape. The toolbar should offer Undo removal again."
+    ],
+    [
+      "Links",
+      "Identify links to the current document",
+      "",
+      "The last three links are untouched. The two labelled Current dispatch resolve to the exact URL. Empty fragment adds a trailing #. Private in the page reports what scripts can see."
+    ],
+    [
+      "Links",
+      "Compare link cues after restoring a page",
+      "",
+      "After undo, inspect the two opened platforms, the duplicate East entrance and the current-document links. Firefox can also mark the duplicate destination. Classic limits the cue to the particular link."
+    ],
+    [
+      "Bookmarks",
+      "Read the action in a narrow sidebar",
+      "",
+      "At 420 pixels wide, inspect the bottom of Bookmarks beside Ctrl+D. The action now fits."
+    ],
+    [
+      "Bookmarks",
+      "Remove the bookmark in a narrow window",
+      "",
+      "Look for Undo and the star in the toolbar. The old Saved message below the page should disappear on removal."
     ]
   ],
   "series": {
@@ -7169,6 +7301,228 @@
         "image": "workflows/423-r26.png",
         "note": "Drag across the request",
         "title": "Drag across the request"
+      },
+      "424": {
+        "image": "workflows/424-r26.png",
+        "note": "Reopen a shift handoff",
+        "title": "Reopen a shift handoff"
+      },
+      "425": {
+        "image": "workflows/425-r26.png",
+        "note": "Check the draft before closing",
+        "title": "Check the draft before closing"
+      },
+      "426": {
+        "image": "workflows/426-r26.png",
+        "note": "Correct a selected query in Daylight",
+        "title": "Correct a selected query in Daylight"
+      },
+      "427": {
+        "image": "workflows/427-r26.png",
+        "note": "Check the unselected message",
+        "title": "Check the unselected message"
+      },
+      "428": {
+        "image": "workflows/428-r26.png",
+        "note": "Correct a selected query in Slate",
+        "title": "Correct a selected query in Slate"
+      },
+      "429": {
+        "image": "workflows/429-r26.png",
+        "note": "Read a partial selection in an input",
+        "title": "Read a partial selection in an input"
+      },
+      "430": {
+        "image": "workflows/430-r26.png",
+        "note": "Read a selection in a textarea",
+        "title": "Read a selection in a textarea"
+      },
+      "431": {
+        "image": "workflows/431-r26.png",
+        "note": "Select part of a paragraph",
+        "title": "Select part of a paragraph"
+      },
+      "432": {
+        "image": "workflows/432-r26.png",
+        "note": "Find Payroll and move to the next link",
+        "title": "Find Payroll and move to the next link"
+      },
+      "433": {
+        "image": "workflows/433-r26.png",
+        "note": "Recover the focused link",
+        "title": "Recover the focused link"
+      },
+      "434": {
+        "image": "workflows/434-r26.png",
+        "note": "Continue reading with Tab",
+        "title": "Continue reading with Tab"
+      },
+      "435": {
+        "image": "workflows/435-r26.png",
+        "note": "Return to the previous search",
+        "title": "Return to the previous search"
+      },
+      "436": {
+        "image": "workflows/436-r26.png",
+        "note": "Search Help for Ctrl+D",
+        "title": "Search Help for Ctrl+D"
+      },
+      "437": {
+        "image": "workflows/437-r26.png",
+        "note": "Choose between a bookmark and a file",
+        "title": "Choose between a bookmark and a file"
+      },
+      "438": {
+        "image": "workflows/438-r26.png",
+        "note": "Recognize the tab search control",
+        "title": "Recognize the tab search control"
+      },
+      "439": {
+        "image": "workflows/439-r26.png",
+        "note": "Close one of two similar reports",
+        "title": "Close one of two similar reports"
+      },
+      "440": {
+        "image": "workflows/440-r26.png",
+        "note": "Keep the star in place after removal",
+        "title": "Keep the star in place after removal"
+      },
+      "441": {
+        "image": "workflows/441-r26.png",
+        "note": "Recover after a long search",
+        "title": "Recover after a long search"
+      },
+      "442": {
+        "image": "workflows/442-r26.png",
+        "note": "Identify links to the current document",
+        "title": "Identify links to the current document"
+      },
+      "443": {
+        "image": "workflows/443-r26.png",
+        "note": "Compare link cues after restoring a page",
+        "title": "Compare link cues after restoring a page"
+      },
+      "444": {
+        "image": "workflows/444-r26.png",
+        "note": "Read the action in a narrow sidebar",
+        "title": "Read the action in a narrow sidebar"
+      },
+      "445": {
+        "image": "workflows/445-r26.png",
+        "note": "Remove the bookmark in a narrow window",
+        "title": "Remove the bookmark in a narrow window"
+      }
+    },
+    "Round 27 · Classic": {
+      "424": {
+        "image": "workflows/424-r27.png",
+        "note": "Reopen a shift handoff",
+        "title": "Reopen a shift handoff"
+      },
+      "425": {
+        "image": "workflows/425-r27.png",
+        "note": "Check the draft before closing",
+        "title": "Check the draft before closing"
+      },
+      "426": {
+        "image": "workflows/426-r27.png",
+        "note": "Correct a selected query in Daylight",
+        "title": "Correct a selected query in Daylight"
+      },
+      "427": {
+        "image": "workflows/427-r27.png",
+        "note": "Check the unselected message",
+        "title": "Check the unselected message"
+      },
+      "428": {
+        "image": "workflows/428-r27.png",
+        "note": "Correct a selected query in Slate",
+        "title": "Correct a selected query in Slate"
+      },
+      "429": {
+        "image": "workflows/429-r27.png",
+        "note": "Read a partial selection in an input",
+        "title": "Read a partial selection in an input"
+      },
+      "430": {
+        "image": "workflows/430-r27.png",
+        "note": "Read a selection in a textarea",
+        "title": "Read a selection in a textarea"
+      },
+      "431": {
+        "image": "workflows/431-r27.png",
+        "note": "Select part of a paragraph",
+        "title": "Select part of a paragraph"
+      },
+      "432": {
+        "image": "workflows/432-r27.png",
+        "note": "Find Payroll and move to the next link",
+        "title": "Find Payroll and move to the next link"
+      },
+      "433": {
+        "image": "workflows/433-r27.png",
+        "note": "Recover the focused link",
+        "title": "Recover the focused link"
+      },
+      "434": {
+        "image": "workflows/434-r27.png",
+        "note": "Continue reading with Tab",
+        "title": "Continue reading with Tab"
+      },
+      "435": {
+        "image": "workflows/435-r27.png",
+        "note": "Return to the previous search",
+        "title": "Return to the previous search"
+      },
+      "436": {
+        "image": "workflows/436-r27.png",
+        "note": "Search Help for Ctrl+D",
+        "title": "Search Help for Ctrl+D"
+      },
+      "437": {
+        "image": "workflows/437-r27.png",
+        "note": "Choose between a bookmark and a file",
+        "title": "Choose between a bookmark and a file"
+      },
+      "438": {
+        "image": "workflows/438-r27.png",
+        "note": "Recognize the tab search control",
+        "title": "Recognize the tab search control"
+      },
+      "439": {
+        "image": "workflows/439-r27.png",
+        "note": "Close one of two similar reports",
+        "title": "Close one of two similar reports"
+      },
+      "440": {
+        "image": "workflows/440-r27.png",
+        "note": "Keep the star in place after removal",
+        "title": "Keep the star in place after removal"
+      },
+      "441": {
+        "image": "workflows/441-r27.png",
+        "note": "Recover after a long search",
+        "title": "Recover after a long search"
+      },
+      "442": {
+        "image": "workflows/442-r27.png",
+        "note": "Identify links to the current document",
+        "title": "Identify links to the current document"
+      },
+      "443": {
+        "image": "workflows/443-r27.png",
+        "note": "Compare link cues after restoring a page",
+        "title": "Compare link cues after restoring a page"
+      },
+      "444": {
+        "image": "workflows/444-r27.png",
+        "note": "Read the action in a narrow sidebar",
+        "title": "Read the action in a narrow sidebar"
+      },
+      "445": {
+        "image": "workflows/445-r27.png",
+        "note": "Remove the bookmark in a narrow window",
+        "title": "Remove the bookmark in a narrow window"
       }
     },
     "Firefox": {
@@ -9481,6 +9835,81 @@
         "image": "workflows/423-ff.png",
         "note": "Drag across the request",
         "title": "Drag across the request"
+      },
+      "424": {
+        "image": "workflows/424-ff.png",
+        "note": "Reopen a shift handoff",
+        "title": "Reopen a shift handoff"
+      },
+      "425": {
+        "image": "workflows/425-ff.png",
+        "note": "Check the draft before closing",
+        "title": "Check the draft before closing"
+      },
+      "426": {
+        "image": "workflows/426-ff.png",
+        "note": "Correct a selected query in Daylight",
+        "title": "Correct a selected query in Daylight"
+      },
+      "427": {
+        "image": "workflows/427-ff.png",
+        "note": "Check the unselected message",
+        "title": "Check the unselected message"
+      },
+      "429": {
+        "image": "workflows/429-ff.png",
+        "note": "Read a partial selection in an input",
+        "title": "Read a partial selection in an input"
+      },
+      "430": {
+        "image": "workflows/430-ff.png",
+        "note": "Read a selection in a textarea",
+        "title": "Read a selection in a textarea"
+      },
+      "431": {
+        "image": "workflows/431-ff.png",
+        "note": "Select part of a paragraph",
+        "title": "Select part of a paragraph"
+      },
+      "432": {
+        "image": "workflows/432-ff.png",
+        "note": "Find Payroll and move to the next link",
+        "title": "Find Payroll and move to the next link"
+      },
+      "433": {
+        "image": "workflows/433-ff.png",
+        "note": "Recover the focused link",
+        "title": "Recover the focused link"
+      },
+      "434": {
+        "image": "workflows/434-ff.png",
+        "note": "Continue reading with Tab",
+        "title": "Continue reading with Tab"
+      },
+      "435": {
+        "image": "workflows/435-ff.png",
+        "note": "Return to the previous search",
+        "title": "Return to the previous search"
+      },
+      "438": {
+        "image": "workflows/438-ff.png",
+        "note": "Recognize the tab search control",
+        "title": "Recognize the tab search control"
+      },
+      "439": {
+        "image": "workflows/439-ff.png",
+        "note": "Close one of two similar reports",
+        "title": "Close one of two similar reports"
+      },
+      "442": {
+        "image": "workflows/442-ff.png",
+        "note": "Identify links to the current document",
+        "title": "Identify links to the current document"
+      },
+      "443": {
+        "image": "workflows/443-ff.png",
+        "note": "Compare link cues after restoring a page",
+        "title": "Compare link cues after restoring a page"
       }
     }
   }

@@ -65,6 +65,10 @@ for editing while closing another tab, `#ux/412` for a match inside a
 textarea and `#ux/416` for searching similar titles. Open `#links` for the
 two sets of repeated focus measurements. The initial comparison uses the
 latest matched pair of original and updated Classic visits.
+Round 27 starts with the [lost dispatch codes](../../docs/armature/classic-review/index.html#ux/424).
+Use `#ux/426` to inspect Find contrast, `#ux/429` for selected text in a page,
+`#ux/434` for keyboard focus after undo, `#ux/436` for Ctrl+D in Help
+and `#ux/441` for a bookmark removed just before a long search.
 The tracked examples at `#ux/405` and `#ux/406` show project icons and columns.
 Use the right menu at `#ux/407` and `#ux/408` to see the second visits
 to Bluesky and Trello. The initial images stay selected by default.
@@ -460,8 +464,11 @@ done
   and close them. Check that the fourth is active and inspect Undo.
 * **Links** opens three links in [a station list](followed-links.html)
   in the background, closes the source, reopens it and reloads. Check
-  that only unchanged, followed anchors retain color. The title checks
-  the page's view of selectors and styles throughout.
+  that only unchanged, followed anchors retain the click cue. The last
+  three links were never clicked. The two resolving exactly to the current
+  URL should be purple. The one ending in an empty fragment should be blue.
+  The title checks the page's view of selectors and styles throughout,
+  including for those three links.
 * **Ownership** types in [a form](ownership.html), moves the caret left
   and presses Ctrl+L. Read the four flags in the title for document focus,
   `:focus`, `:focus-visible` and `:focus-within`. Classic must resume at
@@ -507,6 +514,37 @@ Its title inherits that color. The summary should stay unchanged.
 The large sibling contains equally styled cards, each of which also
 uses a relative selector. Repeat the original fixture as a control to
 cover a selector that can change the next sibling.
+
+## Recover a note, resume reading and check selected text
+
+Run these on a 1000 × 740 software desktop with Pillow installed.
+Each command creates its own disposable profile and screenshot directory.
+
+```sh
+for check in dispatch reading contrast; do
+  python etc/classic/desktop.py ./target/release/servoshell "/tmp/classic-$check" "--$check"
+  python etc/classic/desktop.py firefox "/tmp/firefox-$check" "--$check"
+done
+CLASSIC_THEME=slate python etc/classic/desktop.py ./target/release/servoshell /tmp/classic-slate --contrast
+```
+
+* In [Shift handoff](shift-note.html), append `e44 w38` to the prefilled
+  note. Close and immediately reopen the tab. Check the codes and caret.
+  The paragraph is the only prompt. Run `python etc/classic/recovery.py`
+  for changed prompts, sensitive instructions, another field, a different
+  initial value and a newer edit.
+* In [Office handbook](handbook.html), find Payroll, press Escape then
+  Tab, close and reopen. The orange ring should surround See exceptions.
+  Press Tab for Contact payroll and Ctrl+F for the last query. Firefox
+  returned to Overview in the recorded run. The test records that divergence.
+* In [Workshop access](access.html), Tab three times. Each selection
+  requests dark text on a yellow background. The screenshot check looks
+  for both colors. Search for `liftx`, Escape and reopen Find. The controls
+  use the Daylight or Slate theme colors even on an unsuccessful search.
+* To check the bookmark timer, press Ctrl+D, Enter, Ctrl+D, End and Enter.
+  Check that Undo removal replaces the previous save confirmation. Open
+  Find for 13 seconds. Press Escape and click Undo removal. Check the
+  restored title in the bookmark sidebar.
 
 ## Rebuild a dense list of links
 
