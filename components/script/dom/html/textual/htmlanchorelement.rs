@@ -73,9 +73,17 @@ impl HTMLAnchorElement {
     fn reset_link_state(&self, no_gc: &NoGC, has_href: bool) {
         let element = self.upcast::<Element>();
         let followed = element.state().contains(ElementState::VISITED);
-        element.set_state(no_gc, ElementState::VISITED, false);
-        element.set_state(no_gc, ElementState::UNVISITED, has_href);
-        if followed && self.upcast::<Node>().is_connected() {
+        // The link can name the very document that is displaying it. The
+        // resolved URL is already available here. Compare it exactly, including
+        // the fragment, without consulting or populating browsing history.
+        let current = has_href &&
+            self.url.borrow().as_ref().is_some_and(|url| {
+                matches!(url.scheme(), "http" | "https" | "file") &&
+                    url.as_str() == self.owner_document().url().as_str()
+            });
+        element.set_state(no_gc, ElementState::VISITED, current);
+        element.set_state(no_gc, ElementState::UNVISITED, has_href && !current);
+        if followed != current && self.upcast::<Node>().is_connected() {
             element.restyle(no_gc, NodeDamage::Other);
         }
     }
@@ -174,6 +182,7 @@ impl VirtualMethods for HTMLAnchorElement {
 
     fn adopting_steps(&self, cx: &mut JSContext, old_doc: &Document) {
         self.super_type().unwrap().adopting_steps(cx, old_doc);
+        self.set_url(cx.no_gc());
         self.reset_link_state(
             cx.no_gc(),
             self.upcast::<Element>().has_attribute(&local_name!("href")),

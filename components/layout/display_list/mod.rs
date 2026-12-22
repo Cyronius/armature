@@ -1549,7 +1549,7 @@ impl Fragment {
             );
         }
 
-        let find_rect =
+        let selection =
             Self::build_display_list_for_text_selection(fragment, builder, state, line_box_rect);
 
         for decoration in [
@@ -1568,27 +1568,41 @@ impl Fragment {
             );
         }
 
-        builder.webrender_display_list_builder.push_text(
-            &common,
-            glyph_bounds,
-            &builder.glyph_buffer,
-            fragment.font_key,
-            rgba(text_paint_color(&parent_style, |s| s.slow_clone_color())),
-            None,
-        );
-
-        if let Some(rect) = find_rect {
-            // A light-on-dark page also needs a contrasting foreground on the
-            // browser's yellow highlight. Leave neighboring glyphs unchanged.
-            let highlight = builder.common_properties(state, rect, &parent_style);
+        let normal = text_paint_color(&parent_style, |style| style.slow_clone_color());
+        let mut draw = |clip_rect: LayoutRect, ink: AbsoluteColor| {
+            if clip_rect.is_empty() {
+                return;
+            }
             builder.webrender_display_list_builder.push_text(
-                &highlight,
+                &wr::CommonItemProperties {
+                    clip_rect,
+                    ..common
+                },
                 glyph_bounds,
                 &builder.glyph_buffer,
                 fragment.font_key,
-                rgba(AbsoluteColor::srgb_legacy(25, 24, 18, 1.0)),
+                rgba(ink),
                 None,
             );
+        };
+        if let Some((selected, ink)) = selection &&
+            ink != normal &&
+            let Some(mut band) = glyph_bounds.intersection(&selected)
+        {
+            // Give each pixel to just one foreground. Repainting the selected
+            // glyphs over the original text breaks transparent ink and leaves
+            // the old color visible around antialiased edges.
+            band.min.y = glyph_bounds.min.y;
+            band.max.y = glyph_bounds.max.y;
+            let mut before = glyph_bounds;
+            before.max.x = band.min.x;
+            let mut after = glyph_bounds;
+            after.min.x = band.max.x;
+            draw(before, normal);
+            draw(band, ink);
+            draw(after, normal);
+        } else {
+            draw(glyph_bounds, normal);
         }
 
         if builder
@@ -1839,7 +1853,7 @@ impl Fragment {
         builder: &mut DisplayListBuilder<'_>,
         state: &TraversalState,
         line_box_rect: &PhysicalRect<Au>,
-    ) -> Option<LayoutRect> {
+    ) -> Option<(LayoutRect, AbsoluteColor)> {
         let run_data = &fragment.run_data;
         let Some(selection) = *run_data.selection.borrow() else {
             return None;
@@ -1946,26 +1960,33 @@ impl Fragment {
                     selection_rect,
                     rgba(AbsoluteColor::srgb_legacy(255, 218, 79, 1.0)),
                 );
-                return Some(selection_rect);
+                return Some((selection_rect, AbsoluteColor::srgb_legacy(25, 24, 18, 1.0)));
             }
 
-            let unfocused_color = *UNFOCUSED_SELECTION_COLOR;
-            let selected_style = fragment.selected_style();
-            let selection_color = if builder.frame_focused {
-                selected_style
-                    .get_background_color()
-                    .as_absolute()
-                    .unwrap_or(&unfocused_color)
+            if selection_rect.is_empty() {
+                return None;
+            }
+            let (background, foreground) = if builder.frame_focused {
+                let selected_style = fragment.selected_style();
+                (
+                    text_paint_color(&selected_style, |style| {
+                        style.resolve_color(&style.get_background().background_color)
+                    }),
+                    text_paint_color(&selected_style, |style| style.slow_clone_color()),
+                )
             } else {
-                &unfocused_color
+                (
+                    *UNFOCUSED_SELECTION_COLOR,
+                    AbsoluteColor::srgb_legacy(0, 0, 0, 1.0),
+                )
             };
 
             let selection_common = builder.common_properties(state, selection_rect, &parent_style);
             builder
                 .wr()
-                .push_rect(&selection_common, selection_rect, rgba(*selection_color));
+                .push_rect(&selection_common, selection_rect, rgba(background));
 
-            return None;
+            return Some((selection_rect, foreground));
         }
 
         if !fragment.run_data.paints_caret {
