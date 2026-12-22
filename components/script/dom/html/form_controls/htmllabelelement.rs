@@ -27,6 +27,7 @@ use crate::dom::html::htmlformelement::{FormControlElementHelpers, HTMLFormEleme
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::mouseevent::MouseEvent;
 use crate::dom::node::Node;
+use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::virtualmethods::VirtualMethods;
 
 #[dom_struct]
@@ -115,6 +116,18 @@ impl Activatable for HTMLLabelElement {
             let Some(mouse_event) = event.downcast::<MouseEvent>()
         {
             if control.upcast::<Element>().disabled_state() {
+                return;
+            }
+            // The press landed on the label, so the normal mousedown
+            // focus step never ran on its control. Keep keyboard input
+            // with the control the user is activating.
+            control
+                .upcast::<Node>()
+                .run_the_focusing_steps(cx, None, FocusTrigger::Click);
+            // A focus listener can disable or replace the control.
+            if control.upcast::<Element>().disabled_state() ||
+                self.GetControl(cx.no_gc()).as_deref() != Some(&*control)
+            {
                 return;
             }
             mouse_event

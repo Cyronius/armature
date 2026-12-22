@@ -431,11 +431,12 @@ pub(crate) fn handle_radio_group_navigation(
     let Some(next) = next else {
         return false;
     };
-    next.upcast::<Node>().run_the_focusing_steps(
-        cx,
-        None,
-        crate::dom::node::focus::FocusTrigger::Keyboard,
-    );
+    // Like Tab, arrow navigation must reveal the focused control when
+    // clipped, without moving the page for an already visible choice.
+    next.upcast::<Node>()
+        .owner_doc()
+        .event_handler()
+        .focus_and_scroll_to_element_for_key_event(cx, next.upcast());
     next.upcast::<Node>()
         .fire_synthetic_pointer_event_not_trusted(cx, atom!("click"));
     true
