@@ -30,7 +30,7 @@ def report(root, portable=None):
             continue  # Isolated timing probes have no comparison images.
         for engine in ["firefox", "armature"]:
             label = folder.name + " · " + engine.capitalize()
-            if "layout_css_has_selector_enabled" in info.get("prefs", []):
+            if "layout_css_has_selector_enabled" in info.get("prefs", []) and not info.get("desktopHas"):
                 experiments[label] = "Experiment with CSS :has() enabled in Classic"
             versions[label] = info.get("firefox") if engine == "firefox" else info.get("binary", "")[:12]
             entries = {}

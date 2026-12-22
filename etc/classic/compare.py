@@ -308,7 +308,9 @@ def main():
         "--memory-limit-mib", type=int, help="Sample process tree RSS every 250 ms and stop above this limit"
     )
     parser.add_argument("--baseline", action="store_true", help="Desktop prefs before CSS masking")
-    parser.add_argument("--has-selector", action="store_true", help="Opt in to the experimental CSS :has() comparison")
+    selectors = parser.add_mutually_exclusive_group()
+    selectors.add_argument("--has-selector", action="store_true", help="Reproduce the earlier experimental :has() runs")
+    selectors.add_argument("--pre-has", action="store_true", help="Desktop prefs for rounds 5 to 20")
     parser.add_argument("--pre-animations", action="store_true", help="Desktop prefs for rounds 1 to 4")
     args = parser.parse_args()
     args.prefs = ["dom_adoptedstylesheet_enabled", "dom_intersection_observer_enabled", "dom_popover_enabled"]
@@ -316,7 +318,7 @@ def main():
         args.prefs.append("layout_css_masking_enabled")
         if not args.pre_animations:
             args.prefs.append("dom_web_animations_enabled")
-            if args.has_selector:
+            if not args.pre_has:
                 args.prefs.append("layout_css_has_selector_enabled")
     target = args.out / args.round
     target.mkdir(parents=True, exist_ok=True)
@@ -329,6 +331,8 @@ def main():
         "driver": subprocess.check_output([args.driver, "--version"], text=True).splitlines()[0],
     }
     meta["focusTiming"] = 2
+    if "layout_css_has_selector_enabled" in args.prefs and not args.has_selector:
+        meta["desktopHas"] = True
     if args.memory_limit_mib:
         meta["memoryLimitMiB"] = args.memory_limit_mib
     if args.skip_capture:

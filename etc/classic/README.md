@@ -37,6 +37,10 @@ Round 20 starts at `#ux/261` with the pointer on the fourth tab. Step to
 `#ux/262` to see where a second click lands. Try `#ux/264` for bulk close,
 `#ux/267` for link colors after undo, `#ux/270` for address focus,
 `#ux/273` for bookmark search and `#ux/275` for zoom during Find.
+Round 21 starts at `#ux/280` for the background tab menu. Compare order
+after closing a parent at `#ux/285`, deep tabs at `#ux/289`, borders at
+`#ux/291`, a pending bookmark at `#ux/293` and Find at `#ux/297`.
+Choose `round20-has` for the selector trial and `round21` for the desktop default.
 Choose `round15-has` to inspect the separate CSS selector experiment.
 Open `#timing` to compare Ctrl+Tab medians, 95th percentiles and maxima.
 For Round 14, open `#ux/161` for Find in logs, `#ux/166` for Linux paragraph
@@ -49,8 +53,8 @@ including failed visits.
 
 To repeat the grid comparison, open `etc/classic/relational-grid.html` in
 Firefox and in Classic. Toggle Hall twice. Expect five, four and five distinct
-positions. Repeat with `--pref layout_css_has_selector_enabled=true`. This
-experimental preference also affects other pages. Keep its visits separate.
+positions. Repeat with `--pref=layout_css_has_selector_enabled=false`
+to reproduce the earlier overlap. Keep the two trials separate.
 
 The generated index works offline beside the captures. The optional `compare.html` includes the
 images and can be opened alone. Both files are generated locally. Website screenshots and logs
@@ -92,8 +96,8 @@ are listed separately. The probe uses fragment navigation without executing clic
 Use `--driver PATH` and `--port NUMBER` for non-default installations. Only use `--baseline`
 to match the desktop preferences of the historical release before masking was enabled.
 Use `--pre-animations` for rounds 1–4. The desktop defaults include Web Animations from
-round 5. Add `--has-selector` to reproduce the separate Round 6 experiment that enabled
-`:has()` in the driver. Keep experimental and standard runs in separate directories. For a separate delayed capture add `--settle 6` and
+round 5 and `:has()` from round 21. Add `--pre-has` for standard rounds 5–20.
+Use `--has-selector` to label an earlier experiment with that feature enabled. Keep experimental and standard runs in separate directories. For a separate delayed capture add `--settle 6` and
 choose a fresh run name. The extra six seconds precede the probes and screenshot.
 The viewer marks the delay. Keep the original visit for timing comparisons.
 The default switches follow `WEB_CHROME_PREFS` in `ports/servoshell/prefs.rs`. Headless WebDriver
@@ -198,6 +202,38 @@ link, type a note, close the last tab of that window and reopen it with
 Ctrl+Shift+N. Check `draft.png` against `reopened.png`. The harness assigns
 X focus to the topmost window after transitions on this display without a
 window manager. It checks both browsers for the note and Classic for its caret.
+
+### Tab order and border paint
+
+Run the next two checks on the 1000 × 740 desktop with Pillow installed.
+
+```sh
+for check in order edges; do
+  python etc/classic/desktop.py ./target/release/servoshell "/tmp/classic-$check" "--$check"
+  python etc/classic/desktop.py firefox "/tmp/firefox-$check" "--$check"
+done
+```
+
+Order reopens the parent of a surviving tab, adds three siblings, closes
+the parent twice with an undo between closes, then follows a chain twelve
+levels deep. Edges opens `zoom-borders.html` and counts enclosed interiors
+in the first three rows. Expect 36 at 150% and 36 at 170% on both browsers.
+The count checks for missing edges. Inspect the images for corner shape,
+weight and the shaded rows separately.
+
+To measure selector work on a changing list, run
+
+```sh
+./target/release/servoshell --headless -x --pref=layout_css_has_selector_enabled=true \
+  "file://$PWD/etc/classic/selector-classes.html"
+```
+
+The last line must say PASS. Each row reports list size, change, lower
+median and p95 in ms for 24 toggles with a layout read after two warmups.
+The [recorded trials](../../docs/armature/classic-review/selector-classes.tsv)
+alternate build order. A transient class leaves the matching class in place.
+Changing the active class affects sibling matches. Selected affects one
+entry. The test also changes class order under an exact attribute selector.
 
 ### Tab targets, link colors and keyboard focus
 

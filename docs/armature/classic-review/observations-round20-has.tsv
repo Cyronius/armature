@@ -1,0 +1,50 @@
+1	Similar	Search, logo and lower links occupy the same regions. The field has different actions.
+2	Similar	The search, lighthouse and first row of story images align.
+3	Cosmetic	Both have the introductory text, store links and download cards. The header actions differ.
+4	Similar	Search, branding and the gradient on the right align.
+5	Cosmetic	The wordmark above search is missing in Classic. The rest of the holiday artwork and field align.
+6	Variant	Firefox has a donation panel and Classic has an extended language list. Both center the globe and search.
+7	Similar	The header and documentation columns align. The ads differ.
+8	Similar	The introductory headline, yellow action and green three-column section align.
+9	Similar	The version, navigation sidebar, index headings and columns match closely.
+10	Cosmetic	The support tables align. Search and the browser headings have slightly different widths.
+11	Similar	The Servo repository tree, header and About sidebar align. The last-commit information differs.
+12	Disruptive	Project information uses the available width again in Classic. It still stacks above the files instead of beside them, moving the file list below the fold.
+13	Gated	Both titles indicate a challenge. Only Firefox shows the verification text. Classic has a blank viewport.
+14	Gated	Firefox has the React package page. Classic shows a verification prompt.
+15	Cosmetic	The crate summary aligns. The search outline differs.
+16	Similar	The story rows and vote counts line up.
+17	Cosmetic	Very similar news layout. Classic has a dark notice over the first story.
+18	Gated	Both screenshots show a verification screen. The automatic Classic capture succeeded on this visit.
+19	Variant	Classic automatic capture timed out. The later desktop capture has a similar appeal below a different header and ad.
+20	Gated	Firefox exceeded 4096 MiB. Classic captured a verification gate.
+21	Variant	Classic capture timed out. A separate visit shows a dark theme. The post is partly loaded in both.
+22	Incomplete	Firefox shows some feed and trend text. Classic contains mostly placeholders.
+23	Incomplete	Firefox has an empty center column without a sidebar. Classic shows the left navigation and a loading spinner.
+24	Disruptive	Firefox shows the search header, navigation and forum panels. Classic shows a plain topic table.
+25	Similar	Story rows and vote totals line up.
+26	Gated	Firefox asks to continue shopping. Classic shows the seasonal storefront.
+27	Unusable	Both received the eBay error page.
+28	Gated	Classic received a temporary access restriction. Firefox shows the catalogue.
+29	Cosmetic	All five promotional cards have their own positions again. The red tile headline is smaller in Classic. Both have a consent panel over it.
+30	Cosmetic	The ad and blue banner align. The rightmost yellow gift is clipped in Classic.
+31	Incomplete	Both show a search prompt with little surrounding content. Classic has a shorter header.
+32	Similar	Heading, artwork and first row of videos start at the same heights.
+33	Variant	Classic displays a featured stream image beside a white region. Firefox has a gray player placeholder. Both show other streams below.
+34	Cosmetic	The image and heading match. Classic has a notice above the image.
+35	Unusable	Classic shows only the masthead over an empty page. Firefox displays the archive search and the start of the collections.
+36	Similar	The map, welcome panel and controls line up.
+37	Cosmetic	The roads and place labels render. Classic lacks the layer preview in the lower left.
+38	Incomplete	Both show controls around an empty map.
+39	Similar	The photo, upload action and language links occupy the same columns.
+40	Similar	The laptop, introduction and startup button align. No editing tested.
+41	Gated	Both reached the Google account form. No login attempted.
+42	Variant	The headline wraps differently. The document in the animated preview appears in Firefox while Classic shows the background.
+43	Variant	The automatic Classic capture timed out. The separate desktop visit shows a later stage of the animated opening and a sign-in prompt.
+44	Cosmetic	The text and phone appear in both. The Classic phone sits lower and has less surrounding artwork.
+45	Similar	The drawing controls and workspace align.
+46	Similar	Both show the NHK banner and schedule grid with channel names and colored program tags.
+47	Variant	Both display the topic icons and news grid. Images differ near the center.
+48	Similar	The wordmark, search and Chinese link columns line up.
+49	Variant	The Arabic headline and picture columns align. Video frames differ.
+50	Similar	The Hindi heading, welcome panel and feature columns align.

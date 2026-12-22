@@ -2117,14 +2117,189 @@
         }
       ],
       "cleanReviews": 0
+    },
+    {
+      "name": "Round 20",
+      "revision": "cf3cf6663ad",
+      "scores": [
+        36,
+        35,
+        35,
+        32,
+        37,
+        35,
+        33
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 3 4 4 4 3 4 3 4 4",
+          "firefox": "33",
+          "text": "Compared freight charges, corrected a Find typo and restored a two-tab batch and a draft. Undo omitted the batch size. The Word filter was hard to interpret.",
+          "evidence": 296
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 4 4 3",
+          "firefox": "34",
+          "text": "Recovered a lunch order after a missing PDF. The sidebar counted an unsaved bookmark. The receipt appeared far from the star, and editing looked different from saving.",
+          "evidence": 293
+        },
+        {
+          "heuristics": "4 3 4 4 3 3 4 3 3 4",
+          "firefox": "32",
+          "text": "Found job 14, visited the guide and returned to its checkbox at 150%. Edges disappeared at fractional zoom. Filter labels and resuming a match needed explanation.",
+          "evidence": 291
+        },
+        {
+          "heuristics": "3 4 3 3 3 3 4 3 3 3",
+          "firefox": "35",
+          "text": "Restored a shipping draft after checking policy and rates across six tabs. Survivors changed order twice. The undo shortcut disappeared in a crowd and the action wrapped.",
+          "evidence": 285
+        },
+        {
+          "heuristics": "3 4 4 3 4 4 4 3 4 4",
+          "firefox": "34",
+          "text": "Recovered the project code and mileage through Close, Back and tab changes. A displaced tab kept its hover color after undo. The recovery action wrapped.",
+          "evidence": 283
+        },
+        {
+          "heuristics": "3 4 4 3 4 3 3 3 4 4",
+          "firefox": "32",
+          "text": "Reconciled 24 invoices across two windows and restored three in order. An old policy preview lingered. Five tabs fit against nine. No move to a new window in the selection menu.",
+          "evidence": 289
+        },
+        {
+          "heuristics": "4 4 4 3 2 3 3 3 4 3",
+          "firefox": "34",
+          "text": "Completed a travel request with a copied rate and a recovered caret. The inactive tab menu advertised Ctrl+W. It closed the active request instead of the outlined policy tab.",
+          "evidence": 280
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P1",
+          "id": "UX-163",
+          "title": "Shortcut closes a different tab",
+          "evidence": 280,
+          "result": "Right-click an inactive policy tab while writing. The outlined tab's close row advertises Ctrl+W, which closes the draft. Reserve this shortcut label for the active tab or current selection."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-166",
+          "title": "Deep tabs vanish from the strip",
+          "evidence": 288,
+          "result": "Ctrl+click a link and press Ctrl+Tab repeatedly. On step ten the count grows but the switch wraps to tab one. Keep every tab reachable at any opener depth."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-167",
+          "title": "Surviving tabs reorder",
+          "evidence": 285,
+          "result": "Reopen a parent, open three more children and close the parent. A prior child jumps ahead of the newer group. Preserve visible order through close and undo."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-155",
+          "title": "Undo scope and wrapping",
+          "evidence": 282,
+          "result": "Close two quotes together. Show the number recoverable. Keep the action on one line, trim the title first and expose the shortcut when space allows."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-168",
+          "title": "Borders vanish at fractional zoom",
+          "evidence": 291,
+          "result": "Magnify checklists to 150% and 170%. Right and bottom edges disappear on both boxes and controls. Preserve a pixel of paint on thin borders."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-169",
+          "title": "Stale link preview",
+          "evidence": null,
+          "result": "Shift-click a link into another window and return via the tab picker. A preview for the previous window can linger. Clear obsolete hover when a window loses focus."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-170",
+          "title": "Stale tab hover on recovery",
+          "evidence": 283,
+          "result": "Close the first tab, right-click its neighbor, Escape and reopen without moving the pointer. The displaced tab keeps its fill. Reevaluate the pointer target after reordering."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-34",
+          "title": "Ambiguous bookmark progress",
+          "evidence": 293,
+          "result": "Save from Bookmarks. The list counts a pending entry before confirmation. Label that state and provide a visible route to the saved entry."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-81",
+          "title": "Abbreviated Find filters",
+          "evidence": 296,
+          "result": "At 1000 pixels Aa and Word require interpretation. Show full labels when the query leaves room."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-171",
+          "title": "Unlocated search result",
+          "evidence": 297,
+          "result": "Clear the selection then return to Find. The count alone gives no indication of how to reach the match. Explain the Enter action."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-77",
+          "title": "Few tabs fit",
+          "evidence": 289,
+          "result": "Compare 24 invoices in both browsers. Classic shows five against Firefox's nine. Provide a denser layout without moving adjacent close targets."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-145",
+          "title": "Move selected tabs to a window",
+          "evidence": null,
+          "result": "Transfer selected pages intact between windows, preserving running scripts and history. Each window currently uses a separate graphics context."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-165",
+          "title": "Highlight survives dismissal",
+          "evidence": null,
+          "result": "After Escape, the same yellow match remains visible during address editing. Distinguish ongoing search from ordinary text selection."
+        }
+      ],
+      "cleanReviews": 0
     }
   ],
   "findings": [
-    "Classic averaged 35.7/40. Firefox averaged 34.0. The lowest score was 34.",
-    "One major finding resets the clean streak. Selecting tabs can move a bulk close control under the pointer.",
-    "All seven reached 32. Classic recovered drafts and made similar tabs easier to distinguish."
+    "Classic averaged 34.7/40. Firefox averaged 33.4. The lowest score was 32.",
+    "A shortcut on an inactive tab closed the active draft. A separate test found unreachable tabs after nine levels. The clean streak remains zero.",
+    "All seven completed their tasks. Reopening a draft recovered the caret. Surviving tabs could change places."
   ],
   "examples": [
+    [
+      "Background menu",
+      "ux/280"
+    ],
+    [
+      "Close a parent",
+      "ux/285"
+    ],
+    [
+      "Twelve levels",
+      "ux/289"
+    ],
+    [
+      "Borders at 150%",
+      "ux/291"
+    ],
+    [
+      "Before Save",
+      "ux/293"
+    ],
+    [
+      "Resume Find",
+      "ux/297"
+    ],
     [
       "Same click, four tabs",
       "ux/262"

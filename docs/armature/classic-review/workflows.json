@@ -1673,6 +1673,132 @@
       "Open a bookmark beside the original",
       "",
       "Return to the result menu and choose Open in new tab. Count the tabs and check which tab is active. Round 19 had no such list action."
+    ],
+    [
+      "Tabs",
+      "Close a background tab",
+      "",
+      "Right-click Birch while Atlas is active. Compare the close shortcut on the menu with the tab that Ctrl+W would actually close."
+    ],
+    [
+      "Tabs",
+      "Close the current tab",
+      "",
+      "Compare the foreground menu. Classic keeps the Ctrl+W hint here."
+    ],
+    [
+      "Tabs",
+      "Reopen from a menu",
+      "",
+      "Close the active tab and right-click its neighbor. Look for the missing page title and the shortcut."
+    ],
+    [
+      "Tabs",
+      "Undo without moving the pointer",
+      "",
+      "Dismiss the menu and restore Atlas. Inspect the fill on Birch, which has moved away from the pointer."
+    ],
+    [
+      "Tabs",
+      "Begin with a restored parent",
+      "",
+      "Reopen Atlas next to Elm. Open Birch, Cedar and Delta from Atlas with Ctrl+click. Check the order before closing Atlas."
+    ],
+    [
+      "Tabs",
+      "Keep all four survivors in order",
+      "",
+      "Close Atlas. Round 20 moves Elm to the beginning. Round 21 and Firefox keep Elm last."
+    ],
+    [
+      "Tabs",
+      "Reopen the parent again",
+      "",
+      "Undo close. Expect Atlas followed by Birch, Cedar, Delta and Elm."
+    ],
+    [
+      "Tabs",
+      "Repeat the close",
+      "",
+      "Check the next active page. Round 20 selects Elm. Round 21 and Firefox select Birch."
+    ],
+    [
+      "Tabs",
+      "Reach the tenth linked page",
+      "",
+      "At every station Ctrl+click the next station and switch with Ctrl+Tab. Compare the active page with the number of tabs."
+    ],
+    [
+      "Tabs",
+      "Twelve levels of linked pages",
+      "",
+      "Repeat twice. In the old build the new tabs are missing from the strip. Compare how many titles fit on screen."
+    ],
+    [
+      "Tabs",
+      "Step back one station",
+      "",
+      "From the last tab press Ctrl+Shift+Tab. Check whether Knox is active."
+    ],
+    [
+      "Zoom",
+      "See the edges at 150%",
+      "",
+      "Inspect the first three rows. Each alternates six native controls with six CSS boxes. Round 20 encloses none of the 36. Round 21 and Firefox enclose all."
+    ],
+    [
+      "Zoom",
+      "See the edges at 170%",
+      "",
+      "At 170% four of the first 36 boxes leak through the right or bottom edge in Round 20. All are enclosed in Round 21 and Firefox."
+    ],
+    [
+      "Bookmarks",
+      "Distinguish a pending bookmark",
+      "",
+      "Open the sidebar and begin saving. Look for a count and title before pressing Enter. The menu still covers part of the status."
+    ],
+    [
+      "Bookmarks",
+      "Commit the bookmark",
+      "",
+      "Press Enter and compare the saved state with the previous frame."
+    ],
+    [
+      "Bookmarks",
+      "Find the saved page",
+      "",
+      "Start a bookmark with the sidebar closed. Click the page to save. Check the action beside the star. In Round 21 clicking it opens the new entry."
+    ],
+    [
+      "Find",
+      "Read both filters",
+      "",
+      "Type garden after entering two letters in the handover field. Compare the match position and filter labels."
+    ],
+    [
+      "Find",
+      "Return to a cleared selection",
+      "",
+      "Dismiss Find, click the page, then press Ctrl+F again. Look for the action to reveal a match."
+    ],
+    [
+      "Find",
+      "Locate the match",
+      "",
+      "Press Enter on the selected query. Compare the count and marked passage. The Show match button also worked with a click."
+    ],
+    [
+      "Find",
+      "Read a long query",
+      "",
+      "Type a 40-character phrase with no results. Shorter labels leave more text visible. Inspect which end is clipped."
+    ],
+    [
+      "Find",
+      "Keep the filters at 120%",
+      "",
+      "Zoom twice with the match selected. Locate the zoom indicator, filters and current result."
     ]
   ],
   "series": {
@@ -4803,6 +4929,218 @@
         "image": "workflows/279-r20.png",
         "note": "Open a bookmark beside the original",
         "title": "Open a bookmark beside the original"
+      },
+      "280": {
+        "image": "workflows/280-r20.png",
+        "note": "Close a background tab",
+        "title": "Close a background tab"
+      },
+      "281": {
+        "image": "workflows/281-r20.png",
+        "note": "Close the current tab",
+        "title": "Close the current tab"
+      },
+      "282": {
+        "image": "workflows/282-r20.png",
+        "note": "Reopen from a menu",
+        "title": "Reopen from a menu"
+      },
+      "283": {
+        "image": "workflows/283-r20.png",
+        "note": "Undo without moving the pointer",
+        "title": "Undo without moving the pointer"
+      },
+      "284": {
+        "image": "workflows/284-r20.png",
+        "note": "Begin with a restored parent",
+        "title": "Begin with a restored parent"
+      },
+      "285": {
+        "image": "workflows/285-r20.png",
+        "note": "Keep all four survivors in order",
+        "title": "Keep all four survivors in order"
+      },
+      "286": {
+        "image": "workflows/286-r20.png",
+        "note": "Reopen the parent again",
+        "title": "Reopen the parent again"
+      },
+      "287": {
+        "image": "workflows/287-r20.png",
+        "note": "Repeat the close",
+        "title": "Repeat the close"
+      },
+      "288": {
+        "image": "workflows/288-r20.png",
+        "note": "Reach the tenth linked page",
+        "title": "Reach the tenth linked page"
+      },
+      "289": {
+        "image": "workflows/289-r20.png",
+        "note": "Twelve levels of linked pages",
+        "title": "Twelve levels of linked pages"
+      },
+      "290": {
+        "image": "workflows/290-r20.png",
+        "note": "Step back one station",
+        "title": "Step back one station"
+      },
+      "291": {
+        "image": "workflows/291-r20.png",
+        "note": "See the edges at 150%",
+        "title": "See the edges at 150%"
+      },
+      "292": {
+        "image": "workflows/292-r20.png",
+        "note": "See the edges at 170%",
+        "title": "See the edges at 170%"
+      },
+      "293": {
+        "image": "workflows/293-r20.png",
+        "note": "Distinguish a pending bookmark",
+        "title": "Distinguish a pending bookmark"
+      },
+      "294": {
+        "image": "workflows/294-r20.png",
+        "note": "Commit the bookmark",
+        "title": "Commit the bookmark"
+      },
+      "295": {
+        "image": "workflows/295-r20.png",
+        "note": "Find the saved page",
+        "title": "Find the saved page"
+      },
+      "296": {
+        "image": "workflows/296-r20.png",
+        "note": "Read both filters",
+        "title": "Read both filters"
+      },
+      "297": {
+        "image": "workflows/297-r20.png",
+        "note": "Return to a cleared selection",
+        "title": "Return to a cleared selection"
+      },
+      "298": {
+        "image": "workflows/298-r20.png",
+        "note": "Locate the match",
+        "title": "Locate the match"
+      },
+      "299": {
+        "image": "workflows/299-r20.png",
+        "note": "Read a long query",
+        "title": "Read a long query"
+      },
+      "300": {
+        "image": "workflows/300-r20.png",
+        "note": "Keep the filters at 120%",
+        "title": "Keep the filters at 120%"
+      }
+    },
+    "Round 21 · Classic": {
+      "280": {
+        "image": "workflows/280-r21.png",
+        "note": "Close a background tab",
+        "title": "Close a background tab"
+      },
+      "281": {
+        "image": "workflows/281-r21.png",
+        "note": "Close the current tab",
+        "title": "Close the current tab"
+      },
+      "282": {
+        "image": "workflows/282-r21.png",
+        "note": "Reopen from a menu",
+        "title": "Reopen from a menu"
+      },
+      "283": {
+        "image": "workflows/283-r21.png",
+        "note": "Undo without moving the pointer",
+        "title": "Undo without moving the pointer"
+      },
+      "284": {
+        "image": "workflows/284-r21.png",
+        "note": "Begin with a restored parent",
+        "title": "Begin with a restored parent"
+      },
+      "285": {
+        "image": "workflows/285-r21.png",
+        "note": "Keep all four survivors in order",
+        "title": "Keep all four survivors in order"
+      },
+      "286": {
+        "image": "workflows/286-r21.png",
+        "note": "Reopen the parent again",
+        "title": "Reopen the parent again"
+      },
+      "287": {
+        "image": "workflows/287-r21.png",
+        "note": "Repeat the close",
+        "title": "Repeat the close"
+      },
+      "288": {
+        "image": "workflows/288-r21.png",
+        "note": "Reach the tenth linked page",
+        "title": "Reach the tenth linked page"
+      },
+      "289": {
+        "image": "workflows/289-r21.png",
+        "note": "Twelve levels of linked pages",
+        "title": "Twelve levels of linked pages"
+      },
+      "290": {
+        "image": "workflows/290-r21.png",
+        "note": "Step back one station",
+        "title": "Step back one station"
+      },
+      "291": {
+        "image": "workflows/291-r21.png",
+        "note": "See the edges at 150%",
+        "title": "See the edges at 150%"
+      },
+      "292": {
+        "image": "workflows/292-r21.png",
+        "note": "See the edges at 170%",
+        "title": "See the edges at 170%"
+      },
+      "293": {
+        "image": "workflows/293-r21.png",
+        "note": "Distinguish a pending bookmark",
+        "title": "Distinguish a pending bookmark"
+      },
+      "294": {
+        "image": "workflows/294-r21.png",
+        "note": "Commit the bookmark",
+        "title": "Commit the bookmark"
+      },
+      "295": {
+        "image": "workflows/295-r21.png",
+        "note": "Find the saved page",
+        "title": "Find the saved page"
+      },
+      "296": {
+        "image": "workflows/296-r21.png",
+        "note": "Read both filters",
+        "title": "Read both filters"
+      },
+      "297": {
+        "image": "workflows/297-r21.png",
+        "note": "Return to a cleared selection",
+        "title": "Return to a cleared selection"
+      },
+      "298": {
+        "image": "workflows/298-r21.png",
+        "note": "Locate the match",
+        "title": "Locate the match"
+      },
+      "299": {
+        "image": "workflows/299-r21.png",
+        "note": "Read a long query",
+        "title": "Read a long query"
+      },
+      "300": {
+        "image": "workflows/300-r21.png",
+        "note": "Keep the filters at 120%",
+        "title": "Keep the filters at 120%"
       }
     },
     "Firefox": {
@@ -6495,6 +6833,111 @@
         "image": "workflows/279-ff.png",
         "note": "Open a bookmark beside the original",
         "title": "Open a bookmark beside the original"
+      },
+      "280": {
+        "image": "workflows/280-ff.png",
+        "note": "Close a background tab",
+        "title": "Close a background tab"
+      },
+      "281": {
+        "image": "workflows/281-ff.png",
+        "note": "Close the current tab",
+        "title": "Close the current tab"
+      },
+      "282": {
+        "image": "workflows/282-ff.png",
+        "note": "Reopen from a menu",
+        "title": "Reopen from a menu"
+      },
+      "283": {
+        "image": "workflows/283-ff.png",
+        "note": "Undo without moving the pointer",
+        "title": "Undo without moving the pointer"
+      },
+      "284": {
+        "image": "workflows/284-ff.png",
+        "note": "Begin with a restored parent",
+        "title": "Begin with a restored parent"
+      },
+      "285": {
+        "image": "workflows/285-ff.png",
+        "note": "Keep all four survivors in order",
+        "title": "Keep all four survivors in order"
+      },
+      "286": {
+        "image": "workflows/286-ff.png",
+        "note": "Reopen the parent again",
+        "title": "Reopen the parent again"
+      },
+      "287": {
+        "image": "workflows/287-ff.png",
+        "note": "Repeat the close",
+        "title": "Repeat the close"
+      },
+      "288": {
+        "image": "workflows/288-ff.png",
+        "note": "Reach the tenth linked page",
+        "title": "Reach the tenth linked page"
+      },
+      "289": {
+        "image": "workflows/289-ff.png",
+        "note": "Twelve levels of linked pages",
+        "title": "Twelve levels of linked pages"
+      },
+      "290": {
+        "image": "workflows/290-ff.png",
+        "note": "Step back one station",
+        "title": "Step back one station"
+      },
+      "291": {
+        "image": "workflows/291-ff.png",
+        "note": "See the edges at 150%",
+        "title": "See the edges at 150%"
+      },
+      "292": {
+        "image": "workflows/292-ff.png",
+        "note": "See the edges at 170%",
+        "title": "See the edges at 170%"
+      },
+      "293": {
+        "image": "workflows/293-ff.png",
+        "note": "Distinguish a pending bookmark",
+        "title": "Distinguish a pending bookmark"
+      },
+      "294": {
+        "image": "workflows/294-ff.png",
+        "note": "Commit the bookmark",
+        "title": "Commit the bookmark"
+      },
+      "295": {
+        "image": "workflows/295-ff.png",
+        "note": "Find the saved page",
+        "title": "Find the saved page"
+      },
+      "296": {
+        "image": "workflows/296-ff.png",
+        "note": "Read both filters",
+        "title": "Read both filters"
+      },
+      "297": {
+        "image": "workflows/297-ff.png",
+        "note": "Return to a cleared selection",
+        "title": "Return to a cleared selection"
+      },
+      "298": {
+        "image": "workflows/298-ff.png",
+        "note": "Locate the match",
+        "title": "Locate the match"
+      },
+      "299": {
+        "image": "workflows/299-ff.png",
+        "note": "Read a long query",
+        "title": "Read a long query"
+      },
+      "300": {
+        "image": "workflows/300-ff.png",
+        "note": "Keep the filters at 120%",
+        "title": "Keep the filters at 120%"
       }
     }
   }
