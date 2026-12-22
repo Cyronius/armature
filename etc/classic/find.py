@@ -39,6 +39,10 @@ check(search("riverz")[1] === 0 && getSelection().rangeCount === 0, "miss clears
 search("river", false, true);
 const previous = find("river", true, false, 0, false, false, true);
 check(previous[0] === 3 && previous[2] && String(getSelection()) === "RIVER", "backward wrap with filters");
+const first=document.querySelector("p").firstChild;
+getSelection().collapse(first, first.textContent.indexOf("River")+2);
+check(find("river",false,true,0,true,false,true)[0]===2, "quick Enter ignores a collapsed page caret");
+check(find("river",false,true,0,false,false,true)[0]===2, "visible selection remains a search origin");
 memo.value="Second taxi";
 check(search("taxi")[1] === 2, "only visible, non-password values");
 check(document.activeElement===draft && draft.selectionStart===0 && draft.selectionEnd===4, "select live input match");
@@ -63,5 +67,5 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     log = run.stdout + run.stderr
     print(log)
-    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 15:
+    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 17:
         sys.exit("Check Find results and selection")

@@ -9,6 +9,7 @@
     if (this.location.href !== expected) return null;
     const page = this.document;
     const fields = [];
+    let editor;
     let budget = 16384;
     const collecting = saved === null;
     const controls = page.querySelectorAll("input, textarea");
@@ -17,7 +18,8 @@
     for (let i = 0; !hasPassword && i < Math.min(controls.length, 256); i++) {
         const el = controls[i];
         if (!["text", "search", "textarea"].includes(el.type) || el.readOnly || el.disabled ||
-            el.defaultValue || !el.getClientRects().length || el.closest("[inert], [hidden]")) continue;
+            el.defaultValue || !el.getClientRects().length || el.closest("[inert], [hidden]") ||
+            this.getComputedStyle(el).visibility !== "visible") continue;
         if ([el, el.form].some(owner => {
             const setting = owner?.getAttribute("autocomplete")?.trim().toLowerCase();
             return setting && setting !== "on";
@@ -29,16 +31,36 @@
         if (collecting) {
             const value = el.value;
             if (!value || value.length > budget || fields.length === 32) continue;
-            fields.push({identity, value});
+            const field = {identity, value};
+            if (el === page.activeElement) {
+                field.selection = [el.selectionStart, el.selectionEnd, el.selectionDirection];
+            }
+            fields.push(field);
             budget -= value.length;
         } else if (!el.value) {
             const match = saved.fields.find(f => identity.every((part, index) => f.identity[index] === part));
-            if (match && typeof match.value === "string" && !el.value) el.value = match.value;
+            if (match && typeof match.value === "string" && !el.value) {
+                el.value = match.value;
+                if (Array.isArray(match.selection)) editor = {el, match};
+            }
         }
     }
     if (collecting) {
         if (!fields.length && !this.scrollX && !this.scrollY) return null;
         return JSON.stringify({fields, x: this.scrollX, y: this.scrollY});
+    }
+    // Keep a new focus choice or an edited value. Reopening in the
+    // background should never take the keyboard away from another tab.
+    if (editor && page.visibilityState === "visible" && page.activeElement === page.body) {
+        const {el, match} = editor;
+        const [start, end, direction] = match.selection;
+        if (el.isConnected && el.value === match.value && Number.isInteger(start) &&
+            Number.isInteger(end) && start >= 0 && start <= end && end <= el.value.length) {
+            el.focus({preventScroll: true});
+            if (page.activeElement === el && el.value === match.value) {
+                el.setSelectionRange(start, end, direction);
+            }
+        }
     }
     if (this.history.scrollRestoration !== "manual" && !this.scrollX && !this.scrollY) {
         this.scrollTo(saved.x, saved.y);

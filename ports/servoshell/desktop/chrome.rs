@@ -1045,6 +1045,7 @@ impl TabResume {
 }
 
 struct ClosedTab {
+    title: Option<String>,
     closed_at: Instant,
     resume: Option<TabResume>,
     id: WebViewId,
@@ -1409,6 +1410,10 @@ impl Chrome {
             "canRestore":!data.previous.is_empty(),
             "unclean":data.unclean && !data.previous.is_empty(), "canReopen":!closed.is_empty(),
             "reopenCount":closed.last().map_or(0, Vec::len),
+            "reopenTitle":closed.last().and_then(|tabs| match tabs.as_slice() {
+                [tab] => tab.title.as_deref().filter(|title| *title != tab.history.url.as_str()),
+                _ => None,
+            }),
             "reopenBatch":batch.map(|tab| tab.id.to_string()),
             "window":[self.window_size.get().0.round(), self.window_size.get().1.round()],
             "drawer":{"width":data.drawer_width, "pinned":data.drawer_pinned},
@@ -1454,6 +1459,9 @@ impl Chrome {
             return;
         }
         self.remember_closed(vec![ClosedTab {
+            title: view
+                .page_title()
+                .map(|title| title.chars().take(128).collect()),
             closed_at: Instant::now(),
             resume: TabResume::capture(view),
             id: view.id(),
@@ -1504,6 +1512,9 @@ impl Chrome {
                 let Some(history) = SavedTab::for_undo(&view)
             {
                 closed.push(ClosedTab {
+                    title: view
+                        .page_title()
+                        .map(|title| title.chars().take(128).collect()),
                     closed_at: Instant::now(),
                     resume: TabResume::capture(&view),
                     id,
@@ -2410,7 +2421,7 @@ const FIND: &str = r#"function(text, backward, restart, resume, advance, matchCa
         // Keep the reading position across a new query. A visible selection
         // is a better starting point than the top of the viewport.
         const rect = selectedField ? active.getBoundingClientRect() :
-            selection.rangeCount && rectangle(selection.getRangeAt(0));
+            !selection.isCollapsed && selection.rangeCount && rectangle(selection.getRangeAt(0));
         if (rect && rect.bottom > 0 && rect.top < innerHeight) {
             base = matches.findIndex(([node, index]) => anchor === node ? index >= offset :
                 anchor.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING);

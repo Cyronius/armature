@@ -53,6 +53,26 @@ check(!note.value && message.value === 'one\\ntwo', "opt out on restore");
 note.removeAttribute("autocomplete");
 restore(saved);
 check(note.value === 'river "quoted" <tag>' && all.slice(2).every(field => !field.value), "restore plain text only");
+note.focus();
+note.setSelectionRange(1,4,"backward");
+const selected = capture();
+note.value = "";
+note.blur();
+restore(selected);
+check(document.activeElement === note && note.selectionStart === 1 && note.selectionEnd === 4,
+    "restore active editor and selection");
+note.value = "";
+message.focus();
+restore(selected);
+check(document.activeElement === message, "respect a new focus choice");
+message.blur();
+note.value = "new edit";
+restore(selected);
+check(note.value === "new edit" && document.activeElement !== note, "keep newer work and focus");
+note.value = "";
+note.style.visibility = "hidden";
+restore(selected);
+check(!note.value && document.activeElement !== note, "skip invisible editor");
 console.log("DONE");
 </script>"""
 with tempfile.TemporaryDirectory() as tmp:
@@ -69,5 +89,5 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     log = run.stdout + run.stderr
     print(log)
-    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 6:
+    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 10:
         sys.exit("Check closed-tab restoration")

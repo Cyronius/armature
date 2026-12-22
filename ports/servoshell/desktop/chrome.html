@@ -330,6 +330,7 @@
     overflow: hidden; max-height: 48px;
     padding: 5px 9px; color: var(--text); background: var(--toolbar); border: 1px solid var(--line-strong);
     border-radius: 5px; font-size: 12px; line-height: 18px; pointer-events: none; overflow-wrap: anywhere; }
+  #control-hint.bookmark { max-height: 120px; white-space: pre-line; }
   #zoom-level { flex: none; padding: 3px 6px; border-radius: 6px; color: var(--text); background: var(--active); font-size: 12px; font-variant-numeric: tabular-nums; }
   #zoom-level:hover { background: var(--hover); }
   .finding #site, .finding #star, .finding #zoom-level { display: none; }
@@ -805,7 +806,7 @@
     try {
       const parsed = new URL(url);
       const path = parsed.pathname.split("/");
-      return "…/" + decodeURIComponent(path.slice(-2).join("/") + parsed.hash);
+      return "…/" + decodeURIComponent(path.slice(-2).join("/") + parsed.search + parsed.hash);
     } catch { return url; }
   };
   const connectionIcon = () => browser.networkError ? "info" : browser.scheme === "http" ? "unlocked" : "lock";
@@ -1145,7 +1146,11 @@
       placed.set(id, {group: group.id, parent: ids.get(parent) ?? parent});
     }
   };
-  const reopenLabel = () => browser.reopenCount > 1 ? "Reopen " + browser.reopenCount + " closed tabs" : "Reopen closed tab";
+  function reopenLabel() {
+    if (browser.reopenCount > 1) return "Reopen " + browser.reopenCount + " closed tabs";
+    const title = classic && browser.reopenTitle?.trim().replace(/\s+/g, " ");
+    return title ? "Reopen “" + title + "”" : "Reopen closed tab";
+  }
   // The route map is drawn a row at a time: each row holds its own station and the pieces of
   // line that pass through it, so the map scrolls and folds with the list.
   const column = depth => 14 + 16 * depth;
@@ -1218,7 +1223,12 @@
   function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, mark = true, tabs = false} = {}) {
     if (classic) closeMenu(false);
     returnToFind = null;
-    if (classic && (name === "find" || view === "find")) resetFind();
+    if (classic && (name === "find" || view === "find")) {
+      // A match index helps undo a typo within a search. A later search
+      // must use the current page selection and reading position instead.
+      lastMatch = null;
+      resetFind();
+    }
     view = name;
     listTabs = tabs;
     const query = ++tabQuery;
@@ -1332,6 +1342,7 @@
   function go(text, newTab) {
     stopped = null;
     const url = searchUrl(text);
+    if (classic && byId("sidebar").contains(document.activeElement)) document.activeElement.blur();
     if (classic && !newTab && active()) {
       const tab = active();
       submissions.delete(tab.id);
@@ -1501,10 +1512,17 @@
       const remote = otherTabs.filter(matchesTab);
       if (!found.length && !remote.length) return [{empty: "No matching tabs"}];
       section("This window", found.map(tab => ({...tabRow(tab), sub: tabLocation(tab), key: tab.active ? "You are here" : ""})));
-      section("Other windows", remote.map(otherTabRow));
+      const windows = new Map();
+      for (const tab of remote) {
+        if (!windows.has(tab.window)) windows.set(tab.window, []);
+        windows.get(tab.window).push({...otherTabRow(tab), key: ""});
+      }
+      for (const [number, members] of windows) section("Window " + number, members);
     } else if (view === "bookmarkName") {
       if (!text) return [{empty: "Enter a bookmark name"}];
-      list.push({title: "Save bookmark name", icon: "star", sub: text, key: "Enter",
+      const unchanged = classic && justBookmarked && text === opened;
+      list.push({title: unchanged ? "Bookmark saved" : "Save bookmark name", icon: "star",
+        sub: unchanged ? "Edit the name above or press Enter to finish" : text, key: "Enter",
         run: () => {
           pendingName = {url: bookmarkBeingEdited, title: Array.from(text.trim()).slice(0, 512).join("")};
           send("renameBookmark", pendingName);
@@ -1718,7 +1736,7 @@
     if (view !== "root") {
       crumb.innerHTML = svg("close");
       const label = classic && view === "rename" ? "Rename tab group" :
-        view === "bookmarkName" && justBookmarked ? "Bookmark saved" : VIEWS[view][0];
+        classic && view === "bookmarkName" ? "Bookmark name" : VIEWS[view][0];
       crumb.prepend(label);
       crumb.setAttribute("aria-label", "Leave " + label);
     }
@@ -1757,7 +1775,7 @@
       `${selected + 1} of ${rows.length} ${input.value.trim() ? "matches" : "tabs"}`;
     const keys = searchingTabs && rows.length ? [tabCount, "Arrows to move", "Enter to switch", "Esc to close"] :
       switching ? ["Arrows to move", "Enter to switch", leave] :
-      view === "bookmarkName" ? ["Enter to save name", "Esc keeps the original name"] :
+      view === "bookmarkName" ? [justBookmarked && input.value === opened ? "Enter to finish" : "Enter to save name", "Esc keeps the original name"] :
       view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       docked ? [leave, "Type for commands"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
@@ -2964,6 +2982,7 @@
     const close = make("button", "close");
     close.type = "button";
     close.tabIndex = -1;
+    close.title = tab.active ? "Close tab (Ctrl+W)" : "Close tab";
     close.innerHTML = svg("close");
     close.setAttribute("aria-label", "Close " + title);
     close.onclick = event => { event.stopPropagation(); send("closeTab", {tab: tab.id}); };
@@ -3231,6 +3250,11 @@
   }
   function bookmarkActions(element, entry) {
     if (browser.privacy) return;
+    if (classic) {
+      element.dataset.bookmark = bookmarkTitle(entry);
+      element.dataset.address = entry.url;
+      element.title = element.dataset.bookmark + " · " + entry.url;
+    }
     element.oncontextmenu = event => event.preventDefault();
     element.addEventListener("mousedown", event => {
       if (event.button !== 2) return;
@@ -3659,8 +3683,10 @@
       if (event.key === "Escape" && (target === field || row)) {
         event.preventDefault();
         if (target === field && field.value) setFilter("");
-        else if (!home && !settingsTab) send("focusPage");
-        else target.blur();
+        else {
+          target.blur();
+          if (!home && !settingsTab) send("focusPage");
+        }
         return;
       }
       const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
@@ -4252,24 +4278,39 @@
     hint.hidden = true;
     reportClassic();
   }
-  document.addEventListener("mouseover", event => {
-    if (!classic) return;
-    const control = event.target.closest?.("#classic [title], #toolbar [title]");
-    if (control === hintOwner) return;
+  function scheduleHint(control, keyboard) {
+    if (!classic || (!keyboard && control === hintOwner)) return;
     dismissHint();
     if (!control?.title) return;
     hintOwner = control;
     hintDelay = setTimeout(() => {
-      if (!control.isConnected || !control.matches(":hover") || !control.title) return;
+      if (!control.isConnected || !control.title ||
+          (keyboard ? control !== document.activeElement : !control.matches(":hover"))) return;
       const rect = control.getBoundingClientRect();
       const title = control.title.trim().replace(/\s+/g, " ");
-      hint.textContent = title.length > 84 ? title.slice(0, 81) + "…" : title;
-      hint.style.left = "0";
-      hint.style.top = Math.ceil(rect.bottom + 6) + "px";
+      const {bookmark, address} = control.dataset;
+      hint.classList.toggle("bookmark", Boolean(bookmark));
+      const shorten = (text, limit) => text.length <= limit ? text :
+        text.slice(0, limit / 2) + "…" + text.slice(-limit / 2);
+      hint.textContent = bookmark ? shorten(bookmark, 96) + "\n" + shorten(address, 100) : shorten(title, 84);
+      hint.style.left = hint.style.top = "0";
       hint.hidden = false;
-      hint.style.left = Math.max(6, Math.min(rect.left, windowWidth - hint.offsetWidth - 6)) + "px";
+      const side = byId("sidebar").contains(control);
+      const left = side ? byId("sidebar").getBoundingClientRect().right + 5 : rect.left;
+      const top = side ? rect.top : rect.bottom + 6;
+      hint.style.left = Math.max(6, Math.min(left, windowWidth - hint.offsetWidth - 6)) + "px";
+      hint.style.top = Math.max(0, Math.min(top, innerHeight - hint.offsetHeight - 4)) + "px";
       reportClassic();
-    }, 550);
+    }, keyboard ? 160 : 550);
+  }
+  document.addEventListener("mouseover", event => {
+    scheduleHint(event.target.closest?.("#classic [title], #toolbar [title]"), false);
+  });
+  document.addEventListener("focusin", event => {
+    if (event.target.matches?.("#zoom-level, [data-bookmark]")) scheduleHint(event.target, true);
+  });
+  document.addEventListener("focusout", event => {
+    if (hintOwner === event.target) dismissHint();
   });
   for (const type of ["mousedown", "keydown", "mouseleave"]) {
     document.addEventListener(type, dismissHint);
@@ -4308,6 +4349,8 @@
   const drafts = new Map();
   window.updateChrome = next => {
     const previous = active();
+    if (lastMatch && !next.some(tab => tab.id === lastMatch.tab &&
+        tab.url === lastMatch.url && !tab.loading)) lastMatch = null;
     for (const [id, entry] of submissions) {
       const tab = next.find(tab => tab.id === id);
       if (tab?.pending === entry.url) entry.seen = true;
@@ -4486,6 +4529,10 @@
     }
     else if (name === "settings") openSettings();
     else if (name === "bookmark") { if (browser.canBookmark) bookmarkPage(); }
+    else if (classic && name === "find" && view === "find" && surface === "bar") {
+      input.focus();
+      input.select();
+    }
     else if (name === "findNext" || name === "findPrevious") {
       if (view !== "find" || surface !== "bar") openBar("find", {value: lastFind});
       if (input.value) runFind(name === "findPrevious");

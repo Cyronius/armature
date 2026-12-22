@@ -46,7 +46,8 @@ if (
     out.returncode
     or "DONE" not in log
     or "FAIL" in log
-    or navigations != [{"op": "navigate", "url": "https://example.org/wait"}]
+    or navigations
+    != [{"op": "navigate", "url": "https://example.org/0"}, {"op": "navigate", "url": "https://example.org/wait"}]
     or '"op":"selectTab","tab":"10"' not in log
 ):
     sys.exit("Classic shell workflow regression")

@@ -39,13 +39,17 @@ document after a failed request. Show the original address for correction. Omit 
 certificate details even for an HTTPS URL. The flag follows the active document during history traversal.
 The active view's `zoom` in `updateBrowser` is a rounded percentage, or null without an active view.
 For recovery, `updateBrowser` reports `reopenCount` (the number of recoverable tabs in the latest
-action) and `reopenBatch` (an opaque string for a bulk close, otherwise null). The `closed` list
+action) and `reopenBatch` (an opaque string for a bulk close, otherwise null). For a single
+recoverable tab, `reopenTitle` is its page title, capped at 128 characters, or null if
+missing or identical to its address. Treat it as untrusted text. The `closed` list
 contains up to 20 individual HTTP(S) URLs. The undo stack is per window and keeps whole actions
 up to 20 tabs, retaining the newest action even if it exceeds 20 tabs. Private windows skip
 recovery. Single and bulk recovery retain position and available HTTP(S) back and forward URLs.
 Local files can be reopened from this in-memory stack. Their paths stay out of `closed` and
 the saved session. In regular windows reopening a tab and reloading it in Classic can recover scroll position
-and eligible text in matching empty fields. The snapshot lasts at most ten minutes in
+and eligible text in matching empty fields. If the active editor qualifies, the snapshot
+includes its selection. Restore focus only in a visible document with no other active control.
+The snapshot lasts at most ten minutes in
 memory, requires the exact page URL and excludes credential URLs, password forms,
 sensitive fields, non-default autocomplete policies and prefilled fields. It never
 submits a form or dispatches input events. Changing content and script-managed forms
