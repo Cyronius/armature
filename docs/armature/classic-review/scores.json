@@ -405,16 +405,95 @@
           "evidence": 62
         }
       ]
+    },
+    {
+      "name": "Round 7",
+      "revision": "e9e15822da3",
+      "scores": [
+        32,
+        32,
+        33,
+        34,
+        35,
+        35,
+        33
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 4 3 3 3 3 4 3 2",
+          "firefox": "35",
+          "text": "Cited the second cutover in a draft and recovered both tabs. The typo was easy to miss. Short strips faded titles prematurely.",
+          "evidence": 67
+        },
+        {
+          "heuristics": "3 3 3 3 3 3 4 3 4 3",
+          "firefox": "33",
+          "text": "Recovered from a bookmark search typo and resumed typing. Escape kept the new bookmark with its old name. The text suggested it would cancel the save.",
+          "evidence": 72
+        },
+        {
+          "heuristics": "3 4 3 3 4 3 4 4 3 2",
+          "firefox": "32",
+          "text": "At 160% followed a record by keyboard and returned to the highlighted row. Escape left the highlight after Back. Zoom required a submenu.",
+          "evidence": 71
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 4 3 3",
+          "firefox": "35",
+          "text": "Retained a draft across a missing file, retry, Back, undo and F5. Missing file, permission errors and previously visited links were hard to distinguish. A stale link preview remained.",
+          "evidence": 74
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 4 4 3",
+          "firefox": "36",
+          "text": "Recovered a dispatch draft and recorded Dock 18. Find hid the source address and the selected tab clipped the title.",
+          "evidence": 68
+        },
+        {
+          "heuristics": "3 4 4 4 3 3 4 3 4 3",
+          "firefox": "35",
+          "text": "Opened 24 tickets, recovered an edited owner and opened a second window. The overflow strip showed no change after a successful middle-click.",
+          "evidence": 78
+        },
+        {
+          "heuristics": "3 4 4 3 4 3 3 3 3 3",
+          "firefox": "35",
+          "text": "Found a rota, pasted its URL and recovered the draft. Switching to the address interrupted Find and clipped the week number in the title.",
+          "evidence": 77
+        }
+      ]
     }
   ],
   "findings": [
-    "Round 6 averaged 31.6 out of 40. Four of seven reviewers scored below 32. The target is an average of 36 and at least 32 for everyone.",
-    "The reviewers chose different tasks each round. Use matched screenshots to see how individual workflows changed.",
-    "Round 6 exposed draft loss on reload, missed links after Find and confusing bookmark actions. The clean streak was zero.",
-    "The Round 7 desktop replay kept eligible drafts, opened the found ferry link and stayed at section 42. Cases 53–66 show the matched comparisons.",
-    "The experimental selector fix prevented the YouTube crash in two retests. IKEA still showed blank images and a long pause. This preference remains off."
+    "Round 7 scored 33.4 out of 40. All seven reviewers reached 32 for the first time since Round 5. The mean target is 36.",
+    "One of two consecutive reviews is clear of new critical and high-severity usability findings. Task choices vary by round. Use paired replays to compare the same task.",
+    "Draft recovery, active-tab clarity and the Find highlight helped. Several reviewers lost sight of the source or the end of the tab title."
   ],
   "examples": [
+    [
+      "Find typo",
+      "ux/67"
+    ],
+    [
+      "See the source",
+      "ux/68"
+    ],
+    [
+      "Zoom controls",
+      "ux/71"
+    ],
+    [
+      "Tab count",
+      "ux/78"
+    ],
+    [
+      "Product grid experiment",
+      "ux/82"
+    ],
+    [
+      "Missing file",
+      "ux/74"
+    ],
     [
       "Find & Enter",
       "ux/54"

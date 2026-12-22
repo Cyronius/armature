@@ -3,7 +3,7 @@
 From the repository root, run `python etc/classic/workflows.py` after a release build. The test
 renders the bundled frontend inside the engine with synthetic shell messages and checks tab
 search, overflow, selection, drafts, Find, sidebar focus and recovery. It uses temporary profile
-data. Run `python etc/classic/recovery.py` for closed-tab field policy and URL checks. Run actual window tests separately for input routing and compositor behavior.
+data. Run `python etc/classic/recovery.py` for closed-tab field policy and URL checks. Run `python etc/classic/find.py` for literal search, case, Unicode offsets, whole words and wraparound. Run actual window tests separately for input routing and compositor behavior.
 
 ## Open the graphical report
 
@@ -11,6 +11,16 @@ data. Run `python etc/classic/recovery.py` for closed-tab field policy and URL c
 python etc/classic/report.py docs/armature/classic-review --portable docs/armature/classic-review/compare.html
 xdg-open docs/armature/classic-review/index.html
 ```
+
+Use **Visible problems** to browse captures with disrupted content, failed loads or
+access gates. These are visual judgments, independent of whether a driver call
+succeeded. Append `#sites/round8/visual` to the file URL to start there. Append
+`#ux/67` for Find or `#ux/82` for a reduced grid placement test.
+
+To repeat the grid comparison, open `etc/classic/relational-grid.html` in
+Firefox and in Classic. Toggle Hall twice. Expect five, four and five distinct
+positions. Repeat with `--pref layout_css_has_selector_enabled=true`. This
+experimental preference also affects other pages. Keep its visits separate.
 
 The generated index works offline beside the captures. The optional `compare.html` includes the
 images and can be opened alone. Both files are generated locally. Website screenshots and logs
@@ -66,7 +76,15 @@ WebDriver commands have independent deadlines. Each JSON entry records the obser
 time from navigation request until observed completion in ms if available, process-tree RSS
 in MiB, first visible focusable target and response in ms, scroll by 400 px and return within
 2 px. RSS counts shared pages more than once. Focus latency includes WebDriver transport and
-target discovery. It is not an input-to-paint metric. PNGs are original captures. WebP files
+target discovery. It can include time queued behind a screenshot request that exceeded
+the client deadline. The viewer shows the original round trip plus **Page probe** for
+the task timed inside the document and **focus()** for just the focus call. See
+`focus-timing.tsv` for both clocks alongside capture duration and failure information.
+All three measures end before confirming that pixels reached the screen.
+
+To investigate queuing, repeat selected sites in a fresh run directory with
+`--skip-capture`. The viewer excludes such diagnostic directories from its image selectors.
+Keep those timings separate. Regular comparisons always request images. PNGs are original captures. WebP files
 are viewer previews. Browser logs and temporary profiles do not belong in the repository.
 
 Treat a focusable anti-bot gate, empty app or consent prompt as a failed site journey. Inspect

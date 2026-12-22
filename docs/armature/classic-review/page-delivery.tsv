@@ -1,0 +1,9 @@
+Site	Engine	Stylesheets	Scripts	Modules	Images	WithIntrinsicWidth	FirstTenInViewport	SampleWithIntrinsicWidth	BodyClasses
+Wikipedia	armature	3	4	0	7	1	1	1	lang-list-active  jsl10n-visible
+Wikipedia	firefox	3	4	0	7	1	1	1	jsl10n-visible overlay-banner-open
+Discourse	armature	94	2	0	92	92	0	0	crawler
+Discourse	firefox	98	40	28	50	43	9	7	group-anonymous_users full-width-enabled uc-enable-composer-redesign
+IKEA	armature	94	92	48	168	53	10	10	-
+IKEA	firefox	94	92	48	159	51	10	10	-
+YouTube	armature	16	41	0	3	0	0	0	-
+YouTube	firefox	17	40	0	3	0	0	0	-

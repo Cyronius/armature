@@ -29,14 +29,18 @@ return [location.href, document.readyState, document.title,
 # Use a visible anchor or a button. Focus is a reversible interaction even on
 # pages where activating an arbitrary target could have side effects.
 FOCUS = """
+const start = performance.now();
 const items = document.querySelectorAll("a[href],button:not([disabled]),input[type=search]");
 for (const el of items) {
   const r = el.getBoundingClientRect();
   if (r.width < 4 || r.height < 4 || r.top < 0 || r.bottom > innerHeight) continue;
   const target = document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
   if (!target || !el.contains(target)) continue;
+  const before = performance.now();
   el.focus();
-  return [document.activeElement===el, el.tagName, (el.innerText || el.ariaLabel || "").slice(0,60)];
+  const focusMs = performance.now() - before;
+  const result = [document.activeElement===el, el.tagName, (el.innerText || el.ariaLabel || "").slice(0,60)];
+  return [result, performance.now() - start, focusMs];
 }
 return null;
 """
@@ -140,6 +144,15 @@ def visit(args, engine, url, stem, folder):
     def js(script):
         return call("/execute/sync", {"script": script, "args": []})
 
+    def size_firefox():
+        for _ in range(3):
+            outer = call("/window/rect")
+            w, h = js("return [innerWidth, innerHeight]")
+            if (w, h) == (1280, 800):
+                break
+            call("/window/rect", {"width": outer["width"] + 1280 - w, "height": outer["height"] + 800 - h})
+            time.sleep(0.12)
+
     with stem.with_suffix(".log").open("w") as log:
         proc = subprocess.Popen(
             cmd,
@@ -162,13 +175,7 @@ def visit(args, engine, url, stem, folder):
             info = call("/session", {"capabilities": {"alwaysMatch": caps}}, 12)
             endpoint += "/session/" + info["sessionId"]
             if firefox:
-                for _ in range(3):
-                    outer = call("/window/rect")
-                    w, h = js("return [innerWidth, innerHeight]")
-                    if (w, h) == (1280, 800):
-                        break
-                    call("/window/rect", {"width": outer["width"] + 1280 - w, "height": outer["height"] + 800 - h})
-                    time.sleep(0.12)
+                size_firefox()
             phase = "navigation"
             start = CLOCK()
             call("/url", {"url": url}, 12)
@@ -193,6 +200,12 @@ def visit(args, engine, url, stem, folder):
             time.sleep(0.65 + args.settle)
             phase = "snapshot"
             current, state, title, w, h, links, excerpt = js(STATUS)
+            if firefox and (w, h) != (1280, 800):
+                # Firefox can add a notification after navigation. Keep the original
+                # timing and size, then correct the frame for visual comparisons.
+                result["initialViewport"] = [w, h]
+                size_firefox()
+                current, state, title, w, h, links, excerpt = js(STATUS)
             result.update(
                 title=title,
                 state=state,
@@ -202,18 +215,27 @@ def visit(args, engine, url, stem, folder):
                 rss=memory(proc.pid),
                 at=round((CLOCK() - start) * 1000),
             )
-            try:
-                raw = base64.b64decode(call("/screenshot"))
-                stem.with_suffix(".png").write_bytes(raw)
-                with Image.open(io.BytesIO(raw)) as im:
-                    result["size"] = list(im.size)
-                    im.save(stem.with_suffix(".webp"), quality=86)
-            except OSError as error:
-                result["captureError"] = str(error)
+            if not args.skip_capture:
+                capture_start = CLOCK()
+                try:
+                    raw = base64.b64decode(call("/screenshot"))
+                    stem.with_suffix(".png").write_bytes(raw)
+                    with Image.open(io.BytesIO(raw)) as im:
+                        result["size"] = list(im.size)
+                        im.save(stem.with_suffix(".webp"), quality=86)
+                except OSError as error:
+                    result["captureError"] = str(error)
+                result["captureMs"] = round((CLOCK() - capture_start) * 1000, 1)
             phase = "focus"
             start = CLOCK()
-            result["focus"] = js(FOCUS)
+            probe = js(FOCUS)
             result["response"] = round((CLOCK() - start) * 1000, 1)
+            if probe:
+                result["focus"], page_ms, focus_ms = probe
+                result["pageMs"] = round(page_ms, 1)
+                result["focusMs"] = round(focus_ms, 1)
+            else:
+                result["focus"] = None
             phase = "scroll"
             y, height, vh = js(SCROLL)
             time.sleep(0.35)
@@ -250,6 +272,11 @@ def main():
     parser.add_argument("--port", default=18775, type=int)
     parser.add_argument("--sections", action="store_true", help="Navigate to an existing section and go back")
     parser.add_argument("--settle", type=float, default=0, help="Additional seconds to wait before the first probe")
+    parser.add_argument(
+        "--skip-capture",
+        action="store_true",
+        help="Separate diagnostic only. Measure focus without a screenshot request",
+    )
     parser.add_argument("--sites", type=int, nargs="+")
     parser.add_argument("--baseline", action="store_true", help="Desktop prefs before CSS masking")
     parser.add_argument("--has-selector", action="store_true", help="Opt in to the experimental CSS :has() comparison")
@@ -272,6 +299,9 @@ def main():
         "firefox": subprocess.check_output(["firefox", "--version"], text=True).strip(),
         "driver": subprocess.check_output([args.driver, "--version"], text=True).splitlines()[0],
     }
+    meta["focusTiming"] = 2
+    if args.skip_capture:
+        meta["skipCapture"] = True
     if args.sections:
         meta["sections"] = True
     if args.settle:

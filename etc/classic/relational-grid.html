@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<meta charset="utf-8">
+<title>Grid areas selected by the number of children</title>
+<style>
+  body { margin: 32px; font: 18px system-ui, sans-serif; color: #152a3b; }
+  main { display: grid; width: 768px; gap: 12px; }
+  main:has(> :nth-child(5):last-child) { grid-template-areas: "a a b c" "a a d c" "a a d e"; }
+  main:has(> :nth-child(4):last-child) { grid-template-areas: "a a b c" "a a d c"; }
+  article { display: grid; place-items: center; min-height: 96px; color: white; }
+  article:first-child { grid-area: a; background: #1a5763; }
+  article:nth-child(2) { grid-area: b; background: #8d4028; }
+  article:nth-child(3) { grid-area: c; background: #4f528e; }
+  article:nth-child(4) { grid-area: d; background: #2a6947; }
+  article:nth-child(5) { grid-area: e; background: #7c3853; }
+</style>
+<h1>Room index</h1>
+<main>
+  <article>Kitchen</article>
+  <article>Bedroom</article>
+  <article>Garden</article>
+  <article>Office</article>
+  <article>Hall</article>
+</main>
+<p id="summary"></p>
+<button>Toggle hall</button>
+<script>
+const grid = document.querySelector("main");
+const hall = grid.lastElementChild;
+function check() {
+  const positions = Array.from(grid.children, element => {
+    const {left, top} = element.getBoundingClientRect();
+    return left + "," + top;
+  });
+  const count = new Set(positions).size;
+  const message = count + " distinct positions for " + positions.length + " cards";
+  document.getElementById("summary").textContent = message;
+  console.log(message);
+  return count === positions.length;
+}
+function toggle() {
+  if (hall.isConnected) hall.remove();
+  else grid.append(hall);
+  return check();
+}
+document.querySelector("button").onclick = toggle;
+const results = [check(), toggle(), toggle()];
+console.log(results.every(Boolean) ? "PASS grid placement" : "FAIL grid placement");
+</script>

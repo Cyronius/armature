@@ -1,0 +1,21 @@
+Site	Engine	Visit	Viewport	Driver ms	Page probe ms	Focus call ms	Screenshot	Issue	Target
+Guardian	armature	after screenshot request	1280x800	4318.6	40.2	30.3	timed out	-	Support us
+Guardian	armature	no screenshot requested	1280x800	80.4	38.0	29.8	-	-	Support us
+Guardian	firefox	after screenshot request	1280x650	28.6	6	1	ok	-	Continue
+Guardian	firefox	no screenshot requested	1280x800	26.7	15	14	-	-	Print subscriptions
+Reddit	armature	after screenshot request	1280x800	3879.2	71.1	61.6	timed out	-	Home
+Reddit	armature	no screenshot requested	1280x800	253.2	24.6	2.2	-	-	Home
+Reddit	firefox	after screenshot request	1280x800	322.9	57	9	ok	-	Home
+Reddit	firefox	no screenshot requested	1280x800	31.9	11	9	-	-	Home
+IKEA	armature	after screenshot request	1280x800	239.6	196.5	191.5	ok	-	USEnglish
+IKEA	armature	no screenshot requested	1280x800	1237.8	194.1	174.3	-	-	USEnglish
+IKEA	firefox	after screenshot request	1280x800	23.2	5	2	ok	-	USEnglish
+IKEA	firefox	no screenshot requested	1280x800	24.3	4	3	-	-	USEnglish
+Twitch	armature	after screenshot request	1280x800	561.1	11.2	8.8	ok	-	Twitch Home
+Twitch	armature	no screenshot requested		-	-	-	-	navigation: timed out	-
+Twitch	firefox	after screenshot request	1280x800	396.7	10	8	ok	-	Twitch Home
+Twitch	firefox	no screenshot requested	1280x800	55.0	10	9	-	-	Twitch Home
+Figma	armature	after screenshot request	1280x800	3843.4	10.3	5.9	timed out	-	Products
+Figma	armature	no screenshot requested	1280x800	159.4	37.5	7.2	-	-	Products
+Figma	firefox	after screenshot request	1280x800	64.9	9	8	ok	-	-
+Figma	firefox	no screenshot requested	1280x800	32.3	11	9	-	-	-

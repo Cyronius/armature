@@ -7,6 +7,7 @@ import argparse
 import base64
 import csv
 import json
+import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -15,17 +16,27 @@ HERE = Path(__file__).resolve().parent
 def report(root, portable=None):
     data = {}
     experiments = {}
+    versions = {}
     sites = list(csv.reader((HERE / "sites.tsv").read_text().splitlines(), delimiter="\t"))
-    for run in sorted(root.glob("*/run.json")):
+
+    def run_order(run):
+        return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", run.parent.name)]
+
+    for run in sorted(root.glob("*/run.json"), key=run_order):
         folder = run.parent
         info = json.loads(run.read_text())
+        if info.get("skipCapture"):
+            continue  # Isolated timing probes have no comparison images.
         for engine in ["firefox", "armature"]:
             label = folder.name + " · " + engine.capitalize()
             if "layout_css_has_selector_enabled" in info.get("prefs", []):
                 experiments[label] = "Experiment with CSS :has() enabled in Classic"
+            versions[label] = info.get("firefox") if engine == "firefox" else info.get("binary", "")[:12]
             entries = {}
             for path in sorted(folder.glob(f"??-{engine}.json")):
                 item = json.loads(path.read_text())
+                if info.get("focusTiming"):
+                    item["focusTiming"] = info["focusTiming"]
                 if info.get("settle"):
                     item["settle"] = info["settle"]
                 for ext in [".webp", ".png"]:
@@ -40,6 +51,9 @@ def report(root, portable=None):
                         item["warning"] = "Separate desktop capture at 8 s"
                 elif item.get("viewport") != [1280, 800]:
                     item["warning"] = "Different viewport"
+                elif item.get("initialViewport"):
+                    original = " × ".join(map(str, item["initialViewport"]))
+                    item["warning"] = f"Resized after load from {original}"
                 if (item.get("excerpt") or "").startswith(("Servo crashed!", "This page stopped working")):
                     item["error"] = "Engine crash · probes ran on the crash page"
                 log = path.with_suffix(".log")
@@ -54,7 +68,7 @@ def report(root, portable=None):
                         item["error"] = " · ".join(filter(None, ["Process crash", cause, item.get("error")]))
                 entries[item["site"]] = item
             data[label] = entries
-    payload = {"sites": sites, "series": data, "experiments": experiments}
+    payload = {"sites": sites, "series": data, "experiments": experiments, "versions": versions}
     extra = root / "workflows.json"
     if extra.exists():
         payload["workflows"] = json.loads(extra.read_text())
@@ -70,6 +84,7 @@ def report(root, portable=None):
                     armature[int(site)]["observation"] = f"{status} · {note}"
     if data:
         write_metrics(root, data)
+        write_focus_timings(root, data, versions)
     # The JSON includes untrusted text such as website titles. Keep it inert.
     serialized = json.dumps(payload, ensure_ascii=False).replace("<", r"\u003c")
     html = (HERE / "viewer.html").read_text().replace("<!--DATA-->", serialized)
@@ -92,6 +107,40 @@ def report(root, portable=None):
         template = (HERE / "viewer.html").read_text().replace("img-src 'self' file:", "img-src data:")
         portable.write_text(template.replace("<!--DATA-->", inline))
         print(portable.resolve().as_uri())
+
+
+def write_focus_timings(root, data, versions):
+    with (root / "focus-timing.tsv").open("w", newline="") as output:
+        writer = csv.writer(output, delimiter="\t", lineterminator="\n")
+        writer.writerow(
+            [
+                "Run",
+                "Version",
+                "ID",
+                "Site",
+                "Capture ms",
+                "Capture issue",
+                "Driver ms",
+                "Page probe ms",
+                "Focus call ms",
+            ]
+        )
+        for label, entries in data.items():
+            for site, item in entries.items():
+                if "focusTiming" in item:
+                    writer.writerow(
+                        [
+                            label,
+                            versions[label],
+                            site,
+                            item["name"],
+                            item.get("captureMs"),
+                            item.get("captureError") or item.get("error"),
+                            item.get("response"),
+                            item.get("pageMs"),
+                            item.get("focusMs", "-"),
+                        ]
+                    )
 
 
 def write_metrics(root, data):

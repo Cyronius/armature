@@ -395,6 +395,102 @@
       "Open South Bridge separately",
       "",
       "From the first tab, Shift+click South Bridge. Check how many tabs are in the visible window."
+    ],
+    [
+      "Find",
+      "Spot a typo",
+      "",
+      "Press Ctrl+F and enter riverx. Compare the feedback at the input."
+    ],
+    [
+      "Find",
+      "Identify the source",
+      "",
+      "Correct riverx to river. Check that the source remains recognizable while looking for the next mention."
+    ],
+    [
+      "Find",
+      "Move to the next result",
+      "",
+      "Press Enter to select the next occurrence. Compare the count and focus treatment."
+    ],
+    [
+      "Find",
+      "Clear a finished search",
+      "",
+      "Press Escape twice. Compare the state of the passage after leaving Find."
+    ],
+    [
+      "Zoom",
+      "Adjust without a submenu",
+      "",
+      "Zoom twice and open the application menu. Check for visible controls."
+    ],
+    [
+      "Bookmarks",
+      "Understand the first save",
+      "",
+      "Press Ctrl+D and enter river. Look for what is saved and what Escape does."
+    ],
+    [
+      "Bookmarks",
+      "Check a canceled name",
+      "",
+      "Press Escape during the initial edit, then press Ctrl+D again. Compare whether a bookmark already exists."
+    ],
+    [
+      "Recovery",
+      "Identify a missing file",
+      "",
+      "Click the link to a missing report. Check the title and instructions."
+    ],
+    [
+      "Recovery",
+      "Retry a missing file",
+      "",
+      "Press Enter on Try again and Tab to Go back. Inspect keyboard focus and the outgoing link preview."
+    ],
+    [
+      "Recovery",
+      "Check file permissions",
+      "",
+      "Open an existing file without read permission. Compare this with the missing file error."
+    ],
+    [
+      "Tabs",
+      "Read short strips",
+      "",
+      "Open the cutover plan in the background. Compare how much of each title fits before hovering."
+    ],
+    [
+      "Tabs",
+      "Confirm a background tab",
+      "",
+      "Middle-click another link after the strip is full. Look for the number of tabs and overflow arrows."
+    ],
+    [
+      "Tabs",
+      "Know where you are",
+      "",
+      "Jump to the final tab and open tab search. Look for the window heading and a way to tell there are more results."
+    ],
+    [
+      "Focus",
+      "Dismiss a dialog",
+      "",
+      "With the browser Find match still selected, open a page dialog and press Escape to dismiss it."
+    ],
+    [
+      "Focus",
+      "Protect regular selections",
+      "",
+      "Create a normal text selection after clearing Find and press Escape."
+    ],
+    [
+      "Engine experiment",
+      "Restore a five-card grid",
+      "",
+      "Compare default Classic with the :has() experiment. Only the experiment places the five cards correctly. Choose Firefox for the reference."
     ]
   ],
   "series": {
@@ -1082,6 +1178,170 @@
         "image": "workflows/66-r7.png",
         "note": "Open South Bridge separately",
         "title": "Open South Bridge separately"
+      },
+      "67": {
+        "image": "workflows/67-r7.png",
+        "note": "Spot a typo",
+        "title": "Spot a typo"
+      },
+      "68": {
+        "image": "workflows/68-r7.png",
+        "note": "Identify the source",
+        "title": "Identify the source"
+      },
+      "69": {
+        "image": "workflows/69-r7.png",
+        "note": "Move to the next result",
+        "title": "Move to the next result"
+      },
+      "70": {
+        "image": "workflows/70-r7.png",
+        "note": "Clear a finished search",
+        "title": "Clear a finished search"
+      },
+      "71": {
+        "image": "workflows/71-r7.png",
+        "note": "Adjust without a submenu",
+        "title": "Adjust without a submenu"
+      },
+      "72": {
+        "image": "workflows/72-r7.png",
+        "note": "Understand the first save",
+        "title": "Understand the first save"
+      },
+      "73": {
+        "image": "workflows/73-r7.png",
+        "note": "Check a canceled name",
+        "title": "Check a canceled name"
+      },
+      "74": {
+        "image": "workflows/74-r7.png",
+        "note": "Identify a missing file",
+        "title": "Identify a missing file"
+      },
+      "75": {
+        "image": "workflows/75-r7.png",
+        "note": "Retry a missing file",
+        "title": "Retry a missing file"
+      },
+      "76": {
+        "image": "workflows/76-r7.png",
+        "note": "Check file permissions",
+        "title": "Check file permissions"
+      },
+      "77": {
+        "image": "workflows/77-r7.png",
+        "note": "Read short strips",
+        "title": "Read short strips"
+      },
+      "78": {
+        "image": "workflows/78-r7.png",
+        "note": "Confirm a background tab",
+        "title": "Confirm a background tab"
+      },
+      "79": {
+        "image": "workflows/79-r7.png",
+        "note": "Know where you are",
+        "title": "Know where you are"
+      },
+      "80": {
+        "image": "workflows/80-r7.png",
+        "note": "Dismiss a dialog",
+        "title": "Dismiss a dialog"
+      },
+      "81": {
+        "image": "workflows/81-r7.png",
+        "note": "Protect regular selections",
+        "title": "Protect regular selections"
+      }
+    },
+    "Round 8 · Classic": {
+      "67": {
+        "image": "workflows/67-r8.png",
+        "note": "Spot a typo",
+        "title": "Spot a typo"
+      },
+      "68": {
+        "image": "workflows/68-r8.png",
+        "note": "Identify the source",
+        "title": "Identify the source"
+      },
+      "69": {
+        "image": "workflows/69-r8.png",
+        "note": "Move to the next result",
+        "title": "Move to the next result"
+      },
+      "70": {
+        "image": "workflows/70-r8.png",
+        "note": "Clear a finished search",
+        "title": "Clear a finished search"
+      },
+      "71": {
+        "image": "workflows/71-r8.png",
+        "note": "Adjust without a submenu",
+        "title": "Adjust without a submenu"
+      },
+      "72": {
+        "image": "workflows/72-r8.png",
+        "note": "Understand the first save",
+        "title": "Understand the first save"
+      },
+      "73": {
+        "image": "workflows/73-r8.png",
+        "note": "Check a canceled name",
+        "title": "Check a canceled name"
+      },
+      "74": {
+        "image": "workflows/74-r8.png",
+        "note": "Identify a missing file",
+        "title": "Identify a missing file"
+      },
+      "75": {
+        "image": "workflows/75-r8.png",
+        "note": "Retry a missing file",
+        "title": "Retry a missing file"
+      },
+      "76": {
+        "image": "workflows/76-r8.png",
+        "note": "Check file permissions",
+        "title": "Check file permissions"
+      },
+      "77": {
+        "image": "workflows/77-r8.png",
+        "note": "Read short strips",
+        "title": "Read short strips"
+      },
+      "78": {
+        "image": "workflows/78-r8.png",
+        "note": "Confirm a background tab",
+        "title": "Confirm a background tab"
+      },
+      "79": {
+        "image": "workflows/79-r8.png",
+        "note": "Know where you are",
+        "title": "Know where you are"
+      },
+      "80": {
+        "image": "workflows/80-r8.png",
+        "note": "Dismiss a dialog",
+        "title": "Dismiss a dialog"
+      },
+      "81": {
+        "image": "workflows/81-r8.png",
+        "note": "Protect regular selections",
+        "title": "Protect regular selections"
+      },
+      "82": {
+        "image": "workflows/82-r8.png",
+        "note": "Toggle Hall to repeat the test",
+        "title": "Room index"
+      }
+    },
+    "Round 8 · Classic (:has experiment)": {
+      "82": {
+        "image": "workflows/82-experiment.png",
+        "note": "Toggle Hall to repeat the test",
+        "title": "Room index"
       }
     },
     "Firefox": {
@@ -1389,6 +1649,86 @@
         "image": "workflows/66-ff.png",
         "note": "Open South Bridge separately",
         "title": "Open South Bridge separately"
+      },
+      "67": {
+        "image": "workflows/67-ff.png",
+        "note": "Spot a typo",
+        "title": "Spot a typo"
+      },
+      "68": {
+        "image": "workflows/68-ff.png",
+        "note": "Identify the source",
+        "title": "Identify the source"
+      },
+      "69": {
+        "image": "workflows/69-ff.png",
+        "note": "Move to the next result",
+        "title": "Move to the next result"
+      },
+      "70": {
+        "image": "workflows/70-ff.png",
+        "note": "Clear a finished search",
+        "title": "Clear a finished search"
+      },
+      "71": {
+        "image": "workflows/71-ff.png",
+        "note": "Adjust without a submenu",
+        "title": "Adjust without a submenu"
+      },
+      "72": {
+        "image": "workflows/72-ff.png",
+        "note": "Understand the first save",
+        "title": "Understand the first save"
+      },
+      "73": {
+        "image": "workflows/73-ff.png",
+        "note": "Check a canceled name",
+        "title": "Check a canceled name"
+      },
+      "74": {
+        "image": "workflows/74-ff.png",
+        "note": "Identify a missing file",
+        "title": "Identify a missing file"
+      },
+      "75": {
+        "image": "workflows/75-ff.png",
+        "note": "Retry a missing file",
+        "title": "Retry a missing file"
+      },
+      "76": {
+        "image": "workflows/76-ff.png",
+        "note": "Check file permissions",
+        "title": "Check file permissions"
+      },
+      "77": {
+        "image": "workflows/77-ff.png",
+        "note": "Read short strips",
+        "title": "Read short strips"
+      },
+      "78": {
+        "image": "workflows/78-ff.png",
+        "note": "Confirm a background tab",
+        "title": "Confirm a background tab"
+      },
+      "79": {
+        "image": "workflows/79-ff.png",
+        "note": "Know where you are",
+        "title": "Know where you are"
+      },
+      "80": {
+        "image": "workflows/80-ff.png",
+        "note": "Dismiss a dialog",
+        "title": "Dismiss a dialog"
+      },
+      "81": {
+        "image": "workflows/81-ff.png",
+        "note": "Protect regular selections",
+        "title": "Protect regular selections"
+      },
+      "82": {
+        "image": "workflows/82-ff.png",
+        "note": "Toggle Hall to repeat the test",
+        "title": "Room index"
       }
     }
   }

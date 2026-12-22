@@ -97,18 +97,18 @@ dialog p{max-width:76ch;color:var(--muted)}
 <span class="space" id="caption" aria-live="polite"></span></footer>
 <section id="notes" hidden>
 <h2>Read the picture first</h2>
-<p>The latest option follows each site's most recent attempt, including failures. The run name appears next to the times. Use the menus above each image to compare engines or different rounds of one engine. A missing capture, blocked request or consent page is a result. Matching titles and a successful focus probe do not establish that the site works.</p>
-<p>Load measures the elapsed time from WebDriver navigation until the first observed complete document. Focus measures the round trip for locating and focusing one visible link, button or search input. Scroll probes move down 400 CSS pixels and back. A dash means the measurement is unavailable or the page did not scroll. RSS sums the process tree at capture and double-counts shared pages.</p>
+<p>The latest option follows each site’s most recent regular attempt, including failures. Choose an experimental run explicitly. Hover a capture menu for its browser version or binary hash. The run name appears next to the times. Use the menus above each image to compare engines or different rounds of one engine. A missing capture, blocked request or consent page is a result. Matching titles and a successful focus probe do not establish that the site works.</p>
+<p>Load measures the elapsed time from WebDriver navigation until the first observed complete document. Focus measures the round trip for locating and focusing one visible link, button or search input. A timed-out screenshot can leave this request waiting in a queue. From Round 8, Page probe times the same task inside the document. The focus() time covers just that call. Scroll probes move down 400 CSS pixels and back. A dash means the measurement is unavailable or the page did not scroll. RSS sums the process tree at capture and double-counts shared pages.</p>
 <p>These are single cold visits under shared machine load, with live sites and software rendering. Treat the timings as diagnostics. Timed-out visits, unequal viewports, different site content and verification pages cannot support speed claims.</p>
 </section>
 <dialog id="results" aria-labelledby="resultTitle">
 <button style="float:right" id="closeResults">Close</button>
 <h2 id="resultTitle">Website results</h2>
-<p>Open any site to compare screenshots. A dash means no measurement or no room to scroll. Successful probes can still land on bot challenges.</p>
+<p>Open any site to compare screenshots. A dash means no measurement or no room to scroll. Successful probes can still land on bot challenges. Visible problems uses manual review, including blocked and incomplete sites.</p>
 <div class="filters">
 <label>Compare <select id="comparison"><option value="pair">Firefox and Classic</option><option value="history">Original and newer Classic</option></select></label>
 <label>Run <select id="trial"></select></label>
-<label>Show <select id="subset"><option value="all">All sites</option><option value="issue">Probe or capture issues</option><option value="slow">Slowest focus first</option><option value="load">Slowest load first</option></select></label>
+<label>Show <select id="subset"><option value="all">All sites</option><option value="issue">Probe or capture issues</option><option value="visual">Visible problems</option><option value="slow">Slowest driver focus first</option><option value="page">Slowest in-page probe first</option><option value="load">Slowest load first</option></select></label>
 </div>
 <div id="totals"></div>
 <table><thead><tr><th>Site</th><th>Load · ms</th><th>Focus · ms</th><th>Scroll &amp; return</th><th>RSS · MiB</th><th>Classic observations</th></tr></thead><tbody id="sites"></tbody></table>
@@ -230,14 +230,15 @@ function resultTable() {
       count(t=>t.image && !t.image.includes("-headed."))+" driver captures.";
   })];
   const scope=$("subset").value;
-  if(scope==="load" || scope==="slow"){
-    const metric=scope==="load"?"load":"response";
+  if(scope==="load" || scope==="slow" || scope==="page"){
+    const metric=scope==="load"?"load":scope==="page"?"pageMs":"response";
     rows.sort((a,b)=>(b.pair[1][metric]??-1)-(a.pair[1][metric]??-1));
   }
   $("sites").replaceChildren();
   for(const {id,name,pair} of rows){
     const item=pair[1];
     if(scope==="issue" && !issue(item)) continue;
+    if(scope==="visual" && !/^(Disruptive|Incomplete|Crash|Unusable|Blocked|Gated) ·/.test(item.observation || "")) continue;
     const tr=$("sites").insertRow();
     const link=document.createElement("a");
     link.href="#web/"+id+"/"+runSlug(left)+"/"+runSlug(right);
@@ -256,7 +257,8 @@ function resultTable() {
       cell.textContent=pair.map(read).join(" → ");
     }
     const note=tr.insertCell();
-    note.textContent=[item.error,item.captureError,item.warning,item.focus?.[0]===false && "Focus failed",
+    note.textContent=[item.error,item.captureError,item.warning,
+      Number.isFinite(item.pageMs) && ("Page probe "+item.pageMs+" ms · focus() "+item.focusMs+" ms"),item.focus?.[0]===false && "Focus failed",
       item.scroll===false && "Scroll failed",item.return===false && "Return failed",item.restored===false && "Back missed the prior position",item.observation].filter(Boolean).join(" · ") || "—";
     note.className=issue(item)?"warn":"muted";
   }
@@ -265,7 +267,7 @@ function resultTable() {
 if(complete.length){
   $("showResults").hidden=false;
   $("trial").replaceChildren(...complete.map(name=>new Option(name.split(" · ")[0]+(db.experiments?.[name]?" · experimental":""),name)));
-  $("trial").value=complete.at(-1);
+  $("trial").value=complete.filter(run=>!db.experiments[run]).at(-1) || complete.at(-1);
   for(const id of ["trial","comparison","subset"]) $(id).onchange=resultTable;
   $("showResults").onclick=()=>{resultTable();$("results").showModal()};
   $("closeResults").onclick=()=>$("results").close();
@@ -288,7 +290,7 @@ function chooseMode() {
       select.prepend(i ? new Option("Latest Classic capture","latest") : new Option("Earliest Classic capture","earliest"));
       select.selectedIndex=0;
     } else {
-      select.prepend(new Option("Latest Firefox","firefox"),new Option("Latest Armature","armature"));
+      select.prepend(new Option("Latest regular Firefox","firefox"),new Option("Latest regular Armature","armature"));
       select.selectedIndex=i;
     }
     select.onchange=draw;
@@ -319,6 +321,9 @@ function draw() {
     const auto=paired || selected==="latest" || selected==="earliest";
     const runs=Object.keys(series).filter(key=>series[key][value()] && (paired ?
       key.toLowerCase().endsWith(" · "+selected) : key.includes("Classic")));
+    if (paired && runs.some(run=>!db.experiments[run])) {
+      for(let k=runs.length-1;k>=0;k--) if(db.experiments[runs[k]]) runs.splice(k,1);
+    }
     if (paired) runs.sort((a,b)=>(series[a][value()].utc||"").localeCompare(series[b][value()].utc||""));
     const label=auto ? runs[selected==="earliest" ? 0 : runs.length-1] : selected;
     const record=series[label]?.[value()];
@@ -326,10 +331,14 @@ function draw() {
     box.replaceChildren();
     metrics.textContent=(auto && label ? label+"  ·  " : "")+(record?.note || (!record ? "" :
       ["Load "+metric(record.load," ms"),"Focus "+yes(record.focus?.[0])+" "+metric(record.response," ms"),
+       Number.isFinite(record.pageMs) && ("Page probe "+record.pageMs+" ms · focus() "+record.focusMs+" ms"),
        "Scroll "+yes(record.scroll),"Return "+yes(record.return),metric(record.rss," MiB RSS"),record.viewport?.join(" × "),
        record.fragment && ("Section "+record.fragment+(record.positions ? " · Back "+yes(record.restored)+" ("+record.positions.join(" → ")+" px)" : ""))].filter(Boolean).join("  ·  ")));
+    const version=db.versions?.[label];
+    panel.querySelector("select").title=version ? label+" · "+version : label || "";
     if(record?.observation) captions.push(label+" · "+record.observation);
-    panel.querySelector(".info").textContent=[db.experiments?.[label],record?.error,record?.captureError,record?.warning,
+    panel.querySelector(".info").textContent=[db.experiments?.[label],record?.error,
+      record?.captureError && ("Capture "+record.captureError+" · Focus time may include waiting for capture"),record?.warning,
       record?.settle && ("Extra wait before capture · "+record.settle+" s")].filter(Boolean).join(" · ");
     if(record?.image){
       const img=new Image();
@@ -397,8 +406,9 @@ document.addEventListener("keydown",event=>{
 $("mode").options[0].disabled=!Object.keys(db.series).length;
 // Plain fragment links work locally, including in a folder opened without a server.
 function openCase() {
-  const [mode,number,left,right]=location.hash.slice(1).split("/");
-  $("mode").value=mode==="web" && Object.keys(db.series).length || !db.workflows ? "web" : "ux";
+  const defaultCase=db.workflows && db.reviews?.examples?.find(([,hash])=>hash.startsWith("ux/"))?.[1];
+  const [mode,number,left,right]=(location.hash.slice(1) || defaultCase || "").split("/");
+  $("mode").value=(mode==="web" || mode==="sites") && Object.keys(db.series).length || !db.workflows ? "web" : "ux";
   chooseMode();
   if (Number(number)>=1 && Number(number)<=cases.length) $("site").value=number;
   [left,right].forEach((label,i)=>{
@@ -408,6 +418,12 @@ function openCase() {
     if(option) select.value=option.value;
   });
   draw();
+  if (mode==="sites" && complete.length && !$("results").open) {
+    const run=complete.find(key=>key.split(" · ")[0]===number);
+    if (run) $("trial").value=run;
+    if ([...$("subset").options].some(option=>option.value===left)) $("subset").value=left;
+    $("showResults").click();
+  }
   if (mode==="review" && db.reviews && !$("review").open) {
     const round=$("reviewRound");
     if ([...round.options].some(option=>option.value===number)) {
