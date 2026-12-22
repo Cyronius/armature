@@ -73,6 +73,32 @@ note.value = "";
 note.style.visibility = "hidden";
 restore(selected);
 check(!note.value && document.activeElement !== note, "skip invisible editor");
+const choices = document.body.appendChild(document.createElement("div"));
+choices.innerHTML = '<label>Cover confirmed<input type=checkbox></label><input type=checkbox name=updates checked>' +
+    '<input type=checkbox name=declined autocomplete=off><input type=checkbox name=hidden hidden>' +
+    '<fieldset disabled><input type=checkbox name=disabled></fieldset>';
+const [cover,updates,...excluded] = choices.querySelectorAll("input");
+cover.checked = true;
+updates.checked = false;
+for (const el of excluded) el.checked = true;
+const draft = capture();
+check(draft.fields.filter(f => "checked" in f).length === 2, "only eligible changed choices");
+let events = 0;
+choices.onchange = choices.oninput = () => events++;
+cover.checked = false;
+updates.checked = true;
+cover.value = "new";
+updates.defaultChecked = false;
+restore(draft);
+check(!cover.checked && updates.checked, "skip changed checkbox value or default");
+cover.removeAttribute("value");
+updates.defaultChecked = true;
+restore(draft);
+check(cover.checked && !updates.checked && !events, "restore both checking and unchecking without events");
+cover.checked = false;
+cover.indeterminate = true;
+restore(draft);
+check(!cover.checked && cover.indeterminate, "preserve a mixed state");
 console.log("DONE");
 </script>"""
 with tempfile.TemporaryDirectory() as tmp:
@@ -89,5 +115,5 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     log = run.stdout + run.stderr
     print(log)
-    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 10:
+    if run.returncode or "DONE" not in log or "FAIL" in log or log.count("PASS ") != 14:
         sys.exit("Check closed-tab restoration")

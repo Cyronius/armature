@@ -48,6 +48,14 @@ updateTabScrollCue();
 check("whole rows below window header",results.clientHeight>0 && results.clientHeight%30===0 &&
   byId("row-12").getBoundingClientRect().bottom<=results.getBoundingClientRect().bottom+1);
 check("more tabs in each direction",byId("foot").textContent.includes("More above") && byId("foot").textContent.includes("More below"));
+typeText("Issue");
+check("filter returns to first row",selected===0 && results.scrollTop===0 &&
+  byId("row-0").getBoundingClientRect().top>=results.getBoundingClientRect().top+29);
+check("tab result emphasizes query",byId("row-1").querySelector(".title mark")?.textContent==="Issue");
+select(10);
+select(1);
+check("sticky heading does not cover result",byId("row-1").getBoundingClientRect().top>=results.getBoundingClientRect().top+29);
+typeText("");
 select(0);
 updateBrowser(state);
 check("overflow count",byId("tab-search").textContent.includes("14"));
@@ -336,6 +344,26 @@ check("pending rename explained",results.textContent.includes("Save bookmark nam
 key(input,"Enter");
 updateBrowser({...state,canBookmark:true,bookmarked:true,bookmarks:[{...notes[0],title:"Section zero"},notes[1]]});
 check("rename confirmed",byId("destination").textContent.includes("Saved as “Section zero”"));
+editBookmarkForTest();
+function editBookmarkForTest() {
+  const edits=()=>messages.filter(m=>m.op==="renameBookmark").length;
+  const before=edits();
+  renameBookmark(notes[0]);
+  typeText("Discard");
+  key(input,"Escape");
+  check("Escape cancels unfinished name",edits()===before);
+  renameBookmark(notes[0]);
+  typeText("Office");
+  closeBar(false);
+  check("outside click keeps bookmark name",edits()===before+1 && messages.some(m=>m.op==="renameBookmark" && m.title==="Office"));
+  sideFilter.bookmarks="old filter";
+  renameBookmark(notes[0]);
+  typeText("Arrival");
+  rows[1].run();
+  check("View bookmarks saves and clears filter",edits()===before+2 && !sideFilter.bookmarks &&
+    messages.some(m=>m.op==="renameBookmark" && m.title==="Arrival"));
+  setSettings({sidebar:false});
+}
 key(byId("bookbar").children[1],"F10",true);
 byId("appmenu").querySelectorAll(".row")[1].click();
 typeText("River bend");

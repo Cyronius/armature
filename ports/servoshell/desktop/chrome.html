@@ -276,6 +276,7 @@
   #strip #tab-search.counted svg { width: 14px; }
   #bar.show-tabs #results > .label { height: 30px; padding: 0 10px; line-height: 30px; position: sticky; top: 0; background: var(--ground); z-index: 1; }
   #bar.show-tabs #results { max-height: var(--tab-list-height, 480px); padding-block: 0; scrollbar-color: var(--line-strong) var(--ground); scrollbar-width: auto; }
+  #bar.show-tabs mark { color: var(--accent); font-weight: 650; background: transparent; }
   #bar.show-tabs #foot span:first-child { color: var(--text); }
   #destination { position: absolute; z-index: 3; bottom: 0; left: var(--side-inset); max-width: min(78vw, calc(100vw - var(--side-inset)));
     padding: 4px 8px; font-size: 12px; color: var(--text); background: var(--toolbar); border: 1px solid var(--line-strong);
@@ -298,8 +299,8 @@
   #urlbar .field { height: 100%; margin: 0 4px; }
   #urlbar #input, #urlbar #ghost { font-size: 14px; }
   #urlbar #crumb { height: 24px; margin-left: 2px; }
-  #find-controls { display: flex; align-items: center; gap: 2px; flex: 1 0 auto; }
-  .finding #urlbar .field { flex: 0 1 210px; min-width: 64px; }
+  #find-controls { display: flex; align-items: center; gap: 2px; flex: none; }
+  .finding #urlbar .field { flex: 1 1 0; min-width: 54px; }
   .finding #input[aria-invalid="true"] { background: var(--danger-fill); color: var(--on-danger); caret-color: currentColor; border-radius: 5px; }
   /* A wrap or a miss must not move the pointer targets during repeated clicks. */
   #find-count { flex: 0 0 140px; min-width: 0; margin: 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--dim); text-align: right; }
@@ -311,16 +312,19 @@
   #find-controls .option[aria-pressed="true"] { background: var(--active); color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
   #find-source { flex: 1 0 104px; width: 104px; min-width: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; text-align: right; color: var(--dim); font-size: 12px; margin: 0 5px; }
   #find-source:hover { color: var(--text); text-decoration: underline; }
-  @media (max-width: 924px) {
-    #find-count { flex-basis: 112px; font-size: 0; }
+  @media (max-width: 1100px) {
+    #find-count { flex-basis: 92px; font-size: 0; }
     #find-count::before { content: attr(data-compact); font-size: 12px; }
     #find-controls .option { font-size: 0; padding: 0 5px; }
     #find-controls .option::before { content: attr(data-short); font-size: 12px; }
   }
-  @media (max-width: 740px) {
-    #find-source { display: none; }
-    .finding #urlbar .field { flex: 1 1 0; }
-    #find-controls { flex: none; }
+  @media (max-width: 840px) {
+    .finding #nav, .finding #actions { display: none; }
+  }
+  @media (max-width: 540px) {
+    #find-source { flex-basis: 44px; width: 44px; font-size: 0; margin: 0; }
+    #find-source:not(.clear) { visibility: hidden; }
+    #find-source.clear::before { content: "Clear"; font-size: 12px; }
   }
   @media (max-width: 414px) {
     #find-controls .option { padding: 0 3px; }
@@ -353,7 +357,7 @@
   #zoom-level:hover { background: var(--hover); }
   .finding #site, .finding #star, .finding #zoom-level { display: none; }
   @media (max-width: 640px) {
-    .finding #nav, .finding #actions, .naming #nav, .naming #actions, .naming #site, .naming #zoom-level { display: none; }
+    .naming #nav, .naming #actions, .naming #site, .naming #zoom-level { display: none; }
     .naming #urlbar .field { flex: 1 1 0; min-width: 84px; }
     #bar.naming .sub { display: none; }
     .finding #urlbar #crumb { font-size: 0; gap: 0; padding: 0 6px; }
@@ -1307,6 +1311,7 @@
   }
   function closeBar(returnFocus = true) {
     if (surface !== "bar") return;
+    if (classic && view === "bookmarkName" && !returnFocus) saveBookmarkName();
     if (classic && view === "find") {
       const tab = active();
       if (returnFocus && tab) {
@@ -1578,7 +1583,7 @@
       const labels = stripLabels([...found, ...remote]);
       const distinguish = tab => {
         const {label, title} = labels.get(String(tab.id));
-        return label ? {title: label, hint: title} : {};
+        return {match: query, ...(label ? {title: label, hint: title} : {})};
       };
       section("This window", found.map(tab => ({...tabRow(tab), ...distinguish(tab), sub: tabLocation(tab), key: tab.active ? "You are here" : ""})));
       const windows = new Map();
@@ -1591,14 +1596,13 @@
       if (!text) return [{empty: "Enter a bookmark name"}];
       const unchanged = classic && justBookmarked && text === opened;
       list.push({title: unchanged ? "Bookmark saved" : "Save bookmark name", icon: "star",
-        sub: unchanged ? tabLocation({url: bookmarkBeingEdited}) : text, key: "Enter",
+        sub: classic ? tabLocation({url: bookmarkBeingEdited}) : text, key: "Enter",
         run: () => {
-          pendingName = {url: bookmarkBeingEdited, title: Array.from(text.trim()).slice(0, 512).join("")};
-          send("renameBookmark", pendingName);
+          saveBookmarkName();
           closeBar();
           confirmName();
         }});
-      list.push({icon: "bookmark", title: "View bookmarks", sub: unchanged ? "" : tabLocation({url: bookmarkBeingEdited}),
+      list.push({icon: "bookmark", title: "View bookmarks", sub: classic ? "" : tabLocation({url: bookmarkBeingEdited}),
         key: "Ctrl+B", run: () => openSidebar("bookmarks")});
       if (classic && justBookmarked) list.push({icon: "undo", title: "Undo bookmark", run: () => {
         send("bookmark", {remove: bookmarkBeingEdited});
@@ -1758,8 +1762,17 @@
     if (row.loading) element.append(spinner());
     else if (row.site !== undefined) element.append(siteIcon(row.site));
     else if (row.icon) element.insertAdjacentHTML("beforeend", svg(row.icon));
-    element.append(make("span", "title", row.title));
-    if (row.sub) element.append(make("span", "sub", row.sub));
+    function appendText(kind, text) {
+      const span = make("span", kind, text);
+      const at = row.match ? text.toLowerCase().indexOf(row.match) : -1;
+      if (at >= 0 && text.slice(at, at + row.match.length).toLowerCase() === row.match) {
+        const end = at + row.match.length;
+        span.replaceChildren(text.slice(0, at), make("mark", "", text.slice(at, end)), text.slice(end));
+      }
+      element.append(span);
+    }
+    appendText("title", row.title);
+    if (row.sub) appendText("sub", row.sub);
     if (row.count) element.append(make("span", "count", String(row.count)));
     if (row.more) element.insertAdjacentHTML("beforeend", svg(row.more === true ? "right" : row.more));
     else if (row.key) element.append(make("span", "key", row.key));
@@ -1819,7 +1832,7 @@
     const searchingTabs = searchingOpenTabs();
     const prompt = searchingTabs ? "Search open tabs" : PLACEHOLDER[view];
     byId("ghost").textContent = classic && view === "find" ?
-      (lastFind && windowWidth >= 970 ? "Type to find · F3 to repeat" : "Type to find") :
+      (lastFind && windowWidth >= 970 ? "Find · F3 to repeat" : "Find") :
       classic && view === "root" && !searchingTabs ? "Search or enter address" : prompt;
     byId("ghost").hidden = Boolean(input.value);
     input.setAttribute("aria-label", prompt);
@@ -1843,6 +1856,22 @@
     renderHints(list.length);
     byId("bar").classList.toggle("blank", classic && !list.length && view !== "edit");
     report();
+    if (classic && searchingTabs) revealSelectedTab();
+  }
+  function revealSelectedTab() {
+    const row = byId("row-" + selected);
+    if (!row || !results.contains(row)) return;
+    if (!selected) {
+      results.scrollTop = 0;
+      return;
+    }
+    // The section heading sticks to the top of the scroller. The browser's
+    // nearest-edge scroll can leave an otherwise visible row behind it.
+    const box = results.getBoundingClientRect();
+    const top = box.top + (results.querySelector(".label")?.offsetHeight || 0);
+    const rect = row.getBoundingClientRect();
+    if (rect.top < top) results.scrollTop += rect.top - top;
+    else if (rect.bottom > box.bottom) results.scrollTop += rect.bottom - box.bottom;
   }
   function renderHints(hasResults) {
     const searchingTabs = searchingOpenTabs();
@@ -1882,7 +1911,8 @@
     if (classic && view === "root") renderHints(true);
     const row = byId("row-" + selected);
     row?.setAttribute("aria-selected", "true");
-    row?.scrollIntoView({block: "nearest"});
+    if (classic && searchingOpenTabs()) revealSelectedTab();
+    else row?.scrollIntoView({block: "nearest"});
     input.setAttribute("aria-activedescendant", "row-" + selected);
   }
   function activate(position, newTab) {
@@ -3050,10 +3080,17 @@
   function stripLabels(candidates = tabs) {
     const prefixes = new Map();
     const labels = new Map();
+    const seen = new Map();
     for (const tab of candidates) {
       const title = titleOf(tab);
       const key = title.slice(0, 18);
-      labels.set(String(tab.id), {title, key});
+      const entry = {title, key};
+      labels.set(String(tab.id), entry);
+      if (classic && seen.has(title)) {
+        const first = seen.get(title);
+        first.entry.hint = title + " · " + tabLocation(first.tab);
+        entry.hint = title + " · " + tabLocation(tab);
+      } else seen.set(title, {entry, tab});
       const group = prefixes.get(key);
       if (!group) {
         prefixes.set(key, {prefix: title, shared: false});
@@ -3073,12 +3110,12 @@
     }
     return labels;
   }
-  function updateTabLabel(element, {title, label = title}) {
+  function updateTabLabel(element, {title, label = title, hint = title}) {
     const text = element.querySelector(".title");
     if (text.textContent !== label) text.textContent = label;
-    if (element.title === title) return;
+    if (element.title === hint) return;
     if (hintOwner === element) dismissHint();
-    element.title = title;
+    element.title = hint;
     element.setAttribute("aria-label", title);
     element.querySelector(".close").setAttribute("aria-label", "Close " + title);
   }
@@ -3340,6 +3377,12 @@
   }
   byId("zoom-level").onclick = () => send("resetZoom");
   let bookmarkBeingEdited, bookmarkSource, pendingBookmark, pendingName;
+  function saveBookmarkName() {
+    const title = Array.from(input.value.trim()).slice(0, 512).join("");
+    if (!title || (classic && input.value === opened)) return;
+    pendingName = {url: bookmarkBeingEdited, title};
+    send("renameBookmark", pendingName);
+  }
   function bookmarkTitle(entry) {
     const name = titleOf(entry);
     if (!entry.url.includes("#")) return name;
@@ -3594,6 +3637,7 @@
   function openSidebar(panel) {
     closeBar(false);
     closeMenu(false);
+    if (classic && panel === "bookmarks") sideFilter.bookmarks = "";
     setSettings({sidebar: true, sidebarPanel: panel});
     send("focusChrome");
     const field = byId("side-filter");

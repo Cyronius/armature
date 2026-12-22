@@ -17,8 +17,9 @@
     const sensitive = /pass(word|code)?|pin|secret|token|card|ccnum|cvc|cvv|otp|one.time|verification|security|social.security|ssn|auth|credit|debit/i;
     for (let i = 0; !hasPassword && i < Math.min(controls.length, 256); i++) {
         const el = controls[i];
-        if (!["text", "search", "textarea"].includes(el.type) || el.readOnly || el.disabled ||
-            el.defaultValue || !el.getClientRects().length || el.closest("[inert], [hidden]") ||
+        const checkbox = el.type === "checkbox";
+        if (!["text", "search", "textarea", "checkbox"].includes(el.type) || el.readOnly || el.matches(":disabled") ||
+            (!checkbox && el.defaultValue) || !el.getClientRects().length || el.closest("[inert], [hidden]") ||
             this.getComputedStyle(el).visibility !== "visible") continue;
         if ([el, el.form].some(owner => {
             const setting = owner?.getAttribute("autocomplete")?.trim().toLowerCase();
@@ -27,7 +28,22 @@
         const label = el.labels?.[0]?.textContent?.trim() || "";
         const identity = [i, el.type, el.id, el.name, el.placeholder, label,
             el.getAttribute("aria-label") || "", el.form?.id || "", el.form?.action || ""];
+        if (checkbox) {
+            if (el.indeterminate || !(label || el.id || el.name || identity[6])) continue;
+            identity.push(el.defaultChecked, el.value);
+        }
         if (identity.some(part => String(part).length > 512 || sensitive.test(part))) continue;
+        if (checkbox) {
+            // Save only changed choices. Never replace a choice made by the
+            // new document, or copy it to a control with a different default.
+            if (collecting) {
+                if (el.checked !== el.defaultChecked && fields.length < 32) fields.push({identity, checked: el.checked});
+            } else if (el.checked === el.defaultChecked) {
+                const match = saved.fields.find(f => identity.every((part, index) => f.identity[index] === part));
+                if (typeof match?.checked === "boolean") el.checked = match.checked;
+            }
+            continue;
+        }
         if (collecting) {
             const value = el.value;
             if (!value || value.length > budget || fields.length === 32) continue;
