@@ -364,6 +364,8 @@ if (db.reviews) {
     const menus=[$("linkFrom"),$("linkTo")];
     const runs=Object.keys(db.transitions);
     for (const menu of menus) for (const name of runs) menu.add(new Option(name,name));
+    const baseline=runs.filter(name=>name.startsWith("Original in R")).at(-1);
+    if (baseline) menus[0].value=baseline;
     menus[1].value=runs.filter(name=>name.endsWith(" · Classic")).at(-1);
     const drawMoves=()=>{
       const [from,to]=menus.map(menu=>db.transitions[menu.value]);

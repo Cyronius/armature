@@ -1,0 +1,16 @@
+1	Similar	The search actions and offer line up.
+4	Similar	The brand, field and suggestions align. The search action has a stronger gradient in Classic.
+6	Variant	The appeal covers part of the language index in Firefox. Classic shows the index without it.
+7	Similar	The reference material and navigation align. Advertisements differ.
+9	Similar	The light-theme index, sidebar and documentation headings appear in both.
+11	Similar	Both show the branch, file tree and About panel with the same layout.
+12	Cosmetic	The project information remains beside the files. Classic still lacks the external icons. See the local sprite test and the earlier live geometry sample.
+14	Gated	The package page loaded in Firefox. Classic again received a verification page. See the other two samples for styled and unstyled versions.
+15	Cosmetic	The crate summary aligns. The search outline differs.
+16	Similar	The story rows and vote counts line up.
+24	Disruptive	Firefox has a welcome banner, sidebar and categories. Classic shows a list of links and no sidebar.
+44	Similar	Both show the heading, introductory text and phone. Classic was blank twice in Round 25.
+45	Similar	The drawing controls and workspace align.
+46	Cosmetic	The schedule and announcements align. The colored channel badges below the heading are missing in Classic.
+48	Variant	Firefox shows the search box. Classic also shows the topic list. The first complete observation was at 8,638 ms, without a load time. Content under the search box varies across visits.
+50	Similar	The Hindi heading, welcome panel and feature columns align.

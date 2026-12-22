@@ -2761,3 +2761,167 @@ round25 · Armature	47	Naver	1280x800	1151	True	19.2	True	True	753	driver	-	#sho
 round25 · Armature	48	Baidu	1280x800	7695	True	15.5		True	609	driver	-	no distant section link	-	-
 round25 · Armature	49	Al Jazeera	1280x800	9227	True	168.0	True	True	890	driver	-	manual	-	-
 round25 · Armature	50	Hindi Wikipedia	1280x800	880	True	29.5	True	True	477	driver	-	no distant section link	-	-
+round25-post · Firefox	1	Google	1280x800	913	True	10.7		True	1402	driver	-	no distant section link	-	-
+round25-post · Firefox	2	Bing	1280x800	632	True	31.6	True	True	1386	driver	-	no distant section link	-	-
+round25-post · Firefox	3	DuckDuckGo	1280x800	938	True	11.5	True	True	1435	driver	-	no distant section link	-	-
+round25-post · Firefox	4	Brave Search	1280x800	408	True	8.1		True	1411	driver	-	manual	-	-
+round25-post · Firefox	5	Startpage	1280x800	894	True	18.3	True	True	1443	driver	-	no distant section link	-	-
+round25-post · Firefox	6	Wikipedia	1280x800	506	True	11.6	True	True	1365	driver	-	no distant section link	-	-
+round25-post · Firefox	7	MDN	1280x800	558	True	14.0	True	False	1375	driver	-	#guides	38.83333206176758 > 1271.9166259765625 > 39.46666717529297	True
+round25-post · Firefox	8	Rust	1280x800	663	True	21.5	True	True	1339	driver	-	no distant section link	-	-
+round25-post · Firefox	9	Python	1280x800	661	True	29.6	True	True	1338	driver	-	no distant section link	-	-
+round25-post · Firefox	10	Can I use	1280x800	1675	True	11.8	True	True	1809	driver	-	no distant section link	-	-
+round25-post · Firefox	11	GitHub	1280x800	1424	True	36.0	True	False	1510	driver	-	manual	-	-
+round25-post · Firefox	12	GitLab	1280x800	1662	True	13.8		True	1456	driver	-	no distant section link	-	-
+round25-post · Firefox	13	Stack Overflow	1280x800	990	True	1696.4		True	1372	driver	-	no distant section link	-	-
+round25-post · Firefox	14	npm	1280x800	931	True	20.9	True	True	1340	driver	-	manual	-	-
+round25-post · Firefox	15	crates.io	1280x800	957	True	9.0	True	True	1329	driver	-	manual	-	-
+round25-post · Firefox	16	Hacker News	1280x800	735	True	10.0	True	True	1326	driver	-	no distant section link	-	-
+round25-post · Firefox	17	BBC	1280x800	964	True	13.5	True	True	1568	driver	-	no distant section link	-	-
+round25-post · Firefox	18	Reuters	1280x800	955		4.9		True	1627	driver	-	no distant section link	-	-
+round25-post · Firefox	19	Guardian	1280x800	1043	True	149.6	True	True	1532	driver	-	no distant section link	-	-
+round25-post · Firefox	20	AP								missing	navigation: exceeded 4096 MiB process tree limit	-	-	-
+round25-post · Firefox	21	Reddit	1280x800	236	True	39.2	True	True	1411	driver	-	manual	-	-
+round25-post · Firefox	22	Bluesky	1280x800	2047	True	280.5	True	True	1468	driver	-	manual	-	-
+round25-post · Firefox	23	Mastodon	1280x800	1506	True	10.1		True	1452	driver	-	manual	-	-
+round25-post · Firefox	24	Discourse	1280x800	1511	True	12.8	True	True	1582	driver	-	manual	-	-
+round25-post · Firefox	25	Lobsters	1280x800	641	True	11.1	True	True	1319	driver	-	no distant section link	-	-
+round25-post · Firefox	26	Amazon	1280x800	728	True	13.8		True	1422	driver	-	no distant section link	-	-
+round25-post · Firefox	27	eBay	1280x800	1573	True	21.1	True	True	1788	driver	-	no distant section link	-	-
+round25-post · Firefox	28	Etsy	1280x800	1620	True	18.4	True	True	1598	driver	-	no distant section link	-	-
+round25-post · Firefox	29	IKEA	1280x800	3421	True	11.5	True	True	1468	driver	-	#hri-carousel__skip-btn-hri-explore-shelf-4hmRxY92QCgBhDwZMQ8jl2	0 > 1434.3499755859375 > 0	True
+round25-post · Firefox	30	Best Buy	1280x800	3049	True	23.0	True	True	2465	driver	-	#footer	0 > 12095.7001953125 > 0	True
+round25-post · Firefox	31	YouTube	1280x800	2001	True	63.7		True	1805	driver	-	no distant section link	-	-
+round25-post · Firefox	32	Vimeo	1280x800	1120	True	181.0	True	False	1819	driver	-	no distant section link	-	-
+round25-post · Firefox	33	Twitch	1280x800	1329	True	60.2		True	1681	driver	-	no distant section link	-	-
+round25-post · Firefox	34	SoundCloud	1280x800	1140	True	36.4	True	True	1493	driver	-	no distant section link	-	-
+round25-post · Firefox	35	Internet Archive	1280x800	1891		8.6		True	1347	driver	-	no distant section link	-	-
+round25-post · Firefox	36	OpenStreetMap	1280x800	1594	True	9.8		True	1457	driver	-	manual	-	-
+round25-post · Firefox	37	Google Maps	1280x800	1112	True	9.1		True	1572	driver	-	no distant section link	-	-
+round25-post · Firefox	38	Mapillary	1280x800	3014	True	28.2		True	1581	driver	-	no distant section link	-	-
+round25-post · Firefox	39	Commons	1280x800	923	True	19.7	True	True	1473	driver	-	#Content	0 > 974.4666748046876 > 0	True
+round25-post · Firefox	40	Photopea	1280x800	359	True	12.9	True	True	1366	driver	-	no distant section link	-	-
+round25-post · Firefox	41	Google Docs	1280x800	1154	True	15.4		True	1517	driver	-	no distant section link	-	-
+round25-post · Firefox	42	Notion	1280x800	1024	True	209.2	True	True	1551	driver	-	manual	-	-
+round25-post · Firefox	43	Figma	1280x800	637	True	56.2	True	False	1553	driver	-	no distant section link	-	-
+round25-post · Firefox	44	Trello	1280x800	2954	True	14.2	True	True	2154	driver	-	no distant section link	-	-
+round25-post · Firefox	45	Excalidraw	1280x800	1376	True	11.1		True	1415	driver	-	no distant section link	-	-
+round25-post · Firefox	46	NHK	1280x800	1966	True	14.4	True	True	1452	driver	-	no distant section link	-	-
+round25-post · Firefox	47	Naver	1280x800	8159	True	12.3	True	True	1334	driver	-	#shopping	0 > 844 > 0	True
+round25-post · Firefox	48	Baidu	1280x800	6226	True	9.3		True	1674	driver	-	no distant section link	-	-
+round25-post · Firefox	49	Al Jazeera	1280x800	2096	True	21.1	True	True	1695	driver	-	manual	-	-
+round25-post · Firefox	50	Hindi Wikipedia	1280x800	604	True	19.5	True	True	1377	driver	-	no distant section link	-	-
+round25-post · Armature	1	Google	1280x800	959	True	11.9		True	468	driver	-	no distant section link	-	-
+round25-post · Armature	2	Bing	1280x800	537	True	589.5	True	True	494	driver	-	no distant section link	-	-
+round25-post · Armature	3	DuckDuckGo	1280x800	1112	True	14.0	True	True	547	driver	-	no distant section link	-	-
+round25-post · Armature	4	Brave Search	1280x800	897	True	15.5		True	561	driver	-	manual	-	-
+round25-post · Armature	5	Startpage	1280x800	1226	True	11.5	True	True	554	driver	-	no distant section link	-	-
+round25-post · Armature	6	Wikipedia	1280x800	304	True	8.5	True	True	415	driver	-	no distant section link	-	-
+round25-post · Armature	7	MDN	1280x800	349	True	10.3	True	True	463	driver	-	#guides	0 > 1371 > 0	True
+round25-post · Armature	8	Rust	1280x800	630	True	5.1	True	True	370	driver	-	no distant section link	-	-
+round25-post · Armature	9	Python	1280x800	287	True	11.5	True	True	364	driver	-	no distant section link	-	-
+round25-post · Armature	10	Can I use	1280x800	1821	True	5.1	True	True	485	driver	-	no distant section link	-	-
+round25-post · Armature	11	GitHub	1280x800	3578	True	15.9	True	True	567	driver	-	manual	-	-
+round25-post · Armature	12	GitLab	1280x800	6937	True	45.9		True	587	driver	-	no distant section link	-	-
+round25-post · Armature	13	Stack Overflow	1280x800	384		6.3		True	308	driver	-	no distant section link	-	-
+round25-post · Armature	14	npm	1280x800	1135	True	6.7	True	True	544	driver	-	manual	-	-
+round25-post · Armature	15	crates.io	1280x800	317	True	5.3	True	True	468	driver	-	manual	-	-
+round25-post · Armature	16	Hacker News	1280x800	804	True	11.5	True	True	335	driver	-	no distant section link	-	-
+round25-post · Armature	17	BBC	1280x800	1730	True	5.7	True	True	550	driver	-	no distant section link	-	-
+round25-post · Armature	18	Reuters	1280x800	1271		1.7		True	496	driver	-	no distant section link	-	-
+round25-post · Armature	19	Guardian	1280x800		True	4050.1	True	True	1029	headed	timed out	no distant section link	-	-
+round25-post · Armature	20	AP								headed	snapshot: timed out	-	-	-
+round25-post · Armature	21	Reddit	1280x800	111	True	3544.4	True	True	421	headed	timed out	manual	-	-
+round25-post · Armature	22	Bluesky	1280x800	2181	True	11.3	True	True	533	driver	-	manual	-	-
+round25-post · Armature	23	Mastodon	1280x800	780	True	11.1		True	463	driver	-	manual	-	-
+round25-post · Armature	24	Discourse	1280x800	2307	True	4.3	True	True	441	driver	-	no distant section link	-	-
+round25-post · Armature	25	Lobsters	1280x800	559	True	8.5	True	True	362	driver	-	no distant section link	-	-
+round25-post · Armature	26	Amazon	1280x800	452	True	3218.4	True	True	547	headed	timed out	no distant section link	-	-
+round25-post · Armature	27	eBay	1280x800	253		7.3		True	320	driver	-	no distant section link	-	-
+round25-post · Armature	28	Etsy	1280x800	695		2.2		True	352	driver	-	no distant section link	-	-
+round25-post · Armature	29	IKEA	1280x800	8749	True	46.7	True	True	613	driver	-	#hri-carousel__skip-btn-hri-explore-shelf-4hmRxY92QCgBhDwZMQ8jl2	0 > 1434 > 0	True
+round25-post · Armature	30	Best Buy	1280x800	3620	True	116.0	True	True	717	driver	-	#footer	0 > 11988 > 0	True
+round25-post · Armature	31	YouTube	1280x800	2546	True	12.1		True	685	driver	-	no distant section link	-	-
+round25-post · Armature	32	Vimeo	1280x800	2024	True	187.7	True	True	767	driver	-	no distant section link	-	-
+round25-post · Armature	33	Twitch	1280x800	6096	True	15.4		True	723	driver	-	no distant section link	-	-
+round25-post · Armature	34	SoundCloud	1280x800	1200	True	870.2	True	True	500	driver	-	no distant section link	-	-
+round25-post · Armature	35	Internet Archive	1280x800	1314		3.3		True	357	driver	-	no distant section link	-	-
+round25-post · Armature	36	OpenStreetMap	1280x800	1338	True	7.6		True	471	driver	-	manual	-	-
+round25-post · Armature	37	Google Maps	1280x800	1040	True	6.2		True	662	driver	-	no distant section link	-	-
+round25-post · Armature	38	Mapillary	1280x800	4342	True	2.3		True	751	driver	-	no distant section link	-	-
+round25-post · Armature	39	Commons	1280x800	823	True	32.0	True	True	505	driver	-	#Content	0 > 982 > 0	True
+round25-post · Armature	40	Photopea	1280x800	435	True	3.0	True	True	385	driver	-	no distant section link	-	-
+round25-post · Armature	41	Google Docs	1280x800	1282	True	15.1		True	460	driver	-	no distant section link	-	-
+round25-post · Armature	42	Notion	1280x800	5615	True	111.5	True	True	592	driver	-	manual	-	-
+round25-post · Armature	43	Figma	1280x800	831	True	2427.4	True	True	512	headed	timed out	no distant section link	-	-
+round25-post · Armature	44	Trello	1280x800	1929		41.8		True	750	driver	-	no distant section link	-	-
+round25-post · Armature	45	Excalidraw	1280x800	1171	True	4.5		True	495	driver	-	no distant section link	-	-
+round25-post · Armature	46	NHK	1280x800	2545	True	15.8	True	True	595	driver	-	no distant section link	-	-
+round25-post · Armature	47	Naver	1280x800	2888	True	12.9	True	True	776	driver	-	#shopping	0 > 844 > 0	True
+round25-post · Armature	48	Baidu	1280x800	6244	True	13.9		True	608	driver	-	no distant section link	-	-
+round25-post · Armature	49	Al Jazeera	1280x800	5817	True	312.5	True	True	878	driver	-	manual	-	-
+round25-post · Armature	50	Hindi Wikipedia	1280x800	693	True	19.4	True	True	477	driver	-	no distant section link	-	-
+round26 · Firefox	1	Google	1280x800	1057	True	14.4		True	1400	driver	-	no distant section link	-	-
+round26 · Firefox	4	Brave Search	1280x800	781	True	8.6		True	1424	driver	-	manual	-	-
+round26 · Firefox	6	Wikipedia	1280x800	491	True	11.1	True	True	1256	driver	-	no distant section link	-	-
+round26 · Firefox	7	MDN	1280x800	576	True	17.7	True	False	1360	driver	-	#guides	39.900001525878906 > 1271.86669921875 > 40.43333435058594	True
+round26 · Firefox	9	Python	1280x800	409	True	12.4	True	True	1331	driver	-	no distant section link	-	-
+round26 · Firefox	11	GitHub	1280x800	1296	True	16.9	True	False	1502	driver	-	manual	-	-
+round26 · Firefox	12	GitLab	1280x800	1631	True	6.4		True	1514	driver	-	no distant section link	-	-
+round26 · Firefox	14	npm	1280x800	903	True	19.3	True	True	1423	driver	-	manual	-	-
+round26 · Firefox	15	crates.io	1280x800	600	True	11.4	True	True	1336	driver	-	manual	-	-
+round26 · Firefox	16	Hacker News	1280x800	846	True	18.5	True	True	1237	driver	-	no distant section link	-	-
+round26 · Firefox	24	Discourse	1280x800	1924	True	36.4	True	True	1491	driver	-	manual	-	-
+round26 · Firefox	44	Trello	1280x800	3005	True	18.0	True	True	2189	driver	-	no distant section link	-	-
+round26 · Firefox	45	Excalidraw	1280x800	1144	True	13.5		True	1482	driver	-	no distant section link	-	-
+round26 · Firefox	46	NHK	1280x800	1348	True	20.1	True	True	1440	driver	-	no distant section link	-	-
+round26 · Firefox	48	Baidu	1280x800	1629	True	17.9		True	1319	driver	-	no distant section link	-	-
+round26 · Firefox	50	Hindi Wikipedia	1280x800	520	True	18.7	True	True	1392	driver	-	no distant section link	-	-
+round26 · Armature	1	Google	1280x800	1098	True	13.1		True	459	driver	-	no distant section link	-	-
+round26 · Armature	4	Brave Search	1280x800	998	True	45.9		True	566	driver	-	manual	-	-
+round26 · Armature	6	Wikipedia	1280x800	514	True	7.2	True	True	408	driver	-	no distant section link	-	-
+round26 · Armature	7	MDN	1280x800	342	True	10.4	True	True	455	driver	-	#guides	0 > 1371 > 0	True
+round26 · Armature	9	Python	1280x800	217	True	6.0	True	True	357	driver	-	no distant section link	-	-
+round26 · Armature	11	GitHub	1280x800	3208	True	16.9	True	True	558	driver	-	manual	-	-
+round26 · Armature	12	GitLab	1280x800	4987	True	27.0		True	578	driver	-	no distant section link	-	-
+round26 · Armature	14	npm	1280x800	464	True	10.0		True	423	driver	-	no distant section link	-	-
+round26 · Armature	15	crates.io	1280x800	365	True	6.6	True	True	466	driver	-	manual	-	-
+round26 · Armature	16	Hacker News	1280x800	685	True	6.4	True	True	326	driver	-	no distant section link	-	-
+round26 · Armature	24	Discourse	1280x800	2052	True	6.2	True	True	432	driver	-	no distant section link	-	-
+round26 · Armature	44	Trello	1280x800	2702	True	12.8	True	True	993	driver	-	no distant section link	-	-
+round26 · Armature	45	Excalidraw	1280x800	1174	True	7.3		True	488	driver	-	no distant section link	-	-
+round26 · Armature	46	NHK	1280x800	1880	True	26.8	True	True	572	driver	-	no distant section link	-	-
+round26 · Armature	48	Baidu	1280x800	8915	True	16.4		True	593	driver	-	no distant section link	-	-
+round26 · Armature	50	Hindi Wikipedia	1280x800	844	True	22.0	True	True	473	driver	-	no distant section link	-	-
+round26-replay · Firefox	1	Google	1280x800	860	True	9.5		True	1384	driver	-	no distant section link	-	-
+round26-replay · Firefox	4	Brave Search	1280x800	646	True	12.2		True	1451	driver	-	manual	-	-
+round26-replay · Firefox	6	Wikipedia	1280x800	566	True	10.3	True	True	1380	driver	-	no distant section link	-	-
+round26-replay · Firefox	7	MDN	1280x800	460	True	12.2	True	False	1367	driver	-	#guides	41.36666488647461 > 1271.9166259765625 > 42	True
+round26-replay · Firefox	9	Python	1280x800	423	True	12.3	True	True	1250	driver	-	no distant section link	-	-
+round26-replay · Firefox	11	GitHub	1280x800	1200	True	20.8	True	False	1496	driver	-	manual	-	-
+round26-replay · Firefox	12	GitLab	1280x800	2045	True	12.0		True	1517	driver	-	no distant section link	-	-
+round26-replay · Firefox	14	npm	1280x800	1230	True	16.8	True	True	1419	driver	-	manual	-	-
+round26-replay · Firefox	15	crates.io	1280x800	736	True	20.2	True	True	1420	driver	-	manual	-	-
+round26-replay · Firefox	16	Hacker News	1280x800	759	True	18.7	True	True	1326	driver	-	no distant section link	-	-
+round26-replay · Firefox	24	Discourse	1280x800	1656	True	25.4	True	True	1569	driver	-	manual	-	-
+round26-replay · Firefox	44	Trello	1280x800	3056	True	17.1	True	True	2132	driver	-	no distant section link	-	-
+round26-replay · Firefox	45	Excalidraw	1280x800	1242	True	8.7		True	1426	driver	-	no distant section link	-	-
+round26-replay · Firefox	46	NHK	1280x800	1450	True	29.6	True	True	1449	driver	-	no distant section link	-	-
+round26-replay · Firefox	48	Baidu	1280x800	2001	True	11.1		True	1334	driver	-	no distant section link	-	-
+round26-replay · Firefox	50	Hindi Wikipedia	1280x800	844	True	22.6	True	True	1398	driver	-	no distant section link	-	-
+round26-replay · Armature	1	Google	1280x800	753	True	28.9		True	461	driver	-	no distant section link	-	-
+round26-replay · Armature	4	Brave Search	1280x800	731	True	14.1		True	562	driver	-	manual	-	-
+round26-replay · Armature	6	Wikipedia	1280x800	380	True	14.2	True	True	411	driver	-	no distant section link	-	-
+round26-replay · Armature	7	MDN	1280x800	335	True	15.0	True	True	459	driver	-	#guides	0 > 1371 > 0	True
+round26-replay · Armature	9	Python	1280x800	242	True	10.5	True	True	363	driver	-	no distant section link	-	-
+round26-replay · Armature	11	GitHub	1280x800	3490	True	11.8	True	True	565	driver	-	manual	-	-
+round26-replay · Armature	12	GitLab	1280x800	5120	True	28.2		True	591	driver	-	no distant section link	-	-
+round26-replay · Armature	14	npm	1280x800	629	True	8.2		True	403	driver	-	no distant section link	-	-
+round26-replay · Armature	15	crates.io	1280x800	349	True	4.7	True	True	467	driver	-	manual	-	-
+round26-replay · Armature	16	Hacker News	1280x800	690	True	4.9	True	True	329	driver	-	no distant section link	-	-
+round26-replay · Armature	24	Discourse	1280x800	2250	True	5.5	True	True	431	driver	-	no distant section link	-	-
+round26-replay · Armature	44	Trello	1280x800	951	True	6.4	True	True	565	driver	-	no distant section link	-	-
+round26-replay · Armature	45	Excalidraw	1280x800	1459	True	6.0		True	494	driver	-	no distant section link	-	-
+round26-replay · Armature	46	NHK	1280x800	3857	True	26.4	True	True	612	driver	-	no distant section link	-	-
+round26-replay · Armature	48	Baidu	1280x800		True	8.2		True	577	driver	-	no distant section link	-	-
+round26-replay · Armature	50	Hindi Wikipedia	1280x800	607	True	26.1	True	True	476	driver	-	no distant section link	-	-

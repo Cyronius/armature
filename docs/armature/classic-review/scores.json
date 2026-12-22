@@ -2907,14 +2907,176 @@
         }
       ],
       "cleanReviews": 0
+    },
+    {
+      "name": "Round 25",
+      "revision": "833b6b875d0",
+      "scores": [
+        38,
+        35,
+        34,
+        37,
+        37,
+        35,
+        37
+      ],
+      "tasks": [
+        {
+          "heuristics": "3 4 4 3 4 4 4 4 4 4",
+          "firefox": "32",
+          "text": "Opened two build reports, reused a search across tabs with F3, closed and reopened both and resumed the draft. Classic reported the single match inside a textarea but did not paint it while Find was open. Reproduced twice. Firefox marked it straight away.",
+          "evidence": 412
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 3 4 4",
+          "firefox": "34",
+          "text": "Checked off badge pickup, recovered a missing office map and bookmarked the replacement as cedar. Both browsers kept the checklist but an outside dismissal click also toggled a row. Classic made both maps look visited. The named bookmark receipt was far from the star.",
+          "evidence": 376
+        },
+        {
+          "heuristics": "4 4 3 3 3 4 3 3 3 4",
+          "firefox": "30",
+          "text": "Entered 31 hours, read a handbook at 200%, corrected a typo in Find and marked the timesheet ready by keyboard. Both browsers kept the form and link focus. Reopening the handbook restored scroll but Tab jumped to Overview. Both local pages needed separate zoom."
+        },
+        {
+          "heuristics": "3 4 4 4 4 3 4 3 4 4",
+          "firefox": "32",
+          "text": "Recovered a February expense note after a broken link, new tab, accidental close and reload. Both kept the note. Classic restored editing focus. The two tabs had distinct short titles, but searching for Austin hid the matching word in both result rows. A path ran into the title on hover.",
+          "evidence": 416
+        },
+        {
+          "heuristics": "4 4 4 3 4 3 3 4 4 4",
+          "firefox": "35",
+          "text": "Drafted a lunch note, checked two background tabs, found a room among 40, switched tasks and saved after reopening and Back. Both preserved the note. Classic also restored the caret and showed a named undo. Reopening a search lost the highlight in both. Only Firefox preselected the query on Ctrl+F."
+        },
+        {
+          "heuristics": "3 4 4 3 3 3 4 3 4 4",
+          "firefox": "33",
+          "text": "Compared 24 quotes and a budget in another window. Classic restored the checklist and four closed tabs in order. The list cut off the end of each filename. Twice the new Shift+click window covered a still-focused quote. Ctrl+L selected the hidden address. Firefox focused the budget.",
+          "evidence": 409
+        },
+        {
+          "heuristics": "4 4 4 3 3 4 3 4 4 4",
+          "firefox": "36",
+          "text": "Reopened a taxi receipt at 120% after a broken link, then entered $26 in the expense form. Both kept the position, zoom and draft. Classic also returned the caret on undo. Closing an inactive tab by middle-click or × took focus from the expense field. Firefox preserved focus.",
+          "evidence": 410
+        }
+      ],
+      "issues": [
+        {
+          "priority": "P1",
+          "id": "UX-223",
+          "title": "A new window covers the keyboard target",
+          "evidence": 409,
+          "result": "Open a budget with Shift+click, then Ctrl+L. On standalone XWayland the quote behind it receives the shortcut. The managed Sway control and Firefox focus the budget. Transfer only while the source still owns focus and no window manager is present."
+        },
+        {
+          "priority": "P1",
+          "id": "UX-224",
+          "title": "Closing another tab drops typing",
+          "evidence": 410,
+          "result": "Edit a field, close a background tab by middle-click or × and type q. Both paths lose the character. The reviewer saw missing focus and rated P2. The lost input in the replay raises this to P1."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-225",
+          "title": "Find counts an invisible match in a field",
+          "evidence": 412,
+          "result": "Find shared in a textarea or audio in an input. Paint the selected range while Find owns the keyboard, without selecting the placeholder or password."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-226",
+          "title": "Tab search hides the reason for the match",
+          "evidence": 416,
+          "result": "Search Austin in two expense reports with the same long prefix. Keep the found fragment alongside the distinguishing suffix. Preserve filenames at the end of long paths."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-227",
+          "title": "Undo loses the next keyboard stop",
+          "evidence": null,
+          "result": "Find the exceptions link deep in the handbook. After undo, Tab moves to Overview. Keep a reliable keyboard starting point when the same document is restored. Both browsers affected."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-196",
+          "title": "Failed navigation paints a visited link",
+          "evidence": 376,
+          "result": "Follow two local map links, one missing. Back leaves both marked as visited. Preserve the success cue only for completed visits. Also UX-128."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-228",
+          "title": "An outside click checks a row",
+          "evidence": null,
+          "result": "Click a checkbox while dismissing the menu or bookmark editor. Both browsers also change the row. Investigate accidental edits without breaking deliberate navigation during a save."
+        },
+        {
+          "priority": "P2",
+          "id": "UX-229",
+          "title": "Enlargement does not carry to the next local file",
+          "evidence": null,
+          "result": "At 200%, open a local reference in a new tab. Each file needs separate zoom. Consider a default zoom independent of per-site choices."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-230",
+          "title": "Reopening a closed tab loses its Find query",
+          "evidence": null,
+          "result": "Close the bookings tab with lunch highlighted. Both lose the highlighted result. Ctrl+F in Classic starts empty while Firefox offers the query."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-231",
+          "title": "The path reads like another line of title",
+          "evidence": 418,
+          "result": "Give the path in a long title hover card a little more space and less emphasis."
+        },
+        {
+          "priority": "P3",
+          "id": "UX-232",
+          "title": "The named save receipt appears far from the star",
+          "evidence": null,
+          "result": "Check a renamed bookmark after navigation. Keep the confirmation near the initiating control when space allows."
+        },
+        {
+          "priority": "P2",
+          "id": "WEB-42",
+          "title": "The package page can lose its stylesheet",
+          "evidence": null,
+          "result": "The second npm visit shows a large logo and unstyled links. The first has a styled package summary. Distinguish delivery from layout and keep both samples."
+        }
+      ],
+      "cleanReviews": 0
     }
   ],
   "findings": [
-    "Classic averaged 34.3/40. Firefox averaged 33.7. The lowest score was 32.",
-    "Three new major issues. Undo lost a QA verdict and receipt checks. Reopening with the pointer dropped the next keystrokes.",
-    "The task reviews also found problems with strip navigation, Find, bookmark positioning and Help."
+    "Classic averaged 36.1/40. Firefox averaged 33.1. The lowest score was 34.",
+    "Two new major issues. A foreground window can leave keys going to a hidden page. Closing an inactive tab can interrupt typing.",
+    "Every reviewer reached 34 or more. Other issues concern Find in text fields, tab search, link state and keyboard recovery."
   ],
   "examples": [
+    [
+      "Choose a window",
+      "ux/409"
+    ],
+    [
+      "Close a background tab",
+      "ux/410"
+    ],
+    [
+      "Find text in a field",
+      "ux/412"
+    ],
+    [
+      "Search by title",
+      "ux/416"
+    ],
+    [
+      "Read a filename",
+      "ux/417"
+    ],
     [
       "Reopen the handoff",
       "ux/382"

@@ -60,6 +60,11 @@ container query preference. Round 25 makes this the desktop default.
 Open `#ux/381` to see the shift checklist, `#ux/385` for an expense claim,
 `#ux/389` for Find and `#ux/395` to compare the bookmark list while filtering.
 Use `#web/12/round24-post-armature/round25-armature` to compare GitLab across releases.
+Round 26 starts with Shift+click and Ctrl+L at `#ux/409`. Try `#ux/410`
+for editing while closing another tab, `#ux/412` for a match inside a
+textarea and `#ux/416` for searching similar titles. Open `#links` for the
+two sets of repeated focus measurements. The initial comparison uses the
+latest matched pair of original and updated Classic visits.
 The tracked examples at `#ux/405` and `#ux/406` show project icons and columns.
 Use the right menu at `#ux/407` and `#ux/408` to see the second visits
 to Bluesky and Trello. The initial images stay selected by default.
@@ -348,9 +353,26 @@ into the isolated profile directory under two filenames. The title reports only
 synthetic test state. Find Garden, open the ninth link, return, then use
 Ctrl+Home and Tab. Check the focus ring in `next.png`. Shift+click the first
 link, type a note, close the last tab of that window and reopen it with
-Ctrl+Shift+N. Check `draft.png` against `reopened.png`. The harness assigns
-X focus to the topmost window after transitions on this display without a
-window manager. It checks both browsers for the note and Classic for its caret.
+Ctrl+Shift+N. Check `draft.png` against `reopened.png`. The harness now
+requires Classic to transfer keyboard focus itself on all three transitions.
+This X display has no window manager. Firefox gets help returning focus to
+the surviving window after close. Both browsers must preserve the note, and
+Classic must restore its caret.
+
+### Editing with another tab open
+
+Append `--fields` to the desktop command for either browser. Open the
+budget behind the quote, type e, close the budget with the middle mouse
+button and type q. Repeat with the close button. The test reads the
+synthetic input value from the window title. Next it searches for
+“shared” in a textarea and “audio” in a single-line field. Check the
+screenshots before and after Escape, reopening Find and clearing the
+query. For Classic it also counts highlight pixels inside each editor.
+Finally drag across the text of both fields. The window title shows which
+field has a selection. The first drag starts on the text itself because
+Firefox placed the input lower on this fixture than Classic.
+Repeat the script-side interaction with
+`./mach test-wpt --release _mozilla/input-events/mouse-text-selection-input-text.html`.
 
 ### Resuming work and following a stationary pointer
 

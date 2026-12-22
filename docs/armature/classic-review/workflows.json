@@ -2447,6 +2447,96 @@
       "Recheck a blank Trello page",
       "",
       "The Round 25 capture is nearly white. Choose First retry on the right for the same build or press F for Firefox. Keep the blank attempt in the results."
+    ],
+    [
+      "Windows",
+      "Type in the window you can see",
+      "",
+      "Shift+click Review budget. Press Ctrl+L without clicking inside the new window. Look for the selected budget address. Round 25 chose the quote behind it on this standalone X display."
+    ],
+    [
+      "Editing",
+      "Close another tab with the middle button",
+      "",
+      "Type e in the equipment field, close the budget with the middle mouse button, then type q. Both characters should remain at the end of the line."
+    ],
+    [
+      "Editing",
+      "Close another tab with ×",
+      "",
+      "Repeat using the close button. Look for eqeq at the end of the equipment field and for the focus ring."
+    ],
+    [
+      "Find",
+      "Find a word in a draft",
+      "",
+      "With the toolbar still open, look for the yellow highlight on shared in the textarea. All browsers report a match."
+    ],
+    [
+      "Find",
+      "Resume the same match in the draft",
+      "",
+      "Press Escape and Ctrl+F. Both the selected query and its location in the draft matter."
+    ],
+    [
+      "Find",
+      "Find a word inside a single-line field",
+      "",
+      "Look for audio in the equipment field while the query still owns the keyboard."
+    ],
+    [
+      "Find",
+      "Clear a search inside the field",
+      "",
+      "Select the query and press Backspace. The audio highlight should disappear without a change to the draft."
+    ],
+    [
+      "Tabs",
+      "Search by the shared part of a title",
+      "",
+      "Open two travel reports. Search the open tabs for Austin. Can you see the word Austin as well as the two different endings? Firefox uses the % address shortcut."
+    ],
+    [
+      "Tabs",
+      "Read the end of each filename",
+      "",
+      "Search for February. Compare the two file paths with the matching text highlighted."
+    ],
+    [
+      "Tabs",
+      "Read a long title and path",
+      "",
+      "Hover over the first travel report. Look where the title ends and the path starts."
+    ],
+    [
+      "Windows",
+      "Restore keyboard focus after closing a window",
+      "",
+      "Press Ctrl+W in the budget window. Reopen it with Ctrl+Shift+N, without clicking. Round 25 failed the first focus transfer, so it could not reach this step."
+    ],
+    [
+      "Windows",
+      "Check a managed desktop",
+      "",
+      "On Sway with managed XWayland, Shift+click then Ctrl+L. Both builds and Firefox focus Budget."
+    ],
+    [
+      "Windows",
+      "Start a new window",
+      "",
+      "On Sway after closing Budget, press Ctrl+N. Look for focus in the new address field."
+    ],
+    [
+      "Editing",
+      "Drag across the equipment note",
+      "",
+      "Drag from the start of the input to the middle after clearing Find. The selected text should be blue. An interim build crashed in the matching web-platform test."
+    ],
+    [
+      "Editing",
+      "Drag across the request",
+      "",
+      "Repeat the drag in the multiline draft. Compare the selection and the focus ring."
     ]
   ],
   "series": {
@@ -6884,6 +6974,76 @@
         "image": "workflows/408-r25.webp",
         "title": "2 links · no focused target",
         "note": "2 links · no focused target"
+      },
+      "409": {
+        "image": "workflows/409-r25.png",
+        "note": "Type in the window you can see",
+        "title": "Type in the window you can see"
+      },
+      "410": {
+        "image": "workflows/410-r25.png",
+        "note": "Close another tab with the middle button",
+        "title": "Close another tab with the middle button"
+      },
+      "411": {
+        "image": "workflows/411-r25.png",
+        "note": "Close another tab with ×",
+        "title": "Close another tab with ×"
+      },
+      "412": {
+        "image": "workflows/412-r25.png",
+        "note": "Find a word in a draft",
+        "title": "Find a word in a draft"
+      },
+      "413": {
+        "image": "workflows/413-r25.png",
+        "note": "Resume the same match in the draft",
+        "title": "Resume the same match in the draft"
+      },
+      "414": {
+        "image": "workflows/414-r25.png",
+        "note": "Find a word inside a single-line field",
+        "title": "Find a word inside a single-line field"
+      },
+      "415": {
+        "image": "workflows/415-r25.png",
+        "note": "Clear a search inside the field",
+        "title": "Clear a search inside the field"
+      },
+      "416": {
+        "image": "workflows/416-r25.png",
+        "note": "Search by the shared part of a title",
+        "title": "Search by the shared part of a title"
+      },
+      "417": {
+        "image": "workflows/417-r25.png",
+        "note": "Read the end of each filename",
+        "title": "Read the end of each filename"
+      },
+      "418": {
+        "image": "workflows/418-r25.png",
+        "note": "Read a long title and path",
+        "title": "Read a long title and path"
+      },
+      "420": {
+        "image": "workflows/420-r25.png",
+        "note": "Check a managed desktop",
+        "title": "Check a managed desktop"
+      },
+      "421": {
+        "image": "workflows/421-r25.png",
+        "note": "Start a new window",
+        "title": "Start a new window"
+      },
+      "422": {
+        "image": "workflows/422-r25.png",
+        "note": "Drag across the equipment note",
+        "title": "Drag across the equipment note"
+      },
+      "423": {
+        "image": "workflows/423-r25.png",
+        "note": "Drag across the request",
+        "title": "Drag across the request"
       }
     },
     "Round 25 · First retry": {
@@ -6932,6 +7092,83 @@
         "image": "workflows/408-later.webp",
         "title": "92 links · target focused",
         "note": "92 links · target focused"
+      }
+    },
+    "Round 26 · Classic": {
+      "409": {
+        "image": "workflows/409-r26.png",
+        "note": "Type in the window you can see",
+        "title": "Type in the window you can see"
+      },
+      "410": {
+        "image": "workflows/410-r26.png",
+        "note": "Close another tab with the middle button",
+        "title": "Close another tab with the middle button"
+      },
+      "411": {
+        "image": "workflows/411-r26.png",
+        "note": "Close another tab with ×",
+        "title": "Close another tab with ×"
+      },
+      "412": {
+        "image": "workflows/412-r26.png",
+        "note": "Find a word in a draft",
+        "title": "Find a word in a draft"
+      },
+      "413": {
+        "image": "workflows/413-r26.png",
+        "note": "Resume the same match in the draft",
+        "title": "Resume the same match in the draft"
+      },
+      "414": {
+        "image": "workflows/414-r26.png",
+        "note": "Find a word inside a single-line field",
+        "title": "Find a word inside a single-line field"
+      },
+      "415": {
+        "image": "workflows/415-r26.png",
+        "note": "Clear a search inside the field",
+        "title": "Clear a search inside the field"
+      },
+      "416": {
+        "image": "workflows/416-r26.png",
+        "note": "Search by the shared part of a title",
+        "title": "Search by the shared part of a title"
+      },
+      "417": {
+        "image": "workflows/417-r26.png",
+        "note": "Read the end of each filename",
+        "title": "Read the end of each filename"
+      },
+      "418": {
+        "image": "workflows/418-r26.png",
+        "note": "Read a long title and path",
+        "title": "Read a long title and path"
+      },
+      "419": {
+        "image": "workflows/419-r26.png",
+        "note": "Restore keyboard focus after closing a window",
+        "title": "Restore keyboard focus after closing a window"
+      },
+      "420": {
+        "image": "workflows/420-r26.png",
+        "note": "Check a managed desktop",
+        "title": "Check a managed desktop"
+      },
+      "421": {
+        "image": "workflows/421-r26.png",
+        "note": "Start a new window",
+        "title": "Start a new window"
+      },
+      "422": {
+        "image": "workflows/422-r26.png",
+        "note": "Drag across the equipment note",
+        "title": "Drag across the equipment note"
+      },
+      "423": {
+        "image": "workflows/423-r26.png",
+        "note": "Drag across the request",
+        "title": "Drag across the request"
       }
     },
     "Firefox": {
@@ -9169,6 +9406,81 @@
         "image": "workflows/408-ff.webp",
         "title": "94 links · target focused",
         "note": "94 links · target focused"
+      },
+      "409": {
+        "image": "workflows/409-ff.png",
+        "note": "Type in the window you can see",
+        "title": "Type in the window you can see"
+      },
+      "410": {
+        "image": "workflows/410-ff.png",
+        "note": "Close another tab with the middle button",
+        "title": "Close another tab with the middle button"
+      },
+      "411": {
+        "image": "workflows/411-ff.png",
+        "note": "Close another tab with ×",
+        "title": "Close another tab with ×"
+      },
+      "412": {
+        "image": "workflows/412-ff.png",
+        "note": "Find a word in a draft",
+        "title": "Find a word in a draft"
+      },
+      "413": {
+        "image": "workflows/413-ff.png",
+        "note": "Resume the same match in the draft",
+        "title": "Resume the same match in the draft"
+      },
+      "414": {
+        "image": "workflows/414-ff.png",
+        "note": "Find a word inside a single-line field",
+        "title": "Find a word inside a single-line field"
+      },
+      "415": {
+        "image": "workflows/415-ff.png",
+        "note": "Clear a search inside the field",
+        "title": "Clear a search inside the field"
+      },
+      "416": {
+        "image": "workflows/416-ff.png",
+        "note": "Search by the shared part of a title",
+        "title": "Search by the shared part of a title"
+      },
+      "417": {
+        "image": "workflows/417-ff.png",
+        "note": "Read the end of each filename",
+        "title": "Read the end of each filename"
+      },
+      "418": {
+        "image": "workflows/418-ff.png",
+        "note": "Read a long title and path",
+        "title": "Read a long title and path"
+      },
+      "419": {
+        "image": "workflows/419-ff.png",
+        "note": "Restore keyboard focus after closing a window",
+        "title": "Restore keyboard focus after closing a window"
+      },
+      "420": {
+        "image": "workflows/420-ff.png",
+        "note": "Check a managed desktop",
+        "title": "Check a managed desktop"
+      },
+      "421": {
+        "image": "workflows/421-ff.png",
+        "note": "Start a new window",
+        "title": "Start a new window"
+      },
+      "422": {
+        "image": "workflows/422-ff.png",
+        "note": "Drag across the equipment note",
+        "title": "Drag across the equipment note"
+      },
+      "423": {
+        "image": "workflows/423-ff.png",
+        "note": "Drag across the request",
+        "title": "Drag across the request"
       }
     }
   }
