@@ -1091,6 +1091,132 @@ only 28 ms inside the page. Keep investigating queuing and capture.
 * Branch `improvement/classic-daily-driver` contains `53de9212bb8` (media),
   `aafd40597d3` (console), `9479dc06508` (browser UX) and `020a3054d1e` (evidence).
 
+### Independent review of Round 9 · ad99b21d09f
+
+Method: dual-agent (A: alex9, jordan9, sam9, riley9, casey9, heavy9, convert9 · B: detector9)
+
+Seven independent reviewers compared the verified release with Firefox using
+their own isolated local workflows on a Linux software desktop at 1000 × 740.
+Classic averaged **34.3/40** (240/7), up 1.7 points. The minimum rose from 29
+to 32. Firefox averaged **33.6/40** (235/7). These tasks differ across rounds.
+The average remains below 36. One new high-severity issue resets the clean
+review count to zero.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 4 4 4 4 4 3 3 4 3 3 | 36 | 35 | Compared two fare sheets and resumed the budget. Undo restored prices but no caret. The tab menu did not identify what would reopen. |
+| Jordan | 3 3 4 3 3 3 4 3 4 3 | 33 | 33 | Recovered from a mistyped bookmark search. The filter still looked focused while Page Down scrolled the page. Saving and renaming were hard to distinguish. |
+| Sam | 3 4 4 4 3 3 4 3 3 2 | 33 | 35 | Located and checked a dispatch route at 160%. Its checkmark looked like an empty square. The zoom action was unexplained from the keyboard. |
+| Riley | 3 4 4 3 4 4 4 4 3 4 | 37 | 34 | Reconciled two charges, recovered from a typo and restored the invoice with its comment. Escape kept the yellow highlight after leaving Find. |
+| Casey | 4 4 3 3 3 3 4 4 3 2 | 33 | 32 | Retained a note across task switches. Reopening preserved text but lost editing focus. Hovering the close button showed only a page title. |
+| Heavy daily driver | 4 4 4 4 3 3 4 3 4 3 | 36 | 33 | Managed 24 background quotes and another window. Filtering worked. Visited links, hidden query IDs and repeated window labels made scanning harder. |
+| Firefox convert | 3 4 3 3 3 3 3 4 3 3 | 32 | 33 | Recovered a handover and reopened the schedule. Quick Enter wrapped to the earlier deadline and Ctrl+F cleared the active query. |
+
+The active-tab stripe, Find counts, wrapped results, bookmark recovery hints
+and compact tab menu helped. The arrow tooltips already document Enter and
+Shift+Enter. The detector found one possible padding issue in the address
+field. Captures showed clear insets but confirmed ambiguous long bookmark
+titles. No CDP overlay, screen reader, real profile or restart testing.
+The desktop harness explicitly assigned window focus.
+
+| Priority | ID | Reports | Next action |
+|---|---|---|---|
+| P1 | UX-66 | Sam, reproduced | Draw a visible check and partial mark without relying on an installed symbol font. |
+| P1 | WEB-10, WEB-13 | Two site timeouts in seven trials | Bound style work on local child mutations, check adjacent anchors and measure again. |
+| P2 | UX-67 | Alex, Casey | Return to the same editing position only if the original field is still eligible, empty and unchanged. |
+| P2 | UX-68, UX-69 | Firefox convert | Investigate the wrong deadline on quick Enter. Restore Ctrl+F selection and count while Find is open. |
+| P2 | UX-62, UX-34 | Jordan | Clear the filter focus after navigating within a tab. Label the editable name separately from the completed save. |
+| P2 | UX-70, UX-51 | Sam, detector | Explain the zoom reset on focus. Show enough bookmark title and address to tell October from November. |
+| P2 | UX-48 | Heavy | Local links still lack visited styling. A privacy-safe engine implementation remains necessary. |
+| P3 | UX-71, UX-72 | Alex, Casey, Heavy | Identify the closed tab in the menu, describe the close button and retain distinguishing query IDs in the picker. |
+| P3 | UX-73, UX-74 | Riley, Jordan | Review selection color on Escape, Find miss guidance and transient old-tab identity during new-tab creation. |
+
+### Round 10 · Recognize a choice and resume editing
+
+The [comparison viewer](../../etc/classic/README.md) opens on case 98. Select
+a column heading in **Review** for the seven tasks behind that score.
+Cases 97–111 have paired Classic and Firefox captures.
+
+| Issue | Before | Round 10 | Firefox | Result |
+|---|---|---|---|---|
+| UX-66 | [Square](classic-review/workflows/98-r9.png) | [Tick](classic-review/workflows/98-r10.png) | [Reference](classic-review/workflows/98-ff.png) | At 160%, the selected route, partial route and disabled selection use distinct marks. CSS borders avoid fallback glyphs. Space toggled the first row off again. |
+| UX-67 | [Lost caret](classic-review/workflows/103-r9.png) | [Resumed](classic-review/workflows/103-r10.png) | [Reference](classic-review/workflows/103-ff.png) | Undo a close and type a before b. Classic restored “room 136 ab” with no extra click. Both other captures still read “room 136 b”. |
+| UX-68 | [First result](classic-review/workflows/104-r9.png) | [Second](classic-review/workflows/104-r10.png) | [Reference](classic-review/workflows/104-ff.png) | Click inside the first Cutoff, search for cutoff at 100 ms per key and press Enter. The second deadline is 17:00. |
+| UX-69 | [Empty bar](classic-review/workflows/105-r9.png) | [Selected query](classic-review/workflows/105-r10.png) | [Reference](classic-review/workflows/105-ff.png) | Ctrl+F keeps the count and selects the active query. Shift+Enter returns to the first deadline. |
+| UX-34 | [First save](classic-review/workflows/107-r9.png) | [Labeled field](classic-review/workflows/107-r10.png) | [Reference](classic-review/workflows/107-ff.png) | The name field identifies what typing changes. The action changes from a saved confirmation to saving an edit. |
+| UX-51, UX-62 | [Sidebar](classic-review/workflows/110-r9.png) | [Preview](classic-review/workflows/110-r10.png) | [Reference](classic-review/workflows/110-ff.png) | Down after a filter shows title and destination beside the list. Activating the bookmark releases sidebar focus. Pointer activation also cleared it. |
+| UX-70 | [Zoom](classic-review/workflows/100-r9.png) | [Reset hint](classic-review/workflows/100-r10.png) | [Reference](classic-review/workflows/100-ff.png) | Tabbing to 160% shows the reset action and shortcut. |
+| UX-71, UX-72 | [Menu](classic-review/workflows/101-r9.png) | [Named tab](classic-review/workflows/101-r10.png) | [Reference](classic-review/workflows/101-ff.png) | Reopen names the tab. The [close tooltip](classic-review/workflows/109-r10.png) names the action. Local tab search keeps query IDs and groups results by window. |
+
+**Recovery limits.** Only eligible captured fields can receive the prior
+selection. Tests preserved a different focus choice and newer text, skipped
+an invisible input and retained login and autocomplete exclusions. The
+same-URL and ten-minute limits still apply. Script-managed editors, restart
+and accessibility technology remain unverified.
+
+**Find limits.** The old search started from a collapsed caret two characters
+into the first match. The first candidate ignored that caret but reused the
+previous result number after reload, even after Ctrl+Home. The release keeps
+that number only within a search to support typo correction. All three quick
+trials from the top found result two. With automatic scroll restoration and
+no Ctrl+Home, the sequence was two, one, two. Classic prioritizes the current
+reading position and wraps from the lower viewport. Firefox gave two, two,
+two. Keep this difference on UX-68. UX-48 and UX-73–74 remain open.
+
+#### WEB-10 and WEB-13 · Cost of updating one card
+
+Previously a child change inside a relative selector search could request a
+restyle of the entire document. The prototype chooses the highest potentially
+affected ancestor, including the parent of possible sibling anchors. It keeps
+the document fallback for shadow boundaries. Layout workers now share the
+child marker atomically.
+
+[Local trials](classic-review/selector-performance.tsv) used alternating runs
+of Round 9 and the isolated selector build (`31778baa86a5`). Three runs of
+24 measured mutations per size, with two warmups each, verified parent,
+descendant and sibling styling. Median of the per-run lower medians went from
+3.18 to 1.77 ms beside 500 rows and from 12.44 to 7.13 ms beside 2,000.
+The [fixture](../../etc/classic/selector-mutations.html) forces layout too.
+
+**Keep relative selectors experimental.** Seven paired visits per version
+improved from five to seven successful focus checks and five to six returns.
+Driver captures fell from four to three. Twitch still timed out on scroll.
+IKEA's layout separated the cards, but the photos were missing. Its driver
+response took 4,506 ms following a capture timeout, with 217 ms inside
+focus. Figma timed out on capture in the second run. Load events were
+missing on three Classic visits in each run. These are shared-machine,
+live-content observations. Causality is unresolved.
+
+#### Website and release checks
+
+[All attempts](classic-review/metrics.tsv) and [both clocks](classic-review/focus-timing.tsv)
+include timeouts. The eleven-site default-settings candidate (`3691a299a4f6`)
+focused and returned on eleven sites, up from nine in Round 8 and seven in the
+original subset. Eight scrolled, up from seven and five. Median driver times
+were 70.4 ms in Classic and 21.3 ms in Firefox. The original Classic median
+was 38.9 ms on just seven responses. The Guardian, Reddit and Amazon needed
+desktop captures. Firefox received a continuation page from Amazon.
+
+The final five-site repeat (`round10-verified`, `03118033d98d`) captured and
+focused all five in each browser. Two could scroll. Classic returned on all
+five and Firefox on four. Classic median response was 23.3 ms vs 16.6 ms.
+Default Classic still hid most of GitLab and collapsed IKEA's gallery. Both
+lacked load events. Twitch and YouTube navigation completed. This does not
+check streaming quality.
+
+* The release build succeeded in 33 seconds after the Find adjustment. The
+  preceding builds took 8 min 56 s for the selector prototype and 1 min 52 s
+  for the integrated candidate.
+* All 44 shell unit tests, 125 frontend checks, 17 Find checks and 10 recovery
+  checks passed. The desktop regression verified reload, Find, Enter and Back.
+  Firefox displayed the updated review, portable comparison and site filter.
+* All [291 WPT files](measurement-notes.md#21-december-2026-checkbox-appearance-and-relational-restyles)
+  matched expectations. The README corrects the transposed Firefox and Armature
+  columns from Round 9. Format, Ruff and diff checks passed. Tidy still reports
+  pre-existing EyeDropper and dependency issues. The local coop.rs change stayed isolated.
+* `improvement/classic-daily-driver` contains `8503dfc7c66` (selector scope),
+  `10145f7a2c6` (checkboxes), `f592886b6d4` (Classic) and `24529d864b6` (viewer and evidence).
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`

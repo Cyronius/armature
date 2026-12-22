@@ -1,5 +1,34 @@
 # Armature: how the conformance numbers were measured
 
+## 21 December 2026 checkbox appearance and relational restyles
+
+Linux with software rendering and two workers. The matched ten checkbox files
+include the following tests (all names end in `.html`).
+
+* `css/css-ui/` includes `accent-color-checkbox-checked-001`, `appearance-checkbox-001`
+  and `webkit-appearance-checkbox-001`.
+* `html/rendering/widgets/` includes `input-checkbox-appearance-none-dynamic-crash`,
+  `input-checkbox-disabled-checked`, `input-checkbox-no-centering` and `input-checkbox-zero-size`.
+* `html/semantics/forms/the-input-element/` includes `checkbox`, `checkbox-click-events`
+  and `input-type-checkbox`.
+
+Each file contributes its fraction of passing subtests or its own result.
+Round 9 (`ad99b21d09f`) and the Round 10 release (binary SHA-256 prefix
+`03118033d98d`) scored 70.00%. The [Firefox 161.0 report][timing-firefox-report]
+scored 100.00% on the same IDs. All 17 scripted subtests passed in both.
+The three remaining Armature failures cover accent color, centering and
+zero dimensions. The headed test separately verifies that the mark itself
+is readable without the checkmark font glyph.
+
+The release repeated all 281 files from Round 9 with the ten new files.
+All 291 matched expectations in 106.1 s. All 4,158 file and subtest
+statuses were identical to the combined reference runs. Stylo relative
+selectors are enabled by WPT. The 145 invalidation files still score
+86.00%, and the 26 relational selector files score 96.15%. The local
+neighbor-insertion test also passed. No expectation changes. The previous
+full-suite score stands. The README now orders the console and keyboard
+activation columns correctly, Firefox first. Their numbers did not change.
+
 ## 21 December 2026 console and keyboard activation
 
 On Linux with software rendering and two workers, the Round 8 release

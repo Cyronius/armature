@@ -105,8 +105,9 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
-| [Console](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 19 | 62.41% | 73.68% |
-| [Keyboard activation](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 1 | 25.00% | 100.00% |
+| [Checkbox appearance and activation](docs/armature/measurement-notes.md#21-december-2026-checkbox-appearance-and-relational-restyles) | 10 | 100.00% | 70.00% |
+| [Console](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 19 | 73.68% | 62.41% |
+| [Keyboard activation](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 1 | 100.00% | 25.00% |
 | [Escape and dialog cancellation](docs/armature/measurement-notes.md#21-december-2026-escape-and-dialog-cancellation) | 10 | 100.00% | 100.00% |
 | [Selector invalidation](docs/armature/measurement-notes.md#21-december-2026-selector-invalidation-and-find) | 145 | 96.87% | 86.00% |
 | [Selection API](docs/armature/measurement-notes.md#21-december-2026-selector-invalidation-and-find) | 4 | 100.00% | 75.00% |
@@ -979,7 +980,8 @@ windows with their tab histories and selected tab. It excludes private windows a
   Closing the selected tab chooses its right neighbor when available, then the left.
   Single tabs reopen in position. Undo retains adjacent same-document anchor steps.
   For ten minutes, Undo or an ordinary reload can restore a reading position and
-  text in eligible blank fields at the same URL. These snapshots stay in memory in the regular
+  text in eligible blank fields at the same URL. The last editor can regain its selection and caret
+  if no other control took focus. These snapshots stay in memory in the regular
   window. Login pages, autocomplete opt-outs and private windows exclude text recovery.
   Dynamic forms and application state can still be lost. A reopened local file can retain
   neighboring file history without adding those paths to the saved session.
@@ -987,6 +989,7 @@ windows with their tab histories and selected tab. It excludes private windows a
   commands in a list under the field, and Enter opens an address or a search (Ctrl/Cmd+Enter or Alt+Enter in a new tab). The
   star or Ctrl/Cmd+D saves the page and selects its name for editing. Press Enter to save a new name.
   Escape keeps the bookmark under its original name. Choose Undo bookmark to remove a new save.
+  Hover a bookmark or focus it from the keyboard to inspect its title and destination.
   To rename or remove a saved bookmark, use the star or right-click its toolbar or sidebar entry.
   Shift+F10 opens the same menu on a focused entry.
   Hover a link or Tab to it to preview its destination.
@@ -995,6 +998,7 @@ windows with their tab histories and selected tab. It excludes private windows a
   Escape hides suggestions first. With suggestions closed, Escape cancels the edit.
 - **Find** (Ctrl/Cmd+F) shows the current match and count inside the toolbar as you type. Enter and
   Shift+Enter move between matches. A new search starts near the current reading position.
+  Press Ctrl/Cmd+F again to select the current query and keep its position.
   Use Match case (Alt+C) and Whole words (Alt+W) to refine the search. Find looks within
   individual text nodes and visible, enabled text, search, telephone and URL inputs
   and textareas. It skips passwords and counts up to 1,000 matches. Ctrl/Cmd+L lets you inspect the address.
