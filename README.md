@@ -105,6 +105,7 @@ in-flight responses.
 
 | Focused conformance run | Tests | Firefox 161.0 | Armature |
 | --- | --: | --: | --: |
+| [Language selectors](docs/armature/measurement-notes.md#21-december-2026-language-and-relational-selectors) | 45 | 97.78% | 100.00% |
 | [Visited selectors and inheritance](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 9 | 88.89% | 88.89% |
 | [CSSOM zoom and resize](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 7 | 100.00% | 85.71% |
 | [Click dispatch and keyboard modifiers](docs/armature/measurement-notes.md#21-december-2026-classic-link-paint-and-zoom) | 11 | 99.38% | 97.18% |
@@ -112,7 +113,7 @@ in-flight responses.
 | [Console](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 19 | 73.68% | 62.41% |
 | [Keyboard activation](docs/armature/measurement-notes.md#21-december-2026-console-and-keyboard-activation) | 1 | 100.00% | 25.00% |
 | [Escape and dialog cancellation](docs/armature/measurement-notes.md#21-december-2026-escape-and-dialog-cancellation) | 10 | 100.00% | 100.00% |
-| [Selector invalidation](docs/armature/measurement-notes.md#21-december-2026-selector-invalidation-and-find) | 145 | 96.87% | 86.00% |
+| [Selector invalidation](docs/armature/measurement-notes.md#21-december-2026-language-and-relational-selectors) | 145 | 96.87% | 86.69% |
 | [Selection API](docs/armature/measurement-notes.md#21-december-2026-selector-invalidation-and-find) | 4 | 100.00% | 75.00% |
 | [Relational selectors](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 26 | 100.00% | 96.15% |
 | [Keyboard scrolling and fragment focus](docs/armature/measurement-notes.md#21-december-2026-relational-selectors-and-keyboard-navigation) | 2 | 100.00% | 50.00% |
@@ -787,6 +788,11 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
   Ten older SVG shape reftests also pass consistently after earlier geometry and stroke work;
   their stale failure expectations are removed. All 36 `svg/shapes` files and the combined
   162-file shapes, interaction and SVG types run match expectations.
+- **Inherited language and relative selectors**. Changing `lang` or `xml:lang` now
+  updates descendants that can match a different `:lang()`, even when the ancestor's
+  computed style stays the same. Subject-only `:has()` changes can stay local.
+  Sibling searches, non-subject anchors and filtered sibling indexes still include
+  neighboring subtrees.
 - **Filtered child selector invalidation**: Attribute and pseudo-class state changes now restyle
   siblings whose index may change under `:nth-child(... of <selector>)` or
   `:nth-last-child(... of <selector>)`, including direct children of shadow roots and descendants
@@ -957,6 +963,9 @@ Classic keeps a tab strip and a toolbar at the top of the window: Back, Forward,
 searches, Downloads, the sidebar button and the menu. Use Alt, Alt+F or F10 to open the menu.
 The arrow at the left of the tab strip opens tab search (Ctrl+Shift+A). Type part of a title or URL,
 then press Enter to switch. Regular windows also list matches from other regular windows.
+In Classic, type `%` and a space in the address field to search only open tabs.
+Enter stays in tab search if nothing matches. The menu's **Commands and shortcuts**
+list accepts both names and shortcuts such as `Ctrl+L`.
 The tab search button shows the tab count when the strip overflows.
 The desktop controls whether another window can take focus. The wheel and arrows scroll the strip.
 Middle-click or Ctrl+click a link to open it in the background. Adding Shift brings the new tab forward.
@@ -985,7 +994,8 @@ windows with their tab histories and selected tab. It excludes private windows a
   Classic asks before closing a group or all other tabs. Click **Undo close** or press Ctrl/Cmd+Shift+T
   once to reopen the recoverable tabs together, including their groups and navigation history.
   Closing the selected tab chooses its right neighbor when available, then the left.
-  Single tabs reopen in position. Undo retains adjacent same-document anchor steps.
+  Single tabs reopen in position. A temporary **Undo close** button also appears
+  for a single recoverable close. Undo retains adjacent same-document anchor steps.
   For ten minutes, Undo or an ordinary reload can restore a reading position and
   text in eligible blank fields at the same URL. The last editor can regain its selection and caret
   if no other control took focus. These snapshots stay in memory in the regular
@@ -1007,6 +1017,8 @@ windows with their tab histories and selected tab. It excludes private windows a
 - **Find** (Ctrl/Cmd+F) shows the current match and count inside the toolbar as you type. Enter and
   Shift+Enter move between matches. A new search starts near the current reading position.
   Press Ctrl/Cmd+F again to select the current query and keep its position.
+  After Escape, reopening Find on the same page selects the last query and
+  restores its filters and last count. Enter checks the page again.
   If a filter leaves no matches, choose **Clear filters** on wide windows to retry the same text.
   Use Match case (Alt+C) and Whole words (Alt+W) to refine the search. Find looks within
   individual text nodes and visible, enabled text, search, telephone and URL inputs
@@ -1122,8 +1134,8 @@ the [WebNN notes](docs/armature/webnn.md).
 Per-area detail (what changed, what is still missing) is in [docs/armature](docs/armature/README.md), along with how the
 numbers above were measured.
 
-- Relative selectors remain experimental. Style updates now reach newly inserted nodes when a
-  change elsewhere widens the traversal. Some dynamic matches still fail. Enabling the preference
+- Relative selectors remain experimental. A card matching `.card:has(img)` can restyle
+  without changing its neighbors. Some dynamic matches still fail. Enabling the preference
   can cause long pauses on large pages. See the [desktop trials](docs/armature/classic-usability.md#web-11--the-missing-style-path).
 - CSS counter support still lacks some predefined and custom numbering systems, counter-style descriptors, and
   `CSSCounterStyleRule` mutation. Four reversed-list counter scope reftests still fail.

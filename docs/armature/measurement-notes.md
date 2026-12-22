@@ -1,5 +1,36 @@
 # Armature: how the conformance numbers were measured
 
+## 21 December 2026 language and relational selectors
+
+Round 12 repeated the 318 files from the previous round and added all
+45 test IDs in `css/selectors/i18n/`. Linux software rendering, two WPT
+workers, release SHA-256 prefix `da10687821a7`, 116.8 seconds. The 363
+files include one local test. Each public file contributes the proportion
+of its passing subtests, or the file status for tests without subtests.
+Firefox uses the same IDs from the [Firefox 161.0 report][timing-firefox-report].
+
+* Language selectors scored 100.00% in Armature and 97.78% in Firefox.
+  The latter failed `lang-pseudo-class-across-shadow-boundaries.html`.
+* All 145 files in `css/selectors/invalidation/` scored 86.69%, up from
+  86.00%. Firefox scored 96.87%. The document element language reftest
+  failed twice on the previous release and passed twice here. Removed
+  its stale failure expectation using a single-file log. The 26 public
+  `css/selectors/has-*.html` cases retained 96.15% against 100.00%.
+* The local `_mozilla/css/has-new-sibling.html` now also exercises
+  reparenting, filtered sibling positions and inherited HTML and XML
+  language changes. The language check failed against the old release.
+  All four subtests pass. Local cases have no effect on either score.
+
+The first candidate `fbf3f7705da8` regressed
+`css/selectors/invalidation/lang-pseudo-class-in-has.html`. A smaller
+test removed a neighboring insertion that had masked missing descendant
+restyles. The final build passes both language reftests. The two public
+tests and the expanded local test all met expectations on a separate
+repeat after updating metadata. Across 4,552 file and subtest outcomes
+compared with the previous release and its extra controls, two failures
+became passes and there were no other status changes. WEB-17 still fails
+with the same image hash as Round 11. The full-suite total is unchanged.
+
 ## 21 December 2026 Classic link paint and zoom
 
 Round 11 used two WPT workers on Linux with software rendering. The release

@@ -1350,6 +1350,160 @@ Measure before optimizing additional style work. P1 work remains on the
 project and shopping grids. Preserve adverse results and recheck functional
 actions even on visually similar pages.
 
+### Independent review of Round 11 · 1d61447ba5d
+
+Method: dual-agent (A: alex11, jordan11, sam11, riley11, casey11, heavy11, convert11 · B: detector11)
+
+Classic averaged **35.1/40** (246/7), up from 34.7. The minimum rose from 30
+to 32. Firefox averaged **33.3/40** (233/7). This is the first consecutive
+review without a new P0 or P1 after the Round 10 zoom problem. Both the
+36-point average and a second clean review remain outstanding.
+
+| Persona | Classic H1–10 | Classic | Firefox | Task and friction |
+|---|---|---:|---:|---|
+| Alex | 4 4 4 3 3 3 4 4 3 3 | 35 | 34 | Recovered the gate and a focused dispatch note. Two links reverted to blue after reopening the list. |
+| Jordan | 3 4 4 3 3 3 3 4 3 2 | 32 | 31 | Corrected a meal search, chose meal B and finished the note. Reopening Find left the old highlight under an empty query. Could not find Help. |
+| Sam | 3 4 4 3 4 3 4 4 4 3 | 36 | 32 | Found Zoe, followed the handover link at 200% and returned. Tabbing past Menu gave no focus cue. The sidebar icon had no keyboard hint. |
+| Riley | 3 4 4 3 4 3 4 4 4 3 | 36 | 34 | A 99-row lookup, reopen, reload and Back preserved the handoff text. Reopening lost the visited color. Closing offered no visible Undo. |
+| Casey | 3 4 4 4 4 3 4 4 3 3 | 36 | 34 | Found the second shipment after an interruption. Find focus and the note survived. A link preview remained after scrolling, and Undo was hard to find. |
+| Heavy daily driver | 4 4 4 3 3 3 3 4 4 3 | 35 | 35 | Worked through 24 reports and a two-window schedule. The tab list filtered immediately. The % prefix offered a web search. Reopen moved a neighbor out of view. |
+| Firefox convert | 4 4 4 3 4 3 4 4 3 3 | 36 | 33 | Copied the deadline URL, restored the source and resumed the note at its caret. Background close buttons were hidden. Wanted a next step on a Find miss. |
+
+The seven reviewers worked independently in new 1000 × 740 Linux desktops
+with temporary profiles. They chose local tasks and inspected both browsers.
+The harness assigned initial focus. These workflows do not establish assistive
+technology support, restart behavior or all-day reliability. Active tab accents,
+draft recovery and legible counts helped. Firefox clipped some Find messages
+at this size. The detector saw distinct names on the strip but identical
+truncation in tab search at 480 and 640 px. Its one static padding warning
+did not correspond to clipped input text on screen. No CDP or overlay.
+
+| Priority | ID | Reports | Action |
+|---|---|---|---|
+| P2 | UX-80 | Heavy, reproduced | Tab query could become a web search. Use % and a space to search open tabs. A miss should stay local. |
+| P2 | UX-81 | Jordan, reproduced | Reopening Find lost the query. Restore the selected term, settings and count on this page. Avoid scrolling on reopen. |
+| P2 | UX-82 | Sam, reproduced | No cue from toolbar to page. Label toolbar controls and indicate when the page receives focus. |
+| P2 | UX-83 | Casey and Riley | Missing one-click Undo. Show a short-lived button tied to the newest single close. Keep the menu and Ctrl+Shift+T. |
+| P2 | UX-84 | Casey, reproduced | Stale link preview after Find. Clear the old destination on Find and when leaving a tab. |
+| P2 | UX-48 | Alex and Riley | Reopening lost visited colors. Still open. Preserve visual history without exposing destinations through script or shared storage. |
+| P2 | UX-85 | Convert, reproduced | Hidden background close button. Show close buttons when the strip has room. |
+| P2 | UX-77 | Detector | Tab search hid distinguishing words. Show the title differences in the tab list as well as the strip. |
+| P3 | UX-86 | Jordan | Hard to discover shortcuts. Make the command list searchable by chord. A full Help guide remains open. |
+| P3 | UX-87 | Heavy | Neighbor slid out of view. Investigate strip scroll anchoring when reopening near the end of a long list. |
+| P3 | UX-74 | Convert | No next step after a plain Find miss. Clear filters is available for restricted searches. Test short recovery advice for ordinary misses. |
+
+### Round 12 · Returning to work
+
+Use **Review** for the seven independent assessments and their scores.
+In **Browser workflows**, press **F** to switch the left image between
+the previous Classic and Firefox. The right side keeps the current task.
+The viewer has 145 comparisons.
+
+| ID | Previous | Round 12 | Firefox | What to check |
+|---|---|---|---|---|
+| UX-81 | [Before](classic-review/workflows/133-r11.png) | [After](classic-review/workflows/133-r12.png) | [Reference](classic-review/workflows/133-ff.png) | Search for expr, advance to row 24, press Escape and reopen Find. The selected term and 2 of 3 count return without moving the page. |
+| UX-80 | [Before](classic-review/workflows/134-r11.png) | [After](classic-review/workflows/134-r12.png) | [Reference](classic-review/workflows/134-ff.png) | Ctrl+L and `% delivery 02` offer a tab switch. Enter selects the delivery sheet. In Firefox use Down then Enter. Enter alone left the Firefox list open in the initial run. |
+| UX-83 | [Before](classic-review/workflows/136-r11.png) | [After](classic-review/workflows/136-r12.png) | [Reference](classic-review/workflows/136-ff.png) | Ctrl+W offers Undo close immediately. Click it to undo this close. Ctrl+Shift+T also works. |
+| UX-82 | [Before](classic-review/workflows/142-r11.png) | [After](classic-review/workflows/142-r12.png) | [Reference](classic-review/workflows/142-ff.png) | Tab out of the toolbar at 200%. A brief page focus message precedes the first link. The sidebar has a keyboard tooltip. Firefox has a different focus order. |
+| UX-77 | [Before](classic-review/workflows/143-r11.png) | [After](classic-review/workflows/143-r12.png) | [Reference](classic-review/workflows/143-ff.png) | Find Dockside and Westfield in two nearly identical January schedule names. |
+| UX-48 | [Before](classic-review/workflows/138-r11.png) | [After](classic-review/workflows/138-r12.png) | [Reference](classic-review/workflows/138-ff.png) | Still open. The colors on both links reset after closing and restoring the original list. |
+
+UX-84 clears a stale link preview when Find changes the reading position.
+A stationary pointer does not necessarily refresh to the new destination.
+UX-85 keeps close buttons visible on wide background tabs. UX-86 names
+the commands and shortcuts list and makes it searchable by key. A dedicated
+help guide, an ordinary Find miss suggestion and strip anchoring on reopen
+remain open. The Find count is a snapshot. Enter checks the live page.
+Navigating, loading or closing the tab drops the snapshot.
+
+#### WEB-10 and WEB-19 · Scope of a style update
+
+A subject like `.card:has(.badge)` can change when the badge is removed.
+Only that card and its descendants need a fresh style in the simple case.
+Retain broader invalidation for preceding siblings, non-subject anchors,
+filtered sibling positions and shadow trees. Avoid repeatedly writing
+selector bits that are already present. Moving an element still records
+its flags on the new parent.
+
+The first release exposed a regression. Changing an inherited language
+left red descendants in two sections of the language reftest. The old
+release restyled those sections only because a third section happened to
+gain a child. Removing that unrelated append made both versions fail.
+A new local check on the old release got zero padding instead of 23 px.
+Record the descendant restyle when the language changes, including
+`xml:lang`. Keep this regression in the local WPT.
+
+The [local trials](classic-review/selector-scope.tsv) use three alternating
+fresh sessions per binary. The first candidate reduced the median of the
+three 2,000-row list medians from 12.79 to 6.86 ms. The sibling control
+changed from 7.00 to 6.94 ms. These shared-machine samples include forced
+layout. They do not measure time to load a website.
+
+#### WEB-13 · Empty cards can be late photos
+
+The separate `round12-probe` and `round12-after` trials enabled `:has()`
+on sites 2, 7, 9, 11, 12, 29, 31, 33, 43 and 49. They compare the
+Round 11 release with the first Round 12 candidate. Both focused nine
+controls, returned after six scrolls, and observed seven complete loads.
+Direct captures went from eight to nine. Driver focus median fell from
+55.7 to 42.3 ms but only four of nine comparable sites improved. In-page
+focus rose from 5.5 to 6.7 ms and the median process tree went from 561 to
+559 MiB. Only one of seven complete loads was faster. Shared-machine work,
+server variance and different media frames limit attribution. IKEA timed
+out on focus in both. Keep the preference experimental.
+
+A second diagnostic omitted the driver screenshot. It counted images
+with a positive natural width and a bounding rectangle intersecting the
+viewport. On IKEA, both browsers had 12 of 12. The lead rectangle was
+586 × 684 at (48, 250) with a 640 px source in each. Classic reached
+the initial inspection at 13,174 ms against 2,412 in Firefox. Classic
+took 2,697 ms for the later driver interaction, including 221 ms inside
+focus. A separate window at 3, 8, 15, 25 and 40 seconds showed a blank
+page, empty cards, partial photographs, then a filled gallery in both
+last frames. Choose **Compare loading** for site 29. These additional
+frames do not replace the original timeout or eight-second capture.
+
+On Al Jazeera the inspection found only two image rectangles in view in
+Classic against eight in Firefox. The side photos were still absent at
+40 seconds. The video showed MEDIA_ERR_DECODE in that visit. Bing had
+zero in-view images despite 27 with a natural width, against 11 in view
+in Firefox. Investigate placement and visibility before attributing these
+gaps to image decoding. GitLab's visible image counts were nine each,
+but the sidebar information still displaced the file list.
+
+#### Verification and remaining work
+
+On `origin/improvement/classic-daily-driver` the engine change is
+`50ba0dfcffd`, regression coverage and corrected expectation `410ee435184`,
+Classic `6532c3dce1b` and the viewer and evidence `dcda4be57b0`.
+The first isolated release took 8m50s, the shell refresh 31s and the
+language correction 8m42s. The unrelated local edit in
+`components/script/coop.rs` was excluded. The resulting executable
+(`da10687821a7`) passed 44 shell unit tests, 150 interface checks, 17 Find
+checks, ten recovery checks and the real desktop regression workflow.
+All 15 new comparison steps use this last release. The 2,000-row list
+repeat went from 12.25 to 6.75 ms, with both sibling controls at 6.72 ms.
+The [expanded WPT run](measurement-notes.md#21-december-2026-language-and-relational-selectors)
+had two new passes in 4,552 matching outcomes. The earlier CSS zoom
+failure remains. Formatting, Ruff and diff checks passed. Tidy still
+reports EyeDropper documentation and WebIDL formatting and dependency
+policy issues in Cargo.lock and deny.toml.
+
+The default release repeated the same ten websites as the experiments.
+All ten focused and seven scrolled and returned, matching the last full
+Round 11 run on those sites. Direct screenshots rose from eight to nine.
+Figma used the separate desktop capture. Its driver focus probe took
+4,036 ms, with 6.1 ms in the actual focus call. On the ten pairs, the
+median driver response worsened from 60.2 to 100.8 ms even as in-page
+probe time fell from 14.6 to 9.1 ms. Eight complete load pairs rose from
+1,950.5 to 1,969.5 ms. The ten-site RSS median decreased from 560.5 to
+557.5 MiB. Firefox's corresponding measurements were 22.3 ms, 9.5 ms,
+1,503.5 ms (ten loads) and 1,503 MiB. See the [measurement ledger](classic-review/metrics.tsv)
+and [separate clocks](classic-review/focus-timing.tsv). Shared-machine
+conditions included other tests. GitLab's project strip and IKEA's collapsed
+grid remain P1 problems. Focus on IKEA still used 227 ms inside the page.
+This targeted run leaves the most recent full cohort at Round 11.
+
 ## Earlier investigation
 
 20 December 2026 · Desktop review at `66a630e6e20`
