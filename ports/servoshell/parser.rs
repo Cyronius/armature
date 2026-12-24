@@ -98,7 +98,11 @@ fn try_as_domain(request: &str) -> Option<ServoUrl> {
     if !request.chars().any(char::is_whitespace) &&
         (is_reg_domain(request) || is_domain_like(request))
     {
-        return ServoUrl::parse(&format!("https://{}", request)).ok();
+        // A bare IPv4 address is nearly always a device or server without a certificate.
+        let host = request.split([':', '/']).next().unwrap_or_default();
+        let is_address = host.parse::<std::net::Ipv4Addr>().is_ok();
+        let scheme = if is_address { "http" } else { "https" };
+        return ServoUrl::parse(&format!("{scheme}://{request}")).ok();
     }
     None
 }

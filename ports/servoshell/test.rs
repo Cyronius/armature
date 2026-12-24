@@ -618,3 +618,11 @@ mod web_chrome {
         }
     }
 }
+
+#[test]
+fn test_url_ipv4_address_uses_http() {
+    let result = location_bar_input_to_url("192.168.1.1:8080/setup", "").unwrap();
+    assert_eq!(result.as_str(), "http://192.168.1.1:8080/setup");
+    let result = location_bar_input_to_url("1.example.com/a", "").unwrap();
+    assert_eq!(result.as_str(), "https://1.example.com/a");
+}
