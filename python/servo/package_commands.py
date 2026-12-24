@@ -363,10 +363,10 @@ class PackageCommands(CommandBase):
             shutil.copy(binary_path, dir_to_temp)
             copy_windows_dependencies(target_dir, dir_to_temp)
 
-            # generate ServoShell.wxs
+            # generate Armature MSI installer definition
             import mako.template
 
-            template_path = path.join(dir_to_root, "support", "windows", "ServoShell.wxs.mako")
+            template_path = path.join(dir_to_root, "support", "windows", "servoshell.wxs.mako")
             template = mako.template.Template(open(template_path).read())
             wxs_path = path.join(dir_to_msi, "Installer.wxs")
             open(wxs_path, "w").write(
@@ -389,7 +389,7 @@ class PackageCommands(CommandBase):
                 print("WiX build exited with return value %d" % e.returncode)
                 return e.returncode
             dir_to_installer = path.join(dir_to_msi, "Installer.msi")
-            print("Packaged Servo into " + dir_to_installer)
+            print("Packaged Armature into " + dir_to_installer)
 
             # Register the WiX extension used by the bundle below. The extension is fetched
             # from NuGet and cached under %USERPROFILE%\.wix\extensions. Pin the version to
@@ -414,10 +414,10 @@ class PackageCommands(CommandBase):
                 )
                 return result.returncode
 
-            # Generate bundle with Servo installer.
+            # Generate bundle with Armature installer.
             print("Creating bundle")
-            shutil.copy(path.join(dir_to_root, "support", "windows", "ServoShell.wxs"), dir_to_msi)
-            bundle_wxs_path = path.join(dir_to_msi, "ServoShell.wxs")
+            shutil.copy(path.join(dir_to_root, "support", "windows", "Armature.wxs"), dir_to_msi)
+            bundle_wxs_path = path.join(dir_to_msi, "Armature.wxs")
             try:
                 with cd(dir_to_msi):
                     subprocess.check_call(
@@ -434,12 +434,12 @@ class PackageCommands(CommandBase):
             except subprocess.CalledProcessError as e:
                 print("WiX build exited with return value %d" % e.returncode)
                 return e.returncode
-            print("Packaged Servo into " + path.join(dir_to_msi, "ServoShell.exe"))
+            print("Packaged Armature into " + path.join(dir_to_msi, "Armature.exe"))
 
             print("Creating ZIP")
-            zip_path = path.join(dir_to_msi, "ServoShell.zip")
-            archive_deterministically(dir_to_temp, zip_path, prepend_path="servo/")
-            print("Packaged Servo into " + zip_path)
+            zip_path = path.join(dir_to_msi, "Armature.zip")
+            archive_deterministically(dir_to_temp, zip_path, prepend_path="armature/")
+            print("Packaged Armature into " + zip_path)
 
             print("Cleaning up")
             delete(dir_to_temp)
@@ -511,8 +511,19 @@ class PackageCommands(CommandBase):
             hdc_path = path.join(env["OHOS_SDK_NATIVE"], "../", "toolchains", "hdc")
             exec_command = [hdc_path, "install", "-r", pkg_path]
         elif is_windows():
-            pkg_path = path.join(path.dirname(binary_path), "msi", "Servo.msi")
-            exec_command = ["msiexec", "/i", pkg_path]
+            msi_dir = path.join(path.dirname(binary_path), "msi")
+            bundle_path = path.join(msi_dir, "Armature.exe")
+            msi_path = path.join(msi_dir, "Installer.msi")
+            if path.exists(bundle_path):
+                pkg_path = bundle_path
+                exec_command = [pkg_path]
+            elif path.exists(msi_path):
+                pkg_path = msi_path
+                exec_command = ["msiexec", "/i", pkg_path]
+            else:
+                # Default to the bundle produced by `mach package`.
+                pkg_path = bundle_path
+                exec_command = [pkg_path]
         else:
             print("install command not supported for the current target")
             return 1

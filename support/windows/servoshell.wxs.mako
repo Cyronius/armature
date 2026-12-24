@@ -1,50 +1,48 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="Servo Tech Demo"
-           Manufacturer="The Servo Authors"
-           UpgradeCode="060cd15d-eab1-4614-b438-3988e3efdcf1"
+  <Package Name="Armature"
+           Manufacturer="The Armature Project"
+           UpgradeCode="f4a9d8e2-7c3b-4f1a-9d6e-2b8c5a1f0e3d"
            Language="1033"
            Codepage="1252"
            Version="0.7.0"
            InstallerVersion="200">
     <SummaryInformation Keywords="Installer"
-                        Description="Servo Tech Demo Installer"
-                        Manufacturer="The Servo Authors"/>
+                        Description="Armature Installer"
+                        Manufacturer="The Armature Project"/>
     <MajorUpgrade AllowDowngrades="yes"/>
     <Media Id="1"
-           Cabinet="Servo.cab"
+           Cabinet="Armature.cab"
            EmbedCab="yes"/>
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="Servo" Name="Servo">
-        <Directory Id="INSTALLDIR" Name="Servo Tech Demo">
-            <Component Id="Servo"
-                       Guid="95bcea71-78bb-4ec8-9766-44bc01443840"
-                       Bitness="always64">
-              <File Id="ServoEXE"
-                    Name="servoshell.exe"
-                    DiskId="1"
-                    Source="${windowize(exe_path)}\servoshell.exe"
-                    KeyPath="yes">
-              </File>
-	            ${include_dependencies()}
-            </Component>
+      <Directory Id="INSTALLDIR" Name="Armature">
+        <Component Id="Servo"
+                   Guid="95bcea71-78bb-4ec8-9766-44bc01443840"
+                   Bitness="always64">
+          <File Id="ServoEXE"
+                Name="servoshell.exe"
+                DiskId="1"
+                Source="${windowize(exe_path)}\servoshell.exe"
+                KeyPath="yes">
+          </File>
+          ${include_dependencies()}
+        </Component>
 
-            ${include_directory(resources_path, "resources")}
-          </Directory>
-        </Directory>
-      </StandardDirectory>
+        ${include_directory(resources_path, "resources")}
+      </Directory>
+    </StandardDirectory>
 
       <StandardDirectory Id="ProgramMenuFolder">
-        <Directory Id="ProgramMenuDir" Name="Servo Tech Demo">
+        <Directory Id="ProgramMenuDir" Name="Armature">
           <Component Id="ProgramMenuDir" Guid="e04737ce-16eb-4977-9b4c-ed2db8a5a77d">
             <RemoveFolder Id="ProgramMenuDir" On="both"/>
             <RegistryValue Root="HKCU"
-                           Key="Software\Servo\Servo Tech Demo"
+                           Key="Software\Armature\Armature"
                            Type="string"
                            Value=""
                            KeyPath="yes"/>
-            <Shortcut Id="StartMenuServoTechDemo"
+            <Shortcut Id="StartMenuArmature"
               Directory="ProgramMenuDir"
-              Name="Servo Tech Demo"
+              Name="Armature"
               Target="[INSTALLDIR]servoshell.exe"
               WorkingDirectory="INSTALLDIR"
               Icon="servoshell.exe"/>
