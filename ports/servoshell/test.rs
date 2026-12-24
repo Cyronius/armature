@@ -626,3 +626,16 @@ fn test_url_ipv4_address_uses_http() {
     let result = location_bar_input_to_url("1.example.com/a", "").unwrap();
     assert_eq!(result.as_str(), "https://1.example.com/a");
 }
+
+#[test]
+fn test_url_words_with_colon_are_searched() {
+    let searched = |input| {
+        let url = location_bar_input_to_url(input, "https://search.example/?q=%s").unwrap();
+        url.as_str().starts_with("https://search.example/")
+    };
+    assert!(searched("foo:bar"));
+    assert!(searched("todo: buy milk"));
+    assert!(!searched("servo:newtab"));
+    assert!(!searched("data:text/html,hi"));
+    assert!(!searched("localhost:8000"));
+}

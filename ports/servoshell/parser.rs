@@ -66,6 +66,9 @@ pub fn get_default_url(
     new_url.or(pref_url).or(blank_url).unwrap()
 }
 
+/// The schemes without `//` that the engine can open.
+const OPAQUE_SCHEMES: [&str; 6] = ["about", "blob", "data", "javascript", "resource", "servo"];
+
 /// Interpret an input URL.
 ///
 /// If this is not a valid URL, try to "fix" it by adding a scheme or if all else fails,
@@ -77,6 +80,12 @@ pub(crate) fn location_bar_input_to_url(request: &str, searchpage: &str) -> Opti
         match (url.scheme(), url.host(), url.to_file_path()) {
             (scheme, None, Err(_)) if is_localhost(scheme) || is_domain_like(scheme) => {
                 ServoUrl::parse(&format!("http://{}:{}", scheme, url.path())).ok()
+            },
+            // Words with a colon, such as "todo: milk", parse as an address that nothing can open.
+            (scheme, ..)
+                if url.as_url().cannot_be_a_base() && !OPAQUE_SCHEMES.contains(&scheme) =>
+            {
+                try_as_search_page(request, searchpage)
             },
             _ => Some(url),
         }
