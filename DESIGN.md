@@ -520,9 +520,9 @@ between: the plain keys are Slate, the `daylight-` keys are Daylight.
   and segment, and plain dialog buttons.
 - **Field** (`field`): where text is typed or a value is set: the address field, the sidebar's filter, the home
   search box, dialog inputs, the track of a switch and of a segmented control, and the Chromeless tray.
-- **Edge** (`line`): dividers between regions (under the toolbar, beside the sidebar), the address field's border,
-  the ring around the selected tab, card borders, scrollbar thumbs, and the edge of a Chromeless surface.
-- **Strong Edge** (`line-strong`): the edge that has to be seen. Every Classic popup's border, the borders of the
+- **Edge** (`line`): dividers between regions (under the toolbar, beside the sidebar), the ring around the selected tab, card borders, scrollbar thumbs, and the edge of a Chromeless surface.
+- **Strong Edge** (`line-strong`): the edge that has to be seen. Every Classic popup's border, the ring around a
+  list's selected row, the border of every field that takes text (address, dialog, editor, drawer), of the
   sidebar filter, the home search box, switches, segmented controls and Settings buttons, key caps, and the dashed
   outlines of arranging mode.
 - **Text** (`text`), **Dim** (`dim`) for icons, unselected tabs and secondary controls, **Faint** (`faint`) for
@@ -624,7 +624,8 @@ regions, each opaque, so the page shows everywhere else.
 
 - **Tab strip:** 40px high on Frame, 6px at the sides, 2px between tabs. A tab is 200px wide, 32px high, and
   shrinks to 40px, where it drops its title and shows only its icon; the selected tab then keeps 64px so its close
-  button stays. A new-tab button (30px) follows the tabs.
+  button stays. A new-tab button (30px) follows the tabs, then a button that lists them all once they do not fit.
+  A folded group still shows its active tab. A privacy window says so in a badge at the right end.
 - **Toolbar:** 42px high on Toolbar, directly under the strip, with a 1px Edge beneath. Back, forward and reload at
   the left; the address field in the middle, up to 760px wide and never under 120px; downloads (once there has been
   one), the sidebar toggle and the menu at the right. The two sides take equal room so the field stays centred.
@@ -632,13 +633,15 @@ regions, each opaque, so the page shows everywhere else.
   those that do not fit are clipped whole.
 - **Sidebar:** optional, on the left under the rows, as tall as the rest of the window. 280px at first; the user
   drags its right edge (a 6px handle) between 200px and half the window, and it keeps that width. From 300px its
-  panel switch shows all three names.
+  panel switch shows all three names. Under 520px of window it covers the page, and picking a tab or a page puts
+  it away.
 - **Page:** inset by 82px at the top (112px with the bookmarks toolbar) and by the sidebar's width at the left.
 - **Popups:** hang 81px from the top, overlapping the toolbar's bottom edge by a pixel. Suggestions are as wide as
   the address field, at least 480px, centred on it and never wider than the window; at most 520px tall and never
   taller than the window less 100px. The menu is 300px wide, its right edge on the menu button's (6px from the window's), and while it is open that
   button, which shows the mark, is drawn on Ground with a Strong Edge and no bottom edge, joined to the menu like a tab. A page's dialog is 440px
-  wide, centred over the page. A context menu or a `<select>` list opens where the page asked. None leaves the
+  wide, centred over the page. The address field, the menu and the tabs still work while it waits, and it comes back
+  as it was when they close. A context menu or a `<select>` list opens where the page asked. None leaves the
   window.
 - **Home page:** covers the page area. One column up to 760px wide, 24px at the sides: the mark at 40px with the
   name, the search box 28px below, shortcut tiles 32px below that, then recent activity. Tiles are four across
@@ -720,8 +723,8 @@ controls: rows, tools, chips, the crumb, filters, sidebar and Settings items, bu
 
 Edges are 1px and solid. A dashed 1px edge means "provisional": a tile while it is being arranged, and a tile in
 the tray that is not built yet. Focus is a 2px Accent outline drawn inside the element (offset -2px), so it is
-never clipped by a surface's rectangle; a theme card and a segment draw it 2px outside in Text, because their
-chosen state already uses Accent.
+never clipped by a surface's rectangle; a theme card, a segment and a filled button (Accent Fill or Danger Fill)
+draw it 2px outside in Text, because Accent does not show against them.
 
 Icons are line drawings on a 16px grid: 1.5px strokes, round caps and joins, no fill, coloured by the text around
 them. They are drawn at 16px in rows, tabs and tools and at 12px in the tag, the crumb, close buttons and tray
@@ -741,7 +744,8 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 
 - **Toolbar button:** a 32px square with a 16px icon, 8px corners, no ground at rest, icon in Dim. Hover: Hover
   and Text. Pressed: Active and Text. Disabled: Disabled, no ground. In the strip it is 30px; inside the address
-  field 26px with 6px corners. The downloads button carries a 7px Accent dot while a transfer runs.
+  field 26px with 6px corners. The downloads button carries a 7px Accent dot while a transfer runs, and turns to an
+  Attention mark when one fails.
 - **Tool (Chromeless):** the same button at 28px with 6px corners, in the bar's entry strip.
 - **Row buttons (close, remove):** 22px, 5px corners, a 12px icon in Faint. Hover: Ground behind (Active on a
   tab), Text.
@@ -754,7 +758,8 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 ### Chips
 
 - **Tab-group chip:** stands in the strip before its group's tabs. 24px, 6px corners, 12px type in Dim, at most
-  140px wide, led by an 8px square (2px corners) in the group's route colour. Hover: Hover and Text.
+  140px wide, led by an 8px square (2px corners) in the group's route colour. Hover: Hover and Text. A right
+  click, or the menu key, folds, renames or closes the group. A lone unnamed group gets a chip only while folded.
 - **Bookmarks toolbar chip:** 24px, 6px corners, 12px type in Dim on Toolbar, at most 170px wide: a site icon and
   a title that fades over 10px. Hover: Hover and Text.
 - **Crumb:** the current view or site inside a field. 26px (24px in the address field), Active, 6px corners.
@@ -767,7 +772,7 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 - **Menu:** a Classic popup, 300px wide, Ground, 4px padding, a 1px Strong Edge, square. Built from rows, with 1px
   Edge rules between groups. It scrolls when taller than the window less 100px.
 - **Page menus and dialogs:** a context menu or `<select>` list is 200px to 360px wide (480px for a list), with
-  28px items at 5px corners that take Active when hovered or selected; the chosen option is in Accent. A dialog is
+  28px items at 5px corners that take Active when hovered or selected; the chosen option is in 600. A dialog is
   440px wide with 16px padding.
 - **Theme card:** Raised, a 1px Edge, 8px corners, 5px padding, in a grid four across, or two across under
   630px of room, so a band of four never breaks three and one. It holds
@@ -782,9 +787,12 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 
 ### Inputs / Fields
 
-- **Address field:** 32px, Field, a 1px Edge, 8px corners, 14px text. Site information at its start and the
+- **Address field:** 32px, Field, a 1px Strong Edge, 8px corners, 14px text. Site information at its start and the
   bookmark star at its end, as 26px buttons, each shown only when it applies. Focus: the border turns Accent and
-  gains a 1px Accent ring.
+  gains a 1px Accent ring. The site button turns into the spinner while the page loads. A sign-in written into an
+  address is never shown.
+- **Find (both layouts):** typed in the address field or the bar, with the count and two arrow buttons at the
+  field's end, so nothing covers the page. Only a search with no match opens a list.
 - **Suggestions dropdown:** the Command Bar's results under the address field, with no entry strip of its own.
   Ground, a 1px Strong Edge on all sides, square, no shadow. Rows, section labels and the foot of key hints are
   the same as everywhere.
@@ -799,7 +807,7 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
   corners. Hover: Hover. Chosen: Active with Text on Active.
 - **Radio:** a 14px ring, 1.5px in Dim; chosen, a 4px Accent ring. Drawn, because the engine's own barely shows.
 - **Chromeless fields:** in the bar, no box at all, 15px text on the bar's ground with an Esc key cap at the far
-  end. In the drawer, 30px, Field, a 1px Edge, 6px corners, 13px text. On the board the bar is the box: 10px
+  end. In the drawer, 30px, Field, a 1px Strong Edge, 6px corners, 13px text. On the board the bar is the box: 10px
   corners and a 1px Edge. Focus turns the edge Accent.
 - **The prompt:** a label drawn over the field in Faint, never a native placeholder, which this engine paints as if
   selected.
@@ -812,7 +820,8 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
   2px route-coloured bar along its bottom.
 - **Row:** the unit of every list in both layouts. 30px high, 6px corners, 10px padding and 10px between parts: an
   icon or site icon, a title that takes the room and fades, then Faint trailing text (a host, a count, a shortcut)
-  and any row buttons. Hover: Hover. Selected or current: Active. In both, trailing text lifts to Text on Active.
+  and any row buttons, which show on hover, selection and focus; Right and Left reach them from the row. Hover:
+  Hover. Selected in a list: Active with a 1px Strong Edge ring inside. Current: Active. In both, trailing text lifts to Text on Active.
   Dragged: half opacity. Drop target: a 2px Accent outline.
 - **Sidebar header switch:** a 40px head with a 1px Edge beneath, holding three panel buttons (Tabs, Bookmarks,
   History): 28px, 6px corners, icon in Dim. Only the chosen one shows its name until the sidebar is 300px wide.
@@ -834,9 +843,15 @@ A group of tabs is drawn as a route. Classic's labels call it a tab group and Ch
 drawing is the same. Its head row carries the plate, the group's name in Title weight, a count, a fold control and
 a close button. Each tab below is a row whose first element is a slice of the map: the stroke passing through, the
 tab's station, and a diagonal when the tab was opened from the one above. The map is drawn a row at a time, so it
-scrolls, folds and reorders with the list. Dragging a tab onto a group's name moves it there with the tabs opened
-from it. The map appears in the Classic sidebar's Tabs panel and in the Chromeless drawer; in the Classic strip it
+scrolls, folds and reorders with the list. Dragging a tab onto a group's name or chip moves it there with the tabs
+opened from it; in the strip a tab dropped beside another takes that place, marked by a 2px Accent bar. The tab's
+menu and Ctrl+Shift+Left or Right do the same from the keyboard. The map appears in the Classic sidebar's Tabs panel and in the Chromeless drawer; in the Classic strip it
 is reduced to the chip and the bar under each tab.
+
+### Tips
+
+The engine shows no `title` tips, so the interface draws its own in Classic and on its own pages: 12px on Ground
+with a Strong Edge, square, 4px from the control, 0.6s after the pointer rests or 0.4s after the keyboard arrives.
 
 ### Spinner
 

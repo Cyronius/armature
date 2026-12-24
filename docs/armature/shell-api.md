@@ -18,11 +18,13 @@ The chrome WebView is hidden from devtools and WebDriver.
 
 | Function | Argument | When |
 |---|---|---|
-| `updateChrome(tabs)` | Array of tabs, in window order: `{id, active, url, title, loading, back, forward, opener, icon, dialog}` | A tab changed. `icon` is a data URL or null. `dialog` is the tab's oldest open page dialog or null (see below). |
+| `updateChrome(tabs)` | Array of tabs, in window order: `{id, active, url, title, loading, pending, failed, checked, back, forward, opener, icon, dialog}` | A tab changed. `loading` is true from the moment an address is asked for, and `pending` is that address until its page arrives. `failed` says that the tab shows an error page in place of `url`; `checked` that the shell knows. `icon` is a data URL or null. `dialog` is the tab's oldest open page dialog or null (see below). |
 | `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, settings, systemTheme, bookmarks, history, downloads, closed, canReopen, canRestore, profileData, ...}` | Browser-wide state changed. `settings` is what the `settings` op last stored, or null. `systemTheme` is `"light"` or `"dark"`, and the state is sent again when the system changes it. `profileData` says whether this run keeps saved passwords, cards and addresses (see below). |
 | `chromeEvent(event)` | `{type}`: `summon` (lone Alt), `dismiss` (press on the page), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture | Input the shell saw outside the interface. |
 | `finishChromeRequest(reply)` | `{id, result}` or `{id, error}` | Answer to a request that carried an `id`. |
-| `openBrowserPanel(name)` | `find` (Ctrl+F), `switcher` (Ctrl+Shift+A), `bookmarks` (Ctrl+B), `history` (Ctrl+H) or `bookmarksBar` (Ctrl+Shift+B) | A shell shortcut asked for a panel, or to show or hide the bookmarks toolbar. The last three are sent only when the page did not use the key itself. |
+| `openBrowserPanel(name)` | `find` (Ctrl+F), `switcher` (Ctrl+Shift+A), `bookmarks` (Ctrl+B), `history` (Ctrl+H), `downloads` (Ctrl+J), `bookmark` (Ctrl+D) or `bookmarksBar` (Ctrl+Shift+B) | A shell shortcut asked for a panel, to bookmark the page, or to show or hide the bookmarks toolbar. All but the first two are sent only when the page did not use the key itself. |
+| `openBrowserPanel(name)` | `tab1`–`tab8` and `tabLast` (Ctrl+1–9), `tabNext` and `tabPrevious` (Ctrl+Tab, Ctrl+Page Down and their opposites) | Switch tabs in the order the interface draws them. |
+| `openBrowserPanel(name)` | `enter` and `leave` (F6), `downloadStarted` | Take the keyboard, or give it up; and show that a file the page linked to is being downloaded. |
 | `focusAddress()` | — | Ctrl+L. |
 
 ### Page dialogs
@@ -34,7 +36,9 @@ The chrome WebView is hidden from devtools and WebDriver.
 - `value`: the prompt's default text (`prompt` only).
 
 For `menu` (a context menu) it is `{id, kind, x, y, items}`. `x` and `y` are the pointer's position in the
-window, and each item is `{label, enabled}` or `{separator: true}`. Draw it there with a surface anchored `at` that
+window, and each item is `{label, enabled, index, needs}` or `{separator: true}`. Answer with the item's `index`. `needs`, when
+set, is the tab field (`back` or `forward`) that must be true for the item to be of use. An item with `download`
+instead of `index` is a file to pass to the `download` op; dismiss the menu then. Draw it there with a surface anchored `at` that
 point. A menu is not modal: a press on the page sends `dismiss`, and switching tabs closes it.
 
 For `select` (a `<select>` popup) it is `{id, kind, x, y, top, width, multiple, selected, items}`. `x`, `y` is the
@@ -88,18 +92,24 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `focusChrome` / `focusPage` | — | Move keyboard focus to the interface or back to the page. |
 | `navigate` | `{url}` | Load in the active tab. |
 | `openTab` | `{url}` | Open a tab. |
-| `newTab`, `back`, `forward`, `reload` | `{tab}` optional | Tab commands. |
-| `reopenTab`, `restoreTabs` | — | Reopen the last closed tab, or restore the previous session. |
+| `newTab`, `back`, `forward` | — | Commands for the active tab. |
+| `reload` | `{tab}` optional | Reload a tab, or the active one. |
+| `moveTab` | `{tab, before}` | Put a tab in front of another in the window's order, or last when `before` is null. |
+| `reopenTab`, `restoreTabs` | — | Reopen the last closed tab with its history, or restore the previous session. |
 | `fullscreen` | — | Toggle browser fullscreen. |
 | `pageScheme` | `{scheme: "light" \| "dark" \| "system"}` | The colour scheme pages see as `prefers-color-scheme`. `"system"` (or any other value) goes back to the system's. |
-| `bookmark` | — | Toggle a bookmark for the active tab. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one, and `bookmarked` whether it is already bookmarked. |
+| `bookmark` | — | Toggle a bookmark for the active tab. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one (never in a privacy window), and `bookmarked` whether it is already bookmarked. |
+| `renameBookmark`, `removeBookmark` | `{url, title}`, `{url}` | Change or remove a bookmark. |
+| `removeHistory` | `{url}` | Forget one page. |
+| `clearHistory` | — | Forget every page and the recently closed tabs. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
 | `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |
 | `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. A value over 64 KB of JSON is ignored. |
 | `download` | `{url}` | Download to the user's downloads folder. |
+| `cancelDownload` | `{index}` | Stop a transfer, by its place in `downloads`. |
 | `savePage` | — | Save the active page as HTML. |
-| `find` | `{text, backward}` | Find in the active page. |
-| `dialogResponse` | `{id, accept, value, index, selected}`, or `{id, action, ...}` for a passkey prompt | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item, counting separators. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login, `color` a colour picker. |
+| `find` | `{text, backward, stay}` | Find in the active page. `stay` keeps the current match while it still matches, for a search that runs as the user types. |
+| `dialogResponse` | `{id, accept, value, index, selected}`, or `{id, action, ...}` for a passkey prompt | Answer a page dialog. `accept: false` is Cancel (an alert treats it as OK). `value` is the prompt's text. `index` is the chosen menu item's `index`. `selected` is the chosen option ids of a select; the shell ignores disabled or unknown ids. `username` and `password` answer a login, `color` a colour picker. |
 | `profile.*` | `{id, ...}` | Saved passwords, cards and addresses; see below. |
 | `queryDOM`, `mutateDOM`, `evaluateScript` | `{id, target, ...}` | Scripting access to a tab, answered through `finishChromeRequest`. |
 

@@ -3,24 +3,25 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
 use std::mem;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 use std::sync::Once;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use serde_json::{Value, json};
 use servo::{
     AuthenticationRequest, BluetoothDeviceSelectionRequest, ColorPicker, ConsoleLogLevel,
-    ContextMenu, ContextMenuItem, Cursor, EmbedderControl, EmbedderControlId, JSValue, LoadStatus,
-    NavigationRequest, OffscreenRenderingContext, PermissionFeature, PermissionRequest, RgbColor,
-    SelectElement, SelectElementOption, SelectElementOptionOrOptgroup, SimpleDialog,
-    WebAuthnPrompt, WebView, WebViewBuilder, WebViewDelegate, WebViewId,
+    ContextMenu, ContextMenuAction, ContextMenuItem, Cursor, EmbedderControl, EmbedderControlId,
+    JSValue, LoadStatus, NavigationRequest, OffscreenRenderingContext, PermissionFeature,
+    PermissionRequest, RgbColor, SelectElement, SelectElementOption, SelectElementOptionOrOptgroup,
+    SimpleDialog, WebAuthnPrompt, WebView, WebViewBuilder, WebViewDelegate, WebViewId,
 };
 use url::Url;
 use winit::event_loop::EventLoopProxy;
@@ -238,16 +239,33 @@ impl PageDialog {
                 json!({ "kind": kind, "message": dialog.message(), "value": value })
             },
             Self::ContextMenu(menu, (x, y)) => {
-                let items: Vec<_> = menu
-                    .items()
-                    .iter()
-                    .map(|item| match item {
-                        ContextMenuItem::Item { label, enabled, .. } => {
-                            json!({ "label": label, "enabled": enabled })
-                        },
-                        ContextMenuItem::Separator => json!({ "separator": true }),
-                    })
-                    .collect();
+                let info = menu.element_info();
+                let mut items = Vec::new();
+                for (index, item) in menu.items().iter().enumerate() {
+                    let ContextMenuItem::Item {
+                        label,
+                        action,
+                        enabled,
+                    } = item
+                    else {
+                        items.push(json!({ "separator": true }));
+                        continue;
+                    };
+                    let (label, needs) = menu_wording(*action, label);
+                    items.push(json!({
+                        "label": label, "enabled": enabled, "index": index, "needs": needs,
+                    }));
+                    let file = match action {
+                        ContextMenuAction::CopyLink => ("Save link", &info.link_url),
+                        ContextMenuAction::CopyImageLink => ("Save image", &info.image_url),
+                        _ => continue,
+                    };
+                    if let (label, Some(url)) = file &&
+                        web_url(url.as_str()).is_some()
+                    {
+                        items.push(json!({ "label": label, "enabled": true, "download": url }));
+                    }
+                }
                 json!({ "kind": "menu", "x": x, "y": y, "items": items })
             },
             Self::Select(select, rect) => {
@@ -872,6 +890,47 @@ fn icon_data_url(icon: &servo::Image) -> Option<String> {
     Some(format!("data:image/png;base64,{}", base64(png.get_ref())))
 }
 
+/// A context menu item in the interface's own words, and the tab state it needs to be of use.
+fn menu_wording(action: ContextMenuAction, label: &str) -> (&str, Option<&'static str>) {
+    match action {
+        ContextMenuAction::OpenLinkInNewWebView => ("Open link in new tab", None),
+        ContextMenuAction::CopyLink => ("Copy link", None),
+        ContextMenuAction::OpenImageInNewView => ("Open image in new tab", None),
+        ContextMenuAction::CopyImageLink => ("Copy image link", None),
+        ContextMenuAction::SelectAll => ("Select all", None),
+        ContextMenuAction::GoBack => ("Back", Some("back")),
+        ContextMenuAction::GoForward => ("Forward", Some("forward")),
+        _ => (label, None),
+    }
+}
+
+/// How long a press on a page can explain a navigation the page then starts.
+const PRESS_EXPLAINS: std::time::Duration = std::time::Duration::from_secs(1);
+/// A navigation that never ends in a page, such as an empty reply, stops showing as one after this.
+const NAVIGATION_LIMIT: std::time::Duration = std::time::Duration::from_secs(90);
+
+/// A navigation the engine has not answered with a new document yet.
+struct Navigation {
+    started: std::time::Instant,
+    /// The page the tab was on.
+    from: Option<Url>,
+    /// The address the user asked for, which the field shows until its page is here.
+    asked: Option<Url>,
+    /// An address asked for while another one was on its way, which the engine drops.
+    next: Option<Url>,
+    /// The document that was on its way is here, so `next` can be asked for.
+    arrived: bool,
+}
+
+/// The engine shows this page in place of a file it cannot display.
+const PAGE_KIND: &str = r#"(function() {
+    const body = document.body;
+    if (!body) return "";
+    if (document.querySelector("main > svg.mark + h1 + #explain ~ details")) return "error";
+    return body.childElementCount === 1 && !document.title &&
+        /^Unknown content type \(.+\)\.$/.test(body.textContent.trim()) ? "file" : "";
+})()"#;
+
 pub(super) fn web_url(input: &str) -> Option<Url> {
     let mut url = Url::parse(input).ok()?;
     if !matches!(url.scheme(), "http" | "https") {
@@ -891,14 +950,17 @@ fn bookmark_url(input: &str) -> Option<Url> {
     }
 }
 
+fn now_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |time| time.as_millis() as u64)
+}
+
 /// What a finished transfer reports: where the file went, how big it is and when it was done.
 fn saved_transfer(path: &std::path::Path, bytes: usize) -> Value {
-    let finished = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |time| time.as_millis() as u64);
     json!({
         "status": format!("Saved to {}", path.display()), "active": false, "path": path,
-        "bytes": bytes, "finished": finished,
+        "bytes": bytes, "finished": now_millis(),
     })
 }
 
@@ -926,7 +988,18 @@ pub(crate) struct Chrome {
     last_state: RefCell<Value>,
     last_browser: RefCell<Value>,
     visits: RefCell<HashMap<String, String>>,
-    recently_closed: RefCell<Vec<Url>>,
+    recently_closed: RefCell<Vec<Rc<SavedTab>>>,
+    /// Each tab's history as of the last update, for a tab that is closed and then reopened.
+    tab_history: RefCell<HashMap<WebViewId, Option<Rc<SavedTab>>>>,
+    /// Tabs that show an engine page in place of the address they asked for, with that address.
+    failed: Rc<RefCell<HashMap<WebViewId, Url>>>,
+    /// Tabs whose page has not yet said whether it is a real one.
+    unchecked: Rc<RefCell<HashSet<WebViewId>>>,
+    /// The page each open dialog belongs to.
+    dialog_pages: RefCell<HashMap<u64, Option<String>>>,
+    navigations: RefCell<HashMap<WebViewId, Navigation>>,
+    /// When the user last pressed the pointer or Enter on the page.
+    pub(crate) last_press: Cell<Option<std::time::Instant>>,
     /// Where the interface asked to be drawn.
     pub(crate) surface: Cell<Surface>,
     /// The size of the window's content area, which the interface needs to size its surfaces.
@@ -941,6 +1014,8 @@ pub(crate) struct Chrome {
     /// changes, and made again the next time the tabs are described.
     icons: RefCell<HashMap<servo::WebViewId, (Option<String>, Option<String>)>>,
     transfers: RefCell<Vec<Value>>,
+    /// Set to stop a transfer that is under way, by its place in `transfers`.
+    transfer_stops: RefCell<HashMap<usize, Arc<AtomicBool>>>,
     /// Changes to a transfer, merged into its entry: status, active, and once saved its path and size.
     transfer_events: Receiver<(usize, Value)>,
     transfer_sender: Sender<(usize, Value)>,
@@ -994,12 +1069,19 @@ impl Chrome {
             last_browser: RefCell::new(Value::Null),
             visits: RefCell::new(HashMap::new()),
             recently_closed: RefCell::new(Vec::new()),
+            tab_history: RefCell::new(HashMap::new()),
+            navigations: RefCell::new(HashMap::new()),
+            failed: Rc::default(),
+            unchecked: Rc::default(),
+            dialog_pages: RefCell::new(HashMap::new()),
+            last_press: Cell::new(None),
             surface: Cell::default(),
             window_size: Cell::default(),
             lines: RefCell::new(Value::Null),
             capture: Cell::new(false),
             icons: RefCell::new(HashMap::new()),
             transfers: RefCell::new(Vec::new()),
+            transfer_stops: RefCell::new(HashMap::new()),
             transfer_events,
             transfer_sender,
             profile_replies,
@@ -1080,11 +1162,28 @@ impl Chrome {
         }
         let active = window.active_webview().map(|view| view.id());
         let openers = state.browser_data.borrow().openers.clone();
+        self.tab_history
+            .replace(state.browser_data.borrow().tab_history.clone());
+        self.navigations.borrow_mut().retain(|id, navigation| {
+            window.webview_by_id(*id).is_some() && navigation.started.elapsed() < NAVIGATION_LIMIT
+        });
         // Dropping a dialog whose tab closed gives the page its default answer. A popup closes
         // when its tab stops being the active one.
-        self.dialogs.borrow_mut().retain(|(_, view, dialog)| {
-            window.webview_by_id(*view).is_some() && (!dialog.is_popup() || Some(*view) == active)
+        let mut pages = self.dialog_pages.borrow_mut();
+        self.dialogs.borrow_mut().retain(|(number, id, dialog)| {
+            let Some(view) = window.webview_by_id(*id) else {
+                return false;
+            };
+            // A dialog does not outlive its page, or it would speak for the next one.
+            let page = view.url().map(|url| match dialog {
+                PageDialog::Permission(_) => url.origin().ascii_serialization(),
+                _ => url[..url::Position::AfterPath].to_owned(),
+            });
+            *pages.entry(*number).or_insert_with(|| page.clone()) == page &&
+                (!dialog.is_popup() || Some(*id) == active)
         });
+        pages.retain(|number, _| self.dialogs.borrow().iter().any(|(id, ..)| id == number));
+        drop(pages);
         let open = mem::take(&mut *self.dialogs.borrow_mut());
         let open: Vec<_> = open
             .into_iter()
@@ -1092,36 +1191,52 @@ impl Chrome {
             .collect();
         self.dialogs.borrow_mut().splice(0..0, open);
         let dialogs = self.dialogs.borrow();
-        let tabs: Vec<_> = window.webviews().into_iter().map(|(id, view)| {
-            let host = view.url().and_then(|url| url.host_str().map(str::to_owned));
-            let mut icons = self.icons.borrow_mut();
-            let icon = icons.entry(id).or_insert_with(|| {
-                (host.clone(), view.favicon().and_then(|icon| icon_data_url(&icon)))
-            });
-            // The engine keeps the last site's icon after a move to a site without one.
-            if icon.0 != host {
-                *icon = (host, None);
-            }
-            let icon = icon.1.clone();
-            drop(icons);
-            let dialog = dialogs.iter().find(|(_, view, _)| *view == id).map(|(number, _, dialog)| {
-                let mut description = dialog.describe();
-                description["id"] = json!(number);
-                description
-            });
-            json!({
-                "dialog": dialog,
-                "id": id.to_string(),
-                "active": Some(id) == active,
-                "url": view.url().map(|url| url.to_string()),
-                "title": view.page_title(),
-                "loading": matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed),
-                "back": view.can_go_back(),
-                "forward": view.can_go_forward(),
-                "opener": openers.get(&id).map(|opener| opener.to_string()),
-                "icon": icon,
+        let tabs: Vec<_> = window
+            .webviews()
+            .into_iter()
+            .map(|(id, view)| {
+                let host = view.url().and_then(|url| url.host_str().map(str::to_owned));
+                let mut icons = self.icons.borrow_mut();
+                let icon = icons.entry(id).or_insert_with(|| {
+                    (
+                        host.clone(),
+                        view.favicon().and_then(|icon| icon_data_url(&icon)),
+                    )
+                });
+                // The engine keeps the last site's icon after a move to a site without one.
+                if icon.0 != host {
+                    *icon = (host, None);
+                }
+                let icon = icon.1.clone();
+                drop(icons);
+                let dialog =
+                    dialogs
+                        .iter()
+                        .find(|(_, view, _)| *view == id)
+                        .map(|(number, _, dialog)| {
+                            let mut description = dialog.describe();
+                            description["id"] = json!(number);
+                            description
+                        });
+                json!({
+                    "dialog": dialog,
+                    "id": id.to_string(),
+                    "active": Some(id) == active,
+                    "url": view.url().map(|url| url.to_string()),
+                    "title": view.page_title(),
+                    "pending": self.navigations.borrow().get(&id)
+                        .and_then(|navigation| navigation.asked.as_ref()).map(Url::as_str),
+                    "loading": self.navigations.borrow().contains_key(&id) ||
+                        matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed),
+                    "failed": self.failed.borrow().get(&id).is_some_and(|failed| view.url().as_ref() == Some(failed)),
+                    "checked": !self.unchecked.borrow().contains(&id),
+                    "back": view.can_go_back(),
+                    "forward": view.can_go_forward(),
+                    "opener": openers.get(&id).map(|opener| opener.to_string()),
+                    "icon": icon,
+                })
             })
-        }).collect();
+            .collect();
         drop(dialogs);
         for (index, patch) in self.transfer_events.try_iter() {
             if let (Some(transfer), Some(patch)) = (
@@ -1185,17 +1300,26 @@ impl Chrome {
             if privacy {
                 continue;
             }
-            if tab["loading"] == true {
+            if tab["loading"] == true || tab["failed"] == true || tab["checked"] != true {
                 continue;
             }
             let url = url.to_string();
             if visits.get(id) != Some(&url) {
                 visits.insert(id.to_owned(), url.clone());
                 data.history.retain(|entry| entry["url"] != url);
-                data.history
-                    .insert(0, json!({"url":url,"title":tab["title"]}));
+                data.history.insert(
+                    0,
+                    json!({"url":url,"title":tab["title"],"time":now_millis()}),
+                );
                 data.history.truncate(100);
                 changed = true;
+            } else if tab["title"].as_str().is_some_and(|title| !title.is_empty()) &&
+                let Some(entry) = data.history.iter_mut().find(|entry| entry["url"] == url) &&
+                entry["title"] != tab["title"]
+            {
+                // The title often arrives after the page. A later change is saved with the next visit.
+                changed |= entry["title"].as_str().is_none_or(str::is_empty);
+                entry["title"] = tab["title"].clone();
             }
         }
         if changed {
@@ -1208,7 +1332,7 @@ impl Chrome {
             "privacy":privacy, "history":data.history, "bookmarks":data.bookmarks,
             "origin":url.as_ref().map(|url|url.origin().ascii_serialization()),
             "scheme":url.as_ref().map(Url::scheme),
-            "canBookmark":bookmark.is_some(),
+            "canBookmark":bookmark.is_some() && !privacy,
             "bookmarked":bookmark.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
             "downloads":*self.transfers.borrow(),
             "profileData":profile_data,
@@ -1220,7 +1344,7 @@ impl Chrome {
             "board":data.board,
             "settings":data.settings,
             "systemTheme":system_theme(window),
-            "closed":self.recently_closed.borrow().iter().rev().map(Url::as_str).collect::<Vec<_>>(),
+            "closed":self.recently_closed.borrow().iter().rev().map(|tab| tab.url.as_str()).collect::<Vec<_>>(),
             "previous":{"windows":data.previous.len(),
                 "tabs":data.previous.iter().map(|window| window.tabs.len()).sum::<usize>()},
         });
@@ -1239,14 +1363,162 @@ impl Chrome {
             if closed.len() == 20 {
                 closed.remove(0);
             }
-            closed.push(url);
+            let saved = self.tab_history.borrow().get(&view.id()).cloned().flatten();
+            closed.push(saved.filter(|tab| tab.url == url).unwrap_or_else(|| {
+                Rc::new(SavedTab {
+                    url,
+                    past: Vec::new(),
+                    future: Vec::new(),
+                })
+            }));
         }
     }
 
     pub(crate) fn reopen_tab(&self, window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>) {
-        if let Some(url) = self.recently_closed.borrow_mut().pop() {
-            Self::open_tab(window, state, url);
+        let closed = self.recently_closed.borrow_mut().pop();
+        if let Some(tab) = closed {
+            window.create_and_activate_toplevel_webview(
+                state.clone(),
+                crate::window::TopLevelWebViewCreationRequest::Restored(tab),
+            );
         }
+    }
+
+    /// Load an address in a tab. The engine drops it while another is on its way, so it is kept
+    /// and asked for again once that one arrives.
+    fn navigate(&self, view: &WebView, url: Url) {
+        self.dismiss_dialogs_for(view.id());
+        let mut navigations = self.navigations.borrow_mut();
+        let next = navigations.contains_key(&view.id()).then(|| url.clone());
+        let started = std::time::Instant::now();
+        let arrived = false;
+        navigations.insert(
+            view.id(),
+            Navigation {
+                started,
+                from: view.url(),
+                asked: Some(url.clone()),
+                next,
+                arrived,
+            },
+        );
+        drop(navigations);
+        view.load(url);
+    }
+
+    /// A page starts a navigation. The request does not say whether it is for the tab or for a
+    /// frame, so only one that follows a press shows as loading.
+    pub(crate) fn page_navigates(&self, view: &WebView) {
+        if self
+            .last_press
+            .get()
+            .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS)
+        {
+            let started = std::time::Instant::now();
+            self.navigations
+                .borrow_mut()
+                .entry(view.id())
+                .or_insert(Navigation {
+                    started,
+                    from: view.url(),
+                    asked: None,
+                    next: None,
+                    arrived: false,
+                });
+        }
+    }
+
+    pub(crate) fn load_status_changed(&self, view: &WebView, status: LoadStatus) {
+        // The page for a file that cannot be shown never reports that it started.
+        let moved = self
+            .navigations
+            .borrow()
+            .get(&view.id())
+            .is_some_and(|navigation| navigation.from != view.url());
+        if moved || status == LoadStatus::Started {
+            self.navigation_arrived(view);
+            self.failed.borrow_mut().remove(&view.id());
+            self.unchecked.borrow_mut().insert(view.id());
+        }
+        match status {
+            LoadStatus::Started => {},
+            LoadStatus::HeadParsed => self.navigate_next(view),
+            LoadStatus::Complete => {
+                self.navigate_next(view);
+                let Some(url) = view.url().filter(|url| web_url(url.as_str()).is_some()) else {
+                    self.unchecked.borrow_mut().remove(&view.id());
+                    return;
+                };
+                let id = view.id();
+                let failed = self.failed.clone();
+                let unchecked = self.unchecked.clone();
+                let messages = Rc::downgrade(&self.messages);
+                let proxy = self.proxy.clone();
+                let tab = view.id().to_string();
+                view.evaluate_javascript(PAGE_KIND, move |result| {
+                    let kind = match result {
+                        Ok(JSValue::String(kind)) => kind,
+                        _ => String::new(),
+                    };
+                    if kind == "file" &&
+                        let Some(messages) = messages.upgrade()
+                    {
+                        messages.requests.borrow_mut().push(
+                            json!({ "op": "downloadInstead", "tab": tab, "url": url.as_str() }),
+                        );
+                    }
+                    if !kind.is_empty() {
+                        failed.borrow_mut().insert(id, url);
+                    }
+                    unchecked.borrow_mut().remove(&id);
+                    let _ = proxy.send_event(AppEvent::Waker(None));
+                });
+            },
+        }
+    }
+
+    fn navigation_arrived(&self, view: &WebView) {
+        self.navigations.borrow_mut().retain(|id, navigation| {
+            navigation.arrived |= *id == view.id();
+            *id != view.id() || navigation.next.is_some()
+        });
+    }
+
+    fn navigate_next(&self, view: &WebView) {
+        let mut navigations = self.navigations.borrow_mut();
+        if !navigations
+            .get(&view.id())
+            .is_some_and(|navigation| navigation.arrived)
+        {
+            return;
+        }
+        let next = navigations
+            .remove(&view.id())
+            .and_then(|navigation| navigation.next);
+        drop(navigations);
+        if let Some(next) = next.filter(|next| view.url().as_ref() != Some(next)) {
+            self.navigate(view, next);
+        }
+    }
+
+    /// Download a file the engine could not show, and take the tab back to where the link was.
+    fn download_instead(
+        &self,
+        window: &Rc<ServoShellWindow>,
+        state: &Rc<RunningAppState>,
+        view: &WebView,
+        url: &str,
+    ) {
+        self.download(state, url);
+        if view.can_go_back() {
+            view.go_back(1);
+        } else if window.webviews().len() > 1 {
+            window.close_webview(view.id());
+            self.recently_closed.borrow_mut().pop();
+        } else {
+            view.load(Url::parse("servo:newtab").expect("valid new tab URL"));
+        }
+        self.open_panel("downloadStarted");
     }
 
     fn open_tab(window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>, url: Url) {
@@ -1284,6 +1556,8 @@ impl Chrome {
         self.transfers.borrow_mut().push(json!({
             "name": file_name, "status":"Starting", "active":true, "url":url.as_str(),
         }));
+        let stop = Arc::new(AtomicBool::new(false));
+        self.transfer_stops.borrow_mut().insert(index, stop.clone());
         let sender = self.transfer_sender.clone();
         let proxy = self.proxy.clone();
         let (tx, rx) = mpsc::channel::<servo::DownloadEvent>();
@@ -1300,7 +1574,17 @@ impl Chrome {
                         tempfile::NamedTempFile::new_in(&directory).map_err(|e| e.to_string())?;
                     let mut last_update = std::time::Instant::now();
                     loop {
-                        match rx.recv().map_err(|_| "Transfer interrupted")? {
+                        if stop.load(Ordering::Relaxed) {
+                            return Err(String::new());
+                        }
+                        let event = match rx.recv_timeout(std::time::Duration::from_millis(200)) {
+                            Ok(event) => event,
+                            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                                return Err("Transfer interrupted".into());
+                            },
+                        };
+                        match event {
                             servo::DownloadEvent::Data(chunk) => {
                                 file.write_all(&chunk).map_err(|e| e.to_string())?;
                                 bytes += chunk.len();
@@ -1339,7 +1623,10 @@ impl Chrome {
                 })();
                 notify(match result {
                     Ok(path) => saved_transfer(&path, bytes),
-                    Err(error) => json!({"status": format!("Failed: {error}"), "active": false}),
+                    Err(error) if error.is_empty() => json!({"status": "Cancelled", "active": false}),
+                    Err(error) => json!({
+                        "status": format!("Failed: {error}"), "active": false, "finished": now_millis(),
+                    }),
                 });
             });
         if let Err(error) = worker {
@@ -1448,9 +1735,16 @@ impl Chrome {
                 );
             },
             Some("navigate") => {
-                if let Some(url) = request["url"].as_str() {
+                if let Some(input) = request["url"].as_str() &&
+                    let Some(view) = window.active_webview() &&
+                    let Some(url) = crate::parser::location_bar_input_to_url(
+                        input,
+                        &state.servoshell_preferences.searchpage,
+                    )
+                {
                     focus_page(window);
-                    window.queue_user_interface_command(UserInterfaceCommand::Go(url.to_owned()));
+                    self.navigate(&view, url.into_url());
+                    window.set_needs_update();
                 }
             },
             Some("drawer") => {
@@ -1534,6 +1828,54 @@ impl Chrome {
                     data.save(false);
                 }
             },
+            Some("removeBookmark" | "renameBookmark") if !window.is_privacy() => {
+                let mut data = state.browser_data.borrow_mut();
+                let url = &request["url"];
+                if request["op"] == "removeBookmark" {
+                    data.bookmarks.retain(|item| item["url"] != *url);
+                } else if let Some(title) =
+                    request["title"].as_str().filter(|text| !text.is_empty()) &&
+                    let Some(item) = data.bookmarks.iter_mut().find(|item| item["url"] == *url)
+                {
+                    item["title"] = json!(title);
+                }
+                data.save(false);
+            },
+            Some("removeHistory") if !window.is_privacy() => {
+                let mut data = state.browser_data.borrow_mut();
+                data.history.retain(|entry| entry["url"] != request["url"]);
+                data.save(false);
+            },
+            Some("clearHistory") if !window.is_privacy() => {
+                self.recently_closed.borrow_mut().clear();
+                let mut data = state.browser_data.borrow_mut();
+                data.history.clear();
+                data.save(false);
+            },
+            Some("moveTab") => {
+                if let Some(view) = target_view(window, &request["tab"]) {
+                    let before = target_view(window, &request["before"]).map(|view| view.id());
+                    window
+                        .webview_collection
+                        .borrow_mut()
+                        .move_before(view.id(), before);
+                    window.set_needs_update();
+                }
+            },
+            Some("downloadInstead") => {
+                if let Some(view) = target_view(window, &request["tab"]) &&
+                    let Some(url) = request["url"].as_str()
+                {
+                    self.download_instead(window, state, &view, url);
+                }
+            },
+            Some("cancelDownload") => {
+                if let Some(index) = request["index"].as_u64() &&
+                    let Some(stop) = self.transfer_stops.borrow().get(&(index as usize))
+                {
+                    stop.store(true, Ordering::Relaxed);
+                }
+            },
             Some("newPrivacyWindow") => {
                 window.queue_user_interface_command(UserInterfaceCommand::NewPrivacyWindow)
             },
@@ -1581,7 +1923,12 @@ impl Chrome {
                     let id = request["id"].clone();
                     let messages = Rc::downgrade(&self.messages);
                     view.evaluate_javascript(
-                        format!("({FIND})({}, {})", json!(text), request["backward"] == true),
+                        format!(
+                            "({FIND})({}, {}, {})",
+                            json!(text),
+                            request["backward"] == true,
+                            request["stay"] == true
+                        ),
                         move |result| {
                             if let Some(messages) = messages.upgrade() &&
                                 !id.is_null()
@@ -1622,9 +1969,26 @@ impl Chrome {
                     });
             },
             Some("newTab") => window.queue_user_interface_command(UserInterfaceCommand::NewWebView),
-            Some("back") => window.queue_user_interface_command(UserInterfaceCommand::Back),
-            Some("forward") => window.queue_user_interface_command(UserInterfaceCommand::Forward),
-            Some("reload") => window.queue_user_interface_command(UserInterfaceCommand::Reload),
+            Some(step @ ("back" | "forward")) => {
+                // A page held by a dialog could not leave.
+                if let Some(view) = window.active_webview() {
+                    self.dismiss_dialogs_for(view.id());
+                }
+                window.queue_user_interface_command(if step == "back" {
+                    UserInterfaceCommand::Back
+                } else {
+                    UserInterfaceCommand::Forward
+                });
+            },
+            Some("reload") => {
+                if let Some(view) =
+                    target_view(window, &request["tab"]).or_else(|| window.active_webview())
+                {
+                    self.dismiss_dialogs_for(view.id());
+                    view.reload();
+                    window.set_needs_update();
+                }
+            },
             Some("selectTab" | "closeTab") => {
                 if let Some(view) = target_view(window, &request["tab"]) {
                     if request["op"] == "selectTab" {
@@ -1788,7 +2152,7 @@ const MUTATE: &str = r#"function(operations) {
     });
 }"#;
 
-const FIND: &str = r#"function(text, backward) {
+const FIND: &str = r#"function(text, backward, stay) {
     if (!text || !document.body) return [0, 0];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const matches = [];
@@ -1806,9 +2170,12 @@ const FIND: &str = r#"function(text, backward) {
     const selection = getSelection();
     const current = matches.findIndex(([node, index]) => selection.anchorNode === node && selection.anchorOffset === index);
     const direction = backward ? -1 : 1;
-    const next = current === -1 ? (backward ? matches.length - 1 : 0) : (current + direction + matches.length) % matches.length;
+    const next = stay && current !== -1 ? current : current === -1 ? (backward ? matches.length - 1 : 0) : (current + direction + matches.length) % matches.length;
     const [target,start] = matches[next];
     selection.setBaseAndExtent(target,start,target,start + text.length);
     target.parentElement.scrollIntoView({block:"nearest"});
+    // A tall paragraph can be in view with the match still out of it, or under the interface.
+    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    if (rect.top < 60 || rect.bottom > innerHeight - 20) scrollBy(0, rect.top - innerHeight / 3);
     return [next + 1, matches.length];
 }"#;

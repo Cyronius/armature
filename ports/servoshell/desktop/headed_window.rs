@@ -338,6 +338,26 @@ impl HeadedWindow {
         }
     }
 
+    fn note_page_press(&self) {
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.last_press.set(Some(std::time::Instant::now()));
+        }
+    }
+
+    /// Switch tabs in the order the interface draws them, or in the window's own order without it.
+    fn go_to_tab(
+        &self,
+        window: &ServoShellWindow,
+        name: &str,
+        index_of: impl Fn(usize, usize) -> usize,
+    ) {
+        if self.chrome.borrow().is_some() {
+            self.open_chrome_panel(name);
+        } else if let Some(index) = window.get_active_webview_index() {
+            window.activate_webview_by_index(index_of(index, window.webviews().len()));
+        }
+    }
+
     pub(crate) fn chrome_has_focus(&self) -> bool {
         self.chrome_focused.get() && !self.is_chrome_hidden()
     }
@@ -515,6 +535,9 @@ impl HeadedWindow {
             .active_webview()
             .is_some_and(|page| page.id() == webview.id())
         {
+            if keyboard_event.event.key == Key::Named(NamedKey::Enter) {
+                self.note_page_press();
+            }
             self.pending_keyboard_events
                 .borrow_mut()
                 .insert(id, keyboard_event);
@@ -701,6 +724,7 @@ impl HeadedWindow {
                 active_webview.toggle_webrender_debugging(WebRenderDebugOption::Profiler);
             })
             .shortcut(CMD_OR_ALT, Key::Named(NamedKey::ArrowRight), || {
+                self.dismiss_embedder_controls_for_webview(active_webview.id());
                 active_webview.go_forward(1);
             })
             .optional_shortcut(
@@ -712,6 +736,7 @@ impl HeadedWindow {
                 },
             )
             .shortcut(CMD_OR_ALT, Key::Named(NamedKey::ArrowLeft), || {
+                self.dismiss_embedder_controls_for_webview(active_webview.id());
                 active_webview.go_back(1);
             })
             .optional_shortcut(
@@ -729,32 +754,62 @@ impl HeadedWindow {
                 || active_webview.exit_fullscreen(),
             )
             // Select the first 8 tabs via shortcuts
-            .shortcut(CMD_OR_CONTROL, '1', || window.activate_webview_by_index(0))
-            .shortcut(CMD_OR_CONTROL, '2', || window.activate_webview_by_index(1))
-            .shortcut(CMD_OR_CONTROL, '3', || window.activate_webview_by_index(2))
-            .shortcut(CMD_OR_CONTROL, '4', || window.activate_webview_by_index(3))
-            .shortcut(CMD_OR_CONTROL, '5', || window.activate_webview_by_index(4))
-            .shortcut(CMD_OR_CONTROL, '6', || window.activate_webview_by_index(5))
-            .shortcut(CMD_OR_CONTROL, '7', || window.activate_webview_by_index(6))
-            .shortcut(CMD_OR_CONTROL, '8', || window.activate_webview_by_index(7))
+            .shortcut(CMD_OR_CONTROL, '1', || {
+                self.go_to_tab(window, "tab1", |_, _| 0)
+            })
+            .shortcut(CMD_OR_CONTROL, '2', || {
+                self.go_to_tab(window, "tab2", |_, _| 1)
+            })
+            .shortcut(CMD_OR_CONTROL, '3', || {
+                self.go_to_tab(window, "tab3", |_, _| 2)
+            })
+            .shortcut(CMD_OR_CONTROL, '4', || {
+                self.go_to_tab(window, "tab4", |_, _| 3)
+            })
+            .shortcut(CMD_OR_CONTROL, '5', || {
+                self.go_to_tab(window, "tab5", |_, _| 4)
+            })
+            .shortcut(CMD_OR_CONTROL, '6', || {
+                self.go_to_tab(window, "tab6", |_, _| 5)
+            })
+            .shortcut(CMD_OR_CONTROL, '7', || {
+                self.go_to_tab(window, "tab7", |_, _| 6)
+            })
+            .shortcut(CMD_OR_CONTROL, '8', || {
+                self.go_to_tab(window, "tab8", |_, _| 7)
+            })
             // Cmd/Ctrl 9 is a bit different in that it focuses the last tab instead of the 9th
             .shortcut(CMD_OR_CONTROL, '9', || {
-                let len = window.webviews().len();
-                if len > 0 {
-                    window.activate_webview_by_index(len - 1)
-                }
+                self.go_to_tab(window, "tabLast", |_, len| len - 1)
             })
             .shortcut(Modifiers::CONTROL, Key::Named(NamedKey::PageDown), || {
-                if let Some(index) = window.get_active_webview_index() {
-                    window.activate_webview_by_index((index + 1) % window.webviews().len())
-                }
+                self.go_to_tab(window, "tabNext", |index, len| (index + 1) % len)
             })
             .shortcut(Modifiers::CONTROL, Key::Named(NamedKey::PageUp), || {
-                if let Some(index) = window.get_active_webview_index() {
-                    let len = window.webviews().len();
-                    window.activate_webview_by_index((index + len - 1) % len);
-                }
+                self.go_to_tab(window, "tabPrevious", |index, len| (index + len - 1) % len)
             })
+            .shortcut(Modifiers::CONTROL, Key::Named(NamedKey::Tab), || {
+                self.go_to_tab(window, "tabNext", |index, len| (index + 1) % len)
+            })
+            .shortcut(
+                Modifiers::CONTROL | Modifiers::SHIFT,
+                Key::Named(NamedKey::Tab),
+                || self.go_to_tab(window, "tabPrevious", |index, len| (index + len - 1) % len),
+            )
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                Modifiers::empty(),
+                Key::Named(NamedKey::F6),
+                || {
+                    if self.chrome_has_focus() && !self.page_has_dialog(window) {
+                        self.open_chrome_panel("leave");
+                        self.focus_chrome(window, false);
+                    } else {
+                        self.focus_chrome(window, true);
+                        self.open_chrome_panel("enter");
+                    }
+                },
+            )
             .optional_shortcut(
                 self.visible_chrome_view().is_some(),
                 CMD_OR_CONTROL,
@@ -788,6 +843,12 @@ impl HeadedWindow {
                     }
                 },
             )
+            .optional_shortcut(
+                self.chrome.borrow().is_some(),
+                CMD_OR_CONTROL | Modifiers::SHIFT,
+                'W',
+                || window.schedule_close(),
+            )
             .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, 'R', || {
                 active_webview.reload()
             })
@@ -797,6 +858,25 @@ impl HeadedWindow {
                 Key::Named(NamedKey::F5),
                 || active_webview.reload(),
             )
+            // The page is asked first about these keys, but only while it has the keyboard.
+            .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, '=', || {
+                active_webview.set_page_zoom(active_webview.page_zoom() + 0.1);
+            })
+            .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, '+', || {
+                active_webview.set_page_zoom(active_webview.page_zoom() + 0.1);
+            })
+            .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, '-', || {
+                active_webview.set_page_zoom(active_webview.page_zoom() - 0.1);
+            })
+            .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, '0', || {
+                active_webview.set_page_zoom(1.0);
+            })
+            .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, 'D', || {
+                self.open_chrome_panel("bookmark");
+            })
+            .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, 'J', || {
+                self.open_chrome_panel("downloads");
+            })
             .shortcut(CMD_OR_CONTROL, 'Q', || state.schedule_exit())
             .otherwise(|| handled = false);
         handled
@@ -1010,6 +1090,16 @@ impl HeadedWindow {
             WindowEvent::Ime(_) => self.focused_webview(&window),
             _ => window.active_webview(),
         };
+        // The page is held while a dialog waits, but a press on it still closes the address field.
+        if let WindowEvent::MouseInput {
+            state: ElementState::Pressed,
+            ..
+        } = event &&
+            chrome_under_pointer.is_none() &&
+            self.page_held(&window)
+        {
+            self.chrome_event("dismiss");
+        }
         if !consumed && let Some(webview) = input_webview {
             match event {
                 WindowEvent::KeyboardInput { event, .. } => {
@@ -1023,6 +1113,7 @@ impl HeadedWindow {
                         if chrome_under_pointer.is_none() {
                             // A press on the page puts away whatever the web chrome had open.
                             self.chrome_event("dismiss");
+                            self.note_page_press();
                         }
                         self.focus_chrome(&window, chrome_under_pointer.is_some());
                     }
@@ -1532,6 +1623,12 @@ impl PlatformWindow for HeadedWindow {
                 CMD_OR_CONTROL,
                 'D',
                 || self.open_chrome_panel("bookmark"),
+            )
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                CMD_OR_CONTROL,
+                'J',
+                || self.open_chrome_panel("downloads"),
             );
     }
 

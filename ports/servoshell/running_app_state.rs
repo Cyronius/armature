@@ -32,10 +32,10 @@ use servo::{
     AllowOrDenyRequest, AuthenticationRequest, BluetoothDeviceSelectionRequest, CSSPixel,
     ConsoleLogLevel, CreateNewWebViewRequest, DeviceIntPoint, DeviceIntSize, EmbedderControl,
     EmbedderControlId, EventLoopWaker, GenericSender, InputEvent, InputEventId, InputEventResult,
-    JSValue, LoadStatus, PermissionRequest, PrefValue, Preferences, ScreenshotCaptureError, Servo,
-    ServoDelegate, ServoError, TraversalId, UserContentManager, WebDriverCommandMsg,
-    WebDriverJSResult, WebDriverLoadStatus, WebDriverScriptCommand, WebDriverSenders, WebView,
-    WebViewDelegate, WebViewId,
+    JSValue, LoadStatus, NavigationRequest, PermissionRequest, PrefValue, Preferences,
+    ScreenshotCaptureError, Servo, ServoDelegate, ServoError, TraversalId, UserContentManager,
+    WebDriverCommandMsg, WebDriverJSResult, WebDriverLoadStatus, WebDriverScriptCommand,
+    WebDriverSenders, WebView, WebViewDelegate, WebViewId,
 };
 use url::Url;
 
@@ -163,6 +163,23 @@ impl WebViewCollection {
         self.activate_webview(*webview_id);
     }
 
+    /// Put a tab in front of another in the window's order, or at the end.
+    #[cfg_attr(any(target_os = "android", target_env = "ohos"), expect(dead_code))]
+    pub(crate) fn move_before(&mut self, id: WebViewId, before: Option<WebViewId>) {
+        if before == Some(id) || !self.webviews.contains_key(&id) {
+            return;
+        }
+        self.creation_order.retain(|other| *other != id);
+        let at = before
+            .and_then(|before| {
+                self.creation_order
+                    .iter()
+                    .position(|other| *other == before)
+            })
+            .unwrap_or(self.creation_order.len());
+        self.creation_order.insert(at, id);
+    }
+
     pub(crate) fn set_focused(&mut self, focused: bool) {
         self.has_system_focus = focused;
         if let Some(active) = self.active() {
@@ -174,9 +191,17 @@ impl WebViewCollection {
 /// A command received via the user interacting with the user interface.
 #[cfg_attr(any(target_os = "android", target_env = "ohos"), expect(dead_code))]
 pub(crate) enum UserInterfaceCommand {
+    #[cfg_attr(
+        not(any(target_os = "android", target_env = "ohos")),
+        expect(dead_code)
+    )]
     Go(String),
     Back,
     Forward,
+    #[cfg_attr(
+        not(any(target_os = "android", target_env = "ohos")),
+        expect(dead_code)
+    )]
     Reload,
     #[cfg(not(any(target_os = "android", target_env = "ohos")))]
     RestoreSession,
@@ -908,7 +933,14 @@ impl WebViewDelegate for RunningAppState {
     }
 
     fn notify_load_status_changed(&self, webview: WebView, status: LoadStatus) {
-        self.window_for_webview(&webview).set_needs_update();
+        let window = self.window_for_webview(&webview);
+        window.set_needs_update();
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        if let Some(headed) = window.platform_window().as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref()
+        {
+            chrome.load_status_changed(&webview, status);
+        }
 
         if status == LoadStatus::Complete {
             if let Some(sender) = self
@@ -921,6 +953,18 @@ impl WebViewDelegate for RunningAppState {
             }
             self.maybe_request_screenshot(webview);
         }
+    }
+
+    fn request_navigation(&self, webview: WebView, request: NavigationRequest) {
+        let window = self.window_for_webview(&webview);
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        if let Some(headed) = window.platform_window().as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref()
+        {
+            chrome.page_navigates(&webview);
+        }
+        window.set_needs_update();
+        request.allow();
     }
 
     fn notify_fullscreen_state_changed(&self, webview: WebView, fullscreen_state: bool) {
