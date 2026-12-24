@@ -138,10 +138,6 @@ impl PlatformWindow for HeadlessWindow {
         self.fullscreen.set(state);
     }
 
-    fn get_fullscreen(&self) -> bool {
-        self.fullscreen.get()
-    }
-
     #[cfg(feature = "webxr")]
     fn new_glwindow(
         &self,

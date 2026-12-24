@@ -75,10 +75,6 @@ impl PlatformWindow for EmbeddedPlatformWindow {
         self.hidpi_scale_factor
     }
 
-    fn get_fullscreen(&self) -> bool {
-        false
-    }
-
     fn update_user_interface_state(
         &self,
         state: &RunningAppState,

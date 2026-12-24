@@ -723,7 +723,7 @@ impl HeadedWindow {
                 },
             )
             .optional_shortcut(
-                self.get_fullscreen(),
+                self.is_fullscreen_from_document(),
                 Modifiers::empty(),
                 Key::Named(NamedKey::Escape),
                 || active_webview.exit_fullscreen(),
@@ -1384,10 +1384,6 @@ impl PlatformWindow for HeadedWindow {
         self.fullscreen_from_document.set(state);
         self.apply_fullscreen();
         self.winit_window.request_redraw();
-    }
-
-    fn get_fullscreen(&self) -> bool {
-        self.fullscreen.get()
     }
 
     fn set_cursor(&self, cursor: Cursor) {
