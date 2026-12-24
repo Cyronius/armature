@@ -3923,6 +3923,7 @@
       {x: Math.round(rect.right) - 300, y: 81, id: "bookmarked"});
   }
   window.chromeEvent = ({type, x}) => {
+    if (type === "dismiss" || type === "summon") hideTip();
     // The page has the keyboard now, so no control here keeps a focus ring.
     if (type === "dismiss" && surface !== "dialog" && !home && !settingsTab) document.activeElement?.blur();
     if (type === "pointer") {
@@ -3994,6 +3995,7 @@
   }
   document.addEventListener("mouseover", event => tipLater(event.target.closest?.("[title]"), 600));
   document.addEventListener("mouseout", event => { if (!event.relatedTarget) hideTip(); });
+  document.addEventListener("focusout", hideTip);
   document.addEventListener("focusin", event => { if (byKeyboard) tipLater(event.target.closest?.(".tool[title]"), 400); });
   for (const type of ["mousedown", "keydown", "wheel"]) document.addEventListener(type, hideTip, true);
 
