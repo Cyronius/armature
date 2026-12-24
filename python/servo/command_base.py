@@ -407,6 +407,11 @@ class CommandBase(object):
 
         self.target.configure_build_environment(env, self.config, self.context.topdir)
 
+        if sys.platform == "win32" and "windows" in self.target.triple():
+            from servo.platform.windows import load_msvc_environment
+
+            load_msvc_environment(env)
+
         if sys.platform == "win32" and "windows" not in self.target.triple():
             # aws-lc-rs only supports the Ninja Generator when cross-compiling on windows hosts to non-windows.
             env["TARGET_CMAKE_GENERATOR"] = "Ninja"

@@ -72,6 +72,54 @@ def _append_to_user_path(new_path: str) -> None:
     os.environ["PATH"] = os.environ.get("PATH", "") + os.pathsep + new_path
 
 
+def load_msvc_environment(env: dict[str, str]) -> None:
+    # bindgen's libclang reads INCLUDE and does not search for Visual Studio itself.
+    if env.get("INCLUDE") and env.get("LIB"):
+        return
+    vswhere = os.path.join(
+        os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+        "Microsoft Visual Studio",
+        "Installer",
+        "vswhere.exe",
+    )
+    if not os.path.exists(vswhere):
+        return
+    install = subprocess.run(
+        [
+            vswhere,
+            "-latest",
+            "-products",
+            "*",
+            "-requires",
+            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+            "-property",
+            "installationPath",
+        ],
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    vcvars = os.path.join(install, "VC", "Auxiliary", "Build", "vcvars64.bat")
+    if not install or not os.path.exists(vcvars):
+        return
+    dump = subprocess.run(f'cmd /c ""{vcvars}" >nul && set"', capture_output=True, text=True, shell=True)
+    for line in dump.stdout.splitlines():
+        name, sep, value = line.partition("=")
+        if sep and name.upper() in (
+            "INCLUDE",
+            "LIB",
+            "LIBPATH",
+            "PATH",
+            "VCINSTALLDIR",
+            "VCTOOLSINSTALLDIR",
+            "VCTOOLSVERSION",
+            "WINDOWSSDKDIR",
+            "WINDOWSSDKVERSION",
+            "UCRTVERSION",
+            "UNIVERSALCRTSDKDIR",
+        ):
+            env[name] = value
+
+
 def _ensure_llvm_in_user_path() -> None:
     """winget doesn't add LLVM to the PATH, so persistently append the default install
     location to the user's PATH if it's not already there."""
