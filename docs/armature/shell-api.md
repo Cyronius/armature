@@ -104,6 +104,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `pageScheme` | `{scheme: "light" \| "dark" \| "system"}` | The colour scheme pages see as `prefers-color-scheme`. `"system"` (or any other value) goes back to the system's. |
 | `bookmark` | — | Toggle a bookmark for the active tab. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one (never in a privacy window), and `bookmarked` whether it is already bookmarked. |
 | `renameBookmark`, `removeBookmark` | `{url, title}`, `{url}` | Change or remove a bookmark. |
+| `restoreBookmark` | `{url, title, at}` | Put a removed bookmark back at its place in the list. |
 | `removeHistory` | `{url}` | Forget one page. |
 | `clearHistory` | — | Forget every page, the recently closed tabs of every window, and the earlier windows that `restoreTabs` would open. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |

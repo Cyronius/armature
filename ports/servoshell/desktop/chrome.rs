@@ -1952,6 +1952,24 @@ impl Chrome {
                     data.save(false);
                 }
             },
+            Some("restoreBookmark") if !window.is_privacy() => {
+                let url = request["url"].as_str().and_then(bookmark_url);
+                if let Some(url) = url {
+                    let mut data = state.browser_data.borrow_mut();
+                    if !data
+                        .bookmarks
+                        .iter()
+                        .any(|item| item["url"] == url.as_str())
+                    {
+                        let at = request["at"].as_u64().unwrap_or(0) as usize;
+                        let at = at.min(data.bookmarks.len());
+                        let title = request["title"].as_str();
+                        data.bookmarks
+                            .insert(at, json!({"url":url.as_str(),"title":title}));
+                        data.save(false);
+                    }
+                }
+            },
             Some("removeBookmark" | "renameBookmark") if !window.is_privacy() => {
                 let mut data = state.browser_data.borrow_mut();
                 let url = &request["url"];
