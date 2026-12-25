@@ -212,6 +212,9 @@ pub(crate) enum UserInterfaceCommand {
     Reload,
     #[cfg(not(any(target_os = "android", target_env = "ohos")))]
     RestoreSession,
+    /// Open the window that closed last again.
+    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+    RestoreClosedWindow,
     NewWebView,
     NewWindow(TopLevelWebViewCreationRequest),
     /// Open a new privacy window, isolated from ordinary browsing state.

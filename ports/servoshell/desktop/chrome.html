@@ -1417,6 +1417,8 @@
   const zoomOf = tab => tab?.zoom || 100;
   const onPage = () => Boolean(active()) && !home && !settingsTab;
   PATHS.minus = '<path d="M3.5 8h9"/>';
+  const canReopen = () => browser.canReopen || browser.canReopenWindow;
+  const reopenLabel = () => browser.canReopenWindow && !browser.canReopen ? "Reopen closed window" : "Reopen closed tab";
   const COMMANDS = [
     {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => send("newTab")},
     {label: "New window", key: "Ctrl+N", icon: "page", run: () => { closeBar(); send("newWindow"); }},
@@ -1439,7 +1441,7 @@
     {label: "Settings", icon: "settings", more: true, run: () => openSettings()},
     {label: "Change the theme", icon: "settings", run: () => openSettings("appearance")},
     {label: "Fullscreen", key: "F11", icon: "fullscreen", run: () => { closeBar(); send("fullscreen"); }},
-    {label: "Reopen closed tab", key: "Ctrl+Shift+T", icon: "undo", when: () => browser.canReopen, run: () => { closeBar(); send("reopenTab"); }},
+    {get label() { return reopenLabel(); }, key: "Ctrl+Shift+T", icon: "undo", when: canReopen, run: () => { closeBar(); send("reopenTab"); }},
     {label: "Restore previous windows", icon: "undo", when: () => browser.canRestore, run: () => { closeBar(); send("restoreTabs"); }},
     {label: "Save this page as HTML", icon: "download", when: () => active() && !home && !settingsTab, run: () => { send("savePage"); openBar("downloads"); }},
     {label: "Engine preferences", icon: "settings", run: () => go("servo:preferences", true)},
@@ -1531,7 +1533,7 @@
     const title = seen((browser.history || []).find(entry => entry.url === url)?.title);
     return title ? pageRow({url, title}) : {...pageRow({url, title: url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}), sub: ""};
   };
-  const clearRow = () => ({icon: "trash", title: clearArmed ? "Press again (clears closed tabs too)" : "Clear history", run: clearHistory});
+  const clearRow = () => ({icon: "trash", title: clearArmed ? "Press again (tabs, downloads too)" : "Clear history", run: clearHistory});
 
   // Every line with its tabs, as rows: the list the drawer and the Tabs tile both show.
   function lineRows() {
@@ -3384,7 +3386,8 @@
     star.title = starLabel + " (Ctrl+D)";
     star.setAttribute("aria-label", starLabel);
     star.setAttribute("aria-pressed", String(Boolean(browser.bookmarked)));
-    const transfers = browser.downloads || [];
+    // The button is for this run. The list also holds what was saved before.
+    const transfers = (browser.downloads || []).filter(transfer => !transfer.old);
     byId("downloads-button").hidden = !transfers.length;
     const busy = transfers.some(transfer => transfer.active);
     byId("downloads-button").classList.toggle("busy", busy);
@@ -3481,7 +3484,7 @@
     const command = label => COMMANDS.find(entry => entry.label === label);
     const side = (panel, title, icon, key) => ({icon, title, key, keep: true, run: () => openSide(panel)});
     return [
-      command("New tab"), command("New window"), command("New privacy window"), {icon: "route", title: "New tab group", run: newLine}, command("Reopen closed tab"), command("Restore previous windows"), null,
+      command("New tab"), command("New window"), command("New privacy window"), {icon: "route", title: "New tab group", run: newLine}, command(reopenLabel()), command("Restore previous windows"), null,
       side("bookmarks", "Bookmarks", "bookmark", "Ctrl+B"), side("history", "History", "clock", "Ctrl+H"),
       {icon: "download", title: "Downloads", key: "Ctrl+J", run: () => openBar("downloads")},
       command("Passwords, cards and addresses"), null,
@@ -3502,7 +3505,7 @@
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
       {icon: "close", title: "Close tab", key: "Ctrl+W", run: () => send("closeTab", {tab: tab.id})},
       others.length > 0 && {icon: "close", title: "Close other tabs", run: () => closeTogether(others)},
-      browser.canReopen && {icon: "undo", title: "Reopen closed tab", key: "Ctrl+Shift+T", run: () => send("reopenTab")},
+      canReopen() && {icon: "undo", title: reopenLabel(), key: "Ctrl+Shift+T", run: () => send("reopenTab")},
     ].filter(row => row !== false && row !== undefined);
   }
   function groupMenuRows(group) {
@@ -3705,9 +3708,9 @@
       return list;
     }
     const closed = (browser.closed || []).filter(url => typeof url === "string" && matches(query, url)).slice(0, 10);
-    if (closed.length || (browser.canReopen && !query)) {
+    if (closed.length || (canReopen() && !query)) {
       list.push({label: "Recently closed"});
-      if (browser.canReopen && !query) list.push({icon: "undo", title: "Reopen closed tab", key: "Ctrl+Shift+T", run: () => send("reopenTab")});
+      if (canReopen() && !query) list.push({icon: "undo", title: reopenLabel(), key: "Ctrl+Shift+T", run: () => send("reopenTab")});
       list.push(...closed.map(closedRow));
     }
     const all = browser.history || [];
@@ -3737,7 +3740,7 @@
     if (panel === "tabs") return head + JSON.stringify(lineRows(), (name, value) => name === "closeLine" ? undefined : value);
     if (panel === "bookmarks") return head + JSON.stringify(browser.bookmarks || []);
     const history = browser.history || [];
-    return head + JSON.stringify([history.length, history[0], history[history.length - 1], browser.closed, browser.canReopen, clearArmed, new Date().toDateString()]);
+    return head + JSON.stringify([history.length, history[0], history[history.length - 1], browser.closed, reopenLabel(), canReopen(), clearArmed, new Date().toDateString()]);
   }
   function buildSidebar(side) {
     const head = make("div", "side-head"), group = make("div", "side-switch");
@@ -4307,7 +4310,7 @@
     const visited = (browser.history || []).length;
     body.append(make("h2", "", "Browsing history"),
       setRow(visited >= 100 ? "The last 100 pages are in history, older ones are gone" : visited ? `${visited} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : "Clears the recently closed tabs and earlier windows too",
-        setButton(clearArmed ? "Press again to clear" : "Clear history", "clear-history", clearHistory, visited > 0 && !browser.privacy)));
+        setButton(clearArmed ? "Press again (tabs, downloads too)" : "Clear history", "clear-history", clearHistory, visited > 0 && !browser.privacy)));
     if (!browser.profileData) {
       body.append(make("h2", "", "Saved data"), make("p", "", browser.privacy ? "A privacy window keeps no saved passwords, cards or addresses." :
         "Armature cannot save passwords, cards or addresses on this system yet."));

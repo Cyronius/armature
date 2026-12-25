@@ -442,6 +442,19 @@ impl ServoShellWindow {
                         }
                     }
                 },
+                #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+                UserInterfaceCommand::RestoreClosedWindow => {
+                    let Some(create_window) = create_platform_window else {
+                        continue;
+                    };
+                    let saved = (!self.is_privacy())
+                        .then(|| state.browser_data.borrow_mut().take_closed())
+                        .flatten();
+                    if let Some(saved) = saved {
+                        let platform = create_window(saved.tabs[saved.selected].url.clone());
+                        saved.open(state, platform);
+                    }
+                },
                 UserInterfaceCommand::NewWindow(creation_request) => {
                     let Some(create_platform_window) = create_platform_window else {
                         continue;

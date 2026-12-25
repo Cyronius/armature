@@ -699,6 +699,10 @@ pub(crate) struct BrowserData {
     /// How many of the previous windows were open in the last run. The others are older, and wait
     /// until they are restored or forgotten.
     pub(crate) last_run: usize,
+    /// How many of `previous`, from `last_run` on, closed while this run lasts.
+    pub(crate) closed_now: usize,
+    /// Finished downloads, the newest last.
+    pub(crate) downloads: Vec<Value>,
     sessions: Vec<SavedWindow>,
     pub(crate) tab_history: HashMap<servo::WebViewId, Option<Rc<SavedTab>>>,
     /// The tab that opened each tab, for tabs opened by a page.
@@ -776,6 +780,8 @@ impl BrowserData {
             sessions: previous[..last_run].to_vec(),
             previous,
             last_run,
+            closed_now: 0,
+            downloads: saved["downloads"].as_array().cloned().unwrap_or_default(),
             tab_history: HashMap::new(),
             openers: HashMap::new(),
             opening: HashMap::new(),
@@ -814,9 +820,33 @@ impl BrowserData {
         };
         let taken = self.previous.drain(..count).collect();
         self.last_run = 0;
+        self.closed_now = 0;
         self.unclean = false;
         self.save(false);
         taken
+    }
+
+    /// Take the window that closed last, while this run lasts.
+    pub(crate) fn take_closed(&mut self) -> Option<SavedWindow> {
+        if self.closed_now == 0 || self.last_run >= self.previous.len() {
+            return None;
+        }
+        self.closed_now -= 1;
+        let taken = self.previous.remove(self.last_run);
+        self.save(false);
+        Some(taken)
+    }
+
+    fn keep_download(&mut self, transfer: &Value) {
+        let mut kept = transfer.clone();
+        kept["old"] = json!(true);
+        if let Some(kept) = kept.as_object_mut() {
+            kept.remove("finished");
+        }
+        self.downloads.push(kept);
+        let extra = self.downloads.len().saturating_sub(MAX_DOWNLOADS);
+        self.downloads.drain(..extra);
+        self.save(false);
     }
 
     fn save(&self, privacy: bool) {
@@ -827,7 +857,7 @@ impl BrowserData {
             let _ = sender.send(
                 json!({"history":self.history,"bookmarks":self.bookmarks,"session":self.sessions,
                     "drawer":{"width":self.drawer_width,"pinned":self.drawer_pinned},
-                    "previous":self.previous,"board":self.board,"settings":self.settings,
+                    "previous":self.previous,"downloads":self.downloads,"board":self.board,"settings":self.settings,
                     "running":self.running}),
             );
         }
@@ -902,6 +932,7 @@ impl BrowserData {
         for window in closed {
             let at = self.last_run.min(self.previous.len());
             self.previous.insert(at, window);
+            self.closed_now += 1;
         }
         self.previous.truncate(self.last_run + MAX_OLDER_WINDOWS);
         self.tab_history.retain(|id, _| live.contains(id));
@@ -1090,6 +1121,9 @@ const KEEP_FOCUS: &str = r#"(() => {
         if (last?.isConnected && last !== document.body) last.focus({preventScroll: true});
     }, {once: true});
 })()"#;
+
+/// How many finished downloads the list keeps.
+const MAX_DOWNLOADS: usize = 50;
 
 /// How many tabs pages can open without another press.
 const PAGE_TABS: u32 = 3;
@@ -1288,6 +1322,11 @@ impl Chrome {
         }
         let messages = Rc::new(Messages::default());
         let frame_ready = Rc::new(Cell::new(true));
+        let kept_downloads = if window.is_privacy() {
+            Vec::new()
+        } else {
+            state.browser_data.borrow().downloads.clone()
+        };
         let frames = Rc::new(Cell::new(0));
         let view = WebViewBuilder::new(state.servo(), context.clone())
             .url(Url::parse(&data).expect("valid chrome data URL"))
@@ -1341,7 +1380,7 @@ impl Chrome {
             lines: RefCell::new(Value::Null),
             capture: Cell::new(false),
             icons: RefCell::new(HashMap::new()),
-            transfers: RefCell::new(Vec::new()),
+            transfers: RefCell::new(kept_downloads),
             transfer_stops: RefCell::new(HashMap::new()),
             close_asked: Cell::new(None),
             transfer_events,
@@ -1705,6 +1744,9 @@ impl Chrome {
                 for (key, value) in patch {
                     transfer[key] = value.clone();
                 }
+                if transfer["active"] == false && !window.is_privacy() {
+                    state.browser_data.borrow_mut().keep_download(transfer);
+                }
             }
         }
         let current = json!(tabs);
@@ -1822,6 +1864,7 @@ impl Chrome {
             "profileProblem":if privacy { "" } else { *data.problem.lock().unwrap() },
             "canRestore":!data.previous.is_empty(),
             "unclean":data.unclean && !data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty(),
+            "canReopenWindow":!window.is_privacy() && data.closed_now > 0,
             "window":[self.window_size.get().0.round(), self.window_size.get().1.round()],
             "drawer":{"width":data.drawer_width, "pinned":data.drawer_pinned},
             "lines":*self.lines.borrow(),
@@ -1871,7 +1914,12 @@ impl Chrome {
                 .recently_closed
                 .borrow_mut()
                 .pop_if(|closed| batch.is_none_or(|batch| batch != 0 && closed.batch == batch));
-            let Some(closed) = closed else { return };
+            let Some(closed) = closed else {
+                if batch.is_none() {
+                    window.queue_user_interface_command(UserInterfaceCommand::RestoreClosedWindow);
+                }
+                return;
+            };
             batch = Some(closed.batch);
             let view = window.create_and_activate_toplevel_webview(
                 state.clone(),
@@ -2532,12 +2580,19 @@ impl Chrome {
                         let Some(chrome) = headed.chrome().as_ref()
                     {
                         chrome.recently_closed.borrow_mut().clear();
+                        let mut transfers = chrome.transfers.borrow_mut();
+                        // A download under way is known by its place in the list.
+                        if !transfers.iter().any(|transfer| transfer["active"] == true) {
+                            transfers.clear();
+                        }
                     }
                 }
                 let mut data = state.browser_data.borrow_mut();
                 data.history.clear();
                 data.previous.clear();
                 data.last_run = 0;
+                data.closed_now = 0;
+                data.downloads.clear();
                 data.save(false);
             },
             Some("moveTab") => {
