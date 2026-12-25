@@ -842,10 +842,19 @@
     tag.setAttribute("aria-label", "Site: " + hostOf(tab?.url) + ". Open the command bar");
   }
   // A word about what a key did, in the tag for a moment.
-  let tagNote = "";
+  let tagNote = "", footNote = "", footTimer = 0;
   function showNote() {
     if (surface === "bar") closeBar();
     if (home || settingsTab || surface === "dialog") { tagNote = ""; return; }
+    // A pinned drawer covers the tag's place, so its last line says it.
+    if (pinned) {
+      footNote = tagNote;
+      tagNote = "";
+      clearTimeout(footTimer);
+      footTimer = setTimeout(() => { footNote = ""; render(); }, 4000);
+      render();
+      return;
+    }
     drawTag();
     if (surface === "tag") report(); else show("tag");
     hideTagLater();
@@ -1420,7 +1429,7 @@
   const shortName = name => name.length > 36 ? name.slice(0, 20) + "…" + name.slice(-14) : name;
   const fileSize = bytes => bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1e3)) + " KB";
   // When the newest finished download was last looked at, so the button can show it is new.
-  let downloadsSeen = Date.now();
+  let downloadsSeen = Date.now(), endedSeen = Date.now();
   const downloadRows = () => (browser.downloads || []).map((transfer, index) => {
     const status = String(transfer.status || "");
     const cancelled = status === "Cancelled";
@@ -1700,7 +1709,7 @@
       ["rename", "renameBookmark"].includes(view) ? ["Enter to save", "Esc to close"] :
       docked ? [leave, "Type for commands"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
     if (browser.privacy) keys.push("Privacy mode: only downloads are saved");
-    byId("foot").replaceChildren(...(list.length || view === "edit" ? keys : []).map(hint => make("span", "", hint)));
+    byId("foot").replaceChildren(...(footNote ? [footNote] : list.length || view === "edit" ? keys : []).map(hint => make("span", "", hint)));
     byId("bar").classList.toggle("blank", classic && !list.length && view !== "edit");
     report();
   }
@@ -3847,7 +3856,7 @@
     const text = make("span", "set-row-text");
     text.append(make("span", "", title));
     if (hint) text.append(make("span", "", hint));
-    row.append(text, control);
+    row.append(text, ...(control ? [control] : []));
     return row;
   }
   function setSwitch(title, hint, key, enabled) {
@@ -4284,6 +4293,14 @@
     if (classic) report();
     if (firstBookmark) offerBookmarksBar();
     if (state.unclean && !lossShown) setTimeout(offerLostTabs, 1500);
+    const ended = (state.downloads || []).filter(transfer => transfer.finished > endedSeen);
+    if (ended.length) {
+      endedSeen = Math.max(...ended.map(transfer => transfer.finished));
+      if (!classic && !barHeld()) {
+        tagNote = ended.some(transfer => !transfer.path) ? "A download failed, Ctrl+J shows it" : "Download finished";
+        showNote();
+      }
+    }
   };
   function offerBookmarksBar() {
     if (!classic || settings.bookmarksBar || settings.bookmarksBarOffered || !byId("appmenu").hidden) return;
