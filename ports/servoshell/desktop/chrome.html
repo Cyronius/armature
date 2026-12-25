@@ -1549,11 +1549,14 @@
     }).catch(() => {});
   }
 
+  let barShown = 0, barFor = "";
   function build() {
     const text = pristine ? "" : input.value.trim();
     const query = text.toLowerCase();
     const list = [];
     const section = (label, items) => { if (items.length) list.push({label}, ...items); };
+    const asked = [view, input.value].join("\u0001");
+    if (asked !== barFor) { barFor = asked; barShown = LIST_STEP; }
     // On a new tab the board already shows everything, so the resting field lists nothing.
     if (view === "root" && !query && PROBLEMS[browser.profileProblem] && !classic) list.push({empty: PROBLEMS[browser.profileProblem]});
     if ((home || classic) && !docked && view === "root" && !query && !listTabs) return list;
@@ -1579,8 +1582,13 @@
     } else if (view === "bookmarks") {
       const found = (browser.bookmarks || []).filter(entry => matches(query, entry.title, entry.url));
       if (browser.canBookmark && !query) list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
-      if (found.length) section("Bookmarks", found.map(entry => bookmarkRow(entry)));
+      if (found.length) section("Bookmarks", found.slice(0, barShown).map(entry => bookmarkRow(entry)));
       else list.push({empty: query ? "No bookmark matches." : "No bookmarks yet."});
+      if (found.length > barShown) list.push({icon: "down", title: `Show more (${found.length - barShown} left)`, kind: "more", run: () => {
+        barShown += LIST_STEP;
+        rowsFor = "";
+        render();
+      }});
     } else if (view === "downloads") {
       seeDownloads();
       const file = fileAddress(text);
@@ -1851,7 +1859,11 @@
   }
   function tileRows(id) {
     if (id === "tabs") return lineRows();
-    if (id === "bookmarks") return (browser.bookmarks || []).map(entry => bookmarkRow(entry));
+    if (id === "bookmarks") {
+      const all = browser.bookmarks || [], list = all.slice(0, 40).map(entry => bookmarkRow(entry));
+      if (all.length > 40) list.push({icon: "bookmark", title: `Show all ${all.length} bookmarks`, run: () => openBar("bookmarks")});
+      return list;
+    }
     if (id === "history") return (browser.history || []).slice(0, 40).map(entry => historyRow(entry));
     if (id === "closed") return (browser.closed || []).map(closedRow);
     if (id === "downloads") return downloadRows();
@@ -3705,6 +3717,7 @@
       const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
       if (!step || (target !== field && !row)) return;
       event.preventDefault();
+      if (step > 0 && row && !target.nextElementSibling) sideMore();
       const stops = [...(filter.hidden ? [] : [field]), ...side.querySelectorAll(".side-list .row, .side-foot:not([hidden]) .row")];
       const next = stops[stops.indexOf(target) + step];
       if (!next) return;
@@ -3712,6 +3725,9 @@
       next.scrollIntoView?.({block: "nearest"});
     };
   }
+  // A row costs time to draw, so a long list grows while it is scrolled.
+  const LIST_STEP = 60;
+  let sideShown = 0, sideMore = () => {};
   function renderSidebar() {
     if (!classic || !settings.sidebar || lineDrag?.active) return;
     const side = byId("sidebar");
@@ -3744,7 +3760,8 @@
     const list = sidePart(".side-list");
     list.setAttribute("aria-label", label);
     const place = [...list.querySelectorAll(".row")].indexOf(document.activeElement), scroll = moved ? 0 : list.scrollTop;
-    list.replaceChildren(...sideRows(panel, query).map(row => {
+    if (moved) sideShown = LIST_STEP;
+    const all = sideRows(panel, query), drawRow = row => {
       if (row.label) return make("div", "label", row.label);
       if (row.empty) return make("div", "empty", row.empty);
       // Over the page, the sidebar has done its work once a tab or a page is picked.
@@ -3754,7 +3771,15 @@
       // A middle click closes a tab's row.
       if (row.kind === "station") element.onmouseup = event => { if (event.button === 1) send("closeTab", {tab: row.close}); };
       return element;
-    }));
+    };
+    if (!filtered) sideShown = all.length;
+    list.replaceChildren(...all.slice(0, sideShown).map(drawRow));
+    sideMore = () => {
+      if (sideShown >= all.length) return;
+      list.append(...all.slice(sideShown, sideShown + LIST_STEP).map(drawRow));
+      sideShown += LIST_STEP;
+    };
+    list.onscroll = () => { if (list.scrollTop + list.clientHeight > list.scrollHeight - 300) sideMore(); };
     list.scrollTop = scroll;
     if (place >= 0) {
       const rows = list.querySelectorAll(".row");
