@@ -1376,6 +1376,7 @@
     if (view === "closing") send("keepOpen");
     const back = nameBack;
     nameBack = null;
+    orphan = false;
     input.blur();
     forgetEditor();
     if (!classic && (pinned || home)) {
@@ -1470,19 +1471,25 @@
   });
   // A press with the middle button or Ctrl opens behind the page, as a link of a page does.
   const newTabOf = event => event.button === 1 || event.ctrlKey || event.metaKey ? "behind" : false;
+  // The page under the field closed itself, so what is typed there must not replace the next page.
+  let orphan = false;
   const go = (text, newTab, search = !looksLikeAddress(text)) => {
+    newTab ||= orphan;
+    const url = searchUrl(text, search);
+    // The shell searches for the words, unless this is the address of a results page already.
+    search = search && url === text;
     if (newTab === "behind") {
-      send("openTab", {url: searchUrl(text, search), search, behind: true});
+      send("openTab", {url, search, behind: true});
       if (!classic) { tagNote = "Opened behind this page"; showNote(); }
       return;
     }
     if (!newTab) drafts.delete(active()?.id);
     if (!newTab && active() && !/^(javascript|data):/i.test(text)) {
-      going = {id: active().id, from: active().url, url: searchUrl(text, search)};
+      going = {id: active().id, from: active().url, url};
       clearTimeout(goingTimer);
       goingTimer = setTimeout(() => { going = null; syncUrl(); renderClassic(); }, 1000);
     }
-    closeBar(false); showPage(); send(newTab ? "openTab" : "navigate", {url: searchUrl(text, search), search});
+    closeBar(false); showPage(); send(newTab ? "openTab" : "navigate", {url, search});
   };
 
   const zoomOf = tab => tab?.zoom || 100;
@@ -3099,7 +3106,7 @@
   const canParse = text => { try { return Boolean(new URL(text)); } catch { return false; } };
   // DuckDuckGo is the shell's own default, so its searches go through as typed.
   function searchUrl(text, search = !looksLikeAddress(text)) {
-    if (/^(localhost(\/|$)|\[[0-9a-f:.]+\])/i.test(text)) return "http://" + text;
+    if (!search && /^(localhost(\/|$)|\[[0-9a-f:.]+\])/i.test(text)) return "http://" + text;
     const prefix = ENGINES[settings.search]?.[1];
     return prefix && search ? prefix + encodeURIComponent(text) : text;
   }
@@ -4722,6 +4729,7 @@
       input.value = "";
       if (pinned && surface === "bar") openBar("root", {dock: true, focus: document.activeElement === input}); else closeBar(false);
     } else if (moved && !classic && home && surface === "bar" && !pinned) closeBar(false);
+    if (moved && !classic && !left && surface === "bar" && view === "root" && !pristine && input.value.trim()) orphan = true;
     // Chromeless has no strip where a tab that opened behind would show.
     const waiting = tabs.filter(tab => !tab.active && tab.dialog).length;
     const behind = tabs.length > drawnCount && drawnCount && !moved ? "Opened behind this page" : waiting > waitingCount ? "Another tab waits for your answer" : "";

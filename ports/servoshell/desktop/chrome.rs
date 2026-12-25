@@ -3217,12 +3217,12 @@ impl Chrome {
     }
 }
 
-/// The address a `navigate` or `openTab` request asks for. The interface says when the text is a
-/// search, so that what it announced is what happens.
+/// The address a `navigate` or `openTab` request asks for. The interface says when the text is for
+/// the search engine, so that what it announced is what happens.
 fn requested_url(request: &Value, state: &RunningAppState) -> Option<servo::ServoUrl> {
     let input = request["url"].as_str()?;
     let page = &state.servoshell_preferences.searchpage;
-    if request["search"] == true && web_url(input).is_none() {
+    if request["search"] == true {
         return crate::parser::try_as_search_page(input.trim(), page);
     }
     crate::parser::location_bar_input_to_url(input, page)
