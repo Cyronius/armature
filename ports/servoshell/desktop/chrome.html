@@ -1998,7 +1998,9 @@
     boardSaved = encoded;
     send("board", {data: board});
   }
+  const heldBack = id => browser.privacy && ["history", "closed", "downloads", "windows"].includes(id);
   function tileRows(id) {
+    if (heldBack(id)) return [];
     if (id === "tabs") return lineRows();
     if (id === "bookmarks") {
       const all = browser.bookmarks || [], list = all.slice(0, 40).map(entry => bookmarkRow(entry));
@@ -2061,7 +2063,7 @@
         saveBoard();
         renderBoard();
       };
-      head.append(grip, make("b", "", tile.id === "windows" && browser.unclean ? "Armature closed unexpectedly" : widget.title));
+      head.append(grip, make("b", "", tile.id === "windows" && browser.unclean && !browser.privacy ? "Armature closed unexpectedly" : widget.title));
       if (tile.id === "tabs" && tabs.length > 1) {
         head.append(make("span", "note", tabs.length + " in " + groups.length + (groups.length === 1 ? " line" : " lines")));
       }
@@ -2072,7 +2074,7 @@
       remove.onclick = () => { board = board.filter(other => other !== tile); saveBoard(); renderBoard(); };
       head.append(remove);
       const body = make("div", "tile-body");
-      if (!list.length) body.append(make("div", "empty", EMPTY[tile.id] || ""));
+      if (!list.length) body.append(make("div", "empty", heldBack(tile.id) ? "Not shown in a privacy window." : EMPTY[tile.id] || ""));
       for (const row of list) body.append(rowElement(row));
       const size = make("button", "size");
       size.type = "button";
@@ -4085,7 +4087,7 @@
     };
     for (const entry of browser.bookmarks || []) add(entry.url, entry.title, entry);
     const visits = new Map();
-    for (const entry of browser.history || []) {
+    for (const entry of browser.privacy ? [] : browser.history || []) {
       const host = bareHost(entry.url);
       if (!host) continue;
       const known = visits.get(host) || {count: 0, url: new URL(entry.url).origin + "/"};
@@ -4140,6 +4142,8 @@
     return tile;
   }
   function homeGroups() {
+    // Someone may look on, so a privacy window opens without what was done in the others.
+    if (browser.privacy) return [["Recently closed", []], ["Downloads", []], ["History", []]];
     const closed = (browser.closed || []).slice(0, 6).map(closedRow);
     if (browser.canRestore) {
       const {windows = 0, tabs: count = 0} = browser.previous || {};
@@ -4201,7 +4205,7 @@
     byId("home-privacy").hidden = !browser.privacy;
     const {windows: lost = 0, tabs: lostTabs = 0} = browser.previous || {};
     homeFill(byId("home-unclean"), JSON.stringify([browser.unclean, lost, lostTabs]), () => {
-      if (!browser.unclean) return [];
+      if (!browser.unclean || browser.privacy) return [];
       const banner = make("div", "home-unclean");
       banner.setAttribute("role", "status");
       banner.innerHTML = svg("undo");
@@ -4221,7 +4225,7 @@
     const width = (windowWidth || 1280) - sideRoom();
     const tiles = byId("home-tiles"), activity = byId("home-activity");
     const shortcuts = homeShortcuts();
-    const shown = shortcuts.length ? shortcuts : homeStarters();
+    const shown = shortcuts.length || browser.privacy ? shortcuts : homeStarters();
     const columns = shortcuts.length ? (width >= 640 ? 4 : width >= 440 ? 3 : 2) : width >= 560 ? 3 : 1;
     tiles.style.setProperty("--home-columns", columns);
     // Three columns hold six tiles, so the last row is never left with two.
