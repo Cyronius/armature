@@ -1835,12 +1835,14 @@
     home = next;
     refreshHome();
   }
+  // Nobody uses the interface now, so a page that arrives can have the keyboard.
+  const idle = () => surface !== "bar" && byId("appmenu").hidden && !byId("sidebar").contains(document.activeElement);
   function refreshHome() {
     document.body.classList.toggle("home", boardHome());
     for (const id of ["board", "arrange"]) byId(id).hidden = !boardHome();
     byId("home-mark").hidden = classic || !(home || settingsTab);
     // Leaving the board with nothing called up, the keyboard goes back to the page.
-    if (!home && !settingsTab && surface !== "bar") send("focusPage");
+    if (!home && !settingsTab && idle()) send("focusPage");
     if (!home) { arranging = false; byId("tray").hidden = true; byId("board").style.bottom = ""; }
     clearTimeout(tagTimer);
     clearTimeout(cornerTimer);
@@ -3987,7 +3989,7 @@
     const shown = home || settingsTab ? active().id : null;
     if (shown && shown !== homeTab) send("focusChrome");
     if (settingsTab && !wasSettings && byKeyboard) setTimeout(() => byId("settings").querySelector(".set-nav button[aria-current]")?.focus(), 0);
-    if (wasSettings && !settingsTab && !home && surface !== "bar") send("focusPage");
+    if (wasSettings && !settingsTab && !home && idle()) send("focusPage");
     homeTab = shown;
     // A focused, untouched address field follows the page when it navigates.
     if (classic && surface === "bar" && view === "root" && pristine && addressOf(active()) && input.value === opened && opened !== addressOf(active())) {
