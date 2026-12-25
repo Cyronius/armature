@@ -116,6 +116,7 @@
   /* The engine does not draw text-overflow: ellipsis yet, so a long title fades out instead. */
   .title { position: relative; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; line-height: 1.5; }
   .title::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 28px; background: linear-gradient(to right, transparent, var(--row)); }
+  .row > .sub { flex: 0 2 auto; min-width: 48px; }
   .sub, .key { flex: none; max-width: 220px; overflow: hidden; white-space: nowrap; line-height: 1.5; color: var(--faint); font-variant-numeric: tabular-nums; }
   .row:hover .sub, .row:hover .key, .row:hover .count, .row:hover .close,
   .row[aria-selected="true"] .sub, .row[aria-selected="true"] .key, .row[aria-selected="true"] .count, .row[aria-selected="true"] .close { color: var(--text-on-active); }
@@ -579,8 +580,8 @@
     </div>
     <div id="dialog-menu" role="menu"></div>
     <div id="dialog-color">
-      <canvas id="color-field" width="232" height="150" tabindex="0" aria-label="Saturation and brightness, arrow keys change it"></canvas>
-      <canvas id="color-hue" width="232" height="14" tabindex="0" aria-label="Hue, arrow keys change it"></canvas>
+      <canvas id="color-field" width="232" height="150" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="100" aria-label="Saturation and brightness, arrow keys change it"></canvas>
+      <canvas id="color-hue" width="232" height="14" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="360" aria-label="Hue, arrow keys change it"></canvas>
       <div id="color-row">
         <span id="color-swatch"></span>
         <input id="color-hex" autocomplete="off" spellcheck="false" maxlength="7" aria-label="Hex colour">
@@ -1190,7 +1191,7 @@
     listTabs = tabs;
     pristine = Boolean(address);
     // Nothing is chosen in the list of downloads, where Enter could open or save a file.
-    selected = name === "downloads" ? -1 : 0;
+    selected = ["downloads", "bookmarks"].includes(name) ? -1 : 0;
     input.value = opened = address || value;
     docked = !classic && (dock || pinned);
     applyDock();
@@ -1688,6 +1689,7 @@
       if (selected > 0) byId("row-" + selected)?.scrollIntoView({block: "nearest"});
     }
     input.setAttribute("aria-activedescendant", rows.length ? "row-" + selected : "");
+    input.setAttribute("aria-expanded", String(surface === "bar" && rows.length > 0));
     const leave = view === "root" ? "Esc to close" : "Backspace to go back";
     const keys = view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
@@ -1951,7 +1953,7 @@
   input.oninput = () => {
     // The engine reports an input when the field is pressed, with nothing changed.
     if (pristine && input.value === opened) return;
-    pristine = false; selected = view === "downloads" && !input.value ? -1 : 0;
+    pristine = false; selected = ["downloads", "bookmarks"].includes(view) && !input.value ? -1 : 0;
     byId("ghost").hidden = Boolean(input.value);
     // Fast typing draws the list once a frame, and a key that uses the list draws it first.
     if (!renderWaits) { renderWaits = true; requestAnimationFrame(renderNow); }
@@ -2025,6 +2027,12 @@
     if (surface === "bar" && event.target === input && !event.shiftKey) {
       const action = byId("row-" + selected)?.querySelector("button");
       if (action) { action.focus(); return; }
+    }
+    if (classic && surface === "bar" && results.contains(event.target)) {
+      const stops = [...event.target.closest(".row").querySelectorAll("button")];
+      const to = stops[stops.indexOf(event.target) + (event.shiftKey ? -1 : 1)];
+      (to || input).focus();
+      if (to || event.shiftKey) return;
     }
     const page = !home && !settingsTab;
     const roots = classic ? ["classic", ...(view === "edit" ? ["bar"] : []), "homepage", "settings"] : ["home-mark", "bar", "board", "arrange", "tray", "settings"];
@@ -2158,7 +2166,9 @@
   function drawError(message) {
     const form = byId("editor");
     form.querySelector(".error")?.remove();
-    form.querySelector(".buttons").before(make("div", "error", message));
+    const error = make("div", "error", message);
+    error.setAttribute("role", "alert");
+    form.querySelector(".buttons").before(error);
     report();
   }
 
@@ -2350,6 +2360,9 @@
   }
   function paintColor(fromField = false) {
     const field = byId("color-field"), strip = byId("color-hue");
+    field.setAttribute("aria-valuenow", String(Math.round(hsv[1] * 100)));
+    field.setAttribute("aria-valuetext", `Saturation ${Math.round(hsv[1] * 100)}%, brightness ${Math.round(hsv[2] * 100)}%`);
+    strip.setAttribute("aria-valuenow", String(Math.round(hsv[0])));
     let context = field.getContext("2d");
     const {width, height} = field;
     context.fillStyle = hexOf([hsv[0], 1, 1]);
@@ -2508,6 +2521,12 @@
         byId("dialog").classList.toggle("menu", popup());
         byId("dialog").classList.toggle("select", dialog.kind === "select");
         byId("dialog").classList.toggle("color", dialog.kind === "color");
+        const box = byId("dialog"), kind = !popup() ? "alertdialog" : dialog.kind === "color" ? "dialog" : "none";
+        box.setAttribute("role", kind);
+        for (const [name, value] of Object.entries({"aria-modal": "true", "aria-labelledby": "dialog-origin", "aria-describedby": "dialog-message dialog-warning"})) {
+          if (kind === "alertdialog") box.setAttribute(name, value); else box.removeAttribute(name);
+        }
+        if (kind === "dialog") box.setAttribute("aria-label", "Choose a colour"); else box.removeAttribute("aria-label");
         if (popup()) {
           if (dialog.kind === "menu") drawMenu(dialog);
           else if (dialog.kind === "color") drawColor(dialog);
@@ -2868,7 +2887,10 @@
     byId("fieldmenu").hidden = true;
     report();
   }
+  let pressedField = true;
+  document.addEventListener("mousedown", event => { if (event.button === 2) pressedField = !event.target.closest?.("#homepage"); }, true);
   function openFieldMenu(id, items) {
+    if (!pressedField) { send("dialogResponse", {id, accept: false, index: null}); return; }
     closeFieldMenu();
     fieldMenu = id;
     if (!items.some(item => item.enabled)) { closeFieldMenu(); return; }
@@ -3285,7 +3307,7 @@
     report();
     if (returnFocus && surface === "dialog" && shownDialog?.kind !== "permission") focusDialog();
     else if (returnFocus && !home && !settingsTab) send("focusPage");
-    else if (returnFocus && menuFrom?.isConnected) menuFrom.focus();
+    else if (returnFocus) (menuFrom?.isConnected && menuFrom !== document.body ? menuFrom : home && classic ? input : byId("menu-button")).focus();
     syncDialog();
   }
   const toggleMenu = keyboard => byId("appmenu").hidden || menuAt ? openMenu(menuRows(), null, keyboard) : closeMenu();
@@ -3301,7 +3323,7 @@
     const at = items.indexOf(document.activeElement?.closest?.(".row"));
     if (stepIntoRow(event)) return;
     const next = {ArrowDown: at + 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: items.length - 1}[event.key];
-    if (event.key === "Escape") closeMenu();
+    if (event.key === "Escape") { event.stopPropagation(); closeMenu(); }
     else if (event.key === "Tab") {
       closeMenu(false);
       (menuFrom?.isConnected && menuFrom !== document.body ? menuFrom : byId("menu-button")).focus();
@@ -3525,6 +3547,7 @@
       // The address bar listens on the document and must not act on keys pressed in here.
       if (event.key !== "Tab") event.stopPropagation();
       const target = event.target, row = target.classList.contains("row");
+      if (event.key === "Escape" && !row && target.closest(".row")) { event.preventDefault(); target.closest(".row").focus(); return; }
       if (event.key === "Escape" && (target === field || row)) {
         event.preventDefault();
         if (target === field && field.value) setFilter("");
@@ -4246,7 +4269,8 @@
       // Leaving a multiple select or a colour picker keeps the choice, as closing a native one does.
       if (popup() && (type === "dismiss" || type === "summon")) answerDialog(shownDialog.kind === "color" || Boolean(shownDialog.multiple));
     } else if (classic) {
-      if (type === "summon") toggleMenu(true);
+      // The menu would close an open form and lose what was typed in it.
+      if (type === "summon" && !(surface === "bar" && view === "edit")) toggleMenu(true);
       else if (type === "dismiss") { closeMenu(); if (view !== "edit") closeBar(false); }
     } else if (type === "summon") {
       // The lone Alt opens the drawer, and puts it away again. A pinned drawer cannot be put
@@ -4331,6 +4355,11 @@
       report();
     }, wait);
   }
+  // A title that is cut off can be read in full in its tip.
+  document.addEventListener("mouseover", event => {
+    const row = event.target.closest?.(".row"), title = row?.querySelector(".title");
+    if (title && !row.title && title.scrollWidth > title.clientWidth + 1) row.title = title.textContent;
+  });
   document.addEventListener("mouseover", event => tipLater(event.target.closest?.("[title]"), 600));
   document.addEventListener("mouseout", event => { if (!event.relatedTarget) hideTip(); });
   document.addEventListener("focusout", hideTip);
