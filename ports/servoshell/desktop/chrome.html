@@ -1473,7 +1473,7 @@
   const commandRow = command => ({icon: command.icon, title: labelOf(command), key: command.key, more: command.more, run: command.run});
   const tabRow = tab => ({
     site: tab.url === SETTINGS_URL ? undefined : tab.url || "", icon: tab.url === SETTINGS_URL ? "settings" : undefined, loading: tab.loading, title: titleOf(tab), sub: hostOf(tab.url),
-    key: tab.active && !dialogHeld ? "You are here" : tab.dialog ? "Waits for your answer" : "Switch to tab", close: tab.id, current: tab.active, kind: "station", menu: () => tabMenuRows(tab),
+    key: tab.active && !dialogHeld ? "You are here" : tab.dialog ? "Waits for your answer" : "Switch to tab", close: tab.id, current: tab.active, kind: "station", waits: Boolean(tab.dialog) && (!tab.active || dialogHeld), menu: () => tabMenuRows(tab),
     run: () => { closeBar(false); send("selectTab", {tab: tab.id}); },
   });
   const pageRow = (entry, key) => ({
@@ -1782,7 +1782,13 @@
       };
     }
     if (row.rail) element.insertAdjacentHTML("beforeend", row.rail);
-    if (row.loading) element.append(spinner());
+    if (row.waits) {
+      const mark = make("span", "waits", "?");
+      mark.setAttribute("role", "img");
+      mark.setAttribute("aria-label", "Waits for your answer");
+      mark.title = "This tab waits for your answer";
+      element.append(mark);
+    } else if (row.loading) element.append(spinner());
     else if (row.site !== undefined) element.append(siteIcon(row.site));
     else if (row.icon) element.insertAdjacentHTML("beforeend", svg(row.icon));
     element.append(make("span", "title", row.title));
@@ -1897,6 +1903,7 @@
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       ["rename", "renameBookmark"].includes(view) ? ["Enter to save", "Esc to close"] :
       view === "closing" ? ["Arrows to move", "Enter to choose"] : docked ? [leave, "Arrows to move"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
+    if (dialogHeld && !classic) keys.splice(0, keys.length, "This page waits for your answer", "Esc shows it");
     if (browser.privacy) keys.unshift("Privacy window: only downloads are saved");
     byId("foot").replaceChildren(...(footNote ? [footNote] : list.length || view === "edit" ? keys : []).map(hint => make("span", "", hint)));
     byId("bar").classList.toggle("blank", classic && !list.length && view !== "edit");
@@ -2734,6 +2741,7 @@
       if (held) announce("This page waits for your answer.");
       renderClassic();
       if (surface === "bar") render();
+      renderBoard();
     }
     if (dialog) {
       // The next key press belongs to what the person does now, so a page's question waits for it.
