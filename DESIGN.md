@@ -892,6 +892,10 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 - **What is current is in view:** a list of tabs that opens, or whose current tab changes, shows the current one.
 - **After a tab closes:** the tab that was in front before it comes back, or else its neighbour on the right.
 - **F6 goes round everywhere:** on the home page and in Settings it moves between the address field and the page's own controls.
+- **Sent addresses stay:** after Enter the field keeps the new address, with a neutral mark until the shell confirms it.
+- **Questions after fullscreen:** a question that ends a page's fullscreen takes the keyboard, as any other does.
+- **Keys and buttons agree:** Alt+Left and Alt+Right do nothing while their button is off.
+- **The menu key works in text fields** of the interface too, and opens their edit menu.
 - **The star and the address agree:** the star waits until the page of the shown address has loaded.
 - **Privacy windows open clean:** their home page lists no history, downloads or closed tabs of other windows. The menu
   still leads to them.
