@@ -1863,7 +1863,13 @@ impl Chrome {
                 data.save(false);
             },
             Some("clearHistory") if !window.is_privacy() => {
-                self.recently_closed.borrow_mut().clear();
+                for other in state.windows().iter() {
+                    if let Some(headed) = other.platform_window().as_headed_window() &&
+                        let Some(chrome) = headed.chrome().as_ref()
+                    {
+                        chrome.recently_closed.borrow_mut().clear();
+                    }
+                }
                 let mut data = state.browser_data.borrow_mut();
                 data.history.clear();
                 data.save(false);
@@ -1918,6 +1924,14 @@ impl Chrome {
                         .as_str()
                         .map(PathBuf::from)
                 });
+                if path.as_ref().is_some_and(|path| !path.exists()) &&
+                    let Some(index) = request["index"].as_u64() &&
+                    let Some(transfer) = self.transfers.borrow_mut().get_mut(index as usize)
+                {
+                    transfer["path"] = Value::Null;
+                    transfer["status"] = json!("The file was moved or deleted");
+                    window.set_needs_update();
+                }
                 // Only a file this window saved, and only once it is finished, is handed out.
                 if let Some(path) = path.filter(|path| path.exists()) {
                     if request["op"] == "openDownload" {

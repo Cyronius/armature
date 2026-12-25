@@ -102,7 +102,7 @@
   #editor .buttons .save:hover { background: var(--accent-fill-hover); }
   #editor .buttons .delete.armed { background: var(--danger-fill); color: var(--on-danger); }
   #bar.editing .field, #bar.editing kbd, #bar.editing #results, #bar.editing #fixed { display: none; }
-  #results { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  #results { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 6px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   .label { padding: 10px 10px 5px; font-size: 12px; color: var(--faint); }
   .empty { padding: 10px; color: var(--dim); }
   .row { --row: var(--ground); display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; padding: 0 10px; border-radius: 6px; background: var(--row); text-align: left; }
@@ -131,7 +131,7 @@
   .row:not(:hover):not([aria-selected="true"]):not(:focus-visible):not(:focus-within) .act:not(.shown) { visibility: hidden; }
   #finder { display: flex; align-items: center; gap: 2px; flex: none; order: 9; }
   #find-count { padding: 0 6px; font-size: 12px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  #tip { position: fixed; z-index: 9; max-width: min(320px, 100vw); padding: 4px 8px; border: 1px solid var(--line-strong); background: var(--ground); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; pointer-events: none; }
+  #tip { position: fixed; z-index: 9; max-height: 77px; overflow: hidden; max-width: min(320px, 100vw); padding: 4px 8px; border: 1px solid var(--line-strong); background: var(--ground); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; pointer-events: none; }
   #results:empty, #foot:empty { display: none; }
   .hint { margin-left: 6px; color: var(--faint); }
 
@@ -144,7 +144,7 @@
   body.home #bar:not(.open) kbd { display: none; }
   body.home #bar:not(.docked):focus-within { border-color: var(--accent); }
   body.home #bar.docked { top: 0; left: 0; width: var(--drawer-width); margin-left: 0; border: 0; border-right: 1px solid var(--line); border-radius: 0; box-shadow: 14px 0 36px var(--shadow); }
-  #board { position: absolute; top: 68px; right: 0; bottom: 0; left: 0; overflow-y: auto; padding: 16px 24px 84px; display: grid; grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr)); grid-auto-rows: 32px; grid-auto-flow: dense; gap: 12px; align-content: start; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  #board { position: absolute; top: 68px; right: 0; bottom: 0; left: 0; overflow-y: auto; padding: 16px 24px 84px; display: grid; grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr)); grid-auto-rows: 32px; grid-auto-flow: dense; gap: 12px; align-content: start; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   body.pinned #board, body.pinned #tray, body.pinned:not(.classic) #settings { left: var(--drawer-width); }
   body:not(.classic) #settings { padding-top: 72px; }
   /* Over a page, a dialog stands beside the pinned drawer and not in place of it. */
@@ -158,7 +158,7 @@
   .tile-head { display: flex; align-items: center; gap: 6px; height: 34px; flex: none; padding: 0 12px; font-size: 12px; color: var(--faint); }
   .tile-head b { font-weight: 600; color: var(--dim); }
   .tile-head .note { margin-left: auto; }
-  .tile-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .tile-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 6px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   .tile .row { --row: var(--raised); }
   .tile .row:hover { --row: var(--active); }
   .tile .empty { padding: 2px 6px 10px; font-size: 12px; line-height: 1.45; color: var(--faint); }
@@ -190,12 +190,13 @@
   .choice svg { width: 12px; height: 12px; }
   .choice[aria-pressed="true"] svg { color: var(--accent); }
   .choice:disabled { cursor: default; }
+  .group-chip .chip-name { min-width: 0; overflow: hidden; white-space: nowrap; }
   /* A dialog a page opened (alert, confirm, prompt). It belongs to its tab: other tabs and the
      shell keep working, and only this tab's page waits for an answer. */
   #dialog { display: flex; flex-direction: column; gap: 12px; width: min(440px, var(--bar-width)); padding: 16px; border: 1px solid var(--line); border-top: 0; background: var(--ground); }
   body.home #dialog { position: absolute; z-index: 5; top: 16px; left: 50%; margin-left: calc(min(440px, var(--bar-width)) / -2); border-top: 1px solid var(--line); border-radius: 10px; box-shadow: 0 14px 36px var(--shadow); }
   #dialog-origin { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
-  #dialog-message { max-height: 240px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  #dialog-message { max-height: 240px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   #dialog-value { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); outline: none; caret-color: var(--accent); }
   #dialog-value:focus, #dialog-login input:focus { border-color: var(--accent); }
   #dialog-login { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 10px; }
@@ -256,7 +257,7 @@
   #dialog-menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
   /* A <select> popup: at least as wide as the element, scrolling past a screenful of options. */
   #dialog.select { max-width: 480px; }
-  #dialog.select #dialog-menu { max-height: 320px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  #dialog.select #dialog-menu { max-height: 320px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   #dialog-menu .group { flex: none; height: 26px; padding: 0 12px; line-height: 26px; font-size: 12px; font-weight: 600; color: var(--faint); white-space: nowrap; }
   #dialog-menu .item.grouped { padding-left: 22px; }
   #dialog-menu .item.chosen { font-weight: 600; }
@@ -319,7 +320,7 @@
   body.classic #entry { display: none; }
   body.viewing #site, body.viewing #star { display: none; }
   body.classic #dialog { position: absolute; z-index: 7; max-width: 100vw; max-height: 100vh; overflow-y: auto; margin: 0; border: 1px solid var(--line-strong); border-radius: 0; background: var(--ground); box-shadow: none; }
-  #appmenu { position: absolute; z-index: 8; width: 300px; max-height: calc(100vh - 100px); overflow-y: auto; padding: 4px; border: 1px solid var(--line-strong); background: var(--ground); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  #appmenu { position: absolute; z-index: 8; width: 300px; max-height: calc(100vh - 100px); overflow-y: auto; padding: 4px; border: 1px solid var(--line-strong); background: var(--ground); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   #appmenu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
   #appmenu:focus { outline: none; }
   #menu-button svg { width: 18px; height: 18px; }
@@ -328,7 +329,7 @@
   #toolbar #menu-button[aria-expanded="true"] { position: relative; z-index: 7; border: 1px solid var(--line-strong); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--ground); color: var(--text); }
   #toolbar #menu-button[aria-expanded="true"]::after { content: ""; position: absolute; top: 100%; right: -1px; left: -1px; height: 6px; border: 1px solid var(--line-strong); border-top: 0; border-bottom: 0; background: var(--ground); }
   #sidebar { position: absolute; top: var(--top); bottom: 0; left: 0; display: flex; flex-direction: column; width: var(--side-width); border-right: 1px solid var(--line); background: var(--ground); }
-  #homepage, #settings { position: fixed; z-index: 2; top: var(--top); right: 0; bottom: 0; left: var(--side-inset); overflow-y: auto; background: var(--ground); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  #homepage, #settings { position: fixed; z-index: 2; top: var(--top); right: 0; bottom: 0; left: var(--side-inset); overflow-y: auto; background: var(--ground); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   @media (max-width: 480px) {
     #toolbar { gap: 4px; }
     #toolbar #sidebar-button, body.viewing #nav { display: none; }
@@ -361,7 +362,7 @@
   .side-filter.filled label { display: none; }
   .side-filter.filled .close { display: grid; }
   .side-filter .close:hover { background: var(--hover); }
-  .side-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 8px 8px 6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .side-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 8px 8px 6px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   .side-foot { flex: none; padding: 4px 8px 6px 6px; border-top: 1px solid var(--line); }
   #sidebar .sub, #sidebar .station .key { display: none; }
   #sidebar .row[aria-current="true"] { --row: var(--active); }
@@ -716,7 +717,8 @@
     const host = hostOf(url);
     if (isAddress(host)) return host;
     const labels = host.split(".");
-    return labels.length > 1 ? labels[labels.length - 2] : labels[0];
+    const national = labels.length > 2 && labels[labels.length - 1].length === 2 && /^(ac|co|com|edu|gov|net|or|org)$/.test(labels[labels.length - 2]);
+    return labels.length > 1 ? labels[labels.length - (national ? 3 : 2)] : labels[0];
   };
   function siteIcon(url) {
     const known = iconOf.get(hostOf(url));
@@ -1124,6 +1126,7 @@
   let listTabs = false;   // the tab switcher lists the open tabs before anything is typed
   function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, mark = true, tabs = false} = {}) {
     dismissPopup();
+    if (name === "find" && view === "find" && surface === "bar" && input.value) { input.focus(); input.select(); return; }
     if (classic) closeMenu(false);
     view = name;
     listTabs = tabs;
@@ -1248,7 +1251,7 @@
     {label: "Reload", key: "Ctrl+R", icon: "reload", when: () => active(), run: () => { closeBar(); send("reload"); }},
     {label: "Back", key: "Alt+Left", icon: "back", when: () => active()?.back, run: () => { closeBar(); send("back"); }},
     {label: "Forward", key: "Alt+Right", icon: "forward", when: () => active()?.forward, run: () => { closeBar(); send("forward"); }},
-    {label: "Find in page", key: "Ctrl+F", icon: "search", when: () => active(), run: () => openBar("find")},
+    {label: "Find in page", key: "Ctrl+F", icon: "search", when: () => active() && !home && !settingsTab, run: () => openBar("find")},
     {label: () => browser.bookmarked ? "Remove bookmark" : "Bookmark this page", icon: "star", when: () => browser.canBookmark, run: () => send("bookmark")},
     {label: "History", icon: "clock", more: true, run: () => openBar("history")},
     {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
@@ -1257,7 +1260,7 @@
     {label: "Fullscreen", key: "F11", icon: "fullscreen", run: () => { closeBar(); send("fullscreen"); }},
     {label: "Reopen closed tab", key: "Ctrl+Shift+T", icon: "undo", when: () => browser.canReopen, run: () => { closeBar(); send("reopenTab"); }},
     {label: "Restore previous windows", icon: "undo", when: () => browser.canRestore, run: () => { closeBar(); send("restoreTabs"); }},
-    {label: "Save this page as HTML", icon: "download", when: () => active(), run: () => { send("savePage"); openBar("downloads"); }},
+    {label: "Save this page as HTML", icon: "download", when: () => active() && !home && !settingsTab, run: () => { send("savePage"); openBar("downloads"); }},
     {label: "Engine preferences", icon: "settings", run: () => go("servo:preferences", true)},
     {label: "Engine preferences for AI", icon: "settings", run: () => go("servo:preferences#ai", true)},
     {label: "Passwords, cards and addresses", icon: "key", when: () => browser.profileData, run: () => { openBar("saved"); loadSaved(); }},
@@ -1405,7 +1408,7 @@
       const transfers = downloadRows();
       section("Downloads", transfers);
       if (!transfers.length) list.push({empty: "No downloads yet."});
-      if (active()) list.push({icon: "download", title: "Save this page as HTML", run: () => { send("savePage"); selected = -1; }});
+      if (active() && !home && !settingsTab) list.push({icon: "download", title: "Save this page as HTML", run: () => { send("savePage"); selected = -1; }});
     } else if (view === "commands") {
       const found = allCommands().filter(available).filter(command => matches(query, labelOf(command)));
       if (found.length) section("Commands", found.map(commandRow));
@@ -1485,6 +1488,7 @@
       element.onmousemove = () => select(position);
       element.onclick = event => { if (!suppressClick) activate(position, event.ctrlKey || event.metaKey); };
     }
+    if (row.site !== undefined && row.kind !== "station" && !row.close) element.onauxclick = event => { if (event.button === 1) row.run(true); };
     if (row.hint) element.title = row.hint;
     if (row.group) element.dataset.group = row.group;
     if (row.kind === "station") {
@@ -1844,7 +1848,7 @@
   input.oninput = () => {
     // The engine reports an input when the field is pressed, with nothing changed.
     if (pristine && input.value === opened) return;
-    pristine = false; selected = 0; render();
+    pristine = false; selected = view === "downloads" && !input.value ? -1 : 0; render();
     if (view === "find") runFind(false, true);
   };
   byId("crumb").onclick = backToRoot;
@@ -2140,7 +2144,7 @@
     }
   }
   // ---- passkeys
-  const STRENGTH = [["Weak", "var(--danger-fill)"], ["Weak", "var(--danger-fill)"], ["Fair", "var(--attention)"], ["Strong", "var(--accent)"], ["Very strong", "var(--accent)"]];
+  const STRENGTH = [["Weak", "var(--attention)"], ["Weak", "var(--attention)"], ["Fair", "var(--attention)"], ["Strong", "var(--accent)"], ["Very strong", "var(--accent)"]];
   function sendPasskey(action, extra = {}) {
     send("dialogResponse", {id: shownDialog.id, action, ...extra});
   }
@@ -2477,6 +2481,12 @@
       moveFocus(stopsIn(byId("dialog")), event.shiftKey);
       return;
     }
+    const lines = {ArrowDown: 2, ArrowUp: -2, PageDown: 10, PageUp: -10}[event.key];
+    if (lines && shownDialog && !popup() && !(event.target instanceof HTMLInputElement)) {
+      event.preventDefault();
+      byId("dialog-message").scrollTop += lines * 20;
+      return;
+    }
     if (event.key === "Enter" && event.target instanceof HTMLButtonElement && event.target.closest("#dialog-color")) return;
     if (shownDialog?.kind === "color") {
       if (event.key === "Escape") { event.preventDefault(); answerDialog(false); }
@@ -2768,7 +2778,7 @@
   document.addEventListener("focusin", event => {
     if (classic && surface === "bar" && view !== "edit" && !byId("urlbar").contains(event.target) && !byId("bar").contains(event.target)) closeBar(false);
   });
-  let stripDrawn = "";
+  let stripDrawn = "", stripFor = "";
   function tabElement(tab, colour, narrow) {
     const element = make("div", "tab" + (narrow ? " narrow" : ""));
     const title = titleOf(tab);
@@ -2819,14 +2829,14 @@
     stripDrawn = signature;
     const focused = document.activeElement?.closest?.("#tabs .tab, #tabs .group-chip");
     const held = focused?.dataset.tab, heldGroup = focused?.dataset.group;
-    const strip = byId("tabs");
+    const strip = byId("tabs"), scrolled = strip.scrollLeft;
     strip.replaceChildren();
     for (const group of groups) {
       const line = members(group);
       if (named) {
         const chip = make("button", "group-chip");
         chip.type = "button";
-        chip.append(make("i"), groupName(group, line) + (group.folded ? " " + line.length : ""));
+        chip.append(make("i"), make("span", "chip-name", groupName(group, line)), ...(group.folded ? [make("span", "chip-count", String(line.length))] : []));
         chip.firstChild.style.background = routeOf(group);
         chip.title = (group.folded ? "Show " : "Fold ") + groupName(group, line);
         chip.setAttribute("aria-expanded", String(!group.folded));
@@ -2845,6 +2855,9 @@
     }
     if (held) (strip.querySelector(`[data-tab="${held}"]`) || strip.querySelector('.tab[aria-selected="true"]'))?.focus();
     if (heldGroup) strip.querySelector(`.group-chip[data-group="${heldGroup}"]`)?.focus();
+    strip.scrollLeft = scrolled;
+    if (stripFor === active()?.id + "/" + tabs.length + "/" + windowWidth) return;
+    stripFor = active()?.id + "/" + tabs.length + "/" + windowWidth;
     strip.querySelector('.tab[aria-selected="true"]')?.scrollIntoView({block: "nearest", inline: "nearest"});
   }
   // The engine's own click for Enter does not say that Ctrl was held.
@@ -3179,7 +3192,7 @@
         list.push({label: query ? `${found.length} of ${all.length} match` : all.length === 1 ? "1 bookmark" : all.length + " bookmarks"});
         list.push(...found.map(entry => bookmarkRow(entry)));
       } else {
-        list.push({empty: query ? "No bookmark matches. Try a shorter word, or part of the address." : "No bookmarks yet. Use the star in the address bar to keep a page."});
+        list.push({empty: query ? "No bookmark matches. Try a shorter word, or part of the address." : browser.privacy ? "No bookmarks yet. A privacy window cannot add one." : "No bookmarks yet. Use the star in the address bar to keep a page."});
       }
       return list;
     }
@@ -3356,9 +3369,8 @@
       const picks = sideOver() && (row.kind === "station" || row.site !== undefined);
       const element = rowElement(picks ? {...row, run: newTab => { row.run(newTab); setSettings({sidebar: false}); }} : row);
       if (row.current) element.setAttribute("aria-current", "true");
-      // A middle click closes a tab's row and opens a page's row in a new tab.
+      // A middle click closes a tab's row.
       if (row.kind === "station") element.onmouseup = event => { if (event.button === 1) send("closeTab", {tab: row.close}); };
-      else if (row.site !== undefined) element.onmouseup = event => { if (event.button === 1) row.run(true); };
       return element;
     }));
     list.scrollTop = scroll;
@@ -3766,7 +3778,7 @@
     const edit = (kind, entry) => () => { page.stale = true; openEditor(kind, entry); };
     const visited = (browser.history || []).length;
     body.append(make("h2", "", "Browsing history"),
-      setRow(visited ? `${visited} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", "Clears the recently closed tabs too",
+      setRow(visited ? `${visited} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : "Clears the recently closed tabs too",
         setButton(clearArmed ? "Press again to clear" : "Clear history", "clear-history", clearHistory, visited > 0 && !browser.privacy)));
     if (!browser.profileData) {
       body.append(make("h2", "", "Saved data"), make("p", "", browser.privacy ? "A privacy window keeps no saved passwords, cards or addresses." :
@@ -3911,6 +3923,7 @@
     iconOf.clear();
     for (const tab of tabs) if (tab.icon && hostOf(tab.url)) iconOf.set(hostOf(tab.url), tab.icon);
     syncLines();
+    if (view === "rename" && surface === "bar" && renaming && !groups.includes(renaming)) closeBar(false);
     tryAdopt();
     const wasSettings = settingsTab;
     settingsTab = active()?.url === SETTINGS_URL;
