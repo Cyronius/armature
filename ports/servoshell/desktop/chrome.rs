@@ -2164,6 +2164,14 @@ impl Chrome {
         entry.2 = site;
     }
 
+    /// Say that a link the person pressed needs another app.
+    pub(crate) fn refuse_link(&self, view: &WebView, url: &Url) {
+        if self.page_was_used(view.id()) {
+            let address: String = url.as_str().chars().take(LABEL_LIMIT).collect();
+            self.open_panel(&format!("otherApp:{address}"));
+        }
+    }
+
     /// A page starts a navigation. The request does not say whether it is for the tab or for a
     /// frame, so only one that follows a press shows as loading.
     pub(crate) fn page_navigates(&self, view: &WebView, url: &Url) {

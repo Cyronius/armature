@@ -73,6 +73,27 @@ const OPAQUE_SCHEMES: [&str; 6] = ["about", "blob", "data", "javascript", "resou
 ///
 /// If this is not a valid URL, try to "fix" it by adding a scheme or if all else fails,
 /// interpret the string as a search term.
+/// Whether the engine itself can load addresses of this kind.
+pub(crate) fn can_open(scheme: &str) -> bool {
+    matches!(
+        scheme,
+        "http" |
+            "https" |
+            "file" |
+            "data" |
+            "blob" |
+            "about" |
+            "javascript" |
+            "resource" |
+            "servo" |
+            "ftp" |
+            "ws" |
+            "wss" |
+            "view-source" |
+            "chrome"
+    )
+}
+
 pub(crate) fn location_bar_input_to_url(request: &str, searchpage: &str) -> Option<ServoUrl> {
     let request = request.trim();
     if let Some(file) = try_as_file(request) {

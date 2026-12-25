@@ -4852,6 +4852,13 @@
       if (classic) quietMenu([{label: "Armature stopped a page that opened many tabs"}, {icon: "close", title: "Close this notice", run: () => {}}], "tabsStopped");
       else { tagNote = "Stopped a page that opened many tabs"; showNote(); }
     }
+    else if (name.startsWith("otherApp:")) {
+      const address = seen(name.slice(9)).slice(0, 80), kind = {mailto: "Mail links", tel: "Telephone links", sms: "Message links"}[address.split(":")[0]] || `Links that start with "${address.split(":")[0]}:"`;
+      const words = `${kind} do not open here`, target = address.replace(/^(mailto|tel|sms):/, "").split("?")[0];
+      announce(`${words}: ${target}`);
+      if (classic) quietMenu([{label: `${words}: ${target}`}, {icon: "close", title: "Close this notice", run: () => {}}], "otherApp", 12000);
+      else { tagNote = words; showNote(); }
+    }
     else if (name === "pageFills" || name === "pageLeaves") pageFills(name === "pageFills");
     else if (name === "findNext" || name === "findPrevious") findAgain(name === "findPrevious");
     else if (name === "downloads") { openBar("downloads"); send("focusChrome"); }

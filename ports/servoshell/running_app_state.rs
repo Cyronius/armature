@@ -1012,6 +1012,13 @@ impl WebViewDelegate for RunningAppState {
         if let Some(headed) = window.platform_window().as_headed_window() &&
             let Some(chrome) = headed.chrome().as_ref()
         {
+            // The engine would replace the page with an error for a mail or telephone link.
+            if !crate::parser::can_open(request.url.scheme()) {
+                chrome.refuse_link(&webview, &request.url);
+                request.deny();
+                window.set_needs_update();
+                return;
+            }
             chrome.page_navigates(&webview, &request.url);
         }
         window.set_needs_update();
