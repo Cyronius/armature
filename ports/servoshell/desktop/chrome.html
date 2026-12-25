@@ -1309,6 +1309,8 @@
     if (classic) closeMenu(false);
     nameBack = classic && ["rename", "renameBookmark"].includes(name) ? wayBack(document.activeElement) || menuBack : null;
     if (name !== "root") keepDraft();
+    // A list that opens again starts at the row that is chosen in it.
+    if (surface !== "bar") rowsDrawn = "";
     view = name;
     listTabs = tabs;
     pristine = Boolean(address);
@@ -3991,7 +3993,7 @@
   }
   // A row costs time to draw, so a long list grows while it is scrolled.
   const LIST_STEP = 60;
-  let sideShown = 0, sideMore = () => {};
+  let sideShown = 0, sideCurrent = "", sideMore = () => {};
   const keptRows = keeper();
   function renderSidebar() {
     if (!classic || !settings.sidebar || lineDrag?.active) return;
@@ -4048,6 +4050,9 @@
     };
     list.onscroll = () => { if (list.scrollTop + list.clientHeight > list.scrollHeight - 300) sideMore(); };
     list.scrollTop = scroll;
+    const current = list.querySelector("[aria-current]");
+    if (!filtered && (moved || sideCurrent !== active()?.id)) current?.scrollIntoView({block: "nearest"});
+    if (!filtered) sideCurrent = active()?.id;
     if (keep && held) keep(held() || byId("side-filter"));
   }
   // ==== end sidebar ====
