@@ -4654,6 +4654,7 @@
     if (tab && surface === "bar" && view === "root" && !pristine && input.value.trim()) drafts.set(tab.id, {url: tab.url, text: input.value});
   }
   let tabCount = 0;
+  let drawnCount = 0, waitingCount = 0;
   window.updateChrome = next => {
     tabs = Object.freeze(next.map(tab => Object.freeze(tab)));
     const sent = going && tabs.find(tab => tab.id === going.id);
@@ -4680,6 +4681,12 @@
       input.value = "";
       if (pinned && surface === "bar") openBar("root", {dock: true, focus: document.activeElement === input}); else closeBar(false);
     } else if (moved && !classic && home && surface === "bar" && !pinned) closeBar(false);
+    // Chromeless has no strip where a tab that opened behind would show.
+    const waiting = tabs.filter(tab => !tab.active && tab.dialog).length;
+    const behind = tabs.length > drawnCount && drawnCount && !moved ? "Opened behind this page" : waiting > waitingCount ? "Another tab waits for your answer" : "";
+    drawnCount = tabs.length;
+    waitingCount = waiting;
+    if (!classic && behind && !barHeld()) { tagNote = behind; setTimeout(showNote, 0); }
     const zoom = zoomOf(active());
     if (!classic && !moved && zoom !== shownZoom && !barHeld()) { tagNote = `Zoom ${zoom}%`; setTimeout(showNote, 0); }
     shownZoom = zoom;
