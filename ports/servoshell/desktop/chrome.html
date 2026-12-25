@@ -1503,6 +1503,7 @@
     if (!browser.canBookmark) return;
     const url = active()?.url, at = (browser.bookmarks || []).findIndex(entry => entry.url === url);
     if (at >= 0) { if (classic) closeBar(); removeBookmark(browser.bookmarks[at]); return; }
+    if (quietShown && menuAt?.id === "removed") closeMenu(false);
     send("bookmark");
     if (!classic) { tagNote = browser.bookmarked ? "Bookmark removed" : "Bookmarked"; showNote(); }
   }
@@ -3464,7 +3465,7 @@
   }
   // A notice under the toolbar with something to press. It goes away by itself.
   function quietMenu(list, id, wait = 6000) {
-    if (!menuFree() && !(quietShown && surface === "" && menuAt?.id === id)) return;
+    if (!menuFree() && !(quietShown && surface === "" && !byId("appmenu").hidden)) return;
     openMenu(list, {x: windowWidth - 306, y: topHeight() - 1, id}, false, true);
     putAwayLater(id, wait);
   }
@@ -3823,6 +3824,7 @@
         if (target === field && field.value) setFilter("");
         else {
           target.blur();
+          if (sideOver()) setSettings({sidebar: false});
           if (!home && !settingsTab) send("focusPage");
         }
         return;
