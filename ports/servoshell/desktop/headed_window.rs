@@ -73,6 +73,8 @@ pub struct HeadedWindow {
     accessibility_active: Cell<bool>,
     /// Recognises the lone Alt that calls up the web chrome.
     alt_tap: super::chrome::AltTap,
+    /// When the last file was dropped on the window.
+    last_drop: Cell<Option<std::time::Instant>>,
     /// Whether the pointer is resting in the corner that calls up the web chrome.
     pointer_in_corner: Cell<bool>,
     hovered_webview: Cell<Option<WebViewId>>,
@@ -247,6 +249,7 @@ impl HeadedWindow {
             chrome_focused: Cell::new(false),
             accessibility_active: Cell::new(false),
             alt_tap: Default::default(),
+            last_drop: Cell::default(),
             pointer_in_corner: Cell::new(false),
             hovered_webview: Cell::new(None),
             chrome_pressed: Cell::new(false),
@@ -1483,7 +1486,22 @@ impl HeadedWindow {
                 },
                 WindowEvent::DroppedFile(dropped_file) => {
                     if let Ok(url) = Url::from_file_path(&dropped_file) {
-                        webview.load(url);
+                        // Files that are dropped together arrive one by one.
+                        let now = std::time::Instant::now();
+                        let together = self.last_drop.replace(Some(now)).is_some_and(|last| {
+                            now.duration_since(last) < std::time::Duration::from_millis(500)
+                        });
+                        let chrome = self.chrome.borrow();
+                        if together {
+                            window.create_toplevel_webview(
+                                state.clone(),
+                                crate::window::TopLevelWebViewCreationRequest::WithUrl(url),
+                            );
+                        } else if let Some(chrome) = chrome.as_ref() {
+                            chrome.navigate(&webview, url);
+                        } else {
+                            webview.load(url);
+                        }
                     } else {
                         log::error!(
                             "Failed to create URL for dropped file ({})",
