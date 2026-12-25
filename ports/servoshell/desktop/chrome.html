@@ -794,7 +794,7 @@
   }
   function show(name, quiet) {
     // The bar can cover a dialog of the page, so that a page cannot hold the browser.
-    const waiting = active()?.dialog;
+    const waiting = pageDialog();
     if (waiting && waiting.kind !== "permission" && name !== "dialog" && (popup() || (name !== "bar" && surface !== "bar"))) return;
     if (classic && (name === "tag" || name === "corner")) name = "";
     surface = name;
@@ -1123,6 +1123,7 @@
   // out, the bar stays where it is, and a pinned drawer always stays docked.
   let listTabs = false;   // the tab switcher lists the open tabs before anything is typed
   function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, mark = true, tabs = false} = {}) {
+    dismissPopup();
     if (classic) closeMenu(false);
     view = name;
     listTabs = tabs;
@@ -1164,7 +1165,7 @@
       view = "root";
       input.value = "";
       selected = 0;
-      if (pinned && active()?.dialog) surface = "";
+      if (pinned && pageDialog()) surface = "";
       if (!pinned) {
         docked = false;
         applyDock();
@@ -1543,7 +1544,7 @@
   let rowsFor = "";
   function render() {
     // Rows being dragged over must not be replaced under the pointer.
-    if ((surface !== "bar" && !boardHome()) || lineDrag?.active) return;
+    if ((surface !== "bar" && !boardHome() && !beside()) || lineDrag?.active) return;
     const tab = active();
     byId("back").disabled = !tab?.back;
     byId("forward").disabled = !tab?.forward;
@@ -1861,7 +1862,8 @@
       toggleArranging();
       return;
     }
-    if (surface !== "bar" || onBoard) return;
+    const besideKey = beside() && event.key !== "Escape" && byId("bar").contains(event.target);
+    if ((surface !== "bar" && !besideKey) || onBoard) return;
     if (view === "edit") {
       if (event.key === "Escape") { event.preventDefault(); leaveEditor(); }
       // The engine does not submit a form on Enter by itself.
@@ -1912,7 +1914,7 @@
       if (action) { action.focus(); return; }
     }
     const page = !home && !settingsTab;
-    const roots = classic ? ["classic", "homepage", "settings"] : ["home-mark", "bar", "board", "arrange", "tray", "settings"];
+    const roots = classic ? ["classic", ...(view === "edit" ? ["bar"] : []), "homepage", "settings"] : ["home-mark", "bar", "board", "arrange", "tray", "settings"];
     const list = roots.flatMap(id => byId(id).matches("button") ? [byId(id)].filter(element => element.getClientRects().length) : stopsIn(byId(id)));
     moveFocus(list, event.shiftKey, page && (classic || pinned));
   });
@@ -2050,7 +2052,20 @@
   // ---- dialogs pages open
   let shownDialog = null, menuItems = [], menuSelected = -1, chosen = [];
   let typed = "", typedAt = 0;
-  const popup = () => ["menu", "select", "color"].includes(shownDialog?.kind);
+  const POPUPS = ["menu", "select", "color"];
+  const popup = () => POPUPS.includes(shownDialog?.kind);
+  let answered = null;    // a popup answered here that the shell still lists
+  const pageDialog = () => active()?.dialog?.id === answered ? null : active()?.dialog || null;
+  // A press or a shortcut in the interface closes the page's popup, as a press on the page does.
+  function dismissPopup() {
+    if (surface !== "dialog" || !popup()) return;
+    answerDialog(shownDialog.kind === "color" || Boolean(shownDialog.multiple));
+    answered = shownDialog.id;
+    shownDialog = null;
+    show("", true);
+    if (pinned) openBar("root", {dock: true, focus: false}); else report();
+  }
+  document.addEventListener("mousedown", event => { if (!byId("dialog").contains(event.target)) dismissPopup(); }, true);
   // A select opens below its element, or above it when there is no room below.
   function popupTop(height) {
     const {y, top, kind} = shownDialog;
@@ -2195,7 +2210,10 @@
       (stage === "choose" && !accounts.querySelector("input:checked"));
     byId("dialog-cancel").hidden = stage === "ready";
     if (fresh || (typing && !byId("dialog-passkey").contains(document.activeElement))) {
-      if (typing) byId("pk-pass").focus(); else if (!ok.hidden) ok.focus(); else byId("dialog-cancel").focus();
+      if (typing) byId("pk-pass").focus();
+      else if (stage === "choose" && ok.disabled) accounts.querySelector("input")?.focus();
+      else if (!ok.hidden) ok.focus();
+      else byId("dialog-cancel").focus();
     }
     report();
   }
@@ -2339,10 +2357,23 @@
       if (enabled) menuItems.push(item);
     });
   }
+  // A dialog takes the keyboard when it opens, unless the person types elsewhere in the interface.
+  function focusDialog() {
+    const dialog = shownDialog;
+    if (!dialog || dialog.kind === "permission") return;
+    send("focusChrome");
+    if (dialog.kind === "passkey") drawPasskey(dialog, true);
+    else if (dialog.kind === "prompt") { byId("dialog-value").focus(); byId("dialog-value").select(); }
+    else if (dialog.kind === "login") byId(byId("dialog-user").value ? "dialog-password" : "dialog-user").focus();
+    else byId(byId("dialog-ok").hidden ? "dialog-cancel" : "dialog-ok").focus();
+  }
+  const barHeld = () => surface === "bar" && (classic || !pinned || byId("bar").contains(document.activeElement));
   function syncDialog() {
     const tab = active();
-    const dialog = tab?.dialog || null;
+    const dialog = pageDialog();
     if (dialog) {
+      // The next key press belongs to what the person does now, so a page's question waits for it.
+      if (shownDialog?.id !== dialog.id && !POPUPS.includes(dialog.kind) && (barHeld() || !byId("appmenu").hidden)) return;
       // A passkey prompt changes as it goes (strength, vault opening, accounts), so redraw it.
       const covered = surface !== "dialog" && surface !== "bar";
       if (dialog.kind === "passkey" && shownDialog?.id === dialog.id && !covered) {
@@ -2354,9 +2385,7 @@
       // A dialog comes back as it was when the bar that covered it closes.
       if (shownDialog?.id === dialog.id && covered) {
         show("dialog");
-        if (dialog.kind === "permission") return;
-        send("focusChrome");
-        stopsIn(byId("dialog"))[0]?.focus();
+        focusDialog();
         return;
       }
       if (shownDialog?.id !== dialog.id) {
@@ -2423,13 +2452,10 @@
         byId("dialog-cancel").hidden = dialog.kind === "alert";
         // A pinned drawer's keyboard stays put; the request does not take it from the page.
         surface = "";
+        const typing = document.activeElement instanceof HTMLInputElement && !byId("dialog").contains(document.activeElement);
         show("dialog");
-        if (permission) return;
-        send("focusChrome");
-        if (dialog.kind === "passkey") drawPasskey(dialog, true);
-        else if (dialog.kind === "prompt") { field.focus(); field.select(); }
-        else if (login) byId(refused ? "dialog-password" : "dialog-user").focus();
-        else byId("dialog-ok").focus();
+        if (dialog.kind === "passkey") drawPasskey(dialog, !typing);
+        else if (!typing) focusDialog();
       }
       return;
     }
@@ -2977,6 +3003,7 @@
   };
   function openMenu(list = menuRows(), at = null, keyboard = false) {
     menuFrom = keyboard ? document.activeElement : null;
+    dismissPopup();
     closeBar(false);
     menuAt = at;
     fillMenu(list);
@@ -2998,7 +3025,8 @@
       const element = rowElement({...row, run: () => {
         closeMenu(false);
         row.run();
-        if (!row.keep && surface !== "bar" && !home && !settingsTab) send("focusPage");
+        if (row.keep || surface === "bar" || home || settingsTab || !byId("appmenu").hidden) return;
+        if (surface === "dialog" && shownDialog?.kind !== "permission") focusDialog(); else send("focusPage");
       }});
       element.setAttribute("role", "menuitem");
       menu.append(element);
@@ -3010,7 +3038,10 @@
     byId("appmenu").hidden = true;
     byId("menu-button").setAttribute("aria-expanded", "false");
     report();
-    if (returnFocus && !home && !settingsTab) send("focusPage");
+    if (returnFocus && surface === "dialog" && shownDialog?.kind !== "permission") focusDialog();
+    else if (returnFocus && !home && !settingsTab) send("focusPage");
+    else if (returnFocus && menuFrom?.isConnected) menuFrom.focus();
+    syncDialog();
   }
   const toggleMenu = keyboard => byId("appmenu").hidden || menuAt ? openMenu(menuRows(), null, keyboard) : closeMenu();
   byId("strip").ondblclick = event => { if (event.target === byId("strip") || event.target === byId("tabs")) send("newTab"); };
@@ -3868,7 +3899,7 @@
       input.value = opened = addressOf(active());
       input.select();
     }
-    if (surface === "bar" || boardHome()) render(); else updateTag();
+    if (surface === "bar" || boardHome() || beside()) render(); else updateTag();
     renderBoard();
     renderClassic();
     renderPages();
@@ -3929,6 +3960,7 @@
       {x: Math.round(rect.right) - 300, y: 81, id: "bookmarked"});
   }
   window.chromeEvent = ({type, x}) => {
+    if (type === "dismiss" && surface === "dialog") closeMenu();
     if (type === "dismiss" || type === "summon") hideTip();
     // The page has the keyboard now, so no control here keeps a focus ring.
     if (type === "dismiss" && surface !== "dialog" && !home && !settingsTab) document.activeElement?.blur();
