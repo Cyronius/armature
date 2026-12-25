@@ -286,6 +286,7 @@
   .tab:hover .close, .tab[aria-selected="true"] .close { display: grid; }
   .tab .close:hover { background: var(--active); color: var(--text); }
   .tab .route { position: absolute; right: 10px; bottom: 2px; left: 10px; height: 2px; border-radius: 1px; }
+  .waits { display: grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 50%; background: var(--accent-fill); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 1; }
   .tab.narrow { padding: 0 6px; justify-content: center; }
   .tab.narrow:not([aria-selected="true"]) .close, .tab.narrow .title { display: none; }
   .tab.narrow[aria-selected="true"] { flex: 0 0 64px; justify-content: space-between; }
@@ -1342,7 +1343,7 @@
   const commandRow = command => ({icon: command.icon, title: labelOf(command), key: command.key, more: command.more, run: command.run});
   const tabRow = tab => ({
     site: tab.url === SETTINGS_URL ? undefined : tab.url || "", icon: tab.url === SETTINGS_URL ? "settings" : undefined, loading: tab.loading, title: titleOf(tab), sub: hostOf(tab.url),
-    key: tab.active ? "You are here" : "Switch to tab", close: tab.id, current: tab.active, kind: "station",
+    key: tab.active ? "You are here" : tab.dialog ? "Waits for your answer" : "Switch to tab", close: tab.id, current: tab.active, kind: "station",
     run: () => { closeBar(false); send("selectTab", {tab: tab.id}); },
   });
   const pageRow = (entry, key) => ({
@@ -2502,7 +2503,7 @@
     const dialog = pageDialog();
     if (dialog) {
       // The next key press belongs to what the person does now, so a page's question waits for it.
-      if (shownDialog?.id !== dialog.id && !POPUPS.includes(dialog.kind) && (barHeld() || !byId("appmenu").hidden)) return;
+      if (shownDialog?.id !== dialog.id && !POPUPS.includes(dialog.kind) && (barHeld() || (!byId("appmenu").hidden && !quietShown))) return;
       // A passkey prompt changes as it goes (strength, vault opening, accounts), so redraw it.
       const covered = surface !== "dialog" && surface !== "bar";
       if (dialog.kind === "passkey" && shownDialog?.id === dialog.id && !covered) {
@@ -2525,7 +2526,7 @@
         const box = byId("dialog"), kind = !popup() ? "alertdialog" : dialog.kind === "color" ? "dialog" : "none";
         box.setAttribute("role", kind);
         for (const [name, value] of Object.entries({"aria-modal": "true", "aria-labelledby": "dialog-origin", "aria-describedby": "dialog-message dialog-warning"})) {
-          if (kind === "alertdialog") box.setAttribute(name, value); else box.removeAttribute(name);
+          if (kind === "alertdialog" && !(name === "aria-modal" && dialog.kind === "permission")) box.setAttribute(name, value); else box.removeAttribute(name);
         }
         if (kind === "dialog") box.setAttribute("aria-label", "Choose a colour"); else box.removeAttribute("aria-label");
         if (popup()) {
@@ -2592,6 +2593,8 @@
         show("dialog");
         if (dialog.kind === "passkey") drawPasskey(dialog, !typing);
         else if (!typing) focusDialog();
+        // It can follow a dialog that was just answered, and a second Enter must not allow it.
+        if (permission && byId("dialog").contains(document.activeElement)) { document.activeElement.blur(); send("focusPage"); }
       }
       return;
     }
@@ -2966,11 +2969,13 @@
     const title = titleOf(tab);
     element.setAttribute("role", "tab");
     element.setAttribute("aria-selected", String(Boolean(tab.active)));
-    element.setAttribute("aria-label", title);
+    const waits = Boolean(tab.dialog) && !tab.active;
+    element.setAttribute("aria-label", title + (waits ? ", waits for your answer" : ""));
     element.tabIndex = tab.active ? 0 : -1;
     element.title = title;
     element.dataset.tab = tab.id;
-    element.append(tab.loading ? spinner() : tab.url === SETTINGS_URL ? iconNode("settings") : siteIcon(tab.url), make("span", "title", title));
+    if (waits) element.title += "\nThis tab waits for your answer";
+    element.append(waits ? make("span", "waits", "?") : tab.loading ? spinner() : tab.url === SETTINGS_URL ? iconNode("settings") : siteIcon(tab.url), make("span", "title", title));
     const close = make("button", "close");
     close.type = "button";
     close.tabIndex = -1;
@@ -3006,7 +3011,7 @@
   }
   function renderStrip() {
     const named = groups.length > 1 || groups.some(group => group.name || group.folded);
-    const signature = JSON.stringify([themeId, named, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.title, tab.loading, tab.icon?.length, placed.get(tab.id)?.group])]);
+    const signature = JSON.stringify([themeId, named, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.title, tab.loading, tab.icon?.length, tab.dialog?.id, placed.get(tab.id)?.group])]);
     if (signature === stripDrawn) return;
     stripDrawn = signature;
     const focused = document.activeElement?.closest?.("#tabs .tab, #tabs .group-chip");
@@ -3263,7 +3268,7 @@
     send("focusChrome");
     setTimeout(() => (byId("side-filter")?.getClientRects().length ? byId("side-filter") : byId("sidebar").querySelector(".row"))?.focus(), 0);
   }
-  let menuAt = null, menuFrom = null;
+  let menuAt = null, menuFrom = null, quietShown = false;
   const openMenuAt = (element, list) => {
     const rect = element.getBoundingClientRect();
     openMenu(list, {x: Math.round(rect.left), y: Math.round(rect.bottom)}, true);
@@ -3273,6 +3278,7 @@
     dismissPopup();
     closeBar(false);
     menuAt = at;
+    quietShown = quiet;
     fillMenu(list);
     const menu = byId("appmenu");
     menu.hidden = false;

@@ -1295,7 +1295,9 @@ impl Chrome {
                 let dialog =
                     dialogs
                         .iter()
-                        .find(|(_, view, _)| *view == id)
+                        .filter(|(_, view, _)| *view == id)
+                        // A permission request can wait for long, and must not hide what comes after it.
+                        .min_by_key(|(_, _, dialog)| matches!(dialog, PageDialog::Permission(_)))
                         .map(|(number, _, dialog)| {
                             let mut description = dialog.describe(false);
                             description["id"] = json!(number);
