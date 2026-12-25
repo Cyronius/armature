@@ -1543,7 +1543,11 @@ impl Chrome {
         let since = self.empty_since.get().filter(|(id, _)| *id == view.id());
         let (id, since) = since.unwrap_or((view.id(), now));
         self.empty_since.set(Some((id, since)));
-        since.elapsed() < std::time::Duration::from_millis(if leaves { 3000 } else { 400 })
+        // The interface always covers a new tab, but its first frame can take a while.
+        let home = view
+            .url()
+            .is_some_and(|url| url.as_str().starts_with("servo:newtab"));
+        since.elapsed() < std::time::Duration::from_millis(if leaves || home { 3000 } else { 400 })
     }
 
     /// The interface has its new size, so its next frame can be shown.
