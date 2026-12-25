@@ -113,6 +113,56 @@ fn try_as_file(request: &str) -> Option<ServoUrl> {
     None
 }
 
+/// The name to save a download under, from the last part of its address.
+#[cfg(not(any(target_os = "android", target_env = "ohos")))]
+pub(crate) fn download_file_name(segment: &str) -> String {
+    let mut bytes = Vec::with_capacity(segment.len());
+    let mut rest = segment.as_bytes();
+    while let Some((&first, after)) = rest.split_first() {
+        let decoded = (first == b'%')
+            .then(|| std::str::from_utf8(after.get(..2)?).ok())
+            .flatten()
+            .and_then(|digits| u8::from_str_radix(digits, 16).ok());
+        bytes.push(decoded.unwrap_or(first));
+        rest = if decoded.is_some() {
+            &after[2..]
+        } else {
+            after
+        };
+    }
+    let name: String = String::from_utf8_lossy(&bytes)
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+            // Characters that turn the text direction can make a program look like a document.
+            '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => '_',
+            c if c.is_control() => '_',
+            c => c,
+        })
+        .collect();
+    let name = name.trim_matches([' ', '.']);
+    // The ending says what the file is, so a long name is cut in front of it.
+    let (stem, ending) = match name.rfind('.') {
+        Some(at) if name.len() - at <= 12 => name.split_at(at),
+        _ => (name, ""),
+    };
+    let stem: String = stem.chars().take(100).collect();
+    let device = stem
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_uppercase();
+    let reserved = matches!(device.as_str(), "CON" | "PRN" | "AUX" | "NUL") ||
+        (device.len() == 4 &&
+            (device.starts_with("COM") || device.starts_with("LPT")) &&
+            device.ends_with(|c: char| c.is_ascii_digit()));
+    match (stem.is_empty(), reserved) {
+        (true, _) => format!("download{ending}"),
+        (false, true) => format!("_{stem}{ending}"),
+        (false, false) => format!("{stem}{ending}"),
+    }
+}
+
 fn try_as_domain(request: &str) -> Option<ServoUrl> {
     if !request.chars().any(char::is_whitespace) &&
         (is_reg_domain(request) || is_domain_like(request))

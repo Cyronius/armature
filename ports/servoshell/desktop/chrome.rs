@@ -1018,6 +1018,21 @@ fn now_millis() -> u64 {
         .map_or(0, |time| time.as_millis() as u64)
 }
 
+/// Tell Windows that a file came from the web, so that it warns before it runs a program.
+fn mark_from_web(path: &std::path::Path) {
+    #[cfg(target_os = "windows")]
+    {
+        let mut stream = path.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        // A drive that is not NTFS has no place for the mark.
+        if let Err(error) = fs::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n") {
+            log::warn!("Could not mark a download as from the web: {error}");
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = path;
+}
+
 /// What a finished transfer reports: where the file went, how big it is and when it was done.
 fn saved_transfer(path: &std::path::Path, bytes: usize) -> Value {
     json!({
@@ -1670,18 +1685,7 @@ impl Chrome {
         let file_name = url
             .path_segments()
             .and_then(|parts| parts.last())
-            .filter(|name| !name.is_empty() && !matches!(*name, "." | ".."))
-            .unwrap_or("download")
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || matches!(c, '.' | '-' | '_') {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .take(120)
-            .collect::<String>();
+            .map_or_else(|| "download".to_owned(), crate::parser::download_file_name);
         let index = self.transfers.borrow().len();
         self.transfers.borrow_mut().push(json!({
             "name": file_name, "status":"Starting", "active":true, "url":url.as_str(),
@@ -1740,7 +1744,10 @@ impl Chrome {
                         };
                         let path = directory.join(name);
                         match file.persist_noclobber(&path) {
-                            Ok(_) => return Ok(path),
+                            Ok(_) => {
+                                mark_from_web(&path);
+                                return Ok(path);
+                            },
                             Err(error)
                                 if error.error.kind() == std::io::ErrorKind::AlreadyExists =>
                             {

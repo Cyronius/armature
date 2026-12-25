@@ -646,6 +646,20 @@ fn test_url_host_and_port_keep_query() {
 }
 
 #[test]
+fn test_download_file_names() {
+    let name = crate::parser::download_file_name;
+    assert_eq!(name("report.pdf"), "report.pdf");
+    assert_eq!(name("R%C3%A9sum%C3%A9%20(final).pdf"), "Résumé (final).pdf");
+    assert_eq!(name("100%25%zz.txt"), "100%%zz.txt");
+    assert_eq!(name("..%2F..%5Cevil.exe"), "_.._evil.exe");
+    assert_eq!(name("fdp.%E2%80%AEexe"), "fdp._exe");
+    assert_eq!(name("nul.txt"), "_nul.txt");
+    assert_eq!(name("%2E%2E"), "download");
+    let long = name(&format!("{}.pdf", "a".repeat(300)));
+    assert_eq!((long.len(), long.ends_with(".pdf")), (104, true));
+}
+
+#[test]
 fn test_url_words_with_colon_are_searched() {
     let searched = |input| {
         let url = location_bar_input_to_url(input, "https://search.example/?q=%s").unwrap();
