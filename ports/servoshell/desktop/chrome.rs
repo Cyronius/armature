@@ -1369,6 +1369,7 @@ impl Chrome {
                         matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed),
                     "failed": self.failed.borrow().get(&id).is_some_and(|failed| view.url().as_ref() == Some(failed)),
                     "checked": !self.unchecked.borrow().contains(&id),
+                    "zoom": (view.page_zoom() * 100.0).round(),
                     "back": view.can_go_back(),
                     "forward": view.can_go_forward(),
                     "opener": openers.get(&id).map(|opener| opener.to_string()),
@@ -2178,6 +2179,15 @@ impl Chrome {
                 } else {
                     UserInterfaceCommand::Forward
                 });
+            },
+            Some("zoom") => {
+                if let Some(view) = window.active_webview() {
+                    view.set_page_zoom(match request["step"].as_i64() {
+                        Some(step) if step != 0 => view.page_zoom() + 0.1 * step.signum() as f32,
+                        _ => 1.0,
+                    });
+                    window.set_needs_update();
+                }
             },
             Some("reload") => {
                 if let Some(view) =

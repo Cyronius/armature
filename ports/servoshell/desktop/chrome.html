@@ -311,6 +311,9 @@
   #actions { justify-content: flex-end; }
   #toolbar .tool { width: 32px; height: 32px; border-radius: 8px; }
   #urlbar { display: flex; align-items: center; flex: 0 1 760px; min-width: 120px; height: 32px; padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); }
+  #zoom { flex: none; height: 22px; padding: 0 8px; border-radius: 11px; background: var(--active); color: var(--text-on-active); font-size: 12px; font-variant-numeric: tabular-nums; }
+  #zoom:hover { background: var(--hover); color: var(--text); }
+  body.viewing #zoom { display: none; }
   #urlbar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   #urlbar .tool { width: 26px; height: 26px; border-radius: 6px; }
   #urlbar .field { height: 100%; margin: 0 4px; }
@@ -612,6 +615,7 @@
       <div id="nav"></div>
       <div id="urlbar">
         <button type="button" class="tool" id="site" aria-label="Site information"></button>
+        <button type="button" id="zoom" hidden></button>
         <button type="button" class="tool star" id="star" hidden aria-pressed="false"></button>
       </div>
       <div id="actions">
@@ -1330,6 +1334,9 @@
   });
   const go = (text, newTab, search = !looksLikeAddress(text)) => { closeBar(false); send(newTab ? "openTab" : "navigate", {url: searchUrl(text, search), search}); };
 
+  const zoomOf = tab => tab?.zoom || 100;
+  const onPage = () => Boolean(active()) && !home && !settingsTab;
+  PATHS.minus = '<path d="M3.5 8h9"/>';
   const COMMANDS = [
     {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => send("newTab")},
     {label: "New privacy window", key: "Ctrl+Shift+P", icon: "lock", run: () => { closeBar(); send("newPrivacyWindow"); }},
@@ -1339,6 +1346,10 @@
     {label: "Back", key: "Alt+Left", icon: "back", when: () => active()?.back, run: () => { closeBar(); send("back"); }},
     {label: "Forward", key: "Alt+Right", icon: "forward", when: () => active()?.forward, run: () => { closeBar(); send("forward"); }},
     {label: "Find in page", key: "Ctrl+F", icon: "search", when: () => active() && !home && !settingsTab, run: () => openBar("find")},
+    // The list stays open, so that one can press again.
+    {label: "Zoom in", key: "Ctrl+Plus", icon: "plus", when: onPage, run: () => send("zoom", {step: 1})},
+    {label: "Zoom out", key: "Ctrl+Minus", icon: "minus", when: onPage, run: () => send("zoom", {step: -1})},
+    {label: () => `Zoom to actual size (now ${zoomOf(active())}%)`, key: "Ctrl+0", icon: "page", when: () => onPage() && zoomOf(active()) !== 100, run: () => send("zoom", {step: 0})},
     {label: () => browser.bookmarked ? "Remove bookmark" : "Bookmark this page", icon: "star", when: () => browser.canBookmark, run: () => toggleBookmark()},
     {label: "History", icon: "clock", more: true, run: () => openBar("history")},
     {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
@@ -3170,6 +3181,10 @@
     site.innerHTML = tab?.loading ? SPIN : svg(home ? "search" : settingsTab ? "settings" : !browser.origin ? "page" : tab?.failed || browser.distrusted ? "info" : plain ? "unlocked" : "lock");
     site.style.color = unsure ? "var(--attention)" : "";
     site.title = tab?.loading ? "Loading" : onFile() ? "A file on this computer" : home || settingsTab || !browser.origin ? "Armature" : tab?.failed ? "This page was not loaded" : connectionText();
+    byId("zoom").hidden = !onPage() || zoomOf(tab) === 100;
+    byId("zoom").textContent = zoomOf(tab) + "%";
+    byId("zoom").title = "Zoom back to actual size (Ctrl+0)";
+    byId("zoom").setAttribute("aria-label", `Zoom ${zoomOf(tab)}%, back to actual size`);
     const star = byId("star");
     const starLabel = browser.bookmarked ? "Remove bookmark" : "Bookmark this page";
     star.hidden = !browser.canBookmark || home || settingsTab;
@@ -3216,6 +3231,7 @@
   newTabButton.onclick = () => send("newTab");
   byId("star").innerHTML = svg("star");
   byId("star").onclick = () => toggleBookmark();
+  byId("zoom").onclick = () => { send("zoom", {step: 0}); if (surface !== "bar") send("focusPage"); };
   byId("site").onclick = () => surface === "bar" && view === "site" ? closeBar() : openBar("site", {focus: false});
   byId("downloads-button").innerHTML = svg("download");
   // The newest downloads drop from their button; the full list stays a view of the address field.
@@ -3275,7 +3291,7 @@
       side("bookmarks", "Bookmarks", "bookmark", "Ctrl+B"), side("history", "History", "clock", "Ctrl+H"),
       {icon: "download", title: "Downloads", key: "Ctrl+J", run: () => openBar("downloads")},
       command("Passwords, cards and addresses"), null,
-      command("Find in page"), command("Save this page as HTML"), command("Fullscreen"), null,
+      command("Find in page"), onPage() && {icon: "page", title: "Zoom", key: zoomOf(active()) + "%", more: true, run: () => openBar("commands", {value: "zoom"})}, command("Save this page as HTML"), command("Fullscreen"), null,
       {icon: "bookmark", title: settings.bookmarksBar ? "Hide bookmarks toolbar" : "Show bookmarks toolbar", key: "Ctrl+Shift+B", run: () => setSettings({bookmarksBar: !settings.bookmarksBar})},
       {icon: "drawer", title: settings.sidebar ? "Hide sidebar" : "Show sidebar", run: () => setSettings({sidebar: !settings.sidebar})}, null,
       {icon: "settings", title: "Settings", run: openSettings},
@@ -4233,6 +4249,9 @@
       input.value = "";
       if (pinned && surface === "bar") openBar("root", {dock: true, focus: document.activeElement === input}); else closeBar(false);
     } else if (moved && !classic && home && surface === "bar" && !pinned) closeBar(false);
+    const zoom = zoomOf(active());
+    if (!classic && !moved && zoom !== shownZoom && !barHeld()) { tagNote = `Zoom ${zoom}%`; setTimeout(showNote, 0); }
+    shownZoom = zoom;
     // A count belongs to the page it was made on.
     if (moved || shownUrl !== active()?.url) findState = {text: "", at: 0, count: 0};
     shownUrl = active()?.url;
@@ -4271,6 +4290,7 @@
     if (wasSettings !== settingsTab || classic) report();
     syncDialog();
   };
+  let shownZoom = 100;
   let bookmarkCount = null, lossShown = false;
   // A link that starts Armature after a crash opens over the lost tabs, so they are offered there.
   function offerLostTabs() {
