@@ -1315,6 +1315,8 @@
     // A page can read what is searched in it, so old words wait for Enter on another site.
     const elsewhere = name === "find" && !value && findSite !== hostOf(active()?.url);
     if (name === "find" && !value) value = lastFind;
+    // What is found lies in the page, so nothing may cover all of it.
+    if (name === "find") showPage();
     input.value = opened = address || value;
     docked = !classic && (dock || pinned);
     applyDock();
@@ -1624,7 +1626,7 @@
   function findAgain(backward) {
     if (!lastFind || home || settingsTab || (findSite !== hostOf(active()?.url) && !(surface === "bar" && view === "find"))) { openBar("find"); send("focusChrome"); return; }
     if (surface === "bar" && view === "find") runFind(backward);
-    else if (surface !== "dialog") request("find", {text: lastFind, backward, stay: false}).catch(() => {});
+    else if (surface !== "dialog") { showPage(); request("find", {text: lastFind, backward, stay: false}).catch(() => {}); }
   }
   function runFind(backward, stay = false) {
     const text = input.value;
@@ -2994,6 +2996,7 @@
   const topHeight = () => classic ? 82 + (settings.bookmarksBar ? 30 : 0) : 0;
   // A narrow window has no room for both, so there the sidebar covers the page until it is closed.
   const sideOver = () => classic && settings.sidebar && windowWidth > 0 && windowWidth < 520;
+  const showPage = () => { if (sideOver()) setSettings({sidebar: false}); };
   const sideRoom = () => sideOver() ? 0 : sideWidth();
   const sideWidth = () => sideOver() ? windowWidth : classic && settings.sidebar ? Math.max(200, Math.min(Number(settings.sidebarWidth) || 280, Math.floor((windowWidth || 1280) / 2))) : 0;
   const routeOf = group => theme.colors.routes[COLOURS.indexOf(group.colour)] || group.colour;
