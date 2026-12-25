@@ -1164,7 +1164,7 @@
   // ---- the corner: the pointer resting in the top-left brings up the mark
   let cornerTimer = 0;
   byId("corner").innerHTML = MARK;
-  byId("corner").onclick = () => openBar("root", {dock: true});
+  byId("corner").onclick = () => openDrawer();
 
   // ---- the command bar
   const input = byId("input"), results = byId("results");
@@ -1214,6 +1214,11 @@
     if (!focus) return;
     input.focus();
     if (input.value && mark) input.select();
+  }
+  function openDrawer() {
+    const value = drafts.get(active()?.id)?.text;
+    drafts.delete(active()?.id);
+    openBar("root", {dock: true, value});
   }
   let renaming = null, bookmarkRenamed = null;
   const openRename = group => { renaming = group; openBar("rename", {value: group.name || suggestedName(members(group))}); };
@@ -2965,7 +2970,7 @@
     const inside = id => byId(id).contains(event.target);
     downloadsWereOpen = !byId("appmenu").hidden && menuAt?.id === "downloads" && inside("downloads-button");
     if (!byId("appmenu").hidden && !inside("appmenu") && !inside("menu-button")) closeMenu(false);
-    if (surface === "bar" && view !== "edit" && !inside("bar") && !inside("urlbar") && !inside("fieldmenu")) closeBar(false);
+    if (surface === "bar" && view !== "edit" && !inside("bar") && !inside("urlbar") && !inside("fieldmenu")) { keepDraft(); closeBar(false); }
   }, true);
   document.addEventListener("keydown", event => {
     if (classic && event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "b") {
@@ -2975,7 +2980,7 @@
   });
 
   document.addEventListener("focusin", event => {
-    if (classic && surface === "bar" && view !== "edit" && !byId("urlbar").contains(event.target) && !byId("bar").contains(event.target)) closeBar(false);
+    if (classic && surface === "bar" && view !== "edit" && !byId("urlbar").contains(event.target) && !byId("bar").contains(event.target)) { keepDraft(); closeBar(false); }
   });
   let stripDrawn = "", stripFor = "";
   function tabElement(tab, colour) {
@@ -3292,6 +3297,7 @@
   function openMenu(list = menuRows(), at = null, keyboard = false, quiet = false) {
     menuFrom = keyboard ? document.activeElement : null;
     dismissPopup();
+    keepDraft();
     closeBar(false);
     menuAt = at;
     quietShown = quiet;
@@ -4182,6 +4188,11 @@
   let shownTab = null;
   let shownUrl = null;
   const drafts = new Map();   // tab -> what was typed in its address field and not sent
+  // Escape drops the typed text. To look elsewhere keeps it.
+  function keepDraft() {
+    const tab = active();
+    if (tab && surface === "bar" && view === "root" && !pristine && input.value.trim()) drafts.set(tab.id, {url: tab.url, text: input.value});
+  }
   window.updateChrome = next => {
     tabs = Object.freeze(next.map(tab => Object.freeze(tab)));
     // An untouched address field belongs to the tab it was opened on.
@@ -4331,13 +4342,14 @@
     } else if (classic) {
       // The menu would close an open form and lose what was typed in it.
       if (type === "summon" && !(surface === "bar" && view === "edit")) toggleMenu(true);
-      else if (type === "dismiss") { closeMenu(); if (view !== "edit") closeBar(false); }
+      else if (type === "dismiss") { closeMenu(); if (view !== "edit") { keepDraft(); closeBar(false); } }
     } else if (type === "summon") {
       // The lone Alt opens the drawer, and puts it away again. A pinned drawer cannot be put
       // away, so there the key moves the keyboard in and out of it.
       if (surface === "bar" && docked && (!pinned || document.activeElement === input)) closeBar();
-      else openBar("root", {dock: true});
+      else openDrawer();
     } else if (type === "dismiss") {
+      if (!pinned) keepDraft();
       closeBar(false);
     } else if (type === "corner") {
       clearTimeout(cornerTimer);
