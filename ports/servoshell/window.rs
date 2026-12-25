@@ -117,6 +117,12 @@ impl ServoShellWindow {
     ) -> WebView {
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
         let mut restored = None;
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        let opening = match &creation_type {
+            TopLevelWebViewCreationRequest::WithUrl(url) => Some(url.clone()),
+            TopLevelWebViewCreationRequest::Restored(tab) => Some(tab.url.clone()),
+            TopLevelWebViewCreationRequest::WithCreateRequest(_) => None,
+        };
         let mut webview_builder = match creation_type {
             #[cfg(not(any(target_os = "android", target_env = "ohos")))]
             TopLevelWebViewCreationRequest::Restored(tab) => {
@@ -150,6 +156,14 @@ impl ServoShellWindow {
         }
 
         let webview = webview_builder.build();
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        if let Some(url) = opening {
+            state
+                .browser_data
+                .borrow_mut()
+                .opening
+                .insert(webview.id(), url);
+        }
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
         if let Some(tab) = restored {
             state

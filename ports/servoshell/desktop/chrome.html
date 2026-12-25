@@ -838,6 +838,12 @@
   function drawTag() {
     const tab = active();
     const tag = byId("tag");
+    if (!hostOf(tab?.url) && tab?.pending) {
+      tag.dataset.plain = "false";
+      tag.innerHTML = SPIN;
+      tag.append("Opening " + hostTail(hostOf(tab.pending), Math.max(20, Math.floor(windowWidth / 12))));
+      return;
+    }
     const plain = Boolean(tab?.url?.startsWith("http:"));
     tag.dataset.plain = String(plain);
     tag.dataset.privacy = String(Boolean(browser.privacy));
@@ -873,7 +879,7 @@
   };
   function updateTag() {
     const tab = active();
-    const host = hostOf(tab?.url);
+    const host = hostOf(tab?.url) || hostOf(tab?.pending);
     const moved = host !== tagHost || tab?.id !== tagTab;
     const wasLoading = tagLoading;
     tagHost = host; tagTab = tab?.id; tagLoading = Boolean(tab?.loading);
@@ -2827,6 +2833,7 @@
     reported = "";
     refreshHome();
     if (pinned) openBar("root", {dock: true, focus: false});
+    else if (!classic) { tagHost = ""; updateTag(); }
   }
 
   // ---- the classic layout: tab strip, toolbar, bookmarks toolbar, menu

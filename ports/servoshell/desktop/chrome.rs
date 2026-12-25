@@ -676,6 +676,8 @@ pub(crate) struct BrowserData {
     pub(crate) tab_history: HashMap<servo::WebViewId, Option<Rc<SavedTab>>>,
     /// The tab that opened each tab, for tabs opened by a page.
     pub(crate) openers: HashMap<servo::WebViewId, servo::WebViewId>,
+    /// The address each tab was opened with, to show until its first page arrives.
+    pub(crate) opening: HashMap<servo::WebViewId, Url>,
     /// The width the user dragged the drawer to.
     drawer_width: f32,
     /// Whether the drawer stays open, with the page laid out beside it.
@@ -741,6 +743,7 @@ impl BrowserData {
             last_run,
             tab_history: HashMap::new(),
             openers: HashMap::new(),
+            opening: HashMap::new(),
             drawer_width: saved["drawer"]["width"]
                 .as_f64()
                 .map_or(DRAWER_WIDTH, |width| {
@@ -844,6 +847,7 @@ impl BrowserData {
         }
         self.tab_history.retain(|id, _| live.contains(id));
         self.openers.retain(|id, _| live.contains(id));
+        self.opening.retain(|id, _| live.contains(id));
         if self.sessions != session {
             self.sessions = session;
             self.save(false);
@@ -1285,6 +1289,7 @@ impl Chrome {
         }
         let active = window.active_webview().map(|view| view.id());
         let openers = state.browser_data.borrow().openers.clone();
+        let opening = state.browser_data.borrow().opening.clone();
         self.tab_history
             .replace(state.browser_data.borrow().tab_history.clone());
         self.navigations.borrow_mut().retain(|id, navigation| {
@@ -1353,7 +1358,13 @@ impl Chrome {
                     "url": view.url().map(|url| url.to_string()),
                     "title": view.page_title(),
                     "pending": self.navigations.borrow().get(&id)
-                        .and_then(|navigation| navigation.asked.as_ref()).map(Url::as_str),
+                        .and_then(|navigation| navigation.asked.as_ref())
+                        .or_else(|| opening.get(&id).filter(|url| {
+                            url.scheme() != "servo" &&
+                                view.load_status() != LoadStatus::Complete &&
+                                view.url().is_none_or(|url| url.as_str() == "about:blank")
+                        }))
+                        .map(Url::as_str),
                     "loading": self.navigations.borrow().contains_key(&id) ||
                         matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed),
                     "failed": self.failed.borrow().get(&id).is_some_and(|failed| view.url().as_ref() == Some(failed)),
