@@ -805,7 +805,8 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
   certificate was refused and then accepted by hand gets the information icon in Attention, never the lock.
 - **Find (both layouts):** typed in the address field or the bar, with the count and two arrow buttons at the
   field's end, so nothing covers the page. Only a search with no match opens a list. It
-  says why, and there Enter searches the web.
+  says why, and a row there searches the web. Enter does not choose
+  that row by itself, because Enter in Find must not leave the page.
 - **Suggestions dropdown:** the Command Bar's results under the address field, with no entry strip of its own.
   Ground, a 1px Strong Edge on all sides, square, no shadow. Rows, section labels and the foot of key hints are
   the same as everywhere.
@@ -875,6 +876,12 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 
 - **Tabs behind:** a middle click, a Ctrl+click and a tab that a page opens by itself stay behind the page.
 - **Allow waits:** Allow does nothing in the first 0.7s, so a press meant for something else never allows a request.
+- **Long lists:** draw at most 60 bookmarks at a time. The sidebar adds more while it is scrolled, and the bar has a
+  "Show more" row.
+- **Route colours on a chosen or hovered row:** the marks move towards Text until they reach 3:1 on Active and Hover.
+- **A question that waits:** when the bar or a menu holds back a question of the page in front, its tab shows the question
+  mark too.
+- **Sidebar over the page (narrow window):** it closes when a page or a new tab opens.
 - **Repeated messages:** from a page's second message on, its dialog offers "Stop messages from this page", until the
   page is loaded again.
 - **Close with a download under way:** the bar asks once. The first choice, and Escape, keep the window open.
