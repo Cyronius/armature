@@ -1673,8 +1673,7 @@ where
                 self.handle_allow_navigation_response(pipeline_id, allowed);
             },
             // Load a new page from a typed url
-            // If there is already a pending page (self.pending_changes), it will not be overridden;
-            // However, if the id is not encompassed by another change, it will be.
+            // If there is already a pending page (self.pending_changes), this one takes its place.
             EmbedderToConstellationMessage::LoadUrl(webview_id, url_request) => {
                 let mut load_data = LoadData::new_for_new_unrelated_webview(url_request.url);
 
@@ -1686,6 +1685,9 @@ where
                 let pipeline_id = match self.browsing_contexts.get(&ctx_id) {
                     Some(ctx) => ctx.pipeline_id,
                     None => {
+                        if self.replace_first_load(webview_id, load_data) {
+                            return;
+                        }
                         return warn!("{}: LoadUrl for unknown browsing context", webview_id);
                     },
                 };
@@ -1769,6 +1771,9 @@ where
             },
             EmbedderToConstellationMessage::RefreshCursor(pipeline_id) => {
                 self.handle_refresh_cursor(pipeline_id)
+            },
+            EmbedderToConstellationMessage::StopLoading(webview_id) => {
+                self.handle_stop_loading(webview_id);
             },
             EmbedderToConstellationMessage::ExitFullScreen(webview_id) => {
                 self.handle_exit_fullscreen_msg(webview_id);
@@ -4863,20 +4868,24 @@ where
             // cares about a navigation that follows it.
             self.handle_allow_navigation_response(source_id, true);
         } else {
+            let is_top_level = self
+                .pipelines
+                .get(&source_id)
+                .is_none_or(|pipeline| pipeline.browsing_context_id == webview_id);
             // Allow the embedder to handle the url itself
             self.constellation_to_embedder_proxy.send(
                 ConstellationToEmbedderMsg::AllowNavigationRequest(
                     webview_id,
                     source_id,
                     load_data.url,
+                    is_top_level,
                 ),
             );
         }
     }
 
     /// Perform a navigation previously requested by script, if approved by the embedder.
-    /// If there is already a pending page (self.pending_changes), it will not be overridden;
-    /// However, if the id is not encompassed by another change, it will be.
+    /// If there is already a pending page (self.pending_changes), this one takes its place.
     fn handle_allow_navigation_response(&mut self, pipeline_id: PipelineId, allowed: bool) {
         let pending = self.pending_approval_navigations.remove(&pipeline_id);
 
@@ -5017,16 +5026,6 @@ where
                 None
             },
             None => {
-                // Make sure no pending page would be overridden.
-                if let Some(webview) = self.webviews.get(&webview_id) &&
-                    webview.pending_changes.iter().any(|pending_change| {
-                        pending_change.browsing_context_id == browsing_context_id
-                    })
-                {
-                    // id that sent load msg is being changed already; abort
-                    return None;
-                }
-
                 if self.get_activity(source_id) == DocumentActivity::Inactive {
                     // Disregard this load if the navigating pipeline is not actually
                     // active. This could be caused by a delayed navigation (eg. from
@@ -5035,8 +5034,13 @@ where
                     return None;
                 }
 
-                // Being here means either there are no pending changes, or none of the pending
-                // changes would be overridden by changing the subframe associated with source_id.
+                // A later navigation ends the one that is on its way.
+                // <https://html.spec.whatwg.org/multipage/#ongoing-navigation>
+                self.abort_pending_top_level_changes(webview_id);
+                let pipeline_id = self
+                    .browsing_contexts
+                    .get(&browsing_context_id)
+                    .map_or(pipeline_id, |context| context.pipeline_id);
 
                 // Create the new pipeline
 
@@ -5077,6 +5081,115 @@ where
                 Some(new_pipeline_id)
             },
         }
+    }
+
+    /// Drop the pages that are on their way to a top-level browsing context. A step through the
+    /// session history that waits for its page is taken back.
+    fn abort_pending_top_level_changes(&mut self, webview_id: WebViewId) {
+        let Some(webview) = self.webviews.get_mut(&webview_id) else {
+            return;
+        };
+        let mut pending: Vec<_> = webview
+            .pending_changes
+            .iter()
+            .filter(|change| {
+                change.browsing_context_id == webview_id &&
+                    change.new_browsing_context_info.is_none()
+            })
+            .map(|change| change.new_pipeline_id)
+            .collect();
+        let traversal = webview
+            .ongoing_history_traversal_request
+            .take_if(|ongoing| {
+                pending
+                    .iter()
+                    .any(|id| ongoing.pipelines_awaiting_activation.contains(id))
+            });
+        if let Some(ongoing) = &traversal {
+            pending.extend(&ongoing.pipelines_awaiting_activation);
+        }
+        for pipeline_id in pending {
+            self.handle_abort_load_url_msg(webview_id, pipeline_id);
+        }
+
+        let Some(OngoingHistoryTraversalRequest {
+            traversal_request, ..
+        }) = traversal
+        else {
+            return;
+        };
+        self.notify_embedder_of_completed_session_history_traversal_request(&traversal_request);
+        let direction = match traversal_request.direction {
+            TraversalDirection::Forward(steps) => TraversalDirection::Back(steps),
+            TraversalDirection::Back(steps) => TraversalDirection::Forward(steps),
+        };
+        self.apply_session_history_traversal_request(SessionHistoryTraversalRequest::new(
+            webview_id,
+            direction,
+            HistoryTraversalSource::Script,
+        ));
+    }
+
+    /// Load something else in a `WebView` whose first page is still on its way, which takes that
+    /// page's place in the session history. Returns `false` when there is no such page.
+    fn replace_first_load(&mut self, webview_id: WebViewId, load_data: LoadData) -> bool {
+        let first_load = self.webviews.get(&webview_id).and_then(|webview| {
+            webview.pending_changes.iter().find(|change| {
+                change.browsing_context_id == webview_id &&
+                    change.new_browsing_context_info.is_some()
+            })
+        });
+        let Some(mut change) = first_load.cloned() else {
+            return false;
+        };
+        let old_pipeline_id = replace(&mut change.new_pipeline_id, PipelineId::new());
+        let is_private = change
+            .new_browsing_context_info
+            .as_ref()
+            .is_some_and(|info| info.is_private);
+        let opener = self
+            .pipelines
+            .get(&old_pipeline_id)
+            .and_then(|pipeline| pipeline.opener);
+        self.handle_abort_load_url_msg(webview_id, old_pipeline_id);
+        self.new_pipeline(
+            change.new_pipeline_id,
+            change.browsing_context_id,
+            webview_id,
+            None,
+            opener,
+            change.viewport_details,
+            load_data,
+            is_private,
+            TargetSnapshotParams::default(),
+            None,
+        );
+        if let Some(webview) = self.webviews.get_mut(&webview_id) {
+            webview.session_history.replace_reloader(
+                NeedsToReload::No(old_pipeline_id),
+                NeedsToReload::No(change.new_pipeline_id),
+            );
+            webview.add_pending_change(change);
+        }
+        true
+    }
+
+    fn handle_stop_loading(&mut self, webview_id: WebViewId) {
+        let Some(pipeline_id) = self
+            .browsing_contexts
+            .get(&BrowsingContextId::from(webview_id))
+            .map(|context| context.pipeline_id)
+        else {
+            let blank = ServoUrl::parse("about:blank").expect("infallible");
+            self.replace_first_load(webview_id, LoadData::new_for_new_unrelated_webview(blank));
+            return;
+        };
+        self.abort_pending_top_level_changes(webview_id);
+        self.send_message_to_pipeline(
+            pipeline_id,
+            ScriptThreadMessage::StopLoading(pipeline_id),
+            "Stopped a load after closure",
+        );
     }
 
     #[servo_tracing::instrument(skip_all)]
@@ -5500,6 +5613,9 @@ where
             match self.browsing_contexts.get_mut(&browsing_context_id) {
                 Some(browsing_context) => {
                     let old_pipeline_id = browsing_context.pipeline_id;
+                    if old_pipeline_id == new_pipeline_id {
+                        return None;
+                    }
                     browsing_context.update_current_entry(new_pipeline_id);
                     (
                         old_pipeline_id,

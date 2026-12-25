@@ -1019,7 +1019,10 @@ impl WebViewDelegate for RunningAppState {
                 window.set_needs_update();
                 return;
             }
-            chrome.page_navigates(&webview, &request.url);
+            if request.is_top_level && !chrome.page_navigates(&webview, &request.url) {
+                request.deny();
+                return;
+            }
         }
         window.set_needs_update();
         request.allow();

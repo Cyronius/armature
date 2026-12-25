@@ -715,6 +715,15 @@ impl WebView {
             .send(EmbedderToConstellationMessage::ExitFullScreen(self.id()));
     }
 
+    /// Drop the page that is on its way to this [`WebView`], if there is one, and end the load of
+    /// the page that it shows. The session history stays as it was before that load started.
+    pub fn stop_loading(&self) {
+        self.servo()
+            .constellation_proxy()
+            .send(EmbedderToConstellationMessage::StopLoading(self.id()));
+        self.clone().set_load_status(LoadStatus::Complete);
+    }
+
     /// Toggle the given [`WebRenderDebugOption`] from its current state.
     ///
     /// Note that this method toggles the debugging options globally i.e., it affects

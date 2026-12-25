@@ -198,6 +198,8 @@ pub enum ScriptThreadMessage {
     ResizeInactive(PipelineId, ViewportDetails),
     /// Window switched from fullscreen mode.
     ExitFullScreen(PipelineId),
+    /// <https://html.spec.whatwg.org/multipage/#nav-stop>
+    StopLoading(PipelineId),
     /// Notifies the script that the document associated with this pipeline should 'unload'.
     UnloadDocument(PipelineId),
     /// Notifies the script that a pipeline should be closed.

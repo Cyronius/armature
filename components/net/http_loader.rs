@@ -2463,11 +2463,16 @@ async fn http_network_fetch(
             );
 
             // This will only get the headers, the body is read later
-            let (response_stream, msg) = match response_future.await {
-                Ok(wrapped_response) => wrapped_response,
-                Err(error) => return Response::network_error(error),
-            };
-            (response_stream, msg)
+            tokio::select! {
+                biased;
+                response = response_future => match response {
+                    Ok(wrapped_response) => wrapped_response,
+                    Err(error) => return Response::network_error(error),
+                },
+                _ = context.cancellation_listener.wait_for_cancellation() => {
+                    return Response::network_error(NetworkError::LoadCancelled);
+                },
+            }
         },
     };
 
@@ -2587,72 +2592,83 @@ async fn http_network_fetch(
     *response_body.lock() = ResponseBody::Receiving(Vec::with_capacity(prealloc_size));
     let response_body2 = response_body.clone();
     let cancellation_listener_for_error = cancellation_listener.clone();
+    let cancellation_listener_for_wait = cancellation_listener.clone();
+    let cancelled_body = response_body.clone();
+    let cancelled_sender = done_sender.clone();
 
-    spawn_task(
-        response_stream
-            .into_body()
-            .try_fold(response_body, move |response_body_accumulator, chunk| {
-                if cancellation_listener.cancelled() {
-                    *response_body_accumulator.lock() = ResponseBody::Done(vec![]);
-                    let _ = done_sender.send(Data::Cancelled);
-                    return future::ready(Err(std::io::Error::new(
-                        std::io::ErrorKind::Interrupted,
-                        "Fetch aborted",
-                    )));
-                }
-                if let ResponseBody::Receiving(ref mut body) = *response_body_accumulator.lock() {
-                    body.extend_from_slice(&chunk);
-                    let _ = done_sender.send(Data::Payload(chunk));
-                }
-                future::ready(Ok(response_body_accumulator))
-            })
-            .and_then(move |complete_response_body| {
-                debug!("successfully finished response for {:?}", url1);
-                let mut body = complete_response_body.lock();
-                let mut completed_body = match *body {
-                    ResponseBody::Receiving(ref mut body) => std::mem::take(body),
-                    _ => vec![],
-                };
-                // This allocation may be retained by the http-cache.
-                completed_body.shrink_to_fit();
-                // If devtools is disabled avoid cloning, since the result would
-                // be unused anyway.
-                #[cfg(feature = "devtools")]
-                let devtools_response_body =
-                    devtools_chan.is_some().then(|| completed_body.clone());
-                *body = ResponseBody::Done(completed_body);
-                #[cfg(feature = "devtools")]
-                send_response_values_to_devtools(
-                    Some(headers),
-                    status,
-                    devtools_response_body,
-                    CacheState::None,
-                    &devtools_request,
-                    devtools_chan,
-                );
-                timing_ptr2.set_attribute(ResourceAttribute::ResponseEnd);
-                let _ = done_sender2.send(Data::Done);
-                future::ready(Ok(()))
-            })
-            .map_err(move |error| {
-                // Cancellation already sent its terminal message in the body pump.
-                if cancellation_listener_for_error.cancelled() &&
-                    error.kind() == std::io::ErrorKind::Interrupted
-                {
-                    timing_ptr3.set_attribute(ResourceAttribute::ResponseEnd);
-                    return;
-                }
-                debug!("failed to finish response for {url2:?}: {error}");
-                let error = if error.kind() == std::io::ErrorKind::InvalidData {
-                    NetworkError::DecompressionError
-                } else {
-                    NetworkError::HttpError(error.to_string())
-                };
-                *response_body2.lock() = ResponseBody::Failed(error.clone());
+    let receive_body = response_stream
+        .into_body()
+        .try_fold(response_body, move |response_body_accumulator, chunk| {
+            if cancellation_listener.cancelled() {
+                *response_body_accumulator.lock() = ResponseBody::Done(vec![]);
+                let _ = done_sender.send(Data::Cancelled);
+                return future::ready(Err(std::io::Error::new(
+                    std::io::ErrorKind::Interrupted,
+                    "Fetch aborted",
+                )));
+            }
+            if let ResponseBody::Receiving(ref mut body) = *response_body_accumulator.lock() {
+                body.extend_from_slice(&chunk);
+                let _ = done_sender.send(Data::Payload(chunk));
+            }
+            future::ready(Ok(response_body_accumulator))
+        })
+        .and_then(move |complete_response_body| {
+            debug!("successfully finished response for {:?}", url1);
+            let mut body = complete_response_body.lock();
+            let mut completed_body = match *body {
+                ResponseBody::Receiving(ref mut body) => std::mem::take(body),
+                _ => vec![],
+            };
+            // This allocation may be retained by the http-cache.
+            completed_body.shrink_to_fit();
+            // If devtools is disabled avoid cloning, since the result would
+            // be unused anyway.
+            #[cfg(feature = "devtools")]
+            let devtools_response_body = devtools_chan.is_some().then(|| completed_body.clone());
+            *body = ResponseBody::Done(completed_body);
+            #[cfg(feature = "devtools")]
+            send_response_values_to_devtools(
+                Some(headers),
+                status,
+                devtools_response_body,
+                CacheState::None,
+                &devtools_request,
+                devtools_chan,
+            );
+            timing_ptr2.set_attribute(ResourceAttribute::ResponseEnd);
+            let _ = done_sender2.send(Data::Done);
+            future::ready(Ok(()))
+        })
+        .map_err(move |error| {
+            // Cancellation already sent its terminal message in the body pump.
+            if cancellation_listener_for_error.cancelled() &&
+                error.kind() == std::io::ErrorKind::Interrupted
+            {
                 timing_ptr3.set_attribute(ResourceAttribute::ResponseEnd);
-                let _ = done_sender3.send(Data::Error(error));
-            }),
-    );
+                return;
+            }
+            debug!("failed to finish response for {url2:?}: {error}");
+            let error = if error.kind() == std::io::ErrorKind::InvalidData {
+                NetworkError::DecompressionError
+            } else {
+                NetworkError::HttpError(error.to_string())
+            };
+            *response_body2.lock() = ResponseBody::Failed(error.clone());
+            timing_ptr3.set_attribute(ResourceAttribute::ResponseEnd);
+            let _ = done_sender3.send(Data::Error(error));
+        });
+    // A server can stay silent for a long time, so a cancelled load does not wait for more data.
+    spawn_task(async move {
+        tokio::select! {
+            biased;
+            _ = receive_body => {},
+            _ = cancellation_listener_for_wait.wait_for_cancellation() => {
+                *cancelled_body.lock() = ResponseBody::Done(vec![]);
+                let _ = cancelled_sender.send(Data::Cancelled);
+            },
+        }
+    });
 
     // TODO these substeps aren't possible yet
     // Substep 1

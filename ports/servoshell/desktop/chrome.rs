@@ -1184,46 +1184,9 @@ struct Navigation {
     asked: Option<Url>,
     /// Whether the page asked for it. Such an address stays out of the field until it answers.
     by_page: bool,
-    /// An address asked for while another one was on its way, which the engine drops.
-    next: Option<Url>,
-    /// The document that was on its way is here, so `next` can be asked for.
-    arrived: bool,
-    /// The user stopped it. The engine cannot, so the page is left again when it arrives.
-    stopped: bool,
-    /// Where a step through the history goes while the stopped page is still on its way.
-    stays: Option<Url>,
-    /// A link the user followed after that.
-    rival: Option<Url>,
     /// The link that started it.
     link: Option<Url>,
 }
-
-/// Whether the page itself has a link or a form to this address, which a frame's own would not.
-const HAS_LINK: &str = r#"(url => {
-    const here = target => !target || /^_(self|top|parent)$/i.test(target);
-    return [...document.querySelectorAll("a[href], area[href]")].some(a => a.href === url && here(a.target)) ||
-        [...document.forms].some(form => form.method === "get" && here(form.target) &&
-            form.action.split(/[?#]/)[0] === url.split(/[?#]/)[0]);
-})"#;
-
-/// Whether the page itself can be what leaves for this address, and not a frame in it.
-const MAY_LEAVE: &str = r#"(url => {
-    const here = target => !target || /^_(self|top|parent)$/i.test(target);
-    const path = address => address.split(/[?#]/)[0];
-    return !frames.length || [...document.querySelectorAll("a[href], area[href]")].some(a => a.href === url && here(a.target)) ||
-        [...document.forms].some(form => here(form.target) && path(form.action) === path(url));
-})"#;
-
-/// The stopped page still replaces this one for a moment, which takes the keyboard from its field.
-const KEEP_FOCUS: &str = r#"(() => {
-    let last = document.activeElement;
-    const note = event => { last = event.target; };
-    addEventListener("focusin", note, true);
-    addEventListener("pageshow", () => {
-        removeEventListener("focusin", note, true);
-        if (last?.isConnected && last !== document.body) last.focus({preventScroll: true});
-    }, {once: true});
-})()"#;
 
 /// The page as text that opens from a file: its links and pictures keep their full address.
 const SAVED_PAGE: &str = r##"(() => {
@@ -1372,7 +1335,9 @@ pub(crate) struct Chrome {
     visits: RefCell<HashMap<String, String>>,
     /// Tabs with a new page that the person asked for, by their id.
     asked_pages: RefCell<HashSet<String>>,
-    /// Tabs that went through their history before their page was complete.
+    /// Tabs whose first page was stopped, which are new tabs again.
+    emptied: RefCell<HashSet<WebViewId>>,
+    /// Tabs whose page was stopped or left before it was complete.
     left_unfinished: RefCell<HashSet<WebViewId>>,
     /// Addresses that were files, so a step forward to them has no page to show.
     skipped_addresses: RefCell<HashSet<Url>>,
@@ -1486,6 +1451,7 @@ impl Chrome {
             last_browser: RefCell::new(Value::Null),
             visits: RefCell::new(HashMap::new()),
             asked_pages: RefCell::default(),
+            emptied: RefCell::default(),
             left_unfinished: RefCell::default(),
             press_used: Cell::new(None),
             skipped_addresses: RefCell::default(),
@@ -1552,9 +1518,10 @@ impl Chrome {
     fn may_be_file(&self, view: &WebView) -> bool {
         let id = view.id();
         self.odd_pages.borrow().contains(&id) && self.unchecked.borrow().contains(&id) ||
-            self.navigations.borrow().get(&id).is_some_and(|n| {
-                !n.arrived && !n.stopped && n.from.is_some() && n.from != view.url()
-            })
+            self.navigations
+                .borrow()
+                .get(&id)
+                .is_some_and(|n| n.from.is_some() && n.from != view.url())
     }
 
     /// Whether the last page stays in the picture, because the tab has nothing of its own yet and
@@ -1763,11 +1730,6 @@ impl Chrome {
                         from: None,
                         asked: Some(url.clone()),
                         by_page: false,
-                        next: None,
-                        arrived: false,
-                        stopped: false,
-                        stays: None,
-                        rival: None,
                         link: None,
                     });
             }
@@ -1837,12 +1799,7 @@ impl Chrome {
                             );
                             description
                         });
-                // A tab whose first page was stopped is a new tab again.
-                let emptied = self
-                    .navigations
-                    .borrow()
-                    .get(&id)
-                    .is_some_and(|n| n.stopped && n.from.is_none());
+                let emptied = self.emptied.borrow().contains(&id);
                 let back_to = self.returns_to(&view);
                 json!({
                     "dialog": dialog,
@@ -1860,21 +1817,21 @@ impl Chrome {
                     "title": short_title(&view),
                     "waiting": self.is_waiting(id),
                     "pending": self.navigations.borrow().get(&id)
-                        .filter(|navigation| !navigation.stopped && !navigation.by_page)
+                        .filter(|navigation| !navigation.by_page)
                         .and_then(|navigation| navigation.asked.as_ref())
                         .or_else(|| opening.get(&id).filter(|url| {
                             url.scheme() != "servo" &&
-                                !self.navigations.borrow().get(&id).is_some_and(|n| n.stopped) &&
+                                !emptied &&
                                 view.load_status() != LoadStatus::Complete &&
                                 view.url().is_none_or(|url| url.as_str() == "about:blank")
                         }))
                         .map(Url::as_str),
                     // Where a new tab that a page opened is going, which names the tab until it is there.
                     "bound": self.navigations.borrow().get(&id)
-                        .filter(|navigation| navigation.by_page && !navigation.stopped)
+                        .filter(|navigation| navigation.by_page)
                         .and_then(|navigation| navigation.link.as_ref())
                         .map(Url::as_str),
-                    "loading": self.navigations.borrow().get(&id).is_some_and(|n| !n.stopped) ||
+                    "loading": self.navigations.borrow().contains_key(&id) ||
                         (!self.left_unfinished.borrow().contains(&id) &&
                             matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed)),
                     "failed": back_to.is_none() && self.failed.borrow().get(&id).is_some_and(|failed| view.url().as_ref() == Some(failed)),
@@ -1967,16 +1924,10 @@ impl Chrome {
             if privacy {
                 continue;
             }
-            let stopped = |(view, navigation): (&WebViewId, &Navigation)| {
-                navigation.stopped && view.to_string() == id
-            };
-            if self.navigations.borrow().iter().any(stopped) {
-                continue;
-            }
             if tab["loading"] == true || tab["failed"] == true || tab["checked"] != true {
                 continue;
             }
-            // The page that was stopped is here only until the step back.
+            // The page for a file is here only until the step back.
             if self.skipped_addresses.borrow().contains(&url) {
                 continue;
             }
@@ -2064,8 +2015,7 @@ impl Chrome {
         }
         let asked = || {
             let navigations = self.navigations.borrow();
-            let navigation = navigations.get(&view.id())?;
-            navigation.next.clone().or(navigation.asked.clone())
+            navigations.get(&view.id())?.asked.clone()
         };
         let shown = view
             .url()
@@ -2134,47 +2084,28 @@ impl Chrome {
                 from: view.url(),
                 asked: view.url(),
                 by_page: false,
-                next: None,
-                arrived: false,
-                stopped: false,
-                stays: None,
-                rival: None,
                 link: None,
             });
         view.reload();
     }
 
-    /// Load an address in a tab. The engine drops it while another is on its way, so it is kept
-    /// and asked for again once that one arrives.
+    /// Load an address in a tab, in place of one that is still on its way.
     fn navigate(&self, view: &WebView, url: Url) {
-        self.navigate_for(view, url, false);
-    }
-
-    fn navigate_for(&self, view: &WebView, url: Url, by_page: bool) {
         self.returns.borrow_mut().remove(&view.id());
+        self.emptied.borrow_mut().remove(&view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
         self.dismiss_dialogs_for(view.id());
         self.skipped_addresses.borrow_mut().remove(&url);
-        let mut navigations = self.navigations.borrow_mut();
-        let next = navigations.contains_key(&view.id()).then(|| url.clone());
-        let started = std::time::Instant::now();
-        let arrived = false;
-        navigations.insert(
+        self.navigations.borrow_mut().insert(
             view.id(),
             Navigation {
-                started,
+                started: std::time::Instant::now(),
                 from: view.url(),
                 asked: Some(url.clone()),
-                by_page,
-                next,
-                arrived,
-                stopped: false,
-                stays: None,
-                rival: None,
+                by_page: false,
                 link: None,
             },
         );
-        drop(navigations);
         view.load(url);
     }
 
@@ -2197,71 +2128,42 @@ impl Chrome {
         }
     }
 
-    /// A page starts a navigation. The request does not say whether it is for the tab or for a
-    /// frame, so only one that follows a press shows as loading.
-    pub(crate) fn page_navigates(&self, view: &WebView, url: &Url) {
-        if self
+    /// A page starts a navigation of its tab. Returns whether it may go on.
+    pub(crate) fn page_navigates(&self, view: &WebView, url: &Url) -> bool {
+        let pressed = self
             .last_press
             .get()
-            .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS)
-        {
-            self.skipped_addresses.borrow_mut().remove(url);
-            self.messages_from(view, Some(url));
-            let started = std::time::Instant::now();
-            let mut navigations = self.navigations.borrow_mut();
-            let Some(navigation) = navigations.get_mut(&view.id()) else {
-                navigations.insert(
-                    view.id(),
-                    Navigation {
-                        started,
-                        from: view.url(),
-                        asked: None,
-                        by_page: true,
-                        next: None,
-                        arrived: false,
-                        stopped: false,
-                        stays: None,
-                        rival: None,
-                        link: Some(url.clone()),
-                    },
-                );
-                drop(navigations);
-                // A press in a frame loads the frame, and the tab itself goes nowhere.
-                self.ask_page(
-                    view,
-                    format!("!{MAY_LEAVE}({})", json!(url.as_str())),
-                    json!({ "op": "frameOnly", "tab": view.id().to_string(), "url": url.as_str() }),
-                );
-                return;
-            };
-            navigation.rival = Some(url.clone());
-            let same =
-                navigation.link.as_ref() == Some(url) || navigation.asked.as_ref() == Some(url);
-            if web_url(url.as_str()).is_none() || (same && !navigation.stopped) {
-                return;
-            }
-            // The engine drops this link while the other page is on its way, so it is asked for again.
-            drop(navigations);
-            self.ask_page(
-                view,
-                format!("{HAS_LINK}({})", json!(url.as_str())),
-                json!({ "op": "followLink", "tab": view.id().to_string(), "url": url.as_str() }),
-            );
+            .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS);
+        let mut navigations = self.navigations.borrow_mut();
+        if !pressed {
+            // A page that moves by itself must not get in the way of the address that was asked for.
+            return !navigations.get(&view.id()).is_some_and(|navigation| {
+                navigation.from.is_some() &&
+                    navigation.from == view.url() &&
+                    navigation.asked.as_ref().is_some_and(|asked| asked != url)
+            });
         }
-    }
-
-    /// Handle a request once the page says yes to a question.
-    fn ask_page(&self, view: &WebView, question: String, request: Value) {
-        let messages = Rc::downgrade(&self.messages);
-        let proxy = self.proxy.clone();
-        view.evaluate_javascript(question, move |result| {
-            if let Ok(JSValue::Boolean(true)) = result &&
-                let Some(messages) = messages.upgrade()
-            {
-                messages.requests.borrow_mut().push(request);
-                let _ = proxy.send_event(AppEvent::Waker(None));
-            }
-        });
+        // The page starts the reload that the user asked for.
+        if navigations
+            .get(&view.id())
+            .is_some_and(|navigation| navigation.asked.as_ref() == Some(url))
+        {
+            return true;
+        }
+        navigations.insert(
+            view.id(),
+            Navigation {
+                started: std::time::Instant::now(),
+                from: view.url(),
+                asked: None,
+                by_page: true,
+                link: Some(url.clone()),
+            },
+        );
+        drop(navigations);
+        self.skipped_addresses.borrow_mut().remove(url);
+        self.messages_from(view, Some(url));
+        true
     }
 
     fn file_is_next(&self, id: WebViewId) -> bool {
@@ -2272,31 +2174,24 @@ impl Chrome {
     }
 
     pub(crate) fn is_waiting(&self, id: WebViewId) -> bool {
-        let navigations = self.navigations.borrow();
-        navigations
-            .get(&id)
-            .is_some_and(|navigation| !navigation.arrived && !navigation.stopped)
+        self.navigations.borrow().contains_key(&id)
     }
 
     /// The address the tab goes to next, as far as the user asked for it.
     fn awaits(&self, id: WebViewId) -> Option<Url> {
         let navigations = self.navigations.borrow();
-        let navigation = navigations.get(&id).filter(|n| !n.stopped)?;
-        let url = navigation.next.as_ref().or(navigation.asked.as_ref())?;
-        web_url(url.as_str())
+        web_url(navigations.get(&id)?.asked.as_ref()?.as_str())
     }
 
     /// Keep the tab on its page although another one is on its way.
     pub(crate) fn stop(&self, view: &WebView) {
-        if let Some(navigation) = self.navigations.borrow_mut().get_mut(&view.id()) {
-            navigation.stopped = true;
-            navigation.next = None;
-            navigation.rival = None;
-            if navigation.from.is_none() || navigation.from == navigation.asked {
-                self.leave_unfinished(view);
-            } else {
-                view.evaluate_javascript(KEEP_FOCUS, |_| {});
-            }
+        let navigation = self.navigations.borrow_mut().remove(&view.id());
+        view.stop_loading();
+        if navigation.is_some_and(|navigation| navigation.from.is_none()) {
+            self.emptied.borrow_mut().insert(view.id());
+            view.load(Url::parse("servo:newtab").expect("valid new tab URL"));
+        } else {
+            self.left_unfinished.borrow_mut().insert(view.id());
         }
     }
 
@@ -2330,9 +2225,6 @@ impl Chrome {
             self.stop(view);
         }
         self.messages_from(view, target.as_ref());
-        if let Some(navigation) = self.navigations.borrow_mut().get_mut(&view.id()) {
-            navigation.stays = target;
-        }
         self.leave_unfinished(view);
         if back {
             view.go_back(1);
@@ -2359,28 +2251,21 @@ impl Chrome {
         }
         self.messages_from(view, view.url().as_ref());
         self.left_unfinished.borrow_mut().remove(&view.id());
-        // A reload that was stopped still arrives, in its own place.
-        self.navigations.borrow_mut().retain(|id, n| {
-            *id != view.id() || !n.stopped || n.from.is_none() || n.from != n.asked
-        });
+        self.emptied.borrow_mut().remove(&view.id());
         // The page for a file that cannot be shown never reports that it started.
         let moved = self
             .navigations
             .borrow()
             .get(&view.id())
             .is_some_and(|navigation| navigation.from != view.url());
-        let stopped =
-            self.navigations.borrow().get(&view.id()).is_some_and(|n| {
-                n.stopped && (!moved || (n.stays.is_some() && n.stays == view.url()))
-            });
         // The engine does not report that a reload started, so its next report ends the wait.
         let reloaded = status != LoadStatus::Started &&
             self.navigations
                 .borrow()
                 .get(&view.id())
                 .is_some_and(|n| n.from.is_some() && n.from == n.asked);
-        if (moved || reloaded || status == LoadStatus::Started) && !stopped {
-            if self.navigations.borrow().contains_key(&view.id()) {
+        if moved || reloaded || status == LoadStatus::Started {
+            if self.navigations.borrow_mut().remove(&view.id()).is_some() {
                 self.asked_pages.borrow_mut().insert(view.id().to_string());
             }
             if status == LoadStatus::Started {
@@ -2388,15 +2273,12 @@ impl Chrome {
             } else {
                 self.odd_pages.borrow_mut().insert(view.id());
             }
-            self.navigation_arrived(view);
             self.failed.borrow_mut().remove(&view.id());
             self.unchecked.borrow_mut().insert(view.id());
         }
         match status {
-            LoadStatus::Started => {},
-            LoadStatus::HeadParsed => self.navigate_next(view),
+            LoadStatus::Started | LoadStatus::HeadParsed => {},
             LoadStatus::Complete => {
-                self.navigate_next(view);
                 let Some(url) = view.url().filter(|url| web_url(url.as_str()).is_some()) else {
                     self.unchecked.borrow_mut().remove(&view.id());
                     return;
@@ -2434,44 +2316,6 @@ impl Chrome {
                     let _ = proxy.send_event(AppEvent::Waker(None));
                 });
             },
-        }
-    }
-
-    fn navigation_arrived(&self, view: &WebView) {
-        self.navigations.borrow_mut().retain(|id, navigation| {
-            navigation.arrived |= *id == view.id();
-            *id != view.id() || navigation.next.is_some() || navigation.stopped
-        });
-    }
-
-    fn navigate_next(&self, view: &WebView) {
-        let mut navigations = self.navigations.borrow_mut();
-        if !navigations
-            .get(&view.id())
-            .is_some_and(|navigation| navigation.arrived)
-        {
-            return;
-        }
-        let Some(navigation) = navigations.remove(&view.id()) else {
-            return;
-        };
-        drop(navigations);
-        let url = view.url();
-        if navigation.stopped && (navigation.rival.is_none() || navigation.rival != url) {
-            // Forward must not offer the page that was stopped.
-            self.skipped_addresses.borrow_mut().extend(url);
-            self.dismiss_dialogs_for(view.id());
-            self.leave_unfinished(view);
-            if view.can_go_back() {
-                view.go_back(1);
-            } else {
-                view.load(Url::parse("servo:newtab").expect("valid new tab URL"));
-            }
-            return;
-        }
-        let next = navigation.next;
-        if let Some(next) = next.filter(|next| view.url().as_ref() != Some(next)) {
-            self.navigate(view, next);
         }
     }
 
@@ -2525,6 +2369,7 @@ impl Chrome {
             .and_then(|parts| parts.last())
             .map_or_else(|| "download".to_owned(), crate::parser::download_file_name);
         let index = self.transfers.list.borrow().len();
+        // A file that the page made has no address to get it from again.
         self.transfers.list.borrow_mut().push(json!({
             "window": self.view.id().to_string(), "name": file_name, "status":"Starting", "active":true, "url":url.as_str(),
         }));
@@ -2536,10 +2381,7 @@ impl Chrome {
             return;
         };
         let stop = Arc::new(AtomicBool::new(false));
-        self.transfers
-            .stops
-            .borrow_mut()
-            .insert(index, stop.clone());
+        let stopped = stop.clone();
         let sender = self.transfers.sender.clone();
         let proxy = self.proxy.clone();
         let (tx, rx) = mpsc::channel::<servo::DownloadEvent>();
@@ -2913,28 +2755,6 @@ impl Chrome {
                         .borrow_mut()
                         .move_before(view.id(), before);
                     window.set_needs_update();
-                }
-            },
-            Some("followLink") => {
-                if let Some(view) = target_view(window, &request["tab"]) &&
-                    self.navigations.borrow().contains_key(&view.id()) &&
-                    let Some(url) = request["url"].as_str().and_then(web_url)
-                {
-                    self.navigate_for(&view, url, true);
-                    window.set_needs_update();
-                }
-            },
-            Some("frameOnly") => {
-                if let Some(view) = target_view(window, &request["tab"]) {
-                    let mut navigations = self.navigations.borrow_mut();
-                    let same = navigations.get(&view.id()).is_some_and(|navigation| {
-                        navigation.asked.is_none() &&
-                            navigation.link.as_ref().map(Url::as_str) == request["url"].as_str()
-                    });
-                    if same {
-                        navigations.remove(&view.id());
-                        window.set_needs_update();
-                    }
                 }
             },
             Some("downloadInstead") => {

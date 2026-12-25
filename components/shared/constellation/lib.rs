@@ -106,6 +106,9 @@ pub enum EmbedderToConstellationMessage {
     RefreshCursor(PipelineId),
     /// Request to exit from fullscreen mode
     ExitFullScreen(WebViewId),
+    /// Drop the page that is on its way in the given `WebView`, and end the load of the page it
+    /// shows.
+    StopLoading(WebViewId),
     /// Media session action.
     MediaSessionAction(MediaSessionActionType),
     /// Notify the Constellation that a WebView has been hidden. Hidden `WebView`s are throttled,

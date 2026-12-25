@@ -2003,6 +2003,13 @@ impl ScriptThread {
             msg @ ScriptThreadMessage::ExitScriptThread => {
                 panic!("should have handled {:?} already", msg)
             },
+            ScriptThreadMessage::StopLoading(pipeline_id) => {
+                let window = self.documents.borrow().find_window(pipeline_id);
+                if let Some(window) = window {
+                    let mut realm = enter_auto_realm(cx, &*window);
+                    window.stop_loading(&mut realm);
+                }
+            },
             ScriptThreadMessage::SetScrollStates(pipeline_id, scroll_states) => {
                 self.handle_set_scroll_states(pipeline_id, scroll_states)
             },
@@ -3350,6 +3357,19 @@ impl ScriptThread {
         discard_browsing_context: DiscardBrowsingContext,
     ) {
         debug!("{pipeline_id}: Starting pipeline exit.");
+
+        // The document of a load that is dropped before its response never comes.
+        self.incomplete_loads.borrow_mut().retain_mut(|load| {
+            let is_dropped = load.pipeline_id == pipeline_id;
+            if is_dropped {
+                load.controller.terminate();
+            }
+            !is_dropped
+        });
+        self.incomplete_parser_contexts
+            .0
+            .borrow_mut()
+            .retain(|(id, context)| *id != pipeline_id || context.get_document().is_some());
 
         // Abort the parser, if any,
         // to prevent any further incoming networking messages from being handled.

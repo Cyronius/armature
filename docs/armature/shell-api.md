@@ -101,7 +101,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `navigate` | `{url, search}` | Load in the active tab. With `search`, text that is not a web address goes to the default search engine; without it, the shell decides what the text is. |
 | `openTab` | `{url, search, behind}` | The same in a new tab. With `behind: true` the tab opens behind the page in front. |
 | `newTab`, `back`, `forward` | — | Commands for the active tab. |
-| `stop` | — | Keep the active tab on its page while another one is on its way (`waiting`). The engine still finishes the request, and the shell leaves that page again when it arrives. A stopped reload still arrives in place. A tab whose first page was stopped reports `servo:newtab`. |
+| `stop` | — | Keep the active tab on its page while another one is on its way (`waiting`), and end the load of the page it shows. A tab whose first page was stopped reports `servo:newtab`. |
 | `selectTab` | `{tab}` | Show a tab and give its page the keyboard. |
 | `closeTab` | `{tab, batch}` | Close a tab. Tabs closed with the same `batch`, an optional number, come back together with `reopenTab`. |
 | `newWindow` | — | Open a window. |
