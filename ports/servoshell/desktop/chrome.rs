@@ -258,7 +258,7 @@ impl PageDialog {
                 let value = value.map(|value| value.chars().take(VALUE_LIMIT).collect::<String>());
                 // A page could hold up the interface with a message of many megabytes.
                 let message: String = dialog.message().chars().take(MESSAGE_LIMIT).collect();
-                json!({ "kind": kind, "message": message, "value": value })
+                json!({ "kind": kind, "message": message, "value": value, "origin": dialog.origin() })
             },
             // The interface's own fields have no page to go back to, so only the editing items count.
             Self::ContextMenu(menu, _) if own => {

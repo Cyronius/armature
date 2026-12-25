@@ -197,16 +197,22 @@ pub enum SimpleDialogRequest {
     Alert {
         id: EmbedderControlId,
         message: String,
+        /// The serialized origin of the document that asked, "null" for an opaque one.
+        origin: String,
         response_sender: GenericSender<AlertResponse>,
     },
     Confirm {
         id: EmbedderControlId,
         message: String,
+        /// The serialized origin of the document that asked, "null" for an opaque one.
+        origin: String,
         response_sender: GenericSender<ConfirmResponse>,
     },
     Prompt {
         id: EmbedderControlId,
         message: String,
+        /// The serialized origin of the document that asked, "null" for an opaque one.
+        origin: String,
         default: String,
         response_sender: GenericSender<PromptResponse>,
     },

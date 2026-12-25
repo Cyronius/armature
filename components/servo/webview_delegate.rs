@@ -773,6 +773,16 @@ impl SimpleDialog {
 }
 
 impl SimpleDialog {
+    /// The serialized origin of the document that opened this dialog, which can be a frame, or
+    /// "null" when that origin is opaque.
+    pub fn origin(&self) -> &str {
+        match self {
+            SimpleDialog::Alert(alert_dialog) => &alert_dialog.origin,
+            SimpleDialog::Confirm(confirm_dialog) => &confirm_dialog.origin,
+            SimpleDialog::Prompt(prompt_dialog) => &prompt_dialog.origin,
+        }
+    }
+
     /// Return the [`EmbedderControlId`] associated with this dialog.
     pub fn id(&self) -> EmbedderControlId {
         match self {
@@ -789,31 +799,37 @@ impl From<SimpleDialogRequest> for SimpleDialog {
             SimpleDialogRequest::Alert {
                 id,
                 message,
+                origin,
                 response_sender,
             } => Self::Alert(AlertDialog {
                 id,
                 message,
+                origin,
                 response_sender,
                 response_sent: false,
             }),
             SimpleDialogRequest::Confirm {
                 id,
                 message,
+                origin,
                 response_sender,
             } => Self::Confirm(ConfirmDialog {
                 id,
                 message,
+                origin,
                 response_sender,
                 response_sent: false,
             }),
             SimpleDialogRequest::Prompt {
                 id,
                 message,
+                origin,
                 default,
                 response_sender,
             } => Self::Prompt(PromptDialog {
                 id,
                 message,
+                origin,
                 current_value: default,
                 response_sender,
                 response_sent: false,
@@ -829,6 +845,7 @@ impl From<SimpleDialogRequest> for SimpleDialog {
 pub struct AlertDialog {
     id: EmbedderControlId,
     message: String,
+    origin: String,
     response_sender: GenericSender<AlertResponse>,
     response_sent: bool,
 }
@@ -861,6 +878,7 @@ impl AlertDialog {
 pub struct ConfirmDialog {
     id: EmbedderControlId,
     message: String,
+    origin: String,
     response_sender: GenericSender<ConfirmResponse>,
     response_sent: bool,
 }
@@ -903,6 +921,7 @@ impl Drop for ConfirmDialog {
 pub struct PromptDialog {
     id: EmbedderControlId,
     message: String,
+    origin: String,
     current_value: String,
     response_sender: GenericSender<PromptResponse>,
     response_sent: bool,

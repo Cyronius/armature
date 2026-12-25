@@ -31,10 +31,12 @@ The chrome WebView is hidden from devtools and WebDriver.
 
 ### Page dialogs
 
-`tab.dialog`, when set, is `{id, kind, ...}`. For `alert`, `confirm` and `prompt` it is `{id, kind, message, value}`:
+`tab.dialog`, when set, is `{id, kind, ...}`. For `alert`, `confirm` and `prompt` it is `{id, kind, message, value, origin}`:
 
-- `message`: text from the page. Show it as page content, never as browser text. Show the origin from `tab.url`
-  next to it.
+- `message`: text from the page. Show it as page content, never as browser text. Show `origin` next to
+  it.
+- `origin`: the origin of the document that asked, `"null"` when it is opaque. A frame can ask, so compare it with
+  the origin of `tab.url` and name both when they differ.
 - `value`: the prompt's default text (`prompt` only).
 
 For `menu` (a context menu) it is `{id, kind, x, y, items}`. `x` and `y` are the pointer's position in the

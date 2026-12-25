@@ -1020,6 +1020,15 @@ impl Window {
         self.destroy_top_level_traversable(cx);
     }
 
+    /// The origin that a dialog names, which for a frame is not the origin of the page around it.
+    fn dialog_origin(&self) -> String {
+        self.Document()
+            .origin()
+            .immutable()
+            .ascii_serialization()
+            .into_owned()
+    }
+
     /// <https://html.spec.whatwg.org/multipage/#cannot-show-simple-dialogs>
     fn cannot_show_simple_dialogs(&self) -> bool {
         // Step 1: If the active sandboxing flag set of window's associated Document has
@@ -1383,6 +1392,7 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
         let dialog = SimpleDialogRequest::Alert {
             id: self.Document().embedder_controls().next_control_id(),
             message: String::from(message),
+            origin: self.dialog_origin(),
             response_sender: sender,
         };
         self.send_to_embedder(EmbedderMsg::ShowSimpleDialog(self.webview_id(), dialog));
@@ -1422,6 +1432,7 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
         let dialog = SimpleDialogRequest::Confirm {
             id: self.Document().embedder_controls().next_control_id(),
             message: String::from(message),
+            origin: self.dialog_origin(),
             response_sender: sender,
         };
         self.send_to_embedder(EmbedderMsg::ShowSimpleDialog(self.webview_id(), dialog));
@@ -1473,6 +1484,7 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
         let dialog = SimpleDialogRequest::Prompt {
             id: self.Document().embedder_controls().next_control_id(),
             message: String::from(message),
+            origin: self.dialog_origin(),
             default: String::from(default),
             response_sender: sender,
         };

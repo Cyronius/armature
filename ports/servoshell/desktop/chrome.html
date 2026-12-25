@@ -2888,8 +2888,11 @@
         const login = dialog.kind === "login", permission = dialog.kind === "permission", device = dialog.kind === "device";
         const site = dialog.origin === "null" ? "This page" : dialog.origin;
         const host = hostOf(tab.url) && new URL(tab.url).host;
+        // A frame can belong to another site than the page around it.
+        const from = hostOf(dialog.origin) && new URL(dialog.origin).host;
+        const speaker = from && from !== host ? host ? `${from}, inside ${host},` : from : host ? dialog.origin === "null" ? `Part of ${host}` : host : "This page";
         byId("dialog-origin").textContent = login ? (dialog.proxy ? "Proxy " : "") + dialog.origin :
-          permission ? site : device ? host || "This page" : (host || "This page") + " says";
+          permission ? site : device ? host || "This page" : speaker + " says";
         byId("dialog-message").textContent = login ?
           (dialog.proxy ? "The proxy asks you to sign in." : "This site asks you to sign in.") :
           permission ? (dialog.origin === "null" ? "This page" : "This site") + " wants to " + dialog.feature + "." :
