@@ -653,7 +653,7 @@ impl Painter {
                 }
                 Some(PropertyValue {
                     key: webview_renderer.pinch_zoom_property_binding_key(),
-                    value: webview_renderer.root_transform(),
+                    value: webview_renderer.pinch_zoom_transform(),
                 })
             })
             .collect();
@@ -695,23 +695,30 @@ impl Painter {
                 continue;
             };
 
-            let transform = webview_renderer.root_transform();
-            let property_binding = PropertyBinding::Binding(
-                webview_renderer.pinch_zoom_property_binding_key(),
-                transform,
-            );
-
-            let webview_reference_frame = builder.push_reference_frame(
-                LayoutPoint::zero(),
-                root_reference_frame,
-                TransformStyle::Flat,
-                property_binding,
-                ReferenceFrameKind::Transform {
-                    is_2d_scale_translation: true,
-                    should_snap: true,
-                    paired_with_perspective: false,
-                },
-            );
+            // WebRender snaps to device pixels only by scales that are not animated.
+            let transforms = [
+                PropertyBinding::Binding(
+                    webview_renderer.pinch_zoom_property_binding_key(),
+                    webview_renderer.pinch_zoom_transform(),
+                ),
+                PropertyBinding::Value(webview_renderer.page_scale_transform()),
+            ];
+            let webview_reference_frame =
+                transforms
+                    .into_iter()
+                    .fold(root_reference_frame, |parent, transform| {
+                        builder.push_reference_frame(
+                            LayoutPoint::zero(),
+                            parent,
+                            TransformStyle::Flat,
+                            transform,
+                            ReferenceFrameKind::Transform {
+                                is_2d_scale_translation: true,
+                                should_snap: true,
+                                paired_with_perspective: false,
+                            },
+                        )
+                    });
 
             let scaled_webview_rect = webview_renderer.rect /
                 webview_renderer.device_pixels_per_page_pixel_not_including_pinch_zoom();

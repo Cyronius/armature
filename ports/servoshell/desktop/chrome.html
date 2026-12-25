@@ -3218,8 +3218,8 @@
     }
   }
   // Popups hang from the toolbar, or sit where the page asked for them, and never leave the window.
-  // The engine draws a box on whole CSS pixels and halves go down, so its cut-out does the same.
-  const edgeOf = value => Math.ceil(Math.round(value) * devicePixelRatio - 0.5) / devicePixelRatio;
+  // The engine draws a box on whole pixels of the screen, so its cut-out does the same.
+  const edgeOf = value => Math.round(value * devicePixelRatio) / devicePixelRatio;
   function placeClassic(width, height) {
     const under = 81;
     const bar = byId("bar");
