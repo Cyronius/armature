@@ -63,6 +63,8 @@ pub(crate) struct Surface {
     pub(crate) regions: [Option<(f32, f32, f32, f32)>; MAX_REGIONS],
     /// Space the page stays clear of at the top and left of the window, as `(top, left)`.
     pub(crate) inset: (f32, f32),
+    /// Drawn while a page fills the screen, when nothing else of the interface is.
+    pub(crate) over_fullscreen: bool,
 }
 
 impl Default for Surface {
@@ -76,6 +78,7 @@ impl Default for Surface {
             reserve: false,
             regions: [None; MAX_REGIONS],
             inset: (0.0, 0.0),
+            over_fullscreen: false,
         }
     }
 }
@@ -113,6 +116,7 @@ impl Surface {
                 length(&inset["top"]).unwrap_or_default(),
                 length(&inset["left"]).unwrap_or_default(),
             ),
+            over_fullscreen: request["fullscreen"] == true,
         }
     }
 

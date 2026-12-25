@@ -289,8 +289,9 @@ impl Gui {
             chrome_regions.clear();
             let window_rect = ctx.available_rect_before_wrap();
 
+            let hidden = headed_window.is_chrome_hidden();
             if let Some(chrome) = headed_window.chrome().as_ref() &&
-                !headed_window.is_chrome_hidden()
+                (!hidden || chrome.surface_to_lay_out().over_fullscreen)
             {
                 // The interface draws nothing at rest. When it has something to show it asks for
                 // a rectangle, which is drawn over the page unless it reserves its space.
@@ -305,7 +306,11 @@ impl Gui {
                     pos2(available.min.x + x, available.min.y + y),
                     egui::vec2(width, height),
                 );
-                let (left, top) = surface.page_origin_in(available.width(), available.height());
+                let (left, top) = if hidden {
+                    (0.0, 0.0)
+                } else {
+                    surface.page_origin_in(available.width(), available.height())
+                };
                 if top > 0.0 {
                     Panel::top("web-chrome-strip")
                         .exact_size(top)

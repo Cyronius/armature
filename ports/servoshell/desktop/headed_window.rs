@@ -1443,6 +1443,7 @@ impl HeadedWindow {
         if let Some(view) = window.webview_by_id(id) {
             view.exit_fullscreen();
         }
+        self.open_chrome_panel("pageLeaves");
         self.apply_fullscreen();
         self.winit_window.request_redraw();
     }
@@ -1582,8 +1583,10 @@ impl PlatformWindow for HeadedWindow {
     fn set_fullscreen(&self, view: WebViewId, state: bool) {
         if state {
             self.fullscreen_from_document.set(Some(view));
+            self.open_chrome_panel("pageFills");
         } else if self.fullscreen_from_document.get() == Some(view) {
             self.fullscreen_from_document.set(None);
+            self.open_chrome_panel("pageLeaves");
         }
         self.apply_fullscreen();
         self.winit_window.request_redraw();

@@ -38,6 +38,9 @@
   svg { width: 16px; height: 16px; flex: none; display: block; }
 
   #tag { position: relative; z-index: 3; display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px 0 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
+  /* All that shows while a page fills the screen. */
+  body.pagefull > #surfaces { display: none !important; }
+  #fullnote { position: fixed; z-index: 9; top: 0; left: 0; width: max-content; padding: 12px 20px; background: var(--ground); border: 1px solid var(--line-strong); border-top: 0; font-size: 14px; white-space: nowrap; }
   #tag svg { width: 12px; height: 12px; color: var(--dim); }
   #tag .spin { width: 12px; height: 12px; }
   #tag[data-plain="true"] svg { color: var(--attention); }
@@ -646,6 +649,7 @@
   <div id="fieldmenu" role="menu" aria-label="Edit" hidden></div>
   <div id="tip" role="tooltip" hidden></div>
 </div>
+<div id="fullnote" hidden></div>
 <script>
   "use strict";
   const byId = id => document.getElementById(id);
@@ -830,7 +834,24 @@
     const resize = ++resizes, last = next => requestAnimationFrame(() => { if (resize === resizes) next(); });
     last(() => last(() => send("surfaceResized", {width: innerWidth, height: innerHeight})));
   });
+  // A page that fills the screen could look like anything, so its site and the way out show first.
+  let fullTimer = 0;
+  const reportFull = (width, height) => askSurface({anchor: "center", width, height, fullscreen: true});
+  function pageFills(on) {
+    clearTimeout(fullTimer);
+    document.body.classList.toggle("pagefull", on);
+    byId("fullnote").hidden = !on;
+    reported = "";
+    if (!on) { report(); return; }
+    const words = hostTail(hostOf(active()?.url) || "This page", 40) + " fills the screen. Press Esc to leave.";
+    byId("fullnote").textContent = words;
+    announce(words);
+    const rect = byId("fullnote").getBoundingClientRect();
+    reportFull(Math.ceil(rect.width), Math.ceil(rect.height));
+    fullTimer = setTimeout(() => reportFull(0, 0), 4000);
+  }
   function report() {
+    if (document.body.classList.contains("pagefull")) return;
     if (classic) { reportClassic(); return; }
     document.body.classList.toggle("beside", beside());
     if (beside() && windowWidth) { reportBeside(); return; }
@@ -4706,6 +4727,7 @@
       if (classic) quietMenu([{label: "Armature stopped a page that opened many tabs"}, {icon: "close", title: "Close this notice", run: () => {}}], "tabsStopped");
       else { tagNote = "Stopped a page that opened many tabs"; showNote(); }
     }
+    else if (name === "pageFills" || name === "pageLeaves") pageFills(name === "pageFills");
     else if (name === "findNext" || name === "findPrevious") findAgain(name === "findPrevious");
     else if (name === "downloads") { openBar("downloads"); send("focusChrome"); }
     else if (name === "bookmarksBar") { if (classic) setSettings({bookmarksBar: !settings.bookmarksBar}); }
