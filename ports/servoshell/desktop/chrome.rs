@@ -2170,25 +2170,58 @@ const MUTATE: &str = r#"function(operations) {
 
 const FIND: &str = r#"function(text, backward, stay) {
     if (!text || !document.body) return [0, 0];
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    // Words that cross a link or bold text are one text, and line breaks in the source are spaces.
+    const INLINE = /^(a|abbr|acronym|b|bdi|bdo|big|cite|code|del|dfn|em|font|i|ins|kbd|label|mark|q|s|samp|small|span|strike|strong|sub|sup|time|tt|u|var|wbr)$/i;
+    const SKIPPED = /^(script|style|noscript|template|textarea|select|title)$/i;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, node =>
+        node.nodeType === 1 && SKIPPED.test(node.localName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
+    const blockOf = element => { while (element !== document.body && INLINE.test(element.localName)) element = element.parentElement; return element; };
+    const pattern = text.toLowerCase().replace(/\s+/g, " ");
     const matches = [];
-    let node;
-    const pattern = text.toLowerCase();
-    while (matches.length < 1000 && (node = walker.nextNode())) {
-        const haystack = node.textContent.toLowerCase();
-        let index = haystack.indexOf(pattern);
-        if (index < 0 || !node.parentElement?.getClientRects().length) continue;
-        for (; index >= 0 && matches.length < 1000; index = haystack.indexOf(pattern, index + pattern.length)) {
-            if (index + text.length <= node.length) matches.push([node,index]);
+    let parts = [], line = "", places = [], block = null, node;
+    const search = () => {
+        for (let index = line.indexOf(pattern); index >= 0 && matches.length < 1000; index = line.indexOf(pattern, index + pattern.length)) {
+            const [startNode, start] = places[index], [endNode, end] = places[index + pattern.length - 1];
+            if (startNode.parentElement?.getClientRects().length && endNode.parentElement?.getClientRects().length)
+                matches.push([startNode, start, endNode, end + 1]);
         }
+    };
+    const flush = () => {
+        if (parts.some(part => part.data)) {
+            line = ""; places = [];
+            const letters = [];
+            for (const part of parts) {
+                const data = part.data;
+                for (let at = 0; at < data.length; at++) {
+                    const space = /\s/.test(data[at]);
+                    if (space && letters[letters.length - 1] === " ") continue;
+                    const lower = data[at].toLowerCase();
+                    letters.push(space ? " " : lower.length === 1 ? lower : data[at]);
+                    places.push([part, at]);
+                }
+            }
+            line = letters.join("");
+            search();
+        }
+        parts = [];
+    };
+    while (matches.length < 1000 && (node = walker.nextNode())) {
+        if (node.nodeType === 1) {
+            if (!INLINE.test(node.localName)) flush();
+            continue;
+        }
+        const own = blockOf(node.parentElement);
+        if (own !== block) { flush(); block = own; }
+        parts.push(node);
     }
+    flush();
     if (!matches.length) return [0, 0];
     const selection = getSelection();
     const current = matches.findIndex(([node, index]) => selection.anchorNode === node && selection.anchorOffset === index);
     const direction = backward ? -1 : 1;
     const next = stay && current !== -1 ? current : current === -1 ? (backward ? matches.length - 1 : 0) : (current + direction + matches.length) % matches.length;
-    const [target,start] = matches[next];
-    selection.setBaseAndExtent(target,start,target,start + text.length);
+    const [target, start, last, end] = matches[next];
+    selection.setBaseAndExtent(target, start, last, end);
     target.parentElement.scrollIntoView({block:"nearest"});
     // A tall paragraph can be in view with the match still out of it, or under the interface.
     const rect = selection.getRangeAt(0).getBoundingClientRect();
