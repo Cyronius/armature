@@ -1194,6 +1194,9 @@ pub(crate) struct Chrome {
     transfers: RefCell<Vec<Value>>,
     /// Set to stop a transfer that is under way, by its place in `transfers`.
     transfer_stops: RefCell<HashMap<usize, Arc<AtomicBool>>>,
+    /// When the interface last asked whether to close with a download under way, and whether the
+    /// whole browser was to close.
+    close_asked: Cell<Option<(std::time::Instant, bool)>>,
     /// Changes to a transfer, merged into its entry: status, active, and once saved its path and size.
     transfer_events: Receiver<(usize, Value)>,
     transfer_sender: Sender<(usize, Value)>,
@@ -1267,6 +1270,7 @@ impl Chrome {
             icons: RefCell::new(HashMap::new()),
             transfers: RefCell::new(Vec::new()),
             transfer_stops: RefCell::new(HashMap::new()),
+            close_asked: Cell::new(None),
             transfer_events,
             transfer_sender,
             profile_replies,
@@ -1276,6 +1280,22 @@ impl Chrome {
             next_dialog: Cell::new(1),
             field_menu: Cell::new(0),
         }
+    }
+
+    /// Ask before a close that would lose a download. A second try soon after closes anyway.
+    pub(crate) fn hold_close(&self, quit: bool) -> bool {
+        let busy = self.transfers.borrow().iter().any(|t| t["active"] == true);
+        let asked = self
+            .close_asked
+            .get()
+            .is_some_and(|(at, _)| at.elapsed() < std::time::Duration::from_secs(10));
+        if !busy || asked || !self.ready.get() {
+            return false;
+        }
+        self.close_asked
+            .set(Some((std::time::Instant::now(), quit)));
+        self.open_panel("closing");
+        true
     }
 
     /// Whether the user pressed something on the page, or in its menu, a moment ago.
@@ -2261,6 +2281,11 @@ impl Chrome {
                         let _ = sender.send(reply);
                         let _ = proxy.send_event(AppEvent::Waker(None));
                     });
+            },
+            Some("keepOpen") => self.close_asked.set(None),
+            Some("closeAnyway") => match self.close_asked.get() {
+                Some((_, true)) => state.schedule_exit(),
+                _ => window.schedule_close(),
             },
             Some("newTab") => window.queue_user_interface_command(UserInterfaceCommand::NewWebView),
             Some(step @ ("back" | "forward")) => {

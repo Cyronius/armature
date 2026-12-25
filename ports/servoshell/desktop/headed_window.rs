@@ -338,6 +338,13 @@ impl HeadedWindow {
         }
     }
 
+    fn hold_close(&self, quit: bool) -> bool {
+        let chrome = self.chrome.borrow();
+        chrome
+            .as_ref()
+            .is_some_and(|chrome| chrome.hold_close(quit))
+    }
+
     fn note_page_press(&self) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             chrome.last_press.set(Some(std::time::Instant::now()));
@@ -882,7 +889,17 @@ impl HeadedWindow {
             .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, 'J', || {
                 self.open_chrome_panel("downloads");
             })
-            .shortcut(CMD_OR_CONTROL, 'Q', || state.schedule_exit())
+            .shortcut(CMD_OR_CONTROL, 'Q', || {
+                let held = state.windows().iter().any(|window| {
+                    let platform = window.platform_window();
+                    platform
+                        .as_headed_window()
+                        .is_some_and(|headed| headed.hold_close(true))
+                });
+                if !held {
+                    state.schedule_exit();
+                }
+            })
             .otherwise(|| handled = false);
         handled
     }
@@ -1222,7 +1239,9 @@ impl HeadedWindow {
                     );
                 },
                 WindowEvent::CloseRequested => {
-                    window.schedule_close();
+                    if !self.hold_close(false) {
+                        window.schedule_close();
+                    }
                 },
                 WindowEvent::ThemeChanged(theme) => {
                     if self.page_scheme.get().is_none() {

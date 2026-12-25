@@ -100,6 +100,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `reload` | `{tab}` optional | Reload a tab, or the active one. |
 | `moveTab` | `{tab, before}` | Put a tab in front of another in the window's order, or last when `before` is null. |
 | `reopenTab`, `restoreTabs` | — | Reopen the last closed tab, or the last tabs closed together, with their history and in their old places, or restore the previous session. |
+| `closeAnyway`, `keepOpen` | — | The answer to `openBrowserPanel("closing")`, which asks before a close that stops a download. |
 | `fullscreen` | — | Toggle browser fullscreen. |
 | `zoom` | `{step}` | Zoom the active page in (`1`) or out (`-1`) by a tenth, or back to its actual size (`0`). |
 | `pageScheme` | `{scheme: "light" \| "dark" \| "system"}` | The colour scheme pages see as `prefers-color-scheme`. `"system"` (or any other value) goes back to the system's. |
