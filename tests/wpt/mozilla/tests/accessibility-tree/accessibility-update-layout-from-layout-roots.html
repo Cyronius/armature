@@ -57,14 +57,14 @@
 
       let update = ServoTestUtils.forceAccessibilityUpdate();
 
-      // #a and #c and their respective element descendants (#b and #d) walked
-      assert_equals(update.nodesUpdatedFromDom, 4, "nodesUpdatedFromDom");
+      // <main>, #a and #c and their respective element descendants (#b and #d) walked
+      assert_equals(update.nodesUpdatedFromDom, 5, "nodesUpdatedFromDom");
 
       assert_equals(update.nodesUpdatedFromTree, 0, "nodesUpdatedFromTree");
 
-      // Bounds are updated for #b and #d, and checked for all their descendants (including text
+      // Bounds are updated for #b and #d, and checked for all of <main> (including text
       // nodes)
-      assert_equals(update.nodesUpdatedBounds, 8, "nodesUpdatedBounds");
+      assert_equals(update.nodesUpdatedBounds, 12, "nodesUpdatedBounds");
 
       // Changed nodes: #b and #d (bounds changed)
       assert_equals(update.nodesInTreeUpdate, 2, "nodesInTreeUpdate");
