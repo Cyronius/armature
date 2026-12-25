@@ -703,6 +703,8 @@ pub(crate) struct BrowserData {
     pub(crate) closed_now: usize,
     /// Finished downloads, the newest last.
     pub(crate) downloads: Vec<Value>,
+    /// The transfers of all windows that are not private.
+    transfers: Rc<Transfers>,
     sessions: Vec<SavedWindow>,
     pub(crate) tab_history: HashMap<servo::WebViewId, Option<Rc<SavedTab>>>,
     /// The tab that opened each tab, for tabs opened by a page.
@@ -781,6 +783,7 @@ impl BrowserData {
             previous,
             last_run,
             closed_now: 0,
+            transfers: Transfers::new(saved["downloads"].as_array().cloned().unwrap_or_default()),
             downloads: saved["downloads"].as_array().cloned().unwrap_or_default(),
             tab_history: HashMap::new(),
             openers: HashMap::new(),
@@ -1106,6 +1109,35 @@ const PRESS_EXPLAINS_A_MOVE: std::time::Duration = std::time::Duration::from_sec
 /// A navigation that never ends in a page, such as an empty reply, stops showing as one after this.
 const NAVIGATION_LIMIT: std::time::Duration = std::time::Duration::from_secs(90);
 
+struct Transfers {
+    list: RefCell<Vec<Value>>,
+    /// Set to stop a transfer that is under way, by its place in `list`.
+    stops: RefCell<HashMap<usize, Arc<AtomicBool>>>,
+    /// Changes to a transfer, merged into its entry: status, active, and once saved its path and size.
+    events: Receiver<(usize, Value)>,
+    sender: Sender<(usize, Value)>,
+}
+
+impl Default for Transfers {
+    fn default() -> Self {
+        let (sender, events) = mpsc::channel();
+        Self {
+            list: RefCell::default(),
+            stops: RefCell::default(),
+            events,
+            sender,
+        }
+    }
+}
+
+impl Transfers {
+    fn new(kept: Vec<Value>) -> Rc<Self> {
+        let transfers = Self::default();
+        transfers.list.replace(kept);
+        Rc::new(transfers)
+    }
+}
+
 /// A navigation the engine has not answered with a new document yet.
 struct Navigation {
     started: std::time::Instant,
@@ -1299,15 +1331,10 @@ pub(crate) struct Chrome {
     /// Each tab's site, and its icon as the interface is given it. An entry is dropped when the icon
     /// changes, and made again the next time the tabs are described.
     icons: RefCell<HashMap<servo::WebViewId, (Option<String>, Option<String>)>>,
-    transfers: RefCell<Vec<Value>>,
-    /// Set to stop a transfer that is under way, by its place in `transfers`.
-    transfer_stops: RefCell<HashMap<usize, Arc<AtomicBool>>>,
+    transfers: Rc<Transfers>,
     /// When the interface last asked whether to close with a download under way, and whether the
     /// whole browser was to close.
     close_asked: Cell<Option<(std::time::Instant, bool)>>,
-    /// Changes to a transfer, merged into its entry: status, active, and once saved its path and size.
-    transfer_events: Receiver<(usize, Value)>,
-    transfer_sender: Sender<(usize, Value)>,
     /// Answers to `profile.*` requests, which arrive from the profile data thread.
     profile_replies: Receiver<Value>,
     profile_sender: Sender<Value>,
@@ -1336,10 +1363,10 @@ impl Chrome {
         }
         let messages = Rc::new(Messages::default());
         let frame_ready = Rc::new(Cell::new(true));
-        let kept_downloads = if window.is_privacy() {
-            Vec::new()
+        let transfers = if window.is_privacy() {
+            Transfers::new(Vec::new())
         } else {
-            state.browser_data.borrow().downloads.clone()
+            state.browser_data.borrow().transfers.clone()
         };
         let frames = Rc::new(Cell::new(0));
         let view = WebViewBuilder::new(state.servo(), context.clone())
@@ -1354,7 +1381,6 @@ impl Chrome {
             }))
             .build();
         view.show();
-        let (transfer_sender, transfer_events) = mpsc::channel();
         let (profile_sender, profile_replies) = mpsc::channel();
         #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
         watch_portal_scheme(proxy.clone());
@@ -1394,11 +1420,8 @@ impl Chrome {
             lines: RefCell::new(Value::Null),
             capture: Cell::new(false),
             icons: RefCell::new(HashMap::new()),
-            transfers: RefCell::new(kept_downloads),
-            transfer_stops: RefCell::new(HashMap::new()),
+            transfers,
             close_asked: Cell::new(None),
-            transfer_events,
-            transfer_sender,
             profile_replies,
             profile_sender,
             proxy,
@@ -1411,7 +1434,10 @@ impl Chrome {
 
     /// Ask before a close that would lose a download. A second try soon after closes anyway.
     pub(crate) fn hold_close(&self, quit: bool) -> bool {
-        let busy = self.transfers.borrow().iter().any(|t| t["active"] == true);
+        let list = self.transfers.list.borrow();
+        // Another window goes on with the download: one owner is the profile, one is this window.
+        let goes_on = !quit && Rc::strong_count(&self.transfers) > 2;
+        let busy = !goes_on && list.iter().any(|t| t["active"] == true);
         let asked = self
             .close_asked
             .get()
@@ -1750,9 +1776,9 @@ impl Chrome {
         if let Some(event) = field_menu {
             self.deliver("chromeEvent", &event);
         }
-        for (index, patch) in self.transfer_events.try_iter() {
+        for (index, patch) in self.transfers.events.try_iter() {
             if let (Some(transfer), Some(patch)) = (
-                self.transfers.borrow_mut().get_mut(index),
+                self.transfers.list.borrow_mut().get_mut(index),
                 patch.as_object(),
             ) {
                 for (key, value) in patch {
@@ -1860,6 +1886,11 @@ impl Chrome {
         if changed {
             data.save(privacy);
         }
+        let own = json!(self.view.id().to_string());
+        let mut downloads = self.transfers.list.borrow().clone();
+        for transfer in &mut downloads {
+            transfer["here"] = json!(transfer["window"] == own);
+        }
         let page = window.active_webview().and_then(|view| view.url());
         let url = page.as_ref().and_then(|url| web_url(url.as_str()));
         let bookmark = page.as_ref().and_then(|url| bookmark_url(url.as_str()));
@@ -1873,7 +1904,7 @@ impl Chrome {
             }),
             "canBookmark":bookmark.is_some() && !privacy,
             "bookmarked":bookmark.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
-            "downloads":*self.transfers.borrow(),
+            "downloads":downloads,
             "profileData":profile_data,
             "profileProblem":if privacy { "" } else { *data.problem.lock().unwrap() },
             "canRestore":!data.previous.is_empty(),
@@ -2243,19 +2274,23 @@ impl Chrome {
             .path_segments()
             .and_then(|parts| parts.last())
             .map_or_else(|| "download".to_owned(), crate::parser::download_file_name);
-        let index = self.transfers.borrow().len();
-        self.transfers.borrow_mut().push(json!({
-            "name": file_name, "status":"Starting", "active":true, "url":url.as_str(),
+        let index = self.transfers.list.borrow().len();
+        self.transfers.list.borrow_mut().push(json!({
+            "window": self.view.id().to_string(), "name": file_name, "status":"Starting", "active":true, "url":url.as_str(),
         }));
         let Some(directory) = dirs::download_dir() else {
             let _ = self
-                .transfer_sender
+                .transfers
+                .sender
                 .send((index, failed_transfer(NO_FOLDER)));
             return;
         };
         let stop = Arc::new(AtomicBool::new(false));
-        self.transfer_stops.borrow_mut().insert(index, stop.clone());
-        let sender = self.transfer_sender.clone();
+        self.transfers
+            .stops
+            .borrow_mut()
+            .insert(index, stop.clone());
+        let sender = self.transfers.sender.clone();
         let proxy = self.proxy.clone();
         let (tx, rx) = mpsc::channel::<servo::DownloadEvent>();
         let worker = std::thread::Builder::new()
@@ -2329,7 +2364,7 @@ impl Chrome {
             });
         if let Err(error) = worker {
             let failed = failed_transfer(&format!("Failed: {error}"));
-            let _ = self.transfer_sender.send((index, failed));
+            let _ = self.transfers.sender.send((index, failed));
             return;
         }
         state.servo().network_manager().download(url, move |event| {
@@ -2350,17 +2385,19 @@ impl Chrome {
         } else {
             name
         };
-        let index = self.transfers.borrow().len();
-        self.transfers
-            .borrow_mut()
-            .push(json!({"name":format!("{name}.html"),"status":"Saving","active":true}));
+        let index = self.transfers.list.borrow().len();
+        let own = self.view.id().to_string();
+        self.transfers.list.borrow_mut().push(
+            json!({"window":own,"name":format!("{name}.html"),"status":"Saving","active":true}),
+        );
         let Some(directory) = dirs::download_dir() else {
             let _ = self
-                .transfer_sender
+                .transfers
+                .sender
                 .send((index, failed_transfer(NO_FOLDER)));
             return;
         };
-        let sender = self.transfer_sender.clone();
+        let sender = self.transfers.sender.clone();
         let proxy = self.proxy.clone();
         view.evaluate_javascript(
             "new XMLSerializer().serializeToString(document)",
@@ -2594,7 +2631,7 @@ impl Chrome {
                         let Some(chrome) = headed.chrome().as_ref()
                     {
                         chrome.recently_closed.borrow_mut().clear();
-                        let mut transfers = chrome.transfers.borrow_mut();
+                        let mut transfers = chrome.transfers.list.borrow_mut();
                         // A download under way is known by its place in the list.
                         if !transfers.iter().any(|transfer| transfer["active"] == true) {
                             transfers.clear();
@@ -2628,7 +2665,7 @@ impl Chrome {
             },
             Some("cancelDownload") => {
                 if let Some(index) = request["index"].as_u64() &&
-                    let Some(stop) = self.transfer_stops.borrow().get(&(index as usize))
+                    let Some(stop) = self.transfers.stops.borrow().get(&(index as usize))
                 {
                     stop.store(true, Ordering::Relaxed);
                 }
@@ -2661,13 +2698,13 @@ impl Chrome {
             },
             Some("openDownload" | "showDownload") => {
                 let path = request["index"].as_u64().and_then(|index| {
-                    self.transfers.borrow().get(index as usize)?["path"]
+                    self.transfers.list.borrow().get(index as usize)?["path"]
                         .as_str()
                         .map(PathBuf::from)
                 });
                 if path.as_ref().is_some_and(|path| !path.exists()) &&
                     let Some(index) = request["index"].as_u64() &&
-                    let Some(transfer) = self.transfers.borrow_mut().get_mut(index as usize)
+                    let Some(transfer) = self.transfers.list.borrow_mut().get_mut(index as usize)
                 {
                     transfer["path"] = Value::Null;
                     transfer["status"] = json!("The file was moved or deleted");

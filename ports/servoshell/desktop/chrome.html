@@ -1556,18 +1556,18 @@
     return list;
   }
   // The end of a file name tells two long ones apart, so the middle gives way.
-  const shortName = name => name.length > 36 ? name.slice(0, 20) + "…" + name.slice(-14) : name;
+  const shortName = (name, most = 36) => name.length > most ? name.slice(0, most - 16) + "…" + name.slice(-14) : name;
   const fileSize = bytes => bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1e3)) + " KB";
   // When the newest finished download was last looked at, so the button can show it is new.
   let downloadsSeen = Date.now(), endedSeen = Date.now();
-  const downloadRows = () => (browser.downloads || []).map((transfer, index) => {
+  const downloadRows = most => (browser.downloads || []).map((transfer, index) => {
     const status = String(transfer.status || "");
     const cancelled = status === "Cancelled";
     const failed = transfer.url && !transfer.active && (cancelled || status.startsWith("Failed:"));
     // Where a file went is too long for a row, so the row says it is saved and its tip says where.
     const saved = status.startsWith("Saved to ");
     const opens = saved && transfer.path;
-    return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name)),
+    return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most),
       actions: transfer.active && transfer.url ? [{icon: "close", label: "Cancel " + transfer.name, shown: true, run: () => send("cancelDownload", {index})}] : [],
       key: failed ? (cancelled ? "Cancelled · Retry" : (status.length < 26 ? status.replace("Failed: ", "Failed, ") : "Failed") + " · Retry") : saved ? "Saved" + (transfer.bytes ? " · " + fileSize(transfer.bytes) : "") : status, hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
       loading: transfer.active, reveal: opens ? index : undefined,
@@ -3468,7 +3468,7 @@
     openDownloadsMenu(byKeyboard);
   };
   let downloadsDrawn = "";
-  const downloadsMenuRows = () => [...downloadRows().slice(0, 6), null, {icon: "download", title: "Show all downloads", more: true, run: () => openBar("downloads")}];
+  const downloadsMenuRows = () => [...downloadRows(24).slice(0, 6), null, {icon: "download", title: "Show all downloads", more: true, run: () => openBar("downloads")}];
   function openDownloadsMenu(keyboard, quiet = false) {
     seeDownloads();
     byId("downloads-button").hidden = false;
@@ -4623,7 +4623,7 @@
     if (firstBookmark) offerBookmarksBar();
     if (state.unclean && !lossShown) setTimeout(offerLostTabs, 1500);
     if (state.profileProblem && state.profileProblem !== problemShown) setTimeout(noteProblem, 1000);
-    const ended = (state.downloads || []).filter(transfer => transfer.finished > endedSeen);
+    const ended = (state.downloads || []).filter(transfer => transfer.here && transfer.finished > endedSeen);
     if (ended.length) {
       endedSeen = Math.max(...ended.map(transfer => transfer.finished));
       if (!classic && !barHeld()) {
