@@ -886,7 +886,12 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   Chromeless the bar lists the same actions.
 - **Width of tabs:** tabs keep their width after a press on a close button, until the pointer leaves the strip.
 - **Last tab, last window:** every way to close them asks first while a download is under way. All windows share one
-  list of downloads, so a window closes without a question while another one stays open.
+  list of downloads, so a window closes without a question while another one stays open. The question comes in the
+  window with the keyboard, and it ends a page's fullscreen.
+- **Last tab:** it closes its window as the close button does, so "Reopen closed window" brings the tab back.
+- **Files:** while a file downloads, the page with its link stays in view and Back does not skip it.
+- **Held keys:** Enter and Space that are held down never answer a page dialog.
+- **Old search words:** Find offers them on another site, but searches only after Enter, because a page can read them.
 - **Allow waits:** Allow does nothing in the first 0.7s, so a press meant for something else never allows a request.
 - **Long lists:** draw at most 60 bookmarks at a time. The sidebar adds more while it is scrolled, and the bar has a
   "Show more" row.
@@ -899,7 +904,7 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   to the one that took its place.
 - **Sidebar over the page (narrow window):** it closes when a page or a new tab opens.
 - **Repeated messages:** from a page's second message on, its dialog offers "Stop messages from this page", until the
-  page is loaded again.
+  page is loaded again. A stop holds for its site only, so the next site in the tab can speak.
 - **Close with a download under way:** the bar asks once. The first choice, and Escape, keep the window open.
 - **One frame, one change:** a popup shows only when its content is drawn and at its size. Nothing blinks empty.
 
