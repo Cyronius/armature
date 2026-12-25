@@ -2158,7 +2158,13 @@ impl Chrome {
             self.navigations.borrow().get(&view.id()).is_some_and(|n| {
                 n.stopped && (!moved || (n.stays.is_some() && n.stays == view.url()))
             });
-        if (moved || status == LoadStatus::Started) && !stopped {
+        // The engine does not report that a reload started, so its next report ends the wait.
+        let reloaded = status != LoadStatus::Started &&
+            self.navigations
+                .borrow()
+                .get(&view.id())
+                .is_some_and(|n| n.from.is_some() && n.from == n.asked);
+        if (moved || reloaded || status == LoadStatus::Started) && !stopped {
             if self.navigations.borrow().contains_key(&view.id()) {
                 self.asked_pages.borrow_mut().insert(view.id().to_string());
             }
