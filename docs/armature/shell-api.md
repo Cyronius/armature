@@ -117,7 +117,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `clearHistory` | — | Forget every page, the recently closed tabs of every window, the earlier windows that `restoreTabs` would open, and the list of downloads. The files stay. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
 | `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |
-| `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. A value over 64 KB of JSON is ignored. |
+| `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. `data` holds only what changed, and the rest stays as it is. A value over 64 KB of JSON is ignored. |
 | `download` | `{url}` | Download to the user's downloads folder. |
 | `cancelDownload` | `{index}` | Stop a transfer, by its place in `downloads`. |
 | `openDownload`, `showDownload` | `{index}` | Open a finished file, or its folder, with the desktop. When the file is gone, its `status` says so and `path` becomes null. |

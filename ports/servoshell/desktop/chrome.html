@@ -3084,7 +3084,7 @@
     settings = {...settings, ...patch};
     settingsSaved = JSON.stringify(settings);
     settingsSent = Date.now();
-    send("settings", {data: settings});
+    send("settings", {data: patch});
     applySettings();
     if (patch.bookmarksBar && quietShown && menuAt?.id === "bookmarked") closeMenu(false);
   }

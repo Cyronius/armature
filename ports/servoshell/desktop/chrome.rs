@@ -2738,8 +2738,17 @@ impl Chrome {
             },
             Some("settings") => {
                 let mut data = state.browser_data.borrow_mut();
-                if data.settings != request["data"] && request["data"].to_string().len() <= 65536 {
-                    data.settings = request["data"].clone();
+                let mut settings = match &data.settings {
+                    Value::Object(settings) => settings.clone(),
+                    _ => Default::default(),
+                };
+                // Another window can have changed the rest a moment ago.
+                if let Some(changes) = request["data"].as_object() {
+                    settings.extend(changes.clone());
+                }
+                let settings = Value::Object(settings);
+                if data.settings != settings && settings.to_string().len() <= 65536 {
+                    data.settings = settings;
                     data.save(window.is_privacy());
                 }
             },
