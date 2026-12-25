@@ -67,10 +67,8 @@
     if (bytes.length) {
       allow.textContent = `Continue to ${host} anyway`;
       allow.onclick = () => {
-        const xhr = new XMLHttpRequest();
-        xhr.open("POST", "chrome:allowcert");
-        xhr.onloadend = () => location.reload(true);
-        xhr.send("${secret}&${bytes}");
+        // The engine refuses a cross-origin request to this address in any other mode.
+        fetch("chrome:allowcert", {method: "POST", mode: "no-cors", body: "${secret}&${bytes}"}).finally(() => location.reload());
       };
     } else {
       allow.hidden = true;
