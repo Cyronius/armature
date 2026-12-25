@@ -900,6 +900,23 @@ impl BrowserData {
                     let url = self.opening.get(&id)?;
                     SavedTab::from_history(std::slice::from_ref(url), 0).map(Rc::new)
                 });
+                // An address that is on its way is not lost either.
+                let awaited = headed.and_then(|headed| headed.chrome().as_ref()?.awaits(id));
+                let entry = match awaited {
+                    Some(url) if entry.as_ref().is_none_or(|tab| tab.url != url) => {
+                        let past = entry.map(|tab| {
+                            let mut past = tab.past.clone();
+                            past.push(tab.url.clone());
+                            past
+                        });
+                        Some(Rc::new(SavedTab {
+                            url,
+                            past: past.unwrap_or_default(),
+                            future: Vec::new(),
+                        }))
+                    },
+                    _ => entry,
+                };
                 kept.push(entry.is_some());
                 if let Some(tab) = entry {
                     if Some(id) == active {
@@ -2166,6 +2183,14 @@ impl Chrome {
         navigations
             .get(&id)
             .is_some_and(|navigation| !navigation.arrived && !navigation.stopped)
+    }
+
+    /// The address the tab goes to next, as far as the user asked for it.
+    fn awaits(&self, id: WebViewId) -> Option<Url> {
+        let navigations = self.navigations.borrow();
+        let navigation = navigations.get(&id).filter(|n| !n.stopped)?;
+        let url = navigation.next.as_ref().or(navigation.asked.as_ref())?;
+        web_url(url.as_str())
     }
 
     /// Keep the tab on its page although another one is on its way.
