@@ -295,6 +295,10 @@
   #privacy-badge { display: flex; align-items: center; gap: 6px; flex: none; height: 24px; margin-left: auto; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 12px; color: var(--text); }
   #privacy-badge svg { width: 12px; height: 12px; }
   .group-chip { display: flex; align-items: center; gap: 6px; flex: none; max-width: 140px; height: 24px; margin: 0 2px 0 4px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: var(--dim); overflow: hidden; white-space: nowrap; }
+  #tabs.tight .group-chip { max-width: 72px; }
+  .group-chip .chip-name { position: relative; }
+  .group-chip .chip-name::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 10px; background: linear-gradient(to right, transparent, var(--frame)); }
+  .group-chip:hover .chip-name::after { background: linear-gradient(to right, transparent, var(--hover)); }
   .group-chip:hover { background: var(--hover); color: var(--text); }
   .group-chip i { width: 8px; height: 8px; flex: none; border-radius: 2px; }
   #strip .tool { width: 30px; height: 30px; margin-left: 2px; border-radius: 8px; }
@@ -2783,6 +2787,8 @@
       if (!root.hidden) for (const icon of root.querySelectorAll("svg")) if (!icon.parentElement.matches(":hover")) icon.replaceWith(icon.cloneNode(true));
     }
   }
+  // The window can take its new size after the shell announced it, and what is open is placed again then.
+  addEventListener("resize", () => requestAnimationFrame(() => { if (classic) { renderClassic(); report(); } }));
   function reportClassic() {
     const width = windowWidth, height = windowHeight;
     if (!width || !height) return;
@@ -2932,11 +2938,12 @@
     if (classic && surface === "bar" && view !== "edit" && !byId("urlbar").contains(event.target) && !byId("bar").contains(event.target)) closeBar(false);
   });
   let stripDrawn = "", stripFor = "";
-  function tabElement(tab, colour, narrow) {
-    const element = make("div", "tab" + (narrow ? " narrow" : ""));
+  function tabElement(tab, colour) {
+    const element = make("div", "tab");
     const title = titleOf(tab);
     element.setAttribute("role", "tab");
     element.setAttribute("aria-selected", String(Boolean(tab.active)));
+    element.setAttribute("aria-label", title);
     element.tabIndex = tab.active ? 0 : -1;
     element.title = title;
     element.dataset.tab = tab.id;
@@ -2976,8 +2983,7 @@
   }
   function renderStrip() {
     const named = groups.length > 1 || groups.some(group => group.name || group.folded);
-    const narrow = tabs.length * 64 > (windowWidth || 1280) - 60;
-    const signature = JSON.stringify([themeId, named, narrow, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.title, tab.loading, tab.icon?.length, placed.get(tab.id)?.group])]);
+    const signature = JSON.stringify([themeId, named, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.title, tab.loading, tab.icon?.length, placed.get(tab.id)?.group])]);
     if (signature === stripDrawn) return;
     stripDrawn = signature;
     const focused = document.activeElement?.closest?.("#tabs .tab, #tabs .group-chip");
@@ -3004,8 +3010,14 @@
         };
         strip.append(chip);
       }
-      for (const tab of drawnTabs(group, line)) strip.append(tabElement(tab, named && routeOf(group), narrow));
+      for (const tab of drawnTabs(group, line)) strip.append(tabElement(tab, named && routeOf(group)));
     }
+    // Group names give way first, then the titles of the tabs.
+    const drawn = [...strip.querySelectorAll(".tab")], chips = [...strip.querySelectorAll(".group-chip")];
+    const short = () => drawn.length * 66 > (windowWidth || 1280) - 100 - chips.reduce((sum, chip) => sum + chip.offsetWidth + 8, 0);
+    strip.classList.remove("tight");
+    if (chips.length && short()) strip.classList.add("tight");
+    if (short()) for (const tab of drawn) tab.classList.add("narrow");
     if (held) (strip.querySelector(`[data-tab="${held}"]`) || strip.querySelector('.tab[aria-selected="true"]'))?.focus();
     if (heldGroup) strip.querySelector(`.group-chip[data-group="${heldGroup}"]`)?.focus();
     strip.scrollLeft = scrolled;
@@ -3117,7 +3129,9 @@
     renderSidebar();
     byId("sidebar").classList.toggle("over", sideOver());
     // Without its own button the strip is 34px wider, which can be all the room it needs.
-    byId("tabs-button").hidden = byId("tabs").scrollWidth <= byId("tabs").clientWidth + (byId("tabs-button").hidden ? 1 : 34);
+    const listed = !byId("tabs-button").hidden;
+    byId("tabs-button").hidden = byId("tabs").scrollWidth <= byId("tabs").clientWidth + (listed ? 34 : 1);
+    if (!listed && !byId("tabs-button").hidden) byId("tabs").querySelector('.tab[aria-selected="true"]')?.scrollIntoView({block: "nearest", inline: "nearest"});
     byId("privacy-badge").hidden = !browser.privacy;
     if (!byId("appmenu").hidden && menuAt?.id === "downloads") {
       const list = downloadsMenuRows(), drawn = JSON.stringify(list);
@@ -3175,7 +3189,7 @@
   // A notice under the toolbar with something to press. It goes away by itself.
   function quietMenu(list, id, wait = 6000) {
     if (!menuFree()) return;
-    openMenu(list, {x: windowWidth - 306, y: 81, id}, false, true);
+    openMenu(list, {x: windowWidth - 306, y: topHeight() - 1, id}, false, true);
     putAwayLater(id, wait);
   }
   byId("sidebar-button").innerHTML = svg("drawer");
