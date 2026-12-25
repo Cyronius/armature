@@ -1492,7 +1492,9 @@
       else list.push({empty: query ? "No bookmark matches." : "No bookmarks yet."});
     } else if (view === "downloads") {
       seeDownloads();
-      if (/^https?:\/\/\S+$/i.test(text)) list.push({icon: "download", title: "Download " + text, key: "Enter", run: () => { send("download", {url: text}); input.value = ""; render(); }});
+      const file = fileAddress(text);
+      if (file) list.push({icon: "download", title: "Download " + text, key: "Enter", run: () => { send("download", {url: file}); input.value = ""; selected = -1; render(); }});
+      else if (text) list.push({empty: "Type the full address of a file to download it, for example example.org/file.zip."});
       const transfers = downloadRows();
       section("Downloads", transfers);
       if (!transfers.length) list.push({empty: "No downloads yet."});
@@ -1945,6 +1947,8 @@
   // Nothing here but the field holds text worth selecting, so a drag never starts a selection.
   document.addEventListener("mousedown", event => { if (!(event.target instanceof HTMLInputElement)) event.preventDefault(); });
 
+  // Only an address may be under Enter in Downloads, where the other rows open or save files.
+  const fileAddress = text => /^https?:\/\/\S+$/i.test(text) ? text : /^(localhost|[^\s:\/]+(\.[^\s:\/]+)+)(:\d+)?\/\S+$/i.test(text) ? (/^(localhost|\d+(\.\d+){3})[:\/]/i.test(text) ? "http://" : "https://") + text : "";
   let renderWaits = false;
   function renderNow() {
     if (!renderWaits) return;
@@ -1955,7 +1959,7 @@
   input.oninput = () => {
     // The engine reports an input when the field is pressed, with nothing changed.
     if (pristine && input.value === opened) return;
-    pristine = false; selected = ["downloads", "bookmarks"].includes(view) && !input.value ? -1 : 0;
+    pristine = false; selected = (view === "downloads" && !fileAddress(input.value.trim())) || (view === "bookmarks" && !input.value) ? -1 : 0;
     byId("ghost").hidden = Boolean(input.value);
     // Fast typing draws the list once a frame, and a key that uses the list draws it first.
     if (!renderWaits) { renderWaits = true; requestAnimationFrame(renderNow); }
