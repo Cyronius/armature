@@ -1487,14 +1487,15 @@ impl Fragment {
         // Gecko gets the text bounding box based on the ink overflow bounds. Since
         // we don't need to calculate this yet (as we do not implement `contain:
         // paint`), we just need to make sure these boundaries are big enough to
-        // contain the inked portion of the glyphs. We assume that the descent and
-        // ascent are big enough and then just expand the advance-based boundaries by
-        // twice the size of the biggest advance in the advance dimention.
+        // contain the inked portion of the glyphs. We expand the advance-based
+        // boundaries by twice the size of the biggest advance in the advance dimension.
+        // Ink can also pass the ascent and the descent, at least by a rounded pixel.
+        let across = largest_advance.scale_by(0.5).max(Au::from_px(1));
         let largest_advance = largest_advance.scale_by(2.0);
         let glyph_bounds = if is_vertical {
-            rect.inflate(Au::zero(), largest_advance)
+            rect.inflate(across, largest_advance)
         } else {
-            rect.inflate(largest_advance, Au::zero())
+            rect.inflate(largest_advance, across)
         }
         .to_webrender();
         let common = builder.common_properties(state, glyph_bounds, &parent_style);
