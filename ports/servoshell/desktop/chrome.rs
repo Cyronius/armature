@@ -1336,39 +1336,54 @@ fn failed_transfer(status: &str) -> Value {
 }
 
 /// Hand a file or folder to the desktop's default application for it.
+#[cfg(target_os = "windows")]
+fn open_with_desktop(path: &std::path::Path) {
+    if !shell_open(path.as_os_str()) {
+        log::warn!("Could not open {}", path.display());
+    }
+}
+
+/// Hand a file or folder to the desktop's default application for it.
+#[cfg(not(target_os = "windows"))]
 fn open_with_desktop(path: &std::path::Path) {
     #[cfg(target_os = "macos")]
     let program = "open";
-    #[cfg(target_os = "windows")]
-    let program = "explorer";
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[cfg(not(target_os = "macos"))]
     let program = "xdg-open";
     if let Err(error) = std::process::Command::new(program).arg(path).spawn() {
         log::warn!("Could not open {}: {error}", path.display());
     }
 }
 
+/// Open a path or a link as the Windows desktop does. Returns whether that worked.
+#[cfg(target_os = "windows")]
+fn shell_open(target: &std::ffi::OsStr) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    let wide = |text: &std::ffi::OsStr| text.encode_wide().chain([0]).collect::<Vec<u16>>();
+    let (verb, target) = (wide("open".as_ref()), wide(target));
+    const SW_SHOWNORMAL: i32 = 1;
+    // SAFETY: Both strings end in a null and live until the call returns.
+    let result = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            target.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    // The function reports an error as a handle of 32 or less.
+    result as usize > 32
+}
+
 /// Hand a link to the app that the system has for it. Returns whether there is one.
 fn open_in_app(url: &Url) -> bool {
     #[cfg(target_os = "windows")]
     {
-        use windows_sys::Win32::UI::Shell::ShellExecuteW;
-        let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
-        let (verb, address) = (wide("open"), wide(url.as_str()));
-        const SW_SHOWNORMAL: i32 = 1;
-        // SAFETY: Both strings end in a null and live until the call returns.
-        let result = unsafe {
-            ShellExecuteW(
-                std::ptr::null_mut(),
-                verb.as_ptr(),
-                address.as_ptr(),
-                std::ptr::null(),
-                std::ptr::null(),
-                SW_SHOWNORMAL,
-            )
-        };
-        // The function reports an error as a handle of 32 or less.
-        result as usize > 32
+        shell_open(url.as_str().as_ref())
     }
     #[cfg(not(target_os = "windows"))]
     {
