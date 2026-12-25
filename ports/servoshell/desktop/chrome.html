@@ -1246,13 +1246,14 @@
     settings: ["Settings", "settings"], find: ["Find in page", "search"], rename: ["Rename line", "pencil"],
     commands: ["All commands", "search"], saved: ["Passwords and cards", "key"], edit: ["Edit", "pencil"], site: ["Site", "lock"],
     renameBookmark: ["Rename bookmark", "pencil"], closing: ["Close Armature", "download"],
+    actions: ["Actions", "right"],
   };
   const PLACEHOLDER = {
     root: "Search, type an address, or pick a tab", history: "Search history", bookmarks: "Search bookmarks",
     downloads: "Paste a file address to download it", settings: "Search settings", find: "Find in this page",
     rename: "Name this line", commands: "Search commands",
     saved: "Search passwords, cards and addresses", edit: "", site: "",
-    renameBookmark: "Name this bookmark", closing: "",
+    renameBookmark: "Name this bookmark", closing: "", actions: "Search these actions",
   };
   for (const id of ["back", "forward", "reload"]) {
     byId(id).innerHTML = svg(id);
@@ -1462,7 +1463,7 @@
   const commandRow = command => ({icon: command.icon, title: labelOf(command), key: command.key, more: command.more, run: command.run});
   const tabRow = tab => ({
     site: tab.url === SETTINGS_URL ? undefined : tab.url || "", icon: tab.url === SETTINGS_URL ? "settings" : undefined, loading: tab.loading, title: titleOf(tab), sub: hostOf(tab.url),
-    key: tab.active && !dialogHeld ? "You are here" : tab.dialog ? "Waits for your answer" : "Switch to tab", close: tab.id, current: tab.active, kind: "station",
+    key: tab.active && !dialogHeld ? "You are here" : tab.dialog ? "Waits for your answer" : "Switch to tab", close: tab.id, current: tab.active, kind: "station", menu: () => tabMenuRows(tab),
     run: () => { closeBar(false); send("selectTab", {tab: tab.id}); },
   });
   const pageRow = (entry, key) => ({
@@ -1478,9 +1479,9 @@
     browser.distrusted ? "Encrypted, identity not confirmed" : "Encrypted connection";
   const ownPage = () => home || settingsTab || !active() || active().url?.startsWith("servo:");
   const onFile = () => Boolean(active()?.url?.startsWith("file:"));
-  const historyRow = (entry, key) => ({...pageRow(entry, key), actions: browser.privacy ? [] : [
+  const historyRow = (entry, key) => ({...pageRow(entry, key), menu: () => pageMenuRows(entry, false), actions: browser.privacy ? [] : [
     {icon: "close", label: "Remove from history", run: () => send("removeHistory", {url: entry.url})}]});
-  const bookmarkRow = (entry, key) => ({...pageRow(entry, key), actions: browser.privacy ? [] : [
+  const bookmarkRow = (entry, key) => ({...pageRow(entry, key), menu: () => pageMenuRows(entry, true), actions: browser.privacy ? [] : [
     {icon: "pencil", label: "Rename this bookmark", run: () => { bookmarkRenamed = entry; openBar("renameBookmark", {value: entry.title || entry.url}); }},
     {icon: "close", label: "Remove this bookmark", run: () => removeBookmark(entry)}]});
   // A bookmark that goes says so and can come back, since one key press is enough to lose it.
@@ -1536,7 +1537,7 @@
     for (const group of groups) {
       const line = members(group);
       list.push({kind: "head", group: group.id, rail: plateRail(routeOf(group), !group.folded && line.length), title: lone ? "All tabs" : groupName(group, line), count: line.length,
-        more: group.folded ? "right" : "down", closeLine: lone ? null : group, current: group.folded && line.some(({tab}) => tab.active),
+        more: group.folded ? "right" : "down", closeLine: lone ? null : group, current: group.folded && line.some(({tab}) => tab.active), menu: () => groupMenuRows(group),
         run: () => { group.folded = !group.folded; saveLines(); render(); renderBoard(); }});
       if (group.folded) continue;
       line.forEach(({tab}, at) => list.push({...tabRow(tab), rail: stationRail(line, at, routeOf(group), tab.active)}));
@@ -1586,6 +1587,16 @@
     }).catch(() => {});
   }
 
+  // What a right click on a row offers. Classic has a menu for it, and Chromeless lists it in the bar.
+  let actionRows = [], actionsOf = "";
+  function offerActions(row, element, at) {
+    const list = row.menu();
+    if (classic) { if (at) openMenu(list, at); else openMenuAt(element, list); return; }
+    actionRows = list;
+    actionsOf = row.title;
+    openBar("actions");
+    send("focusChrome");
+  }
   let barShown = 0, barFor = "";
   function build() {
     const text = pristine ? "" : input.value.trim();
@@ -1639,6 +1650,8 @@
       section("Downloads", transfers);
       if (!transfers.length) list.push({empty: "No downloads yet."});
       if (active() && !home && !settingsTab) list.push({icon: "download", title: "Save this page as HTML", run: () => { send("savePage"); selected = -1; }});
+    } else if (view === "actions") {
+      list.push({label: actionsOf}, ...actionRows.filter(row => row && matches(query, row.title)).map(row => ({icon: row.icon, title: row.title, key: row.key, run: () => { closeBar(); row.run(); }})));
     } else if (view === "closing") {
       const busy = (browser.downloads || []).some(transfer => transfer.active);
       list.push({empty: busy ? "A download is not finished. It stops if you close now." : "The download has ended, so nothing is lost if you close now."},
@@ -1706,6 +1719,7 @@
   }
 
   // One row, for the bar's list (which has a position to select by) or for a tile (which has not).
+  const menuKey = event => event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey);
   function rowElement(row, position) {
     const element = make("div", "row" + (row.kind ? " " + row.kind : ""));
     if (position === undefined) {
@@ -1728,6 +1742,17 @@
       element.onclick = event => { if (!suppressClick) activate(position, newTabOf(event)); };
     }
     if (row.site !== undefined && row.kind !== "station" && !row.close) element.onauxclick = event => { if (event.button === 1) row.run("behind"); };
+    if (row.menu) {
+      element.oncontextmenu = event => event.preventDefault();
+      element.addEventListener("mousedown", event => { if (event.button === 2) offerActions(row, element, {x: event.clientX, y: event.clientY}); });
+      if (position === undefined) element.addEventListener("keydown", event => {
+        if (event.target !== element || !menuKey(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        offerActions(row, element);
+      });
+    }
+    if (row.kind === "station") element.addEventListener("mouseup", event => { if (event.button === 1) send("closeTab", {tab: row.close}); });
     if (row.hint) element.title = row.hint;
     if (row.group) element.dataset.group = row.group;
     if (row.kind === "station") {
@@ -3470,7 +3495,7 @@
     return [
       {icon: "reload", title: "Reload tab", run: () => send("reload", {tab: tab.id})},
       ...groups.filter(other => other !== group).map(other => ({icon: "right", title: `Move to ${groupName(other)}`, run: () => moveTab(tab.id, other.id)})),
-      group && members(group).length > 1 && {icon: "route", title: "Move to a new group", run: () => moveToNewLine(tab.id)},
+      group && members(group).length > 1 && {icon: "route", title: classic ? "Move to a new group" : "Move to a new line", run: () => moveToNewLine(tab.id)},
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
       {icon: "close", title: "Close tab", key: "Ctrl+W", run: () => send("closeTab", {tab: tab.id})},
       others.length > 0 && {icon: "close", title: "Close other tabs", run: () => closeTogether(others)},
@@ -3480,9 +3505,9 @@
   function groupMenuRows(group) {
     return [
       {icon: group.folded ? "right" : "down", title: group.folded ? "Show the tabs" : "Fold the tabs", run: () => foldGroup(group)},
-      {icon: "pencil", title: "Rename this group", run: () => openRename(group)},
-      {icon: "plus", title: "New tab in this group", run: () => { pendingGroup = group.id; send("newTab"); }}, null,
-      {icon: "close", title: "Close this group", run: () => closeLine(group)},
+      {icon: "pencil", title: classic ? "Rename this group" : "Rename this line", run: () => openRename(group)},
+      {icon: "plus", title: classic ? "New tab in this group" : "New tab in this line", run: () => { pendingGroup = group.id; send("newTab"); }}, null,
+      {icon: "close", title: classic ? "Close this group" : "Close this line", run: () => closeLine(group)},
     ];
   }
   // Put the sidebar on a panel with the keyboard in it.
@@ -3857,8 +3882,6 @@
       const picks = sideOver() && (row.kind === "station" || row.site !== undefined);
       const element = rowElement(picks ? {...row, run: newTab => { row.run(newTab); setSettings({sidebar: false}); }} : row);
       if (row.current) element.setAttribute("aria-current", "true");
-      // A middle click closes a tab's row.
-      if (row.kind === "station") element.onmouseup = event => { if (event.button === 1) send("closeTab", {tab: row.close}); };
       return element;
     };
     if (!filtered) sideShown = all.length;
