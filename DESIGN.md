@@ -677,7 +677,8 @@ rectangle of exactly that size.
 - **Drawer:** the same bar against the left edge, as tall as the window, 280px wide at first. The user drags its
   right edge (a 6px handle) between 220px and two thirds of the window, and it keeps that width. Its entry strip
   wraps to two rows: the mark, back, forward, reload and the pin, then the site crumb and the field. What it
-  always offers (New tab, History, Bookmarks, Downloads, Settings, All commands) stays fixed above the foot.
+  always offers (New tab, History, Bookmarks, Downloads, Settings, All commands) stays fixed above the foot. Below 620px of
+  height only New tab, Settings and All commands do. A search row says "Search the web for", as it has no second column.
 - **Board:** covers the window. 24px at the sides and 84px above and below, 12px between tiles. Four columns when
   there is 1200px of room, three from 860px, two from 560px, otherwise one; a pinned drawer's width is taken out of
   the room first. Tiles are sized in columns and in units of 44px (a tile of `h` units is `44h - 12` px tall). The
@@ -900,8 +901,16 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 - **Privacy windows open clean:** their home page lists no history, downloads or closed tabs of other windows. The menu
   still leads to them.
 - **Links during a load:** a link pressed while another page is on its way, or after Stop, is followed as soon as the
-  engine can. Its address shows at once.
+  engine can.
+- **Whose address it is:** the field shows an address on its way only when the person asked for it. One that a page
+  asked for shows when it answers, so no page can stand under another site's address. A new tab may carry it as its name.
+- **Pickers need a press:** a page opens a colour or file picker only after a press in that page, one at a time, and
+  never while the keyboard is in the interface.
+- **Links for other apps:** a mail or telephone link leaves the page as it is, and a notice says so.
+- **Held keys:** a held Ctrl+W, T, N or Shift+P acts once.
+- **What the strip would show:** Chromeless says in the site tag that a tab opened behind, or that one waits for an answer.
 - **Addresses on their way:** a restart or a reopened window goes on to an address that had not answered yet.
+- **The sidebar over a narrow window** opens and closes for that window alone.
 - **Find in a narrow window:** it closes the sidebar, because the matches lie under it.
 - **Saved names:** a finished download carries the name of the file on the disk, also when a number was added.
 - **Files:** while a file downloads, the page with its link stays in view and Back does not skip it.
