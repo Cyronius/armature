@@ -1168,6 +1168,9 @@ const KEEP_FOCUS: &str = r#"(() => {
     }, {once: true});
 })()"#;
 
+/// How long after a visit a new title of the page goes to the history, in milliseconds.
+const TITLE_SETTLES: u64 = 10_000;
+
 /// How many finished downloads the list keeps.
 const MAX_DOWNLOADS: usize = 50;
 
@@ -1850,6 +1853,10 @@ impl Chrome {
             if tab["loading"] == true || tab["failed"] == true || tab["checked"] != true {
                 continue;
             }
+            // The page that was stopped is here only until the step back.
+            if self.skipped_addresses.borrow().contains(&url) {
+                continue;
+            }
             let url = url.to_string();
             if visits.get(id) != Some(&url) {
                 let press = self.last_press.get().filter(|press| {
@@ -1876,7 +1883,8 @@ impl Chrome {
                 changed = true;
             } else if tab["title"].as_str().is_some_and(|title| !title.is_empty()) &&
                 let Some(entry) = data.history.iter_mut().find(|entry| entry["url"] == url) &&
-                entry["title"] != tab["title"]
+                entry["title"] != tab["title"] &&
+                entry["time"].as_u64().unwrap_or_default() + TITLE_SETTLES > now_millis() as u64
             {
                 // The title often arrives after the page. A later change is saved with the next visit.
                 changed |= entry["title"].as_str().is_none_or(str::is_empty);
@@ -1930,7 +1938,13 @@ impl Chrome {
         if privacy {
             return;
         }
-        if let Some(url) = view.url().and_then(|url| web_url(url.as_str())) {
+        let asked = || {
+            let navigations = self.navigations.borrow();
+            let navigation = navigations.get(&view.id())?;
+            navigation.next.clone().or(navigation.asked.clone())
+        };
+        let shown = view.url().and_then(|url| web_url(url.as_str()));
+        if let Some(url) = shown.or_else(asked) {
             let mut closed = self.recently_closed.borrow_mut();
             if closed.len() == 60 {
                 closed.remove(0);
