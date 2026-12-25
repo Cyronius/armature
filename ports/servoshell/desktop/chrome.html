@@ -3054,10 +3054,11 @@
   // In a narrow window the sidebar covers the page, so it opens and closes for that window alone.
   let sideShut = true;
   const narrowSide = () => windowWidth > 0 && windowWidth < 520;
-  const sideOpen = () => Boolean(settings.sidebar) && !(sideShut && narrowSide());
+  const sideOpen = () => narrowSide() ? !sideShut : Boolean(settings.sidebar);
   const sideOver = () => classic && sideOpen() && narrowSide();
   const closeSide = () => { if (narrowSide()) { sideShut = true; applySettings(); } else setSettings({sidebar: false}); };
-  const toggleSide = () => { if (sideOpen()) closeSide(); else { sideShut = false; setSettings({sidebar: true}); } };
+  const openSideAt = panel => { sideShut = false; setSettings({sidebarPanel: panel, ...!narrowSide() && {sidebar: true}}); };
+  const toggleSide = () => sideOpen() ? closeSide() : openSideAt(settings.sidebarPanel);
   const showPage = () => { if (sideOver()) closeSide(); };
   const sideRoom = () => sideOver() ? 0 : sideWidth();
   const sideWidth = () => sideOver() ? windowWidth : classic && sideOpen() ? Math.max(200, Math.min(Number(settings.sidebarWidth) || 280, Math.floor((windowWidth || 1280) / 2))) : 0;
@@ -3707,8 +3708,7 @@
   }
   // Put the sidebar on a panel with the keyboard in it.
   function openSide(panel) {
-    sideShut = false;
-    setSettings({sidebar: true, sidebarPanel: panel});
+    openSideAt(panel);
     send("focusChrome");
     setTimeout(() => (byId("side-filter")?.getClientRects().length ? byId("side-filter") : byId("sidebar").querySelector(".row"))?.focus(), 0);
   }
@@ -4159,7 +4159,7 @@
       {icon: "search", label: "Go to a page", hint: "Press the star there to keep it here.", run: () => openBar("root", {address: ""})},
       sideOpen() ?
         {icon: "drawer", label: "Hide the sidebar", hint: "Give pages the full width.", run: () => closeSide()} :
-        {icon: "drawer", label: "Open the sidebar", hint: "Tabs and history at the side.", run: () => setSettings({sidebar: true})},
+        {icon: "drawer", label: "Open the sidebar", hint: "Tabs and history at the side.", run: () => openSideAt(settings.sidebarPanel)},
       {icon: "settings", label: "Choose a theme", hint: "Twelve looks, light to dark.", run: () => openSettings("appearance")},
     ];
   }
@@ -4770,7 +4770,7 @@
     document.body.classList.toggle("privacy", Boolean(state.privacy));
     const [width, height] = state.window || [];
     windowWidth = width || windowWidth;
-    if (!narrowSide()) sideShut = false;
+    if (!narrowSide()) sideShut = !settings.sidebar;
     windowHeight = height || windowHeight;
     if (width) document.documentElement.style.setProperty("--bar-width", Math.min(640, width) + "px");
     if (height) document.documentElement.style.setProperty("--bar-height", Math.max(160, Math.min(520, height - 80)) + "px");
