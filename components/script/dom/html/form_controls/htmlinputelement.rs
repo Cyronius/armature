@@ -2210,14 +2210,22 @@ impl HTMLInputElement {
         if self.upcast::<Element>().click_in_progress() {
             return;
         }
-        let submit_button = node
+        // <https://html.spec.whatwg.org/multipage/#default-button>
+        let default_button = node
             .traverse_preorder(ShadowIncluding::No)
-            .filter_map(DomRoot::downcast::<HTMLInputElement>)
-            .filter(|input| matches!(*input.input_type(), InputType::Submit(_)))
-            .find(|r| r.form_owner() == owner);
-        match submit_button {
+            .filter_map(DomRoot::downcast::<HTMLElement>)
+            .find(|element| {
+                if let Some(input) = element.downcast::<HTMLInputElement>() {
+                    input.is_submit_button() && input.form_owner() == owner
+                } else if let Some(button) = element.downcast::<HTMLButtonElement>() {
+                    button.is_submit_button() && button.form_owner() == owner
+                } else {
+                    false
+                }
+            });
+        match default_button {
             Some(ref button) => {
-                if button.is_instance_activatable() {
+                if !button.upcast::<Element>().disabled_state() {
                     // spec does not actually say to set the not trusted flag,
                     // but we can get here from synthetic keydown events
                     button
