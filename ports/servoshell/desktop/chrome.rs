@@ -893,10 +893,11 @@ impl BrowserData {
             let headed = platform_window.as_headed_window();
             for id in window.webview_ids() {
                 live.insert(id);
-                let Some(entry) = self.tab_history.get(&id) else {
-                    // Keep the previous complete snapshot while the first navigation commits.
-                    return;
-                };
+                // A tab whose first page has not answered is saved with the address it waits for.
+                let entry = self.tab_history.get(&id).cloned().unwrap_or_else(|| {
+                    let url = self.opening.get(&id)?;
+                    SavedTab::from_history(std::slice::from_ref(url), 0).map(Rc::new)
+                });
                 kept.push(entry.is_some());
                 if let Some(tab) = entry {
                     if Some(id) == active {
