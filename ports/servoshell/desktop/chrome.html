@@ -574,7 +574,6 @@
     <div id="foot"></div>
     <div id="edge" hidden title="Drag to resize"></div>
   </section>
-  <div id="live" role="status"></div>
   <section id="dialog" hidden role="alertdialog" aria-modal="true" aria-labelledby="dialog-origin" aria-describedby="dialog-message">
     <div id="dialog-origin"></div>
     <div id="dialog-message"></div>
@@ -652,6 +651,7 @@
   <div id="fieldmenu" role="menu" aria-label="Edit" hidden></div>
   <div id="tip" role="tooltip" hidden></div>
 </div>
+<div id="live" role="status"></div>
 <div id="fullnote" hidden></div>
 <script>
   "use strict";
@@ -847,7 +847,12 @@
     document.body.classList.toggle("pagefull", on);
     byId("fullnote").hidden = !on;
     reported = "";
-    if (!on) { report(); return; }
+    if (!on) {
+      report();
+      // A question that ended the full screen came while nothing here could take the keyboard.
+      if (surface === "dialog" && !popup()) { dialogSince = Date.now(); focusDialog(); }
+      return;
+    }
     const words = hostTail(hostOf(active()?.url) || "This page", 40) + " fills the screen. Press Esc to leave.";
     byId("fullnote").textContent = words;
     announce(words);
