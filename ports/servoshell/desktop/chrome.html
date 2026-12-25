@@ -1676,7 +1676,7 @@
     if (kept >= 0) selected = kept;
     if (docked && !input.value && view === "root" && !byId("bar").contains(document.activeElement)) selected = Math.max(0, rows.findIndex(row => row.current));
     selected = Math.min(selected, Math.max(rows.length - 1, 0));
-    const fixed = byId("fixed");
+    const fixed = byId("fixed"), held = heldIn(results);
     results.replaceChildren();
     fixed.replaceChildren();
     let index = 0;
@@ -1686,6 +1686,7 @@
       if (row.empty) { into.append(make("div", "empty", row.empty)); continue; }
       into.append(rowElement(row, index++));
     }
+    held?.(input);
     if (asked !== rowsDrawn) {
       rowsDrawn = asked;
       results.scrollTop = 0;
@@ -3297,7 +3298,7 @@
   }
   function fillMenu(list) {
     const menu = byId("appmenu");
-    const held = [...menu.querySelectorAll(".row")].indexOf(document.activeElement?.closest?.("#appmenu .row"));
+    const held = heldIn(menu);
     menu.replaceChildren();
     for (const row of list) {
       if (!row) { menu.append(document.createElement("hr")); continue; }
@@ -3311,7 +3312,18 @@
       element.setAttribute("role", "menuitem");
       menu.append(element);
     }
-    if (held >= 0) menu.querySelectorAll(".row")[held]?.focus();
+    held?.(menu);
+  }
+  // A list that is drawn again gives the keyboard back to the same row or button. A button that
+  // is gone gives it to the list, because the same key on the row would do something else.
+  function heldIn(list) {
+    const now = document.activeElement, row = list.contains(now) && now.closest(".row");
+    if (!row) return null;
+    const at = [...list.querySelectorAll(".row")].indexOf(row), label = now === row ? "" : now.getAttribute("aria-label");
+    return (rest = list) => {
+      const again = list.querySelectorAll(".row")[at];
+      (label ? [...(again?.querySelectorAll("button") || [])].find(button => button.getAttribute("aria-label") === label) || rest : again || rest).focus();
+    };
   }
   function closeMenu(returnFocus = true) {
     if (byId("appmenu").hidden) return;
