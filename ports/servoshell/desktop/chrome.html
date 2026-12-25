@@ -1225,6 +1225,8 @@
   function closeTogether(list) {
     const batch = Date.now();
     for (const tab of list) send("closeTab", {tab: tab.id, batch});
+    if (!classic || browser.privacy || list.length < 2 || list.length >= tabs.length) return;
+    setTimeout(() => quietMenu([{label: `${list.length} tabs closed`}, {icon: "undo", title: "Open them again", key: "Ctrl+Shift+T", run: () => send("reopenTab")}], "tabsClosed"), 300);
   }
   function closeLine(group) {
     closeTogether(members(group).map(({tab}) => tab));
@@ -1486,6 +1488,7 @@
       if (!classic) { tagNote = "Opened behind this page"; showNote(); }
       return;
     }
+    if (byId("sidebar").contains(document.activeElement)) document.activeElement.blur();
     if (!newTab) drafts.delete(active()?.id);
     if (!newTab && active() && !/^(javascript|data):/i.test(text)) {
       going = {id: active().id, from: active().url, url};
@@ -1584,9 +1587,10 @@
   // The star belongs to the page of the address that is shown, so it waits until that has loaded.
   const canBookmark = () => browser.canBookmark && !onItsWay(active());
   function toggleBookmark() {
-    if (browser.canBookmark && !canBookmark()) {
-      if (classic) quietMenu([{label: "You can bookmark this page when it has loaded"}], "removed", 4000);
-      else { tagNote = "Bookmark it when it has loaded"; showNote(); }
+    if (!browser.privacy && !canBookmark()) {
+      const later = onItsWay(active()) || active()?.loading;
+      if (classic) quietMenu([{label: later ? "You can bookmark this page when it has loaded" : "This page cannot be bookmarked"}], "removed", 4000);
+      else { tagNote = later ? "Bookmark it when it has loaded" : "This page cannot be bookmarked"; showNote(); }
     }
     if (browser.privacy) {
       if (classic) quietMenu([{label: "A privacy window keeps no bookmarks"}], "removed", 4000);
@@ -1647,6 +1651,14 @@
   const fileSize = bytes => bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1e3)) + " KB";
   // When the newest finished download was last looked at, so the button can show it is new.
   let downloadsSeen = Date.now(), endedSeen = Date.now();
+  // The tip keeps the exact words of the error.
+  const failure = status => {
+    const code = /\b([45]\d\d)\b/.exec(status)?.[1];
+    return /reading a body|incomplete|decompress/i.test(status) ? "the file did not arrive complete" : code ? `the site answered ${code}` :
+      /ssl|certificate/i.test(status) ? "the connection is not secure" : /time[d]? ?out/i.test(status) ? "the site took too long" :
+      /space|disk full/i.test(status) ? "the disk is full" : /denied|permission|unused filename|folder/i.test(status) ? "the folder cannot be used" :
+      /dns|resolve|refused|unreachable|connecti/i.test(status) ? "no connection to the site" : "the file did not arrive complete";
+  };
   const downloadRows = most => (browser.downloads || []).map((transfer, index) => {
     const status = String(transfer.status || "");
     const cancelled = status === "Cancelled";
@@ -1656,7 +1668,7 @@
     const opens = saved && transfer.path;
     return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most),
       actions: transfer.active && transfer.url ? [{icon: "close", label: "Cancel " + transfer.name, shown: true, run: () => send("cancelDownload", {index})}] : [],
-      key: failed ? (cancelled ? "Cancelled · Retry" : (status.length < (most > 40 ? 60 : 26) ? status.replace("Failed: ", "Failed, ") : "Failed") + " · Retry") : saved ? "Saved" + (transfer.bytes ? " · " + fileSize(transfer.bytes) : "") : status, hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
+      key: failed ? (cancelled ? "Cancelled · Retry" : "Failed" + (most > 40 ? ", " + failure(status) : "") + " · Retry") : saved ? "Saved" + (transfer.bytes ? " · " + fileSize(transfer.bytes) : "") : status, hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
       loading: transfer.active, reveal: opens ? index : undefined, entry: "download" + index,
       run: failed ? () => send("download", {url: transfer.url}) : opens ? () => send("openDownload", {index}) : () => {}};
   }).reverse();
@@ -1744,10 +1756,12 @@
       if (canClear() && !query) list.push(clearRow());
     } else if (view === "bookmarks") {
       const found = (browser.bookmarks || []).filter(entry => matches(query, entry.title, entry.url));
-      if (canBookmark() && !query) list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
+      const mark = canBookmark() && !query && commandRow(COMMANDS.find(command => command.icon === "star"));
+      if (mark && !browser.bookmarked) list.push(mark);
       if (found.length) section("Bookmarks", found.slice(0, barShown).map(entry => bookmarkRow(entry)));
       else list.push({empty: query ? "No bookmark matches." : "No bookmarks yet."});
       moreRow(found);
+      if (mark && browser.bookmarked) list.push(mark);
     } else if (view === "downloads") {
       seeDownloads();
       const file = fileAddress(text);
@@ -2136,6 +2150,8 @@
       remove.onclick = () => { board = board.filter(other => other !== tile); saveBoard(); renderBoard(); };
       head.append(remove);
       const body = make("div", "tile-body");
+      // The pointer cannot use the rows while the tiles are arranged, so the keyboard skips them too.
+      body.inert = arranging;
       if (!list.length) body.append(make("div", "empty", heldBack(tile.id) ? "Not shown in a privacy window." : EMPTY[tile.id] || ""));
       for (const row of list) body.append(rowElement(row));
       const size = make("button", "size");
@@ -2200,13 +2216,11 @@
   const toggleArranging = () => {
     arranging = !arranging;
     renderBoard();
-    if (byKeyboard) (arranging ? byId("board").querySelector(".grip") : byId("arrange"))?.focus();
-  };
-  byId("arrange").onclick = () => {
-    toggleArranging();
     // The tray stands under the board and not over its last tiles.
     byId("board").style.bottom = arranging ? byId("tray").offsetHeight + "px" : "";
+    if (byKeyboard) (arranging ? byId("board").querySelector(".grip") : byId("arrange"))?.focus();
   };
+  byId("arrange").onclick = toggleArranging;
   function startTileDrag(event, tile, section, mode) {
     if (!arranging) return;
     event.preventDefault();
@@ -3018,7 +3032,7 @@
     shownDialog = null;
     show("", true);
     if (pinned) openBar("root", {dock: true, focus: false});
-    else { report(); if (!home && !settingsTab) send("focusPage"); updateTag(); }
+    else { report(); if ((!home && !settingsTab) || onItsWay(active())) send("focusPage"); updateTag(); }
   }
   byId("dialog-ok").onclick = () => answerDialog(true);
   byId("dialog-cancel").onclick = event => {
@@ -4019,15 +4033,15 @@
     if (panel === "bookmarks") {
       const all = browser.bookmarks || [];
       const found = all.filter(entry => entry?.url && matches(query, entry.title, entry.url));
-      if (canBookmark() && !query) {
-        list.push({icon: "star", title: browser.bookmarked ? "Remove this bookmark" : "Bookmark this page", key: "Ctrl+D", run: () => toggleBookmark()});
-      }
+      const mark = {icon: "star", title: browser.bookmarked ? "Remove this bookmark" : "Bookmark this page", key: "Ctrl+D", run: () => toggleBookmark()};
+      if (canBookmark() && !query && !browser.bookmarked) list.push(mark);
       if (found.length) {
         list.push({label: query ? `${found.length} of ${all.length} match` : all.length === 1 ? "1 bookmark" : all.length + " bookmarks"});
         list.push(...found.map(entry => bookmarkRow(entry)));
       } else {
         list.push({empty: query ? "No bookmark matches. Try a shorter word, or part of the address." : browser.privacy ? "No bookmarks yet. A privacy window cannot add one." : "No bookmarks yet. Use the star in the address bar to keep a page."});
       }
+      if (canBookmark() && !query && browser.bookmarked) list.push(mark);
       return list;
     }
     const closed = (browser.closed || []).filter(url => typeof url === "string" && matches(query, url)).slice(0, 10);
@@ -4828,7 +4842,7 @@
     byId("home-mark").hidden = classic || !(home || settingsTab);
     // On a new tab this view is the page, so the keyboard belongs here.
     const shown = home || settingsTab ? active().id : null;
-    if (shown && shown !== homeTab) send("focusChrome");
+    if (shown && shown !== homeTab) { send("focusChrome"); byId("board").scrollTop = 0; }
     if (settingsTab && !wasSettings && byKeyboard) setTimeout(() => byId("settings").querySelector(".set-nav button[aria-current]")?.focus(), 0);
     if (wasSettings && !settingsTab && !home && idle()) send("focusPage");
     homeTab = shown;
