@@ -1033,6 +1033,8 @@ fn menu_wording(action: ContextMenuAction, label: &str) -> (&str, Option<&'stati
 
 /// How long a press on a page can explain a navigation the page then starts.
 const PRESS_EXPLAINS: std::time::Duration = std::time::Duration::from_secs(1);
+/// How long a press can explain that the page moves to another address by itself.
+const PRESS_EXPLAINS_A_MOVE: std::time::Duration = std::time::Duration::from_secs(10);
 /// A navigation that never ends in a page, such as an empty reply, stops showing as one after this.
 const NAVIGATION_LIMIT: std::time::Duration = std::time::Duration::from_secs(90);
 
@@ -1076,6 +1078,15 @@ fn bookmark_url(input: &str) -> Option<Url> {
     match Url::parse(input).ok()? {
         url if url.scheme() == "file" => Some(url),
         _ => web_url(input),
+    }
+}
+
+/// The page's title, cut so that a page cannot slow the interface or fill the profile with it.
+fn short_title(view: &WebView) -> Option<String> {
+    let title = view.page_title()?;
+    match title.char_indices().nth(300) {
+        Some((end, _)) => Some(title[..end].to_owned()),
+        None => Some(title),
     }
 }
 
@@ -1140,6 +1151,10 @@ pub(crate) struct Chrome {
     last_state: RefCell<Value>,
     last_browser: RefCell<Value>,
     visits: RefCell<HashMap<String, String>>,
+    /// Tabs with a new page that the person asked for, by their id.
+    asked_pages: RefCell<HashSet<String>>,
+    /// The press that already explained a page's own move to another address.
+    press_used: Cell<Option<std::time::Instant>>,
     recently_closed: RefCell<Vec<ClosedTab>>,
     /// The number the interface gave the tabs it closes together, or 0.
     closing_batch: Cell<u64>,
@@ -1227,6 +1242,8 @@ impl Chrome {
             last_state: RefCell::new(Value::Null),
             last_browser: RefCell::new(Value::Null),
             visits: RefCell::new(HashMap::new()),
+            asked_pages: RefCell::default(),
+            press_used: Cell::new(None),
             recently_closed: RefCell::new(Vec::new()),
             closing_batch: Cell::new(0),
             reopened: RefCell::new(HashMap::new()),
@@ -1392,7 +1409,7 @@ impl Chrome {
                     "id": id.to_string(),
                     "active": Some(id) == active,
                     "url": view.url().map(|url| url.to_string()),
-                    "title": view.page_title(),
+                    "title": short_title(&view),
                     "pending": self.navigations.borrow().get(&id)
                         .and_then(|navigation| navigation.asked.as_ref())
                         .or_else(|| opening.get(&id).filter(|url| {
@@ -1495,7 +1512,21 @@ impl Chrome {
             }
             let url = url.to_string();
             if visits.get(id) != Some(&url) {
-                visits.insert(id.to_owned(), url.clone());
+                let press = self.last_press.get().filter(|press| {
+                    press.elapsed() < PRESS_EXPLAINS_A_MOVE && Some(*press) != self.press_used.get()
+                });
+                let asked = self.asked_pages.borrow_mut().remove(id);
+                if !asked && press.is_some() {
+                    self.press_used.set(press);
+                }
+                let before = visits.insert(id.to_owned(), url.clone());
+                // A page that moves by itself takes the place of its last address, or it could
+                // push everything else out of the history.
+                if let Some(before) = before.filter(|_| !asked && press.is_none()) &&
+                    !data.history.iter().any(|entry| entry["url"] == url)
+                {
+                    data.history.retain(|entry| entry["url"] != before);
+                }
                 data.history.retain(|entry| entry["url"] != url);
                 data.history.insert(
                     0,
@@ -1649,6 +1680,9 @@ impl Chrome {
             .get(&view.id())
             .is_some_and(|navigation| navigation.from != view.url());
         if moved || status == LoadStatus::Started {
+            if self.navigations.borrow().contains_key(&view.id()) {
+                self.asked_pages.borrow_mut().insert(view.id().to_string());
+            }
             self.navigation_arrived(view);
             self.failed.borrow_mut().remove(&view.id());
             self.unchecked.borrow_mut().insert(view.id());
@@ -2027,7 +2061,7 @@ impl Chrome {
                         data.bookmarks.remove(index);
                     } else {
                         data.bookmarks
-                            .insert(0, json!({"url":url.as_str(),"title":view.page_title()}));
+                            .insert(0, json!({"url":url.as_str(),"title":short_title(&view)}));
                     }
                     data.save(false);
                 }

@@ -773,7 +773,9 @@
   const failedPage = () => Boolean(active()?.failed);
   const addressOf = tab => tab?.pending ? withoutLogin(tab.pending) : !tab?.url || tab.url === "servo:newtab" || tab.url === SETTINGS_URL ? "" : withoutLogin(tab.url);
   const withoutLogin = url => url.replace(/^(https?:\/\/)[^\/?#]*@/, "$1");
-  const titleOf = tab => tab.url === SETTINGS_URL ? "Settings" : tab.url === "servo:newtab" ? "New tab" : tab.title || addressOf(tab) || "New tab";
+  const titleOf = tab => tab.url === SETTINGS_URL ? "Settings" : tab.url === "servo:newtab" ? "New tab" : seen(tab.title) || addressOf(tab) || "New tab";
+  // A title of invisible characters would leave the tab blank.
+  const seen = title => /[^\s\u00ad\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]/.test(title || "") ? title : "";
 
   // ---- surfaces
   let surface = "";       // "", "tag", "corner", "bar" or "dialog"
