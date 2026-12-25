@@ -38,6 +38,8 @@ send updates of a view that is gone: AccessKit panics on a tree without a place.
 - A tool cannot type a value, move a slider, or open a list directly. It presses the control, then uses the keyboard.
 - Text nodes and `display: contents` elements have no bounds of their own.
 - Generated content (`::before`, `::after`) is not in names.
+- `aria-owns` has no effect, and a `<title>` inside an SVG shape does not name it.
+- A role that changes to `none` changes the parts of that list or table only when they change too.
 
 ## Limits of AccessKit
 

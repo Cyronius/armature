@@ -1028,3 +1028,25 @@ Targeted run on the release build, one WPT job at a time:
   `css/selectors/invalidation/has-in-adjacent-position.html` reports "3 ran as expected".
 
 The README conformance scores are unchanged: this was a targeted run, not a full-suite run.
+
+## 25-december-2026-accessibility
+
+Targeted run on a Windows release build after layout began to compute roles, names and states for screen readers.
+The same tests ran on a build from before that work, on the same machine:
+
+| Directory | Tests | Subtests passed | Before |
+| --- | --- | --- | --- |
+| `accname/` | 20 | 397 of 496 | 0 |
+| `html-aam/` | 36 | 828 of 889 | 92 |
+| `wai-aria/` | 35 | 521 of 588 | 260 |
+| `svg-aam/` | 7 | 33 of 54 | 12 |
+| `core-aam/` | 1 | 8 of 8 | 5 |
+| `graphics-aria/` | 1 | 3 of 3 | 0 |
+
+- `tests/wpt/include.ini` does not select these directories, so they do not count in the README scores. Only the
+  expectation files that existed were updated, and only for the results that changed.
+- Most of what still fails is generated content in names, `aria-owns`, names from a heading, and SVG `<title>`.
+- `html/browsers/browsing-the-web`, `html/browsers/history`, `html/semantics/forms`, `html/semantics/links`, `xhr` and
+  `fetch/api/abort` ran on both builds too. The few differences are tests that change from run to run on both.
+
+The README conformance scores are unchanged: this was a targeted run, not a full-suite run.

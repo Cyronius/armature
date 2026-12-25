@@ -886,6 +886,14 @@ edit, or delete entries. Armature stores each record in the desktop Secret Servi
 current browser profile. The OS provider handles unlocking the keyring. The manager is available in regular
 profiles and supports manual entry and lookup.
 
+### Screen readers
+
+Screen readers get the roles, names and states of pages and of Armature's own interface, through UI Automation on
+Windows, AT-SPI on Linux and NSAccessibility on macOS. They can press and focus what they read. In a targeted run,
+1,790 of 2,038 subtests about names and roles pass; 369 passed before
+([measurements](docs/armature/measurement-notes.md#25-december-2026-accessibility),
+[what is missing](docs/armature/accessibility.md#what-has-not-been-done)).
+
 ### Web Audio
 
 Live and offline audio graphs support dynamics compression, feedback loops through `DelayNode`,
