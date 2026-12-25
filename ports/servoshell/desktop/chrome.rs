@@ -2866,7 +2866,7 @@ impl Chrome {
                     } else if window.webviews().len() > 1 || !self.hold_close(false) {
                         self.closing_batch
                             .set(request["batch"].as_u64().unwrap_or(0));
-                        window.close_webview(view.id());
+                        window.close_tab(view.id());
                         self.closing_batch.set(0);
                     }
                 }

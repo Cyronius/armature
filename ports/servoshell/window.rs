@@ -313,6 +313,16 @@ impl ServoShellWindow {
         self.set_needs_repaint();
     }
 
+    /// Close a tab. The last one closes its window, which can then be reopened with it.
+    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+    pub(crate) fn close_tab(&self, webview_id: WebViewId) {
+        if self.webviews().len() > 1 {
+            self.close_webview(webview_id);
+        } else {
+            self.schedule_close();
+        }
+    }
+
     fn step(&self, view: &WebView, back: bool) {
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
         if let Some(headed) = self.platform_window.as_headed_window() &&

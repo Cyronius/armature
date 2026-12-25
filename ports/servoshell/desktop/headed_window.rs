@@ -683,7 +683,7 @@ impl HeadedWindow {
         ShortcutMatcher::from_event(key_event.event.clone())
             .shortcut(CMD_OR_CONTROL, 'W', || {
                 if window.webviews().len() > 1 || !self.hold_close(window, false) {
-                    window.close_webview(active_webview.id());
+                    window.close_tab(active_webview.id());
                 }
             })
             .optional_shortcut(
