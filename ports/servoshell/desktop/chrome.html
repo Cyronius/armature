@@ -112,6 +112,8 @@
   .row.head { margin-top: 6px; }
   .row.head .title { font-weight: 600; }
   .rail { margin: 0 -4px 0 -6px; }
+  .row .rail { color: var(--route); }
+  .row:hover .rail, .row[aria-selected="true"] .rail, .row[aria-current="true"] .rail { color: var(--route-on); }
   .count { flex: none; color: var(--faint); font-variant-numeric: tabular-nums; }
   /* The engine does not draw text-overflow: ellipsis yet, so a long title fades out instead. */
   .title { position: relative; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; line-height: 1.5; }
@@ -1181,8 +1183,24 @@
   // The route map is drawn a row at a time: each row holds its own station and the pieces of
   // line that pass through it, so the map scrolls and folds with the list.
   const column = depth => 14 + 16 * depth;
+  // A route's colour is 3:1 on the ground. On a hovered or chosen row it moves towards the text until it is there too.
+  const parts = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
+  const light = rgb => rgb.map(part => part / 255).map(part => part <= .04045 ? part / 12.92 : ((part + .055) / 1.055) ** 2.4)
+    .reduce((sum, part, at) => sum + part * [.2126, .7152, .0722][at], 0);
+  const ratio = (one, other) => (Math.max(light(one), light(other)) + .05) / (Math.min(light(one), light(other)) + .05);
+  const onRowOf = new Map();
+  function onRow(colour) {
+    const key = themeId + colour;
+    if (!onRowOf.has(key)) {
+      const text = parts(theme.colors.text), grounds = [theme.colors.active, theme.colors.hover].map(parts);
+      let mixed = parts(colour);
+      for (let share = 0; share <= 1 && grounds.some(ground => ratio(mixed, ground) < 3.05); share += .05) mixed = parts(colour).map((part, at) => Math.round(part + (text[at] - part) * share));
+      onRowOf.set(key, `rgb(${mixed.join()})`);
+    }
+    return onRowOf.get(key);
+  }
   const railSvg = (width, colour, shapes) =>
-    `<svg class="rail" aria-hidden="true" width="${width}" height="30" viewBox="0 0 ${width} 30" style="width:${width}px;height:30px" fill="none" stroke="${colour}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${shapes}</svg>`;
+    `<svg class="rail" aria-hidden="true" width="${width}" height="30" viewBox="0 0 ${width} 30" style="width:${width}px;height:30px;--route:${colour};--route-on:${onRow(colour)}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${shapes}</svg>`;
   function stationRail(list, at, colour, current) {
     const depth = list[at].depth;
     // Whether the line in a column carries on below this row: a later tab opened from the tab
@@ -1203,7 +1221,7 @@
     return railSvg(column(depth) + 12, colour, shapes);
   }
   const plateRail = (colour, joined) =>
-    railSvg(26, colour, `<rect x="8" y="9" width="12" height="12" rx="3" fill="${colour}" stroke="none"/>` + (joined ? '<path d="M14 23V30"/>' : ""));
+    railSvg(26, colour, `<rect x="8" y="9" width="12" height="12" rx="3" fill="currentColor" stroke="none"/>` + (joined ? '<path d="M14 23V30"/>' : ""));
 
   // ---- the corner: the pointer resting in the top-left brings up the mark
   let cornerTimer = 0;
