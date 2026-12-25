@@ -1315,7 +1315,7 @@
     endDrag();
     send("release");
   });
-  const go = (text, newTab) => { closeBar(false); send(newTab ? "openTab" : "navigate", {url: searchUrl(text), search: !looksLikeAddress(text)}); };
+  const go = (text, newTab, search = !looksLikeAddress(text)) => { closeBar(false); send(newTab ? "openTab" : "navigate", {url: searchUrl(text, search), search}); };
 
   const COMMANDS = [
     {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => send("newTab")},
@@ -1561,6 +1561,8 @@
       if (listTabs) section("Open tabs", open);
       const address = looksLikeAddress(text);
       list.push({icon: address ? "globe" : "search", title: text, sub: address ? "Open this address" : `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, key: "Enter", run: newTab => go(text, newTab)});
+      // "node.js" and "3.14" look like addresses and can be words.
+      if (address && !/[\/:\\]/.test(text)) list.push({icon: "search", title: text, sub: `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, run: newTab => go(text, newTab, true)});
       // With many tabs, the matches leave room for bookmarks and history.
       if (!listTabs) section("Open tabs", open.slice(0, 6));
       const seen = new Set();
@@ -2730,10 +2732,10 @@
   // "site:example.com cats" and "todo: milk" are words, as they are for the shell.
   const looksLikeAddress = text => /^\/|^[a-z]:[\\/]|^[a-z][a-z0-9+.-]*:(\/\/|\d)|^(about|blob|data|file|javascript|resource|servo):|^\S+:\S*@|^localhost(\/|$)|^[^\s:]+\.[^\s:]+(:\d+|$|\/\S*$)/i.test(text);
   // DuckDuckGo is the shell's own default, so its searches go through as typed.
-  function searchUrl(text) {
+  function searchUrl(text, search = !looksLikeAddress(text)) {
     if (/^localhost(\/|$)/i.test(text)) return "http://" + text;
     const prefix = ENGINES[settings.search]?.[1];
-    return prefix && !looksLikeAddress(text) ? prefix + encodeURIComponent(text) : text;
+    return prefix && search ? prefix + encodeURIComponent(text) : text;
   }
   function applyTheme() {
     const next = THEMES.find(entry => entry.id === settings.theme) || THEMES.find(entry => entry.id === (systemDark() ? "slate" : "daylight"));
