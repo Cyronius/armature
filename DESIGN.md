@@ -626,7 +626,8 @@ regions, each opaque, so the page shows everywhere else.
   shrinks to 40px, where it drops its title and shows only its icon; the selected tab then keeps 64px so its close
   button stays. When groups take the room, their names give way first, down to 72px. A new-tab button (30px)
   follows the tabs, then a button that lists them all once they do not fit.
-  A folded group still shows its active tab. A privacy window says so in a badge at the right end.
+  A folded group still shows its active tab. A privacy window says so in a badge at the right end. In Chromeless a
+  line at the foot of the board says it, and the foot of the drawer says it first.
 - **Toolbar:** 42px high on Toolbar, directly under the strip, with a 1px Edge beneath. Back, forward and reload at
   the left; the address field in the middle, up to 760px wide and never under 120px; downloads (once there has been
   one), the sidebar toggle and the menu at the right. The two sides take equal room so the field stays centred.
@@ -868,13 +869,22 @@ is reduced to the chip and the bar under each tab.
 
 What happened without being asked for, or could be a slip, is said in a small menu that takes no focus and goes away
 by itself: a finished download, a removed bookmark, tabs of an earlier run. It hangs from the toolbar rows at the
-right and offers the way back. In Chromeless the tag says it. A screen reader hears every notice, and F6 goes to it.
+right and offers the way back. In Chromeless the tag says it. F6 goes to a notice. Notices are marked up for
+a screen reader, but the engine does not give the page's roles to one yet.
 A failed download also stays marked on the downloads button until the downloads are opened. Trouble with the saved
 data (damaged, not writable, used by another copy) is a notice too, and in Chromeless the first line of the bar.
 
 ### Interruptions
 
-- **Tabs behind:** a middle click, a Ctrl+click and a tab that a page opens by itself stay behind the page.
+- **Tabs behind:** a middle click, a Ctrl+click and a tab that a page opens by itself stay behind the page. That holds
+  for a bookmark or a history row too. Ctrl+Enter opens a tab in front.
+- **Tabs that a page opens:** at most three for one press. A notice says that the rest were stopped.
+- **A page in fullscreen:** it gives the screen back when another tab comes to the front or when the page asks
+  something, so a question is never hidden. Escape and F11 end it at once.
+- **Menus of rows:** a right click, the menu key or Shift+F10 on a tab, group, bookmark or history row opens its menu. In
+  Chromeless the bar lists the same actions.
+- **Width of tabs:** tabs keep their width after a press on a close button, until the pointer leaves the strip.
+- **Last tab, last window:** every way to close them asks first while a download is under way.
 - **Allow waits:** Allow does nothing in the first 0.7s, so a press meant for something else never allows a request.
 - **Long lists:** draw at most 60 bookmarks at a time. The sidebar adds more while it is scrolled, and the bar has a
   "Show more" row.

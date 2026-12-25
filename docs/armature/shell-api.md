@@ -19,7 +19,7 @@ The chrome WebView is hidden from devtools and WebDriver.
 | Function | Argument | When |
 |---|---|---|
 | `updateChrome(tabs)` | Array of tabs, in window order: `{id, active, url, title, loading, waiting, pending, failed, checked, zoom, back, forward, opener, was, icon, dialog}` | A tab changed. `loading` is true from the moment an address is asked for, and `pending` is that address until its page arrives. `failed` says that the tab shows an error page in place of `url`; `checked` that the shell knows. `zoom` is in percent. `was` is the id a reopened tab had before it was closed. `icon` is a data URL or null. `dialog` is the tab's oldest open page dialog or null (see below). |
-| `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, settings, systemTheme, bookmarks, history, downloads, closed, canReopen, canRestore, profileData, ...}` | Browser-wide state changed. `settings` is what the `settings` op last stored, or null. `systemTheme` is `"light"` or `"dark"`, and the state is sent again when the system changes it. `profileData` says whether this run keeps saved passwords, cards and addresses (see below). `origin` and `scheme` describe the active page and are null for anything but `http` and `https`. `distrusted` says that the engine refused this site's certificate and the user went on, so its identity is not confirmed. `version` is the shell's version. `privacy` marks a privacy window. `unclean` says that the last run ended early, and `previous` is `{windows, tabs}`, what `restoreTabs` would open. `downloads` lists this window's transfers, oldest first: `{name, url, status, active, path, bytes, finished}`, where `path` is set once the file is saved and `finished` is in milliseconds. |
+| `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, settings, systemTheme, bookmarks, history, downloads, closed, canReopen, canReopenWindow, canRestore, profileData, ...}` | Browser-wide state changed. `settings` is what the `settings` op last stored, or null. `systemTheme` is `"light"` or `"dark"`, and the state is sent again when the system changes it. `profileData` says whether this run keeps saved passwords, cards and addresses (see below). `origin` and `scheme` describe the active page and are null for anything but `http` and `https`. `distrusted` says that the engine refused this site's certificate and the user went on, so its identity is not confirmed. `version` is the shell's version. `privacy` marks a privacy window. `unclean` says that the last run ended early, and `previous` is `{windows, tabs}`, what `restoreTabs` would open. `downloads` lists this window's transfers, oldest first: `{name, url, status, active, path, bytes, finished}`, where `path` is set once the file is saved and `finished` is in milliseconds. `old` marks a transfer of an earlier run or window, which has no `finished`. |
 | `chromeEvent(event)` | `{type}`: `summon` (lone Alt), `dismiss` (press on the page), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture; `fieldMenu` with `{id, items}` for a right-click in one of the interface's own text fields | Input the shell saw outside the interface. The items of a field menu are `{label, enabled, index}`; answer with `dialogResponse` and keep the field focused, as the action applies to it. |
 | `finishChromeRequest(reply)` | `{id, result}` or `{id, error}` | Answer to a request that carried an `id`. |
 | `openBrowserPanel(name)` | `find` (Ctrl+F), `switcher` (Ctrl+Shift+A), `bookmarks` (Ctrl+B), `history` (Ctrl+H), `downloads` (Ctrl+J), `bookmark` (Ctrl+D) or `bookmarksBar` (Ctrl+Shift+B) | A shell shortcut asked for a panel, to bookmark the page, or to show or hide the bookmarks toolbar. All but the first two are sent only when the page did not use the key itself. |
@@ -93,15 +93,16 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `capture` / `release` | — | Start or stop receiving `pointer` events while dragging outside the surface. |
 | `focusChrome` / `focusPage` | — | Move keyboard focus to the interface or back to the page. |
 | `navigate` | `{url, search}` | Load in the active tab. With `search`, text that is not a web address goes to the default search engine; without it, the shell decides what the text is. |
-| `openTab` | `{url, search}` | The same in a new tab. |
+| `openTab` | `{url, search, behind}` | The same in a new tab. With `behind: true` the tab opens behind the page in front. |
 | `newTab`, `back`, `forward` | — | Commands for the active tab. |
 | `stop` | — | Keep the active tab on its page while another one is on its way (`waiting`). The engine still finishes the request, and the shell leaves that page again when it arrives. A stopped reload still arrives in place. A tab whose first page was stopped reports `servo:newtab`. |
 | `selectTab` | `{tab}` | Show a tab and give its page the keyboard. |
 | `closeTab` | `{tab, batch}` | Close a tab. Tabs closed with the same `batch`, an optional number, come back together with `reopenTab`. |
+| `newWindow` | — | Open a window. |
 | `newPrivacyWindow` | — | Open a privacy window. |
 | `reload` | `{tab}` optional | Reload a tab, or the active one. |
 | `moveTab` | `{tab, before}` | Put a tab in front of another in the window's order, or last when `before` is null. |
-| `reopenTab`, `restoreTabs` | — | Reopen the last closed tab, or the last tabs closed together, with their history and in their old places, or restore the previous session. |
+| `reopenTab`, `restoreTabs` | — | Reopen the last closed tab, or the last tabs closed together, with their history and in their old places, or restore the previous session. Without such a tab, `reopenTab` opens the window that closed last in this run. |
 | `closeAnyway`, `keepOpen` | — | The answer to `openBrowserPanel("closing")`, which asks before a close that stops a download. |
 | `fullscreen` | — | Toggle browser fullscreen. |
 | `zoom` | `{step}` | Zoom the active page in (`1`) or out (`-1`) by a tenth, or back to its actual size (`0`). |
@@ -110,7 +111,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `renameBookmark`, `removeBookmark` | `{url, title}`, `{url}` | Change or remove a bookmark. |
 | `restoreBookmark` | `{url, title, at}` | Put a removed bookmark back at its place in the list. |
 | `removeHistory` | `{url}` | Forget one page. |
-| `clearHistory` | — | Forget every page, the recently closed tabs of every window, and the earlier windows that `restoreTabs` would open. |
+| `clearHistory` | — | Forget every page, the recently closed tabs of every window, the earlier windows that `restoreTabs` would open, and the list of downloads. The files stay. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
 | `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |
 | `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. A value over 64 KB of JSON is ignored. |
