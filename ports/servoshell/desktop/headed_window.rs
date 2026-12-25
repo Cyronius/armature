@@ -346,11 +346,19 @@ impl HeadedWindow {
         }
     }
 
-    fn hold_close(&self, quit: bool) -> bool {
+    fn hold_close(&self, window: &ServoShellWindow, quit: bool) -> bool {
         let chrome = self.chrome.borrow();
-        chrome
+        let held = chrome
             .as_ref()
-            .is_some_and(|chrome| chrome.hold_close(quit))
+            .is_some_and(|chrome| chrome.hold_close(quit));
+        drop(chrome);
+        if held {
+            // The question must be in view, also over a video or in a window that was put away.
+            self.leave_page_fullscreen(window);
+            self.winit_window.set_minimized(false);
+            self.winit_window.focus_window();
+        }
+        held
     }
 
     /// Whether Escape stops the page on its way, which it does only when nothing else is open.
@@ -674,7 +682,7 @@ impl HeadedWindow {
         let mut handled = true;
         ShortcutMatcher::from_event(key_event.event.clone())
             .shortcut(CMD_OR_CONTROL, 'W', || {
-                if window.webviews().len() > 1 || !self.hold_close(false) {
+                if window.webviews().len() > 1 || !self.hold_close(window, false) {
                     window.close_webview(active_webview.id());
                 }
             })
@@ -900,7 +908,7 @@ impl HeadedWindow {
                 CMD_OR_CONTROL | Modifiers::SHIFT,
                 'W',
                 || {
-                    if !self.hold_close(false) {
+                    if !self.hold_close(window, false) {
                         window.schedule_close();
                     }
                 },
@@ -955,13 +963,16 @@ impl HeadedWindow {
                 self.open_chrome_panel("downloads");
             })
             .shortcut(CMD_OR_CONTROL, 'Q', || {
-                let held = state.windows().iter().any(|window| {
-                    let platform = window.platform_window();
-                    platform
-                        .as_headed_window()
-                        .is_some_and(|headed| headed.hold_close(true))
-                });
-                if !held {
+                let held = || {
+                    state.windows().iter().any(|window| {
+                        let platform = window.platform_window();
+                        platform
+                            .as_headed_window()
+                            .is_some_and(|headed| headed.hold_close(window, true))
+                    })
+                };
+                // The window with the keyboard asks first, for all windows that share its downloads.
+                if !self.hold_close(window, true) && !held() {
                     state.schedule_exit();
                 }
             })
@@ -1311,7 +1322,7 @@ impl HeadedWindow {
                 WindowEvent::CloseRequested => {
                     // Alt+F4 is not a press of Alt alone, which would open the menu.
                     self.alt_tap.cancel();
-                    if !self.hold_close(false) {
+                    if !self.hold_close(&window, false) {
                         window.schedule_close();
                     }
                 },

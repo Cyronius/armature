@@ -1120,6 +1120,8 @@ struct Transfers {
     /// Changes to a transfer, merged into its entry: status, active, and once saved its path and size.
     events: Receiver<(usize, Value)>,
     sender: Sender<(usize, Value)>,
+    /// When a window last asked before it closed over a transfer, and whether all were to close.
+    asked: Cell<Option<(std::time::Instant, bool)>>,
 }
 
 impl Default for Transfers {
@@ -1130,6 +1132,7 @@ impl Default for Transfers {
             stops: RefCell::default(),
             events,
             sender,
+            asked: Cell::new(None),
         }
     }
 }
@@ -1341,7 +1344,6 @@ pub(crate) struct Chrome {
     transfers: Rc<Transfers>,
     /// When the interface last asked whether to close with a download under way, and whether the
     /// whole browser was to close.
-    close_asked: Cell<Option<(std::time::Instant, bool)>>,
     /// Answers to `profile.*` requests, which arrive from the profile data thread.
     profile_replies: Receiver<Value>,
     profile_sender: Sender<Value>,
@@ -1428,7 +1430,6 @@ impl Chrome {
             capture: Cell::new(false),
             icons: RefCell::new(HashMap::new()),
             transfers,
-            close_asked: Cell::new(None),
             profile_replies,
             profile_sender,
             proxy,
@@ -1446,13 +1447,15 @@ impl Chrome {
         let goes_on = !quit && Rc::strong_count(&self.transfers) > 2;
         let busy = !goes_on && list.iter().any(|t| t["active"] == true);
         let asked = self
-            .close_asked
+            .transfers
+            .asked
             .get()
             .is_some_and(|(at, _)| at.elapsed() < std::time::Duration::from_secs(10));
         if !busy || asked || !self.ready.get() {
             return false;
         }
-        self.close_asked
+        self.transfers
+            .asked
             .set(Some((std::time::Instant::now(), quit)));
         self.open_panel("closing");
         true
@@ -2814,8 +2817,8 @@ impl Chrome {
                         let _ = proxy.send_event(AppEvent::Waker(None));
                     });
             },
-            Some("keepOpen") => self.close_asked.set(None),
-            Some("closeAnyway") => match self.close_asked.get() {
+            Some("keepOpen") => self.transfers.asked.set(None),
+            Some("closeAnyway") => match self.transfers.asked.get() {
                 Some((_, true)) => state.schedule_exit(),
                 _ => window.schedule_close(),
             },
