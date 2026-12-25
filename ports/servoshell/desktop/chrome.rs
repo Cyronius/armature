@@ -2677,7 +2677,7 @@ impl Chrome {
                     if request["op"] == "selectTab" {
                         window.activate_webview(view.id());
                         focus_page(window);
-                    } else {
+                    } else if window.webviews().len() > 1 || !self.hold_close(false) {
                         self.closing_batch
                             .set(request["batch"].as_u64().unwrap_or(0));
                         window.close_webview(view.id());

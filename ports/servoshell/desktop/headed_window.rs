@@ -673,7 +673,9 @@ impl HeadedWindow {
         let mut handled = true;
         ShortcutMatcher::from_event(key_event.event.clone())
             .shortcut(CMD_OR_CONTROL, 'W', || {
-                window.close_webview(active_webview.id());
+                if window.webviews().len() > 1 || !self.hold_close(false) {
+                    window.close_webview(active_webview.id());
+                }
             })
             .optional_shortcut(
                 self.chrome.borrow().is_some(),
@@ -896,7 +898,11 @@ impl HeadedWindow {
                 self.chrome.borrow().is_some(),
                 CMD_OR_CONTROL | Modifiers::SHIFT,
                 'W',
-                || window.schedule_close(),
+                || {
+                    if !self.hold_close(false) {
+                        window.schedule_close();
+                    }
+                },
             )
             .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, 'R', || {
                 self.reload(&active_webview)
