@@ -2328,7 +2328,7 @@
       event.preventDefault();
       if (view === "find" && selected < 0) runFind(event.shiftKey);
       else if (classic && view === "root" && !rows.length) { if (input.value.trim()) go(input.value.trim(), event.ctrlKey || event.metaKey); }
-      else activate(selected, event.ctrlKey || event.metaKey);
+      else if (!event.repeat) activate(selected, event.ctrlKey || event.metaKey);
     } else if (event.key === "Escape") {
       event.preventDefault();
       closeBar();
@@ -2464,7 +2464,12 @@
     if (entry) {
       const remove = make("button", "delete", "Delete");
       remove.type = "button";
+      let pressedAt = 0;
       remove.onclick = async () => {
+        // A double click is one press.
+        const since = Date.now() - pressedAt;
+        pressedAt = Date.now();
+        if (since < 600) return;
         if (!remove.classList.contains("armed")) {
           remove.classList.add("armed");
           remove.textContent = `Delete this ${one}`;
@@ -2488,6 +2493,8 @@
     form.append(buttons);
     form.onsubmit = async event => {
       event.preventDefault();
+      if (save.disabled) return;
+      save.disabled = true;
       const mine = editing, stillHere = () => editing === mine && surface === "bar" && view === "edit";
       const values = Object.fromEntries(fields.map(([name, , type]) => {
         const value = byId("edit-" + name).value;
@@ -2498,6 +2505,7 @@
         // A slow store must not close what the person opened in the meantime.
         if (stillHere()) leaveEditor();
       } catch (failure) {
+        save.disabled = false;
         if (stillHere()) drawError(failure.message);
         else quietMenu([{label: "Not saved: " + failure.message}, {icon: "close", title: "Close this notice", run: () => {}}], "notSaved", 20000);
       }
@@ -2691,7 +2699,7 @@
     if (fresh || (typing && document.activeElement === document.body)) {
       if (typing) byId("pk-pass").focus();
       else if (stage === "choose" && ok.disabled) accounts.querySelector("input")?.focus();
-      else if (!ok.hidden) ok.focus();
+      else if (!ok.hidden && stage !== "create" && stage !== "choose") ok.focus();
       else byId("dialog-cancel").focus();
     }
     report();
@@ -2839,6 +2847,8 @@
       if (enabled) menuItems.push(item);
     });
   }
+  // A page can ask these while the person types in it, so no key accepts them by accident.
+  const STRAY = ["device", "app"];
   // A dialog takes the keyboard when it opens, unless the person types elsewhere in the interface.
   function focusDialog() {
     const dialog = shownDialog;
@@ -2847,7 +2857,7 @@
     if (dialog.kind === "passkey") drawPasskey(dialog, true);
     else if (dialog.kind === "prompt") { byId("dialog-value").focus(); byId("dialog-value").select(); }
     else if (dialog.kind === "login") byId(byId("dialog-user").value ? "dialog-password" : "dialog-user").focus();
-    else byId(byId("dialog-ok").hidden ? "dialog-cancel" : "dialog-ok").focus();
+    else byId(byId("dialog-ok").hidden || STRAY.includes(dialog.kind) ? "dialog-cancel" : "dialog-ok").focus();
   }
   let dialogSince = 0, answeredAt = 0;
   // Say something that appears without the keyboard to a screen reader.
@@ -2941,7 +2951,7 @@
           radio.type = "radio";
           radio.name = "device";
           radio.value = index;
-          radio.checked = index === 0;
+          radio.onchange = () => { byId("dialog-ok").disabled = false; };
           label.append(radio, make("span", "dot"), document.createTextNode(entry.name || entry.address));
           label.title = entry.address;
           devices.append(label);
@@ -2951,7 +2961,7 @@
         field.value = promptText.get(dialog.id) ?? dialog.value ?? "";
         byId("dialog-login").hidden = !login;
         byId("dialog-passkey").hidden = dialog.kind !== "passkey";
-        byId("dialog-ok").disabled = false;
+        byId("dialog-ok").disabled = device;
         byId("dialog-ok").hidden = dialog.kind === "device" && !dialog.devices.length;
         byId("dialog-warning").hidden = !login || dialog.secure;
         const refused = login && lastLogin && lastLogin.tab === tab.id && lastLogin.origin === dialog.origin && Date.now() - lastLogin.at < 60000;
@@ -2984,8 +2994,21 @@
     else { report(); if (!home && !settingsTab) send("focusPage"); updateTag(); }
   }
   byId("dialog-ok").onclick = () => answerDialog(true);
-  byId("dialog-cancel").onclick = () => answerDialog(false);
-  byId("dialog-stop").onclick = () => { if (shownDialog) send("dialogResponse", {id: shownDialog.id, accept: false, stop: true}); };
+  byId("dialog-cancel").onclick = event => {
+    // The same stray key must not refuse them either.
+    if (!event.detail && [...STRAY, "passkey"].includes(shownDialog?.kind) && Date.now() - dialogSince < 700) return;
+    answerDialog(false);
+  };
+  byId("dialog-stop").onclick = () => {
+    if (!shownDialog) return;
+    send("dialogResponse", {id: shownDialog.id, accept: false, stop: true});
+    const words = "This page cannot show messages until it loads again";
+    announce(words);
+    setTimeout(() => {
+      if (classic) quietMenu([{label: words}, {icon: "close", title: "Close this notice", run: () => {}}], "messagesStopped");
+      else { tagNote = words; showNote(); }
+    }, 300);
+  };
   byId("dialog").addEventListener("keydown", event => {
     // A key that was already down was meant for the page.
     if (event.repeat && (event.key === "Enter" || (event.key === " " && !(event.target instanceof HTMLInputElement)))) { event.preventDefault(); return; }
@@ -3432,7 +3455,7 @@
         const all = [...byId("tabs").querySelectorAll(".tab")];
         all[(all.indexOf(element) + step + all.length) % all.length]?.focus();
       } else if (event.key === "Enter" || event.key === " ") send("selectTab", {tab: tab.id});
-      else if (event.key === "Delete") send("closeTab", {tab: tab.id});
+      else if (event.key === "Delete") { if (!event.repeat) send("closeTab", {tab: tab.id}); }
       else return;
       event.preventDefault();
     };
