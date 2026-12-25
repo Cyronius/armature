@@ -23,7 +23,7 @@ pub(crate) struct SavedTab {
 
 fn session_url(input: &str) -> Option<Url> {
     match input {
-        "servo:newtab" | "about:blank" => Url::parse(input).ok(),
+        "servo:newtab" | "servo:newtab#settings" | "about:blank" => Url::parse(input).ok(),
         _ => web_url(input),
     }
 }
@@ -70,6 +70,43 @@ impl SavedTab {
             future: urls("future"),
         })
     }
+}
+
+/// The arrangement of a window's tabs without the tabs that are not saved. It counts tabs by
+/// their place, and the interface drops one that does not match the tabs that come back.
+pub(crate) fn lines_of_kept_tabs(mut lines: Value, kept: &[bool]) -> Value {
+    let Some(tabs) = lines["tabs"].as_array().cloned() else {
+        return lines;
+    };
+    if tabs.len() != kept.len() {
+        return lines;
+    }
+    let new_place = |at: usize| kept[..at].iter().filter(|kept| **kept).count();
+    // A tab whose opener is gone hangs from the opener's own opener.
+    let parent = |tab: &Value| {
+        let mut at = tab["p"].as_i64();
+        for _ in 0..tabs.len() {
+            let place = at.and_then(|at| usize::try_from(at).ok());
+            match place.filter(|place| *place < tabs.len()) {
+                Some(place) if kept[place] => return new_place(place) as i64,
+                Some(place) => at = tabs[place]["p"].as_i64(),
+                None => return -1,
+            }
+        }
+        -1
+    };
+    let left: Vec<_> = tabs
+        .iter()
+        .zip(kept)
+        .filter(|(_, kept)| **kept)
+        .map(|(tab, _)| {
+            let mut tab = tab.clone();
+            tab["p"] = parent(&tab).into();
+            tab
+        })
+        .collect();
+    lines["tabs"] = left.into();
+    lines
 }
 
 #[derive(Clone, PartialEq, Serialize)]
@@ -148,6 +185,20 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn arrangement_follows_the_tabs_that_are_kept() {
+        let lines = json!({"groups":[{"name":"Work"},{"name":"Trip"}],
+            "tabs":[{"g":0,"p":-1},{"g":0,"p":0},{"g":0,"p":1},{"g":1,"p":-1},{"g":1,"p":3}]});
+        let kept = lines_of_kept_tabs(lines.clone(), &[true, false, true, true, true]);
+        assert_eq!(
+            kept["tabs"],
+            json!([{"g":0,"p":-1},{"g":0,"p":0},{"g":1,"p":-1},{"g":1,"p":2}])
+        );
+        assert_eq!(kept["groups"], lines["groups"]);
+        assert_eq!(lines_of_kept_tabs(lines.clone(), &[true]), lines);
+        assert_eq!(lines_of_kept_tabs(Value::Null, &[]), Value::Null);
+    }
 
     #[test]
     fn reads_legacy_urls_and_preserves_selection_after_filtering() {

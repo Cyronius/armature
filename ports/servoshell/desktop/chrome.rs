@@ -798,19 +798,22 @@ impl BrowserData {
     }
 
     pub(crate) fn snapshot(&mut self, windows: &[Rc<ServoShellWindow>], exiting: bool) {
-        // A privacy window must not replace the saved session with its own
-        // tabs, nor leave them behind when the window closes.
-        if self.privacy || windows.iter().any(|window| window.is_privacy()) {
+        // The tabs of a privacy window are never saved. Without another window, the session stays
+        // as the last one left it.
+        let mut live = std::collections::HashSet::new();
+        let (private, windows): (Vec<_>, Vec<_>) =
+            windows.iter().partition(|window| window.is_privacy());
+        if self.privacy || windows.is_empty() {
             return;
         }
+        live.extend(private.iter().flat_map(|window| window.webview_ids()));
         let closing_all = windows.iter().all(|window| window.should_close());
         let mut session = Vec::new();
-        let mut live = std::collections::HashSet::new();
+        let mut closed = Vec::new();
         for window in windows {
-            if window.should_close() && !exiting && !closing_all {
-                continue;
-            }
+            let closes = window.should_close() && !exiting && !closing_all;
             let mut tabs = Vec::new();
+            let mut kept = Vec::new();
             let mut selected = 0;
             let active = window.active_webview().map(|view| view.id());
             for id in window.webview_ids() {
@@ -819,6 +822,7 @@ impl BrowserData {
                     // Keep the previous complete snapshot while the first navigation commits.
                     return;
                 };
+                kept.push(entry.is_some());
                 if let Some(tab) = entry {
                     if Some(id) == active {
                         selected = tabs.len();
@@ -838,17 +842,35 @@ impl BrowserData {
                             .map(|chrome| chrome.lines.borrow().clone())
                     })
                     .unwrap_or_default();
-                session.push(SavedWindow {
+                let saved = SavedWindow {
                     tabs,
                     selected,
-                    lines,
-                });
+                    lines: super::session::lines_of_kept_tabs(lines, &kept),
+                };
+                // A window that closes while others stay can be restored later.
+                if closes {
+                    closed.push(saved);
+                } else {
+                    session.push(saved);
+                }
             }
         }
+        let blank = |window: &SavedWindow| {
+            window
+                .tabs
+                .iter()
+                .all(|tab| web_url(tab.url.as_str()).is_none())
+        };
+        closed.retain(|window| !blank(window) && !self.previous.contains(window));
+        let kept_more = !closed.is_empty();
+        for window in closed {
+            self.previous.insert(self.last_run, window);
+        }
+        self.previous.truncate(self.last_run + MAX_OLDER_WINDOWS);
         self.tab_history.retain(|id, _| live.contains(id));
         self.openers.retain(|id, _| live.contains(id));
         self.opening.retain(|id, _| live.contains(id));
-        if self.sessions != session {
+        if self.sessions != session || kept_more {
             self.sessions = session;
             self.save(false);
         }
