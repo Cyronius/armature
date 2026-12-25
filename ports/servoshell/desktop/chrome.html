@@ -4785,7 +4785,14 @@
   window.openBrowserPanel = name => {
     const tab = /^tab(\d|Next|Previous|Last)$/.exec(name)?.[1];
     if (tab) switchTab(tab === "Next" ? 1 : -1, tab === "Last" ? "last" : Number(tab) ? Number(tab) - 1 : null);
-    else if (name === "leave") { if (!quietShown) closeMenu(false); closeBar(false); document.activeElement?.blur(); }
+    else if (name === "leave") {
+      // The home page and Settings are part of the interface, so the keyboard goes round in here.
+      const own = settingsTab ? byId("settings") : home ? byId(classic ? "homepage" : "board") : null, inside = own?.contains(document.activeElement);
+      if (!quietShown) closeMenu(false);
+      closeBar(false);
+      document.activeElement?.blur();
+      if (own) { send("focusChrome"); if (inside) openAddress(); else stopsIn(own)[0]?.focus(); }
+    }
     else if (name === "enter") { if (quietShown && !byId("appmenu").hidden) byId("appmenu").querySelector(".row")?.focus(); else if (surface === "dialog") stopsIn(byId("dialog"))[0]?.focus(); else openAddress(); }
     else if (name === "downloadStarted") { if (classic) noticeDownload(); else if (!barHeld()) openBar("downloads", {focus: false}); }
     else if (name === "tabsStopped") {
