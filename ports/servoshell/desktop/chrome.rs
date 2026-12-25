@@ -2232,6 +2232,14 @@ impl Chrome {
         if back && self.returns_to(view).is_some() {
             return;
         }
+        // A key does no more than its button, which is off when there is nowhere to go.
+        if !(if back {
+            view.can_go_back()
+        } else {
+            view.can_go_forward()
+        }) {
+            return;
+        }
         self.dismiss_dialogs_for(view.id());
         let saved = self.tab_history.borrow().get(&view.id()).cloned();
         let target = saved.flatten().and_then(|tab| {
