@@ -3139,7 +3139,8 @@
     if (!classic || surface === "bar") return;
     // At rest the address reads without its scheme, as a person would say it.
     const host = hostOf(active()?.url), room = Math.max(12, Math.floor((byId("urlbar").clientWidth - 70) / 8));
-    input.value = drafts.get(active()?.id)?.text ?? addressOf(active()).replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "").replace(host, () => hostTail(host, room));
+    const secure = /^https:/.test(active()?.url);
+    input.value = drafts.get(active()?.id)?.text ?? addressOf(active()).replace(/^https:\/\//, "").replace(/\/$/, "").replace(host, () => hostTail(secure ? host.replace(/^www\./, "") : host, room));
     byId("ghost").textContent = "Search or enter address";
     byId("ghost").hidden = Boolean(input.value);
     byId("crumb").hidden = byId("finder").hidden = true;
