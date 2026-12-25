@@ -2892,6 +2892,7 @@
     byId("downloads-button").hidden = !transfers.length;
     const busy = transfers.some(transfer => transfer.active);
     byId("downloads-button").classList.toggle("busy", busy);
+    if (!byId("appmenu").hidden && menuAt?.id === "downloads") downloadsSeen = Date.now();
     const fresh = busy ? [] : transfers.filter(transfer => transfer.finished > downloadsSeen);
     const failed = fresh.some(transfer => !transfer.path), done = fresh.length > 0;
     byId("downloads-button").classList.toggle("failed", failed);
@@ -2940,13 +2941,25 @@
   };
   let downloadsDrawn = "";
   const downloadsMenuRows = () => [...downloadRows().slice(0, 6), null, {icon: "download", title: "Show all downloads", more: true, run: () => openBar("downloads")}];
-  function openDownloadsMenu(keyboard) {
+  function openDownloadsMenu(keyboard, quiet = false) {
     seeDownloads();
     byId("downloads-button").hidden = false;
     const rect = byId("downloads-button").getBoundingClientRect();
     const list = downloadsMenuRows();
     downloadsDrawn = JSON.stringify(list);
-    openMenu(list, {x: rect.right - 300, y: 81, id: "downloads"}, keyboard);
+    openMenu(list, {x: rect.right - 300, y: 81, id: "downloads"}, keyboard, quiet);
+  }
+  // A download that a page starts shows itself, and never takes the keyboard or the typed text.
+  let noticeTimer = 0;
+  function noticeDownload() {
+    if (surface !== "" || !byId("appmenu").hidden) return;
+    openDownloadsMenu(false, true);
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(function put() {
+      const menu = byId("appmenu");
+      if (menu.hidden || menuAt?.id !== "downloads" || menu.contains(document.activeElement)) return;
+      if (menu.matches(":hover")) noticeTimer = setTimeout(put, 1500); else closeMenu(false);
+    }, 6000);
   }
   byId("sidebar-button").innerHTML = svg("drawer");
   byId("sidebar-button").onclick = () => setSettings({sidebar: !settings.sidebar});
@@ -3001,7 +3014,7 @@
     const rect = element.getBoundingClientRect();
     openMenu(list, {x: Math.round(rect.left), y: Math.round(rect.bottom)}, true);
   };
-  function openMenu(list = menuRows(), at = null, keyboard = false) {
+  function openMenu(list = menuRows(), at = null, keyboard = false, quiet = false) {
     menuFrom = keyboard ? document.activeElement : null;
     dismissPopup();
     closeBar(false);
@@ -3011,6 +3024,7 @@
     menu.hidden = false;
     byId("menu-button").setAttribute("aria-expanded", String(!at));
     report();
+    if (quiet) return;
     send("focusChrome");
     // A menu opened with the pointer shows no focus ring until an arrow key is pressed.
     (keyboard ? menu.querySelector(".row") : menu)?.focus();
@@ -4006,7 +4020,7 @@
     if (tab) switchTab(tab === "Next" ? 1 : -1, tab === "Last" ? "last" : Number(tab) ? Number(tab) - 1 : null);
     else if (name === "leave") { closeMenu(false); closeBar(false); document.activeElement?.blur(); }
     else if (name === "enter") { if (surface === "dialog") stopsIn(byId("dialog"))[0]?.focus(); else openBar("root", {address: addressOf(active())}); }
-    else if (name === "downloadStarted") { if (classic) openDownloadsMenu(false); else openBar("downloads", {focus: false}); }
+    else if (name === "downloadStarted") { if (classic) noticeDownload(); else if (!barHeld()) openBar("downloads", {focus: false}); }
     else if (name === "downloads") { openBar("downloads"); send("focusChrome"); }
     else if (name === "bookmarksBar") { if (classic) setSettings({bookmarksBar: !settings.bookmarksBar}); }
     else if (name === "settings") openSettings();
