@@ -3307,6 +3307,29 @@
     };
     return element;
   }
+  // A control that did not change stays, because the engine draws the icons of a new one a frame later.
+  function putIn(parent, nodes) {
+    const stay = new Set(nodes);
+    for (const old of [...parent.childNodes]) if (!stay.has(old)) old.remove();
+    let at = parent.firstChild;
+    for (const node of nodes) if (node === at) at = at.nextSibling; else parent.insertBefore(node, at);
+  }
+  // Rows with the same content share a key, so each key holds a list.
+  function keeper() {
+    let last = new Map(), now = new Map();
+    return {
+      take(key, build) {
+        const node = last.get(key)?.shift() || build();
+        now.set(key, [...(now.get(key) || []), node]);
+        return node;
+      },
+      done() { last = now; now = new Map(); },
+    };
+  }
+  const groupNumbers = new WeakMap();
+  let groupsMet = 0;
+  const numberOf = group => { if (!groupNumbers.has(group)) groupNumbers.set(group, ++groupsMet); return groupNumbers.get(group); };
+  const keptTabs = keeper();
   function renderStrip() {
     const named = groups.length > 1 || groups.some(group => group.name || group.folded);
     const signature = JSON.stringify([themeId, dialogHeld, named, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.title, tab.loading, tab.icon?.length, tab.dialog?.id, placed.get(tab.id)?.group])]);
@@ -3315,7 +3338,7 @@
     const focused = document.activeElement?.closest?.("#tabs .tab, #tabs .group-chip");
     const held = focused?.dataset.tab, heldGroup = focused?.dataset.group;
     const strip = byId("tabs"), scrolled = strip.scrollLeft;
-    strip.replaceChildren();
+    const nodes = [];
     for (const group of groups) {
       const line = members(group);
       if (named) {
@@ -3334,17 +3357,26 @@
           event.preventDefault();
           openMenuAt(chip, groupMenuRows(group));
         };
-        strip.append(chip);
+        nodes.push(chip);
       }
-      for (const tab of drawnTabs(group, line)) strip.append(tabElement(tab, named && routeOf(group)));
+      for (const tab of drawnTabs(group, line)) {
+        const colour = named && routeOf(group);
+        const key = JSON.stringify([tab.id, tab.active, tab.url, tab.title, tab.loading, tab.icon?.length, tab.dialog?.id, tab.active && dialogHeld, colour]);
+        const element = keptTabs.take(key, () => tabElement(tab, colour));
+        element.classList.remove("narrow");
+        element.style.flex = "";
+        nodes.push(element);
+      }
     }
+    keptTabs.done();
+    putIn(strip, nodes);
     // Group names give way first, then the titles of the tabs.
     const drawn = [...strip.querySelectorAll(".tab")], chips = [...strip.querySelectorAll(".group-chip")];
     const short = () => drawn.length * 66 > (windowWidth || 1280) - 100 - chips.reduce((sum, chip) => sum + chip.offsetWidth + 8, 0);
     strip.classList.remove("tight");
     if (chips.length && short()) strip.classList.add("tight");
     if (short()) for (const tab of drawn) tab.classList.add("narrow");
-    if (held) (strip.querySelector(`[data-tab="${held}"]`) || strip.querySelector('.tab[aria-selected="true"]'))?.focus();
+    if (held && !strip.contains(document.activeElement)) (strip.querySelector(`[data-tab="${held}"]`) || strip.querySelector('.tab[aria-selected="true"]'))?.focus();
     if (heldGroup) strip.querySelector(`.group-chip[data-group="${heldGroup}"]`)?.focus();
     if (heldWidth) for (const tab of drawn) tab.style.flex = `0 0 ${heldWidth}px`;
     strip.scrollLeft = scrolled;
@@ -3931,6 +3963,7 @@
   // A row costs time to draw, so a long list grows while it is scrolled.
   const LIST_STEP = 60;
   let sideShown = 0, sideMore = () => {};
+  const keptRows = keeper();
   function renderSidebar() {
     if (!classic || !settings.sidebar || lineDrag?.active) return;
     const side = byId("sidebar");
@@ -3975,7 +4008,10 @@
       return element;
     };
     if (!filtered) sideShown = all.length;
-    list.replaceChildren(...all.slice(0, sideShown).map(drawRow));
+    const icons = themeId + [...iconOf].map(([host, icon]) => host + icon.length).join();
+    const keyOf = row => JSON.stringify([row, icons, sideOver(), row.closeLine && numberOf(row.closeLine), row.group && numberOf(groups.find(group => group.id === row.group) || row)], (name, value) => name === "closeLine" ? undefined : value);
+    putIn(list, all.slice(0, sideShown).map(row => keptRows.take(keyOf(row), () => drawRow(row))));
+    keptRows.done();
     sideMore = () => {
       if (sideShown >= all.length) return;
       list.append(...all.slice(sideShown, sideShown + LIST_STEP).map(drawRow));
