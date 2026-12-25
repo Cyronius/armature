@@ -255,6 +255,7 @@ impl PageDialog {
                     SimpleDialog::Confirm(_) => ("confirm", None),
                     SimpleDialog::Prompt(prompt) => ("prompt", Some(prompt.current_value())),
                 };
+                let value = value.map(|value| value.chars().take(VALUE_LIMIT).collect::<String>());
                 // A page could hold up the interface with a message of many megabytes.
                 let message: String = dialog.message().chars().take(MESSAGE_LIMIT).collect();
                 json!({ "kind": kind, "message": message, "value": value })
@@ -320,7 +321,7 @@ impl PageDialog {
                 let option = |option: &SelectElementOption, grouped: bool| {
                     json!({
                         "id": option.id,
-                        "label": option.label,
+                        "label": option.label.chars().take(LABEL_LIMIT).collect::<String>(),
                         "enabled": !option.is_disabled,
                         "grouped": grouped,
                     })
@@ -1222,6 +1223,8 @@ const MAX_DOWNLOADS: usize = 50;
 
 /// How many characters of a page's message are shown.
 const MESSAGE_LIMIT: usize = 10_000;
+const VALUE_LIMIT: usize = 100_000;
+const LABEL_LIMIT: usize = 1_000;
 /// How many tabs pages can open without another press.
 const PAGE_TABS: u32 = 3;
 
