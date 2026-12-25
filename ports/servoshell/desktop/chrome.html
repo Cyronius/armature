@@ -603,7 +603,7 @@
       <div id="tabs" role="tablist" aria-label="Tabs"></div>
       <button type="button" class="tool" id="newtab-button" aria-label="New tab" title="New tab (Ctrl+T)"></button>
       <button type="button" class="tool" id="tabs-button" hidden aria-label="List all tabs" title="List all tabs (Ctrl+Shift+A)"></button>
-      <span id="privacy-badge" hidden title="Nothing from this window is saved"></span>
+      <span id="privacy-badge" hidden title="Only downloads from this window are saved"></span>
     </div>
     <div id="toolbar" role="toolbar" aria-label="Navigation">
       <div id="nav"></div>
@@ -1698,7 +1698,7 @@
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       ["rename", "renameBookmark"].includes(view) ? ["Enter to save", "Esc to close"] :
       docked ? [leave, "Type for commands"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
-    if (browser.privacy) keys.push("Privacy mode: nothing is saved");
+    if (browser.privacy) keys.push("Privacy mode: only downloads are saved");
     byId("foot").replaceChildren(...(list.length || view === "edit" ? keys : []).map(hint => make("span", "", hint)));
     byId("bar").classList.toggle("blank", classic && !list.length && view !== "edit");
     report();
@@ -2006,7 +2006,7 @@
     } else if (event.key === "Escape") {
       event.preventDefault();
       closeBar();
-    } else if (event.key === "Backspace" && !input.value && view !== "root") {
+    } else if (event.key === "Backspace" && !event.repeat && !input.value && !["root", "find", "rename", "renameBookmark"].includes(view)) {
       event.preventDefault();
       backToRoot();
     }
@@ -3107,10 +3107,12 @@
   }
   // The menu of a page in the toolbar or on the home page.
   const pageMenuRows = (entry, bookmark) => [
-    {icon: "plus", title: "Open in a new tab", run: () => go(entry.url, true)}, null,
+    {icon: "plus", title: "Open in a new tab", run: () => go(entry.url, true)},
+    // A privacy window cannot change what is saved.
+    ...(browser.privacy ? [] : [null,
     bookmark ? {icon: "pencil", title: "Rename this bookmark", keep: true, run: () => { bookmarkRenamed = entry; openBar("renameBookmark", {value: entry.title || entry.url}); }} : false,
     bookmark ? {icon: "close", title: "Remove this bookmark", run: () => removeBookmark(entry)} :
-      {icon: "close", title: "Remove this site from history", run: () => { for (const page of browser.history || []) if (hostOf(page.url) === hostOf(entry.url)) send("removeHistory", {url: page.url}); }},
+      {icon: "close", title: "Remove this site from history", run: () => { for (const page of browser.history || []) if (bareHost(page.url) === bareHost(entry.url)) send("removeHistory", {url: page.url}); }}]),
   ].filter(row => row !== false);
   function withMenu(element, list) {
     element.oncontextmenu = event => event.preventDefault();
