@@ -3137,6 +3137,25 @@
     if (classic && surface === "bar" && view !== "edit" && !byId("urlbar").contains(event.target) && !byId("bar").contains(event.target)) { keepDraft(); closeBar(false); }
   });
   let stripDrawn = "", stripFor = "";
+  // After a press on a close button the tabs keep their width, so that the next one is under the pointer.
+  let heldWidth = 0, letGo = 0;
+  function freeWidth() {
+    clearTimeout(letGo);
+    if (!heldWidth) return;
+    heldWidth = 0;
+    stripDrawn = "";
+    renderStrip();
+  }
+  document.addEventListener("mousemove", event => {
+    if (!heldWidth) return;
+    clearTimeout(letGo);
+    if (event.clientY > 40) freeWidth();
+  });
+  document.addEventListener("mouseout", event => {
+    if (!heldWidth || event.relatedTarget) return;
+    clearTimeout(letGo);
+    letGo = setTimeout(freeWidth, 1500);
+  });
   function tabElement(tab, colour) {
     const element = make("div", "tab");
     const title = titleOf(tab);
@@ -3154,7 +3173,11 @@
     close.tabIndex = -1;
     close.innerHTML = svg("close");
     close.setAttribute("aria-label", "Close " + title);
-    close.onclick = event => { event.stopPropagation(); send("closeTab", {tab: tab.id}); };
+    close.onclick = event => {
+      event.stopPropagation();
+      if (event.detail && !element.classList.contains("narrow")) heldWidth = element.getBoundingClientRect().width;
+      send("closeTab", {tab: tab.id});
+    };
     element.append(close);
     if (colour) {
       const route = make("i", "route");
@@ -3221,6 +3244,7 @@
     if (short()) for (const tab of drawn) tab.classList.add("narrow");
     if (held) (strip.querySelector(`[data-tab="${held}"]`) || strip.querySelector('.tab[aria-selected="true"]'))?.focus();
     if (heldGroup) strip.querySelector(`.group-chip[data-group="${heldGroup}"]`)?.focus();
+    if (heldWidth) for (const tab of drawn) tab.style.flex = `0 0 ${heldWidth}px`;
     strip.scrollLeft = scrolled;
     if (stripFor === active()?.id + "/" + tabs.length + "/" + windowWidth) return;
     stripFor = active()?.id + "/" + tabs.length + "/" + windowWidth;
@@ -4388,6 +4412,7 @@
     tabs = Object.freeze(next.map(tab => Object.freeze(tab)));
     // An untouched address field belongs to the tab it was opened on.
     if (sideOver() && tabs.length > tabCount && tabCount) setSettings({sidebar: false});
+    if (tabs.length > tabCount) heldWidth = 0;
     tabCount = tabs.length;
     const moved = shownTab !== (active()?.id ?? null), left = tabs.find(tab => tab.id === shownTab);
     shownTab = active()?.id ?? null;
