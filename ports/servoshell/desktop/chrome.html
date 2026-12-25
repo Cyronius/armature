@@ -1614,7 +1614,7 @@
     return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most),
       actions: transfer.active && transfer.url ? [{icon: "close", label: "Cancel " + transfer.name, shown: true, run: () => send("cancelDownload", {index})}] : [],
       key: failed ? (cancelled ? "Cancelled · Retry" : (status.length < 26 ? status.replace("Failed: ", "Failed, ") : "Failed") + " · Retry") : saved ? "Saved" + (transfer.bytes ? " · " + fileSize(transfer.bytes) : "") : status, hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
-      loading: transfer.active, reveal: opens ? index : undefined,
+      loading: transfer.active, reveal: opens ? index : undefined, entry: "download" + index,
       run: failed ? () => send("download", {url: transfer.url}) : opens ? () => send("openDownload", {index}) : () => {}};
   }).reverse();
 
@@ -1917,7 +1917,7 @@
     const asked = [view, input.value, listTabs].join("\u0001"), chosenRow = asked === rowsFor ? rows[selected] : null;
     rows = list.filter(row => row.run);
     rowsFor = asked;
-    const kept = chosenRow ? rows.findIndex(row => row.kind === chosenRow.kind && row.title === chosenRow.title && row.close === chosenRow.close && row.sub === chosenRow.sub && row.address === chosenRow.address) : -1;
+    const kept = chosenRow ? rows.findIndex(row => row.kind === chosenRow.kind && row.entry === chosenRow.entry && row.title === chosenRow.title && row.close === chosenRow.close && row.sub === chosenRow.sub && row.address === chosenRow.address) : -1;
     if (kept >= 0) selected = kept;
     // Enter in find must not leave the page, so a search of the web is chosen on purpose.
     else if (view === "find") selected = -1;
