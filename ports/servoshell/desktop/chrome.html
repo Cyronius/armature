@@ -37,7 +37,7 @@
   ::selection { background: var(--selection); color: var(--text); }
   svg { width: 16px; height: 16px; flex: none; display: block; }
 
-  #tag { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px 0 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
+  #tag { position: relative; z-index: 3; display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px 0 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
   #tag svg { width: 12px; height: 12px; color: var(--dim); }
   #tag .spin { width: 12px; height: 12px; }
   #tag[data-plain="true"] svg { color: var(--attention); }
@@ -915,7 +915,8 @@
     const moved = host !== tagHost || tab?.id !== tagTab;
     const wasLoading = tagLoading;
     tagHost = host; tagTab = tab?.id; tagLoading = Boolean(tab?.loading);
-    if (classic || home || settingsTab || surface === "bar" || surface === "corner") return;
+    if (settingsTab && !tab?.pending && surface === "tag") show("");
+    if (classic || home || (settingsTab && !tab?.pending) || surface === "bar" || surface === "corner") return;
     if (!host) {
       clearTimeout(tagTimer);
       if (surface === "tag") show("");
@@ -1336,6 +1337,7 @@
       render();
     } else {
       docked = false;
+      applyDock();
       view = "root";
       byId("crumb").hidden = true;
       show("");
