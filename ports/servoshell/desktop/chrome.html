@@ -1012,15 +1012,33 @@
   // Put a tab in front of another one in the strip, or after the last of a group.
   function placeTab(tabId, groupId, before) {
     const entry = placed.get(tabId);
-    if (!entry || openedFrom(tabId, before)) return;
-    moveTab(tabId, groupId);
-    const beside = before || [...placed.keys()].filter(id => placed.get(id).group === groupId && !openedFrom(tabId, id)).pop();
-    entry.parent = placed.get(beside)?.parent ?? null;
-    send("moveTab", {tab: tabId, before: before || null});
+    if (!entry || before === tabId) return;
+    const within = entry.group === groupId;
+    if (!within) moveTab(tabId, groupId);
+    const line = members(groups.find(group => group.id === groupId)).map(({tab}) => tab.id);
+    const moving = within ? [tabId] : line.filter(id => openedFrom(tabId, id));
+    const order = line.filter(id => !moving.includes(id)), at = order.indexOf(before);
+    order.splice(at < 0 ? order.length : at, 0, ...moving);
+    // The strip draws a tab after the one it was opened from, so a tab that is now in front of its
+    // opener, or away from it, goes to the nearest opener that still holds.
+    const from = new Map(line.map(id => [id, placed.get(id).parent])), path = [];
+    const above = at < 0 ? null : from.get(before);
+    for (const id of order) {
+      let parent = id === tabId && above !== tabId ? above : from.get(id);
+      for (let step = 0; parent && !path.includes(parent); step++) parent = step < line.length ? from.get(parent) : null;
+      placed.get(id).parent = parent || null;
+      path.length = parent ? path.indexOf(parent) + 1 : 0;
+      path.push(id);
+    }
+    const next = tabs.map(tab => tab.id).filter(id => id !== tabId);
+    next.splice(at < 0 ? next.length : next.indexOf(before), 0, tabId);
+    send("moveTab", {tab: tabId, before: at < 0 ? null : before});
+    if (next.filter(id => order.includes(id)).join() !== order.join()) for (const id of order) send("moveTab", {tab: id, before: null});
+    render();
   }
   function shiftTab(tabId, step) {
     const group = groups.find(entry => entry.id === placed.get(tabId)?.group);
-    const line = drawnTabs(group).filter(tab => tab.id === tabId || !openedFrom(tabId, tab.id)), at = line.findIndex(tab => tab.id === tabId);
+    const line = drawnTabs(group), at = line.findIndex(tab => tab.id === tabId);
     if (at + step < 0 || at + step >= line.length) return;
     placeTab(tabId, group.id, (step < 0 ? line[at - 1] : line[at + 2])?.id || null);
   }
