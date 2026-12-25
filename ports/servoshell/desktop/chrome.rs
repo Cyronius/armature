@@ -2451,6 +2451,14 @@ impl Chrome {
             },
             Some("openTab") => {
                 if let Some(url) = requested_url(&request, state) {
+                    if request["behind"] == true {
+                        let url = url.into_url();
+                        let creation = crate::window::TopLevelWebViewCreationRequest::WithUrl(url);
+                        let view = window.create_toplevel_webview(state.clone(), creation);
+                        view.hide();
+                        window.set_needs_update();
+                        return;
+                    }
                     Self::open_tab(window, state, url.into_url());
                     focus_page(window);
                 }

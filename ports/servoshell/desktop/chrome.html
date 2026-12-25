@@ -1402,7 +1402,16 @@
     endDrag();
     send("release");
   });
-  const go = (text, newTab, search = !looksLikeAddress(text)) => { closeBar(false); if (sideOver()) setSettings({sidebar: false}); send(newTab ? "openTab" : "navigate", {url: searchUrl(text, search), search}); };
+  // A press with the middle button or Ctrl opens behind the page, as a link of a page does.
+  const newTabOf = event => event.button === 1 || event.ctrlKey || event.metaKey ? "behind" : false;
+  const go = (text, newTab, search = !looksLikeAddress(text)) => {
+    if (newTab === "behind") {
+      send("openTab", {url: searchUrl(text, search), search, behind: true});
+      if (!classic) { tagNote = "Opened behind this page"; showNote(); }
+      return;
+    }
+    closeBar(false); if (sideOver()) setSettings({sidebar: false}); send(newTab ? "openTab" : "navigate", {url: searchUrl(text, search), search});
+  };
 
   const zoomOf = tab => tab?.zoom || 100;
   const onPage = () => Boolean(active()) && !home && !settingsTab;
@@ -1703,7 +1712,7 @@
       // A row in a tile is reached with Tab and worked with Enter or Space.
       element.setAttribute("role", "button");
       element.tabIndex = 0;
-      element.onclick = event => { if (!suppressClick) row.run(event.ctrlKey || event.metaKey); };
+      element.onclick = event => { if (!suppressClick) row.run(newTabOf(event)); };
       element.onkeydown = event => {
         if (event.target !== element || (event.key !== "Enter" && event.key !== " ")) return;
         event.preventDefault();
@@ -1716,9 +1725,9 @@
       element.setAttribute("role", "option");
       element.setAttribute("aria-selected", String(position === selected));
       element.onmousemove = () => select(position);
-      element.onclick = event => { if (!suppressClick) activate(position, event.ctrlKey || event.metaKey); };
+      element.onclick = event => { if (!suppressClick) activate(position, newTabOf(event)); };
     }
-    if (row.site !== undefined && row.kind !== "station" && !row.close) element.onauxclick = event => { if (event.button === 1) row.run(true); };
+    if (row.site !== undefined && row.kind !== "station" && !row.close) element.onauxclick = event => { if (event.button === 1) row.run("behind"); };
     if (row.hint) element.title = row.hint;
     if (row.group) element.dataset.group = row.group;
     if (row.kind === "station") {
@@ -3272,9 +3281,9 @@
       chip.type = "button";
       chip.title = entry.url;
       chip.append(siteIcon(entry.url), make("span", "title", seen(entry.title) || hostOf(entry.url) || entry.url));
-      chip.onclick = event => go(entry.url, event.ctrlKey || event.metaKey);
+      chip.onclick = event => go(entry.url, newTabOf(event));
       chip.onkeydown = newTabOnCtrlEnter(() => go(entry.url, true));
-      chip.onauxclick = event => { if (event.button === 1) go(entry.url, true); };
+      chip.onauxclick = event => { if (event.button === 1) go(entry.url, "behind"); };
       withMenu(chip, () => pageMenuRows(entry, true));
       bar.append(chip);
     }
