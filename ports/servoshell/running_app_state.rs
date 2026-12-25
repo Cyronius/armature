@@ -915,7 +915,7 @@ impl WebViewDelegate for RunningAppState {
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
         if let Some(headed) = platform_window.as_headed_window() &&
             let Some(chrome) = headed.chrome().as_ref() &&
-            !(chrome.pressed_lately() &&
+            !(chrome.pressed_for_tab() &&
                 window
                     .active_webview()
                     .is_some_and(|active| active.id() == parent_webview.id()))

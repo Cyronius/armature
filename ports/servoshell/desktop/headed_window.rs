@@ -354,8 +354,10 @@ impl HeadedWindow {
                 .is_some_and(|chrome| chrome.is_waiting(view))
     }
 
-    fn note_page_press(&self) {
+    /// `background` tells that a tab this press opens stays behind the page.
+    fn note_page_press(&self, background: bool) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.press_opens_behind.set(background);
             chrome.last_press.set(Some(std::time::Instant::now()));
         }
     }
@@ -557,7 +559,7 @@ impl HeadedWindow {
             .is_some_and(|page| page.id() == webview.id())
         {
             if keyboard_event.event.key == Key::Named(NamedKey::Enter) {
-                self.note_page_press();
+                self.note_page_press(false);
             }
             self.pending_keyboard_events
                 .borrow_mut()
@@ -1155,7 +1157,12 @@ impl HeadedWindow {
                         if chrome_under_pointer.is_none() {
                             // A press on the page puts away whatever the web chrome had open.
                             self.chrome_event("dismiss");
-                            self.note_page_press();
+                            let held = self.modifiers_state.get();
+                            self.note_page_press(
+                                !held.shift_key() &&
+                                    (button == MouseButton::Middle ||
+                                        (button == MouseButton::Left && held.control_key())),
+                            );
                         }
                         self.focus_chrome(&window, chrome_under_pointer.is_some());
                     }

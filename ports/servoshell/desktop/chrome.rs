@@ -1185,6 +1185,8 @@ pub(crate) struct Chrome {
     dialog_pages: RefCell<HashMap<u64, Option<String>>>,
     navigations: RefCell<HashMap<WebViewId, Navigation>>,
     /// When the user last pressed the pointer or Enter on the page.
+    /// The last press was a middle click or Ctrl+click, which opens a tab behind the page.
+    pub(crate) press_opens_behind: Cell<bool>,
     pub(crate) last_press: Cell<Option<std::time::Instant>>,
     /// Where the interface asked to be drawn.
     pub(crate) surface: Cell<Surface>,
@@ -1264,6 +1266,7 @@ impl Chrome {
             asked_pages: RefCell::default(),
             left_unfinished: RefCell::default(),
             press_used: Cell::new(None),
+            press_opens_behind: Cell::new(false),
             recently_closed: RefCell::new(Vec::new()),
             closing_batch: Cell::new(0),
             reopened: RefCell::new(HashMap::new()),
@@ -1310,11 +1313,12 @@ impl Chrome {
         true
     }
 
-    /// Whether the user pressed something on the page, or in its menu, a moment ago.
-    pub(crate) fn pressed_lately(&self) -> bool {
-        self.last_press
-            .get()
-            .is_some_and(|press| press.elapsed() < std::time::Duration::from_secs(5))
+    /// Whether a moment ago the user pressed something that brings a new tab to the front.
+    pub(crate) fn pressed_for_tab(&self) -> bool {
+        !self.press_opens_behind.get() &&
+            self.last_press
+                .get()
+                .is_some_and(|press| press.elapsed() < std::time::Duration::from_secs(5))
     }
 
     pub(crate) fn show_dialog(&self, webview: WebViewId, dialog: PageDialog) {
@@ -1386,6 +1390,7 @@ impl Chrome {
             }
             if matches!(dialog, PageDialog::ContextMenu(..)) {
                 self.last_press.set(Some(std::time::Instant::now()));
+                self.press_opens_behind.set(false);
             }
             if let Some(dialog) = dialog.respond(response) {
                 self.dialogs
