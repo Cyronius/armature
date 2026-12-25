@@ -889,6 +889,10 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   list of downloads, so a window closes without a question while another one stays open. The question comes in the
   window with the keyboard, and it ends a page's fullscreen.
 - **Last tab:** it closes its window as the close button does, so "Reopen closed window" brings the tab back.
+- **Links during a load:** a link pressed while another page is on its way, or after Stop, is followed as soon as the
+  engine can. Its address shows at once.
+- **Addresses on their way:** a restart or a reopened window goes on to an address that had not answered yet.
+- **Find in a narrow window:** it closes the sidebar, because the matches lie under it.
 - **Files:** while a file downloads, the page with its link stays in view and Back does not skip it.
 - **Held keys:** Enter and Space that are held down never answer a page dialog.
 - **Old search words:** Find offers them on another site, but searches only after Enter, because a page can read them.
@@ -906,6 +910,8 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 - **Repeated messages:** from a page's second message on, its dialog offers "Stop messages from this page", until the
   page is loaded again. A stop holds for its site only, so the next site in the tab can speak.
 - **Close with a download under way:** the bar asks once. The first choice, and Escape, keep the window open.
+- **Edges of popups:** place them on whole CSS pixels, and cut them out of the interface with the engine's own rounding,
+  or a thin edge is lost on a scaled screen.
 - **One frame, one change:** a popup shows only when its content is drawn and at its size. Nothing blinks empty.
 
 ### Tips
