@@ -44,7 +44,7 @@ pub fn get_default_url(
                 new_url = cmdline_url;
             },
             (scheme, None, Err(_)) if is_localhost(scheme) || is_domain_like(scheme) => {
-                new_url = ServoUrl::parse(&format!("http://{}:{}", scheme, url.path())).ok();
+                new_url = ServoUrl::parse(&format!("http://{}", url.as_str())).ok();
             },
             _ => {},
         }
@@ -82,7 +82,7 @@ pub(crate) fn location_bar_input_to_url(request: &str, searchpage: &str) -> Opti
     if let Some(url) = input_url {
         match (url.scheme(), url.host(), url.to_file_path()) {
             (scheme, None, Err(_)) if is_localhost(scheme) || is_domain_like(scheme) => {
-                ServoUrl::parse(&format!("http://{}:{}", scheme, url.path())).ok()
+                ServoUrl::parse(&format!("http://{request}")).ok()
             },
             // Words with a colon, such as "todo: milk", parse as an address that nothing can open.
             // One with an "@" can hold a password, which no search engine should get.

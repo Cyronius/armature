@@ -628,6 +628,24 @@ fn test_url_ipv4_address_uses_http() {
 }
 
 #[test]
+fn test_url_host_and_port_keep_query() {
+    let opened = |input| {
+        location_bar_input_to_url(input, "https://search.example/?q=%s")
+            .unwrap()
+            .as_str()
+            .to_owned()
+    };
+    assert_eq!(
+        opened("localhost:8000/a?b=1#c"),
+        "http://localhost:8000/a?b=1#c"
+    );
+    assert_eq!(
+        opened("nas.example.com:81/?q"),
+        "http://nas.example.com:81/?q"
+    );
+}
+
+#[test]
 fn test_url_words_with_colon_are_searched() {
     let searched = |input| {
         let url = location_bar_input_to_url(input, "https://search.example/?q=%s").unwrap();
