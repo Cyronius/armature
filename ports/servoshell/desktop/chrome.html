@@ -1463,7 +1463,8 @@
       // Whoever asked for the tab list wants a tab first, and a search only failing that.
       if (listTabs) section("Open tabs", open);
       list.push({icon: /^[^\s]+\.[^\s]+$|^[a-z][a-z0-9+.-]*:/i.test(text) ? "globe" : "search", title: text, sub: "Open or search", key: "Enter", run: newTab => go(text, newTab)});
-      if (!listTabs) section("Open tabs", open);
+      // With many tabs, the matches leave room for bookmarks and history.
+      if (!listTabs) section("Open tabs", open.slice(0, 6));
       const seen = new Set();
       const pages = [...(browser.bookmarks || []).map(entry => [entry, "Bookmark"]), ...(browser.history || []).map(entry => [entry, "History"])]
         .filter(([entry]) => matches(query, entry.title, entry.url) && !seen.has(entry.url) && seen.add(entry.url)).slice(0, 6);
@@ -1555,7 +1556,7 @@
     }
     return element;
   }
-  let rowsFor = "";
+  let rowsFor = "", rowsDrawn = "";
   function render() {
     // Rows being dragged over must not be replaced under the pointer.
     if ((surface !== "bar" && !boardHome() && !beside()) || lineDrag?.active) return;
@@ -1599,6 +1600,11 @@
       if (row.label) { into.append(make("div", "label", row.label)); continue; }
       if (row.empty) { into.append(make("div", "empty", row.empty)); continue; }
       into.append(rowElement(row, index++));
+    }
+    if (asked !== rowsDrawn) {
+      rowsDrawn = asked;
+      results.scrollTop = 0;
+      if (selected > 0) byId("row-" + selected)?.scrollIntoView({block: "nearest"});
     }
     input.setAttribute("aria-activedescendant", rows.length ? "row-" + selected : "");
     const leave = view === "root" ? "Esc to close" : "Backspace to go back";
@@ -1854,10 +1860,20 @@
   // Nothing here but the field holds text worth selecting, so a drag never starts a selection.
   document.addEventListener("mousedown", event => { if (!(event.target instanceof HTMLInputElement)) event.preventDefault(); });
 
+  let renderWaits = false;
+  function renderNow() {
+    if (!renderWaits) return;
+    renderWaits = false;
+    render();
+  }
+  document.addEventListener("keydown", event => { if (event.key.length > 1) renderNow(); }, true);
   input.oninput = () => {
     // The engine reports an input when the field is pressed, with nothing changed.
     if (pristine && input.value === opened) return;
-    pristine = false; selected = view === "downloads" && !input.value ? -1 : 0; render();
+    pristine = false; selected = view === "downloads" && !input.value ? -1 : 0;
+    byId("ghost").hidden = Boolean(input.value);
+    // Fast typing draws the list once a frame, and a key that uses the list draws it first.
+    if (!renderWaits) { renderWaits = true; requestAnimationFrame(renderNow); }
     if (view === "find") runFind(false, true);
   };
   byId("crumb").onclick = backToRoot;
@@ -2383,6 +2399,8 @@
     else if (dialog.kind === "login") byId(byId("dialog-user").value ? "dialog-password" : "dialog-user").focus();
     else byId(byId("dialog-ok").hidden ? "dialog-cancel" : "dialog-ok").focus();
   }
+  const promptText = new Map();   // dialog -> what was typed in it
+  for (const id of ["dialog-value", "dialog-user"]) byId(id).addEventListener("input", () => { if (shownDialog) promptText.set(shownDialog.id, byId(id).value); });
   const barHeld = () => surface === "bar" && (classic || !pinned || byId("bar").contains(document.activeElement));
   function syncDialog() {
     const tab = active();
@@ -2452,7 +2470,7 @@
         });
         const field = byId("dialog-value");
         field.hidden = dialog.kind !== "prompt";
-        field.value = dialog.value ?? "";
+        field.value = promptText.get(dialog.id) ?? dialog.value ?? "";
         byId("dialog-login").hidden = !login;
         byId("dialog-passkey").hidden = dialog.kind !== "passkey";
         byId("dialog-ok").disabled = false;
@@ -2460,7 +2478,7 @@
         byId("dialog-warning").hidden = !login || dialog.secure;
         const refused = login && lastLogin && lastLogin.tab === tab.id && lastLogin.origin === dialog.origin && Date.now() - lastLogin.at < 60000;
         if (refused) byId("dialog-message").textContent = "The user name or password was not accepted. Try again.";
-        byId("dialog-user").value = refused ? lastLogin.user : "";
+        byId("dialog-user").value = promptText.get(dialog.id) ?? (refused ? lastLogin.user : "");
         byId("dialog-password").value = "";
         byId("dialog-hint").hidden = !permission;
         byId("dialog-hint").textContent = "F6 brings the keyboard here.";
@@ -2678,6 +2696,7 @@
   // ---- the classic layout: tab strip, toolbar, bookmarks toolbar, menu
   const iconNode = name => { const holder = make("span"); holder.innerHTML = svg(name); return holder.firstChild; };
   // The engine can lose a standing icon's picture when other icons are drawn, so they are made again.
+  let iconTimer = 0;
   function refreshIcons() {
     // Replacing the icon under a press would lose its click.
     if (pressed) return;
@@ -2689,7 +2708,6 @@
   function reportClassic() {
     const width = windowWidth, height = windowHeight;
     if (!width || !height) return;
-    refreshIcons();
     if (!sideDragging) sizeSidebar();
     placeClassic(width, height);
     const top = topHeight(), left = sideWidth();
@@ -2705,6 +2723,10 @@
     const wanted = {anchor: "left", width, height: "full", reserve: false, inset: {top, left: sideRoom()}, regions};
     const encoded = JSON.stringify(wanted);
     if (encoded !== reported) {
+      // The engine can lose a picture when a popup changes what is drawn. One refresh follows a
+      // burst of changes, since each one lays out the whole interface again.
+      clearTimeout(iconTimer);
+      iconTimer = setTimeout(refreshIcons, 120);
       reported = encoded;
       send("surface", wanted);
     }
@@ -4118,11 +4140,32 @@
     } else { openBar(VIEWS[name] ? name : "root", {tabs: classic && name === "switcher"}); send("focusChrome"); }
   };
   // What was typed on this tab before comes back as typed text, not as the page's address.
+  let early = "", earlyAt = 0;
+  document.addEventListener("keydown", event => {
+    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.defaultPrevented || document.activeElement !== document.body || surface !== "") return;
+    if (Date.now() - earlyAt > 2000) early = "";
+    early += event.key;
+    earlyAt = Date.now();
+    if (classic && home) openAddress();
+  });
   function openAddress(mark = true) {
+    const ahead = Date.now() - earlyAt < 2000 ? early : "";
+    early = "";
+    if (surface === "bar" && view === "root" && !pristine && input.value) {
+      input.focus();
+      if (mark && !home) input.select();
+      return;
+    }
     const draft = drafts.get(active()?.id)?.text;
     drafts.delete(active()?.id);
     openBar("root", {address: draft || addressOf(active()), mark});
     if (draft) { pristine = false; render(); }
+    if (ahead) {
+      input.value = ahead;
+      pristine = false;
+      input.setSelectionRange(ahead.length, ahead.length);
+      render();
+    }
   }
   window.focusAddress = () => openAddress();
   // ---- the engine shows no title tips, so the interface draws its own
