@@ -2552,8 +2552,12 @@ impl Chrome {
                 };
                 let mut bytes = 0usize;
                 let result = (|| -> Result<PathBuf, String> {
-                    let mut file =
-                        tempfile::NamedTempFile::new_in(&directory).map_err(|e| e.to_string())?;
+                    // A crash can leave this file behind, so its name says what it is.
+                    let mut file = tempfile::Builder::new()
+                        .prefix("Unfinished download ")
+                        .suffix(".part")
+                        .tempfile_in(&directory)
+                        .map_err(|e| e.to_string())?;
                     let mut last_update = std::time::Instant::now();
                     loop {
                         if stop.load(Ordering::Relaxed) {
