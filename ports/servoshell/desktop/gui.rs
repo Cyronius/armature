@@ -3,43 +3,15 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::collections::{HashMap, HashSet};
-#[cfg(any(
-    target_os = "windows",
-    target_os = "linux",
-    target_os = "freebsd",
-    target_os = "macos"
-))]
-use std::fs;
-#[cfg(any(
-    target_os = "windows",
-    target_os = "linux",
-    target_os = "freebsd",
-    target_os = "macos"
-))]
-use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use accesskit::Affine;
 use dpi::PhysicalSize;
-#[cfg(any(
-    target_os = "windows",
-    target_os = "linux",
-    target_os = "freebsd",
-    target_os = "macos"
-))]
-use egui::{FontData, FontFamily};
-use egui::{FontDefinitions, Id, LayerId, PaintCallback, Panel, pos2};
+use egui::{Id, LayerId, PaintCallback, Panel, pos2};
 use egui_glow::{CallbackFn, EguiGlow};
 use egui_winit::EventResponse;
 use euclid::{Point2D, Rect, Scale, Size2D, Vector2D};
-#[cfg(any(
-    target_os = "windows",
-    target_os = "linux",
-    target_os = "freebsd",
-    target_os = "macos"
-))]
-use log::info;
 use servo::{
     DeviceIndependentPixel, DevicePixel, OffscreenRenderingContext, RenderingContext, WebViewId,
 };
@@ -90,107 +62,6 @@ impl egui::Plugin for AccessibilityFocus {
     }
 }
 
-#[cfg(any(
-    target_os = "windows",
-    target_os = "linux",
-    target_os = "freebsd",
-    target_os = "macos"
-))]
-fn load_cjk_fonts(font_candidates: &[(&str, &str)]) -> FontDefinitions {
-    let mut fonts = FontDefinitions::default();
-    let mut loaded_font_names = Vec::new();
-
-    for (path_str, font_name) in font_candidates.iter() {
-        let font_path = Path::new(path_str);
-        if font_path.exists() {
-            match fs::read(font_path) {
-                Ok(bytes) => {
-                    if !fonts.font_data.contains_key(*font_name) {
-                        fonts
-                            .font_data
-                            .insert(font_name.to_string(), Arc::new(FontData::from_owned(bytes)));
-                        loaded_font_names.push(font_name.to_string());
-                        info!("Loaded font: {}", font_name);
-                    }
-                },
-                Err(error) => {
-                    info!("Failed to read font {}: {}", font_name, error);
-                },
-            }
-        }
-    }
-
-    if !loaded_font_names.is_empty() &&
-        let Some(proportional) = fonts.families.get_mut(&FontFamily::Proportional)
-    {
-        proportional.append(&mut loaded_font_names);
-    }
-
-    fonts
-}
-
-#[cfg(target_os = "windows")]
-fn configure_fonts() -> FontDefinitions {
-    load_cjk_fonts(&[
-        (r"C:\Windows\Fonts\malgun.ttf", "Malgun Gothic"), // Korean
-        (r"C:\Windows\Fonts\msyh.ttc", "Microsoft YaHei"), // Chinese + Japanese
-    ])
-}
-
-#[cfg(any(target_os = "linux", target_os = "freebsd"))]
-fn configure_fonts() -> FontDefinitions {
-    load_cjk_fonts(&[
-        (
-            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-            "Noto Sans CJK",
-        ), // Ubuntu/Debian
-        (
-            "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
-            "Noto Sans CJK",
-        ), // Fedora/Arch
-        // FreeBSD splits the Noto CJK fonts into regional subsets
-        (
-            "/usr/local/share/fonts/noto/NotoSansCJKhk-Regular.otf",
-            "Noto Sans CJK HK",
-        ),
-        (
-            "/usr/local/share/fonts/noto/NotoSansCJKjp-Regular.otf",
-            "Noto Sans CJK JP",
-        ),
-        (
-            "/usr/local/share/fonts/noto/NotoSansCJKkr-Regular.otf",
-            "Noto Sans CJK KR",
-        ),
-        (
-            "/usr/local/share/fonts/noto/NotoSansCJKsc-Regular.otf",
-            "Noto Sans CJK SC",
-        ),
-        (
-            "/usr/local/share/fonts/noto/NotoSansCJKtc-Regular.otf",
-            "Noto Sans CJK TC",
-        ),
-        (
-            "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
-            "WenQuanYi Micro Hei",
-        ), // common fallback
-        (
-            "/usr/local/share/fonts/wqy/wqy-microhei.ttc",
-            "WenQuanYi Micro Hei",
-        ), // FreeBSD
-    ])
-}
-
-#[cfg(target_os = "macos")]
-fn configure_fonts() -> FontDefinitions {
-    load_cjk_fonts(&[
-        (
-            "/System/Library/Fonts/AppleSDGothicNeo.ttc",
-            "Apple SD Gothic Neo",
-        ), // Korean
-        ("/System/Library/Fonts/STHeiti Medium.ttc", "STHeiti Medium"), // Chinese + Japanese
-    ])
-}
-
 impl Drop for Gui {
     fn drop(&mut self) {
         self.rendering_context
@@ -217,9 +88,6 @@ impl Gui {
             None,
             false,
         );
-
-        let font_definitions = configure_fonts();
-        context.egui_ctx.set_fonts(font_definitions);
 
         context
             .egui_winit
