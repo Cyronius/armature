@@ -1310,6 +1310,8 @@
     pristine = Boolean(address);
     // Nothing is chosen in the list of downloads, where Enter could open or save a file.
     selected = ["downloads", "bookmarks"].includes(name) ? -1 : 0;
+    // A page can read what is searched in it, so old words wait for Enter on another site.
+    const elsewhere = name === "find" && !value && findSite !== hostOf(active()?.url);
     if (name === "find" && !value) value = lastFind;
     input.value = opened = address || value;
     docked = !classic && (dock || pinned);
@@ -1323,7 +1325,7 @@
     if (!focus) return;
     input.focus();
     if (input.value && mark) input.select();
-    if (name === "find" && value) runFind(false, true);
+    if (name === "find" && value && !elsewhere) runFind(false, true);
   }
   function openDrawer() {
     openBar("root", {dock: true, value: takeDraft()});
@@ -1614,16 +1616,16 @@
   }
   // The page reports where the match is and how many there are, so a miss can say so.
   let findState = {text: "", at: 0, count: 0};
-  let lastFind = "";
+  let lastFind = "", findSite = "";
   // F3 and Ctrl+G repeat the last search, also while the bar is closed.
   function findAgain(backward) {
-    if (!lastFind || home || settingsTab) { openBar("find"); send("focusChrome"); return; }
+    if (!lastFind || home || settingsTab || (findSite !== hostOf(active()?.url) && !(surface === "bar" && view === "find"))) { openBar("find"); send("focusChrome"); return; }
     if (surface === "bar" && view === "find") runFind(backward);
     else if (surface !== "dialog") request("find", {text: lastFind, backward, stay: false}).catch(() => {});
   }
   function runFind(backward, stay = false) {
     const text = input.value;
-    if (text) lastFind = text;
+    if (text) { lastFind = text; findSite = hostOf(active()?.url); }
     if (!text || home || settingsTab) { findState = {text: "", at: 0, count: 0}; return; }
     request("find", {text, backward, stay}).then(result => {
       const [at, count, frames] = Array.isArray(result) ? result : [0, 0];
@@ -1672,7 +1674,7 @@
       if (home || settingsTab) list.push({empty: "Find looks in web pages, and this page is part of Armature."});
       else if (counted && !findState.count) {
         list.push({empty: findState.failed ? "This page cannot be searched." : `No “${input.value}” on this page.` + (findState.frames ? " Find does not look in embedded pages." : "")},
-          {icon: "search", title: `Search the web for “${input.value}”`, run: () => go(input.value)});
+          {icon: "search", title: `Search the web for “${input.value}”`, run: () => go(input.value, false, true)});
       }
     } else if (view === "history") {
       const found = (browser.history || []).filter(entry => matches(query, entry.title, entry.url));
