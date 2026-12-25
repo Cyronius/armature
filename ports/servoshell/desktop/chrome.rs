@@ -1523,6 +1523,27 @@ impl Chrome {
         let active = window.active_webview().map(|view| view.id());
         let openers = state.browser_data.borrow().openers.clone();
         let opening = state.browser_data.borrow().opening.clone();
+        for (id, url) in &opening {
+            let blank = window.webview_by_id(*id).is_some_and(|view| {
+                view.load_status() != LoadStatus::Complete &&
+                    view.url().is_none_or(|url| url.as_str() == "about:blank")
+            });
+            if blank && web_url(url.as_str()).is_some() {
+                self.navigations
+                    .borrow_mut()
+                    .entry(*id)
+                    .or_insert_with(|| Navigation {
+                        started: std::time::Instant::now(),
+                        from: None,
+                        asked: Some(url.clone()),
+                        next: None,
+                        arrived: false,
+                        stopped: false,
+                        stays: None,
+                        rival: None,
+                    });
+            }
+        }
         self.tab_history
             .replace(state.browser_data.borrow().tab_history.clone());
         self.navigations.borrow_mut().retain(|id, navigation| {
@@ -1588,6 +1609,12 @@ impl Chrome {
                             );
                             description
                         });
+                // A tab whose first page was stopped is a new tab again.
+                let emptied = self
+                    .navigations
+                    .borrow()
+                    .get(&id)
+                    .is_some_and(|n| n.stopped && n.from.is_none());
                 json!({
                     "dialog": dialog,
                     "id": id.to_string(),
@@ -1597,7 +1624,10 @@ impl Chrome {
                         url.scheme() == "servo" &&
                             view.load_status() != LoadStatus::Complete &&
                             view.url().is_none_or(|url| url.as_str() == "about:blank")
-                    }).cloned().or_else(|| view.url()).map(|url| url.to_string()),
+                    }).cloned().or_else(|| view.url())
+                        .filter(|url| !(emptied && url.as_str() == "about:blank"))
+                        .map(|url| url.to_string())
+                        .or_else(|| emptied.then(|| "servo:newtab".to_owned())),
                     "title": short_title(&view),
                     "waiting": self.is_waiting(id),
                     "pending": self.navigations.borrow().get(&id)
@@ -1605,6 +1635,7 @@ impl Chrome {
                         .and_then(|navigation| navigation.asked.as_ref())
                         .or_else(|| opening.get(&id).filter(|url| {
                             url.scheme() != "servo" &&
+                                !self.navigations.borrow().get(&id).is_some_and(|n| n.stopped) &&
                                 view.load_status() != LoadStatus::Complete &&
                                 view.url().is_none_or(|url| url.as_str() == "about:blank")
                         }))
@@ -1829,6 +1860,19 @@ impl Chrome {
     pub(crate) fn reload(&self, view: &WebView) {
         self.dismiss_dialogs_for(view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
+        self.navigations
+            .borrow_mut()
+            .entry(view.id())
+            .or_insert(Navigation {
+                started: std::time::Instant::now(),
+                from: view.url(),
+                asked: view.url(),
+                next: None,
+                arrived: false,
+                stopped: false,
+                stays: None,
+                rival: None,
+            });
         view.reload();
     }
 
@@ -1951,7 +1995,19 @@ impl Chrome {
     }
 
     pub(crate) fn load_status_changed(&self, view: &WebView, status: LoadStatus) {
+        let blank = view.url().is_none_or(|url| url.as_str() == "about:blank");
+        let navigation = self.navigations.borrow();
+        let first = navigation.get(&view.id()).is_some_and(|n| n.from.is_none());
+        drop(navigation);
+        // Every new tab starts with an empty page, which is not the one it waits for.
+        if first && blank {
+            return;
+        }
         self.left_unfinished.borrow_mut().remove(&view.id());
+        // A reload that was stopped still arrives, in its own place.
+        self.navigations.borrow_mut().retain(|id, n| {
+            *id != view.id() || !n.stopped || n.from.is_none() || n.from != n.asked
+        });
         // The page for a file that cannot be shown never reports that it started.
         let moved = self
             .navigations
