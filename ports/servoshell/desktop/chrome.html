@@ -91,7 +91,7 @@
   #editor { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px 10px; padding: 14px 16px 16px; }
   #editor label { grid-column: 1; color: var(--dim); }
   #editor input { grid-column: 2; width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); outline: none; caret-color: var(--accent); }
-  #editor input:focus { border-color: var(--accent); }
+  #editor input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   #editor .show { grid-column: 3; height: 28px; padding: 0 10px; border-radius: 6px; background: var(--active); }
   #editor .note { grid-column: 2 / 4; margin-top: -4px; font-size: 12px; color: var(--faint); }
   #editor .error { grid-column: 1 / 4; color: var(--attention); }
@@ -123,7 +123,6 @@
   .row[aria-selected="true"] .sub, .row[aria-selected="true"] .key, .row[aria-selected="true"] .count, .row[aria-selected="true"] .close { color: var(--text-on-active); }
   .star[aria-pressed="true"] svg { fill: currentColor; color: var(--accent); }
   .icon { display: grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1; color: var(--on-tint); }
-  img.icon { border-radius: 3px; }
   .row.dragging { opacity: .5; }
   .row.drop { outline: 2px solid var(--accent); outline-offset: -2px; }
   .close { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 5px; color: var(--faint); }
@@ -144,7 +143,7 @@
   /* On a new tab the interface is the page. The view covers the window and holds a board of
      tiles, with the bar's field at the top, so inside it surfaces may have round corners. */
   body.home #surfaces { position: relative; width: 100vw; height: 100vh; }
-  body.home #bar { position: absolute; z-index: 3; top: 16px; left: 50%; width: var(--home-bar-width); margin-left: calc(var(--home-bar-width) / -2); overflow: hidden; border-top: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+  body.home #bar { position: absolute; z-index: 3; top: 16px; left: 50%; width: var(--home-bar-width); margin-left: calc(var(--home-bar-width) / -2); overflow: hidden; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--ground); }
   body.home #bar.open { box-shadow: 0 14px 36px var(--shadow); }
   body.home #bar:not(.open) #entry { border-bottom: 0; }
   body.home #bar:not(.open) kbd { display: none; }
@@ -204,7 +203,7 @@
   #dialog-origin { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
   #dialog-message { max-height: 240px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   #dialog-value { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); outline: none; caret-color: var(--accent); }
-  #dialog-value:focus, #dialog-login input:focus { border-color: var(--accent); }
+  #dialog-value:focus, #dialog-login input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   #dialog-login { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 10px; }
   #dialog-login label { color: var(--dim); }
   #dialog-login input { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); outline: none; caret-color: var(--accent); }
@@ -212,7 +211,7 @@
   #dialog-hint { font-size: 12px; color: var(--dim); }
   #dialog-passkey { display: flex; flex-direction: column; gap: 8px; }
   #dialog-passkey input[type=password] { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); outline: none; caret-color: var(--accent); }
-  #dialog-passkey input[type=password]:focus { border-color: var(--accent); }
+  #dialog-passkey input[type=password]:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   #pk-meter { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); }
   #pk-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--active); overflow: hidden; }
   #pk-fill { height: 100%; width: 0; }
@@ -1524,7 +1523,7 @@
     } else if (view === "history") {
       const found = (browser.history || []).filter(entry => matches(query, entry.title, entry.url)).slice(0, 60);
       if (found.length) section("History", found.map(entry => historyRow(entry)));
-      else list.push({empty: query ? "Nothing in history matches." : "No pages in history yet."});
+      else list.push({empty: query ? "Nothing in history matches. It holds the last 100 pages." : "No pages in history yet."});
       if ((browser.history || []).length && !query && !browser.privacy) list.push(clearRow());
     } else if (view === "bookmarks") {
       const found = (browser.bookmarks || []).filter(entry => matches(query, entry.title, entry.url));
@@ -1738,7 +1737,7 @@
     input.setAttribute("aria-activedescendant", rows.length ? "row-" + selected : "");
     input.setAttribute("aria-expanded", String(surface === "bar" && rows.length > 0));
     const leave = view === "root" ? "Esc to close" : "Backspace to go back";
-    const keys = view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
+    const keys = view === "find" && rows.length ? ["Enter to search the web", "Esc to close"] : view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       ["rename", "renameBookmark"].includes(view) ? ["Enter to save", "Esc to close"] :
       docked ? [leave, "Type for commands"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
@@ -2044,7 +2043,7 @@
       if (view !== "site") input.focus();
     } else if (event.key === "Enter") {
       event.preventDefault();
-      if (view === "find") runFind(event.shiftKey);
+      if (view === "find" && !rows.length) runFind(event.shiftKey);
       else if (classic && view === "root" && !rows.length) { if (input.value.trim()) go(input.value.trim(), event.ctrlKey || event.metaKey); }
       else activate(selected, event.ctrlKey || event.metaKey);
     } else if (event.key === "Escape") {
@@ -2942,7 +2941,7 @@
     report();
   }
   let pressedField = true;
-  document.addEventListener("mousedown", event => { if (event.button === 2) pressedField = !event.target.closest?.("#homepage"); }, true);
+  document.addEventListener("mousedown", event => { if (event.button === 2) pressedField = !event.target.closest || Boolean(event.target.closest("input, #urlbar, .field")); }, true);
   function openFieldMenu(id, items) {
     if (!pressedField) { send("dialogResponse", {id, accept: false, index: null}); return; }
     closeFieldMenu();
@@ -4093,7 +4092,7 @@
     const edit = (kind, entry) => () => { page.stale = true; openEditor(kind, entry); };
     const visited = (browser.history || []).length;
     body.append(make("h2", "", "Browsing history"),
-      setRow(visited ? `${visited} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : "Clears the recently closed tabs and earlier windows too",
+      setRow(visited >= 100 ? "The last 100 pages are in history, older ones are gone" : visited ? `${visited} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : "Clears the recently closed tabs and earlier windows too",
         setButton(clearArmed ? "Press again to clear" : "Clear history", "clear-history", clearHistory, visited > 0 && !browser.privacy)));
     if (!browser.profileData) {
       body.append(make("h2", "", "Saved data"), make("p", "", browser.privacy ? "A privacy window keeps no saved passwords, cards or addresses." :
