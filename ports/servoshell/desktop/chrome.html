@@ -1583,7 +1583,7 @@
       else { tagNote = "No bookmarks in privacy mode"; showNote(); }
     }
     if (!canBookmark()) return;
-    const url = active()?.url, at = (browser.bookmarks || []).findIndex(entry => entry.url === url);
+    const url = withoutLogin(active()?.url || ""), at = (browser.bookmarks || []).findIndex(entry => entry.url === url);
     if (at >= 0) { if (classic) closeBar(); removeBookmark(browser.bookmarks[at]); return; }
     if (quietShown && menuAt?.id === "removed") closeMenu(false);
     send("bookmark");

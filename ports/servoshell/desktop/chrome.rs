@@ -1284,12 +1284,19 @@ fn bookmark_url(input: &str) -> Option<Url> {
 }
 
 /// The page's title, cut so that a page cannot slow the interface or fill the profile with it.
-fn short_title(view: &WebView) -> Option<String> {
+pub(super) fn short_title(view: &WebView) -> Option<String> {
     let title = view.page_title()?;
     match title.char_indices().nth(300) {
         Some((end, _)) => Some(title[..end].to_owned()),
         None => Some(title),
     }
+}
+
+/// An address for a place that everyone can see, such as the title of the window.
+pub(super) fn address_without_login(mut url: Url) -> String {
+    let _ = url.set_username("");
+    let _ = url.set_password(None);
+    url.as_str().chars().take(300).collect()
 }
 
 fn now_millis() -> u64 {

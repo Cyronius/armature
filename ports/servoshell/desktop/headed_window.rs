@@ -1656,10 +1656,9 @@ impl PlatformWindow for HeadedWindow {
         let title = window
             .active_webview()
             .and_then(|webview| {
-                webview
-                    .page_title()
+                super::chrome::short_title(&webview)
                     .filter(|title| !title.is_empty())
-                    .or_else(|| webview.url().map(|url| url.to_string()))
+                    .or_else(|| webview.url().map(super::chrome::address_without_login))
             })
             .unwrap_or_else(|| INITIAL_WINDOW_TITLE.to_string());
         let title = if window.is_privacy() {
