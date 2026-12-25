@@ -1376,7 +1376,7 @@
     endDrag();
     send("release");
   });
-  const go = (text, newTab, search = !looksLikeAddress(text)) => { closeBar(false); send(newTab ? "openTab" : "navigate", {url: searchUrl(text, search), search}); };
+  const go = (text, newTab, search = !looksLikeAddress(text)) => { closeBar(false); if (sideOver()) setSettings({sidebar: false}); send(newTab ? "openTab" : "navigate", {url: searchUrl(text, search), search}); };
 
   const zoomOf = tab => tab?.zoom || 100;
   const onPage = () => Boolean(active()) && !home && !settingsTab;
@@ -3709,8 +3709,10 @@
       if (event.key === "Escape" && (target === field || row)) {
         event.preventDefault();
         if (target === field && field.value) setFilter("");
-        else if (!home && !settingsTab) send("focusPage");
-        else target.blur();
+        else {
+          target.blur();
+          if (!home && !settingsTab) send("focusPage");
+        }
         return;
       }
       if (stepIntoRow(event)) return;
@@ -4327,9 +4329,12 @@
     const tab = active();
     if (tab && surface === "bar" && view === "root" && !pristine && input.value.trim()) drafts.set(tab.id, {url: tab.url, text: input.value});
   }
+  let tabCount = 0;
   window.updateChrome = next => {
     tabs = Object.freeze(next.map(tab => Object.freeze(tab)));
     // An untouched address field belongs to the tab it was opened on.
+    if (sideOver() && tabs.length > tabCount && tabCount) setSettings({sidebar: false});
+    tabCount = tabs.length;
     const moved = shownTab !== (active()?.id ?? null), left = tabs.find(tab => tab.id === shownTab);
     shownTab = active()?.id ?? null;
     // A page can change the end of its own address at any time, and that is no reason to lose text.
