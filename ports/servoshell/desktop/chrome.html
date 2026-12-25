@@ -1468,7 +1468,7 @@
       clearTimeout(goingTimer);
       goingTimer = setTimeout(() => { going = null; syncUrl(); renderClassic(); }, 1000);
     }
-    closeBar(false); if (sideOver()) setSettings({sidebar: false}); send(newTab ? "openTab" : "navigate", {url: searchUrl(text, search), search});
+    closeBar(false); showPage(); send(newTab ? "openTab" : "navigate", {url: searchUrl(text, search), search});
   };
 
   const zoomOf = tab => tab?.zoom || 100;
@@ -1510,7 +1510,7 @@
     {get label() { return classic ? "Close this tab group" : "Close this line"; }, icon: "close", when: currentGroup, run: () => { const group = currentGroup(); closeBar(); closeLine(group); }},
     {label: () => pinned ? "Unpin the drawer" : "Keep the drawer open", icon: "drawer", when: () => !classic && roomy(), run: () => setPinned(!pinned)},
     {label: () => settings.bookmarksBar ? "Hide the bookmarks toolbar" : "Show the bookmarks toolbar", key: "Ctrl+Shift+B", icon: "bookmark", when: () => classic, run: () => { closeBar(); setSettings({bookmarksBar: !settings.bookmarksBar}); }},
-    {label: () => settings.sidebar ? "Hide the sidebar" : "Show the sidebar", icon: "drawer", when: () => classic, run: () => { closeBar(); setSettings({sidebar: !settings.sidebar}); }},
+    {label: () => sideOpen() ? "Hide the sidebar" : "Show the sidebar", icon: "drawer", when: () => classic, run: () => { closeBar(); toggleSide(); }},
     {label: () => classic ? "Use the chromeless layout" : "Use the classic layout", icon: "page", run: () => { closeBar(); setSettings({layout: classic ? "chromeless" : "classic"}); }},
     {label: () => arranging ? "Finish arranging tiles" : "Arrange tiles", icon: "grip", when: () => boardHome(), run: () => { closeBar(); toggleArranging(); }},
   ];
@@ -3039,10 +3039,16 @@
   const boardHome = () => home && !classic;
   const topHeight = () => classic ? 82 + (settings.bookmarksBar ? 30 : 0) : 0;
   // A narrow window has no room for both, so there the sidebar covers the page until it is closed.
-  const sideOver = () => classic && settings.sidebar && windowWidth > 0 && windowWidth < 520;
-  const showPage = () => { if (sideOver()) setSettings({sidebar: false}); };
+  // In a narrow window the sidebar covers the page, so it opens and closes for that window alone.
+  let sideShut = true;
+  const narrowSide = () => windowWidth > 0 && windowWidth < 520;
+  const sideOpen = () => Boolean(settings.sidebar) && !(sideShut && narrowSide());
+  const sideOver = () => classic && sideOpen() && narrowSide();
+  const closeSide = () => { if (narrowSide()) { sideShut = true; applySettings(); } else setSettings({sidebar: false}); };
+  const toggleSide = () => { if (sideOpen()) closeSide(); else { sideShut = false; setSettings({sidebar: true}); } };
+  const showPage = () => { if (sideOver()) closeSide(); };
   const sideRoom = () => sideOver() ? 0 : sideWidth();
-  const sideWidth = () => sideOver() ? windowWidth : classic && settings.sidebar ? Math.max(200, Math.min(Number(settings.sidebarWidth) || 280, Math.floor((windowWidth || 1280) / 2))) : 0;
+  const sideWidth = () => sideOver() ? windowWidth : classic && sideOpen() ? Math.max(200, Math.min(Number(settings.sidebarWidth) || 280, Math.floor((windowWidth || 1280) / 2))) : 0;
   const routeOf = group => theme.colors.routes[COLOURS.indexOf(group.colour)] || group.colour;
   const systemDark = () => browser.systemTheme ? browser.systemTheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   // "site:example.com cats" and "todo: milk" are words, as they are for the shell.
@@ -3570,10 +3576,10 @@
       byId("downloads-button").innerHTML = svg(failed ? "info" : done ? "downloaded" : "download");
       byId("downloads-button").title = failed ? "A download failed" : done ? "Download finished" : "Downloads (Ctrl+J)";
     }
-    byId("sidebar-button").setAttribute("aria-pressed", String(Boolean(settings.sidebar)));
+    byId("sidebar-button").setAttribute("aria-pressed", String(sideOpen()));
     byId("bookbar").hidden = !settings.bookmarksBar;
     document.body.classList.toggle("bookbar", Boolean(settings.bookmarksBar));
-    byId("sidebar").hidden = !settings.sidebar;
+    byId("sidebar").hidden = !sideOpen();
     syncUrl();
     renderBookbar();
     renderSidebar();
@@ -3644,7 +3650,7 @@
     putAwayLater(id, wait);
   }
   byId("sidebar-button").innerHTML = svg("drawer");
-  byId("sidebar-button").onclick = () => setSettings({sidebar: !settings.sidebar});
+  byId("sidebar-button").onclick = () => toggleSide();
   byId("menu-button").innerHTML = MARK;
   byId("menu-button").onclick = () => toggleMenu(byKeyboard);
 
@@ -3659,7 +3665,7 @@
       command("Passwords, cards and addresses"), null,
       command("Find in page"), onPage() && {icon: "page", title: "Zoom", key: zoomOf(active()) + "%", more: true, run: () => openBar("commands", {value: "zoom"})}, command("Save this page as HTML"), command("Fullscreen"), null,
       {icon: "bookmark", title: settings.bookmarksBar ? "Hide bookmarks toolbar" : "Show bookmarks toolbar", key: "Ctrl+Shift+B", run: () => setSettings({bookmarksBar: !settings.bookmarksBar})},
-      {icon: "drawer", title: settings.sidebar ? "Hide sidebar" : "Show sidebar", run: () => setSettings({sidebar: !settings.sidebar})}, null,
+      {icon: "drawer", title: sideOpen() ? "Hide sidebar" : "Show sidebar", run: () => toggleSide()}, null,
       {icon: "settings", title: "Settings", run: openSettings},
       {icon: "search", title: "All commands", more: true, run: () => openBar("commands")},
     ].filter(entry => entry === null || (entry && (entry.title || available(entry)))).map(entry => entry && (entry.title ? entry : commandRow(entry)));
@@ -3687,6 +3693,7 @@
   }
   // Put the sidebar on a panel with the keyboard in it.
   function openSide(panel) {
+    sideShut = false;
     setSettings({sidebar: true, sidebarPanel: panel});
     send("focusChrome");
     setTimeout(() => (byId("side-filter")?.getClientRects().length ? byId("side-filter") : byId("sidebar").querySelector(".row"))?.focus(), 0);
@@ -3847,7 +3854,7 @@
     if (sideDragging) {
       endSidebarDrag();
       send("release");
-    } else if (classic && settings.sidebar) {
+    } else if (classic && sideOpen()) {
       // A tab dropped on a line moves without a state update, so the list is checked again.
       setTimeout(renderSidebar, 0);
     }
@@ -3960,7 +3967,7 @@
     close.title = "Close the sidebar";
     close.setAttribute("aria-label", "Close the sidebar");
     close.innerHTML = svg("close");
-    close.onclick = () => { setSettings({sidebar: false}); if (!home && !settingsTab) send("focusPage"); };
+    close.onclick = () => { closeSide(); if (!home && !settingsTab) send("focusPage"); };
     head.append(group, close);
 
     const filter = make("div", "side-filter"), field = make("input"), prompt = make("label"), clear = make("button", "close");
@@ -4018,7 +4025,7 @@
         if (target === field && field.value) setFilter("");
         else {
           target.blur();
-          if (sideOver()) setSettings({sidebar: false});
+          showPage();
           if (!home && !settingsTab) send("focusPage");
         }
         return;
@@ -4040,7 +4047,7 @@
   let sideShown = 0, sideCurrent = "", sideMore = () => {};
   const keptRows = keeper();
   function renderSidebar() {
-    if (!classic || !settings.sidebar || lineDrag?.active) return;
+    if (!classic || !sideOpen() || lineDrag?.active) return;
     const side = byId("sidebar");
     if (!side.firstChild) buildSidebar(side);
     if (!sideDragging) { side.classList.toggle("wide", sideWidth() >= 300); side.classList.toggle("mid", sideWidth() >= 260 && sideWidth() < 300); }
@@ -4078,7 +4085,7 @@
       if (row.empty) return make("div", "empty", row.empty);
       // Over the page, the sidebar has done its work once a tab or a page is picked.
       const picks = sideOver() && (row.kind === "station" || row.site !== undefined);
-      const element = rowElement(picks ? {...row, run: newTab => { row.run(newTab); setSettings({sidebar: false}); }} : row);
+      const element = rowElement(picks ? {...row, run: newTab => { row.run(newTab); closeSide(); }} : row);
       if (row.current) element.setAttribute("aria-current", "true");
       return element;
     };
@@ -4136,8 +4143,8 @@
   function homeStarters() {
     return [
       {icon: "search", label: "Go to a page", hint: "Press the star there to keep it here.", run: () => openBar("root", {address: ""})},
-      settings.sidebar ?
-        {icon: "drawer", label: "Hide the sidebar", hint: "Give pages the full width.", run: () => setSettings({sidebar: false})} :
+      sideOpen() ?
+        {icon: "drawer", label: "Hide the sidebar", hint: "Give pages the full width.", run: () => closeSide()} :
         {icon: "drawer", label: "Open the sidebar", hint: "Tabs and history at the side.", run: () => setSettings({sidebar: true})},
       {icon: "settings", label: "Choose a theme", hint: "Twelve looks, light to dark.", run: () => openSettings("appearance")},
     ];
@@ -4648,7 +4655,7 @@
     const sent = going && tabs.find(tab => tab.id === going.id);
     if (going && (!sent || sent.pending || sent.url !== going.from)) going = null;
     // An untouched address field belongs to the tab it was opened on.
-    if (sideOver() && tabs.length > tabCount && tabCount) setSettings({sidebar: false});
+    if (tabs.length > tabCount && tabCount) showPage();
     if (tabs.length > tabCount) heldWidth = 0;
     tabCount = tabs.length;
     const moved = shownTab !== (active()?.id ?? null), left = tabs.find(tab => tab.id === shownTab);
@@ -4742,6 +4749,7 @@
     document.body.classList.toggle("privacy", Boolean(state.privacy));
     const [width, height] = state.window || [];
     windowWidth = width || windowWidth;
+    if (!narrowSide()) sideShut = false;
     windowHeight = height || windowHeight;
     if (width) document.documentElement.style.setProperty("--bar-width", Math.min(640, width) + "px");
     if (height) document.documentElement.style.setProperty("--bar-height", Math.max(160, Math.min(520, height - 80)) + "px");
@@ -4866,7 +4874,7 @@
     else if (name === "settings") openSettings();
     else if (name === "bookmark") toggleBookmark();
     else if (classic && (name === "history" || name === "bookmarks")) {
-      if (settings.sidebar && settings.sidebarPanel === name) { setSettings({sidebar: false}); if (!home && !settingsTab) send("focusPage"); }
+      if (sideOpen() && settings.sidebarPanel === name) { closeSide(); if (!home && !settingsTab) send("focusPage"); }
       else openSide(name);
     } else { openBar(VIEWS[name] ? name : "root", {tabs: classic && name === "switcher"}); send("focusChrome"); }
   };
