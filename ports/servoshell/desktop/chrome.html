@@ -1798,6 +1798,8 @@
     rowsFor = asked;
     const kept = chosenRow ? rows.findIndex(row => row.kind === chosenRow.kind && row.title === chosenRow.title && row.close === chosenRow.close && row.sub === chosenRow.sub && row.address === chosenRow.address) : -1;
     if (kept >= 0) selected = kept;
+    // Enter in find must not leave the page, so a search of the web is chosen on purpose.
+    else if (view === "find") selected = -1;
     if (docked && !input.value && view === "root" && !byId("bar").contains(document.activeElement)) selected = Math.max(0, rows.findIndex(row => row.current));
     selected = Math.min(selected, Math.max(rows.length - 1, 0));
     const fixed = byId("fixed"), held = heldIn(results);
@@ -1820,7 +1822,7 @@
     input.setAttribute("aria-activedescendant", rows.length && selected >= 0 ? "row-" + selected : "");
     input.setAttribute("aria-expanded", String(surface === "bar" && rows.length > 0));
     const leave = view === "root" ? pinned ? "Esc to return to the page" : "Esc to close" : "Backspace to go back";
-    const keys = view === "find" && rows.length ? ["Enter to search the web", "Esc to close"] : view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
+    const keys = view === "find" && rows.length ? ["Arrows to choose the web search", "Esc to close"] : view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       ["rename", "renameBookmark"].includes(view) ? ["Enter to save", "Esc to close"] :
       view === "closing" ? ["Arrows to move", "Enter to choose"] : docked ? [leave, "Arrows to move"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
@@ -2130,7 +2132,7 @@
       if (view !== "site") input.focus();
     } else if (event.key === "Enter") {
       event.preventDefault();
-      if (view === "find" && !rows.length) runFind(event.shiftKey);
+      if (view === "find" && selected < 0) runFind(event.shiftKey);
       else if (classic && view === "root" && !rows.length) { if (input.value.trim()) go(input.value.trim(), event.ctrlKey || event.metaKey); }
       else activate(selected, event.ctrlKey || event.metaKey);
     } else if (event.key === "Escape") {
