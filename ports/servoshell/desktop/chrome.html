@@ -1279,6 +1279,7 @@
     dismissPopup();
     if (name === "find" && view === "find" && surface === "bar" && input.value) { input.focus(); input.select(); return; }
     if (classic) closeMenu(false);
+    nameBack = classic && ["rename", "renameBookmark"].includes(name) ? wayBack(document.activeElement) || menuBack : null;
     if (name !== "root") keepDraft();
     view = name;
     listTabs = tabs;
@@ -1303,7 +1304,7 @@
   function openDrawer() {
     openBar("root", {dock: true, value: takeDraft()});
   }
-  let renaming = null, bookmarkRenamed = null;
+  let renaming = null, bookmarkRenamed = null, nameBack = null;
   const openRename = group => { renaming = group; openBar("rename", {value: group.name || suggestedName(members(group))}); };
   // In Classic a finished task gives the field back to the page's address.
   const doneNaming = () => classic ? closeBar() : openBar("root");
@@ -1323,6 +1324,8 @@
   function closeBar(returnFocus = true) {
     if (surface !== "bar") return;
     if (view === "closing") send("keepOpen");
+    const back = nameBack;
+    nameBack = null;
     input.blur();
     forgetEditor();
     if (!classic && (pinned || home)) {
@@ -1347,7 +1350,8 @@
       syncUrl();
     }
     // On a new tab this view is the page, so the keyboard stays with it.
-    if (returnFocus && !home && !settingsTab) send("focusPage");
+    if (returnFocus && back?.()) back().focus();
+    else if (returnFocus && !home && !settingsTab) send("focusPage");
     updateTag();
     syncDialog();
   }
@@ -1747,6 +1751,7 @@
         event.preventDefault();
         // What the row opens must not take the same key press as its own.
         event.stopPropagation();
+        if (event.repeat) return;
         row.run(event.ctrlKey || event.metaKey);
       };
     } else {
@@ -1812,6 +1817,8 @@
       button.title = action.label;
       button.setAttribute("aria-label", action.label);
       button.onclick = event => { event.stopPropagation(); action.run(); };
+      // The next row's button takes the keyboard, so a key that is held must not press that one too.
+      button.onkeydown = event => { if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault(); };
       element.append(button);
     }
     if (row.close || row.closeLine) {
@@ -3532,13 +3539,25 @@
     send("focusChrome");
     setTimeout(() => (byId("side-filter")?.getClientRects().length ? byId("side-filter") : byId("sidebar").querySelector(".row"))?.focus(), 0);
   }
-  let menuAt = null, menuFrom = null, quietShown = false;
+  let menuAt = null, menuBack = null, quietShown = false;
+  // How to find a control again that had the keyboard, also after its list was drawn again.
+  function wayBack(element) {
+    if (!element?.closest || element === document.body || element === input || byId("appmenu").contains(element)) return null;
+    const tab = element.closest("#tabs .tab")?.dataset.tab, row = element.closest("#sidebar .row");
+    const at = row ? [...byId("sidebar").querySelectorAll(".row")].indexOf(row) : -1;
+    return () => {
+      if (element.isConnected && element.getClientRects().length) return element.closest("#sidebar .row") || element;
+      if (tab) return byId("tabs").querySelector(`[data-tab="${tab}"]`) || byId("tabs").querySelector('.tab[aria-selected="true"]');
+      const rows = byId("sidebar").querySelectorAll(".row");
+      return at >= 0 && byId("sidebar").getClientRects().length ? rows[Math.min(at, rows.length - 1)] : null;
+    };
+  }
   const openMenuAt = (element, list) => {
     const rect = element.getBoundingClientRect();
     openMenu(list, {x: Math.round(rect.left), y: Math.round(rect.bottom)}, true);
   };
   function openMenu(list = menuRows(), at = null, keyboard = false, quiet = false) {
-    menuFrom = keyboard ? document.activeElement : null;
+    menuBack = keyboard ? wayBack(document.activeElement) : null;
     dismissPopup();
     keepDraft();
     closeBar(false);
@@ -3564,10 +3583,13 @@
       if (!row) { menu.append(document.createElement("hr")); continue; }
       if (row.label) { menu.append(make("div", "menu-label", row.label)); continue; }
       const element = rowElement({...row, run: newTab => {
+        const back = menuBack;
         closeMenu(false);
         row.run(newTab);
-        if (row.keep || surface === "bar" || home || settingsTab || !byId("appmenu").hidden) return;
-        if (surface === "dialog" && shownDialog?.kind !== "permission") focusDialog(); else send("focusPage");
+        if (row.keep || surface === "bar" || (!byId("appmenu").hidden && !quietShown)) return;
+        if (surface === "dialog" && shownDialog?.kind !== "permission") focusDialog();
+        else if (back?.()) back().focus();
+        else if (!home && !settingsTab) send("focusPage");
       }});
       element.setAttribute("role", "menuitem");
       menu.append(element);
@@ -3582,7 +3604,10 @@
     const at = [...list.querySelectorAll(".row")].indexOf(row), label = now === row ? "" : now.getAttribute("aria-label");
     return (rest = list) => {
       const again = list.querySelectorAll(".row")[at];
-      (label ? [...(again?.querySelectorAll("button") || [])].find(button => button.getAttribute("aria-label") === label) || rest : again || rest).focus();
+      const button = label && [...(again?.querySelectorAll("button") || [])].find(entry => entry.getAttribute("aria-label") === label);
+      // The buttons of a row show only while the row has the pointer or the keyboard.
+      if (button) again.focus();
+      (label ? button || rest : again || rest).focus();
     };
   }
   function closeMenu(returnFocus = true) {
@@ -3591,8 +3616,9 @@
     byId("menu-button").setAttribute("aria-expanded", "false");
     report();
     if (returnFocus && surface === "dialog" && shownDialog?.kind !== "permission") focusDialog();
+    else if (returnFocus && menuBack?.()) menuBack().focus();
     else if (returnFocus && !home && !settingsTab) send("focusPage");
-    else if (returnFocus) (menuFrom?.isConnected && menuFrom !== document.body ? menuFrom : home && classic ? input : byId("menu-button")).focus();
+    else if (returnFocus) (home && classic ? input : byId("menu-button")).focus();
     syncDialog();
   }
   const toggleMenu = keyboard => byId("appmenu").hidden || menuAt ? openMenu(menuRows(), null, keyboard) : closeMenu();
@@ -3611,7 +3637,7 @@
     if (event.key === "Escape") { event.stopPropagation(); closeMenu(); }
     else if (event.key === "Tab") {
       closeMenu(false);
-      (menuFrom?.isConnected && menuFrom !== document.body ? menuFrom : byId("menu-button")).focus();
+      (menuBack?.() || byId("menu-button")).focus();
     } else if (next !== undefined) items[(next + items.length) % items.length]?.focus();
     else return;
     event.preventDefault();
@@ -3890,7 +3916,8 @@
     sidePart(".side-foot").hidden = filtered;
     const list = sidePart(".side-list");
     list.setAttribute("aria-label", label);
-    const place = [...list.querySelectorAll(".row")].indexOf(document.activeElement), scroll = moved ? 0 : list.scrollTop;
+    const held = moved ? null : wayBack(document.activeElement), keep = list.contains(document.activeElement) && heldIn(list);
+    const scroll = moved ? 0 : list.scrollTop;
     if (moved) sideShown = LIST_STEP;
     const all = sideRows(panel, query), drawRow = row => {
       if (row.label) return make("div", "label", row.label);
@@ -3910,10 +3937,7 @@
     };
     list.onscroll = () => { if (list.scrollTop + list.clientHeight > list.scrollHeight - 300) sideMore(); };
     list.scrollTop = scroll;
-    if (place >= 0) {
-      const rows = list.querySelectorAll(".row");
-      rows[Math.min(place, rows.length - 1)]?.focus();
-    }
+    if (keep && held) keep(held() || byId("side-filter"));
   }
   // ==== end sidebar ====
 
