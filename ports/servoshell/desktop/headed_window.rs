@@ -433,6 +433,8 @@ impl HeadedWindow {
     }
 
     pub(crate) fn focus_new_tab_address(&self, window: &ServoShellWindow) {
+        // The interface cannot take the keyboard while a page fills the screen.
+        self.leave_page_fullscreen(window);
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             self.focus_chrome(window, true);
             chrome.address_focus_pending.set(true);
