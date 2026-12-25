@@ -599,6 +599,17 @@ impl RunningAppState {
             .cloned()
     }
 
+    /// Whether the window of a page belongs to the interface and its tabs.
+    fn has_tabs(&self, _webview: &WebView) -> bool {
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        return self
+            .platform_window_for_webview(_webview)
+            .as_headed_window()
+            .is_some_and(|headed| headed.chrome().is_some());
+        #[cfg(any(target_os = "android", target_env = "ohos"))]
+        false
+    }
+
     pub(crate) fn window_for_webview(&self, webview: &WebView) -> Rc<ServoShellWindow> {
         self.maybe_window_for_webview(webview)
             .unwrap_or_else(|| panic!("Looking for unexpected WebView: {:?}", webview.id()))
@@ -865,11 +876,18 @@ impl WebViewDelegate for RunningAppState {
     }
 
     fn request_move_to(&self, webview: WebView, new_position: DeviceIntPoint) {
+        // A page is one tab of the window, so the window is not its own to move.
+        if self.has_tabs(&webview) {
+            return;
+        }
         self.platform_window_for_webview(&webview)
             .set_position(new_position);
     }
 
     fn request_resize_to(&self, webview: WebView, requested_outer_size: DeviceIntSize) {
+        if self.has_tabs(&webview) {
+            return;
+        }
         self.platform_window_for_webview(&webview)
             .request_resize(&webview, requested_outer_size);
     }
@@ -897,6 +915,13 @@ impl WebViewDelegate for RunningAppState {
         }
 
         let platform_window = window.platform_window();
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        if let Some(headed) = platform_window.as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref() &&
+            !chrome.may_open_tab()
+        {
+            return;
+        }
         let webview = request
             .builder(platform_window.rendering_context())
             .hidpi_scale_factor(platform_window.hidpi_scale_factor())

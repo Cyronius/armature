@@ -4555,6 +4555,10 @@
     else if (name === "leave") { if (!quietShown) closeMenu(false); closeBar(false); document.activeElement?.blur(); }
     else if (name === "enter") { if (quietShown && !byId("appmenu").hidden) byId("appmenu").querySelector(".row")?.focus(); else if (surface === "dialog") stopsIn(byId("dialog"))[0]?.focus(); else openBar("root", {address: addressOf(active())}); }
     else if (name === "downloadStarted") { if (classic) noticeDownload(); else if (!barHeld()) openBar("downloads", {focus: false}); }
+    else if (name === "tabsStopped") {
+      if (classic) quietMenu([{label: "Armature stopped a page that opened many tabs"}, {icon: "close", title: "Close this notice", run: () => {}}], "tabsStopped");
+      else { tagNote = "Stopped a page that opened many tabs"; showNote(); }
+    }
     else if (name === "downloads") { openBar("downloads"); send("focusChrome"); }
     else if (name === "bookmarksBar") { if (classic) setSettings({bookmarksBar: !settings.bookmarksBar}); }
     else if (name === "settings") openSettings();

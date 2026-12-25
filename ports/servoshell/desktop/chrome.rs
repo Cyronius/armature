@@ -1088,6 +1088,9 @@ const KEEP_FOCUS: &str = r#"(() => {
     }, {once: true});
 })()"#;
 
+/// How many tabs pages can open without another press.
+const PAGE_TABS: u32 = 3;
+
 /// The engine shows this page in place of a file it cannot display.
 const PAGE_KIND: &str = r#"(function() {
     const body = document.body;
@@ -1230,6 +1233,8 @@ pub(crate) struct Chrome {
     /// The last press was a middle click or Ctrl+click, which opens a tab behind the page.
     pub(crate) press_opens_behind: Cell<bool>,
     pub(crate) last_press: Cell<Option<std::time::Instant>>,
+    /// How many tabs pages opened since that press.
+    pub(crate) page_tabs: Cell<u32>,
     /// Where the interface asked to be drawn.
     pub(crate) surface: Cell<Surface>,
     /// The size of the window's content area, which the interface needs to size its surfaces.
@@ -1327,6 +1332,7 @@ impl Chrome {
             distrusted: state.browser_data.borrow().distrusted.clone(),
             dialog_pages: RefCell::new(HashMap::new()),
             last_press: Cell::new(None),
+            page_tabs: Cell::new(0),
             surface: Cell::default(),
             window_size: Cell::default(),
             lines: RefCell::new(Value::Null),
@@ -1433,6 +1439,16 @@ impl Chrome {
                 .is_some_and(|press| press.elapsed() < std::time::Duration::from_secs(5))
     }
 
+    /// Whether a page can open one more tab. A press starts the count again.
+    pub(crate) fn may_open_tab(&self) -> bool {
+        let count = self.page_tabs.get() + 1;
+        self.page_tabs.set(count);
+        if count == PAGE_TABS + 1 {
+            self.open_panel("tabsStopped");
+        }
+        count <= PAGE_TABS
+    }
+
     pub(crate) fn show_dialog(&self, webview: WebViewId, dialog: PageDialog) {
         let dialog = match dialog {
             PageDialog::Simple(message) => {
@@ -1510,6 +1526,7 @@ impl Chrome {
             }
             if matches!(dialog, PageDialog::ContextMenu(..)) {
                 self.last_press.set(Some(std::time::Instant::now()));
+                self.page_tabs.set(0);
                 self.press_opens_behind.set(false);
             }
             if let Some(dialog) = dialog.respond(response) {
