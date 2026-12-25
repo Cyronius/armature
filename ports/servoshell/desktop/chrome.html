@@ -794,7 +794,10 @@
   const SETTINGS_URL = "servo:newtab#settings";
   // A sign-in written into an address stays out of sight.
   const failedPage = () => Boolean(active()?.failed);
-  const addressOf = tab => tab?.pending ? withoutLogin(tab.pending) : !tab?.url || tab.url === "servo:newtab" || tab.url === SETTINGS_URL ? "" : withoutLogin(tab.url);
+  // What was just sent off shows until the shell names it as the address on its way.
+  let going = null, goingTimer = 0;
+  const onItsWay = tab => tab?.pending || (tab && going?.id === tab.id ? going.url : "");
+  const addressOf = tab => onItsWay(tab) ? withoutLogin(onItsWay(tab)) : !tab?.url || tab.url === "servo:newtab" || tab.url === SETTINGS_URL ? "" : withoutLogin(tab.url);
   const withoutLogin = url => url.replace(/^(https?:\/\/)[^\/?#]*@/, "$1");
   const titleOf = tab => tab.url === SETTINGS_URL ? "Settings" : tab.url === "servo:newtab" ? "New tab" : tab.loading && tab.url === "about:blank" ? "Loading" : seen(tab.title) || addressOf(tab) || "New tab";
   // A title of invisible characters would leave the tab blank.
@@ -1460,6 +1463,11 @@
       return;
     }
     if (!newTab) drafts.delete(active()?.id);
+    if (!newTab && active() && !/^(javascript|data):/i.test(text)) {
+      going = {id: active().id, from: active().url, url: searchUrl(text, search)};
+      clearTimeout(goingTimer);
+      goingTimer = setTimeout(() => { going = null; syncUrl(); renderClassic(); }, 1000);
+    }
     closeBar(false); if (sideOver()) setSettings({sidebar: false}); send(newTab ? "openTab" : "navigate", {url: searchUrl(text, search), search});
   };
 
@@ -1549,7 +1557,7 @@
     setTimeout(() => bookmarkGone(entry, at), 0);
   }
   // The star belongs to the page of the address that is shown, so it waits until that has loaded.
-  const canBookmark = () => browser.canBookmark && !active()?.pending;
+  const canBookmark = () => browser.canBookmark && !onItsWay(active());
   function toggleBookmark() {
     if (browser.canBookmark && !canBookmark()) {
       if (classic) quietMenu([{label: "You can bookmark this page when it has loaded"}], "removed", 4000);
@@ -3532,7 +3540,8 @@
     renderStrip();
     const plain = Boolean(browser.origin) && browser.scheme === "http", unsure = plain || Boolean(browser.distrusted && !tab?.failed);
     const site = byId("site");
-    const waits = unsent();
+    // The last page's lock says nothing about an address that was only just sent off.
+    const waits = unsent() || Boolean(tab && going?.id === tab.id);
     site.innerHTML = tab?.loading ? SPIN : svg(home || waits ? "search" : settingsTab ? "settings" : !browser.origin ? "page" : tab?.failed || browser.distrusted ? "info" : plain ? "unlocked" : "lock");
     site.style.color = unsure && !waits ? "var(--attention)" : "";
     site.title = waits ? "This address is not open yet" : tab?.loading ? "Loading" : onFile() ? "A file on this computer" : ownPage() ? "Armature" : !browser.origin ? "No site, the maker is not known" : tab?.failed ? "This page was not loaded" : connectionText();
@@ -4636,6 +4645,8 @@
   let tabCount = 0;
   window.updateChrome = next => {
     tabs = Object.freeze(next.map(tab => Object.freeze(tab)));
+    const sent = going && tabs.find(tab => tab.id === going.id);
+    if (going && (!sent || sent.pending || sent.url !== going.from)) going = null;
     // An untouched address field belongs to the tab it was opened on.
     if (sideOver() && tabs.length > tabCount && tabCount) setSettings({sidebar: false});
     if (tabs.length > tabCount) heldWidth = 0;
