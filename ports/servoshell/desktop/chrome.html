@@ -1285,6 +1285,7 @@
     pristine = Boolean(address);
     // Nothing is chosen in the list of downloads, where Enter could open or save a file.
     selected = ["downloads", "bookmarks"].includes(name) ? -1 : 0;
+    if (name === "find" && !value) value = lastFind;
     input.value = opened = address || value;
     docked = !classic && (dock || pinned);
     applyDock();
@@ -1297,6 +1298,7 @@
     if (!focus) return;
     input.focus();
     if (input.value && mark) input.select();
+    if (name === "find" && value) runFind(false, true);
   }
   function openDrawer() {
     openBar("root", {dock: true, value: takeDraft()});
@@ -1582,8 +1584,16 @@
   }
   // The page reports where the match is and how many there are, so a miss can say so.
   let findState = {text: "", at: 0, count: 0};
+  let lastFind = "";
+  // F3 and Ctrl+G repeat the last search, also while the bar is closed.
+  function findAgain(backward) {
+    if (!lastFind || home || settingsTab) { openBar("find"); send("focusChrome"); return; }
+    if (surface === "bar" && view === "find") runFind(backward);
+    else if (surface !== "dialog") request("find", {text: lastFind, backward, stay: false}).catch(() => {});
+  }
   function runFind(backward, stay = false) {
     const text = input.value;
+    if (text) lastFind = text;
     if (!text || home || settingsTab) { findState = {text: "", at: 0, count: 0}; return; }
     request("find", {text, backward, stay}).then(result => {
       const [at, count, frames] = Array.isArray(result) ? result : [0, 0];
@@ -1876,7 +1886,7 @@
     input.setAttribute("aria-activedescendant", rows.length && selected >= 0 ? "row-" + selected : "");
     input.setAttribute("aria-expanded", String(surface === "bar" && rows.length > 0));
     const leave = view === "root" ? pinned ? "Esc to return to the page" : "Esc to close" : "Backspace to go back";
-    const keys = view === "find" && rows.length ? ["Arrows to choose the web search", "Esc to close"] : view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
+    const keys = view === "find" && rows.length ? ["Arrows to choose the web search", "Esc to close"] : view === "find" ? ["Enter or F3 for the next match", "Shift for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       ["rename", "renameBookmark"].includes(view) ? ["Enter to save", "Esc to close"] :
       view === "closing" ? ["Arrows to move", "Enter to choose"] : docked ? [leave, "Arrows to move"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
@@ -4644,6 +4654,7 @@
       if (classic) quietMenu([{label: "Armature stopped a page that opened many tabs"}, {icon: "close", title: "Close this notice", run: () => {}}], "tabsStopped");
       else { tagNote = "Stopped a page that opened many tabs"; showNote(); }
     }
+    else if (name === "findNext" || name === "findPrevious") findAgain(name === "findPrevious");
     else if (name === "downloads") { openBar("downloads"); send("focusChrome"); }
     else if (name === "bookmarksBar") { if (classic) setSettings({bookmarksBar: !settings.bookmarksBar}); }
     else if (name === "settings") openSettings();

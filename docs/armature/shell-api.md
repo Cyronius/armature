@@ -24,6 +24,7 @@ The chrome WebView is hidden from devtools and WebDriver.
 | `finishChromeRequest(reply)` | `{id, result}` or `{id, error}` | Answer to a request that carried an `id`. |
 | `openBrowserPanel(name)` | `find` (Ctrl+F), `switcher` (Ctrl+Shift+A), `bookmarks` (Ctrl+B), `history` (Ctrl+H), `downloads` (Ctrl+J), `bookmark` (Ctrl+D) or `bookmarksBar` (Ctrl+Shift+B) | A shell shortcut asked for a panel, to bookmark the page, or to show or hide the bookmarks toolbar. All but the first two are sent only when the page did not use the key itself. |
 | `openBrowserPanel(name)` | `tab1`–`tab8` and `tabLast` (Ctrl+1–9), `tabNext` and `tabPrevious` (Ctrl+Tab, Ctrl+Page Down and their opposites) | Switch tabs in the order the interface draws them. |
+| `openBrowserPanel(name)` | `findNext` (F3, Ctrl+G) and `findPrevious` (with Shift) | Repeat the last search in the page, also while the bar is closed. Sent only when the page did not use the key itself. |
 | `openBrowserPanel(name)` | `enter` and `leave` (F6), `downloadStarted` | Take the keyboard, or give it up; and show that a file the page linked to is being downloaded. |
 | `focusAddress()` | — | Ctrl+L. |
 

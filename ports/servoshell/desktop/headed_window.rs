@@ -930,6 +930,27 @@ impl HeadedWindow {
             .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, 'D', || {
                 self.open_chrome_panel("bookmark");
             })
+            .optional_shortcut(
+                self.chrome_has_focus(),
+                Modifiers::empty(),
+                Key::Named(NamedKey::F3),
+                || self.open_chrome_panel("findNext"),
+            )
+            .optional_shortcut(
+                self.chrome_has_focus(),
+                Modifiers::SHIFT,
+                Key::Named(NamedKey::F3),
+                || self.open_chrome_panel("findPrevious"),
+            )
+            .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, 'G', || {
+                self.open_chrome_panel("findNext");
+            })
+            .optional_shortcut(
+                self.chrome_has_focus(),
+                CMD_OR_CONTROL | Modifiers::SHIFT,
+                'G',
+                || self.open_chrome_panel("findPrevious"),
+            )
             .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, 'J', || {
                 self.open_chrome_panel("downloads");
             })
@@ -1691,6 +1712,30 @@ impl PlatformWindow for HeadedWindow {
                 self.reload(&webview)
             })
             // A page may use these keys itself (bold, for one), so they open panels only if it does not.
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                Modifiers::empty(),
+                Key::Named(NamedKey::F3),
+                || self.open_chrome_panel("findNext"),
+            )
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                Modifiers::SHIFT,
+                Key::Named(NamedKey::F3),
+                || self.open_chrome_panel("findPrevious"),
+            )
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                CMD_OR_CONTROL,
+                'G',
+                || self.open_chrome_panel("findNext"),
+            )
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                CMD_OR_CONTROL | Modifiers::SHIFT,
+                'G',
+                || self.open_chrome_panel("findPrevious"),
+            )
             .optional_shortcut(
                 self.visible_chrome_view().is_some(),
                 CMD_OR_CONTROL | Modifiers::SHIFT,
