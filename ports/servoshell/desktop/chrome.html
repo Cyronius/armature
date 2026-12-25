@@ -794,6 +794,9 @@
   // ---- surfaces
   let surface = "";       // "", "tag", "corner", "bar" or "dialog"
   let docked = false;     // the bar is against the left edge as the drawer
+  // `pinned` is off while the window has no room for the page beside the drawer.
+  let wantsPin = false;
+  const roomy = () => !windowWidth || windowWidth - drawerWidth >= 200;
   let pinned = false;     // the drawer stays open and the page is laid out beside it
   let drawerWidth = 280, windowWidth = 0, windowHeight = 0, dragging = false;
   let home = false;       // the active tab is a new tab, so this view is the page
@@ -1316,7 +1319,7 @@
   }
   function applyDock() {
     byId("bar").classList.toggle("docked", docked);
-    for (const id of ["mark", "pin", "edge"]) byId(id).hidden = !docked;
+    for (const id of ["mark", "pin", "edge"]) byId(id).hidden = !docked || (id === "pin" && !roomy());
     byId("pin").setAttribute("aria-pressed", String(pinned));
     byId("mark").setAttribute("aria-label", pinned ? "Unpin the drawer" : "Close the drawer");
     document.body.classList.toggle("pinned", pinned);
@@ -1356,8 +1359,9 @@
     syncDialog();
   }
   function setPinned(next) {
-    pinned = next;
-    send("drawer", {width: drawerWidth, pinned});
+    wantsPin = next;
+    pinned = next && roomy();
+    send("drawer", {width: drawerWidth, pinned: wantsPin});
     if (pinned) openBar("root", {dock: true});
     else { applyDock(); report(); }
     renderBoard();
@@ -1388,13 +1392,13 @@
     event.preventDefault();
     event.stopPropagation();
     setDrawerWidth(drawerWidth + step);
-    send("drawer", {width: drawerWidth, pinned});
+    send("drawer", {width: drawerWidth, pinned: wantsPin});
   };
   function endDrag() {
     if (!dragging) return;
     dragging = false;
     byId("edge").classList.remove("dragging");
-    send("drawer", {width: drawerWidth, pinned});
+    send("drawer", {width: drawerWidth, pinned: wantsPin});
   }
   // A release inside this view can arrive before the shell has taken the capture.
   document.addEventListener("mouseup", () => {
@@ -1457,7 +1461,7 @@
     {get label() { return classic ? "Rename this tab group" : "Rename this line"; }, icon: "pencil", when: currentGroup, run: () => openRename(currentGroup())},
     {get label() { return classic ? "Move this tab to a new group" : "Move this tab to a new line"; }, icon: "right", when: () => currentGroup() && members(currentGroup()).length > 1, run: () => moveToNewLine(active().id)},
     {get label() { return classic ? "Close this tab group" : "Close this line"; }, icon: "close", when: currentGroup, run: () => { const group = currentGroup(); closeBar(); closeLine(group); }},
-    {label: () => pinned ? "Unpin the drawer" : "Keep the drawer open", icon: "drawer", when: () => !classic, run: () => setPinned(!pinned)},
+    {label: () => pinned ? "Unpin the drawer" : "Keep the drawer open", icon: "drawer", when: () => !classic && roomy(), run: () => setPinned(!pinned)},
     {label: () => settings.bookmarksBar ? "Hide the bookmarks toolbar" : "Show the bookmarks toolbar", key: "Ctrl+Shift+B", icon: "bookmark", when: () => classic, run: () => { closeBar(); setSettings({bookmarksBar: !settings.bookmarksBar}); }},
     {label: () => settings.sidebar ? "Hide the sidebar" : "Show the sidebar", icon: "drawer", when: () => classic, run: () => { closeBar(); setSettings({sidebar: !settings.sidebar}); }},
     {label: () => classic ? "Use the chromeless layout" : "Use the classic layout", icon: "page", run: () => { closeBar(); setSettings({layout: classic ? "chromeless" : "classic"}); }},
@@ -3035,7 +3039,8 @@
     byId("dialog").style.left = byId("dialog").style.top = "";
     byId("appmenu").hidden = true;
     docked = false;
-    pinned = !classic && Boolean(browser.drawer?.pinned);
+    wantsPin = Boolean(browser.drawer?.pinned);
+    pinned = !classic && wantsPin && roomy();
     applyDock();
     input.blur();
     input.value = "";
@@ -4600,9 +4605,12 @@
     tryAdopt();
     if (!dragging && state.drawer) {
       if (fitDrawer(state.drawer.width) !== drawerWidth) setDrawerWidth(state.drawer.width);
-      if ((!classic && Boolean(state.drawer.pinned)) !== pinned) {
-        pinned = !classic && Boolean(state.drawer.pinned);
+      wantsPin = Boolean(state.drawer.pinned);
+      const pins = !classic && wantsPin && roomy();
+      if (pins !== pinned) {
+        pinned = pins;
         if (pinned && !(surface === "bar" && docked)) openBar("root", {dock: true, focus: false});
+        else if (!pinned && surface === "bar" && !byId("bar").contains(document.activeElement)) closeBar(false);
         else applyDock();
       }
     }
