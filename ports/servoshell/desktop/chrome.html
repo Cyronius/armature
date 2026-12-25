@@ -1444,7 +1444,7 @@
   const commandRow = command => ({icon: command.icon, title: labelOf(command), key: command.key, more: command.more, run: command.run});
   const tabRow = tab => ({
     site: tab.url === SETTINGS_URL ? undefined : tab.url || "", icon: tab.url === SETTINGS_URL ? "settings" : undefined, loading: tab.loading, title: titleOf(tab), sub: hostOf(tab.url),
-    key: tab.active ? "You are here" : tab.dialog ? "Waits for your answer" : "Switch to tab", close: tab.id, current: tab.active, kind: "station",
+    key: tab.active && !dialogHeld ? "You are here" : tab.dialog ? "Waits for your answer" : "Switch to tab", close: tab.id, current: tab.active, kind: "station",
     run: () => { closeBar(false); send("selectTab", {tab: tab.id}); },
   });
   const pageRow = (entry, key) => ({
@@ -2640,12 +2640,21 @@
   const promptText = new Map();   // dialog -> what was typed in it
   for (const id of ["dialog-value", "dialog-user"]) byId(id).addEventListener("input", () => { if (shownDialog) promptText.set(shownDialog.id, byId(id).value); });
   const barHeld = () => surface === "bar" && (classic || !pinned || byId("bar").contains(document.activeElement));
+  // A question of the page in front waits until the bar or the menu closes. Its tab says so.
+  let dialogHeld = false;
   function syncDialog() {
     const tab = active();
     const dialog = pageDialog();
+    const held = Boolean(dialog) && shownDialog?.id !== dialog.id && !POPUPS.includes(dialog.kind) && (barHeld() || (!byId("appmenu").hidden && !quietShown));
+    if (held !== dialogHeld) {
+      dialogHeld = held;
+      if (held) announce("This page waits for your answer.");
+      renderClassic();
+      if (surface === "bar") render();
+    }
     if (dialog) {
       // The next key press belongs to what the person does now, so a page's question waits for it.
-      if (shownDialog?.id !== dialog.id && !POPUPS.includes(dialog.kind) && (barHeld() || (!byId("appmenu").hidden && !quietShown))) return;
+      if (held) return;
       // A passkey prompt changes as it goes (strength, vault opening, accounts), so redraw it.
       const covered = surface !== "dialog" && surface !== "bar";
       if (dialog.kind === "passkey" && shownDialog?.id === dialog.id && !covered) {
@@ -3106,7 +3115,7 @@
     const title = titleOf(tab);
     element.setAttribute("role", "tab");
     element.setAttribute("aria-selected", String(Boolean(tab.active)));
-    const waits = Boolean(tab.dialog) && !tab.active;
+    const waits = Boolean(tab.dialog) && (!tab.active || dialogHeld);
     element.setAttribute("aria-label", title + (waits ? ", waits for your answer" : ""));
     element.tabIndex = tab.active ? 0 : -1;
     element.title = title;
@@ -3148,7 +3157,7 @@
   }
   function renderStrip() {
     const named = groups.length > 1 || groups.some(group => group.name || group.folded);
-    const signature = JSON.stringify([themeId, named, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.title, tab.loading, tab.icon?.length, tab.dialog?.id, placed.get(tab.id)?.group])]);
+    const signature = JSON.stringify([themeId, dialogHeld, named, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.title, tab.loading, tab.icon?.length, tab.dialog?.id, placed.get(tab.id)?.group])]);
     if (signature === stripDrawn) return;
     stripDrawn = signature;
     const focused = document.activeElement?.closest?.("#tabs .tab, #tabs .group-chip");
