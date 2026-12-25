@@ -2455,7 +2455,7 @@
   function answerDialog(accept, index = null) {
     if (!shownDialog) return;
     // A press that was meant for the page or for the last request must not allow this one.
-    if (accept && ["permission", "device"].includes(shownDialog.kind) && Date.now() - dialogSince < 700) { dialogSince = Date.now(); return; }
+    if (accept && ["permission", "device", "passkey"].includes(shownDialog.kind) && Date.now() - dialogSince < 700) { dialogSince = Date.now(); return; }
     if (shownDialog.kind === "passkey") { answerPasskey(accept); return; }
     const value = shownDialog.kind === "prompt" ? byId("dialog-value").value : null;
     const selected = shownDialog.kind === "select" ? chosen : null;
@@ -2786,6 +2786,7 @@
       }
       // A dialog comes back as it was when the bar that covered it closes.
       if (shownDialog?.id === dialog.id && covered) {
+        dialogSince = Date.now();
         show("dialog");
         focusDialog();
         return;
@@ -2883,6 +2884,8 @@
   byId("dialog-cancel").onclick = () => answerDialog(false);
   byId("dialog-stop").onclick = () => { if (shownDialog) send("dialogResponse", {id: shownDialog.id, accept: false, stop: true}); };
   byId("dialog").addEventListener("keydown", event => {
+    // A key that was already down was meant for the page.
+    if (event.repeat && (event.key === "Enter" || (event.key === " " && !(event.target instanceof HTMLInputElement)))) { event.preventDefault(); return; }
     if (event.key === "Tab" && shownDialog?.kind !== "menu" && shownDialog?.kind !== "select") {
       event.preventDefault();
       moveFocus(stopsIn(byId("dialog")), event.shiftKey);
@@ -3695,6 +3698,7 @@
   function closeMenu(returnFocus = true) {
     if (byId("appmenu").hidden) return;
     byId("appmenu").hidden = true;
+    dialogSince = Date.now();
     byId("menu-button").setAttribute("aria-expanded", "false");
     report();
     if (returnFocus && surface === "dialog" && shownDialog?.kind !== "permission") focusDialog();
