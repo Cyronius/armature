@@ -1477,7 +1477,7 @@
     {label: "Zoom in", key: "Ctrl+Plus", icon: "plus", when: onPage, run: () => send("zoom", {step: 1})},
     {label: "Zoom out", key: "Ctrl+Minus", icon: "minus", when: onPage, run: () => send("zoom", {step: -1})},
     {label: () => `Zoom to actual size (now ${zoomOf(active())}%)`, key: "Ctrl+0", icon: "page", when: () => onPage() && zoomOf(active()) !== 100, run: () => send("zoom", {step: 0})},
-    {label: () => browser.bookmarked ? "Remove bookmark" : "Bookmark this page", key: "Ctrl+D", icon: "star", when: () => browser.canBookmark, run: () => toggleBookmark()},
+    {label: () => browser.bookmarked ? "Remove bookmark" : "Bookmark this page", key: "Ctrl+D", icon: "star", when: () => canBookmark(), run: () => toggleBookmark()},
     {label: "History", icon: "clock", more: true, run: () => openBar("history")},
     {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
     {label: "Downloads", key: "Ctrl+J", icon: "download", more: true, run: () => openBar("downloads")},
@@ -1542,12 +1542,18 @@
     send("removeBookmark", {url: entry.url});
     setTimeout(() => bookmarkGone(entry, at), 0);
   }
+  // The star belongs to the page of the address that is shown, so it waits until that has loaded.
+  const canBookmark = () => browser.canBookmark && !active()?.pending;
   function toggleBookmark() {
+    if (browser.canBookmark && !canBookmark()) {
+      if (classic) quietMenu([{label: "You can bookmark this page when it has loaded"}], "removed", 4000);
+      else { tagNote = "Bookmark it when it has loaded"; showNote(); }
+    }
     if (browser.privacy) {
       if (classic) quietMenu([{label: "A privacy window keeps no bookmarks"}], "removed", 4000);
       else { tagNote = "No bookmarks in privacy mode"; showNote(); }
     }
-    if (!browser.canBookmark) return;
+    if (!canBookmark()) return;
     const url = active()?.url, at = (browser.bookmarks || []).findIndex(entry => entry.url === url);
     if (at >= 0) { if (classic) closeBar(); removeBookmark(browser.bookmarks[at]); return; }
     if (quietShown && menuAt?.id === "removed") closeMenu(false);
@@ -1693,7 +1699,7 @@
       if ((browser.history || []).length && !query && !browser.privacy) list.push(clearRow());
     } else if (view === "bookmarks") {
       const found = (browser.bookmarks || []).filter(entry => matches(query, entry.title, entry.url));
-      if (browser.canBookmark && !query) list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
+      if (canBookmark() && !query) list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
       if (found.length) section("Bookmarks", found.slice(0, barShown).map(entry => bookmarkRow(entry)));
       else list.push({empty: query ? "No bookmark matches." : "No bookmarks yet."});
       moreRow(found);
@@ -1734,7 +1740,7 @@
           if (certificate.origin !== browser.origin) loadCertificate();
           else if (certificate.issuer) list.push({icon: "info", title: `Certificate from ${certificate.issuer}`, sub: `Valid until ${certificate.until}`, run: () => closeBar()});
         }
-        if (browser.canBookmark) list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
+        if (canBookmark()) list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
       }
       else list.push({empty: onFile() ? "This page is a file on this computer." : ownPage() ? "This page is part of Armature." : "This page has no site, so Armature cannot say who made it."});
     } else if (view === "settings") {
@@ -1745,7 +1751,7 @@
     } else if (!query) {
       const tab = active();
       if (browser.origin) {
-        list.push({...connectionRow(), star: browser.canBookmark ? Boolean(browser.bookmarked) : undefined, run: () => openBar("root", {address: addressOf(tab)})});
+        list.push({...connectionRow(), star: canBookmark() ? Boolean(browser.bookmarked) : undefined, run: () => openBar("root", {address: addressOf(tab)})});
       }
       list.push(...lineRows());
       list.push({icon: "plus", title: classic ? "New tab group" : "New line", kind: "newline", run: newLine});
@@ -3507,7 +3513,7 @@
     byId("zoom").setAttribute("aria-label", `Zoom ${zoomOf(tab)}%, back to actual size`);
     const star = byId("star");
     const starLabel = browser.bookmarked ? "Remove bookmark" : "Bookmark this page";
-    star.hidden = !browser.canBookmark || home || settingsTab || waits;
+    star.hidden = !canBookmark() || home || settingsTab || waits;
     star.title = starLabel + " (Ctrl+D)";
     star.setAttribute("aria-label", starLabel);
     star.setAttribute("aria-pressed", String(Boolean(browser.bookmarked)));
@@ -3841,7 +3847,7 @@
     if (panel === "bookmarks") {
       const all = browser.bookmarks || [];
       const found = all.filter(entry => entry?.url && matches(query, entry.title, entry.url));
-      if (browser.canBookmark && !query) {
+      if (canBookmark() && !query) {
         list.push({icon: "star", title: browser.bookmarked ? "Remove this bookmark" : "Bookmark this page", key: "Ctrl+D", run: () => toggleBookmark()});
       }
       if (found.length) {
@@ -3881,7 +3887,7 @@
   }
   // Cheap to compute, and it changes whenever what the panel shows would.
   function sideKey(panel, query) {
-    const head = [panel, query, themeId, browser.origin, browser.canBookmark, browser.bookmarked, [...iconOf].map(([host, icon]) => host + iconKey(icon)).join()].join("\u0001");
+    const head = [panel, query, themeId, browser.origin, canBookmark(), browser.bookmarked, [...iconOf].map(([host, icon]) => host + iconKey(icon)).join()].join("\u0001");
     if (panel === "tabs") return head + JSON.stringify(lineRows(), (name, value) => name === "closeLine" ? undefined : value);
     if (panel === "bookmarks") return head + JSON.stringify(browser.bookmarks || []);
     const history = browser.history || [];
