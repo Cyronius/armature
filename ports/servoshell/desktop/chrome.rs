@@ -1225,6 +1225,22 @@ const KEEP_FOCUS: &str = r#"(() => {
     }, {once: true});
 })()"#;
 
+/// The page as text that opens from a file: its links and pictures keep their full address.
+const SAVED_PAGE: &str = r##"(() => {
+    if (document.contentType !== "text/html") return new XMLSerializer().serializeToString(document);
+    const copy = document.documentElement.cloneNode(true), full = address => {
+        try { return address.startsWith("#") ? address : new URL(address, document.baseURI).href; } catch { return address; }
+    };
+    for (const name of ["href", "src", "action", "poster"])
+        for (const element of [...copy.querySelectorAll(`[${name}]`)]) element.setAttribute(name, full(element.getAttribute(name).trim()));
+    for (const element of copy.querySelectorAll("[srcset]"))
+        element.setAttribute("srcset", element.getAttribute("srcset").replace(/(^|,)(\s*)([^\s,]\S*)/g, (_, comma, space, address) => comma + space + full(address)));
+    for (const element of copy.querySelectorAll("meta[charset], meta[http-equiv=content-type i]")) element.remove();
+    copy.querySelector("head")?.insertAdjacentHTML("afterbegin", '<meta charset="utf-8">');
+    const type = document.doctype;
+    return (type ? new XMLSerializer().serializeToString(type) + "\n" : "") + copy.outerHTML;
+})()"##;
+
 /// How long after a visit a new title of the page goes to the history, in milliseconds.
 const TITLE_SETTLES: u64 = 10_000;
 
@@ -2624,51 +2640,47 @@ impl Chrome {
         };
         let sender = self.transfers.sender.clone();
         let proxy = self.proxy.clone();
-        view.evaluate_javascript(
-            "new XMLSerializer().serializeToString(document)",
-            move |result| {
-                let finish = move |patch| {
-                    let _ = sender.send((index, patch));
-                    let _ = proxy.send_event(AppEvent::Waker(None));
-                };
-                let Ok(JSValue::String(html)) = result else {
-                    finish(failed_transfer("Failed: could not read the page"));
-                    return;
-                };
-                std::thread::spawn(move || {
-                    let result = (|| -> std::io::Result<PathBuf> {
-                        for suffix in 0..1000 {
-                            let file_name = if suffix == 0 {
-                                format!("{name}.html")
-                            } else {
-                                format!("{name} ({suffix}).html")
-                            };
-                            let path = directory.join(file_name);
-                            match OpenOptions::new().write(true).create_new(true).open(&path) {
-                                Ok(mut file) => {
-                                    if let Err(error) = file.write_all(html.as_bytes()) {
-                                        drop(file);
-                                        let _ = fs::remove_file(&path);
-                                        return Err(error);
-                                    }
+        view.evaluate_javascript(SAVED_PAGE, move |result| {
+            let finish = move |patch| {
+                let _ = sender.send((index, patch));
+                let _ = proxy.send_event(AppEvent::Waker(None));
+            };
+            let Ok(JSValue::String(html)) = result else {
+                finish(failed_transfer("Failed: could not read the page"));
+                return;
+            };
+            std::thread::spawn(move || {
+                let result = (|| -> std::io::Result<PathBuf> {
+                    for suffix in 0..1000 {
+                        let file_name = if suffix == 0 {
+                            format!("{name}.html")
+                        } else {
+                            format!("{name} ({suffix}).html")
+                        };
+                        let path = directory.join(file_name);
+                        match OpenOptions::new().write(true).create_new(true).open(&path) {
+                            Ok(mut file) => {
+                                if let Err(error) = file.write_all(html.as_bytes()) {
                                     drop(file);
-                                    mark_from_web(&path);
-                                    return Ok(path);
-                                },
-                                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                                },
-                                Err(error) => return Err(error),
-                            }
+                                    let _ = fs::remove_file(&path);
+                                    return Err(error);
+                                }
+                                drop(file);
+                                mark_from_web(&path);
+                                return Ok(path);
+                            },
+                            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {},
+                            Err(error) => return Err(error),
                         }
-                        Err(std::io::Error::other("No unused filename"))
-                    })();
-                    finish(match result {
-                        Ok(path) => saved_transfer(&path, html.len()),
-                        Err(error) => failed_transfer(&format!("Failed: {error}")),
-                    });
+                    }
+                    Err(std::io::Error::other("No unused filename"))
+                })();
+                finish(match result {
+                    Ok(path) => saved_transfer(&path, html.len()),
+                    Err(error) => failed_transfer(&format!("Failed: {error}")),
                 });
-            },
-        );
+            });
+        });
     }
 
     fn handle_request(
