@@ -255,7 +255,9 @@ impl PageDialog {
                     SimpleDialog::Confirm(_) => ("confirm", None),
                     SimpleDialog::Prompt(prompt) => ("prompt", Some(prompt.current_value())),
                 };
-                json!({ "kind": kind, "message": dialog.message(), "value": value })
+                // A page could hold up the interface with a message of many megabytes.
+                let message: String = dialog.message().chars().take(MESSAGE_LIMIT).collect();
+                json!({ "kind": kind, "message": message, "value": value })
             },
             // The interface's own fields have no page to go back to, so only the editing items count.
             Self::ContextMenu(menu, _) if own => {
@@ -1182,6 +1184,8 @@ const TITLE_SETTLES: u64 = 10_000;
 /// How many finished downloads the list keeps.
 const MAX_DOWNLOADS: usize = 50;
 
+/// How many characters of a page's message are shown.
+const MESSAGE_LIMIT: usize = 10_000;
 /// How many tabs pages can open without another press.
 const PAGE_TABS: u32 = 3;
 
