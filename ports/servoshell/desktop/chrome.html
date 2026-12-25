@@ -3636,8 +3636,16 @@
     ...(browser.privacy ? [] : [null,
     bookmark ? {icon: "pencil", title: "Rename this bookmark", keep: true, run: () => { bookmarkRenamed = entry; openBar("renameBookmark", {value: entry.title || entry.url}); }} : false,
     bookmark ? {icon: "close", title: "Remove this bookmark", run: () => removeBookmark(entry)} :
-      {icon: "close", title: "Remove this site from history", run: () => { for (const page of browser.history || []) if (bareHost(page.url) === bareHost(entry.url)) send("removeHistory", {url: page.url}); }}]),
+      {icon: "close", title: "Remove this site from history", run: () => removeSite(entry)}]),
   ].filter(row => row !== false);
+  // Many pages go at once and cannot come back, so a second menu asks.
+  function removeSite(entry) {
+    const pages = (browser.history || []).filter(page => bareHost(page.url) === bareHost(entry.url));
+    const remove = () => { for (const page of pages) send("removeHistory", {url: page.url}); };
+    if (pages.length < 2) { remove(); return; }
+    const list = [{icon: "undo", title: "Keep them", run: () => {}}, {icon: "close", title: `Remove ${pages.length} pages of ${hostTail(hostOf(entry.url), 30)}`, run: remove}];
+    if (classic) openMenu(list, menuAt, byKeyboard); else offerActions({title: "Remove from history", menu: () => list});
+  }
   function withMenu(element, list) {
     element.oncontextmenu = event => event.preventDefault();
     element.addEventListener("mousedown", event => { if (event.button === 2) openMenu(list(), {x: event.clientX, y: event.clientY}); });
