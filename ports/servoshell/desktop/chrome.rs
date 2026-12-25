@@ -1869,6 +1869,11 @@ impl Chrome {
                                 view.url().is_none_or(|url| url.as_str() == "about:blank")
                         }))
                         .map(Url::as_str),
+                    // Where a new tab that a page opened is going, which names the tab until it is there.
+                    "bound": self.navigations.borrow().get(&id)
+                        .filter(|navigation| navigation.by_page && !navigation.stopped)
+                        .and_then(|navigation| navigation.link.as_ref())
+                        .map(Url::as_str),
                     "loading": self.navigations.borrow().get(&id).is_some_and(|n| !n.stopped) ||
                         (!self.left_unfinished.borrow().contains(&id) &&
                             matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed)),

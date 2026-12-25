@@ -89,6 +89,8 @@
   #input { width: 100%; height: 100%; padding: 0 4px; border: 0; background: transparent; font-size: 15px; outline: none; caret-color: var(--accent); }
   /* The field's prompt is drawn here and not as a native placeholder, which the engine paints
      as if it were selected. */
+  #ghost::after { content: ""; position: absolute; top: 3px; right: 0; bottom: 3px; width: 28px; background: linear-gradient(to right, transparent, var(--behind, var(--ground))); }
+  #bar.docked #ghost, #urlbar #ghost { --behind: var(--field); }
   #ghost { position: absolute; top: 0; right: 4px; bottom: 0; left: 4px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; font-size: 15px; color: var(--faint); pointer-events: none; }
   kbd { flex: none; padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px; font: inherit; font-size: 11px; color: var(--dim); }
   #editor { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px 10px; padding: 14px 16px 16px; }
@@ -799,7 +801,7 @@
   const onItsWay = tab => tab?.pending || (tab && going?.id === tab.id ? going.url : "");
   const addressOf = tab => onItsWay(tab) ? withoutLogin(onItsWay(tab)) : !tab?.url || tab.url === "servo:newtab" || tab.url === SETTINGS_URL ? "" : withoutLogin(tab.url);
   const withoutLogin = url => url.replace(/^(https?:\/\/)[^\/?#]*@/, "$1");
-  const titleOf = tab => tab.url === SETTINGS_URL ? "Settings" : tab.url === "servo:newtab" ? "New tab" : tab.loading && tab.url === "about:blank" ? "Loading" : seen(tab.title) || addressOf(tab) || "New tab";
+  const titleOf = tab => tab.url === SETTINGS_URL ? "Settings" : tab.url === "servo:newtab" ? "New tab" : tab.loading && tab.url === "about:blank" ? (tab.pending || tab.bound || "").replace(/^https?:\/\/([^\/?#]*@)?/, "") || "Loading" : seen(tab.title) || addressOf(tab) || "New tab";
   // A title of invisible characters would leave the tab blank.
   const seen = title => /[^\s\u00ad\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]/.test(title || "") ? title : "";
 
@@ -1498,6 +1500,7 @@
     {label: "Downloads", key: "Ctrl+J", icon: "download", more: true, run: () => openBar("downloads")},
     {label: "Settings", icon: "settings", more: true, run: () => openSettings()},
     {label: "Change the theme", icon: "settings", run: () => openSettings("appearance")},
+    {label: "Clear history", icon: "trash", when: () => canClear(), run: () => openSettings("privacy")},
     {label: "Fullscreen", key: "F11", icon: "fullscreen", run: () => { closeBar(); send("fullscreen"); }},
     {get label() { return reopenLabel(); }, key: "Ctrl+Shift+T", icon: "undo", when: canReopen, run: () => { closeBar(); send("reopenTab"); }},
     {label: "Restore previous windows", icon: "undo", when: () => browser.canRestore, run: () => { closeBar(); send("restoreTabs"); }},
@@ -1632,7 +1635,7 @@
     const opens = saved && transfer.path;
     return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most),
       actions: transfer.active && transfer.url ? [{icon: "close", label: "Cancel " + transfer.name, shown: true, run: () => send("cancelDownload", {index})}] : [],
-      key: failed ? (cancelled ? "Cancelled · Retry" : (status.length < 26 ? status.replace("Failed: ", "Failed, ") : "Failed") + " · Retry") : saved ? "Saved" + (transfer.bytes ? " · " + fileSize(transfer.bytes) : "") : status, hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
+      key: failed ? (cancelled ? "Cancelled · Retry" : (status.length < (most > 40 ? 60 : 26) ? status.replace("Failed: ", "Failed, ") : "Failed") + " · Retry") : saved ? "Saved" + (transfer.bytes ? " · " + fileSize(transfer.bytes) : "") : status, hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
       loading: transfer.active, reveal: opens ? index : undefined, entry: "download" + index,
       run: failed ? () => send("download", {url: transfer.url}) : opens ? () => send("openDownload", {index}) : () => {}};
   }).reverse();
@@ -1729,7 +1732,7 @@
       const file = fileAddress(text);
       if (file) list.push({icon: "download", title: "Download " + text, key: "Enter", run: () => { send("download", {url: file}); input.value = ""; selected = -1; render(); }});
       else if (text) list.push({empty: "Type the full address of a file to download it, for example example.org/file.zip."});
-      const transfers = downloadRows();
+      const transfers = downloadRows(docked ? 36 : 80);
       section("Downloads", transfers);
       if (!transfers.length) list.push({empty: "No downloads yet."});
       if (active() && !home && !settingsTab) list.push({icon: "download", title: "Save this page as HTML", run: () => { send("savePage"); selected = -1; }});
@@ -1973,7 +1976,7 @@
     const keys = view === "find" && rows.length ? ["Arrows to choose the web search", "Esc to close"] : view === "find" ? ["Enter or F3 for the next match", "Shift for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       ["rename", "renameBookmark"].includes(view) ? ["Enter to save", "Esc to close"] :
-      view === "closing" ? ["Arrows to move", "Enter to choose"] : docked ? [leave, "Arrows to move"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
+      view === "closing" ? ["Arrows to move", "Enter to choose"] : docked ? [leave, "Arrows to move"] : ["Arrows to move", "Enter to open", ...view === "downloads" ? [] : ["Ctrl+Enter for a new tab"], leave];
     if (dialogHeld && !classic) keys.splice(0, keys.length, "This page waits for your answer", "Esc shows it");
     if (browser.privacy) keys.unshift("Privacy window: only downloads are saved");
     byId("foot").replaceChildren(...(footNote ? [footNote] : list.length || view === "edit" ? keys : []).map(hint => make("span", "", hint)));
@@ -3265,6 +3268,8 @@
     menu.style.top = Math.round(Math.max(0, Math.min((windowHeight || innerHeight) - rect.height, pressAt.y))) + "px";
     report();
   }
+  // A press elsewhere ends the focus ring that a closed menu gave back to its button.
+  document.addEventListener("mousedown", event => { if (document.activeElement === byId("menu-button") && !byId("menu-button").contains(event.target)) byId("menu-button").blur(); }, true);
   document.addEventListener("mousedown", event => { if (!byId("fieldmenu").contains(event.target)) closeFieldMenu(); }, true);
   document.addEventListener("keydown", event => {
     if (!fieldMenu) return;
