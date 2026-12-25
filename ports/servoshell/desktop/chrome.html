@@ -302,7 +302,7 @@
   #privacy-badge svg { width: 12px; height: 12px; }
   .group-chip { display: flex; align-items: center; gap: 6px; flex: none; max-width: 140px; height: 24px; margin: 0 2px 0 4px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: var(--dim); overflow: hidden; white-space: nowrap; }
   #tabs.tight .group-chip { max-width: 72px; }
-  .group-chip .chip-name { position: relative; }
+  .group-chip .chip-name { position: relative; padding-right: 10px; margin-right: -4px; }
   .group-chip .chip-name::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 10px; background: linear-gradient(to right, transparent, var(--frame)); }
   .group-chip:hover .chip-name::after { background: linear-gradient(to right, transparent, var(--hover)); }
   .group-chip:hover { background: var(--hover); color: var(--text); }
@@ -1117,7 +1117,12 @@
     render();
     renderBoard();
   }
-  const moveToNewLine = () => { if (active()) moveTab(active().id, 0); };
+  // The name is asked for at once, since what is typed next is most often that name.
+  function moveToNewLine(tabId) {
+    moveTab(tabId, 0);
+    const group = groups.find(entry => entry.id === placed.get(tabId)?.group);
+    if (group) { openRename(group); send("focusChrome"); }
+  }
   // Dragging a tab's row onto a line's name, or onto New line, moves it there.
   let lineDrag = null, suppressClick = false;
   function dragLine(event) {
@@ -1403,7 +1408,7 @@
     {label: "Passwords, cards and addresses", icon: "key", when: () => browser.profileData, run: () => { openBar("saved"); loadSaved(); }},
     {get label() { return classic ? "New tab group" : "New line"; }, icon: "plus", run: newLine},
     {get label() { return classic ? "Rename this tab group" : "Rename this line"; }, icon: "pencil", when: currentGroup, run: () => openRename(currentGroup())},
-    {get label() { return classic ? "Move this tab to a new group" : "Move this tab to a new line"; }, icon: "right", when: () => currentGroup() && members(currentGroup()).length > 1, run: () => { moveToNewLine(); doneNaming(); }},
+    {get label() { return classic ? "Move this tab to a new group" : "Move this tab to a new line"; }, icon: "right", when: () => currentGroup() && members(currentGroup()).length > 1, run: () => moveToNewLine(active().id)},
     {get label() { return classic ? "Close this tab group" : "Close this line"; }, icon: "close", when: currentGroup, run: () => { const group = currentGroup(); closeBar(); closeLine(group); }},
     {label: () => pinned ? "Unpin the drawer" : "Keep the drawer open", icon: "drawer", when: () => !classic, run: () => setPinned(!pinned)},
     {label: () => settings.bookmarksBar ? "Hide the bookmarks toolbar" : "Show the bookmarks toolbar", key: "Ctrl+Shift+B", icon: "bookmark", when: () => classic, run: () => { closeBar(); setSettings({bookmarksBar: !settings.bookmarksBar}); }},
@@ -1480,7 +1485,11 @@
     if (!clearArmed) document.removeEventListener("keydown", disarm, true);
   }, true);
   const redrawAll = () => { render(); renderBoard(); renderPages(); };
-  const clearRow = () => ({icon: "trash", title: clearArmed ? "Press again to clear history and closed tabs" : "Clear history", run: clearHistory});
+  const closedRow = url => {
+    const title = seen((browser.history || []).find(entry => entry.url === url)?.title);
+    return title ? pageRow({url, title}) : {...pageRow({url, title: url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}), sub: ""};
+  };
+  const clearRow = () => ({icon: "trash", title: clearArmed ? "Press again (clears closed tabs too)" : "Clear history", run: clearHistory});
 
   // Every line with its tabs, as rows: the list the drawer and the Tabs tile both show.
   function lineRows() {
@@ -1783,11 +1792,11 @@
     }
     input.setAttribute("aria-activedescendant", rows.length && selected >= 0 ? "row-" + selected : "");
     input.setAttribute("aria-expanded", String(surface === "bar" && rows.length > 0));
-    const leave = view === "root" ? "Esc to close" : "Backspace to go back";
+    const leave = view === "root" ? pinned ? "Esc to return to the page" : "Esc to close" : "Backspace to go back";
     const keys = view === "find" && rows.length ? ["Enter to search the web", "Esc to close"] : view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       ["rename", "renameBookmark"].includes(view) ? ["Enter to save", "Esc to close"] :
-      view === "closing" ? ["Arrows to move", "Enter to choose"] : docked ? [leave, "Type for commands"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
+      view === "closing" ? ["Arrows to move", "Enter to choose"] : docked ? [leave, "Arrows to move"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
     if (browser.privacy) keys.push("Privacy mode: only downloads are saved");
     byId("foot").replaceChildren(...(footNote ? [footNote] : list.length || view === "edit" ? keys : []).map(hint => make("span", "", hint)));
     byId("bar").classList.toggle("blank", classic && !list.length && view !== "edit");
@@ -1843,7 +1852,7 @@
     if (id === "tabs") return lineRows();
     if (id === "bookmarks") return (browser.bookmarks || []).map(entry => bookmarkRow(entry));
     if (id === "history") return (browser.history || []).slice(0, 40).map(entry => historyRow(entry));
-    if (id === "closed") return (browser.closed || []).map(url => pageRow({url, title: url.replace(/^https?:\/\/(www\.)?/, "")}));
+    if (id === "closed") return (browser.closed || []).map(closedRow);
     if (id === "downloads") return downloadRows();
     if (id === "windows" && browser.canRestore) {
       const {windows = 0, tabs: count = 0} = browser.previous || {};
@@ -3358,7 +3367,7 @@
     return [
       {icon: "reload", title: "Reload tab", run: () => send("reload", {tab: tab.id})},
       ...groups.filter(other => other !== group).map(other => ({icon: "right", title: `Move to ${groupName(other)}`, run: () => moveTab(tab.id, other.id)})),
-      group && members(group).length > 1 && {icon: "route", title: "Move to a new group", run: () => moveTab(tab.id, 0)},
+      group && members(group).length > 1 && {icon: "route", title: "Move to a new group", run: () => moveToNewLine(tab.id)},
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
       {icon: "close", title: "Close tab", key: "Ctrl+W", run: () => send("closeTab", {tab: tab.id})},
       others.length > 0 && {icon: "close", title: "Close other tabs", run: () => closeTogether(others)},
@@ -3568,7 +3577,7 @@
     if (closed.length || (browser.canReopen && !query)) {
       list.push({label: "Recently closed"});
       if (browser.canReopen && !query) list.push({icon: "undo", title: "Reopen closed tab", key: "Ctrl+Shift+T", run: () => send("reopenTab")});
-      list.push(...closed.map(url => pageRow({url, title: url.replace(/^https?:\/\/(www\.)?/, "")})));
+      list.push(...closed.map(closedRow));
     }
     const all = browser.history || [];
     const found = all.filter(entry => entry?.url && matches(query, entry.title, entry.url));
@@ -3827,8 +3836,7 @@
     return tile;
   }
   function homeGroups() {
-    const closed = (browser.closed || []).slice(0, 6).map(url =>
-      ({...pageRow({url, title: url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}), sub: ""}));
+    const closed = (browser.closed || []).slice(0, 6).map(closedRow);
     if (browser.canRestore) {
       const {windows = 0, tabs: count = 0} = browser.previous || {};
       closed.push({icon: "undo", kind: "home-all", run: () => send("restoreTabs"),
