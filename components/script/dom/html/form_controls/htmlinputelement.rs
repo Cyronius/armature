@@ -992,6 +992,21 @@ impl<'dom> LayoutDom<'dom, HTMLInputElement> {
         text_input.selection_for_layout
     }
 
+    pub(crate) fn range_value_for_layout(self) -> Option<f64> {
+        let element = self.unsafe_get();
+        #[expect(unsafe_code)]
+        let (input_type, text_input) = unsafe {
+            (
+                element.input_type.borrow_for_layout(),
+                element.text_input.borrow_for_layout(),
+            )
+        };
+        if !matches!(input_type, InputType::Range(_)) {
+            return None;
+        }
+        String::from(text_input.get_content()).parse().ok()
+    }
+
     pub(crate) fn width(self) -> LengthOrPercentageOrAuto {
         self.image_button_dimension(&local_name!("width"))
     }
@@ -1099,6 +1114,8 @@ impl TextControlElement for HTMLInputElement {
             text_input.selection_for_layout = selection;
             selection
         };
+
+        self.upcast::<Node>().selection_changed_for_accessibility();
 
         // If an already laid out text run exists, we only need to repaint. If it doesn't
         // exist (or the layout box is for different element type), it indicates that

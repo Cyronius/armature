@@ -72,6 +72,12 @@ impl<'dom> ServoLayoutNode<'dom> {
         unsafe { LayoutDom::from_trusted_node_address(*address) }.into()
     }
 
+    /// The address that [`Self::new`] takes. Do not use it after the node can be collected.
+    pub fn trusted_address(&self) -> TrustedNodeAddress {
+        let node: *const Node = unsafe { self.node.unsafe_get() };
+        TrustedNodeAddress(node.cast())
+    }
+
     /// Get the first child of this node.
     ///
     /// # Safety

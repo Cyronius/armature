@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::collections::{HashMap, HashSet};
 #[cfg(any(
     target_os = "windows",
     target_os = "linux",
@@ -17,7 +18,7 @@ use std::fs;
 ))]
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use accesskit::Affine;
 use dpi::PhysicalSize;
@@ -39,7 +40,9 @@ use euclid::{Point2D, Rect, Scale, Size2D, Vector2D};
     target_os = "macos"
 ))]
 use log::info;
-use servo::{DeviceIndependentPixel, DevicePixel, OffscreenRenderingContext, RenderingContext};
+use servo::{
+    DeviceIndependentPixel, DevicePixel, OffscreenRenderingContext, RenderingContext, WebViewId,
+};
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::Window;
@@ -62,7 +65,29 @@ pub struct Gui {
 
     /// AccessKit tree updates pending the next egui tick.
     /// This allows us to ensure that graft nodes are sent before the subtrees they graft.
-    pending_accesskit_updates: Vec<accesskit::TreeUpdate>,
+    pending_accesskit_updates: Vec<(WebViewId, accesskit::TreeUpdate)>,
+    /// The trees that the system has, by the view that sent them.
+    accesskit_trees: HashMap<accesskit::TreeId, WebViewId>,
+    /// The node that has the focus in egui's own tree: the interface or the page in front.
+    accesskit_focus: Arc<Mutex<Option<accesskit::NodeId>>>,
+}
+
+/// egui knows only its own widgets, so this puts its focus on the view that has the keyboard.
+struct AccessibilityFocus(Arc<Mutex<Option<accesskit::NodeId>>>);
+
+impl egui::Plugin for AccessibilityFocus {
+    fn debug_name(&self) -> &'static str {
+        "AccessibilityFocus"
+    }
+
+    fn output_hook(&mut self, output: &mut egui::FullOutput) {
+        if let Some(update) = &mut output.platform_output.accesskit_update &&
+            let Some(focus) = *self.0.lock().expect("never poisoned") &&
+            update.nodes.iter().any(|(id, _)| *id == focus)
+        {
+            update.focus = focus;
+        }
+    }
 }
 
 #[cfg(any(
@@ -200,6 +225,10 @@ impl Gui {
             .egui_winit
             .init_accesskit(event_loop, winit_window, event_loop_proxy);
         winit_window.set_visible(true);
+        let accesskit_focus = Arc::new(Mutex::new(None));
+        context
+            .egui_ctx
+            .add_plugin(AccessibilityFocus(accesskit_focus.clone()));
 
         context.egui_ctx.options_mut(|options| {
             // Disable the builtin egui handlers for the Ctrl+Plus, Ctrl+Minus and Ctrl+0
@@ -218,6 +247,8 @@ impl Gui {
             chrome_rect: egui::Rect::NOTHING,
             chrome_regions: Vec::new(),
             pending_accesskit_updates: vec![],
+            accesskit_trees: HashMap::new(),
+            accesskit_focus,
         }
     }
 
@@ -280,8 +311,11 @@ impl Gui {
             page_origin,
             chrome_rect: chrome_surface_rect,
             chrome_regions,
+            accesskit_trees,
+            accesskit_focus,
             ..
         } = self;
+        let mut grafted_views = HashSet::new();
 
         let winit_window = headed_window.winit_window();
         context.run(winit_window, |ctx| {
@@ -373,20 +407,35 @@ impl Gui {
                         chrome.view.paint();
                     }
                 }
-                if let Some(tree_id) = chrome.view.accesskit_tree_id() {
-                    ctx.accesskit_node_builder(Id::new(chrome.view.id()), |node| {
-                        node.set_tree_id(tree_id);
-                        let scale = f64::from(1.0 / scale);
-                        node.set_transform(Affine::new([
-                            scale,
-                            0.0,
-                            0.0,
-                            scale,
-                            f64::from(chrome_rect.min.x),
-                            f64::from(chrome_rect.min.y),
-                        ]));
-                    });
+            }
+
+            // The nodes stay while their views exist, because AccessKit drops a tree with its node.
+            let chrome_has_focus = headed_window.chrome_has_focus();
+            let mut focus = None;
+            if let Some(chrome) = headed_window.chrome().as_ref() &&
+                let Some(tree_id) = chrome.view.accesskit_tree_id()
+            {
+                let id = Id::new(chrome.view.id());
+                grafted_views.insert(chrome.view.id());
+                if chrome_has_focus && accesskit_trees.contains_key(&tree_id) {
+                    focus = Some(id.accesskit_id());
                 }
+                let scale = f64::from(1.0 / ctx.pixels_per_point());
+                ctx.accesskit_node_builder(id, |node| {
+                    node.set_tree_id(tree_id);
+                    if !chrome_surface_rect.is_positive() {
+                        node.set_hidden();
+                        return;
+                    }
+                    node.set_transform(Affine::new([
+                        scale,
+                        0.0,
+                        0.0,
+                        scale,
+                        f64::from(chrome_surface_rect.min.x),
+                        f64::from(chrome_surface_rect.min.y),
+                    ]));
+                });
             }
 
             let scale =
@@ -410,17 +459,30 @@ impl Gui {
                 let y = available_rect.min.y as f64;
                 Affine::new([scale, 0.0, 0.0, scale, x, y])
             };
+            let active_id = window.active_webview().map(|webview| webview.id());
+            let covered = chrome_regions.iter().any(|region| {
+                region.width() >= window_rect.width() && region.height() >= window_rect.height()
+            });
             for (webview_id, webview) in window.webviews() {
                 if let Some(tree_id) = webview.accesskit_tree_id() {
                     let id = egui::Id::new(webview_id);
+                    let is_active = active_id == Some(webview_id);
+                    grafted_views.insert(webview_id);
+                    if is_active && !chrome_has_focus && accesskit_trees.contains_key(&tree_id) {
+                        focus = Some(id.accesskit_id());
+                    }
                     ctx.accesskit_node_builder(id, |node| {
                         node.set_tree_id(tree_id);
+                        if !is_active || covered {
+                            node.set_hidden();
+                        }
                         // Only the transform is set: AccessKit consumers exclude graft nodes from
                         // the presented tree, so bounds on this node would never be read.
                         node.set_transform(affine);
                     });
                 }
             }
+            *accesskit_focus.lock().expect("never poisoned") = focus;
             // Each edge is rounded as egui rounds it, so the page is as large as the space it is drawn into.
             let edge = |points: f32| (points * scale.get()).round();
             let size = Size2D::<f32, DevicePixel>::new(
@@ -442,9 +504,6 @@ impl Gui {
             let only = window.webviews().len() == 1;
             let keeps_last_page = window.active_webview().is_some_and(|view| {
                 let chrome = headed_window.chrome();
-                let covered = chrome_regions.iter().any(|region| {
-                    region.width() >= window_rect.width() && region.height() >= window_rect.height()
-                });
                 chrome
                     .as_ref()
                     .is_some_and(|chrome| chrome.keeps_last_page(&view, only, covered))
@@ -481,8 +540,29 @@ impl Gui {
             .accesskit
             .as_mut()
             .expect("guaranteed by Gui::new()");
-        for tree_update in self.pending_accesskit_updates.drain(..) {
+        self.accesskit_trees
+            .retain(|_, view_id| grafted_views.contains(view_id));
+        let had_trees = self.accesskit_trees.len();
+        for (view_id, mut tree_update) in self.pending_accesskit_updates.drain(..) {
+            // AccessKit cannot press a node that can expand, and tells Windows nothing about it.
+            if cfg!(windows) {
+                for (_, node) in &mut tree_update.nodes {
+                    node.clear_expanded();
+                }
+            }
+            // AccessKit panics on a tree without a place, such as one from a tab that closed.
+            if !grafted_views.contains(&view_id) ||
+                (tree_update.tree.is_none() &&
+                    !self.accesskit_trees.contains_key(&tree_update.tree_id))
+            {
+                continue;
+            }
+            self.accesskit_trees.insert(tree_update.tree_id, view_id);
             adapter.update_if_active(|| tree_update);
+        }
+        // A view can take the focus only after its tree arrived.
+        if self.accesskit_trees.len() != had_trees {
+            window.set_needs_repaint();
         }
     }
 
@@ -527,8 +607,20 @@ impl Gui {
         self.context.egui_ctx.set_zoom_factor(factor);
     }
 
-    pub(crate) fn notify_accessibility_tree_update(&mut self, tree_update: accesskit::TreeUpdate) {
-        self.pending_accesskit_updates.push(tree_update);
+    pub(crate) fn notify_accessibility_tree_update(
+        &mut self,
+        view_id: WebViewId,
+        tree_update: accesskit::TreeUpdate,
+    ) {
+        self.pending_accesskit_updates.push((view_id, tree_update));
+    }
+
+    /// The view that sent an accessibility tree.
+    pub(crate) fn view_of_accessibility_tree(
+        &self,
+        tree_id: accesskit::TreeId,
+    ) -> Option<WebViewId> {
+        self.accesskit_trees.get(&tree_id).copied()
     }
 }
 

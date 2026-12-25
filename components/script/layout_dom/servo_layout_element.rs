@@ -13,6 +13,7 @@ use layout_api::{
     LayoutDataTrait, LayoutElement, LayoutNode, LayoutNodeType, PseudoElementChain, StyleData,
 };
 use servo_arc::Arc;
+use style::Atom;
 use style::attr::AttrValue;
 use style::context::SharedStyleContext;
 use style::data::{ElementDataMut, ElementDataRef};
@@ -24,6 +25,7 @@ use stylo_dom::ElementState;
 
 use crate::dom::bindings::root::LayoutDom;
 use crate::dom::element::Element;
+use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
 use crate::dom::node::{Node, NodeFlags};
 use crate::layout_dom::{
     ServoDangerousStyleElement, ServoDangerousStyleShadowRoot, ServoLayoutDomTypeBundle,
@@ -104,6 +106,39 @@ impl<'dom> ServoLayoutElement<'dom> {
     /// Returns whether this element is in the SVG namespace.
     pub fn is_svg_element(&self) -> bool {
         self.element.is_svg_element()
+    }
+
+    /// The names and values of the attributes that have no namespace.
+    pub fn plain_attributes(&self) -> impl Iterator<Item = (&'dom LocalName, &'dom AttrValue)> {
+        self.element.plain_attributes_for_layout()
+    }
+
+    /// The states of this element that style can match.
+    pub fn state(&self) -> ElementState {
+        self.element.get_state_for_layout()
+    }
+
+    /// The pseudo-element that this element of a user agent widget stands for.
+    pub fn implemented_pseudo_element(&self) -> Option<PseudoElement> {
+        self.element.upcast::<Node>().implemented_pseudo_element()
+    }
+
+    /// The first element with this id in the same document or shadow tree.
+    pub fn element_with_id(&self, id: &str) -> Option<ServoLayoutElement<'dom>> {
+        let id = Atom::from(id);
+        let node = self.element.upcast::<Node>();
+        let elements = match node.containing_shadow_root_for_layout() {
+            Some(shadow_root) => shadow_root.elements_with_id(&id),
+            None => node.owner_doc_for_layout().elements_with_id(&id),
+        };
+        elements.first().map(|element| (*element).into())
+    }
+
+    /// The number that a range input shows.
+    pub fn range_value(&self) -> Option<f64> {
+        self.element
+            .downcast::<HTMLInputElement>()?
+            .range_value_for_layout()
     }
 
     /// The shadow root that this [`ServoLayoutElement`] is a host of, if it has one.

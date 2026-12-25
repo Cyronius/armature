@@ -723,6 +723,24 @@ impl Node {
             document
                 .accessibility_data_mut()
                 .add_pending_accessibility_damage_for_node(self, damage);
+            document
+                .window()
+                .layout()
+                .set_force_accessibility_update_if_active();
+        }
+    }
+
+    /// Tell the accessibility tree that the selection in this text field moved.
+    pub(crate) fn selection_changed_for_accessibility(&self) {
+        let document = self.owner_doc();
+        if document.accessibility_active() {
+            document
+                .accessibility_data_mut()
+                .add_pending_accessibility_damage_for_node(self, AccessibilityDamage::Node);
+            document
+                .window()
+                .layout()
+                .set_force_accessibility_update_if_active();
         }
     }
 

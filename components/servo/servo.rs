@@ -510,7 +510,8 @@ impl ServoInner {
             .collect();
         for webview in webviews {
             if webview.take_accessibility_viewport_changed() {
-                webview.send_accessibility_root_node();
+                let graft_is_complete = webview.accessibility_graft_is_complete();
+                webview.send_accessibility_root_node(graft_is_complete);
             }
         }
     }

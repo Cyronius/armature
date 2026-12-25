@@ -267,6 +267,10 @@ pub struct LayoutThread {
     /// See [Layout::force_accessibility_update()].
     force_accessibility_update_if_active: Cell<bool>,
 
+    /// Whether a reflow for a layout query changed the layout, which the accessibility tree does
+    /// not know yet.
+    accessibility_missed_layout: Cell<bool>,
+
     /// Accessibility action requests which have arrived from assistive technology since the last
     /// reflow, in chronological order.
     /// This will be `None` unless [`Self::accessibility_active`] is true.
@@ -994,6 +998,7 @@ impl LayoutThread {
             accessibility_active: Cell::new(false),
             accessibility_tree: Default::default(),
             force_accessibility_update_if_active: Cell::new(false),
+            accessibility_missed_layout: Cell::new(false),
             pending_accessibility_actions: RefCell::new(vec![]),
             web_font_finished_loading_callback: Arc::new(web_font_finished_loading_callback)
                 as StylesheetWebFontLoadFinishedCallback,
@@ -1223,6 +1228,16 @@ impl LayoutThread {
                 .as_mut()
                 .map(|accessibility| std::mem::take(&mut accessibility.damage)),
         );
+        if let Some(damage) = accessibility_damage.as_mut() &&
+            self.accessibility_missed_layout.take()
+        {
+            let root_node = root_element.as_node();
+            damage
+                .entry(root_node.opaque())
+                .or_insert((root_node, AccessibilityDamage::empty()))
+                .1
+                .insert(AccessibilityDamage::Layout);
+        }
 
         let (mut reflow_phases_run, iframe_sizes, changed_web_fonts) = self
             .restyle_and_build_trees(
@@ -1543,10 +1558,17 @@ impl LayoutThread {
                     .or_insert((node, AccessibilityDamage::empty()))
                     .1
                     .insert(AccessibilityDamage::Layout);
+            } else if self.accessibility_active() {
+                self.accessibility_missed_layout.set(true);
+                self.set_force_accessibility_update_if_active();
             }
         };
 
         if !damage.contains(LayoutDamage::Relayout) {
+            // A change of `visibility` needs no layout, but it shows or hides content.
+            if damage.contains(LayoutDamage::Repaint) {
+                insert_accessibility_damage_if_necessary(dirty_root.layout_node());
+            }
             if damage.contains(LayoutDamage::RecalculateOverflow) {
                 assert!(self.need_new_display_list.get());
                 assert!(self.need_new_stacking_context_tree.get());

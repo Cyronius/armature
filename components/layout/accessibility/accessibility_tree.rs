@@ -8,13 +8,14 @@ use std::iter::repeat;
 use std::sync::atomic;
 use std::sync::atomic::AtomicU64;
 
-use accesskit::{ActionRequest, NodeId, Role};
+use accesskit::{ActionRequest, NodeId, Role, TextPosition, TextSelection};
 use layout_api::{
-    AccessibilityActionRequest, AccessibilityDamage, LayoutNode, node_id_from_scroll_id,
+    AccessibilityActionRequest, AccessibilityDamage, LayoutElement, LayoutNode, TrustedNodeAddress,
+    node_id_from_scroll_id,
 };
 use paint_api::display_list::SpatialTreeNodeInfo;
 use rustc_hash::{FxHashMap, FxHashSet};
-use script::layout_dom::ServoLayoutNode;
+use script::layout_dom::{ServoLayoutElement, ServoLayoutNode};
 use servo_base::Epoch;
 use servo_base::print_tree::PrintTree;
 use servo_config::opts::{self, DiagnosticsLogging, DiagnosticsLoggingOption};
@@ -23,7 +24,8 @@ use style::dom::OpaqueNode;
 use webrender_api::ExternalScrollId;
 use webrender_api::units::LayoutVector2D;
 
-use super::accessibility_node::{AccessibilityNode, DirtyState};
+use super::accessibility_node::{AccessibilityNode, DirtyState, Relations};
+use super::semantics::{Attributes, is_labelable};
 use crate::ArcRefCell;
 use crate::accessibility::{AccessibilityContext, AccessibilityDamageMap};
 
@@ -56,6 +58,8 @@ pub struct AccessibilityTree {
     ///
     /// This must be kept in sync with [`Self::opaque_node_to_id`].
     id_to_opaque_node: FxHashMap<NodeId, OpaqueNode>,
+    /// The address of each DOM node, to look at nodes that have no damage.
+    id_to_address: FxHashMap<NodeId, TrustedNodeAddress>,
     /// Sent with each [`accesskit::TreeUpdate`]. This allows this tree to be
     /// [grafted](https://docs.rs/accesskit/latest/accesskit/struct.Node.html#method.tree_id) into
     /// an application's tree.
@@ -76,6 +80,10 @@ pub struct AccessibilityTree {
     /// the tree immediately after the tree has been updated, and therefore should correspond to a
     /// live DOM node.
     pending_actions: Vec<AccessibilityActionRequest>,
+    /// Nodes whose name, description, cursor or active descendant comes from other nodes.
+    referring_nodes: FxHashSet<NodeId>,
+    /// The nodes of `<label>` elements.
+    label_nodes: FxHashSet<NodeId>,
     /// Debug options, copied from configuration to this `AccessibilityTree` in order
     /// to avoid having to constantly access the thread-safe global options.
     debug: DiagnosticsLogging,
@@ -136,6 +144,28 @@ pub(super) enum TreeChange {
     Removed,
 }
 
+/// <https://html.spec.whatwg.org/multipage/#labeled-control>
+fn labelled_control(label: ServoLayoutNode<'_>) -> Option<ServoLayoutNode<'_>> {
+    let label_element = label.as_element()?;
+    if let Some(id) = Attributes::new(&label_element).get("for") {
+        let control = label_element.element_with_id(id)?;
+        return is_labelable(&control).then(|| control.as_node());
+    }
+    let mut nodes: Vec<_> = label.dom_children().collect();
+    nodes.reverse();
+    while let Some(node) = nodes.pop() {
+        if node
+            .as_element()
+            .is_some_and(|element| is_labelable(&element))
+        {
+            return Some(node);
+        }
+        let children: Vec<_> = node.dom_children().collect();
+        nodes.extend(children.into_iter().rev());
+    }
+    None
+}
+
 impl AccessibilityTree {
     /// See [`Self::tree_id`] and [`Self::embedder_epoch`] for explanations of the parameters.
     pub(crate) fn new(tree_id: accesskit::TreeId, embedder_epoch: Epoch) -> Self {
@@ -144,11 +174,14 @@ impl AccessibilityTree {
             focused_node_id: None,
             opaque_node_to_id: FxHashMap::default(),
             id_to_opaque_node: FxHashMap::default(),
+            id_to_address: FxHashMap::default(),
             tree_id,
             root_node: None,
             pending_scroll_updates: FxHashMap::default(),
             embedder_epoch,
             pending_actions: vec![],
+            referring_nodes: FxHashSet::default(),
+            label_nodes: FxHashSet::default(),
             debug: opts::get().debug.clone(),
         }
     }
@@ -167,6 +200,8 @@ impl AccessibilityTree {
         self.ensure_root_node(root_dom_node, &context, &mut update);
 
         self.apply_changes_from_dom_tree(&context, &mut update);
+
+        self.update_relations(&mut update);
 
         self.update_focused_node(context.focused_element, &mut update);
 
@@ -245,6 +280,159 @@ impl AccessibilityTree {
         );
 
         damage_root.borrow().update_ancestors(local_damage, update);
+    }
+
+    /// Remember whether a node depends on other nodes, and whether it is a `<label>`.
+    pub(super) fn track_relations(&mut self, id: NodeId, refers: bool, is_label: bool) {
+        for (nodes, belongs) in [
+            (&mut self.referring_nodes, refers),
+            (&mut self.label_nodes, is_label),
+        ] {
+            if belongs {
+                nodes.insert(id);
+            } else {
+                nodes.remove(&id);
+            }
+        }
+    }
+
+    #[expect(unsafe_code)]
+    fn dom_node<'a>(&self, id: NodeId) -> Option<ServoLayoutNode<'a>> {
+        let address = self.id_to_address.get(&id)?;
+        // SAFETY: Script keeps the DOM nodes of this tree alive until the update is over.
+        Some(unsafe { ServoLayoutNode::new(address) })
+    }
+
+    /// Update what nodes take from other nodes that can be anywhere in the tree.
+    fn update_relations(&mut self, update: &mut AccessibilityUpdate) {
+        if update.counters.nodes_updated_from_dom == 0 || self.referring_nodes.is_empty() {
+            return;
+        }
+
+        let mut label_ids: Vec<_> = self.label_nodes.iter().copied().collect();
+        label_ids.sort_unstable();
+        let mut labels: FxHashMap<NodeId, Vec<NodeId>> = FxHashMap::default();
+        for label_id in label_ids {
+            if let Some(control) = self.dom_node(label_id).and_then(labelled_control) &&
+                let Some(control_id) = self.existing_id_for_opaque(control.opaque())
+            {
+                labels.entry(control_id).or_default().push(label_id);
+            }
+        }
+
+        let ids: Vec<_> = self.referring_nodes.iter().copied().collect();
+        for id in ids {
+            let (Some(node), Some(element)) = (
+                self.node_for_id(id),
+                self.dom_node(id).and_then(|node| node.as_element()),
+            ) else {
+                continue;
+            };
+            let relations = self.relations_of(id, &element, labels.get(&id));
+            let mut borrowed = node.borrow_mut();
+            let damage = borrowed.set_relations(relations);
+            if borrowed.dirty_state().updated() {
+                update.add(&mut borrowed);
+            }
+            drop(borrowed);
+            node.borrow().update_ancestors(damage, update);
+        }
+    }
+
+    fn relations_of(
+        &self,
+        id: NodeId,
+        element: &ServoLayoutElement<'_>,
+        labels: Option<&Vec<NodeId>>,
+    ) -> Relations {
+        let attributes = Attributes::new(element);
+        let text_of = |ids: &mut dyn Iterator<Item = NodeId>| {
+            let texts: Vec<_> = ids
+                .filter_map(|other| {
+                    Some(
+                        self.node_for_id(other)?
+                            .borrow()
+                            .text_for_reference(Some(id)),
+                    )
+                })
+                .filter(|text| !text.is_empty())
+                .collect();
+            (!texts.is_empty()).then(|| texts.join(" "))
+        };
+        let nodes_in = |name: &str| {
+            let ids = attributes.get(name).unwrap_or_default();
+            let nodes: Vec<_> = ids
+                .split_ascii_whitespace()
+                .filter_map(|id| {
+                    self.existing_id_for_opaque(element.element_with_id(id)?.as_node().opaque())
+                })
+                .collect();
+            nodes
+        };
+        let title = (&**element.local_name() == "body")
+            .then(|| self.title_node())
+            .flatten()
+            .map(|title| vec![title]);
+        Relations {
+            labelled_by: text_of(&mut nodes_in("aria-labelledby").into_iter()),
+            labels: labels
+                .or(title.as_ref())
+                .and_then(|labels| text_of(&mut labels.iter().copied())),
+            description: attributes
+                .text("aria-description")
+                .or_else(|| text_of(&mut nodes_in("aria-describedby").into_iter())),
+            active_descendant: nodes_in("aria-activedescendant").first().copied(),
+            text_selection: self.text_selection_in(id),
+        }
+    }
+
+    /// The `<title>` of this document.
+    fn title_node(&self) -> Option<NodeId> {
+        let child_with_tag = |parent: &AccessibilityNode, tag: &str| {
+            parent
+                .children()
+                .find(|child| child.borrow().html_tag() == Some(tag))
+                .cloned()
+        };
+        let head = child_with_tag(&self.root_node.as_ref()?.borrow(), "head")?;
+        let title = child_with_tag(&head.borrow(), "title")?;
+        let id = title.borrow().id();
+        Some(id)
+    }
+
+    /// The node of the document itself: the root web area, or the root while there is none.
+    fn document_node(&self) -> NodeId {
+        let root = self.root_node.as_ref().expect("Root node must be set");
+        let root = root.borrow();
+        root.children()
+            .find(|child| child.borrow().role() == Role::RootWebArea)
+            .map_or(root.id(), |child| child.borrow().id())
+    }
+
+    /// The selection or the cursor in a text field.
+    fn text_selection_in(&self, id: NodeId) -> Option<TextSelection> {
+        let mut nodes = vec![self.node_for_id(id)?];
+        while let Some(node) = nodes.pop() {
+            let node = node.borrow();
+            if node.is_text() && node.role() == Role::TextRun {
+                let selection = self.dom_node(node.id())?.text_node_selection()?;
+                let length = node.value().unwrap_or_default().chars().count();
+                let position = |index: usize| TextPosition {
+                    node: node.id(),
+                    character_index: index.min(length),
+                };
+                return Some(TextSelection {
+                    anchor: position(selection.start().map_or(0, |index| index.0 as usize)),
+                    focus: position(selection.end().map_or(length, |index| index.0 as usize)),
+                });
+            }
+            nodes.extend(
+                node.children()
+                    .filter(|child| !child.borrow().is_hidden())
+                    .cloned(),
+            );
+        }
+        None
     }
 
     /// Read all scroll offsets directly from the scroll tree, and use them to populate
@@ -415,6 +603,7 @@ impl AccessibilityTree {
         let node_ref = self.get_or_create_node_with_id(id, update);
 
         if update.is_new(&id) {
+            self.id_to_address.insert(id, dom_node.trusted_address());
             let mut node = node_ref.borrow_mut();
             node.initialize_from_dom_node(dom_node);
             update.insert_damage(id, AccessibilityDamage::Rebuild);
@@ -500,6 +689,9 @@ impl AccessibilityTree {
             if let Some(opaque_node) = self.id_to_opaque_node.remove(&id) {
                 self.opaque_node_to_id.remove(&opaque_node);
             }
+            self.id_to_address.remove(&id);
+            self.referring_nodes.remove(&id);
+            self.label_nodes.remove(&id);
             let node = self.nodes.remove(&id).expect("Node {id:?} already removed");
             ids_to_remove.extend(node.borrow().child_ids());
         }
@@ -711,24 +903,22 @@ impl<'update> AccessibilityUpdate<'update> {
             self.focused_node_changed
         {
             let changed_nodes = std::mem::take(&mut self.changed_nodes);
-            let accesskit_tree = std::mem::take(&mut self.accesskit_tree);
+            // AccessKit forgets the graft parent of a root node that changes without its tree.
+            let root_id = tree.root_node.as_ref().map(|root| root.borrow().id());
+            let accesskit_tree = std::mem::take(&mut self.accesskit_tree).or(root_id
+                .filter(|id| changed_nodes.contains(id))
+                .map(accesskit::Tree::new));
 
             tree.drop_removed_nodes(self, rooted_nodes_for_integrity_check);
 
             let changed_nodes: Vec<_> = changed_nodes
                 .into_iter()
-                .filter_map(|id| Some((id, tree.node_for_id(id)?.borrow().clone_accesskit_node())))
+                .filter_map(|id| Some((id, tree.node_for_id(id)?.borrow().node_for_update())))
                 .collect();
 
             counters.nodes_in_tree_update = changed_nodes.len().try_into().unwrap_or_default();
 
-            let focus = tree.focused_node_id.unwrap_or(
-                tree.root_node
-                    .as_ref()
-                    .expect("Root node must be set")
-                    .borrow()
-                    .id(),
-            );
+            let focus = tree.focused_node_id.unwrap_or_else(|| tree.document_node());
             tree_update = Some(accesskit::TreeUpdate {
                 // Filter out any nodes which were both changed and removed.
                 nodes: changed_nodes,

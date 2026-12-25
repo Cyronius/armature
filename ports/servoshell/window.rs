@@ -175,9 +175,7 @@ impl ServoShellWindow {
         self.add_webview(webview.clone());
 
         // If `self` is not in `state.windows`, our notify_accessibility_tree_update() will panic.
-        if state.accessibility_active() {
-            // Activate accessibility in the WebView.
-            // There are two sites like this; this is the WebView creation site.
+        if self.platform_window().accessibility_active() {
             webview.set_accessibility_active(true);
         }
         webview
@@ -584,4 +582,9 @@ pub(crate) trait PlatformWindow {
     }
 
     fn notify_accessibility_tree_update(&self, _: WebView, _: accesskit::TreeUpdate) {}
+
+    /// Whether the system asked for the accessibility tree of this window.
+    fn accessibility_active(&self) -> bool {
+        false
+    }
 }

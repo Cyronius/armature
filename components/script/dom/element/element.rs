@@ -1455,6 +1455,18 @@ impl<'dom> LayoutDom<'dom, Element> {
         parent_element.local_name() == &local_name!("html")
     }
 
+    /// The names and values of the attributes that have no namespace.
+    #[expect(unsafe_code)]
+    pub(crate) fn plain_attributes_for_layout(
+        self,
+    ) -> impl Iterator<Item = (&'dom LocalName, &'dom AttrValue)> {
+        let storage = unsafe { self.unsafe_get().attrs.borrow_for_layout() };
+        storage
+            .iter()
+            .filter(|entry| entry.namespace_for_layout() == &ns!())
+            .map(|entry| (entry.local_name_for_layout(), entry.value_for_layout()))
+    }
+
     /// Iterate over attribute local names for layout, handling mixed Raw and Dom entries.
     #[expect(unsafe_code)]
     #[inline]
@@ -5643,10 +5655,6 @@ impl VirtualMethods for Element {
                 }
                 slottable.assign_a_slot(cx);
             },
-            local_name!("role") => {
-                self.upcast::<Node>()
-                    .add_pending_accessibility_damage(cx.no_gc(), AccessibilityDamage::Node);
-            },
             _ => {
                 // FIXME(emilio): This is pretty dubious, and should be done in
                 // the relevant super-classes.
@@ -5657,6 +5665,7 @@ impl VirtualMethods for Element {
         };
 
         self.invalidate_nth_of_siblings(cx.no_gc());
+        self.add_accessibility_damage_for_attribute(cx.no_gc(), attr.local_name());
 
         // An inline SVG's raster is a serialized copy with resolved paint values.
         // Changes to an HTML ancestor can change inherited color and descendant
@@ -6060,6 +6069,54 @@ impl Element {
         self.state.get()
     }
 
+    /// Tell the accessibility tree about an attribute that can change the role, the name or a
+    /// state of this element.
+    fn add_accessibility_damage_for_attribute(&self, no_gc: &NoGC, name: &LocalName) {
+        let node = self.upcast::<Node>();
+        if !self.owner_document_unrooted(no_gc).accessibility_active() {
+            return;
+        }
+        let matters = name.starts_with("aria-") ||
+            matches!(
+                &**name,
+                "alt" |
+                    "contenteditable" |
+                    "controls" |
+                    "for" |
+                    "href" |
+                    "id" |
+                    "inert" |
+                    "list" |
+                    "low" |
+                    "high" |
+                    "max" |
+                    "min" |
+                    "multiple" |
+                    "open" |
+                    "optimum" |
+                    "placeholder" |
+                    "popover" |
+                    "readonly" |
+                    "role" |
+                    "scope" |
+                    "size" |
+                    "tabindex" |
+                    "title" |
+                    "type" |
+                    "value"
+            );
+        if !matters {
+            return;
+        }
+        node.add_pending_accessibility_damage(no_gc, AccessibilityDamage::Node);
+        // The summary says whether its details element is open.
+        if name == &local_name!("open") {
+            for child in node.children_unrooted(no_gc) {
+                child.add_pending_accessibility_damage(no_gc, AccessibilityDamage::Node);
+            }
+        }
+    }
+
     pub(crate) fn set_state(&self, no_gc: &NoGC, which: ElementState, value: bool) {
         let mut state = self.state.get();
         let previous_state = state;
@@ -6072,6 +6129,17 @@ impl Element {
         if previous_state == state {
             // Nothing to do
             return;
+        }
+
+        const ACCESSIBLE_STATES: ElementState = ElementState::CHECKED
+            .union(ElementState::INDETERMINATE)
+            .union(ElementState::DISABLED)
+            .union(ElementState::REQUIRED)
+            .union(ElementState::MODAL)
+            .union(ElementState::PLACEHOLDER_SHOWN);
+        if which.intersects(ACCESSIBLE_STATES) {
+            self.upcast::<Node>()
+                .add_pending_accessibility_damage(no_gc, AccessibilityDamage::Node);
         }
 
         // Add a pending restyle for this node which captures a snapshot of the state
@@ -6195,6 +6263,14 @@ impl Element {
             .accesskit_node_query(cx, self.upcast::<Node>().to_trusted_node_address())?;
         let aria_role = ACCESSKIT_ROLE_TO_ARIA_ROLE.get(&accesskit_node.role())?;
         Some(TracedDOMString::from(aria_role.clone()).root())
+    }
+
+    /// <https://w3c.github.io/accname/#dfn-accessible-name>
+    pub(crate) fn get_computed_label(&self, cx: &mut JSContext) -> Option<String> {
+        self.owner_window()
+            .accesskit_node_query(cx, self.upcast::<Node>().to_trusted_node_address())?
+            .label()
+            .map(str::to_owned)
     }
 }
 

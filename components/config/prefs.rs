@@ -951,7 +951,7 @@ impl Preferences {
             dom_worklet_testing_enabled: false,
             dom_worklet_timeout_ms: 10,
             dom_visual_viewport_enabled: false,
-            accessibility_enabled: false,
+            accessibility_enabled: true,
             expensive_accessibility_test_assertions_enabled: false,
             fonts_default: String::new(),
             fonts_default_monospace_size: 13,

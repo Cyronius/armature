@@ -968,7 +968,7 @@ impl WebView {
         if old_grafted_tree_id == Some(grafted_tree_id) {
             return;
         }
-        self.send_accessibility_root_node();
+        self.send_accessibility_root_node(false);
     }
 
     /// Record that this [`WebView`]'s accessibility viewport geometry changed (its size, page or
@@ -994,7 +994,9 @@ impl WebView {
     ///
     /// This must be re-sent whenever that geometry changes, not only when the grafted document
     /// changes, because the document nodes underneath are expressed relative to it.
-    pub(crate) fn send_accessibility_root_node(&self) {
+    ///
+    /// The focus can only be on the grafted document once that document has sent its own tree.
+    pub(crate) fn send_accessibility_root_node(&self, graft_is_complete: bool) {
         let Some(webview_accesskit_tree_id) = self.inner().accesskit_tree_id else {
             return;
         };
@@ -1043,9 +1045,17 @@ impl WebView {
                     toolkit_version: None,
                 }),
                 tree_id: webview_accesskit_tree_id,
-                focus: root_node_id,
+                focus: if graft_is_complete {
+                    graft_node_id
+                } else {
+                    root_node_id
+                },
             },
         );
+    }
+
+    pub(crate) fn accessibility_graft_is_complete(&self) -> bool {
+        self.inner().grafted_accesskit_tree_epoch.is_some()
     }
 
     /// After a new tree has been grafted, move focus to the graft node so that the grafted tree's

@@ -10703,6 +10703,7 @@ dependencies = [
  "strum 0.28.0",
  "stylo",
  "stylo_atoms",
+ "stylo_dom",
  "stylo_traits",
  "svgtypes",
  "taffy",

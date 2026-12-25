@@ -758,6 +758,13 @@ impl VirtualMethods for ShadowRoot {
 }
 
 impl<'dom> LayoutDom<'dom, ShadowRoot> {
+    pub(crate) fn elements_with_id(self, id: &Atom) -> &'dom [LayoutDom<'dom, Element>] {
+        self.upcast::<DocumentFragment>()
+            .unsafe_get()
+            .id_map()
+            .get_all_for_layout(id)
+    }
+
     #[inline]
     pub(crate) fn insert_selector_flags(self, flags: ElementSelectorFlags) {
         self.unsafe_get().insert_selector_flags(flags);

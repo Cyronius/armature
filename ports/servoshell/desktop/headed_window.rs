@@ -69,6 +69,8 @@ pub struct HeadedWindow {
     gui: RefCell<Gui>,
     chrome: RefCell<Option<Chrome>>,
     chrome_focused: Cell<bool>,
+    /// Whether the system asked for the accessibility tree of this window.
+    accessibility_active: Cell<bool>,
     /// Recognises the lone Alt that calls up the web chrome.
     alt_tap: super::chrome::AltTap,
     /// Whether the pointer is resting in the corner that calls up the web chrome.
@@ -243,6 +245,7 @@ impl HeadedWindow {
             gui,
             chrome: RefCell::new(None),
             chrome_focused: Cell::new(false),
+            accessibility_active: Cell::new(false),
             alt_tap: Default::default(),
             pointer_in_corner: Cell::new(false),
             hovered_webview: Cell::new(None),
@@ -284,7 +287,7 @@ impl HeadedWindow {
         chrome.view.set_focused(false);
         chrome
             .view
-            .set_accessibility_active(state.accessibility_active());
+            .set_accessibility_active(self.accessibility_active.get());
         self.chrome.replace(Some(chrome));
     }
 
@@ -1463,19 +1466,47 @@ impl HeadedWindow {
         }
     }
 
-    pub(crate) fn handle_winit_app_event(&self, state: Rc<RunningAppState>, app_event: AppEvent) {
+    fn set_accessibility_active(&self, window: &ServoShellWindow, active: bool) {
+        self.accessibility_active.set(active);
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.view.set_accessibility_active(active);
+        }
+        for (_, webview) in window.webviews() {
+            webview.set_accessibility_active(active);
+        }
+    }
+
+    pub(crate) fn handle_winit_app_event(
+        &self,
+        state: Rc<RunningAppState>,
+        window: &ServoShellWindow,
+        app_event: AppEvent,
+    ) {
         if let AppEvent::Accessibility(ref event) = app_event {
             match &event.window_event {
                 egui_winit::accesskit_winit::WindowEvent::InitialTreeRequested => {
-                    state.set_accessibility_active(true);
+                    self.set_accessibility_active(window, true);
                 },
                 egui_winit::accesskit_winit::WindowEvent::ActionRequested(req) => {
                     if req.target_tree != accesskit::TreeId::ROOT {
-                        // TODO(#4344): Forward action to Servo
+                        let view = self
+                            .gui
+                            .borrow()
+                            .view_of_accessibility_tree(req.target_tree);
+                        if let Some(view) = view &&
+                            matches!(
+                                req.action,
+                                accesskit::Action::Click | accesskit::Action::Focus
+                            )
+                        {
+                            let in_page = window.webview_by_id(view).is_some();
+                            self.focus_chrome(window, !in_page);
+                        }
+                        state.servo().forward_accessibility_action(req.clone());
                     }
                 },
                 egui_winit::accesskit_winit::WindowEvent::AccessibilityDeactivated => {
-                    state.set_accessibility_active(false);
+                    self.set_accessibility_active(window, false);
                 },
             }
 
@@ -1976,12 +2007,18 @@ impl PlatformWindow for HeadedWindow {
 
     fn notify_accessibility_tree_update(
         &self,
-        _webview: WebView,
+        webview: WebView,
         tree_update: accesskit::TreeUpdate,
     ) {
         self.gui
             .borrow_mut()
-            .notify_accessibility_tree_update(tree_update);
+            .notify_accessibility_tree_update(webview.id(), tree_update);
+        // A change such as a state can come without a new picture.
+        self.winit_window.request_redraw();
+    }
+
+    fn accessibility_active(&self) -> bool {
+        self.accessibility_active.get()
     }
 }
 

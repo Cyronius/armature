@@ -116,7 +116,10 @@ use crate::dom::bindings::codegen::Bindings::AnimationFrameProviderBinding::Fram
 use crate::dom::bindings::codegen::Bindings::DocumentBinding::{
     DocumentMethods, DocumentReadyState, NamedPropertyValue,
 };
+use crate::dom::bindings::codegen::Bindings::ElementBinding::ScrollLogicalPosition;
+use crate::dom::bindings::codegen::Bindings::HTMLElementBinding::HTMLElementMethods;
 use crate::dom::bindings::codegen::Bindings::HTMLIFrameElementBinding::HTMLIFrameElementMethods;
+use crate::dom::bindings::codegen::Bindings::HTMLOrSVGOrMathMLElementBinding::FocusOptions;
 use crate::dom::bindings::codegen::Bindings::HistoryBinding::History_Binding::HistoryMethods;
 use crate::dom::bindings::codegen::Bindings::ImageBitmapBinding::{
     ImageBitmapOptions, ImageBitmapSource,
@@ -165,9 +168,11 @@ use crate::dom::geolocation::Geolocation;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::history::History;
 use crate::dom::html::htmlcollection::{CollectionFilter, HTMLCollection};
+use crate::dom::html::htmlelement::HTMLElement;
 use crate::dom::html::htmliframeelement::HTMLIFrameElement;
 use crate::dom::idbfactory::IDBFactory;
 use crate::dom::inputevent::HitTestResult;
+use crate::dom::iterators::ShadowIncluding;
 use crate::dom::location::Location;
 use crate::dom::medialist::MediaList;
 use crate::dom::mediaquerylist::{MediaQueryList, MediaQueryListMatchState};
@@ -202,7 +207,7 @@ use crate::dom::webgpu::identityhub::IdentityHub;
 use crate::dom::window::barprop::BarProp;
 use crate::dom::window::layout_image::fetch_image_for_layout;
 use crate::dom::window::screen::Screen;
-use crate::dom::window::scrolling_box::{ScrollingBox, ScrollingBoxSource};
+use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollingBox, ScrollingBoxSource};
 use crate::dom::window::useractivation::UserActivationTimestamp;
 use crate::dom::windowproxy::{WindowProxy, WindowProxyHandler};
 use crate::dom::worklet::Worklet;
@@ -4265,8 +4270,31 @@ impl Window {
         for action_request in actions {
             let target_opaque = action_request.target;
             let target = unsafe { from_untrusted_node_address(target_opaque.into()) };
-            if action_request.action == Action::Click {
-                target.fire_synthetic_pointer_event_not_trusted(cx, atom!("click"));
+            // The action can be for the text in an element.
+            let Some(element) = target
+                .inclusive_ancestors(ShadowIncluding::Yes)
+                .find_map(DomRoot::downcast::<Element>)
+            else {
+                continue;
+            };
+            match action_request.action {
+                Action::Click => {
+                    target.fire_synthetic_pointer_event_not_trusted(cx, atom!("click"));
+                },
+                Action::Focus => {
+                    if let Some(element) = element.downcast::<HTMLElement>() {
+                        element.Focus(cx, &FocusOptions::default());
+                    }
+                },
+                Action::ScrollIntoView => element.scroll_into_view_with_options(
+                    cx,
+                    ScrollBehavior::Auto,
+                    ScrollAxisState::new_always_scroll_position(ScrollLogicalPosition::Nearest),
+                    ScrollAxisState::new_always_scroll_position(ScrollLogicalPosition::Nearest),
+                    None,
+                    None,
+                ),
+                _ => {},
             }
         }
     }

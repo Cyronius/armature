@@ -320,7 +320,7 @@ impl ApplicationHandler<AppEvent> for App {
                     state.window(ServoShellWindowId::from(u64::from(event.window_id))) &&
                     let Some(headed_window) = window.platform_window().as_headed_window()
                 {
-                    headed_window.handle_winit_app_event(state.clone(), app_event);
+                    headed_window.handle_winit_app_event(state.clone(), &window, app_event);
                 }
             },
             AppEvent::Open(request) => {

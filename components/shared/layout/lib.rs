@@ -27,7 +27,6 @@ use std::time::Duration;
 
 pub use accessibility::{
     ACCESSKIT_ROLE_TO_ARIA_ROLE, ARIA_ROLE_TO_ACCESSKIT_ROLE, AccessibilityDamage,
-    SUPPORTED_ARIA_ROLES,
 };
 use accesskit::{Action, ActionData, ActionRequest};
 use app_units::Au;

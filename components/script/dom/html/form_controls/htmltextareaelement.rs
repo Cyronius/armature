@@ -314,6 +314,8 @@ impl TextControlElement for HTMLTextAreaElement {
             selection
         };
 
+        self.upcast::<Node>().selection_changed_for_accessibility();
+
         if self
             .text_input_widget
             .borrow()
