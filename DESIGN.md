@@ -624,13 +624,14 @@ regions, each opaque, so the page shows everywhere else.
 
 - **Tab strip:** 40px high on Frame, 6px at the sides, 2px between tabs. A tab is 200px wide, 32px high, and
   shrinks to 40px, where it drops its title and shows only its icon; the selected tab then keeps 64px so its close
-  button stays. A new-tab button (30px) follows the tabs, then a button that lists them all once they do not fit.
+  button stays. When groups take the room, their names give way first, down to 72px. A new-tab button (30px)
+  follows the tabs, then a button that lists them all once they do not fit.
   A folded group still shows its active tab. A privacy window says so in a badge at the right end.
 - **Toolbar:** 42px high on Toolbar, directly under the strip, with a 1px Edge beneath. Back, forward and reload at
   the left; the address field in the middle, up to 760px wide and never under 120px; downloads (once there has been
   one), the sidebar toggle and the menu at the right. The two sides take equal room so the field stays centred.
 - **Bookmarks toolbar:** optional (Ctrl+Shift+B), 30px high on Toolbar, at 82px from the top. One row of chips;
-  those that do not fit are clipped whole.
+  those that do not fit wait in a menu behind a button at its right end.
 - **Sidebar:** optional, on the left under the rows, as tall as the rest of the window. 280px at first; the user
   drags its right edge (a 6px handle) between 200px and half the window, and it keeps that width. From 300px its
   panel switch shows all three names. Under 520px of window it covers the page, and picking a tab or a page puts
@@ -849,9 +850,16 @@ drawing is the same. Its head row carries the plate, the group's name in Title w
 a close button. Each tab below is a row whose first element is a slice of the map: the stroke passing through, the
 tab's station, and a diagonal when the tab was opened from the one above. The map is drawn a row at a time, so it
 scrolls, folds and reorders with the list. Dragging a tab onto a group's name or chip moves it there with the tabs
-opened from it; in the strip a tab dropped beside another takes that place, marked by a 2px Accent bar. The tab's
+opened from it; in the strip a tab dropped beside another takes that place, marked by a 2px Accent bar, and
+the tabs opened from it stay where they are. The tab's
 menu and Ctrl+Shift+Left or Right do the same from the keyboard. The map appears in the Classic sidebar's Tabs panel and in the Chromeless drawer; in the Classic strip it
 is reduced to the chip and the bar under each tab.
+
+### Notices
+
+What happened without being asked for, or could be a slip, is said in a small menu that takes no focus and goes away
+by itself: a finished download, a removed bookmark, tabs of an earlier run. It hangs from the toolbar rows at the
+right and offers the way back. In Chromeless the tag says it.
 
 ### Tips
 

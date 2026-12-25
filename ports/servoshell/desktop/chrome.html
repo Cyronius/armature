@@ -1661,7 +1661,7 @@
     byId("find-count").textContent = !counted ? "" : findState.count ? `${findState.at} of ${findState.count}${findState.count >= 1000 ? "+" : ""}` : "0 of 0";
     for (const id of ["find-previous", "find-next"]) byId(id).disabled = !counted || !findState.count;
     byId("ghost").textContent = boardHome() && tab?.pending && surface !== "bar" ? "Loading " + withoutLogin(tab.pending) :
-      classic && view === "root" ? "Search or enter address" : PLACEHOLDER[view];
+      classic && view === "root" ? "Search or enter address" : classic && view === "rename" ? "Name this group" : PLACEHOLDER[view];
     byId("ghost").hidden = Boolean(input.value);
     input.setAttribute("aria-label", PLACEHOLDER[view]);
     const list = build();
@@ -1693,6 +1693,7 @@
     const leave = view === "root" ? "Esc to close" : "Backspace to go back";
     const keys = view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
+      ["rename", "renameBookmark"].includes(view) ? ["Enter to save", "Esc to close"] :
       docked ? [leave, "Type for commands"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
     if (browser.privacy) keys.push("Privacy mode: nothing is saved");
     byId("foot").replaceChildren(...(list.length || view === "edit" ? keys : []).map(hint => make("span", "", hint)));
@@ -3924,7 +3925,7 @@
     }
     const words = make("span", "set-auto-text");
     words.append(setCaption("Automatic", chosen === "auto"),
-      make("span", "set-desc", "Follows your system: Daylight by day, Slate by night." + (chosen === "auto" ? ` Using ${theme.name} now.` : "")));
+      make("span", "set-desc", "Follows your system: Daylight when it is light, Slate when it is dark." + (chosen === "auto" ? ` Using ${theme.name} now.` : "")));
     auto.append(split, words);
     themes.append(auto);
     for (const [band, label] of [["light", "Light"], ["mid", "Midtone"], ["dark", "Dark"]]) {
@@ -4076,6 +4077,7 @@
   function showSettingsSection(section) {
     settingsPage.section = section;
     settingsPage.stale = true;
+    settingsScroll = 0;
     byId("settings").scrollTop = 0;
     renderSettingsPage();
   }
@@ -4132,9 +4134,13 @@
   }
   // ==== end settings page ====
 
+  let settingsScroll = 0;
+  byId("settings").addEventListener("scroll", () => { if (settingsTab && !byId("settings").hidden) settingsScroll = byId("settings").scrollTop; });
   function renderPages() {
     byId("homepage").hidden = !(classic && home);
+    const back = settingsTab && byId("settings").hidden;
     byId("settings").hidden = !settingsTab;
+    if (back) setTimeout(() => { byId("settings").scrollTop = settingsScroll; }, 0);
     if (classic && home) renderHomepage();
     if (settingsTab) renderSettingsPage();
   }
@@ -4157,6 +4163,11 @@
         closeMenu(false);
       }
     }
+    if (moved && !classic && (surface === "bar" || boardHome()) && view === "root" && !pristine && input.value.trim() && left) {
+      drafts.set(left.id, {url: left.url, text: input.value});
+      input.value = "";
+      if (pinned && surface === "bar") openBar("root", {dock: true, focus: document.activeElement === input}); else closeBar(false);
+    } else if (moved && !classic && home && surface === "bar" && !pinned) closeBar(false);
     // A count belongs to the page it was made on.
     if (moved || shownUrl !== active()?.url) findState = {text: "", at: 0, count: 0};
     shownUrl = active()?.url;
@@ -4180,7 +4191,15 @@
       input.value = opened = addressOf(active());
       input.select();
     }
+    const fresh = moved && !classic && view === "root" && (boardHome() || (pinned && surface === "bar"));
+    if (fresh) {
+      input.value = drafts.get(active()?.id)?.text || "";
+      drafts.delete(active()?.id);
+      pristine = false;
+      selected = 0;
+    }
     if (surface === "bar" || boardHome() || beside()) render(); else updateTag();
+    if (fresh && !input.value) select(rows.findIndex(row => row.current));
     renderBoard();
     renderClassic();
     renderPages();
