@@ -1563,9 +1563,10 @@
   // Clearing cannot be undone, so it takes a second press within a few seconds.
   let clearArmed = false, clearTimer = 0, armedAt = 0;
   function clearHistory() {
-    // A double click is one press.
-    if (clearArmed && Date.now() - armedAt < 600) return;
+    // A double click is one press, and so is a key that is held.
+    const since = Date.now() - armedAt;
     armedAt = Date.now();
+    if (clearArmed && since < 600) return;
     clearTimeout(clearTimer);
     if (clearArmed) send("clearHistory");
     clearArmed = !clearArmed;

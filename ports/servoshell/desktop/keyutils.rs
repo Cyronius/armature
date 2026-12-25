@@ -595,7 +595,7 @@ pub fn keyboard_event_from_winit(key_event: &KeyEvent, state: ModifiersState) ->
         Code::from_winit_key_event(key_event),
         Location::from_winit_key_event(key_event),
         keyboard_modifiers_from_winit_modifiers(state),
-        false,
+        key_event.repeat,
         false,
     )
 }
