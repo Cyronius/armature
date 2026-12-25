@@ -1167,6 +1167,8 @@ pub(crate) struct Chrome {
     asked_pages: RefCell<HashSet<String>>,
     /// Tabs that went through their history before their page was complete.
     left_unfinished: RefCell<HashSet<WebViewId>>,
+    /// Addresses that were files, so a step forward to them has no page to show.
+    file_addresses: RefCell<HashSet<Url>>,
     /// The press that already explained a page's own move to another address.
     press_used: Cell<Option<std::time::Instant>>,
     recently_closed: RefCell<Vec<ClosedTab>>,
@@ -1266,6 +1268,7 @@ impl Chrome {
             asked_pages: RefCell::default(),
             left_unfinished: RefCell::default(),
             press_used: Cell::new(None),
+            file_addresses: RefCell::default(),
             press_opens_behind: Cell::new(false),
             recently_closed: RefCell::new(Vec::new()),
             closing_batch: Cell::new(0),
@@ -1500,7 +1503,7 @@ impl Chrome {
                     "checked": !self.unchecked.borrow().contains(&id),
                     "zoom": (view.page_zoom() * 100.0).round(),
                     "back": view.can_go_back(),
-                    "forward": view.can_go_forward(),
+                    "forward": view.can_go_forward() && !self.file_is_next(id),
                     "opener": openers.get(&id).map(|opener| opener.to_string()),
                     "was": self.reopened.borrow().get(&id),
                     "icon": icon,
@@ -1762,6 +1765,13 @@ impl Chrome {
         }
     }
 
+    fn file_is_next(&self, id: WebViewId) -> bool {
+        let history = self.tab_history.borrow();
+        let next = history.get(&id).and_then(Option::as_ref);
+        next.and_then(|tab| tab.future.first())
+            .is_some_and(|url| self.file_addresses.borrow().contains(url))
+    }
+
     pub(crate) fn is_waiting(&self, id: WebViewId) -> bool {
         let navigations = self.navigations.borrow();
         navigations
@@ -1790,6 +1800,9 @@ impl Chrome {
             };
             entry.cloned()
         });
+        if !back && self.file_is_next(view.id()) {
+            return;
+        }
         if self.is_waiting(view.id()) {
             self.stop(view);
         }
@@ -1921,6 +1934,9 @@ impl Chrome {
         url: &str,
     ) {
         self.download(state, url);
+        if let Ok(url) = Url::parse(url) {
+            self.file_addresses.borrow_mut().insert(url);
+        }
         if view.can_go_back() {
             view.go_back(1);
         } else if window.webviews().len() > 1 {
