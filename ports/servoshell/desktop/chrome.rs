@@ -1076,6 +1076,17 @@ struct Navigation {
     rival: Option<Url>,
 }
 
+/// The stopped page still replaces this one for a moment, which takes the keyboard from its field.
+const KEEP_FOCUS: &str = r#"(() => {
+    let last = document.activeElement;
+    const note = event => { last = event.target; };
+    addEventListener("focusin", note, true);
+    addEventListener("pageshow", () => {
+        removeEventListener("focusin", note, true);
+        if (last?.isConnected && last !== document.body) last.focus({preventScroll: true});
+    }, {once: true});
+})()"#;
+
 /// The engine shows this page in place of a file it cannot display.
 const PAGE_KIND: &str = r#"(function() {
     const body = document.body;
@@ -1196,7 +1207,7 @@ pub(crate) struct Chrome {
     /// Tabs that went through their history before their page was complete.
     left_unfinished: RefCell<HashSet<WebViewId>>,
     /// Addresses that were files, so a step forward to them has no page to show.
-    file_addresses: RefCell<HashSet<Url>>,
+    skipped_addresses: RefCell<HashSet<Url>>,
     /// The press that already explained a page's own move to another address.
     press_used: Cell<Option<std::time::Instant>>,
     recently_closed: RefCell<Vec<ClosedTab>>,
@@ -1303,7 +1314,7 @@ impl Chrome {
             asked_pages: RefCell::default(),
             left_unfinished: RefCell::default(),
             press_used: Cell::new(None),
-            file_addresses: RefCell::default(),
+            skipped_addresses: RefCell::default(),
             press_opens_behind: Cell::new(false),
             recently_closed: RefCell::new(Vec::new()),
             closing_batch: Cell::new(0),
@@ -1826,6 +1837,7 @@ impl Chrome {
     fn navigate(&self, view: &WebView, url: Url) {
         self.messages_shown.borrow_mut().remove(&view.id());
         self.dismiss_dialogs_for(view.id());
+        self.skipped_addresses.borrow_mut().remove(&url);
         let mut navigations = self.navigations.borrow_mut();
         let next = navigations.contains_key(&view.id()).then(|| url.clone());
         let started = std::time::Instant::now();
@@ -1855,6 +1867,7 @@ impl Chrome {
             .get()
             .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS)
         {
+            self.skipped_addresses.borrow_mut().remove(url);
             let started = std::time::Instant::now();
             self.navigations
                 .borrow_mut()
@@ -1877,7 +1890,7 @@ impl Chrome {
         let history = self.tab_history.borrow();
         let next = history.get(&id).and_then(Option::as_ref);
         next.and_then(|tab| tab.future.first())
-            .is_some_and(|url| self.file_addresses.borrow().contains(url))
+            .is_some_and(|url| self.skipped_addresses.borrow().contains(url))
     }
 
     pub(crate) fn is_waiting(&self, id: WebViewId) -> bool {
@@ -1893,6 +1906,11 @@ impl Chrome {
             navigation.stopped = true;
             navigation.next = None;
             navigation.rival = None;
+            if navigation.from.is_none() || navigation.from == navigation.asked {
+                self.leave_unfinished(view);
+            } else {
+                view.evaluate_javascript(KEEP_FOCUS, |_| {});
+            }
         }
     }
 
@@ -2018,6 +2036,8 @@ impl Chrome {
         drop(navigations);
         let url = view.url();
         if navigation.stopped && (navigation.rival.is_none() || navigation.rival != url) {
+            // Forward must not offer the page that was stopped.
+            self.skipped_addresses.borrow_mut().extend(url);
             self.dismiss_dialogs_for(view.id());
             self.leave_unfinished(view);
             if view.can_go_back() {
@@ -2043,7 +2063,7 @@ impl Chrome {
     ) {
         self.download(state, url);
         if let Ok(url) = Url::parse(url) {
-            self.file_addresses.borrow_mut().insert(url);
+            self.skipped_addresses.borrow_mut().insert(url);
         }
         if view.can_go_back() {
             view.go_back(1);
