@@ -1458,6 +1458,7 @@
   }
   const connectionText = () => browser.scheme === "http" ? "This connection is not encrypted" :
     browser.distrusted ? "Encrypted, identity not confirmed" : "Encrypted connection";
+  const ownPage = () => home || settingsTab || !active() || active().url?.startsWith("servo:");
   const onFile = () => Boolean(active()?.url?.startsWith("file:"));
   const historyRow = (entry, key) => ({...pageRow(entry, key), actions: browser.privacy ? [] : [
     {icon: "close", label: "Remove from history", run: () => send("removeHistory", {url: entry.url})}]});
@@ -1644,7 +1645,7 @@
         }
         if (browser.canBookmark) list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
       }
-      else list.push({empty: onFile() ? "This page is a file on this computer." : "This page is part of Armature."});
+      else list.push({empty: onFile() ? "This page is a file on this computer." : ownPage() ? "This page is part of Armature." : "This page has no site, so Armature cannot say who made it."});
     } else if (view === "settings") {
       const found = COMMANDS.filter(command => ["Engine preferences", "Engine preferences for AI", "Passwords, cards and addresses", "Fullscreen", "Restore previous windows"].includes(command.label))
         .filter(available).filter(command => matches(query, labelOf(command)));
@@ -3288,7 +3289,7 @@
     const waits = unsent();
     site.innerHTML = tab?.loading ? SPIN : svg(home || waits ? "search" : settingsTab ? "settings" : !browser.origin ? "page" : tab?.failed || browser.distrusted ? "info" : plain ? "unlocked" : "lock");
     site.style.color = unsure && !waits ? "var(--attention)" : "";
-    site.title = waits ? "This address is not open yet" : tab?.loading ? "Loading" : onFile() ? "A file on this computer" : home || settingsTab || !browser.origin ? "Armature" : tab?.failed ? "This page was not loaded" : connectionText();
+    site.title = waits ? "This address is not open yet" : tab?.loading ? "Loading" : onFile() ? "A file on this computer" : ownPage() ? "Armature" : !browser.origin ? "No site, the maker is not known" : tab?.failed ? "This page was not loaded" : connectionText();
     byId("zoom").hidden = !onPage() || zoomOf(tab) === 100;
     byId("zoom").textContent = zoomOf(tab) + "%";
     byId("zoom").title = "Zoom back to actual size (Ctrl+0)";
