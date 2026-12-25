@@ -207,7 +207,12 @@ mod platform {
             let heap = GetProcessHeap();
 
             if HeapValidate(heap, 0, ptr) == FALSE {
-                ptr = *(ptr as *const *const c_void).offset(-1)
+                // Rust keeps the start of an over-aligned block just before the block.
+                ptr = *(ptr as *const *const c_void).offset(-1);
+                // `HeapSize` ends the process for an address inside a block.
+                if HeapValidate(heap, 0, ptr) == FALSE {
+                    return 0;
+                }
             }
 
             let size = HeapSize(heap, 0, ptr) as usize;
