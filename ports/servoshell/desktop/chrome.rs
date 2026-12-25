@@ -625,6 +625,9 @@ pub(crate) struct BrowserData {
     running: bool,
     /// Whether the browser was started in privacy mode.
     privacy: bool,
+    /// Sites whose certificate the engine refused in this run. A page of one loads only after
+    /// "Continue anyway".
+    distrusted: Rc<RefCell<HashSet<String>>>,
     writer: Option<std::thread::JoinHandle<()>>,
     persist: Option<Sender<Value>>,
 }
@@ -681,6 +684,7 @@ impl BrowserData {
             unclean: saved["running"] == true,
             running: true,
             privacy,
+            distrusted: Rc::default(),
             writer,
             persist,
         };
@@ -926,7 +930,8 @@ struct Navigation {
 const PAGE_KIND: &str = r#"(function() {
     const body = document.body;
     if (!body) return "";
-    if (document.querySelector("main > svg.mark + h1 + #explain ~ details")) return "error";
+    if (document.querySelector("main > svg.mark + h1 + #explain ~ details"))
+        return document.getElementById("bytes")?.textContent ? "certificate" : "error";
     return body.childElementCount === 1 && !document.title &&
         /^Unknown content type \(.+\)\.$/.test(body.textContent.trim()) ? "file" : "";
 })()"#;
@@ -995,6 +1000,7 @@ pub(crate) struct Chrome {
     failed: Rc<RefCell<HashMap<WebViewId, Url>>>,
     /// Tabs whose page has not yet said whether it is a real one.
     unchecked: Rc<RefCell<HashSet<WebViewId>>>,
+    distrusted: Rc<RefCell<HashSet<String>>>,
     /// The page each open dialog belongs to.
     dialog_pages: RefCell<HashMap<u64, Option<String>>>,
     navigations: RefCell<HashMap<WebViewId, Navigation>>,
@@ -1073,6 +1079,7 @@ impl Chrome {
             navigations: RefCell::new(HashMap::new()),
             failed: Rc::default(),
             unchecked: Rc::default(),
+            distrusted: state.browser_data.borrow().distrusted.clone(),
             dialog_pages: RefCell::new(HashMap::new()),
             last_press: Cell::new(None),
             surface: Cell::default(),
@@ -1332,6 +1339,9 @@ impl Chrome {
             "privacy":privacy, "history":data.history, "bookmarks":data.bookmarks,
             "origin":url.as_ref().map(|url|url.origin().ascii_serialization()),
             "scheme":url.as_ref().map(Url::scheme),
+            "distrusted":url.as_ref().is_some_and(|url| {
+                self.distrusted.borrow().contains(&url.origin().ascii_serialization())
+            }),
             "canBookmark":bookmark.is_some() && !privacy,
             "bookmarked":bookmark.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
             "downloads":*self.transfers.borrow(),
@@ -1452,6 +1462,7 @@ impl Chrome {
                 let id = view.id();
                 let failed = self.failed.clone();
                 let unchecked = self.unchecked.clone();
+                let distrusted = self.distrusted.clone();
                 let messages = Rc::downgrade(&self.messages);
                 let proxy = self.proxy.clone();
                 let tab = view.id().to_string();
@@ -1466,6 +1477,11 @@ impl Chrome {
                         messages.requests.borrow_mut().push(
                             json!({ "op": "downloadInstead", "tab": tab, "url": url.as_str() }),
                         );
+                    }
+                    if kind == "certificate" {
+                        distrusted
+                            .borrow_mut()
+                            .insert(url.origin().ascii_serialization());
                     }
                     if !kind.is_empty() {
                         failed.borrow_mut().insert(id, url);
