@@ -2093,6 +2093,10 @@ impl Chrome {
     }
 
     pub(crate) fn reopen_tab(&self, window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>) {
+        if window.is_privacy() {
+            self.open_panel("privacyReopen");
+            return;
+        }
         let mut batch = None;
         loop {
             let closed = self

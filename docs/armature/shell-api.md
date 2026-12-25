@@ -26,6 +26,7 @@ The chrome WebView is hidden from devtools and WebDriver.
 | `openBrowserPanel(name)` | `tab1`–`tab8` and `tabLast` (Ctrl+1–9), `tabNext` and `tabPrevious` (Ctrl+Tab, Ctrl+Page Down and their opposites) | Switch tabs in the order the interface draws them. |
 | `openBrowserPanel(name)` | `pageFills`, `pageLeaves` | A page starts or stops to fill the screen. Only a `surface` with `fullscreen: true` is drawn until it leaves. |
 | `openBrowserPanel(name)` | `findNext` (F3, Ctrl+G) and `findPrevious` (with Shift) | Repeat the last search in the page, also while the bar is closed. Sent only when the page did not use the key itself. |
+| `openBrowserPanel(name)` | `privacyReopen` | Ctrl+Shift+T in a privacy window, which keeps no closed tabs. |
 | `openBrowserPanel(name)` | `enter` and `leave` (F6), `downloadStarted` | Take the keyboard, or give it up; and show that a file the page linked to is being downloaded. |
 | `focusAddress()` | — | Ctrl+L. |
 

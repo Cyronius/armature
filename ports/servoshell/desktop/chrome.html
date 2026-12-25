@@ -3942,7 +3942,7 @@
     } else if (found.length) {
       list.push({label: query ? "Matching pages" : "Recent pages"}, ...found.slice(0, 200).map(entry => historyRow(entry)));
     } else if (!query) {
-      list.push({empty: "No history yet. Pages you visit are listed here."});
+      list.push({empty: browser.privacy ? "A privacy window keeps no history." : "No history yet. Pages you visit are listed here."});
     } else if (!list.length) {
       list.push({empty: "Nothing in history matches. Try a shorter word, or part of the address."});
     }
@@ -4883,6 +4883,10 @@
     }
     else if (name === "enter") { if (quietShown && !byId("appmenu").hidden) byId("appmenu").querySelector(".row")?.focus(); else if (surface === "dialog") stopsIn(byId("dialog"))[0]?.focus(); else openAddress(); }
     else if (name === "downloadStarted") { if (classic) noticeDownload(); else if (!barHeld()) openBar("downloads", {focus: false}); }
+    else if (name === "privacyReopen") {
+      if (classic) quietMenu([{label: "A privacy window does not keep closed tabs"}], "removed", 4000);
+      else { tagNote = "A privacy window does not keep closed tabs"; showNote(); }
+    }
     else if (name === "tabsStopped") {
       if (classic) quietMenu([{label: "Armature stopped a page that opened many tabs"}, {icon: "close", title: "Close this notice", run: () => {}}], "tabsStopped");
       else { tagNote = "Stopped a page that opened many tabs"; showNote(); }
