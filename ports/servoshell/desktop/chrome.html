@@ -318,6 +318,7 @@
   .chip:hover { --row: var(--hover); color: var(--text); }
   .chip .title { padding-right: 10px; }
   .chip .title::after { width: 10px; }
+  #bookbar-more { position: absolute; top: 2px; right: 6px; width: 26px; height: 24px; }
   #bookbar .empty { padding: 0 8px; color: var(--faint); }
   body.classic #bar { position: absolute; z-index: 6; max-height: min(var(--bar-height), calc(100vh - 100px)); margin: 0; border: 1px solid var(--line-strong); border-radius: 0; background: var(--ground); box-shadow: none; }
   body.classic #bar.blank { display: none; }
@@ -325,6 +326,7 @@
   body.viewing #site, body.viewing #star { display: none; }
   body.classic #dialog { position: absolute; z-index: 7; max-width: 100vw; max-height: 100vh; overflow-y: auto; margin: 0; border: 1px solid var(--line-strong); border-radius: 0; background: var(--ground); box-shadow: none; }
   #appmenu { position: absolute; z-index: 8; width: 300px; max-height: calc(100vh - 100px); overflow-y: auto; padding: 4px; border: 1px solid var(--line-strong); background: var(--ground); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  @media (max-height: 560px) { #appmenu .row { height: 26px; } }
   #appmenu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
   #appmenu:focus { outline: none; }
   #menu-button svg { width: 18px; height: 18px; }
@@ -1420,7 +1422,7 @@
   let findState = {text: "", at: 0, count: 0};
   function runFind(backward, stay = false) {
     const text = input.value;
-    if (!text) { findState = {text: "", at: 0, count: 0}; return; }
+    if (!text || home || settingsTab) { findState = {text: "", at: 0, count: 0}; return; }
     request("find", {text, backward, stay}).then(result => {
       const [at, count] = Array.isArray(result) ? result : [0, 0];
       findState = {text, at, count};
@@ -1444,7 +1446,8 @@
         run: () => { if (!input.value.trim()) return; send("renameBookmark", {url: bookmarkRenamed.url, title: input.value.trim().slice(0, 200)}); doneNaming(); }});
     } else if (view === "find") {
       const counted = findState.text === input.value && input.value;
-      if (counted && !findState.count) {
+      if (home || settingsTab) list.push({empty: "Find looks in web pages, and this page is part of Armature."});
+      else if (counted && !findState.count) {
         list.push({empty: `No “${input.value}” on this page.`},
           {icon: "search", title: `Search the web for “${input.value}”`, run: () => go(input.value)});
       }
@@ -2802,6 +2805,13 @@
     const menu = byId("appmenu");
     if (!menu.hidden) {
       const rect = menu.getBoundingClientRect();
+      // Cut the last row in half when more rows follow, or the list looks complete.
+      menu.style.maxHeight = "";
+      if (menu.scrollHeight > menu.clientHeight + 1 && !menu.scrollTop) {
+        const edge = menu.getBoundingClientRect().bottom;
+        const near = [...menu.querySelectorAll(".row")].map(row => row.getBoundingClientRect()).find(row => row.top < edge && row.bottom > edge - 6);
+        if (!near || near.top > edge - 9 || near.bottom < edge + 6) menu.style.maxHeight = menu.offsetHeight - 15 + "px";
+      }
       const right = Math.round(byId("menu-button").getBoundingClientRect().right) || width - 6;
       menu.style.left = Math.max(0, Math.min(width - rect.width, menuAt ? menuAt.x : right - rect.width)) + "px";
       menu.style.top = Math.max(0, Math.min(height - rect.height, menuAt ? menuAt.y : under)) + "px";
@@ -2989,7 +2999,7 @@
   function renderBookbar() {
     const bar = byId("bookbar");
     const list = browser.bookmarks || [];
-    const signature = themeId + JSON.stringify(list) + iconOf.size;
+    const signature = themeId + JSON.stringify(list) + iconOf.size + "/" + windowWidth;
     if (bar.hidden || signature === bookbarDrawn) return;
     bookbarDrawn = signature;
     bar.replaceChildren();
@@ -3002,8 +3012,44 @@
       chip.onclick = event => go(entry.url, event.ctrlKey || event.metaKey);
       chip.onkeydown = newTabOnCtrlEnter(() => go(entry.url, true));
       chip.onauxclick = event => { if (event.button === 1) go(entry.url, true); };
+      withMenu(chip, () => pageMenuRows(entry, true));
       bar.append(chip);
     }
+    // What does not fit waits in a menu at the end of the toolbar.
+    const chips = [...bar.querySelectorAll(".chip")], room = bar.clientWidth - 44;
+    let fit = chips.findIndex(chip => chip.offsetTop > 6 || chip.offsetLeft + chip.offsetWidth > bar.clientWidth - 6);
+    if (fit < 0 && list.length <= chips.length) return;
+    if (fit < 0) fit = chips.length;
+    while (fit > 1 && chips[fit - 1].offsetLeft + chips[fit - 1].offsetWidth > room) fit--;
+    for (const chip of chips.slice(fit)) chip.remove();
+    const more = make("button", "tool");
+    more.type = "button";
+    more.id = "bookbar-more";
+    more.innerHTML = svg("down");
+    more.title = "More bookmarks";
+    more.setAttribute("aria-label", "More bookmarks");
+    more.onclick = () => {
+      const rect = more.getBoundingClientRect();
+      openMenu([...list.slice(fit, fit + 30).map(entry => ({...pageRow(entry), sub: ""})), null, {icon: "bookmark", title: "Show all bookmarks", key: "Ctrl+B", keep: true, run: () => openSide("bookmarks")}],
+        {x: Math.round(rect.right) - 300, y: Math.round(rect.bottom)}, byKeyboard);
+    };
+    bar.append(more);
+  }
+  // The menu of a page in the toolbar or on the home page.
+  const pageMenuRows = (entry, bookmark) => [
+    {icon: "plus", title: "Open in a new tab", run: () => go(entry.url, true)}, null,
+    bookmark ? {icon: "pencil", title: "Rename this bookmark", keep: true, run: () => { bookmarkRenamed = entry; openBar("renameBookmark", {value: entry.title || entry.url}); }} : false,
+    bookmark ? {icon: "close", title: "Remove this bookmark", run: () => removeBookmark(entry)} :
+      {icon: "close", title: "Remove this site from history", run: () => { for (const page of browser.history || []) if (hostOf(page.url) === hostOf(entry.url)) send("removeHistory", {url: page.url}); }},
+  ].filter(row => row !== false);
+  function withMenu(element, list) {
+    element.oncontextmenu = event => event.preventDefault();
+    element.addEventListener("mousedown", event => { if (event.button === 2) openMenu(list(), {x: event.clientX, y: event.clientY}); });
+    element.addEventListener("keydown", event => {
+      if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
+      event.preventDefault();
+      openMenuAt(element, list());
+    });
   }
   function renderClassic() {
     if (!classic || lineDrag?.active) return;
@@ -3116,7 +3162,7 @@
     const command = label => COMMANDS.find(entry => entry.label === label);
     const side = (panel, title, icon, key) => ({icon, title, key, keep: true, run: () => openSide(panel)});
     return [
-      command("New tab"), {icon: "route", title: "New tab group", run: newLine}, command("Reopen closed tab"), command("Restore previous windows"), null,
+      command("New tab"), command("New privacy window"), {icon: "route", title: "New tab group", run: newLine}, command("Reopen closed tab"), command("Restore previous windows"), null,
       side("bookmarks", "Bookmarks", "bookmark", "Ctrl+B"), side("history", "History", "clock", "Ctrl+H"),
       {icon: "download", title: "Downloads", key: "Ctrl+J", run: () => openBar("downloads")},
       command("Passwords, cards and addresses"), null,
@@ -3522,13 +3568,13 @@
   }
   function homeCountShortcuts() {
     const seen = new Set(), list = [];
-    const add = (url, title) => {
+    const add = (url, title, bookmark = null) => {
       const host = bareHost(url);
-      if (!host || seen.has(host) || list.length >= 8) return;
+      if (!host || (!bookmark && seen.has(host)) || list.length >= 8) return;
       seen.add(host);
-      list.push({url, label: title && title.length <= 20 ? title : siteName(url), tip: title || host});
+      list.push({url, label: bookmark && title || siteName(url), tip: title || host, bookmark});
     };
-    for (const entry of browser.bookmarks || []) add(entry.url, entry.title);
+    for (const entry of browser.bookmarks || []) add(entry.url, entry.title, entry);
     const visits = new Map();
     for (const entry of browser.history || []) {
       const host = bareHost(entry.url);
@@ -3542,7 +3588,7 @@
   }
   function homeStarters() {
     return [
-      {icon: "search", label: "Go to a page", hint: "Its star makes a bookmark, shown here.", run: () => openBar("root", {address: ""})},
+      {icon: "search", label: "Go to a page", hint: "Press the star there to keep it here.", run: () => openBar("root", {address: ""})},
       settings.sidebar ?
         {icon: "drawer", label: "Hide the sidebar", hint: "Give pages the full width.", run: () => setSettings({sidebar: false})} :
         {icon: "drawer", label: "Open the sidebar", hint: "Tabs and history at the side.", run: () => setSettings({sidebar: true})},
@@ -3581,6 +3627,7 @@
     tile.onclick = event => run(event.ctrlKey || event.metaKey);
     tile.onauxclick = event => { if (event.button === 1 && entry.url) run(true); };
     if (entry.url) tile.onkeydown = newTabOnCtrlEnter(() => run(true));
+    if (entry.url) withMenu(tile, () => pageMenuRows(entry.bookmark || entry, Boolean(entry.bookmark)));
     return tile;
   }
   function homeGroups() {
