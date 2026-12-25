@@ -727,6 +727,11 @@ impl HeadedWindow {
             return true;
         }
 
+        // The home page and Settings show no zoom, so the keys must not change it unseen.
+        let zooms = self.chrome_has_focus() &&
+            active_webview
+                .url()
+                .is_none_or(|url| !url.as_str().starts_with("servo:newtab"));
         let mut handled = true;
         ShortcutMatcher::from_event(key_event.event.clone())
             .shortcut(CMD_OR_CONTROL, 'W', || {
@@ -977,25 +982,20 @@ impl HeadedWindow {
                 || self.reload(&active_webview),
             )
             // The page is asked first about these keys, but only while it has the keyboard.
-            .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, '=', || {
+            .optional_shortcut(zooms, CMD_OR_CONTROL, '=', || {
                 active_webview.set_page_zoom(active_webview.page_zoom() + 0.1);
             })
-            .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, '+', || {
+            .optional_shortcut(zooms, CMD_OR_CONTROL, '+', || {
                 active_webview.set_page_zoom(active_webview.page_zoom() + 0.1);
             })
             // Many keyboards have the plus sign on a key that needs Shift.
-            .optional_shortcut(
-                self.chrome_has_focus(),
-                CMD_OR_CONTROL | Modifiers::SHIFT,
-                '+',
-                || {
-                    active_webview.set_page_zoom(active_webview.page_zoom() + 0.1);
-                },
-            )
-            .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, '-', || {
+            .optional_shortcut(zooms, CMD_OR_CONTROL | Modifiers::SHIFT, '+', || {
+                active_webview.set_page_zoom(active_webview.page_zoom() + 0.1);
+            })
+            .optional_shortcut(zooms, CMD_OR_CONTROL, '-', || {
                 active_webview.set_page_zoom(active_webview.page_zoom() - 0.1);
             })
-            .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, '0', || {
+            .optional_shortcut(zooms, CMD_OR_CONTROL, '0', || {
                 active_webview.set_page_zoom(1.0);
             })
             .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, 'D', || {
