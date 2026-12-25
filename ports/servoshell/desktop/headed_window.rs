@@ -614,6 +614,13 @@ impl HeadedWindow {
             .active_webview()
             .is_some_and(|page| page.id() == webview.id())
         {
+            if let Some(chrome) = self.chrome.borrow().as_ref() &&
+                keyboard_event.event.key != Key::Named(NamedKey::Escape)
+            {
+                chrome
+                    .last_use
+                    .set(Some((webview.id(), std::time::Instant::now())));
+            }
             if keyboard_event.event.key == Key::Named(NamedKey::Enter) {
                 self.note_page_press(false);
             }
@@ -1253,6 +1260,10 @@ impl HeadedWindow {
                             // A press on the page puts away whatever the web chrome had open.
                             self.chrome_event("dismiss");
                             let held = self.modifiers_state.get();
+                            if let Some(chrome) = self.chrome.borrow().as_ref() {
+                                let now = std::time::Instant::now();
+                                chrome.last_use.set(Some((webview.id(), now)));
+                            }
                             self.note_page_press(
                                 !held.shift_key() &&
                                     (button == MouseButton::Middle ||
@@ -1844,6 +1855,17 @@ impl PlatformWindow for HeadedWindow {
         let control_id = embedder_control.id();
         let chrome = self.chrome.borrow();
         if self.is_chrome_hidden() && matches!(embedder_control, EmbedderControl::ContextMenu(_)) {
+            return;
+        }
+        // Only a person's own press opens a picker, and never over the address they are typing.
+        if matches!(
+            embedder_control,
+            EmbedderControl::FilePicker(_) | EmbedderControl::ColorPicker(_)
+        ) && (self.has_file_chooser(webview_id) ||
+            chrome.as_ref().is_some_and(|chrome| {
+                self.chrome_focused.get() || !chrome.page_was_used(webview_id)
+            }))
+        {
             return;
         }
         let dialog = match embedder_control {

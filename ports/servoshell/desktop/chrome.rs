@@ -1375,6 +1375,8 @@ pub(crate) struct Chrome {
     /// The last press was a middle click or Ctrl+click, which opens a tab behind the page.
     pub(crate) press_opens_behind: Cell<bool>,
     pub(crate) last_press: Cell<Option<std::time::Instant>>,
+    /// When the person last pressed a key or a button in a page, and in which one.
+    pub(crate) last_use: Cell<Option<(WebViewId, std::time::Instant)>>,
     /// How many tabs pages opened since that press.
     pub(crate) page_tabs: Cell<u32>,
     /// Where the interface asked to be drawn.
@@ -1474,6 +1476,7 @@ impl Chrome {
             distrusted: state.browser_data.borrow().distrusted.clone(),
             dialog_pages: RefCell::new(HashMap::new()),
             last_press: Cell::new(None),
+            last_use: Cell::new(None),
             page_tabs: Cell::new(0),
             surface: Cell::default(),
             window_size: Cell::default(),
@@ -1601,6 +1604,13 @@ impl Chrome {
             self.last_press
                 .get()
                 .is_some_and(|press| press.elapsed() < std::time::Duration::from_secs(5))
+    }
+
+    /// Whether the person used this page a moment ago.
+    pub(crate) fn page_was_used(&self, page: WebViewId) -> bool {
+        self.last_use
+            .get()
+            .is_some_and(|(id, at)| id == page && at.elapsed() < std::time::Duration::from_secs(5))
     }
 
     /// Whether a page can open one more tab. A press starts the count again.
