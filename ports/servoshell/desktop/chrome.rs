@@ -2564,6 +2564,12 @@ impl Chrome {
                     stop.store(true, Ordering::Relaxed);
                 }
             },
+            Some("newWindow") => {
+                let url = Url::parse("servo:newtab").expect("valid new tab URL");
+                window.queue_user_interface_command(UserInterfaceCommand::NewWindow(
+                    crate::window::TopLevelWebViewCreationRequest::WithUrl(url),
+                ));
+            },
             Some("newPrivacyWindow") => {
                 window.queue_user_interface_command(UserInterfaceCommand::NewPrivacyWindow)
             },

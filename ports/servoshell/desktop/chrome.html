@@ -1419,6 +1419,7 @@
   PATHS.minus = '<path d="M3.5 8h9"/>';
   const COMMANDS = [
     {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => send("newTab")},
+    {label: "New window", key: "Ctrl+N", icon: "page", run: () => { closeBar(); send("newWindow"); }},
     {label: "New privacy window", key: "Ctrl+Shift+P", icon: "lock", run: () => { closeBar(); send("newPrivacyWindow"); }},
     {label: "Close this tab", key: "Ctrl+W", icon: "close", when: () => active(), run: () => { const tab = active(); closeBar(); send("closeTab", {tab: tab.id}); }},
     {label: "Close other tabs", icon: "close", when: () => tabs.length > 1, run: () => { const others = tabs.filter(tab => !tab.active); closeBar(); closeTogether(others); }},
@@ -1436,6 +1437,7 @@
     {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
     {label: "Downloads", key: "Ctrl+J", icon: "download", more: true, run: () => openBar("downloads")},
     {label: "Settings", icon: "settings", more: true, run: () => openSettings()},
+    {label: "Change the theme", icon: "settings", run: () => openSettings("appearance")},
     {label: "Fullscreen", key: "F11", icon: "fullscreen", run: () => { closeBar(); send("fullscreen"); }},
     {label: "Reopen closed tab", key: "Ctrl+Shift+T", icon: "undo", when: () => browser.canReopen, run: () => { closeBar(); send("reopenTab"); }},
     {label: "Restore previous windows", icon: "undo", when: () => browser.canRestore, run: () => { closeBar(); send("restoreTabs"); }},
@@ -3479,7 +3481,7 @@
     const command = label => COMMANDS.find(entry => entry.label === label);
     const side = (panel, title, icon, key) => ({icon, title, key, keep: true, run: () => openSide(panel)});
     return [
-      command("New tab"), command("New privacy window"), {icon: "route", title: "New tab group", run: newLine}, command("Reopen closed tab"), command("Restore previous windows"), null,
+      command("New tab"), command("New window"), command("New privacy window"), {icon: "route", title: "New tab group", run: newLine}, command("Reopen closed tab"), command("Restore previous windows"), null,
       side("bookmarks", "Bookmarks", "bookmark", "Ctrl+B"), side("history", "History", "clock", "Ctrl+H"),
       {icon: "download", title: "Downloads", key: "Ctrl+J", run: () => openBar("downloads")},
       command("Passwords, cards and addresses"), null,
