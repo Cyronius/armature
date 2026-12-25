@@ -2374,7 +2374,7 @@ const FIND: &str = r#"function(text, backward, stay) {
         parts.push(node);
     }
     flush();
-    if (!matches.length) return [0, 0];
+    if (!matches.length) return [0, 0, Boolean(document.querySelector("iframe, frame"))];
     const selection = getSelection();
     const current = matches.findIndex(([node, index]) => selection.anchorNode === node && selection.anchorOffset === index);
     const direction = backward ? -1 : 1;

@@ -1472,8 +1472,8 @@
     const text = input.value;
     if (!text || home || settingsTab) { findState = {text: "", at: 0, count: 0}; return; }
     request("find", {text, backward, stay}).then(result => {
-      const [at, count] = Array.isArray(result) ? result : [0, 0];
-      findState = {text, at, count};
+      const [at, count, frames] = Array.isArray(result) ? result : [0, 0];
+      findState = {text, at, count, frames, failed: !Array.isArray(result)};
       if (view === "find") render();
     }).catch(() => {});
   }
@@ -1496,7 +1496,7 @@
       const counted = findState.text === input.value && input.value;
       if (home || settingsTab) list.push({empty: "Find looks in web pages, and this page is part of Armature."});
       else if (counted && !findState.count) {
-        list.push({empty: `No “${input.value}” on this page.`},
+        list.push({empty: findState.failed ? "This page cannot be searched." : `No “${input.value}” on this page.` + (findState.frames ? " Find does not look in embedded pages." : "")},
           {icon: "search", title: `Search the web for “${input.value}”`, run: () => go(input.value)});
       }
     } else if (view === "history") {
