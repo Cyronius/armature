@@ -2768,10 +2768,12 @@
   const routeOf = group => theme.colors.routes[COLOURS.indexOf(group.colour)] || group.colour;
   const systemDark = () => browser.systemTheme ? browser.systemTheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   // "site:example.com cats" and "todo: milk" are words, as they are for the shell.
-  const looksLikeAddress = text => /^\/|^[a-z]:[\\/]|^[a-z][a-z0-9+.-]*:(\/\/|\d)|^(about|blob|data|file|javascript|resource|servo):|^\S+:\S*@|^localhost(\/|$)|^[^\s:]+\.[^\s:]+(:\d+|$|\/\S*$)/i.test(text);
+  const looksLikeAddress = text => !(/^https?:\/\//i.test(text) && !canParse(text)) &&
+    /^\/|^[a-z]:[\\/]|^[a-z][a-z0-9+.-]*:(\/\/|\d)|^(about|blob|data|file|javascript|resource|servo):\S|^\[[0-9a-f:.]+\](:\d+)?(\/|$)|^\S+:\S*@|^localhost(\/|$)|^[^\s:]+\.[^\s:]+(:\d+|$|\/\S*$)/i.test(text);
+  const canParse = text => { try { return Boolean(new URL(text)); } catch { return false; } };
   // DuckDuckGo is the shell's own default, so its searches go through as typed.
   function searchUrl(text, search = !looksLikeAddress(text)) {
-    if (/^localhost(\/|$)/i.test(text)) return "http://" + text;
+    if (/^(localhost(\/|$)|\[[0-9a-f:.]+\])/i.test(text)) return "http://" + text;
     const prefix = ENGINES[settings.search]?.[1];
     return prefix && search ? prefix + encodeURIComponent(text) : text;
   }
