@@ -1469,7 +1469,7 @@
     {label: "Zoom in", key: "Ctrl+Plus", icon: "plus", when: onPage, run: () => send("zoom", {step: 1})},
     {label: "Zoom out", key: "Ctrl+Minus", icon: "minus", when: onPage, run: () => send("zoom", {step: -1})},
     {label: () => `Zoom to actual size (now ${zoomOf(active())}%)`, key: "Ctrl+0", icon: "page", when: () => onPage() && zoomOf(active()) !== 100, run: () => send("zoom", {step: 0})},
-    {label: () => browser.bookmarked ? "Remove bookmark" : "Bookmark this page", icon: "star", when: () => browser.canBookmark, run: () => toggleBookmark()},
+    {label: () => browser.bookmarked ? "Remove bookmark" : "Bookmark this page", key: "Ctrl+D", icon: "star", when: () => browser.canBookmark, run: () => toggleBookmark()},
     {label: "History", icon: "clock", more: true, run: () => openBar("history")},
     {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
     {label: "Downloads", key: "Ctrl+J", icon: "download", more: true, run: () => openBar("downloads")},
@@ -1568,7 +1568,7 @@
     const title = seen((browser.history || []).find(entry => entry.url === url)?.title);
     return title ? pageRow({url, title}) : {...pageRow({url, title: url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}), sub: ""};
   };
-  const clearRow = () => ({icon: "trash", title: clearArmed ? "Press again (tabs, downloads too)" : "Clear history", run: clearHistory});
+  const clearRow = () => ({icon: "trash", title: clearArmed ? "Press again: history, tabs, downloads" : "Clear history", run: clearHistory});
 
   // Every line with its tabs, as rows: the list the drawer and the Tabs tile both show.
   function lineRows() {
@@ -3029,6 +3029,7 @@
     settingsSent = Date.now();
     send("settings", {data: settings});
     applySettings();
+    if (patch.bookmarksBar && quietShown && menuAt?.id === "bookmarked") closeMenu(false);
   }
   function adoptSettings(saved) {
     const next = {...DEFAULTS, ...(saved && typeof saved === "object" ? saved : {})};
@@ -4443,7 +4444,7 @@
     const visited = (browser.history || []).length;
     body.append(make("h2", "", "Browsing history"),
       setRow(visited >= 100 ? "The last 100 pages are in history, older ones are gone" : visited ? `${visited} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : "Clears the recently closed tabs and earlier windows too",
-        setButton(clearArmed ? "Press again (tabs, downloads too)" : "Clear history", "clear-history", clearHistory, visited > 0 && !browser.privacy)));
+        setButton(clearArmed ? "Press again: history, tabs, downloads" : "Clear history", "clear-history", clearHistory, visited > 0 && !browser.privacy)));
     if (!browser.profileData) {
       body.append(make("h2", "", "Saved data"), make("p", "", browser.privacy ? "A privacy window keeps no saved passwords, cards or addresses." :
         "Armature cannot save passwords, cards or addresses on this system yet."));
