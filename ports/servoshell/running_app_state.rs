@@ -69,6 +69,9 @@ pub struct WebViewCollection {
     /// The order in which the webviews were created.
     pub(crate) creation_order: Vec<WebViewId>,
 
+    /// The webviews that have been active, the latest one last.
+    activation_order: Vec<WebViewId>,
+
     /// The [`WebView`] that is currently active. This is the [`WebView`] that is shown and has
     /// input focus.
     active_webview_id: Option<WebViewId>,
@@ -85,15 +88,17 @@ impl WebViewCollection {
     }
 
     /// Removes a webview from the collection by [`WebViewId`]. If the removed [`WebView`] was the active
-    /// [`WebView`] then the next newest [`WebView`] will be activated.
+    /// [`WebView`] then the one that was active before it is activated, or else the newest one.
     pub fn remove(&mut self, id: WebViewId) -> Option<WebView> {
         self.creation_order.retain(|&webview_id| webview_id != id);
+        self.activation_order.retain(|&webview_id| webview_id != id);
         let removed_webview = self.webviews.remove(&id);
 
         if self.active_webview_id == Some(id) {
             self.active_webview_id = None;
-            if let Some(newest) = self.creation_order.last() {
-                self.activate_webview(*newest);
+            let next = self.activation_order.last().or(self.creation_order.last());
+            if let Some(next) = next {
+                self.activate_webview(*next);
             }
         }
 
@@ -139,6 +144,8 @@ impl WebViewCollection {
         assert!(self.creation_order.contains(&id_to_activate));
 
         self.active_webview_id = Some(id_to_activate);
+        self.activation_order.retain(|id| *id != id_to_activate);
+        self.activation_order.push(id_to_activate);
         for (webview_id, webview) in self.all_in_creation_order() {
             if id_to_activate == webview_id {
                 if self.has_system_focus {
