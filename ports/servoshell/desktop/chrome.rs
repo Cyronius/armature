@@ -3202,9 +3202,15 @@ const FIND: &str = r#"function(text, backward, stay) {
     const next = stay && current !== -1 ? current : current === -1 ? (backward ? matches.length - 1 : 0) : (current + direction + matches.length) % matches.length;
     const [target, start, last, end] = matches[next];
     selection.setBaseAndExtent(target, start, last, end);
-    target.parentElement.scrollIntoView({block:"nearest"});
-    // A tall paragraph can be in view with the match still out of it, or under the interface.
-    const rect = selection.getRangeAt(0).getBoundingClientRect();
-    if (rect.top < 60 || rect.bottom > innerHeight - 20) scrollBy(0, rect.top - innerHeight / 3);
+    const holder = target.parentElement;
+    holder.scrollIntoView({block:"nearest", behavior:"instant"});
+    // The engine gives a range no position, so the text before the match says how far down it is.
+    const before = document.createRange();
+    before.setStart(holder, 0);
+    before.setEnd(target, start);
+    const rows = text => /^(pre|break)/.test(getComputedStyle(holder).whiteSpace) ? text.split("\n").length - 1 : text.length;
+    const box = holder.getBoundingClientRect(), size = Math.min(24, box.height);
+    const top = box.top + (box.height - size) * Math.min(1, rows(before.toString()) / Math.max(1, rows(holder.textContent)));
+    if (top < 60 || top + size > innerHeight - 20) scrollBy({top: top - innerHeight / 3, behavior:"instant"});
     return [next + 1, matches.length];
 }"#;
