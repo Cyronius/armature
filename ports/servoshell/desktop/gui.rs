@@ -422,10 +422,19 @@ impl Gui {
             .retain(|_, view_id| grafted_views.contains(view_id));
         let had_trees = self.accesskit_trees.len();
         for (view_id, mut tree_update) in self.pending_accesskit_updates.drain(..) {
-            // AccessKit cannot press a node that can expand, and tells Windows nothing about it.
+            // On Windows, AccessKit cannot press a node that can expand, so the description says it.
             if cfg!(windows) {
                 for (_, node) in &mut tree_update.nodes {
+                    let Some(expanded) = node.is_expanded() else {
+                        continue;
+                    };
                     node.clear_expanded();
+                    let state = if expanded { "Expanded" } else { "Collapsed" };
+                    let description = match node.description() {
+                        Some(description) => format!("{state}. {description}"),
+                        None => state.into(),
+                    };
+                    node.set_description(description);
                 }
             }
             // AccessKit panics on a tree without a place, such as one from a tab that closed.

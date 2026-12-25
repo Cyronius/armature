@@ -266,17 +266,18 @@
   #color-buttons button { height: 28px; padding: 0 14px; border-radius: 6px; background: var(--active); }
   #color-buttons button:hover { background: var(--hover); }
   #color-ok { background: var(--accent-fill) !important; color: var(--on-accent); }
-  #dialog.menu:focus { outline: none; }
+  #dialog.menu:focus, #dialog-menu:focus { outline: none; }
   #dialog-menu { display: flex; flex-direction: column; }
   #dialog:not(.menu) #dialog-menu { display: none; }
   #dialog-menu .item { flex: none; height: 28px; padding: 0 12px; border-radius: 5px; text-align: left; white-space: nowrap; }
-  #dialog-menu .item:hover, #dialog-menu .item[aria-selected="true"] { background: var(--active); color: var(--text); }
-  #dialog-menu .item[aria-selected="true"] { box-shadow: inset 0 0 0 1px var(--line-strong); }
+  #dialog-menu .item:hover, #dialog-menu .item.at { background: var(--active); color: var(--text); }
+  #dialog-menu .item.at { box-shadow: inset 0 0 0 1px var(--line-strong); }
   #dialog-menu .item:disabled { color: var(--disabled); background: none; cursor: default; }
   #dialog-menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
   /* A <select> popup: at least as wide as the element, scrolling past a screenful of options. */
   #dialog.select { max-width: 480px; }
   #dialog.select #dialog-menu { max-height: 320px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  #dialog-menu .part { display: flex; flex-direction: column; flex: none; }
   #dialog-menu .group { flex: none; height: 26px; padding: 0 12px; line-height: 26px; font-size: 12px; font-weight: 600; color: var(--faint); white-space: nowrap; }
   #dialog-menu .item.grouped { padding-left: 22px; }
   #dialog-menu .item.chosen { font-weight: 600; }
@@ -1634,7 +1635,7 @@
     for (const group of groups) {
       const line = members(group);
       list.push({kind: "head", group: group.id, rail: plateRail(routeOf(group), !group.folded && line.length), title: lone ? "All tabs" : groupName(group, line), count: line.length,
-        more: group.folded ? "right" : "down", closeLine: lone ? null : group, current: group.folded && line.some(({tab}) => tab.active), menu: () => groupMenuRows(group),
+        more: group.folded ? "right" : "down", open: !group.folded, closeLine: lone ? null : group, current: group.folded && line.some(({tab}) => tab.active), menu: () => groupMenuRows(group),
         run: () => { group.folded = !group.folded; saveLines(); render(); renderBoard(); }});
       if (group.folded) continue;
       line.forEach(({tab}, at) => list.push({...tabRow(tab), rail: stationRail(line, at, routeOf(group), tab.active)}));
@@ -1871,6 +1872,7 @@
     if (row.kind === "station") element.addEventListener("mouseup", event => { if (event.button === 1) send("closeTab", {tab: row.close}); });
     if (row.hint) element.title = row.hint;
     if (row.group) element.dataset.group = row.group;
+    if (row.open !== undefined && position === undefined) element.setAttribute("aria-expanded", String(row.open));
     if (row.kind === "station") {
       element.onmousedown = event => {
         if (event.button || event.target?.closest?.(".close")) return;
@@ -1898,7 +1900,7 @@
       star.type = "button";
       star.innerHTML = svg("star");
       star.title = label;
-      star.setAttribute("aria-label", label);
+      star.setAttribute("aria-label", "Bookmark this page");
       star.setAttribute("aria-pressed", String(row.star));
       star.onclick = event => { event.stopPropagation(); toggleBookmark(); };
       element.append(star);
@@ -1937,8 +1939,9 @@
     const labels = [...element.querySelectorAll("button")].map(button => button.getAttribute("aria-label"));
     if (labels.length) {
       // A row's own name must not contain the names of its buttons.
-      element.setAttribute("aria-label", [row.waits && "Waits for your answer", row.title, row.sub, row.count].filter(Boolean).join(", "));
-      element.setAttribute("aria-description", "Buttons: " + labels.join(", "));
+      element.setAttribute("aria-label", [row.waits && "Waits for your answer", row.title, row.sub, row.count, row.key !== "Enter" && row.key].filter(Boolean).join(", "));
+      const state = row.open === undefined || position === undefined ? "" : row.open ? "Expanded. " : "Collapsed. ";
+      element.setAttribute("aria-description", state + "Buttons: " + labels.join(", "));
     }
     return element;
   }
@@ -1969,7 +1972,7 @@
     byId("ghost").textContent = boardHome() && tab?.pending && surface !== "bar" ? "Loading " + withoutLogin(tab.pending) :
       classic && view === "root" ? "Search or enter address" : classic && view === "rename" ? "Name this group" : PLACEHOLDER[view];
     byId("ghost").hidden = Boolean(input.value);
-    input.setAttribute("aria-label", PLACEHOLDER[view]);
+    input.setAttribute("aria-label", classic && view === "root" ? "Search or enter address" : PLACEHOLDER[view]);
     const list = build();
     // A row that appears above must not put another one under Enter.
     const asked = [view, input.value, listTabs].join("\u0001"), chosenRow = asked === rowsFor ? rows[selected] : null;
@@ -2585,6 +2588,7 @@
       const on = chosen.includes(Number(item.dataset.id));
       item.classList.toggle("chosen", on);
       item.setAttribute("aria-checked", String(on));
+      item.setAttribute("aria-selected", String(on));
       item.querySelector(".check").innerHTML = on ? svg("check") : "";
     }
   }
@@ -2592,15 +2596,23 @@
     const list = byId("dialog-menu");
     list.replaceChildren();
     list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", "Options");
     list.setAttribute("aria-multiselectable", String(dialog.multiple));
     byId("dialog").style.minWidth = Math.max(120, Math.ceil(dialog.width)) + "px";
     menuItems = [];
     chosen = [...dialog.selected];
     typed = "";
     typedAt = 0;
+    let part = list;
     for (const entry of dialog.items) {
       if (entry.group !== undefined) {
-        list.append(make("div", "group", entry.group));
+        part = make("div", "part");
+        part.setAttribute("role", "group");
+        part.setAttribute("aria-label", entry.group);
+        const name = make("div", "group", entry.group);
+        name.setAttribute("aria-hidden", "true");
+        part.append(name);
+        list.append(part);
         continue;
       }
       const item = make("button", "item" + (entry.grouped ? " grouped" : ""));
@@ -2608,12 +2620,14 @@
       item.setAttribute("role", "option");
       if (dialog.multiple) item.append(make("span", "check"));
       item.append(document.createTextNode(entry.label));
+      if (!entry.label.trim()) item.setAttribute("aria-label", "Empty");
+      item.setAttribute("aria-selected", String(chosen.includes(entry.id)));
       item.disabled = !entry.enabled;
       item.dataset.id = entry.id;
       item.dataset.label = entry.label.trim().toLowerCase();
       item.onclick = () => choose(entry.id);
       item.onmouseenter = () => { if (!item.disabled) selectMenuItem(menuItems.indexOf(item)); };
-      list.append(item);
+      (entry.grouped ? part : list).append(item);
       if (entry.enabled) menuItems.push(item);
     }
     if (dialog.multiple) {
@@ -2816,13 +2830,13 @@
     typed = now - typedAt > 800 ? key : typed + key;
     typedAt = now;
     const text = typed.toLowerCase();
-    const order = menuItems.map((_, index) => (menuSelected + (typed.length === 1 ? 1 : 0) + index) % menuItems.length);
+    const order = menuItems.map((_, index) => (Math.max(0, menuSelected) + (typed.length === 1 ? 1 : 0) + index) % menuItems.length);
     const found = order.find(index => menuItems[index].dataset.label.startsWith(text));
     if (found !== undefined) selectMenuItem(found);
   }
   function selectMenuItem(next) {
     menuSelected = next;
-    menuItems.forEach((item, index) => item.setAttribute("aria-selected", String(index === next)));
+    menuItems.forEach((item, index) => item.classList.toggle("at", index === next));
     menuItems[next]?.focus();
     menuItems[next]?.scrollIntoView({block: "nearest"});
   }
@@ -2830,6 +2844,7 @@
     const list = byId("dialog-menu");
     list.replaceChildren();
     list.setAttribute("role", "menu");
+    list.setAttribute("aria-label", "Page menu");
     list.removeAttribute("aria-multiselectable");
     byId("dialog").style.minWidth = "";
     menuItems = [];
@@ -2863,7 +2878,16 @@
   }
   let dialogSince = 0, answeredAt = 0;
   // Say something that appears without the keyboard to a screen reader.
-  const announce = text => { byId("live").textContent = text; };
+  let announced = 0;
+  const announce = text => {
+    // The same words twice are news only when the text goes away between them.
+    byId("live").textContent = "";
+    clearTimeout(announced);
+    announced = setTimeout(() => {
+      byId("live").textContent = text;
+      announced = setTimeout(() => { byId("live").textContent = ""; }, 10000);
+    }, 50);
+  };
   const promptText = new Map();   // dialog -> what was typed in it
   for (const id of ["dialog-value", "dialog-user"]) byId(id).addEventListener("input", () => { if (shownDialog) promptText.set(shownDialog.id, byId(id).value); });
   const barHeld = () => surface === "bar" && (classic || !pinned || byId("bar").contains(document.activeElement));
@@ -2909,7 +2933,7 @@
         byId("dialog").classList.toggle("color", dialog.kind === "color");
         const box = byId("dialog"), kind = !popup() ? "alertdialog" : dialog.kind === "color" ? "dialog" : "none";
         box.setAttribute("role", kind);
-        for (const [name, value] of Object.entries({"aria-modal": "true", "aria-labelledby": "dialog-origin", "aria-describedby": "dialog-message dialog-warning"})) {
+        for (const [name, value] of Object.entries({"aria-modal": "true", "aria-labelledby": "dialog-origin", "aria-describedby": "dialog-message" + (dialog.kind === "login" && !dialog.secure ? " dialog-warning" : "")})) {
           if (kind === "alertdialog" && !(name === "aria-modal" && dialog.kind === "permission")) box.setAttribute(name, value); else box.removeAttribute(name);
         }
         if (kind === "dialog") box.setAttribute("aria-label", "Choose a colour"); else box.removeAttribute("aria-label");
@@ -2920,13 +2944,14 @@
           surface = "";
           show("dialog");
           send("focusChrome");
-          byId("dialog").setAttribute("tabindex", "-1");
-          byId("dialog").focus();
+          const holder = byId(dialog.kind === "color" ? "dialog" : "dialog-menu");
+          holder.setAttribute("tabindex", "-1");
+          holder.focus();
           const current = dialog.kind === "select" ?
             menuItems.findIndex(item => chosen.includes(Number(item.dataset.id))) : -1;
           selectMenuItem(current);
           if (dialog.kind === "color") { byId("color-hex").focus(); byId("color-hex").select(); }
-          else if (current < 0) byId("dialog").focus();
+          else if (current < 0) holder.focus();
           return;
         }
         // The origin comes from the shell, so the page cannot pretend to be someone else.
@@ -3038,7 +3063,7 @@
       event.preventDefault();
       if (step && menuItems.length) {
         // A select stops at its ends; a menu wraps around.
-        const next = menuSelected + step;
+        const next = !select && menuSelected < 0 && step < 0 ? -1 : menuSelected + step;
         selectMenuItem(select ? Math.max(0, Math.min(menuItems.length - 1, next)) : (next + menuItems.length) % menuItems.length);
       } else if (select && (event.key === "Home" || event.key === "End")) {
         selectMenuItem(event.key === "Home" ? 0 : menuItems.length - 1);
@@ -3307,8 +3332,24 @@
     if (!fieldMenu) return;
     send("dialogResponse", {id: fieldMenu, accept: index !== null, index});
     fieldMenu = null;
+    markFieldItem(null);
     byId("fieldmenu").hidden = true;
     report();
+  }
+  // The keyboard stays in the field, so the field names the chosen item to a screen reader.
+  let fieldMarked = null;
+  function markFieldItem(item) {
+    const field = document.activeElement;
+    if (!fieldMarked && item && field instanceof HTMLInputElement) fieldMarked = {field, before: field.getAttribute("aria-activedescendant")};
+    byId("fieldmenu").querySelector(".chosen")?.classList.remove("chosen");
+    item?.classList.add("chosen");
+    if (!fieldMarked) return;
+    if (item) fieldMarked.field.setAttribute("aria-activedescendant", item.id);
+    else {
+      if (fieldMarked.before === null) fieldMarked.field.removeAttribute("aria-activedescendant");
+      else fieldMarked.field.setAttribute("aria-activedescendant", fieldMarked.before);
+      fieldMarked = null;
+    }
   }
   let pressedField = true;
   document.addEventListener("mousedown", event => { if (event.button === 2) pressedField = !event.target.closest || Boolean(event.target.closest("input, #urlbar, .field")); }, true);
@@ -3321,6 +3362,7 @@
     menu.replaceChildren(...items.map(item => {
       const button = make("button", "", item.label);
       button.type = "button";
+      button.id = "edit-item-" + item.index;
       button.tabIndex = -1;
       button.disabled = !item.enabled;
       button.setAttribute("role", "menuitem");
@@ -3345,8 +3387,7 @@
       event.preventDefault();
       event.stopPropagation();
       if (!step) { items[at].click(); return; }
-      items[at]?.classList.remove("chosen");
-      items[at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length].classList.add("chosen");
+      markFieldItem(items[at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length]);
       return;
     }
     closeFieldMenu();
@@ -3628,6 +3669,7 @@
     site.innerHTML = tab?.loading ? SPIN : svg(home || waits ? "search" : settingsTab ? "settings" : !browser.origin ? "page" : tab?.failed || browser.distrusted ? "info" : plain ? "unlocked" : "lock");
     site.style.color = unsure && !waits ? "var(--attention)" : "";
     site.title = waits ? "This address is not open yet" : tab?.loading ? "Loading" : onFile() ? "A file on this computer" : ownPage() ? "Armature" : !browser.origin ? "No site, the maker is not known" : tab?.failed ? "This page was not loaded" : connectionText();
+    site.setAttribute("aria-description", site.title);
     byId("zoom").hidden = !onPage() || zoomOf(tab) === 100;
     byId("zoom").textContent = zoomOf(tab) + "%";
     byId("zoom").title = "Zoom back to actual size (Ctrl+0)";
@@ -3636,7 +3678,7 @@
     const starLabel = browser.bookmarked ? "Remove bookmark" : "Bookmark this page";
     star.hidden = !canBookmark() || home || settingsTab || waits;
     star.title = starLabel + " (Ctrl+D)";
-    star.setAttribute("aria-label", starLabel);
+    star.setAttribute("aria-label", "Bookmark this page");
     star.setAttribute("aria-pressed", String(Boolean(browser.bookmarked)));
     // The button is for this run. The list also holds what was saved before.
     const transfers = (browser.downloads || []).filter(transfer => !transfer.old);

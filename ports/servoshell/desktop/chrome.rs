@@ -335,6 +335,7 @@ impl PageDialog {
                             items.push(option(entry, false))
                         },
                         SelectElementOptionOrOptgroup::Optgroup { label, options } => {
+                            let label: String = label.chars().take(LABEL_LIMIT).collect();
                             items.push(json!({ "group": label }));
                             items.extend(options.iter().map(|entry| option(entry, true)));
                         },
