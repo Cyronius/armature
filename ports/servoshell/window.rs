@@ -400,8 +400,7 @@ impl ServoShellWindow {
                 #[cfg(not(any(target_os = "android", target_env = "ohos")))]
                 UserInterfaceCommand::RestoreSession => {
                     if let Some(create_window) = create_platform_window {
-                        let previous =
-                            std::mem::take(&mut state.browser_data.borrow_mut().previous);
+                        let previous = state.browser_data.borrow_mut().take_previous(false);
                         for saved in previous {
                             let platform = create_window(saved.tabs[saved.selected].url.clone());
                             saved.open(state, platform);

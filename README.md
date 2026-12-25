@@ -950,7 +950,8 @@ and Slate, Ember, Pine and Nightshade (dark). Automatic, the default, follows th
 With a persistent profile, launching without a URL reopens the previous windows, tabs, and selected tab in each
 window. Back and Forward reload saved URLs on demand (up to 50 entries in each direction per tab). Session
 restore saves HTTP(S) addresses, blank pages, and new tabs. It does not save form contents or resubmit POST bodies.
-Passing a URL opens that page directly. Previous windows can then be restored from the menu or the Command Bar.
+Passing a URL opens that page directly. Previous windows can then be restored from the menu or the Command Bar, and
+they wait there across runs until they are restored or the history is cleared.
 
 **Chromeless** shows nothing at rest: the page has the whole window. There, a fresh desktop session, a new tab and a
 new window open the board: a page of tiles under the Command Bar's field. The tiles are Tabs, Bookmarks, History,

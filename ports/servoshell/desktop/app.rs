@@ -140,7 +140,7 @@ impl App {
             self.servoshell_preferences.url.is_none() &&
             active_event_loop.is_some()
         {
-            std::mem::take(&mut running_state.browser_data.borrow_mut().previous)
+            running_state.browser_data.borrow_mut().take_previous(true)
         } else {
             Vec::new()
         };

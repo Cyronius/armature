@@ -3013,15 +3013,25 @@
   }
   // A download that a page starts shows itself, and never takes the keyboard or the typed text.
   let noticeTimer = 0;
-  function noticeDownload() {
-    if (surface !== "" || !byId("appmenu").hidden) return;
-    openDownloadsMenu(false, true);
+  const menuFree = () => surface === "" && byId("appmenu").hidden;
+  function putAwayLater(id, wait) {
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(function put() {
       const menu = byId("appmenu");
-      if (menu.hidden || menuAt?.id !== "downloads" || menu.contains(document.activeElement)) return;
+      if (menu.hidden || menuAt?.id !== id || menu.contains(document.activeElement)) return;
       if (menu.matches(":hover")) noticeTimer = setTimeout(put, 1500); else closeMenu(false);
-    }, 6000);
+    }, wait);
+  }
+  function noticeDownload() {
+    if (!menuFree()) return;
+    openDownloadsMenu(false, true);
+    putAwayLater("downloads", 6000);
+  }
+  // A notice under the toolbar with something to press. It goes away by itself.
+  function quietMenu(list, id, wait = 6000) {
+    if (!menuFree()) return;
+    openMenu(list, {x: windowWidth - 306, y: 81, id}, false, true);
+    putAwayLater(id, wait);
   }
   byId("sidebar-button").innerHTML = svg("drawer");
   byId("sidebar-button").onclick = () => setSettings({sidebar: !settings.sidebar});
@@ -3822,7 +3832,7 @@
     const edit = (kind, entry) => () => { page.stale = true; openEditor(kind, entry); };
     const visited = (browser.history || []).length;
     body.append(make("h2", "", "Browsing history"),
-      setRow(visited ? `${visited} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : "Clears the recently closed tabs too",
+      setRow(visited ? `${visited} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : "Clears the recently closed tabs and earlier windows too",
         setButton(clearArmed ? "Press again to clear" : "Clear history", "clear-history", clearHistory, visited > 0 && !browser.privacy)));
     if (!browser.profileData) {
       body.append(make("h2", "", "Saved data"), make("p", "", browser.privacy ? "A privacy window keeps no saved passwords, cards or addresses." :
@@ -3991,7 +4001,17 @@
     if (wasSettings !== settingsTab || classic) report();
     syncDialog();
   };
-  let bookmarkCount = null;
+  let bookmarkCount = null, lossShown = false;
+  // A link that starts Armature after a crash opens over the lost tabs, so they are offered there.
+  function offerLostTabs() {
+    if (lossShown || !classic || !browser.unclean) return;
+    lossShown = true;
+    if (home || settingsTab) return;
+    const {tabs: count = 0} = browser.previous || {};
+    quietMenu([{label: "Armature closed unexpectedly"},
+      {icon: "undo", title: `Restore ${count} ${count === 1 ? "tab" : "tabs"}`, run: () => send("restoreTabs")},
+      {icon: "close", title: "Not now", run: () => send("dismissUnclean")}], "unclean", 20000);
+  }
   window.updateBrowser = state => {
     const firstBookmark = bookmarkCount === 0 && (state.bookmarks || []).length > 0;
     bookmarkCount = (state.bookmarks || []).length;
@@ -4034,6 +4054,7 @@
     renderPages();
     if (classic) report();
     if (firstBookmark) offerBookmarksBar();
+    if (state.unclean && !lossShown) setTimeout(offerLostTabs, 1500);
   };
   function offerBookmarksBar() {
     if (!classic || settings.bookmarksBar || settings.bookmarksBarOffered || !byId("appmenu").hidden) return;

@@ -104,7 +104,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `bookmark` | — | Toggle a bookmark for the active tab. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one (never in a privacy window), and `bookmarked` whether it is already bookmarked. |
 | `renameBookmark`, `removeBookmark` | `{url, title}`, `{url}` | Change or remove a bookmark. |
 | `removeHistory` | `{url}` | Forget one page. |
-| `clearHistory` | — | Forget every page, and the recently closed tabs of every window. |
+| `clearHistory` | — | Forget every page, the recently closed tabs of every window, and the earlier windows that `restoreTabs` would open. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
 | `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |
 | `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. A value over 64 KB of JSON is ignored. |

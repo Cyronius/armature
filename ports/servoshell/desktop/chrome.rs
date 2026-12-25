@@ -630,11 +630,17 @@ impl WebViewDelegate for ChromeDelegate {
     }
 }
 
+/// Windows of earlier runs that are kept while nobody restores them.
+const MAX_OLDER_WINDOWS: usize = 10;
+
 #[derive(Default)]
 pub(crate) struct BrowserData {
     history: Vec<Value>,
     bookmarks: Vec<Value>,
     pub(crate) previous: Vec<SavedWindow>,
+    /// How many of the previous windows were open in the last run. The others are older, and wait
+    /// until they are restored or forgotten.
+    pub(crate) last_run: usize,
     sessions: Vec<SavedWindow>,
     pub(crate) tab_history: HashMap<servo::WebViewId, Option<Rc<SavedTab>>>,
     /// The tab that opened each tab, for tabs opened by a page.
@@ -671,7 +677,13 @@ impl BrowserData {
             .and_then(|path| fs::read(path).ok())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
-        let previous = SavedWindow::read_session(&saved["session"]);
+        let mut previous = SavedWindow::read_session(&saved["session"]);
+        let last_run = previous.len();
+        for window in SavedWindow::read_session(&saved["previous"]) {
+            if previous.len() < last_run + MAX_OLDER_WINDOWS && !previous.contains(&window) {
+                previous.push(window);
+            }
+        }
         let mut writer = None;
         let persist = path.and_then(|path| {
             let (sender, receiver) = mpsc::channel::<Value>();
@@ -697,8 +709,9 @@ impl BrowserData {
         let data = Self {
             history: saved["history"].as_array().cloned().unwrap_or_default(),
             bookmarks: saved["bookmarks"].as_array().cloned().unwrap_or_default(),
-            sessions: previous.clone(),
+            sessions: previous[..last_run].to_vec(),
             previous,
+            last_run,
             tab_history: HashMap::new(),
             openers: HashMap::new(),
             drawer_width: saved["drawer"]["width"]
@@ -726,6 +739,20 @@ impl BrowserData {
         privacy || servo::opts::get().temporary_storage
     }
 
+    /// Take the windows to open again: those of the last run, or all of them.
+    pub(crate) fn take_previous(&mut self, last_run_only: bool) -> Vec<SavedWindow> {
+        let count = if last_run_only {
+            self.last_run.min(self.previous.len())
+        } else {
+            self.previous.len()
+        };
+        let taken = self.previous.drain(..count).collect();
+        self.last_run = 0;
+        self.unclean = false;
+        self.save(false);
+        taken
+    }
+
     fn save(&self, privacy: bool) {
         if Self::is_private(privacy) || self.privacy {
             return;
@@ -734,7 +761,8 @@ impl BrowserData {
             let _ = sender.send(
                 json!({"history":self.history,"bookmarks":self.bookmarks,"session":self.sessions,
                     "drawer":{"width":self.drawer_width,"pinned":self.drawer_pinned},
-                    "board":self.board,"settings":self.settings,"running":self.running}),
+                    "previous":self.previous,"board":self.board,"settings":self.settings,
+                    "running":self.running}),
             );
         }
     }
@@ -1919,6 +1947,7 @@ impl Chrome {
                 }
                 let mut data = state.browser_data.borrow_mut();
                 data.history.clear();
+                data.previous.clear();
                 data.save(false);
             },
             Some("moveTab") => {
