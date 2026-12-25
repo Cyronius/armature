@@ -425,9 +425,20 @@ impl HeadedWindow {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             chrome.press_opens_behind.set(background);
             chrome.page_tabs.set(0);
-            chrome.page_files.set(0);
+            chrome.page_files.set((0, false));
             chrome.last_press.set(Some(std::time::Instant::now()));
         }
+    }
+
+    /// The person pressed something in a page. `background` is as for `note_page_press`.
+    fn use_page(&self, webview: &WebView, background: bool) {
+        // A press on the page puts away whatever the web chrome had open.
+        self.chrome_event("dismiss");
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            let now = std::time::Instant::now();
+            chrome.last_use.set(Some((webview.id(), now)));
+        }
+        self.note_page_press(background);
     }
 
     /// Switch tabs in the order the interface draws them, or in the window's own order without it.
@@ -642,7 +653,10 @@ impl HeadedWindow {
                     .last_use
                     .set(Some((webview.id(), std::time::Instant::now())));
             }
-            if keyboard_event.event.key == Key::Named(NamedKey::Enter) {
+            if keyboard_event.event.key == Key::Named(NamedKey::Enter) ||
+                (keyboard_event.event.key == Key::Character(" ".into()) &&
+                    !keyboard_event.event.repeat)
+            {
                 self.note_page_press(false);
             }
             self.pending_keyboard_events
@@ -1293,14 +1307,9 @@ impl HeadedWindow {
                 WindowEvent::MouseInput { state, button, .. } => {
                     if state == ElementState::Pressed && self.chrome.borrow().is_some() {
                         if chrome_under_pointer.is_none() {
-                            // A press on the page puts away whatever the web chrome had open.
-                            self.chrome_event("dismiss");
                             let held = self.modifiers_state.get();
-                            if let Some(chrome) = self.chrome.borrow().as_ref() {
-                                let now = std::time::Instant::now();
-                                chrome.last_use.set(Some((webview.id(), now)));
-                            }
-                            self.note_page_press(
+                            self.use_page(
+                                &webview,
                                 !held.shift_key() &&
                                     (button == MouseButton::Middle ||
                                         (button == MouseButton::Left && held.control_key())),
@@ -1379,11 +1388,13 @@ impl HeadedWindow {
                 },
                 WindowEvent::Touch(touch) => {
                     if touch.phase == TouchPhase::Started && self.chrome.borrow().is_some() {
-                        self.focus_chrome(
-                            &window,
-                            self.visible_chrome_view()
-                                .is_some_and(|chrome| chrome.id() == webview.id()),
-                        );
+                        let in_chrome = self
+                            .visible_chrome_view()
+                            .is_some_and(|chrome| chrome.id() == webview.id());
+                        if !in_chrome {
+                            self.use_page(&webview, false);
+                        }
+                        self.focus_chrome(&window, in_chrome);
                     }
                     let offset = if self.chrome.borrow().is_some() {
                         self.view_offset(webview.id()) * self.hidpi_scale_factor()
@@ -1518,8 +1529,13 @@ impl HeadedWindow {
                                 accesskit::Action::Click | accesskit::Action::Focus
                             )
                         {
-                            let in_page = window.webview_by_id(view).is_some();
-                            self.focus_chrome(window, !in_page);
+                            let page = window.webview_by_id(view);
+                            if let Some(page) = &page &&
+                                req.action == accesskit::Action::Click
+                            {
+                                self.use_page(page, false);
+                            }
+                            self.focus_chrome(window, page.is_none());
                         }
                         state.servo().forward_accessibility_action(req.clone());
                     }

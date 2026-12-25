@@ -1439,7 +1439,8 @@ pub(crate) struct Chrome {
     pub(crate) last_use: Cell<Option<(WebViewId, std::time::Instant)>>,
     /// How many tabs pages opened since that press.
     pub(crate) page_tabs: Cell<u32>,
-    pub(crate) page_files: Cell<u32>,
+    /// How many files pages saved since the last press, and whether a notice said that they stopped.
+    pub(crate) page_files: Cell<(u32, bool)>,
     /// Where the interface asked to be drawn.
     pub(crate) surface: Cell<Surface>,
     /// The size of the window's content area, which the interface needs to size its surfaces.
@@ -1542,7 +1543,7 @@ impl Chrome {
             last_press: Cell::new(None),
             last_use: Cell::new(None),
             page_tabs: Cell::new(0),
-            page_files: Cell::new(0),
+            page_files: Cell::default(),
             surface: Cell::default(),
             window_size: Cell::default(),
             lines: RefCell::new(Value::Null),
@@ -1777,7 +1778,11 @@ impl Chrome {
             if response["stop"] == true {
                 self.messages_shown.borrow_mut().entry(view).or_default().1 = true;
             }
-            if matches!(dialog, PageDialog::ContextMenu(..)) {
+            // A choice in the page's own menu can open a tab, as a press on the page can.
+            if matches!(dialog, PageDialog::ContextMenu(..)) &&
+                response["accept"] == true &&
+                view != self.view.id()
+            {
                 self.last_press.set(Some(std::time::Instant::now()));
                 self.page_tabs.set(0);
                 self.press_opens_behind.set(false);
@@ -2182,7 +2187,8 @@ impl Chrome {
     }
 
     /// Load an address in a tab, in place of one that is still on its way.
-    fn navigate(&self, view: &WebView, url: Url) {
+    pub(crate) fn navigate(&self, view: &WebView, url: Url) {
+        self.page_files.set((0, false));
         self.returns.borrow_mut().remove(&view.id());
         self.emptied.borrow_mut().remove(&view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
@@ -2435,7 +2441,10 @@ impl Chrome {
     ) {
         let history = self.tab_history.borrow().get(&view.id()).cloned().flatten();
         let page = history.and_then(|tab| tab.past.last().cloned());
-        self.download(window, state, page, url);
+        let saved = self.may_save_file();
+        if saved {
+            self.download(window, state, page, url);
+        }
         if let Ok(url) = Url::parse(url) {
             self.skipped_addresses.borrow_mut().insert(url);
         }
@@ -2453,7 +2462,9 @@ impl Chrome {
         } else {
             view.load(Url::parse("servo:newtab").expect("valid new tab URL"));
         }
-        self.open_panel("downloadStarted");
+        if saved {
+            self.open_panel("downloadStarted");
+        }
     }
 
     fn open_tab(window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>, url: Url) {
@@ -2485,19 +2496,27 @@ impl Chrome {
     /// Save the file of a link with a `download` attribute. A page can start one by itself, and
     /// some more after each press.
     pub(crate) fn page_downloads(&self, state: &RunningAppState, request: servo::DownloadRequest) {
+        if self.may_save_file() {
+            self.start_download(state, request);
+            self.open_panel("downloadStarted");
+        }
+    }
+
+    /// Whether a page can save one more file. A notice says once that the rest were stopped.
+    fn may_save_file(&self) -> bool {
         let pressed = self
             .last_press
             .get()
             .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS_A_MOVE);
         let limit = if pressed { PAGE_FILES } else { 1 };
-        let count = self.page_files.get() + 1;
-        self.page_files.set(count);
-        if count <= limit {
-            self.start_download(state, request);
-            self.open_panel("downloadStarted");
-        } else if count == limit + 1 {
+        let (count, told) = self.page_files.get();
+        let stopped = count >= limit;
+        self.page_files
+            .set((count.saturating_add(1), told || stopped));
+        if stopped && !told {
             self.open_panel("filesStopped");
         }
+        !stopped
     }
 
     fn start_download(&self, state: &RunningAppState, request: servo::DownloadRequest) {
@@ -2813,6 +2832,7 @@ impl Chrome {
             },
             Some("openTab") => {
                 if let Some(url) = requested_url(&request, state) {
+                    self.page_files.set((0, false));
                     if request["behind"] == true {
                         let url = url.into_url();
                         let creation = crate::window::TopLevelWebViewCreationRequest::WithUrl(url);
