@@ -439,17 +439,16 @@ impl Gui {
                 ))
             }
 
-            let keeps_last_page = window.webviews().len() > 1 &&
-                window.active_webview().is_some_and(|view| {
-                    let chrome = headed_window.chrome();
-                    let covered = chrome_regions.iter().any(|region| {
-                        region.width() >= window_rect.width() &&
-                            region.height() >= window_rect.height()
-                    });
-                    chrome
-                        .as_ref()
-                        .is_some_and(|chrome| chrome.keeps_last_page(&view, covered))
+            let only = window.webviews().len() == 1;
+            let keeps_last_page = window.active_webview().is_some_and(|view| {
+                let chrome = headed_window.chrome();
+                let covered = chrome_regions.iter().any(|region| {
+                    region.width() >= window_rect.width() && region.height() >= window_rect.height()
                 });
+                chrome
+                    .as_ref()
+                    .is_some_and(|chrome| chrome.keeps_last_page(&view, only, covered))
+            });
             if !keeps_last_page {
                 window.repaint_webviews();
             }

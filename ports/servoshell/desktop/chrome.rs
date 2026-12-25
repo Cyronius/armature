@@ -1310,6 +1310,10 @@ pub(crate) struct Chrome {
     left_unfinished: RefCell<HashSet<WebViewId>>,
     /// Addresses that were files, so a step forward to them has no page to show.
     skipped_addresses: RefCell<HashSet<Url>>,
+    /// Tabs that go back from a page for a file: its address and the one they return to.
+    returns: RefCell<HashMap<WebViewId, (Url, Url)>>,
+    /// Tabs with a page that never said it started, as the page for a file does.
+    odd_pages: RefCell<HashSet<WebViewId>>,
     /// The press that already explained a page's own move to another address.
     press_used: Cell<Option<std::time::Instant>>,
     recently_closed: RefCell<Vec<ClosedTab>>,
@@ -1417,6 +1421,8 @@ impl Chrome {
             left_unfinished: RefCell::default(),
             press_used: Cell::new(None),
             skipped_addresses: RefCell::default(),
+            returns: RefCell::default(),
+            odd_pages: RefCell::default(),
             press_opens_behind: Cell::new(false),
             recently_closed: RefCell::new(Vec::new()),
             closing_batch: Cell::new(0),
@@ -1466,13 +1472,30 @@ impl Chrome {
         true
     }
 
+    /// Where a tab returns to while it still shows the page for a file.
+    fn returns_to(&self, view: &WebView) -> Option<Url> {
+        let returns = self.returns.borrow();
+        let (file, back) = returns.get(&view.id())?;
+        (view.url().as_ref() == Some(file)).then(|| back.clone())
+    }
+
+    /// Whether a page is new and can still prove to be a file.
+    fn may_be_file(&self, view: &WebView) -> bool {
+        let id = view.id();
+        self.odd_pages.borrow().contains(&id) && self.unchecked.borrow().contains(&id) ||
+            self.navigations.borrow().get(&id).is_some_and(|n| {
+                !n.arrived && !n.stopped && n.from.is_some() && n.from != view.url()
+            })
+    }
+
     /// Whether the last page stays in the picture, because the tab has nothing of its own yet and
     /// the interface does not cover it with a home page.
-    pub(crate) fn keeps_last_page(&self, view: &WebView, covered: bool) -> bool {
+    pub(crate) fn keeps_last_page(&self, view: &WebView, only: bool, covered: bool) -> bool {
+        let leaves = self.returns_to(view).is_some();
         let empty = view.url().is_none_or(|url| {
             url.as_str() == "about:blank" || url.as_str().starts_with("servo:newtab")
         });
-        if covered || !empty {
+        if covered || !(empty && !only || leaves || self.may_be_file(view)) {
             self.empty_since.set(None);
             return false;
         }
@@ -1480,7 +1503,7 @@ impl Chrome {
         let since = self.empty_since.get().filter(|(id, _)| *id == view.id());
         let (id, since) = since.unwrap_or((view.id(), now));
         self.empty_since.set(Some((id, since)));
-        since.elapsed() < std::time::Duration::from_millis(400)
+        since.elapsed() < std::time::Duration::from_millis(if leaves { 3000 } else { 400 })
     }
 
     /// The interface has its new size, so its next frame can be shown.
@@ -1738,19 +1761,20 @@ impl Chrome {
                     .borrow()
                     .get(&id)
                     .is_some_and(|n| n.stopped && n.from.is_none());
+                let back_to = self.returns_to(&view);
                 json!({
                     "dialog": dialog,
                     "id": id.to_string(),
                     "active": Some(id) == active,
                     // A new tab is one from the start, not only once the engine has loaded it.
-                    "url": opening.get(&id).filter(|url| {
+                    "url": back_to.as_ref().map(Url::to_string).or_else(|| opening.get(&id).filter(|url| {
                         url.scheme() == "servo" &&
                             view.load_status() != LoadStatus::Complete &&
                             view.url().is_none_or(|url| url.as_str() == "about:blank")
                     }).cloned().or_else(|| view.url())
                         .filter(|url| !(emptied && url.as_str() == "about:blank"))
                         .map(|url| url.to_string())
-                        .or_else(|| emptied.then(|| "servo:newtab".to_owned())),
+                        .or_else(|| emptied.then(|| "servo:newtab".to_owned()))),
                     "title": short_title(&view),
                     "waiting": self.is_waiting(id),
                     "pending": self.navigations.borrow().get(&id)
@@ -1766,7 +1790,7 @@ impl Chrome {
                     "loading": self.navigations.borrow().get(&id).is_some_and(|n| !n.stopped) ||
                         (!self.left_unfinished.borrow().contains(&id) &&
                             matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed)),
-                    "failed": self.failed.borrow().get(&id).is_some_and(|failed| view.url().as_ref() == Some(failed)),
+                    "failed": back_to.is_none() && self.failed.borrow().get(&id).is_some_and(|failed| view.url().as_ref() == Some(failed)),
                     "checked": !self.unchecked.borrow().contains(&id),
                     "zoom": (view.page_zoom() * 100.0).round(),
                     "back": view.can_go_back(),
@@ -2027,6 +2051,7 @@ impl Chrome {
     /// Load an address in a tab. The engine drops it while another is on its way, so it is kept
     /// and asked for again once that one arrives.
     fn navigate(&self, view: &WebView, url: Url) {
+        self.returns.borrow_mut().remove(&view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
         self.dismiss_dialogs_for(view.id());
         self.skipped_addresses.borrow_mut().remove(&url);
@@ -2120,6 +2145,9 @@ impl Chrome {
 
     /// Go one step back or forward in a tab's history, which also stops a page on its way.
     pub(crate) fn step(&self, view: &WebView, back: bool) {
+        if back && self.returns_to(view).is_some() {
+            return;
+        }
         self.dismiss_dialogs_for(view.id());
         let saved = self.tab_history.borrow().get(&view.id()).cloned();
         let target = saved.flatten().and_then(|tab| {
@@ -2189,6 +2217,11 @@ impl Chrome {
         if (moved || reloaded || status == LoadStatus::Started) && !stopped {
             if self.navigations.borrow().contains_key(&view.id()) {
                 self.asked_pages.borrow_mut().insert(view.id().to_string());
+            }
+            if status == LoadStatus::Started {
+                self.odd_pages.borrow_mut().remove(&view.id());
+            } else {
+                self.odd_pages.borrow_mut().insert(view.id());
             }
             self.navigation_arrived(view);
             self.failed.borrow_mut().remove(&view.id());
@@ -2290,6 +2323,12 @@ impl Chrome {
             self.skipped_addresses.borrow_mut().insert(url);
         }
         if view.can_go_back() {
+            let history = self.tab_history.borrow().get(&view.id()).cloned().flatten();
+            if let (Some(file), Some(back)) =
+                (view.url(), history.and_then(|tab| tab.past.last().cloned()))
+            {
+                self.returns.borrow_mut().insert(view.id(), (file, back));
+            }
             view.go_back(1);
         } else if window.webviews().len() > 1 {
             window.close_webview(view.id());
