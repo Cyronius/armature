@@ -1794,6 +1794,11 @@
 
   // One row, for the bar's list (which has a position to select by) or for a tile (which has not).
   const menuKey = event => event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey);
+  document.addEventListener("keydown", event => {
+    if (event.defaultPrevented || !menuKey(event) || !event.target.matches?.("input:not([type=radio]):not([type=checkbox])")) return;
+    event.preventDefault();
+    if (!event.repeat) send("fieldMenu");
+  }, true);
   function rowElement(row, position) {
     const element = make("div", "row" + (row.kind ? " " + row.kind : ""));
     if (position === undefined) {

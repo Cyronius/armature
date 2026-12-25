@@ -94,6 +94,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `surfaceResized` | `{width, height}` | The size of the document in CSS pixels, sent after each `resize` event. Something new on the surface shows with the first frame after it. |
 | `capture` / `release` | — | Start or stop receiving `pointer` events while dragging outside the surface. |
 | `focusChrome` / `focusPage` | — | Move keyboard focus to the interface or back to the page. |
+| `fieldMenu` | — | Open the edit menu of the interface's own text field that has the keyboard, as a right click on it does. The shell answers with the `fieldMenu` event. |
 | `navigate` | `{url, search}` | Load in the active tab. With `search`, text that is not a web address goes to the default search engine; without it, the shell decides what the text is. |
 | `openTab` | `{url, search, behind}` | The same in a new tab. With `behind: true` the tab opens behind the page in front. |
 | `newTab`, `back`, `forward` | — | Commands for the active tab. |

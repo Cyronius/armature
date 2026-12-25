@@ -2863,6 +2863,7 @@ impl Chrome {
                 window.queue_user_interface_command(UserInterfaceCommand::RestoreSession)
             },
             Some("focusPage") => focus_page(window),
+            Some("fieldMenu") => super::headed_window::open_page_menu(&self.view),
             Some("dialogResponse") => self.answer_dialog(&request),
             Some("focusChrome") => {
                 if let Some(headed) = window.platform_window().as_headed_window() {

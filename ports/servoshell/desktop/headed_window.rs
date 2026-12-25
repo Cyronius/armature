@@ -130,7 +130,7 @@ const FOCUS_POINT: &str = r#"(() => {
 })()"#;
 
 /// Open the page's context menu for the keyboard, as a right click on the focused element does.
-fn open_page_menu(webview: &WebView) {
+pub(super) fn open_page_menu(webview: &WebView) {
     let view = webview.clone();
     webview.evaluate_javascript(FOCUS_POINT, move |result| {
         let Ok(JSValue::Array(point)) = result else {
