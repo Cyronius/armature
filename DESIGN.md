@@ -642,7 +642,9 @@ regions, each opaque, so the page shows everywhere else.
   taller than the window less 100px. The menu is 300px wide, its right edge on the menu button's (6px from the window's), and while it is open that
   button, which shows the mark, is drawn on Ground with a Strong Edge and no bottom edge, joined to the menu like a tab. A page's dialog is 440px
   wide, centred over the page. The address field, the menu and the tabs still work while it waits, and it comes back
-  as it was when they close. A context menu or a `<select>` list opens where the page asked. None leaves the
+  as it was when they close. A permission request never holds back a later dialog and never takes the keyboard by
+  itself, so that no key meant for something else allows it. A tab that waits for an answer in the background shows a
+  question mark for its icon. A context menu or a `<select>` list opens where the page asked. None leaves the
   window.
 - **Home page:** covers the page area. One column up to 760px wide, 24px at the sides: the mark at 40px with the
   name, the search box 28px below, shortcut tiles 32px below that, then recent activity. Tiles are four across
@@ -795,10 +797,13 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 - **Address field:** 32px, Field, a 1px Strong Edge, 8px corners, 14px text. Site information at its start and the
   bookmark star at its end, as 26px buttons, each shown only when it applies. Focus: the border turns Accent and
   gains a 1px Accent ring. The site button turns into the spinner while the page loads. A sign-in written into an
-  address is never shown. Text that was typed and not sent stays with its tab when another tab is shown. A site whose
+  address is never shown. Text that was typed and not sent stays with its tab when another tab is shown or the
+  person looks elsewhere; Escape drops it. A long host is cut at its start, so its end, which says whose site it is,
+  stays in view. While the page is zoomed, its level stands before the star as a pill that zooms back. A site whose
   certificate was refused and then accepted by hand gets the information icon in Attention, never the lock.
 - **Find (both layouts):** typed in the address field or the bar, with the count and two arrow buttons at the
-  field's end, so nothing covers the page. Only a search with no match opens a list.
+  field's end, so nothing covers the page. Only a search with no match opens a list. It
+  says why, and there Enter searches the web.
 - **Suggestions dropdown:** the Command Bar's results under the address field, with no entry strip of its own.
   Ground, a 1px Strong Edge on all sides, square, no shadow. Rows, section labels and the foot of key hints are
   the same as everywhere.
