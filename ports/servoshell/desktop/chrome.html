@@ -294,6 +294,7 @@
   .tab.after { box-shadow: inset -2px 0 0 var(--accent); }
   .tab.dragging { opacity: .5; }
   .group-chip.drop { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #privacy-badge { display: flex; align-items: center; gap: 6px; flex: none; height: 24px; margin-left: auto; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 12px; color: var(--text); }
   #privacy-badge svg { width: 12px; height: 12px; }
   .group-chip { display: flex; align-items: center; gap: 6px; flex: none; max-width: 140px; height: 24px; margin: 0 2px 0 4px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: var(--dim); overflow: hidden; white-space: nowrap; }
@@ -557,6 +558,7 @@
     <div id="foot"></div>
     <div id="edge" hidden title="Drag to resize"></div>
   </section>
+  <div id="live" role="status"></div>
   <section id="dialog" hidden role="alertdialog" aria-modal="true" aria-labelledby="dialog-origin" aria-describedby="dialog-message">
     <div id="dialog-origin"></div>
     <div id="dialog-message"></div>
@@ -2557,6 +2559,8 @@
     else byId(byId("dialog-ok").hidden ? "dialog-cancel" : "dialog-ok").focus();
   }
   let dialogSince = 0;
+  // Say something that appears without the keyboard to a screen reader.
+  const announce = text => { byId("live").textContent = text; };
   const promptText = new Map();   // dialog -> what was typed in it
   for (const id of ["dialog-value", "dialog-user"]) byId(id).addEventListener("input", () => { if (shownDialog) promptText.set(shownDialog.id, byId(id).value); });
   const barHeld = () => surface === "bar" && (classic || !pinned || byId("bar").contains(document.activeElement));
@@ -2657,6 +2661,7 @@
         if (dialog.kind === "passkey") drawPasskey(dialog, !typing);
         else if (!typing) focusDialog();
         // It can follow a dialog that was just answered, and a second Enter must not allow it.
+        if (permission) announce(`${byId("dialog-origin").textContent}. ${byId("dialog-message").textContent} ${byId("dialog-hint").textContent}`);
         if (permission && byId("dialog").contains(document.activeElement)) { document.activeElement.blur(); send("focusPage"); }
       }
       return;
@@ -3367,6 +3372,7 @@
     fillMenu(list);
     const menu = byId("appmenu");
     menu.hidden = false;
+    if (quiet) announce([...menu.querySelectorAll(".menu-label, .title")].map(part => part.textContent).join(". ") + ". F6 brings the keyboard here.");
     menu.setAttribute("aria-label", !at ? "Armature menu" : quiet ? "Notice" : at.id === "downloads" ? "Downloads" : "Actions");
     byId("menu-button").setAttribute("aria-expanded", String(!at));
     report();
@@ -4446,8 +4452,8 @@
   window.openBrowserPanel = name => {
     const tab = /^tab(\d|Next|Previous|Last)$/.exec(name)?.[1];
     if (tab) switchTab(tab === "Next" ? 1 : -1, tab === "Last" ? "last" : Number(tab) ? Number(tab) - 1 : null);
-    else if (name === "leave") { closeMenu(false); closeBar(false); document.activeElement?.blur(); }
-    else if (name === "enter") { if (surface === "dialog") stopsIn(byId("dialog"))[0]?.focus(); else openBar("root", {address: addressOf(active())}); }
+    else if (name === "leave") { if (!quietShown) closeMenu(false); closeBar(false); document.activeElement?.blur(); }
+    else if (name === "enter") { if (quietShown && !byId("appmenu").hidden) byId("appmenu").querySelector(".row")?.focus(); else if (surface === "dialog") stopsIn(byId("dialog"))[0]?.focus(); else openBar("root", {address: addressOf(active())}); }
     else if (name === "downloadStarted") { if (classic) noticeDownload(); else if (!barHeld()) openBar("downloads", {focus: false}); }
     else if (name === "downloads") { openBar("downloads"); send("focusChrome"); }
     else if (name === "bookmarksBar") { if (classic) setSettings({bookmarksBar: !settings.bookmarksBar}); }
