@@ -1119,6 +1119,12 @@ fn saved_transfer(path: &std::path::Path, bytes: usize) -> Value {
     })
 }
 
+const NO_FOLDER: &str = "Failed: this computer has no Downloads folder";
+
+fn failed_transfer(status: &str) -> Value {
+    json!({"status": status, "active": false, "finished": now_millis()})
+}
+
 /// Hand a file or folder to the desktop's default application for it.
 fn open_with_desktop(path: &std::path::Path) {
     #[cfg(target_os = "macos")]
@@ -1799,7 +1805,7 @@ impl Chrome {
     }
 
     fn download(&self, state: &RunningAppState, input: &str) {
-        let (Some(url), Some(directory)) = (web_url(input), dirs::download_dir()) else {
+        let Some(url) = web_url(input) else {
             return;
         };
         let file_name = url
@@ -1810,6 +1816,12 @@ impl Chrome {
         self.transfers.borrow_mut().push(json!({
             "name": file_name, "status":"Starting", "active":true, "url":url.as_str(),
         }));
+        let Some(directory) = dirs::download_dir() else {
+            let _ = self
+                .transfer_sender
+                .send((index, failed_transfer(NO_FOLDER)));
+            return;
+        };
         let stop = Arc::new(AtomicBool::new(false));
         self.transfer_stops.borrow_mut().insert(index, stop.clone());
         let sender = self.transfer_sender.clone();
@@ -1881,14 +1893,12 @@ impl Chrome {
                 notify(match result {
                     Ok(path) => saved_transfer(&path, bytes),
                     Err(error) if error.is_empty() => json!({"status": "Cancelled", "active": false}),
-                    Err(error) => json!({
-                        "status": format!("Failed: {error}"), "active": false, "finished": now_millis(),
-                    }),
+                    Err(error) => failed_transfer(&format!("Failed: {error}")),
                 });
             });
         if let Err(error) = worker {
-            self.transfers.borrow_mut()[index]["status"] = json!(format!("Failed: {error}"));
-            self.transfers.borrow_mut()[index]["active"] = json!(false);
+            let failed = failed_transfer(&format!("Failed: {error}"));
+            let _ = self.transfer_sender.send((index, failed));
             return;
         }
         state.servo().network_manager().download(url, move |event| {
@@ -1897,9 +1907,6 @@ impl Chrome {
     }
 
     fn save_page(&self, view: &WebView) {
-        let Some(directory) = dirs::download_dir() else {
-            return;
-        };
         let name = view
             .page_title()
             .unwrap_or_else(|| "Armature page".into())
@@ -1916,6 +1923,12 @@ impl Chrome {
         self.transfers
             .borrow_mut()
             .push(json!({"name":format!("{name}.html"),"status":"Saving","active":true}));
+        let Some(directory) = dirs::download_dir() else {
+            let _ = self
+                .transfer_sender
+                .send((index, failed_transfer(NO_FOLDER)));
+            return;
+        };
         let sender = self.transfer_sender.clone();
         let proxy = self.proxy.clone();
         view.evaluate_javascript(
@@ -1926,7 +1939,7 @@ impl Chrome {
                     let _ = proxy.send_event(AppEvent::Waker(None));
                 };
                 let Ok(JSValue::String(html)) = result else {
-                    finish(json!({"status": "Could not read the page", "active": false}));
+                    finish(failed_transfer("Failed: could not read the page"));
                     return;
                 };
                 std::thread::spawn(move || {
@@ -1945,6 +1958,8 @@ impl Chrome {
                                         let _ = fs::remove_file(&path);
                                         return Err(error);
                                     }
+                                    drop(file);
+                                    mark_from_web(&path);
                                     return Ok(path);
                                 },
                                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -1956,9 +1971,7 @@ impl Chrome {
                     })();
                     finish(match result {
                         Ok(path) => saved_transfer(&path, html.len()),
-                        Err(error) => {
-                            json!({"status": format!("Save failed: {error}"), "active": false})
-                        },
+                        Err(error) => failed_transfer(&format!("Failed: {error}")),
                     });
                 });
             },
