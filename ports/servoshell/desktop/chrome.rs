@@ -1049,6 +1049,12 @@ struct Navigation {
     next: Option<Url>,
     /// The document that was on its way is here, so `next` can be asked for.
     arrived: bool,
+    /// The user stopped it. The engine cannot, so the page is left again when it arrives.
+    stopped: bool,
+    /// Where a step through the history goes while the stopped page is still on its way.
+    stays: Option<Url>,
+    /// A link the user followed after that.
+    rival: Option<Url>,
 }
 
 /// The engine shows this page in place of a file it cannot display.
@@ -1159,6 +1165,8 @@ pub(crate) struct Chrome {
     visits: RefCell<HashMap<String, String>>,
     /// Tabs with a new page that the person asked for, by their id.
     asked_pages: RefCell<HashSet<String>>,
+    /// Tabs that went through their history before their page was complete.
+    left_unfinished: RefCell<HashSet<WebViewId>>,
     /// The press that already explained a page's own move to another address.
     press_used: Cell<Option<std::time::Instant>>,
     recently_closed: RefCell<Vec<ClosedTab>>,
@@ -1254,6 +1262,7 @@ impl Chrome {
             last_browser: RefCell::new(Value::Null),
             visits: RefCell::new(HashMap::new()),
             asked_pages: RefCell::default(),
+            left_unfinished: RefCell::default(),
             press_used: Cell::new(None),
             recently_closed: RefCell::new(Vec::new()),
             closing_batch: Cell::new(0),
@@ -1469,7 +1478,9 @@ impl Chrome {
                     "active": Some(id) == active,
                     "url": view.url().map(|url| url.to_string()),
                     "title": short_title(&view),
+                    "waiting": self.is_waiting(id),
                     "pending": self.navigations.borrow().get(&id)
+                        .filter(|navigation| !navigation.stopped)
                         .and_then(|navigation| navigation.asked.as_ref())
                         .or_else(|| opening.get(&id).filter(|url| {
                             url.scheme() != "servo" &&
@@ -1477,8 +1488,9 @@ impl Chrome {
                                 view.url().is_none_or(|url| url.as_str() == "about:blank")
                         }))
                         .map(Url::as_str),
-                    "loading": self.navigations.borrow().contains_key(&id) ||
-                        matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed),
+                    "loading": self.navigations.borrow().get(&id).is_some_and(|n| !n.stopped) ||
+                        (!self.left_unfinished.borrow().contains(&id) &&
+                            matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed)),
                     "failed": self.failed.borrow().get(&id).is_some_and(|failed| view.url().as_ref() == Some(failed)),
                     "checked": !self.unchecked.borrow().contains(&id),
                     "zoom": (view.page_zoom() * 100.0).round(),
@@ -1564,6 +1576,12 @@ impl Chrome {
                 continue;
             };
             if privacy {
+                continue;
+            }
+            let stopped = |(view, navigation): (&WebViewId, &Navigation)| {
+                navigation.stopped && view.to_string() == id
+            };
+            if self.navigations.borrow().iter().any(stopped) {
                 continue;
             }
             if tab["loading"] == true || tab["failed"] == true || tab["checked"] != true {
@@ -1704,6 +1722,9 @@ impl Chrome {
                 asked: Some(url.clone()),
                 next,
                 arrived,
+                stopped: false,
+                stays: None,
+                rival: None,
             },
         );
         drop(navigations);
@@ -1712,7 +1733,7 @@ impl Chrome {
 
     /// A page starts a navigation. The request does not say whether it is for the tab or for a
     /// frame, so only one that follows a press shows as loading.
-    pub(crate) fn page_navigates(&self, view: &WebView) {
+    pub(crate) fn page_navigates(&self, view: &WebView, url: &Url) {
         if self
             .last_press
             .get()
@@ -1722,24 +1743,82 @@ impl Chrome {
             self.navigations
                 .borrow_mut()
                 .entry(view.id())
+                .and_modify(|navigation| navigation.rival = Some(url.clone()))
                 .or_insert(Navigation {
                     started,
                     from: view.url(),
                     asked: None,
                     next: None,
                     arrived: false,
+                    stopped: false,
+                    stays: None,
+                    rival: None,
                 });
         }
     }
 
+    pub(crate) fn is_waiting(&self, id: WebViewId) -> bool {
+        let navigations = self.navigations.borrow();
+        navigations
+            .get(&id)
+            .is_some_and(|navigation| !navigation.arrived && !navigation.stopped)
+    }
+
+    /// Keep the tab on its page although another one is on its way.
+    pub(crate) fn stop(&self, view: &WebView) {
+        if let Some(navigation) = self.navigations.borrow_mut().get_mut(&view.id()) {
+            navigation.stopped = true;
+            navigation.next = None;
+            navigation.rival = None;
+        }
+    }
+
+    /// Go one step back or forward in a tab's history, which also stops a page on its way.
+    pub(crate) fn step(&self, view: &WebView, back: bool) {
+        self.dismiss_dialogs_for(view.id());
+        let saved = self.tab_history.borrow().get(&view.id()).cloned();
+        let target = saved.flatten().and_then(|tab| {
+            let entry = if back {
+                tab.past.last()
+            } else {
+                tab.future.first()
+            };
+            entry.cloned()
+        });
+        if self.is_waiting(view.id()) {
+            self.stop(view);
+        }
+        if let Some(navigation) = self.navigations.borrow_mut().get_mut(&view.id()) {
+            navigation.stays = target;
+        }
+        self.leave_unfinished(view);
+        if back {
+            view.go_back(1);
+        } else {
+            view.go_forward(1);
+        }
+    }
+
+    /// A page from the history can come back without a word from the engine, which then still
+    /// reports the state of the page that was left.
+    fn leave_unfinished(&self, view: &WebView) {
+        self.left_unfinished.borrow_mut().insert(view.id());
+        self.unchecked.borrow_mut().remove(&view.id());
+    }
+
     pub(crate) fn load_status_changed(&self, view: &WebView, status: LoadStatus) {
+        self.left_unfinished.borrow_mut().remove(&view.id());
         // The page for a file that cannot be shown never reports that it started.
         let moved = self
             .navigations
             .borrow()
             .get(&view.id())
             .is_some_and(|navigation| navigation.from != view.url());
-        if moved || status == LoadStatus::Started {
+        let stopped =
+            self.navigations.borrow().get(&view.id()).is_some_and(|n| {
+                n.stopped && (!moved || (n.stays.is_some() && n.stays == view.url()))
+            });
+        if (moved || status == LoadStatus::Started) && !stopped {
             if self.navigations.borrow().contains_key(&view.id()) {
                 self.asked_pages.borrow_mut().insert(view.id().to_string());
             }
@@ -1795,7 +1874,7 @@ impl Chrome {
     fn navigation_arrived(&self, view: &WebView) {
         self.navigations.borrow_mut().retain(|id, navigation| {
             navigation.arrived |= *id == view.id();
-            *id != view.id() || navigation.next.is_some()
+            *id != view.id() || navigation.next.is_some() || navigation.stopped
         });
     }
 
@@ -1807,10 +1886,22 @@ impl Chrome {
         {
             return;
         }
-        let next = navigations
-            .remove(&view.id())
-            .and_then(|navigation| navigation.next);
+        let Some(navigation) = navigations.remove(&view.id()) else {
+            return;
+        };
         drop(navigations);
+        let url = view.url();
+        if navigation.stopped && (navigation.rival.is_none() || navigation.rival != url) {
+            self.dismiss_dialogs_for(view.id());
+            self.leave_unfinished(view);
+            if view.can_go_back() {
+                view.go_back(1);
+            } else {
+                view.load(Url::parse("servo:newtab").expect("valid new tab URL"));
+            }
+            return;
+        }
+        let next = navigation.next;
         if let Some(next) = next.filter(|next| view.url().as_ref() != Some(next)) {
             self.navigate(view, next);
         }
@@ -2313,15 +2404,17 @@ impl Chrome {
             },
             Some("newTab") => window.queue_user_interface_command(UserInterfaceCommand::NewWebView),
             Some(step @ ("back" | "forward")) => {
-                // A page held by a dialog could not leave.
-                if let Some(view) = window.active_webview() {
-                    self.dismiss_dialogs_for(view.id());
-                }
                 window.queue_user_interface_command(if step == "back" {
                     UserInterfaceCommand::Back
                 } else {
                     UserInterfaceCommand::Forward
                 });
+            },
+            Some("stop") => {
+                if let Some(view) = window.active_webview() {
+                    self.stop(&view);
+                    window.set_needs_update();
+                }
             },
             Some("zoom") => {
                 if let Some(view) = window.active_webview() {

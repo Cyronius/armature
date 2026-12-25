@@ -1210,6 +1210,18 @@
     byId(id).innerHTML = svg(id);
     byId(id).onclick = () => send(id);
   }
+  // The reload button stops a page that is on its way.
+  const stopPage = () => { stoppedAt = Date.now(); send("stop"); };
+  let stoppedAt = 0;
+  byId("reload").onclick = () => { if (active()?.waiting) stopPage(); else if (Date.now() - stoppedAt > 600) send("reload"); };
+  function drawReload(tab) {
+    const button = byId("reload"), name = tab?.waiting ? "Stop" : "Reload";
+    button.disabled = !tab;
+    if (button.getAttribute("aria-label") === name) return;
+    button.innerHTML = svg(tab?.waiting ? "close" : "reload");
+    button.setAttribute("aria-label", name);
+    button.title = name + (tab?.waiting ? " (Esc)" : " (Ctrl+R)");
+  }
 
   // `address` opens the bar on the page's address, selected. `dock` opens it as the drawer; left
   // out, the bar stays where it is, and a pinned drawer always stays docked.
@@ -1351,6 +1363,7 @@
     {label: "Close this tab", key: "Ctrl+W", icon: "close", when: () => active(), run: () => { const tab = active(); closeBar(); send("closeTab", {tab: tab.id}); }},
     {label: "Close other tabs", icon: "close", when: () => tabs.length > 1, run: () => { const others = tabs.filter(tab => !tab.active); closeBar(); closeTogether(others); }},
     {label: "Reload", key: "Ctrl+R", icon: "reload", when: () => active(), run: () => { closeBar(); send("reload"); }},
+    {label: "Stop", key: "Esc", icon: "close", when: () => active()?.waiting, run: () => { closeBar(); stopPage(); }},
     {label: "Back", key: "Alt+Left", icon: "back", when: () => active()?.back, run: () => { closeBar(); send("back"); }},
     {label: "Forward", key: "Alt+Right", icon: "forward", when: () => active()?.forward, run: () => { closeBar(); send("forward"); }},
     {label: "Find in page", key: "Ctrl+F", icon: "search", when: () => active() && !home && !settingsTab, run: () => openBar("find")},
@@ -1703,7 +1716,7 @@
     const tab = active();
     byId("back").disabled = !tab?.back;
     byId("forward").disabled = !tab?.forward;
-    byId("reload").disabled = !tab;
+    drawReload(tab);
     byId("bar").classList.toggle("editing", view === "edit");
     byId("editor").hidden = view !== "edit";
     const crumb = byId("crumb");
@@ -3208,7 +3221,7 @@
     const tab = active();
     byId("back").disabled = !tab?.back;
     byId("forward").disabled = !tab?.forward;
-    byId("reload").disabled = !tab;
+    drawReload(tab);
     renderStrip();
     const plain = Boolean(browser.origin) && browser.scheme === "http", unsure = plain || Boolean(browser.distrusted && !tab?.failed);
     const site = byId("site");

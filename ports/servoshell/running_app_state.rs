@@ -981,7 +981,7 @@ impl WebViewDelegate for RunningAppState {
         if let Some(headed) = window.platform_window().as_headed_window() &&
             let Some(chrome) = headed.chrome().as_ref()
         {
-            chrome.page_navigates(&webview);
+            chrome.page_navigates(&webview, &request.url);
         }
         window.set_needs_update();
         request.allow();

@@ -313,6 +313,21 @@ impl ServoShellWindow {
         self.set_needs_repaint();
     }
 
+    fn step(&self, view: &WebView, back: bool) {
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        if let Some(headed) = self.platform_window.as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref()
+        {
+            chrome.step(view, back);
+            return;
+        }
+        if back {
+            view.go_back(1);
+        } else {
+            view.go_forward(1);
+        }
+    }
+
     pub(crate) fn notify_favicon_changed(&self, _webview: WebView) {
         self.set_needs_repaint();
     }
@@ -391,12 +406,12 @@ impl ServoShellWindow {
                 },
                 UserInterfaceCommand::Back => {
                     if let Some(active_webview) = self.active_webview() {
-                        active_webview.go_back(1);
+                        self.step(&active_webview, true);
                     }
                 },
                 UserInterfaceCommand::Forward => {
                     if let Some(active_webview) = self.active_webview() {
-                        active_webview.go_forward(1);
+                        self.step(&active_webview, false);
                     }
                 },
                 UserInterfaceCommand::Reload => {

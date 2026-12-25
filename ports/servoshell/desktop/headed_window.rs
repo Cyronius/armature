@@ -345,6 +345,15 @@ impl HeadedWindow {
             .is_some_and(|chrome| chrome.hold_close(quit))
     }
 
+    /// Whether Escape stops the page on its way, which it does only when nothing else is open.
+    fn waits_for_page(&self, view: WebViewId) -> bool {
+        let chrome = self.chrome.borrow();
+        !self.chrome_focused.get() &&
+            chrome
+                .as_ref()
+                .is_some_and(|chrome| chrome.is_waiting(view))
+    }
+
     fn note_page_press(&self) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             chrome.last_press.set(Some(std::time::Instant::now()));
@@ -737,7 +746,7 @@ impl HeadedWindow {
             })
             .shortcut(CMD_OR_ALT, Key::Named(NamedKey::ArrowRight), || {
                 self.dismiss_embedder_controls_for_webview(active_webview.id());
-                active_webview.go_forward(1);
+                window.queue_user_interface_command(UserInterfaceCommand::Forward);
             })
             .optional_shortcut(
                 cfg!(not(target_os = "windows")),
@@ -749,8 +758,19 @@ impl HeadedWindow {
             )
             .shortcut(CMD_OR_ALT, Key::Named(NamedKey::ArrowLeft), || {
                 self.dismiss_embedder_controls_for_webview(active_webview.id());
-                active_webview.go_back(1);
+                window.queue_user_interface_command(UserInterfaceCommand::Back);
             })
+            .optional_shortcut(
+                self.waits_for_page(active_webview.id()),
+                Modifiers::empty(),
+                Key::Named(NamedKey::Escape),
+                || {
+                    if let Some(chrome) = self.chrome.borrow().as_ref() {
+                        chrome.stop(&active_webview);
+                    }
+                    window.set_needs_update();
+                },
+            )
             .optional_shortcut(
                 cfg!(not(target_os = "windows")),
                 CMD_OR_CONTROL,
