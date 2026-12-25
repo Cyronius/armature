@@ -9,11 +9,11 @@ use std::io::Write as _;
 use std::mem;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
-use std::sync::Arc;
 #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 use std::sync::Once;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 use servo::{
@@ -632,10 +632,16 @@ impl WebViewDelegate for ChromeDelegate {
 
 /// Read the saved state. A file that cannot be understood is kept under another name, and one
 /// that cannot be read is not written to, so that neither is replaced by an empty one.
-fn read_profile(path: Option<PathBuf>) -> (Value, Option<PathBuf>) {
+fn read_profile(path: Option<PathBuf>, problem: &Mutex<&'static str>) -> (Value, Option<PathBuf>) {
     let Some(path) = path else {
         return (Value::Null, None);
     };
+    if super::single::PROFILE_IN_USE.load(Ordering::Relaxed) {
+        *problem.lock().unwrap() = "shared";
+        let saved = fs::read(&path).ok();
+        let saved = saved.and_then(|bytes| serde_json::from_slice(&bytes).ok());
+        return (saved.unwrap_or_default(), None);
+    }
     let bytes = match fs::read(&path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -643,12 +649,14 @@ fn read_profile(path: Option<PathBuf>) -> (Value, Option<PathBuf>) {
         },
         Err(error) => {
             log::error!("Could not read {}: {error}", path.display());
+            *problem.lock().unwrap() = "unreadable";
             return (Value::Null, None);
         },
     };
     match serde_json::from_slice(&bytes) {
         Ok(saved) => (saved, Some(path)),
         Err(error) => {
+            *problem.lock().unwrap() = "damaged";
             let kept = path.with_extension(format!("damaged-{}.json", now_millis()));
             log::error!(
                 "Could not understand {}: {error}. It is kept as {}",
@@ -695,6 +703,8 @@ pub(crate) struct BrowserData {
     /// Sites whose certificate the engine refused in this run. A page of one loads only after
     /// "Continue anyway".
     distrusted: Rc<RefCell<HashSet<String>>>,
+    /// What went wrong with the profile, in one word for the interface, or nothing.
+    problem: Arc<Mutex<&'static str>>,
     writer: Option<std::thread::JoinHandle<()>>,
     persist: Option<Sender<Value>>,
 }
@@ -705,7 +715,8 @@ impl BrowserData {
             .then(|| servo::opts::get().config_dir.as_ref())
             .flatten()
             .map(|dir| dir.join("armature-chrome.json"));
-        let (saved, path) = read_profile(path);
+        let problem = Arc::new(Mutex::new(""));
+        let (saved, path) = read_profile(path, &problem);
         let mut previous = SavedWindow::read_session(&saved["session"]);
         let last_run = previous.len();
         for window in SavedWindow::read_session(&saved["previous"]) {
@@ -716,6 +727,7 @@ impl BrowserData {
         let mut writer = None;
         let persist = path.and_then(|path| {
             let (sender, receiver) = mpsc::channel::<Value>();
+            let problem = problem.clone();
             writer = std::thread::Builder::new()
                 .name("Armature profile".into())
                 .spawn(move || {
@@ -729,6 +741,7 @@ impl BrowserData {
                         })();
                         if let Err(error) = result {
                             log::warn!("Could not save Armature browser state: {error}");
+                            *problem.lock().unwrap() = "unsaved";
                         }
                     }
                 })
@@ -756,6 +769,7 @@ impl BrowserData {
             running: true,
             privacy,
             distrusted: Rc::default(),
+            problem,
             writer,
             persist,
         };
@@ -1516,6 +1530,7 @@ impl Chrome {
             "bookmarked":bookmark.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
             "downloads":*self.transfers.borrow(),
             "profileData":profile_data,
+            "profileProblem":if privacy { "" } else { *data.problem.lock().unwrap() },
             "canRestore":!data.previous.is_empty(),
             "unclean":data.unclean && !data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty(),
             "window":[self.window_size.get().0.round(), self.window_size.get().1.round()],

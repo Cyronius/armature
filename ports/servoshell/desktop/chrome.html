@@ -1505,6 +1505,7 @@
     const list = [];
     const section = (label, items) => { if (items.length) list.push({label}, ...items); };
     // On a new tab the board already shows everything, so the resting field lists nothing.
+    if (view === "root" && !query && PROBLEMS[browser.profileProblem] && !classic) list.push({empty: PROBLEMS[browser.profileProblem]});
     if ((home || classic) && !docked && view === "root" && !query && !listTabs) return list;
     if (view === "rename") {
       const group = groups.includes(renaming) ? renaming : currentGroup();
@@ -4291,6 +4292,19 @@
   };
   let shownZoom = 100;
   let bookmarkCount = null, lossShown = false;
+  const PROBLEMS = {
+    shared: "Another copy of Armature uses your data. Nothing from this window is saved.",
+    damaged: "Your saved data was damaged. Armature kept the old file and started a new one.",
+    unreadable: "Your saved data could not be read. Nothing from this window is saved.",
+    unsaved: "Your bookmarks, history and tabs could not be saved. The disk may be full.",
+  };
+  let problemShown = "";
+  function noteProblem() {
+    const words = PROBLEMS[browser.profileProblem];
+    if (!words || problemShown === browser.profileProblem || !classic || !menuFree()) return;
+    problemShown = browser.profileProblem;
+    quietMenu([{label: words}, {icon: "close", title: "Dismiss", run: () => {}}], "problem", 20000);
+  }
   // A link that starts Armature after a crash opens over the lost tabs, so they are offered there.
   function offerLostTabs() {
     if (lossShown || !classic || !browser.unclean) return;
@@ -4344,6 +4358,7 @@
     if (classic) report();
     if (firstBookmark) offerBookmarksBar();
     if (state.unclean && !lossShown) setTimeout(offerLostTabs, 1500);
+    if (state.profileProblem && state.profileProblem !== problemShown) setTimeout(noteProblem, 1000);
     const ended = (state.downloads || []).filter(transfer => transfer.finished > endedSeen);
     if (ended.length) {
       endedSeen = Math.max(...ended.map(transfer => transfer.finished));
