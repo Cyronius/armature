@@ -1349,8 +1349,8 @@ pub(crate) struct Chrome {
     /// Dialogs pages have open, oldest first, each with the number the interface answers it by.
     dialogs: RefCell<Vec<(u64, WebViewId, PageDialog)>>,
     next_dialog: Cell<u64>,
-    /// How many messages the page of each tab has shown, and whether the user stopped them.
-    messages_shown: RefCell<HashMap<WebViewId, (usize, bool)>>,
+    /// How many messages the page of each tab has shown, whether the user stopped them, and its site.
+    messages_shown: RefCell<HashMap<WebViewId, (usize, bool, Option<String>)>>,
     /// The newest menu of the interface's own fields that was handed to it.
     field_menu: Cell<u64>,
 }
@@ -1542,7 +1542,7 @@ impl Chrome {
         let dialog = match dialog {
             PageDialog::Simple(message) => {
                 let mut shown = self.messages_shown.borrow_mut();
-                let (count, stopped) = shown.entry(webview).or_default();
+                let (count, stopped, _) = shown.entry(webview).or_default();
                 *count += 1;
                 if *stopped {
                     message.dismiss();
@@ -2043,6 +2043,17 @@ impl Chrome {
         view.load(url);
     }
 
+    /// Messages that were stopped on one site are not stopped on the next one.
+    fn messages_from(&self, view: &WebView, url: Option<&Url>) {
+        let site = url.and_then(Url::host_str).map(str::to_owned);
+        let mut shown = self.messages_shown.borrow_mut();
+        let entry = shown.entry(view.id()).or_default();
+        if entry.2.is_some() && entry.2 != site {
+            *entry = Default::default();
+        }
+        entry.2 = site;
+    }
+
     /// A page starts a navigation. The request does not say whether it is for the tab or for a
     /// frame, so only one that follows a press shows as loading.
     pub(crate) fn page_navigates(&self, view: &WebView, url: &Url) {
@@ -2052,6 +2063,7 @@ impl Chrome {
             .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS)
         {
             self.skipped_addresses.borrow_mut().remove(url);
+            self.messages_from(view, Some(url));
             let started = std::time::Instant::now();
             self.navigations
                 .borrow_mut()
@@ -2116,6 +2128,7 @@ impl Chrome {
         if self.is_waiting(view.id()) {
             self.stop(view);
         }
+        self.messages_from(view, target.as_ref());
         if let Some(navigation) = self.navigations.borrow_mut().get_mut(&view.id()) {
             navigation.stays = target;
         }
@@ -2143,6 +2156,7 @@ impl Chrome {
         if first && blank {
             return;
         }
+        self.messages_from(view, view.url().as_ref());
         self.left_unfinished.borrow_mut().remove(&view.id());
         // A reload that was stopped still arrives, in its own place.
         self.navigations.borrow_mut().retain(|id, n| {
