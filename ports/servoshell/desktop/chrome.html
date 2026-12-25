@@ -1322,6 +1322,7 @@
     // With nothing typed, Enter should do no more than return to the tab you are on.
     const current = input.value ? -1 : rows.findIndex(row => row.current);
     if (current > 0) select(current);
+    syncDialog();
     if (!focus) return;
     input.focus();
     if (input.value && mark) input.select();
@@ -2773,8 +2774,9 @@
     const tab = active();
     const dialog = pageDialog();
     const held = Boolean(dialog) && shownDialog?.id !== dialog.id && !POPUPS.includes(dialog.kind) && (barHeld() || (!byId("appmenu").hidden && !quietShown));
-    if (held !== dialogHeld) {
-      dialogHeld = held;
+    const hidden = held || (Boolean(dialog) && !POPUPS.includes(dialog.kind) && barHeld());
+    if (hidden !== dialogHeld) {
+      dialogHeld = hidden;
       if (held) announce("This page waits for your answer.");
       renderClassic();
       if (surface === "bar") render();
