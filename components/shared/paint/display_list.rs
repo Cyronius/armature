@@ -1059,8 +1059,8 @@ pub struct PaintDisplayListInfo {
     pub container_timing_candidates: Vec<ContainerTimingID>,
 
     /// If this display list contains a blinking caret, this value will be filled with its animation
-    /// key and original color value so that the painter can animate the caret.
-    pub caret_property_binding: Option<(PropertyBindingKey<ColorF>, ColorF)>,
+    /// key, original color value and rectangle so that the painter can animate the caret.
+    pub caret_property_binding: Option<(PropertyBindingKey<ColorF>, ColorF, LayoutRect)>,
 }
 
 impl PaintDisplayListInfo {

@@ -1092,7 +1092,7 @@ impl Painter {
                 .push_back((epoch, container_timing_candidates));
         }
 
-        details.animations.handle_new_display_list(
+        let caret_moved = details.animations.handle_new_display_list(
             display_list_info.caret_property_binding,
             &self.web_content_animator,
         );
@@ -1104,6 +1104,9 @@ impl Painter {
         }
 
         transaction.set_display_list(epoch, (pipeline_id, built_display_list));
+        if caret_moved {
+            self.add_dynamic_properties_to_transaction(&mut transaction);
+        }
 
         self.update_transaction_with_all_scroll_offsets(&mut transaction);
         self.send_transaction(transaction);

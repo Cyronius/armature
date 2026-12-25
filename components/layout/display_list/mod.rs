@@ -1926,7 +1926,8 @@ impl Fragment {
             // This code should be updated if we ever add more paint-side animations.
             let pipeline_id: PipelineId = builder.paint_info.pipeline_id.into();
             let property_binding_key = PropertyBindingKey::new(pipeline_id.into());
-            builder.paint_info.caret_property_binding = Some((property_binding_key, caret_color));
+            builder.paint_info.caret_property_binding =
+                Some((property_binding_key, caret_color, insertion_point_rect));
             PropertyBinding::Binding(property_binding_key, caret_color)
         } else {
             PropertyBinding::Value(caret_color)

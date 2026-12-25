@@ -6,12 +6,13 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use embedder_traits::EventLoopWaker;
 use rustc_hash::FxHashMap;
 use servo_base::id::WebViewId;
 use servo_config::prefs;
+use webrender_api::units::LayoutRect;
 use webrender_api::{ColorF, PropertyBindingKey, PropertyValue};
 
 use crate::refresh_driver::TimerRefreshDriver;
@@ -33,6 +34,8 @@ pub(crate) struct WebContentAnimator {
     event_loop_waker: Box<dyn EventLoopWaker>,
     timer_refresh_driver: Rc<TimerRefreshDriver>,
     caret_visible: Cell<bool>,
+    /// When the caret last moved. It stays visible for a whole blink interval from then on.
+    caret_moved_at: Cell<Option<Instant>>,
     timer_scheduled: Cell<bool>,
     need_update: Arc<AtomicBool>,
 }
@@ -46,24 +49,27 @@ impl WebContentAnimator {
             event_loop_waker,
             timer_refresh_driver,
             caret_visible: Cell::new(true),
+            caret_moved_at: Default::default(),
             timer_scheduled: Default::default(),
             need_update: Default::default(),
         }
     }
 
     pub(crate) fn schedule_timer_if_necessary(&self) {
+        if let Some(caret_blink_time) = prefs::get().editing_caret_blink_time() {
+            self.schedule_timer_after(caret_blink_time);
+        }
+    }
+
+    fn schedule_timer_after(&self, duration: Duration) {
         if self.timer_scheduled.get() {
             return;
         }
 
-        let Some(caret_blink_time) = prefs::get().editing_caret_blink_time() else {
-            return;
-        };
-
         let event_loop_waker = self.event_loop_waker.clone();
         let need_update = self.need_update.clone();
         self.timer_refresh_driver.queue_timer(
-            caret_blink_time,
+            duration,
             Box::new(move || {
                 need_update.store(true, Ordering::Relaxed);
                 event_loop_waker.wake();
@@ -76,6 +82,17 @@ impl WebContentAnimator {
     /// anything was updated and `false` otherwise.
     pub(crate) fn update(&self, webview_renderers: &FxHashMap<WebViewId, WebViewRenderer>) -> bool {
         if !self.need_update.load(Ordering::Relaxed) {
+            return false;
+        }
+
+        if let Some(caret_moved_at) = self.caret_moved_at.take() &&
+            let Some(caret_blink_time) = prefs::get().editing_caret_blink_time() &&
+            let Some(rest) = caret_blink_time.checked_sub(caret_moved_at.elapsed()) &&
+            !rest.is_zero()
+        {
+            self.timer_scheduled.set(false);
+            self.need_update.store(false, Ordering::Relaxed);
+            self.schedule_timer_after(rest);
             return false;
         }
 
@@ -99,6 +116,12 @@ impl WebContentAnimator {
         self.caret_visible.set(!self.caret_visible.get());
         self.schedule_timer_if_necessary();
         true
+    }
+
+    /// Show a caret that moved at once, as someone who types looks at it.
+    fn restart_caret(&self) {
+        self.caret_visible.set(true);
+        self.caret_moved_at.set(Some(Instant::now()));
     }
 
     pub(crate) fn values(
@@ -146,28 +169,38 @@ impl PipelineAnimations {
         Some(maybe_caret.as_ref()?.value(caret_visible))
     }
 
+    /// Track the caret of a new display list. Returns whether it is in another place than before.
     pub(crate) fn handle_new_display_list(
         &self,
-        caret_property_binding: Option<(PropertyBindingKey<ColorF>, ColorF)>,
+        caret_property_binding: Option<(PropertyBindingKey<ColorF>, ColorF, LayoutRect)>,
         web_content_animator: &WebContentAnimator,
-    ) {
+    ) -> bool {
         let Some(caret_blink_time) = prefs::get().editing_caret_blink_time() else {
-            return;
+            return false;
         };
 
-        *self.caret.borrow_mut() = match caret_property_binding {
-            Some((caret_property_key, original_caret_color)) => {
+        let mut caret = self.caret.borrow_mut();
+        let old_rect = caret.as_ref().map(|caret| caret.rect);
+        let caret_moved = caret_property_binding.is_some_and(|(_, _, rect)| Some(rect) != old_rect);
+        if caret_moved {
+            web_content_animator.restart_caret();
+        }
+
+        *caret = match caret_property_binding {
+            Some((caret_property_key, original_caret_color, rect)) => {
                 web_content_animator.schedule_timer_if_necessary();
                 Some(CaretAnimation {
                     caret_property_key,
                     original_caret_color,
+                    rect,
                     remaining_blink_count: (CARET_BLINK_TIMEOUT.as_millis() /
                         caret_blink_time.as_millis())
                         as usize,
                 })
             },
             None => None,
-        }
+        };
+        caret_moved
     }
 }
 
@@ -175,6 +208,7 @@ impl PipelineAnimations {
 struct CaretAnimation {
     pub caret_property_key: PropertyBindingKey<ColorF>,
     pub original_caret_color: ColorF,
+    pub rect: LayoutRect,
     pub remaining_blink_count: usize,
 }
 
