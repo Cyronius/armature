@@ -961,6 +961,15 @@ impl HeadedWindow {
             .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, '+', || {
                 active_webview.set_page_zoom(active_webview.page_zoom() + 0.1);
             })
+            // Many keyboards have the plus sign on a key that needs Shift.
+            .optional_shortcut(
+                self.chrome_has_focus(),
+                CMD_OR_CONTROL | Modifiers::SHIFT,
+                '+',
+                || {
+                    active_webview.set_page_zoom(active_webview.page_zoom() + 0.1);
+                },
+            )
             .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, '-', || {
                 active_webview.set_page_zoom(active_webview.page_zoom() - 0.1);
             })
@@ -1745,6 +1754,9 @@ impl PlatformWindow for HeadedWindow {
                 webview.set_page_zoom(webview.page_zoom() + 0.1);
             })
             .shortcut(CMD_OR_CONTROL, '+', || {
+                webview.set_page_zoom(webview.page_zoom() + 0.1);
+            })
+            .shortcut(CMD_OR_CONTROL | Modifiers::SHIFT, '+', || {
                 webview.set_page_zoom(webview.page_zoom() + 0.1);
             })
             .shortcut(CMD_OR_CONTROL, '-', || {
