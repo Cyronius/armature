@@ -81,7 +81,9 @@ pub(crate) fn location_bar_input_to_url(request: &str, searchpage: &str) -> Opti
     let input_url = ServoUrl::parse(request).ok();
     if let Some(url) = input_url {
         match (url.scheme(), url.host(), url.to_file_path()) {
-            (scheme, None, Err(_)) if is_localhost(scheme) || is_domain_like(scheme) => {
+            (scheme, None, Err(_))
+                if is_localhost(scheme) || is_domain_like(scheme) || is_host_and_port(request) =>
+            {
                 ServoUrl::parse(&format!("http://{request}")).ok()
             },
             // Words with a colon, such as "todo: milk", parse as an address that nothing can open.
@@ -187,6 +189,20 @@ pub(crate) fn try_as_search_page(request: &str, searchpage: &str) -> Option<Serv
 fn is_domain_like(s: &str) -> bool {
     !s.starts_with('/') && s.contains('/') ||
         (!s.contains(' ') && !s.starts_with('.') && s.split('.').count() > 1)
+}
+
+/// A computer on the local network, such as "nas:5000/files".
+fn is_host_and_port(s: &str) -> bool {
+    let Some((host, rest)) = s.split_once(':') else {
+        return false;
+    };
+    let port = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let is_name = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    !host.is_empty() &&
+        host.chars().all(is_name) &&
+        !OPAQUE_SCHEMES.contains(&host.to_ascii_lowercase().as_str()) &&
+        port.chars().all(|c| c.is_ascii_digit()) &&
+        port.parse::<u16>().is_ok_and(|port| port > 0)
 }
 
 fn is_localhost(s: &str) -> bool {

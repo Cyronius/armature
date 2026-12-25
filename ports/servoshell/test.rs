@@ -621,6 +621,10 @@ mod web_chrome {
 
 #[test]
 fn test_url_ipv4_address_uses_http() {
+    let result = location_bar_input_to_url("nas:5000/files?a=1", "").unwrap();
+    assert_eq!(result.as_str(), "http://nas:5000/files?a=1");
+    let result = location_bar_input_to_url("python:3.12", "https://search.example/?q=%s").unwrap();
+    assert_eq!(result.as_str(), "https://search.example/?q=python%3A3.12");
     let result = location_bar_input_to_url("192.168.1.1:8080/setup", "").unwrap();
     assert_eq!(result.as_str(), "http://192.168.1.1:8080/setup");
     let result = location_bar_input_to_url("1.example.com/a", "").unwrap();
