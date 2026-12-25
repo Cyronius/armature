@@ -2250,6 +2250,8 @@
   let lastLogin = null;   // who last tried to sign in where, in case the site asks again
   function answerDialog(accept, index = null) {
     if (!shownDialog) return;
+    // A press that was meant for the page or for the last request must not allow this one.
+    if (accept && ["permission", "device"].includes(shownDialog.kind) && Date.now() - dialogSince < 700) { dialogSince = Date.now(); return; }
     if (shownDialog.kind === "passkey") { answerPasskey(accept); return; }
     const value = shownDialog.kind === "prompt" ? byId("dialog-value").value : null;
     const selected = shownDialog.kind === "select" ? chosen : null;
@@ -2545,6 +2547,7 @@
     else if (dialog.kind === "login") byId(byId("dialog-user").value ? "dialog-password" : "dialog-user").focus();
     else byId(byId("dialog-ok").hidden ? "dialog-cancel" : "dialog-ok").focus();
   }
+  let dialogSince = 0;
   const promptText = new Map();   // dialog -> what was typed in it
   for (const id of ["dialog-value", "dialog-user"]) byId(id).addEventListener("input", () => { if (shownDialog) promptText.set(shownDialog.id, byId(id).value); });
   const barHeld = () => surface === "bar" && (classic || !pinned || byId("bar").contains(document.activeElement));
@@ -2570,6 +2573,7 @@
       }
       if (shownDialog?.id !== dialog.id) {
         shownDialog = dialog;
+        dialogSince = Date.now();
         byId("dialog").classList.toggle("menu", popup());
         byId("dialog").classList.toggle("select", dialog.kind === "select");
         byId("dialog").classList.toggle("color", dialog.kind === "color");
