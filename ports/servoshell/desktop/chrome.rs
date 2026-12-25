@@ -986,10 +986,11 @@ struct Navigation {
 const PAGE_KIND: &str = r#"(function() {
     const body = document.body;
     if (!body) return "";
+    // The tab can have moved on, so the page itself says which address this is about.
     if (document.querySelector("main > svg.mark + h1 + #explain ~ details"))
-        return document.getElementById("bytes")?.textContent ? "certificate" : "error";
+        return (document.getElementById("bytes")?.textContent ? "certificate " : "error ") + location.href;
     return body.childElementCount === 1 && !document.title &&
-        /^Unknown content type \(.+\)\.$/.test(body.textContent.trim()) ? "file" : "";
+        /^Unknown content type \(.+\)\.$/.test(body.textContent.trim()) ? "file " + location.href : "";
 })()"#;
 
 pub(super) fn web_url(input: &str) -> Option<Url> {
@@ -1578,10 +1579,12 @@ impl Chrome {
                 let proxy = self.proxy.clone();
                 let tab = view.id().to_string();
                 view.evaluate_javascript(PAGE_KIND, move |result| {
-                    let kind = match result {
-                        Ok(JSValue::String(kind)) => kind,
+                    let answer = match result {
+                        Ok(JSValue::String(answer)) => answer,
                         _ => String::new(),
                     };
+                    let (kind, address) = answer.split_once(' ').unwrap_or_default();
+                    let url = Url::parse(address).unwrap_or(url);
                     if kind == "file" &&
                         let Some(messages) = messages.upgrade()
                     {
