@@ -1576,6 +1576,13 @@
     const section = (label, items) => { if (items.length) list.push({label}, ...items); };
     const asked = [view, input.value].join("\u0001");
     if (asked !== barFor) { barFor = asked; barShown = LIST_STEP; }
+    const moreRow = found => {
+      if (found.length > barShown) list.push({icon: "down", title: `Show more (${found.length - barShown} left)`, kind: "more", run: () => {
+        barShown += LIST_STEP;
+        rowsFor = "";
+        render();
+      }});
+    };
     // On a new tab the board already shows everything, so the resting field lists nothing.
     if (view === "root" && !query && PROBLEMS[browser.profileProblem] && !classic) list.push({empty: PROBLEMS[browser.profileProblem]});
     if ((home || classic) && !docked && view === "root" && !query && !listTabs) return list;
@@ -1594,20 +1601,17 @@
           {icon: "search", title: `Search the web for “${input.value}”`, run: () => go(input.value)});
       }
     } else if (view === "history") {
-      const found = (browser.history || []).filter(entry => matches(query, entry.title, entry.url)).slice(0, 60);
-      if (found.length) section("History", found.map(entry => historyRow(entry)));
+      const found = (browser.history || []).filter(entry => matches(query, entry.title, entry.url));
+      if (found.length) section("History", found.slice(0, barShown).map(entry => historyRow(entry)));
       else list.push({empty: query ? "Nothing in history matches. It holds the last 100 pages." : "No pages in history yet."});
+      moreRow(found);
       if ((browser.history || []).length && !query && !browser.privacy) list.push(clearRow());
     } else if (view === "bookmarks") {
       const found = (browser.bookmarks || []).filter(entry => matches(query, entry.title, entry.url));
       if (browser.canBookmark && !query) list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
       if (found.length) section("Bookmarks", found.slice(0, barShown).map(entry => bookmarkRow(entry)));
       else list.push({empty: query ? "No bookmark matches." : "No bookmarks yet."});
-      if (found.length > barShown) list.push({icon: "down", title: `Show more (${found.length - barShown} left)`, kind: "more", run: () => {
-        barShown += LIST_STEP;
-        rowsFor = "";
-        render();
-      }});
+      moreRow(found);
     } else if (view === "downloads") {
       seeDownloads();
       const file = fileAddress(text);
