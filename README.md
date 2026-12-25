@@ -981,7 +981,8 @@ site with an open tab shows its own icon; other rows show a letter.
 
 Escape, or a click on the page, puts either surface away. The site's name appears in the top-left corner for three
 seconds when the site changes and while a page loads. F11 toggles browser fullscreen, where both surfaces stay
-available. Downloads accepts public HTTP(S) file URLs and tracks pages saved as HTML.
+available. Downloads accepts HTTP(S) file URLs, uses your sign-in for a site, and tracks pages saved as HTML. Screen
+readers get the interface and the pages; [the accessibility notes](docs/armature/accessibility.md) list the gaps.
 
 Bundled chrome scripts can call `window.armature.tabs()` to get tab IDs, then use `queryDOM`, `mutateDOM`, and
 `evaluateScript` on a target with a tab ID and `frame: "top"`. A query returns a document ID that edits and script

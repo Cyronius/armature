@@ -631,7 +631,8 @@ regions, each opaque, so the page shows everywhere else.
 - **Toolbar:** 42px high on Toolbar, directly under the strip, with a 1px Edge beneath. Back, forward and reload at
   the left; the address field in the middle, up to 760px wide and never under 120px; downloads (once there has been
   one), the sidebar toggle and the menu at the right. The two sides take equal room so the field stays centred.
-  While another page is on its way, reload becomes stop. Stop, and Escape in the page, keep the page that is there.
+  While another page is on its way, or a page still loads its parts, reload becomes stop. Stop keeps the page that is
+  there. Escape in the page does the same while another page is on its way.
 - **Bookmarks toolbar:** optional (Ctrl+Shift+B), 30px high on Toolbar, at 82px from the top. One row of chips;
   those that do not fit wait in a menu behind a button at its right end.
 - **Sidebar:** optional, on the left under the rows, as tall as the rest of the window. 280px at first; the user
@@ -870,8 +871,7 @@ is reduced to the chip and the bar under each tab.
 
 What happened without being asked for, or could be a slip, is said in a small menu that takes no focus and goes away
 by itself: a finished download, a removed bookmark, tabs of an earlier run. It hangs from the toolbar rows at the
-right and offers the way back. In Chromeless the tag says it. F6 goes to a notice. Notices are marked up for
-a screen reader, but the engine does not give the page's roles to one yet.
+right and offers the way back. In Chromeless the tag says it. F6 goes to a notice, and a screen reader reads it.
 A failed download also stays marked on the downloads button until the downloads are opened. Trouble with the saved
 data (damaged, not writable, used by another copy) is a notice too, and in Chromeless the first line of the bar.
 
@@ -900,13 +900,15 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 - **The star and the address agree:** the star waits until the page of the shown address has loaded.
 - **Privacy windows open clean:** their home page lists no history, downloads or closed tabs of other windows. The menu
   still leads to them.
-- **Links during a load:** a link pressed while another page is on its way, or after Stop, is followed as soon as the
-  engine can.
+- **The last address wins:** an address or a link that comes while another page is on its way takes its place at once.
 - **Whose address it is:** the field shows an address on its way only when the person asked for it. One that a page
   asked for shows when it answers, so no page can stand under another site's address. A new tab may carry it as its name.
 - **Pickers need a press:** a page opens a colour or file picker only after a press in that page, one at a time, and
   never while the keyboard is in the interface.
-- **Links for other apps:** a mail or telephone link leaves the page as it is, and a notice says so.
+- **Links for other apps:** a pressed mail, telephone or meeting link asks first, and names the app and the person or
+  place. Every other kind leaves the page as it is, and a notice says so.
+- **Files that a page saves:** one without a press and ten after a press. A notice says that the rest were stopped.
+- **Rows with buttons:** a row's accessible name leaves out its buttons, and its description lists them.
 - **Held keys:** a held Ctrl+W, T, N or Shift+P acts once.
 - **What the strip would show:** Chromeless says in the site tag that a tab opened behind, or that one waits for an answer.
 - **Addresses on their way:** a restart or a reopened window goes on to an address that had not answered yet.
