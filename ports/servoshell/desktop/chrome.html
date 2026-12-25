@@ -117,6 +117,7 @@
   .title { position: relative; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; line-height: 1.5; }
   .title::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 28px; background: linear-gradient(to right, transparent, var(--row)); }
   .row > .sub { flex: 0 2 auto; min-width: 48px; }
+  .title[dir="rtl"]::after { right: auto; left: 0; background: linear-gradient(to left, transparent, var(--row)); }
   .sub, .key { flex: none; max-width: 220px; overflow: hidden; white-space: nowrap; line-height: 1.5; color: var(--faint); font-variant-numeric: tabular-nums; }
   .row:hover .sub, .row:hover .key, .row:hover .count, .row:hover .close,
   .row[aria-selected="true"] .sub, .row[aria-selected="true"] .key, .row[aria-selected="true"] .count, .row[aria-selected="true"] .close { color: var(--text-on-active); }
@@ -709,6 +710,8 @@
     const element = document.createElement(tag);
     if (className) element.className = className;
     if (text !== undefined) element.textContent = text;
+    // A right-to-left title starts at the right, so its beginning stays in view.
+    if (/title|chip/.test(className || "") && /^[^A-Za-zÀ-֏]*[֐-ࣿיִ-ﻼ]/.test(text || "")) element.dir = "rtl";
     return element;
   };
   const hostOf = url => {
@@ -726,6 +729,8 @@
   // An IP address is kept whole; it has no name a person would say.
   const isAddress = host => /^[\d.]+$|^\[/.test(host);
   // The name a person would say: "wikipedia" for en.wikipedia.org.
+  // The end of a host name says whose site it is, so a long one is cut at its start.
+  const hostTail = (host, room) => host.length > room ? "…" + host.slice(1 - room) : host;
   const siteName = url => {
     const host = hostOf(url);
     if (isAddress(host)) return host;
@@ -835,7 +840,7 @@
     tag.dataset.plain = String(plain);
     tag.dataset.privacy = String(Boolean(browser.privacy));
     tag.innerHTML = tab?.loading ? SPIN : svg(tab?.failed ? "info" : plain ? "unlocked" : "lock");
-    tag.append(hostOf(tab?.url) + (tab?.failed ? " (not loaded)" : plain ? " (not encrypted)" : ""));
+    tag.append(hostTail(hostOf(tab?.url), Math.max(20, Math.floor(windowWidth / 12))) + (tab?.failed ? " (not loaded)" : plain ? " (not encrypted)" : ""));
     if (browser.privacy) tag.append(" · Privacy mode");
     if (tagNote) tag.append(" · " + tagNote);
     if (hints > 0) tag.append(make("span", "hint", "Alt opens Armature"));
@@ -1366,7 +1371,7 @@
   });
   function connectionRow() {
     const plain = browser.scheme === "http", failed = failedPage();
-    return {icon: failed || browser.distrusted ? "info" : plain ? "unlocked" : "lock", title: hostOf(active()?.url) || browser.origin,
+    return {icon: failed || browser.distrusted ? "info" : plain ? "unlocked" : "lock", title: hostTail(hostOf(active()?.url) || browser.origin, classic ? Math.max(16, Math.min(50, Math.floor((windowWidth - 250) / 8))) : 30), hint: hostOf(active()?.url),
       sub: failed ? "This page was not loaded" : connectionText()};
   }
   const connectionText = () => browser.scheme === "http" ? "This connection is not encrypted" :
@@ -2896,7 +2901,8 @@
   function syncUrl() {
     if (!classic || surface === "bar") return;
     // At rest the address reads without its scheme, as a person would say it.
-    input.value = drafts.get(active()?.id)?.text ?? addressOf(active()).replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
+    const host = hostOf(active()?.url), room = Math.max(12, Math.floor((byId("urlbar").clientWidth - 70) / 8));
+    input.value = drafts.get(active()?.id)?.text ?? addressOf(active()).replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "").replace(host, () => hostTail(host, room));
     byId("ghost").textContent = "Search or enter address";
     byId("ghost").hidden = Boolean(input.value);
     byId("crumb").hidden = byId("finder").hidden = true;
