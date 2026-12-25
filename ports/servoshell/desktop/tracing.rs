@@ -53,6 +53,7 @@ mod from_winit {
                 Self::DeviceEvent { .. } => target!("DeviceEvent"),
                 Self::UserEvent(AppEvent::Waker(_)) => target!("UserEvent(Waker)"),
                 Self::UserEvent(AppEvent::Accessibility(..)) => target!("UserEvent(Accessibility)"),
+                Self::UserEvent(AppEvent::Open(..)) => target!("UserEvent(Open)"),
                 Self::UserEvent(AppEvent::RequestRepaint(..)) => {
                     target!("UserEvent(RequestRepaint)")
                 },

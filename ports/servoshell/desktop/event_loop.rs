@@ -25,6 +25,8 @@ pub enum AppEvent {
     Waker(Option<Arc<AtomicBool>>),
     Accessibility(egui_winit::accesskit_winit::Event),
     RequestRepaint(ServoShellWindowId),
+    /// A second start of the browser asks this copy to open something.
+    Open(super::single::OpenRequest),
     #[cfg(feature = "gamepad")]
     Gamepad(Event, String, GamepadIndex),
 }

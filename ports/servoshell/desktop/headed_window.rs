@@ -384,6 +384,11 @@ impl HeadedWindow {
         }
     }
 
+    pub(crate) fn bring_forward(&self) {
+        self.winit_window.set_minimized(false);
+        self.winit_window.focus_window();
+    }
+
     pub(crate) fn focus_new_tab_address(&self, window: &ServoShellWindow) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             self.focus_chrome(window, true);

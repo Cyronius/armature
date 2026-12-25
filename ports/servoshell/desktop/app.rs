@@ -194,6 +194,54 @@ impl App {
         )
     }
 
+    /// Open an address in a tab of the last used window, and anything else in a window of its own.
+    fn open_for_second_start(
+        &self,
+        state: &Rc<RunningAppState>,
+        event_loop: &ActiveEventLoop,
+        request: &super::single::OpenRequest,
+    ) {
+        let newtab = || Url::parse("servo:newtab").expect("valid new tab URL");
+        let url = request.url.as_deref().and_then(|url| Url::parse(url).ok());
+        let window = state
+            .focused_window()
+            .filter(|window| !window.is_privacy())
+            .or_else(|| {
+                let windows = state.windows();
+                windows
+                    .iter()
+                    .rev()
+                    .find(|window| !window.is_privacy())
+                    .cloned()
+            });
+        let window = match (url, window) {
+            (Some(url), Some(window)) if !request.privacy => {
+                window.create_and_activate_toplevel_webview(
+                    state.clone(),
+                    TopLevelWebViewCreationRequest::WithUrl(url),
+                );
+                window
+            },
+            (url, _) => {
+                let blank = url.is_none();
+                let url = url.unwrap_or_else(newtab);
+                let platform = self.create_platform_window(url.clone(), Some(event_loop));
+                let window = state.open_window(
+                    platform,
+                    TopLevelWebViewCreationRequest::WithUrl(url),
+                    request.privacy,
+                );
+                if blank && let Some(headed) = window.platform_window().as_headed_window() {
+                    headed.focus_new_tab_address(&window);
+                }
+                window
+            },
+        };
+        if let Some(headed) = window.platform_window().as_headed_window() {
+            headed.bring_forward();
+        }
+    }
+
     pub fn pump_servo_event_loop(&mut self, active_event_loop: Option<&ActiveEventLoop>) -> bool {
         let AppState::Running(state) = &self.state else {
             return false;
@@ -274,6 +322,10 @@ impl ApplicationHandler<AppEvent> for App {
                 {
                     headed_window.handle_winit_app_event(state.clone(), app_event);
                 }
+            },
+            AppEvent::Open(request) => {
+                self.open_for_second_start(state, event_loop, &request);
+                let _ = request.taken.send(());
             },
             AppEvent::RequestRepaint(window_id) => {
                 if let Some(window) = state.window(window_id) {

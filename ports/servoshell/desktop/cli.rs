@@ -6,6 +6,7 @@ use std::{env, panic};
 
 use crate::desktop::app::App;
 use crate::desktop::event_loop::ServoShellEventLoop;
+use crate::desktop::single;
 use crate::panic_hook;
 use crate::prefs::{ArgumentParsingResult, parse_command_line_arguments};
 
@@ -42,6 +43,27 @@ pub fn main() {
 
     crate::init_tracing(servoshell_preferences.tracing_filter.as_deref());
 
+    let mut owner = None;
+    if servoshell_preferences.web_chrome &&
+        !servoshell_preferences.headless &&
+        !opts.temporary_storage &&
+        let Some(folder) = &opts.config_dir
+    {
+        let url = servoshell_preferences.url.as_ref().map(|url| {
+            crate::parser::get_default_url(
+                Some(url),
+                env::current_dir().unwrap_or_default(),
+                |path| path.exists(),
+                &servoshell_preferences,
+            )
+            .to_string()
+        });
+        match single::claim(folder, url.as_deref(), servoshell_preferences.privacy_mode) {
+            single::Claim::Own(claimed) => owner = claimed,
+            single::Claim::HandedOver => return,
+        }
+    }
+
     let clean_shutdown = servoshell_preferences.clean_shutdown;
     let event_loop = match servoshell_preferences.headless {
         true => ServoShellEventLoop::headless(),
@@ -50,6 +72,11 @@ pub fn main() {
 
     {
         let mut app = App::new(opts, preferences, servoshell_preferences, &event_loop);
+        if let Some(owner) = &mut owner &&
+            let Some(proxy) = event_loop.event_loop_proxy()
+        {
+            owner.listen(proxy);
+        }
         event_loop.run_app(&mut app);
     }
 
