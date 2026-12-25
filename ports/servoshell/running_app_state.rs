@@ -88,15 +88,18 @@ impl WebViewCollection {
     }
 
     /// Removes a webview from the collection by [`WebViewId`]. If the removed [`WebView`] was the active
-    /// [`WebView`] then the one that was active before it is activated, or else the newest one.
+    /// [`WebView`] then the one that was active before it is activated, or else its neighbour.
     pub fn remove(&mut self, id: WebViewId) -> Option<WebView> {
+        let at = self.creation_order.iter().position(|other| *other == id);
         self.creation_order.retain(|&webview_id| webview_id != id);
         self.activation_order.retain(|&webview_id| webview_id != id);
         let removed_webview = self.webviews.remove(&id);
 
         if self.active_webview_id == Some(id) {
             self.active_webview_id = None;
-            let next = self.activation_order.last().or(self.creation_order.last());
+            let next = (self.activation_order.last())
+                .or(at.and_then(|at| self.creation_order.get(at)))
+                .or(self.creation_order.last());
             if let Some(next) = next {
                 self.activate_webview(*next);
             }
