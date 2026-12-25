@@ -1165,7 +1165,17 @@ struct Navigation {
     stays: Option<Url>,
     /// A link the user followed after that.
     rival: Option<Url>,
+    /// The link that started it.
+    link: Option<Url>,
 }
+
+/// Whether the page itself has a link or a form to this address, which a frame's own would not.
+const HAS_LINK: &str = r#"(url => {
+    const here = target => !target || /^_(self|top|parent)$/i.test(target);
+    return [...document.querySelectorAll("a[href], area[href]")].some(a => a.href === url && here(a.target)) ||
+        [...document.forms].some(form => form.method === "get" && here(form.target) &&
+            form.action.split(/[?#]/)[0] === url.split(/[?#]/)[0]);
+})"#;
 
 /// The stopped page still replaces this one for a moment, which takes the keyboard from its field.
 const KEEP_FOCUS: &str = r#"(() => {
@@ -1687,6 +1697,7 @@ impl Chrome {
                         stopped: false,
                         stays: None,
                         rival: None,
+                        link: None,
                     });
             }
         }
@@ -2044,6 +2055,7 @@ impl Chrome {
                 stopped: false,
                 stays: None,
                 rival: None,
+                link: None,
             });
         view.reload();
     }
@@ -2070,6 +2082,7 @@ impl Chrome {
                 stopped: false,
                 stays: None,
                 rival: None,
+                link: None,
             },
         );
         drop(navigations);
@@ -2098,20 +2111,46 @@ impl Chrome {
             self.skipped_addresses.borrow_mut().remove(url);
             self.messages_from(view, Some(url));
             let started = std::time::Instant::now();
-            self.navigations
-                .borrow_mut()
-                .entry(view.id())
-                .and_modify(|navigation| navigation.rival = Some(url.clone()))
-                .or_insert(Navigation {
-                    started,
-                    from: view.url(),
-                    asked: None,
-                    next: None,
-                    arrived: false,
-                    stopped: false,
-                    stays: None,
-                    rival: None,
-                });
+            let mut navigations = self.navigations.borrow_mut();
+            let Some(navigation) = navigations.get_mut(&view.id()) else {
+                navigations.insert(
+                    view.id(),
+                    Navigation {
+                        started,
+                        from: view.url(),
+                        asked: None,
+                        next: None,
+                        arrived: false,
+                        stopped: false,
+                        stays: None,
+                        rival: None,
+                        link: Some(url.clone()),
+                    },
+                );
+                return;
+            };
+            navigation.rival = Some(url.clone());
+            let same =
+                navigation.link.as_ref() == Some(url) || navigation.asked.as_ref() == Some(url);
+            if web_url(url.as_str()).is_none() || (same && !navigation.stopped) {
+                return;
+            }
+            // The engine drops this link while the other page is on its way, so it is asked for again.
+            let messages = Rc::downgrade(&self.messages);
+            let proxy = self.proxy.clone();
+            let request =
+                json!({ "op": "followLink", "tab": view.id().to_string(), "url": url.as_str() });
+            view.evaluate_javascript(
+                format!("{HAS_LINK}({})", json!(url.as_str())),
+                move |result| {
+                    if let Ok(JSValue::Boolean(true)) = result &&
+                        let Some(messages) = messages.upgrade()
+                    {
+                        messages.requests.borrow_mut().push(request);
+                        let _ = proxy.send_event(AppEvent::Waker(None));
+                    }
+                },
+            );
         }
     }
 
@@ -2738,6 +2777,15 @@ impl Chrome {
                         .webview_collection
                         .borrow_mut()
                         .move_before(view.id(), before);
+                    window.set_needs_update();
+                }
+            },
+            Some("followLink") => {
+                if let Some(view) = target_view(window, &request["tab"]) &&
+                    self.navigations.borrow().contains_key(&view.id()) &&
+                    let Some(url) = request["url"].as_str().and_then(web_url)
+                {
+                    self.navigate(&view, url);
                     window.set_needs_update();
                 }
             },
