@@ -2550,13 +2550,14 @@
   function sendPasskey(action, extra = {}) {
     send("dialogResponse", {id: shownDialog.id, action, ...extra});
   }
+  const emptyVault = () => { byId("pk-pass").value = byId("pk-confirm").value = ""; };
   function answerPasskey(accept) {
     const dialog = shownDialog;
-    if (!accept) { sendPasskey("cancel"); return; }
+    if (!accept) { emptyVault(); sendPasskey("cancel"); return; }
     if (byId("dialog-ok").disabled || byId("dialog-ok").hidden) return;
     if (dialog.stage === "setup" || dialog.stage === "unlock") {
       sendPasskey("unlock", {passphrase: byId("pk-pass").value, confirmation: byId("pk-confirm").value});
-      byId("pk-pass").value = byId("pk-confirm").value = "";
+      emptyVault();
     } else if (dialog.stage === "ready") sendPasskey("done");
     else if (dialog.stage === "create") sendPasskey("create");
     else if (dialog.stage === "choose") {
@@ -2618,7 +2619,7 @@
     ok.disabled = (stage === "setup" && !(strength !== null && strength >= dialog.minStrength)) ||
       (stage === "choose" && !accounts.querySelector("input:checked"));
     byId("dialog-cancel").hidden = stage === "ready";
-    if (fresh || (typing && !byId("dialog-passkey").contains(document.activeElement))) {
+    if (fresh || (typing && document.activeElement === document.body)) {
       if (typing) byId("pk-pass").focus();
       else if (stage === "choose" && ok.disabled) accounts.querySelector("input")?.focus();
       else if (!ok.hidden) ok.focus();
@@ -2818,6 +2819,8 @@
         return;
       }
       if (shownDialog?.id !== dialog.id) {
+        // A passphrase never waits in the field for another site's request.
+        emptyVault();
         shownDialog = dialog;
         dialogSince = Date.now();
         byId("dialog").classList.toggle("menu", popup());
@@ -2900,6 +2903,7 @@
       }
       return;
     }
+    emptyVault();
     if (surface !== "dialog") { shownDialog = null; return; }
     shownDialog = null;
     show("", true);
