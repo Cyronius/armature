@@ -365,6 +365,7 @@ impl HeadedWindow {
     fn waits_for_page(&self, view: WebViewId) -> bool {
         let chrome = self.chrome.borrow();
         !self.chrome_focused.get() &&
+            !self.is_fullscreen_from_document() &&
             chrome
                 .as_ref()
                 .is_some_and(|chrome| chrome.is_waiting(view))

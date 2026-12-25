@@ -737,6 +737,8 @@
     if (/title|chip/.test(className || "") && /^[^A-Za-zÀ-֏]*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/.test(text || "")) element.dir = "rtl";
     return element;
   };
+  // The end of a picture differs when the picture does, and the whole one is long to compare.
+  const iconKey = icon => icon && icon.length + icon.slice(-40);
   const hostOf = url => {
     try {
       const parsed = new URL(url);
@@ -2998,7 +3000,7 @@
   const systemDark = () => browser.systemTheme ? browser.systemTheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   // "site:example.com cats" and "todo: milk" are words, as they are for the shell.
   const looksLikeAddress = text => !(/^https?:\/\//i.test(text) && !canParse(text)) &&
-    /^\/|^[a-z]:[\\/]|^[a-z][a-z0-9+.-]*:\/\/|^[\w.-]+:\d{1,5}(?=[\/?#]|$)|^(about|blob|data|file|javascript|resource|servo):\S|^\[[0-9a-f:.]+\](:\d+)?(\/|$)|^\S+:\S*@|^localhost(\/|$)|^(?!\d+\.\d+$)(?!\S*\.\.)[^\s:]+\.[^\s:]+(:\d+|$|\/\S*$)/i.test(text);
+    /^\/|^[a-z]:[\\/]|^[a-z][a-z0-9+.-]*:\/\/|^[\w.-]+:\d{1,5}(?=[\/?#]|$)|^(about|blob|data|file|javascript|resource|servo):\S|^\[[0-9a-f:.]+\](:\d+)?(\/|$)|^\S+:\S*@|^localhost(\/|$)|^(?!v?\d+(\.\d+){1,2}$)(?!\w\.\w\.$)(?!\S*\.\.)[^\s:\/]+\.[^\s:\/]+(:\d+|$|\/\S*$)/i.test(text);
   const canParse = text => { try { return Boolean(new URL(text)); } catch { return false; } };
   // DuckDuckGo is the shell's own default, so its searches go through as typed.
   function searchUrl(text, search = !looksLikeAddress(text)) {
@@ -3349,7 +3351,7 @@
   const keptTabs = keeper();
   function renderStrip() {
     const named = groups.length > 1 || groups.some(group => group.name || group.folded);
-    const signature = JSON.stringify([themeId, dialogHeld, named, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.title, tab.loading, tab.icon?.length, tab.dialog?.id, placed.get(tab.id)?.group])]);
+    const signature = JSON.stringify([themeId, dialogHeld, named, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.pending, tab.title, tab.loading, iconKey(tab.icon), tab.dialog?.id, placed.get(tab.id)?.group])]);
     if (signature === stripDrawn) return;
     stripDrawn = signature;
     const focused = document.activeElement?.closest?.("#tabs .tab, #tabs .group-chip");
@@ -3378,7 +3380,7 @@
       }
       for (const tab of drawnTabs(group, line)) {
         const colour = named && routeOf(group);
-        const key = JSON.stringify([tab.id, tab.active, tab.url, tab.title, tab.loading, tab.icon?.length, tab.dialog?.id, tab.active && dialogHeld, colour]);
+        const key = JSON.stringify([tab.id, tab.active, tab.url, tab.pending, tab.title, tab.loading, iconKey(tab.icon), tab.dialog?.id, tab.active && dialogHeld, colour]);
         const element = keptTabs.take(key, () => tabElement(tab, colour));
         element.classList.remove("narrow");
         element.style.flex = "";
@@ -3868,7 +3870,7 @@
   }
   // Cheap to compute, and it changes whenever what the panel shows would.
   function sideKey(panel, query) {
-    const head = [panel, query, themeId, browser.origin, browser.canBookmark, browser.bookmarked, [...iconOf].map(([host, icon]) => host + icon.length).join()].join("\u0001");
+    const head = [panel, query, themeId, browser.origin, browser.canBookmark, browser.bookmarked, [...iconOf].map(([host, icon]) => host + iconKey(icon)).join()].join("\u0001");
     if (panel === "tabs") return head + JSON.stringify(lineRows(), (name, value) => name === "closeLine" ? undefined : value);
     if (panel === "bookmarks") return head + JSON.stringify(browser.bookmarks || []);
     const history = browser.history || [];
@@ -4026,7 +4028,7 @@
       return element;
     };
     if (!filtered) sideShown = all.length;
-    const icons = themeId + [...iconOf].map(([host, icon]) => host + icon.length).join();
+    const icons = themeId + [...iconOf].map(([host, icon]) => host + iconKey(icon)).join();
     const keyOf = row => JSON.stringify([row, icons, sideOver(), row.closeLine && numberOf(row.closeLine), row.group && numberOf(groups.find(group => group.id === row.group) || row)], (name, value) => name === "closeLine" ? undefined : value);
     putIn(list, all.slice(0, sideShown).map(row => keptRows.take(keyOf(row), () => drawRow(row))));
     keptRows.done();
@@ -4663,7 +4665,7 @@
   }
   // A link that starts Armature after a crash opens over the lost tabs, so they are offered there.
   function offerLostTabs() {
-    if (lossShown || !classic || !browser.unclean) return;
+    if (lossShown || !classic || !browser.unclean || !(home || settingsTab || menuFree())) return;
     lossShown = true;
     if (home || settingsTab) return;
     const {tabs: count = 0} = browser.previous || {};
