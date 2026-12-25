@@ -1180,8 +1180,10 @@ struct Navigation {
     started: std::time::Instant,
     /// The page the tab was on.
     from: Option<Url>,
-    /// The address the user asked for, which the field shows until its page is here.
+    /// The address that was asked for, which the field shows until its page is here.
     asked: Option<Url>,
+    /// Whether the page asked for it. Such an address stays out of the field until it answers.
+    by_page: bool,
     /// An address asked for while another one was on its way, which the engine drops.
     next: Option<Url>,
     /// The document that was on its way is here, so `next` can be asked for.
@@ -1736,6 +1738,7 @@ impl Chrome {
                         started: std::time::Instant::now(),
                         from: None,
                         asked: Some(url.clone()),
+                        by_page: false,
                         next: None,
                         arrived: false,
                         stopped: false,
@@ -1833,7 +1836,7 @@ impl Chrome {
                     "title": short_title(&view),
                     "waiting": self.is_waiting(id),
                     "pending": self.navigations.borrow().get(&id)
-                        .filter(|navigation| !navigation.stopped)
+                        .filter(|navigation| !navigation.stopped && !navigation.by_page)
                         .and_then(|navigation| navigation.asked.as_ref())
                         .or_else(|| opening.get(&id).filter(|url| {
                             url.scheme() != "servo" &&
@@ -2097,6 +2100,7 @@ impl Chrome {
                 started: std::time::Instant::now(),
                 from: view.url(),
                 asked: view.url(),
+                by_page: false,
                 next: None,
                 arrived: false,
                 stopped: false,
@@ -2110,6 +2114,10 @@ impl Chrome {
     /// Load an address in a tab. The engine drops it while another is on its way, so it is kept
     /// and asked for again once that one arrives.
     fn navigate(&self, view: &WebView, url: Url) {
+        self.navigate_for(view, url, false);
+    }
+
+    fn navigate_for(&self, view: &WebView, url: Url, by_page: bool) {
         self.returns.borrow_mut().remove(&view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
         self.dismiss_dialogs_for(view.id());
@@ -2124,6 +2132,7 @@ impl Chrome {
                 started,
                 from: view.url(),
                 asked: Some(url.clone()),
+                by_page,
                 next,
                 arrived,
                 stopped: false,
@@ -2166,6 +2175,7 @@ impl Chrome {
                         started,
                         from: view.url(),
                         asked: None,
+                        by_page: true,
                         next: None,
                         arrived: false,
                         stopped: false,
@@ -2848,7 +2858,7 @@ impl Chrome {
                     self.navigations.borrow().contains_key(&view.id()) &&
                     let Some(url) = request["url"].as_str().and_then(web_url)
                 {
-                    self.navigate(&view, url);
+                    self.navigate_for(&view, url, true);
                     window.set_needs_update();
                 }
             },
