@@ -1426,6 +1426,7 @@ impl Chrome {
         let url = page.as_ref().and_then(|url| web_url(url.as_str()));
         let bookmark = page.as_ref().and_then(|url| bookmark_url(url.as_str()));
         let current = json!({
+            "version":env!("CARGO_PKG_VERSION"),
             "privacy":privacy, "history":data.history, "bookmarks":data.bookmarks,
             "origin":url.as_ref().map(|url|url.origin().ascii_serialization()),
             "scheme":url.as_ref().map(Url::scheme),
@@ -1859,12 +1860,8 @@ impl Chrome {
                 );
             },
             Some("navigate") => {
-                if let Some(input) = request["url"].as_str() &&
-                    let Some(view) = window.active_webview() &&
-                    let Some(url) = crate::parser::location_bar_input_to_url(
-                        input,
-                        &state.servoshell_preferences.searchpage,
-                    )
+                if let Some(view) = window.active_webview() &&
+                    let Some(url) = requested_url(&request, state)
                 {
                     focus_page(window);
                     self.navigate(&view, url.into_url());
@@ -1915,12 +1912,7 @@ impl Chrome {
                 }
             },
             Some("openTab") => {
-                if let Some(input) = request["url"].as_str() &&
-                    let Some(url) = crate::parser::location_bar_input_to_url(
-                        input,
-                        &state.servoshell_preferences.searchpage,
-                    )
-                {
+                if let Some(url) = requested_url(&request, state) {
                     Self::open_tab(window, state, url.into_url());
                     focus_page(window);
                 }
@@ -2240,6 +2232,17 @@ impl Chrome {
     pub(crate) fn pointer(&self, name: &str, x: f32, y: f32) {
         self.deliver("chromeEvent", &json!({ "type": name, "x": x, "y": y }));
     }
+}
+
+/// The address a `navigate` or `openTab` request asks for. The interface says when the text is a
+/// search, so that what it announced is what happens.
+fn requested_url(request: &Value, state: &RunningAppState) -> Option<servo::ServoUrl> {
+    let input = request["url"].as_str()?;
+    let page = &state.servoshell_preferences.searchpage;
+    if request["search"] == true && web_url(input).is_none() {
+        return crate::parser::try_as_search_page(input.trim(), page);
+    }
+    crate::parser::location_bar_input_to_url(input, page)
 }
 
 fn focus_page(window: &ServoShellWindow) {

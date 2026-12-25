@@ -1277,7 +1277,7 @@
     endDrag();
     send("release");
   });
-  const go = (text, newTab) => { closeBar(false); send(newTab ? "openTab" : "navigate", {url: searchUrl(text)}); };
+  const go = (text, newTab) => { closeBar(false); send(newTab ? "openTab" : "navigate", {url: searchUrl(text), search: !looksLikeAddress(text)}); };
 
   const COMMANDS = [
     {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => send("newTab")},
@@ -1367,9 +1367,14 @@
     clearTimeout(clearTimer);
     if (clearArmed) send("clearHistory");
     clearArmed = !clearArmed;
+    if (clearArmed) disarmOnEscape();
     if (clearArmed) clearTimer = setTimeout(() => { clearArmed = false; redrawAll(); }, 5000);
     redrawAll();
   }
+  const disarmOnEscape = () => document.addEventListener("keydown", function disarm(event) {
+    if (clearArmed && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); clearArmed = false; clearTimeout(clearTimer); redrawAll(); }
+    if (!clearArmed) document.removeEventListener("keydown", disarm, true);
+  }, true);
   const redrawAll = () => { render(); renderBoard(); renderPages(); };
   const clearRow = () => ({icon: "trash", title: clearArmed ? "Press again to clear all history" : "Clear history", run: clearHistory});
 
@@ -1514,7 +1519,8 @@
       const open = tabs.filter(tab => matches(query, tab.title, tab.url)).map(tabRow);
       // Whoever asked for the tab list wants a tab first, and a search only failing that.
       if (listTabs) section("Open tabs", open);
-      list.push({icon: /^[^\s]+\.[^\s]+$|^[a-z][a-z0-9+.-]*:/i.test(text) ? "globe" : "search", title: text, sub: "Open or search", key: "Enter", run: newTab => go(text, newTab)});
+      const address = looksLikeAddress(text);
+      list.push({icon: address ? "globe" : "search", title: text, sub: address ? "Open this address" : `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, key: "Enter", run: newTab => go(text, newTab)});
       // With many tabs, the matches leave room for bookmarks and history.
       if (!listTabs) section("Open tabs", open.slice(0, 6));
       const seen = new Set();
@@ -1631,7 +1637,8 @@
     const counted = view === "find" && input.value && findState.text === input.value;
     byId("find-count").textContent = !counted ? "" : findState.count ? `${findState.at} of ${findState.count}${findState.count >= 1000 ? "+" : ""}` : "0 of 0";
     for (const id of ["find-previous", "find-next"]) byId(id).disabled = !counted || !findState.count;
-    byId("ghost").textContent = classic && view === "root" ? "Search or enter address" : PLACEHOLDER[view];
+    byId("ghost").textContent = boardHome() && tab?.pending && surface !== "bar" ? "Loading " + withoutLogin(tab.pending) :
+      classic && view === "root" ? "Search or enter address" : PLACEHOLDER[view];
     byId("ghost").hidden = Boolean(input.value);
     input.setAttribute("aria-label", PLACEHOLDER[view]);
     const list = build();
@@ -2660,6 +2667,7 @@
   const looksLikeAddress = text => /^\/|^[a-z]:[\\/]|^[a-z][a-z0-9+.-]*:(\/\/|\d)|^(about|blob|data|file|javascript|resource|servo):|^\S+:\S*@|^localhost(\/|$)|^[^\s:]+\.[^\s:]+(:\d+|$|\/\S*$)/i.test(text);
   // DuckDuckGo is the shell's own default, so its searches go through as typed.
   function searchUrl(text) {
+    if (/^localhost(\/|$)/i.test(text)) return "http://" + text;
     const prefix = ENGINES[settings.search]?.[1];
     return prefix && !looksLikeAddress(text) ? prefix + encodeURIComponent(text) : text;
   }
@@ -3918,7 +3926,7 @@
       body.append(setRow("Restore previous windows", `${count(windows, "window")} with ${count(open, "tab")} from last time`,
         setButton("Restore", "restore", () => send("restoreTabs"))));
     } else {
-      body.append(make("p", "", "When there is an earlier session to bring back, “Restore previous windows” appears in the menu."));
+      body.append(make("p", "", "Armature opens the tabs you had last time. When a link starts it, they wait in the menu under “Restore previous windows”."));
     }
     body.append(make("h2", "", "New tab page"),
       setSwitch("Show shortcuts", "Sites you bookmarked or visit most", "homeShortcuts", true),
@@ -3935,6 +3943,7 @@
     body.append(brand,
       make("h2", "", "This window is a web page"),
       make("p", "", "The tabs, the toolbar, the menu and this page are one HTML document. The engine you are browsing with lays them out and paints them, the same way it draws every site you visit."),
+      setRow("Version", browser.version ? `Armature ${browser.version}` : ""),
       setRow("Read how the interface is made", "Its source on GitHub, in a new tab",
         setButton("View the source", "source", () => go("https://github.com/Cyronius/armature/blob/main/ports/servoshell/desktop/chrome.html", true))));
   }
@@ -4051,6 +4060,8 @@
       page.shown = !host.hidden;
       for (const type of ["mousemove", "focusin"]) host.addEventListener(type, () => { if (page.stale && page.section === "privacy" && !editing) loadSettingsSaved(); });
     }
+    const held = document.activeElement?.closest?.(".set-nav button");
+    if (held && held.dataset.section !== page.section) held.blur();
     for (const button of host.querySelectorAll(".set-nav button")) {
       if (button.dataset.section === page.section) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
@@ -4278,6 +4289,7 @@
     tipTimer = setTimeout(() => {
       if (!element.isConnected || !element.getClientRects().length) return;
       const tip = byId("tip");
+      tip.style.left = tip.style.top = "0";
       tip.textContent = element.title;
       tip.hidden = false;
       const rect = element.getBoundingClientRect(), size = tip.getBoundingClientRect();

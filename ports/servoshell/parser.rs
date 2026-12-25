@@ -126,7 +126,7 @@ fn try_as_domain(request: &str) -> Option<ServoUrl> {
     None
 }
 
-fn try_as_search_page(request: &str, searchpage: &str) -> Option<ServoUrl> {
+pub(crate) fn try_as_search_page(request: &str, searchpage: &str) -> Option<ServoUrl> {
     if request.is_empty() {
         return None;
     }
