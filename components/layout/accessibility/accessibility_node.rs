@@ -404,6 +404,7 @@ impl AccessibilityNode {
                 attributes.has("aria-labelledby") ||
                 attributes.has("aria-describedby") ||
                 attributes.has("aria-description") ||
+                (attributes.has("title") && attributes.has("aria-label")) ||
                 attributes.has("aria-activedescendant");
             // The document takes its name from its title.
             tree.track_relations(self.id, refers || &*tag == "body", &*tag == "label");

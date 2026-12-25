@@ -380,7 +380,12 @@ impl AccessibilityTree {
                 .and_then(|labels| text_of(&mut labels.iter().copied())),
             description: attributes
                 .text("aria-description")
-                .or_else(|| text_of(&mut nodes_in("aria-describedby").into_iter())),
+                .or_else(|| text_of(&mut nodes_in("aria-describedby").into_iter()))
+                // A title that did not become the name describes the element.
+                .or_else(|| {
+                    let name = attributes.text("aria-label")?;
+                    attributes.text("title").filter(|title| *title != name)
+                }),
             active_descendant: nodes_in("aria-activedescendant").first().copied(),
             text_selection: self.text_selection_in(id),
         }
