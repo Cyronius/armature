@@ -1288,6 +1288,7 @@ fn mark_from_web(path: &std::path::Path) {
 /// What a finished transfer reports: where the file went, how big it is and when it was done.
 fn saved_transfer(path: &std::path::Path, bytes: usize) -> Value {
     json!({
+        "name": path.file_name().unwrap_or_default().to_string_lossy(),
         "status": format!("Saved to {}", path.display()), "active": false, "path": path,
         "bytes": bytes, "finished": now_millis(),
     })
