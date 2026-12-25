@@ -635,6 +635,9 @@ fn test_url_words_with_colon_are_searched() {
     };
     assert!(searched("foo:bar"));
     assert!(searched("todo: buy milk"));
+    assert!(!searched("user:secret@example.com"));
+    let path = location_bar_input_to_url(r"C:\pages\a b.html", "https://search.example/?q=%s");
+    assert_eq!(path.unwrap().as_str(), "file:///C:/pages/a%20b.html");
     assert!(!searched("servo:newtab"));
     assert!(!searched("data:text/html,hi"));
     assert!(!searched("localhost:8000"));

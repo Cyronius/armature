@@ -2567,7 +2567,8 @@
   const sideWidth = () => sideOver() ? windowWidth : classic && settings.sidebar ? Math.max(200, Math.min(Number(settings.sidebarWidth) || 280, Math.floor((windowWidth || 1280) / 2))) : 0;
   const routeOf = group => theme.colors.routes[COLOURS.indexOf(group.colour)] || group.colour;
   const systemDark = () => browser.systemTheme ? browser.systemTheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-  const looksLikeAddress = text => /^[^\s]+\.[^\s]+$|^[a-z][a-z0-9+.-]*:|^localhost(:\d+)?(\/|$)/i.test(text);
+  // "site:example.com cats" and "todo: milk" are words, as they are for the shell.
+  const looksLikeAddress = text => /^\/|^[a-z]:[\\/]|^[a-z][a-z0-9+.-]*:(\/\/|\d)|^(about|blob|data|file|javascript|resource|servo):|^\S+:\S*@|^localhost(\/|$)|^[^\s:]+\.[^\s:]+(:\d+|$|\/\S*$)/i.test(text);
   // DuckDuckGo is the shell's own default, so its searches go through as typed.
   function searchUrl(text) {
     const prefix = ENGINES[settings.search]?.[1];

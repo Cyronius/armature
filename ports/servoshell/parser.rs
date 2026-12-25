@@ -75,6 +75,9 @@ const OPAQUE_SCHEMES: [&str; 6] = ["about", "blob", "data", "javascript", "resou
 /// interpret the string as a search term.
 pub(crate) fn location_bar_input_to_url(request: &str, searchpage: &str) -> Option<ServoUrl> {
     let request = request.trim();
+    if let Some(file) = try_as_file(request) {
+        return Some(file);
+    }
     let input_url = ServoUrl::parse(request).ok();
     if let Some(url) = input_url {
         match (url.scheme(), url.host(), url.to_file_path()) {
@@ -82,23 +85,30 @@ pub(crate) fn location_bar_input_to_url(request: &str, searchpage: &str) -> Opti
                 ServoUrl::parse(&format!("http://{}:{}", scheme, url.path())).ok()
             },
             // Words with a colon, such as "todo: milk", parse as an address that nothing can open.
+            // One with an "@" can hold a password, which no search engine should get.
             (scheme, ..)
-                if url.as_url().cannot_be_a_base() && !OPAQUE_SCHEMES.contains(&scheme) =>
+                if url.as_url().cannot_be_a_base() &&
+                    !OPAQUE_SCHEMES.contains(&scheme) &&
+                    !url.path().contains('@') =>
             {
                 try_as_search_page(request, searchpage)
             },
             _ => Some(url),
         }
     } else {
-        try_as_file(request)
-            .or_else(|| try_as_domain(request))
-            .or_else(|| try_as_search_page(request, searchpage))
+        try_as_domain(request).or_else(|| try_as_search_page(request, searchpage))
     }
 }
 
 fn try_as_file(request: &str) -> Option<ServoUrl> {
     if request.starts_with('/') {
         return ServoUrl::parse(&format!("file://{}", request)).ok();
+    }
+    // A Windows path, such as C:\pages\index.html.
+    if let [drive, b':', b'\\' | b'/', ..] = request.as_bytes() &&
+        drive.is_ascii_alphabetic()
+    {
+        return ServoUrl::parse(&format!("file:///{}", request)).ok();
     }
     None
 }
