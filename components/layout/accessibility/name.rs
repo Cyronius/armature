@@ -122,7 +122,10 @@ impl AccessibilityNode {
         let tag = naming_child(self.html_tag()?)?;
         let child = self
             .children()
-            .find(|child| child.borrow().html_tag() == Some(tag))?
+            .find(|child| {
+                let child = child.borrow();
+                child.html_tag() == Some(tag) && !child.is_hidden()
+            })?
             .borrow();
         let mut text = String::new();
         child.push_text_of_children(&mut text, None);

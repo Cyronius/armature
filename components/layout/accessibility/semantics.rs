@@ -10,6 +10,7 @@ use script::layout_dom::{ServoLayoutElement, ServoLayoutNode};
 use style::Atom;
 use style::selector_parser::PseudoElement;
 use stylo_dom::ElementState;
+use web_atoms::{local_name, ns};
 
 /// The attributes of an element that have no namespace.
 pub(super) struct Attributes<'dom>(Vec<(&'dom str, &'dom str)>);
@@ -109,9 +110,18 @@ pub(super) fn is_placeholder(element: &ServoLayoutElement<'_>) -> bool {
 
 /// <https://w3c.github.io/html-aam/#html-element-role-mappings>
 fn implicit_role(element: &ServoLayoutElement<'_>, attributes: &Attributes<'_>) -> Role {
-    let has_name = ["aria-label", "aria-labelledby", "title"]
-        .iter()
-        .any(|name| attributes.text(name).is_some());
+    let has_aria_name = has_aria_name(element, attributes);
+    let has_name = has_aria_name || attributes.text("title").is_some();
+    // The parts of a list or a table that is only there for its look have no role either.
+    let is_part_of_plain = |owners: &[&str]| {
+        flat_tree_ancestors(&element.as_node())
+            .find(|ancestor| owners.contains(&ancestor.local_name().as_ref()))
+            .is_some_and(|owner| {
+                Attributes::new(&owner)
+                    .get("role")
+                    .is_some_and(|role| matches!(role.trim(), "none" | "presentation"))
+            })
+    };
     let in_section = || {
         flat_tree_ancestors(&element.as_node()).any(|ancestor| {
             matches!(
@@ -122,6 +132,12 @@ fn implicit_role(element: &ServoLayoutElement<'_>, attributes: &Attributes<'_>) 
     };
     match element.local_name().to_ascii_lowercase().as_ref() {
         "a" | "area" if attributes.has("href") => Role::Link,
+        "a" if element
+            .attribute(&ns!(xlink), &local_name!("href"))
+            .is_some() =>
+        {
+            Role::Link
+        },
         "article" => Role::Article,
         "aside" => Role::Complementary,
         "audio" if attributes.has("controls") => Role::Audio,
@@ -129,7 +145,6 @@ fn implicit_role(element: &ServoLayoutElement<'_>, attributes: &Attributes<'_>) 
         "body" => Role::RootWebArea,
         "button" => Role::Button,
         "canvas" => Role::Canvas,
-        "caption" => Role::Caption,
         "code" => Role::Code,
         "datalist" => Role::ListBox,
         "dd" => Role::Definition,
@@ -148,11 +163,20 @@ fn implicit_role(element: &ServoLayoutElement<'_>, attributes: &Attributes<'_>) 
         "header" => Role::Banner,
         "hr" => Role::Splitter,
         "iframe" => Role::Iframe,
-        "img" if attributes.get("alt") == Some("") && !has_name => Role::GenericContainer,
-        "img" => Role::Image,
+        "img" if attributes.text("alt").is_some() || has_aria_name => Role::Image,
+        // An empty `alt` says that the image is only for the look.
+        "img" if attributes.has("alt") => Role::GenericContainer,
+        "img"
+            if has_name ||
+                attributes.text("src").is_some() ||
+                attributes.text("srcset").is_some() =>
+        {
+            Role::Image
+        },
         "input" => input_role(attributes),
         "ins" => Role::ContentInsertion,
         "legend" => Role::Legend,
+        "li" if is_part_of_plain(&["ul", "ol", "menu"]) => Role::GenericContainer,
         "li" if flat_tree_ancestors(&element.as_node())
             .take(3)
             .any(|parent| matches!(parent.local_name().as_ref(), "ul" | "ol" | "menu")) =>
@@ -174,9 +198,15 @@ fn implicit_role(element: &ServoLayoutElement<'_>, attributes: &Attributes<'_>) 
         "select" if is_list_box(attributes) => Role::ListBox,
         "select" => Role::ComboBox,
         "strong" => Role::Strong,
-        "summary" => Role::DisclosureTriangle,
+        "summary" if is_first_summary(element) => Role::DisclosureTriangle,
         "svg" => Role::Image,
         "table" => Role::Table,
+        "caption" | "tbody" | "td" | "tfoot" | "th" | "thead" | "tr"
+            if is_part_of_plain(&["table"]) =>
+        {
+            Role::GenericContainer
+        },
+        "caption" => Role::Caption,
         "tbody" | "tfoot" | "thead" => Role::RowGroup,
         "td" => Role::Cell,
         "textarea" => Role::MultilineTextInput,
@@ -188,6 +218,34 @@ fn implicit_role(element: &ServoLayoutElement<'_>, attributes: &Attributes<'_>) 
         _ if is_editable(attributes) => Role::MultilineTextInput,
         _ => Role::GenericContainer,
     }
+}
+
+/// Whether ARIA attributes name this element. A list of ids counts if one of them exists.
+fn has_aria_name(element: &ServoLayoutElement<'_>, attributes: &Attributes<'_>) -> bool {
+    attributes.text("aria-label").is_some() ||
+        attributes.get("aria-labelledby").is_some_and(|ids| {
+            ids.split_ascii_whitespace()
+                .any(|id| element.element_with_id(id).is_some())
+        })
+}
+
+/// Whether this `<summary>` opens and closes its parent.
+fn is_first_summary(element: &ServoLayoutElement<'_>) -> bool {
+    let node = element.as_node();
+    flat_tree_ancestors(&node)
+        .find(|ancestor| &**ancestor.local_name() != "slot")
+        .filter(|parent| &**parent.local_name() == "details")
+        .is_some_and(|details| {
+            details
+                .as_node()
+                .dom_children()
+                .find(|child| {
+                    child
+                        .as_element()
+                        .is_some_and(|child| &**child.local_name() == "summary")
+                })
+                .is_some_and(|first| first.opaque() == node.opaque())
+        })
 }
 
 fn is_list_box(attributes: &Attributes<'_>) -> bool {
@@ -239,16 +297,12 @@ fn explicit_role(
     match role {
         // <https://w3c.github.io/aria/#conflict_resolution_presentation_none>
         Role::GenericContainer
-            if is_focusable(element, attributes) ||
-                attributes.text("aria-label").is_some() ||
-                attributes.text("aria-labelledby").is_some() =>
+            if is_focusable(element, attributes) || has_aria_name(element, attributes) =>
         {
             None
         },
         Role::Form | Role::Region
-            if attributes.text("aria-label").is_none() &&
-                attributes.text("aria-labelledby").is_none() &&
-                attributes.text("title").is_none() =>
+            if !has_aria_name(element, attributes) && attributes.text("title").is_none() =>
         {
             None
         },
