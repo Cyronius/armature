@@ -2715,7 +2715,7 @@
   function syncUrl() {
     if (!classic || surface === "bar") return;
     // At rest the address reads without its scheme, as a person would say it.
-    input.value = addressOf(active()).replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
+    input.value = drafts.get(active()?.id)?.text ?? addressOf(active()).replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
     byId("ghost").textContent = "Search or enter address";
     byId("ghost").hidden = Boolean(input.value);
     byId("crumb").hidden = byId("finder").hidden = true;
@@ -2732,7 +2732,7 @@
   input.addEventListener("focus", () => {
     if (!classic || surface === "bar") return;
     selectOnRelease = true;
-    openBar("root", {address: addressOf(active()), mark: false});
+    openAddress(false);
     // Focus from the keyboard selects at once; a press waits for its release, below.
     setTimeout(() => {
       if (pressed || !selectOnRelease || document.activeElement !== input) return;
@@ -3871,12 +3871,21 @@
   // ---- messages from the shell
   let shownTab = null;
   let shownUrl = null;
+  const drafts = new Map();   // tab -> what was typed in its address field and not sent
   window.updateChrome = next => {
     tabs = Object.freeze(next.map(tab => Object.freeze(tab)));
     // An untouched address field belongs to the tab it was opened on.
-    const moved = shownTab !== (active()?.id ?? null);
+    const moved = shownTab !== (active()?.id ?? null), left = tabs.find(tab => tab.id === shownTab);
     shownTab = active()?.id ?? null;
-    if (moved && classic && surface === "bar" && (view === "find" || (view === "root" && input.value === opened))) closeBar(false);
+    for (const [id, draft] of drafts) if (tabs.find(tab => tab.id === id)?.url !== draft.url) drafts.delete(id);
+    if (moved && classic) {
+      if (view === "edit") send("focusChrome");
+      else {
+        if (surface === "bar" && view === "root" && !pristine && input.value.trim() && left) drafts.set(left.id, {url: left.url, text: input.value});
+        closeBar(false);
+        closeMenu(false);
+      }
+    }
     // A count belongs to the page it was made on.
     if (moved || shownUrl !== active()?.url) findState = {text: "", at: 0, count: 0};
     shownUrl = active()?.url;
@@ -4007,7 +4016,14 @@
       else openSide(name);
     } else { openBar(VIEWS[name] ? name : "root", {tabs: classic && name === "switcher"}); send("focusChrome"); }
   };
-  window.focusAddress = () => openBar("root", {address: addressOf(active())});
+  // What was typed on this tab before comes back as typed text, not as the page's address.
+  function openAddress(mark = true) {
+    const draft = drafts.get(active()?.id)?.text;
+    drafts.delete(active()?.id);
+    openBar("root", {address: draft || addressOf(active()), mark});
+    if (draft) { pristine = false; render(); }
+  }
+  window.focusAddress = () => openAddress();
   // ---- the engine shows no title tips, so the interface draws its own
   let tipTimer = 0;
   function hideTip() {
