@@ -2489,6 +2489,13 @@ impl DocumentEventHandler {
             .focused_area()
             .element()
             .map(DomRoot::from_ref);
+        if focused_element
+            .as_deref()
+            .and_then(|focused| focused.downcast::<HTMLSelectElement>())
+            .is_some_and(|select| select.handle_picker_key(cx, &event.key, event.modifiers))
+        {
+            return input_event_result | InputEventResult::Consumed;
+        }
         if event.modifiers.is_empty() &&
             matches!(
                 &event.key,

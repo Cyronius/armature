@@ -573,6 +573,36 @@ impl HTMLSelectElement {
         }
     }
 
+    /// Open the picker for the keys that open it in Gecko's `HTMLSelectEventListener`. The arrows
+    /// open a multiple select too, because it has no single value to step through.
+    pub(crate) fn handle_picker_key(
+        &self,
+        cx: &mut JSContext,
+        key: &keyboard_types::Key,
+        modifiers: keyboard_types::Modifiers,
+    ) -> bool {
+        use keyboard_types::{Key, Modifiers, NamedKey};
+
+        let element = self.upcast::<Element>();
+        if element.disabled_state() || element.state().contains(ElementState::OPEN) {
+            return false;
+        }
+        let arrow = matches!(key, Key::Named(NamedKey::ArrowDown | NamedKey::ArrowUp));
+        let opens = match modifiers {
+            Modifiers::ALT => arrow,
+            _ if modifiers.is_empty() => {
+                matches!(key, Key::Named(NamedKey::F4)) ||
+                    matches!(key, Key::Character(character) if character == " ") ||
+                    (self.Multiple() && (arrow || matches!(key, Key::Named(NamedKey::Enter))))
+            },
+            _ => false,
+        };
+        if opens {
+            self.show_menu(cx);
+        }
+        opens
+    }
+
     /// Up and down arrows (and Home and End) on a focused drop-down select change its
     /// selection without opening the picker, firing input and change events, as Gecko's
     /// `HTMLSelectEventListener` does for a closed combobox. Returns whether the key was used.
