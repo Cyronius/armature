@@ -1787,9 +1787,11 @@
       // Whoever asked for the tab list wants a tab first, and a search only failing that.
       if (listTabs) section("Open tabs", open);
       const address = looksLikeAddress(text);
-      list.push({icon: address ? "globe" : "search", kind: address ? undefined : "websearch", title: text, sub: address ? "Open this address" : `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, key: "Enter", run: newTab => go(text, newTab)});
+      // The drawer is too narrow for a second column, so the row itself says that Enter goes to the web.
+      const asked = docked ? `Search the web for ${text}` : text;
+      list.push({icon: address ? "globe" : "search", kind: address ? undefined : "websearch", title: address ? text : asked, sub: address ? "Open this address" : `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, key: "Enter", run: newTab => go(text, newTab)});
       // "node.js" and "todo:5" look like addresses and can be words.
-      if (address && (!/[\/:\\]/.test(text) || /^(?!localhost:)[a-z][\w-]*:\d+$/i.test(text))) list.push({icon: "search", kind: "websearch", title: text, sub: `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, run: newTab => go(text, newTab, true)});
+      if (address && (!/[\/:\\]/.test(text) || /^(?!localhost:)[a-z][\w-]*:\d+$/i.test(text))) list.push({icon: "search", kind: "websearch", title: asked, sub: `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, run: newTab => go(text, newTab, true)});
       // With many tabs, the matches leave room for bookmarks and history.
       if (!listTabs) section("Open tabs", open.slice(0, 6));
       const seen = new Set(listTabs ? [] : open.slice(0, 6).map(row => row.site));
