@@ -6,6 +6,7 @@ use embedder_traits::{
     InputEventOutcome, JSValue, JavaScriptEvaluationError, JavaScriptEvaluationId,
     MediaSessionEvent, NewWebViewDetails, TraversalId,
 };
+use net_traits::request::RequestBuilder;
 use servo_base::generic_channel::GenericSender;
 use servo_base::id::{PipelineId, WebViewId};
 use servo_url::ServoUrl;
@@ -43,6 +44,8 @@ pub enum ConstellationToEmbedderMsg {
         ServoUrl,
         bool, /* is_top_level */
     ),
+    /// A page asks to save a file, with the name it gives that file and whether it is private.
+    DownloadHyperlink(WebViewId, Box<RequestBuilder>, Option<String>, bool),
     /// The history state has changed.
     HistoryChanged(WebViewId, Vec<ServoUrl>, usize),
     /// A pipeline exited, whether cleanly or because its content process died.

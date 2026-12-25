@@ -11,6 +11,7 @@ use js::context::{JSContext, NoGC};
 use js::rust::HandleObject;
 use net_traits::blob_url_store::UrlWithBlobClaim;
 use script_bindings::cell::DomRefCell;
+use servo_constellation_traits::ScriptToConstellationMessage;
 use style::attr::AttrValue;
 use stylo_atoms::Atom;
 use stylo_dom::ElementState;
@@ -37,8 +38,8 @@ use crate::dom::html::links::relations::{LinkRelations, follow_hyperlink};
 use crate::dom::mouseevent::MouseEvent;
 use crate::dom::node::virtualmethods::VirtualMethods;
 use crate::dom::node::{Node, NodeTraits};
-use crate::dom::performanceresourcetiming::InitiatorType;
 use crate::fetch::fetch::RequestWithGlobalScope;
+use crate::url::ensure_blob_referenced_by_url_is_kept_alive;
 
 #[dom_struct]
 pub(crate) struct HTMLAnchorElement {
@@ -70,25 +71,22 @@ impl HTMLAnchorElement {
             return;
         };
         let global = element.upcast::<Node>().owner_global();
-        let request = net_traits::request::RequestBuilder::new(
-            None,
-            net_traits::blob_url_store::UrlWithBlobClaim::from_url_without_having_claimed_blob(
-                url.clone(),
-            ),
-            global.get_referrer(),
-        )
-        .mode(net_traits::request::RequestMode::NoCors)
-        .destination(net_traits::request::Destination::None)
-        .with_global_scope(&global)
-        .credentials_mode(net_traits::request::CredentialsMode::Include);
-        global.fetch(
-            request,
-            crate::dom::navigator::BeaconFetchListener {
-                url,
-                initiator_type: InitiatorType::Beacon,
-            },
-            global.task_manager().networking_task_source().into(),
-        );
+        // The page can revoke a blob address as soon as this click is over.
+        let url = ensure_blob_referenced_by_url_is_kept_alive(&global, url);
+        let request = net_traits::request::RequestBuilder::new(None, url, global.get_referrer())
+            .mode(net_traits::request::RequestMode::NoCors)
+            .destination(net_traits::request::Destination::None)
+            .with_global_scope(&global)
+            .credentials_mode(net_traits::request::CredentialsMode::Include);
+        let file_name = element
+            .get_attribute_string_value(&local_name!("download"))
+            .filter(|name| !name.is_empty());
+        document
+            .window()
+            .send_to_constellation(ScriptToConstellationMessage::DownloadHyperlink(
+                Box::new(request),
+                file_name,
+            ));
     }
 
     fn new_inherited(

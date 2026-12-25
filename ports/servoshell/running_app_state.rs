@@ -1028,6 +1028,21 @@ impl WebViewDelegate for RunningAppState {
         request.allow();
     }
 
+    fn request_download(&self, webview: WebView, request: servo::DownloadRequest) {
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        {
+            let window = self.window_for_webview(&webview);
+            if let Some(headed) = window.platform_window().as_headed_window() &&
+                let Some(chrome) = headed.chrome().as_ref()
+            {
+                chrome.page_downloads(self, request);
+                window.set_needs_update();
+                return;
+            }
+        }
+        self.servo().network_manager().download(request, |_| {});
+    }
+
     fn notify_fullscreen_state_changed(&self, webview: WebView, fullscreen_state: bool) {
         self.platform_window_for_webview(&webview)
             .set_fullscreen(webview.id(), fullscreen_state);

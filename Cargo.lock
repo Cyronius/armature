@@ -10098,6 +10098,7 @@ dependencies = [
  "mozangle",
  "ohos-pasteboard",
  "parking_lot",
+ "percent-encoding",
  "rustc-hash 2.1.3",
  "rustls",
  "serde",

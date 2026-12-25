@@ -176,6 +176,7 @@ mod from_script {
                 Self::LoadUrlInBrowsingContext(..) => target!("LoadUrlInBrowsingContext"),
                 Self::SetBrowsingContextName(..) => target!("SetBrowsingContextName"),
                 Self::AbortLoadUrl => target!("AbortLoadUrl"),
+                Self::DownloadHyperlink(..) => target!("DownloadHyperlink"),
                 Self::PostMessage { .. } => target!("PostMessage"),
                 Self::NavigatedToFragment(..) => target!("NavigatedToFragment"),
                 Self::TraverseHistory(..) => target!("TraverseHistory"),

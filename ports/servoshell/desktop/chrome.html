@@ -4892,6 +4892,10 @@
       if (classic) quietMenu([{label: "Armature stopped a page that opened many tabs"}, {icon: "close", title: "Close this notice", run: () => {}}], "tabsStopped");
       else { tagNote = "Stopped a page that opened many tabs"; showNote(); }
     }
+    else if (name === "filesStopped") {
+      if (classic) quietMenu([{label: "Armature stopped a page that saves many files"}, {icon: "close", title: "Close this notice", run: () => {}}], "filesStopped");
+      else { tagNote = "Stopped a page that saves many files"; showNote(); }
+    }
     else if (name.startsWith("otherApp:")) {
       const address = seen(name.slice(9)).slice(0, 80), kind = {mailto: "Mail links", tel: "Telephone links", sms: "Message links"}[address.split(":")[0]] || `Links that start with "${address.split(":")[0]}:"`;
       const words = `${kind} do not open here`, target = address.replace(/^(mailto|tel|sms):/, "").split("?")[0];

@@ -26,7 +26,7 @@ use webrender_api::units::{DeviceIntPoint, DeviceIntRect, DeviceIntSize};
 
 use crate::proxies::ConstellationProxy;
 use crate::responders::{AutomaticResponder, OneshotSender, ServoErrorSender};
-use crate::{RegisterOrUnregister, Servo, WebView, WebViewBuilder};
+use crate::{DownloadRequest, RegisterOrUnregister, Servo, WebView, WebViewBuilder};
 
 /// A request to navigate a [`WebView`] or one of its inner frames. This can be handled
 /// asynchronously. If not handled, the request will automatically be allowed.
@@ -1100,6 +1100,13 @@ pub trait WebViewDelegate {
     ///
     /// [`window.open`]: https://developer.mozilla.org/en-US/docs/Web/API/Window/open
     fn request_create_new(&self, _parent_webview: WebView, _request: CreateNewWebViewRequest) {}
+
+    /// The page has a link with a `download` attribute that was followed. The embedder can save the
+    /// file with [`NetworkManager::download`](crate::NetworkManager::download). By default the file
+    /// is fetched, so that the server gets its request, and then dropped.
+    fn request_download(&self, webview: WebView, request: DownloadRequest) {
+        webview.servo().network_manager().download(request, |_| {});
+    }
     /// Content in a [`WebView`] is requesting permission to access a feature requiring
     /// permission from the user. The embedder should allow or deny the request, either by
     /// reading a cached value or querying the user for permission via the user interface.

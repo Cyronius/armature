@@ -144,23 +144,30 @@ fn download_streams_an_http_file() {
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
 
-    use servo::DownloadEvent;
+    use servo::{DownloadEvent, DownloadRequest};
 
     let servo_test = ServoTest::new();
     let handler = |_: HyperRequest<Incoming>,
                    response: &mut HyperResponse<BoxBody<Bytes, hyper::Error>>| {
+        response.headers_mut().insert(
+            header::CONTENT_DISPOSITION,
+            HeaderValue::from_static(
+                "attachment; filename=\"plain \\\"a\\\".txt\"; filename*=UTF-8''na%C3%AFve%3B.txt",
+            ),
+        );
         *response.body_mut() = make_body(b"Armature download fixture".to_vec());
     };
     let (server, url) = make_server(handler);
     let (sender, receiver) = mpsc::channel();
-    servo_test
-        .servo()
-        .network_manager()
-        .download(url.as_url().clone(), move |event| {
+    servo_test.servo().network_manager().download(
+        DownloadRequest::new(url.as_url().clone(), None, false),
+        move |event| {
             let _ = sender.send(event);
-        });
+        },
+    );
 
     let mut contents = Vec::new();
+    let mut name = None;
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         servo_test.servo().spin_event_loop();
@@ -170,6 +177,7 @@ fn download_streams_an_http_file() {
             Err(error) => panic!("download did not complete: {error}"),
         };
         match event {
+            DownloadEvent::Response { file_name } => name = file_name,
             DownloadEvent::Data(bytes) => contents.extend(bytes),
             DownloadEvent::Finished(result) => {
                 result.unwrap();
@@ -178,5 +186,6 @@ fn download_streams_an_http_file() {
         }
     }
     assert_eq!(contents, b"Armature download fixture");
+    assert_eq!(name.as_deref(), Some("na\u{ef}ve;.txt"));
     let _ = server.close();
 }

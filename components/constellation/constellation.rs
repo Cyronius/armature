@@ -2204,6 +2204,17 @@ where
             ScriptToConstellationMessage::AbortLoadUrl => {
                 self.handle_abort_load_url_msg(webview_id, source_pipeline_id);
             },
+            ScriptToConstellationMessage::DownloadHyperlink(request, file_name) => {
+                let is_private = self
+                    .browsing_contexts
+                    .get(&BrowsingContextId::from(webview_id))
+                    .is_some_and(|context| context.is_private);
+                self.constellation_to_embedder_proxy.send(
+                    ConstellationToEmbedderMsg::DownloadHyperlink(
+                        webview_id, request, file_name, is_private,
+                    ),
+                );
+            },
             // A page loaded has completed all parsing, script, and reflow messages have been sent.
             ScriptToConstellationMessage::LoadComplete => {
                 self.handle_load_complete_msg(webview_id, source_pipeline_id)

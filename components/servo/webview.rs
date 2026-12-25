@@ -257,7 +257,7 @@ impl WebView {
         self.0.borrow_mut()
     }
 
-    fn servo(&self) -> Servo {
+    pub(crate) fn servo(&self) -> Servo {
         self.0.borrow().servo.clone()
     }
 

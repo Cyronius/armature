@@ -22,7 +22,9 @@ use http::{HeaderMap, Method};
 use malloc_size_of_derive::MallocSizeOf;
 use net_traits::policy_container::PolicyContainer;
 use net_traits::pub_domains::{StoragePartition, TopLevelPartition};
-use net_traits::request::{Destination, InsecureRequestsPolicy, Referrer, RequestBody, RequestId};
+use net_traits::request::{
+    Destination, InsecureRequestsPolicy, Referrer, RequestBody, RequestBuilder, RequestId,
+};
 use net_traits::{ReferrerPolicy, ResourceThreads};
 use paint_api::CrossProcessPaintApi;
 use profile_traits::mem::MemoryReportResult;
@@ -974,6 +976,9 @@ pub enum ScriptToConstellationMessage {
     SetBrowsingContextName(String),
     /// Abort loading after sending a LoadUrl message.
     AbortLoadUrl,
+    /// <https://html.spec.whatwg.org/multipage/#downloading-hyperlinks>, with the name that the
+    /// link gives its file.
+    DownloadHyperlink(Box<RequestBuilder>, Option<String>),
     /// Post a message to the currently active window of a given browsing context.
     PostMessage {
         /// The target of the posted message.

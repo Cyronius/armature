@@ -1146,7 +1146,7 @@ const NAVIGATION_LIMIT: std::time::Duration = std::time::Duration::from_secs(90)
 struct Transfers {
     list: RefCell<Vec<Value>>,
     /// Set to stop a transfer that is under way, by its place in `list`.
-    stops: RefCell<HashMap<usize, Arc<AtomicBool>>>,
+    stops: RefCell<HashMap<usize, (Arc<AtomicBool>, servo::Download)>>,
     /// Changes to a transfer, merged into its entry: status, active, and once saved its path and size.
     events: Receiver<(usize, Value)>,
     sender: Sender<(usize, Value)>,
@@ -1216,6 +1216,8 @@ const VALUE_LIMIT: usize = 100_000;
 const LABEL_LIMIT: usize = 1_000;
 /// How many tabs pages can open without another press.
 const PAGE_TABS: u32 = 3;
+/// How many files a page can save without another press.
+const PAGE_FILES: u32 = 10;
 
 /// The engine shows this page in place of a file it cannot display.
 const PAGE_KIND: &str = r#"(function() {
@@ -1370,6 +1372,7 @@ pub(crate) struct Chrome {
     pub(crate) last_use: Cell<Option<(WebViewId, std::time::Instant)>>,
     /// How many tabs pages opened since that press.
     pub(crate) page_tabs: Cell<u32>,
+    pub(crate) page_files: Cell<u32>,
     /// Where the interface asked to be drawn.
     pub(crate) surface: Cell<Surface>,
     /// The size of the window's content area, which the interface needs to size its surfaces.
@@ -1470,6 +1473,7 @@ impl Chrome {
             last_press: Cell::new(None),
             last_use: Cell::new(None),
             page_tabs: Cell::new(0),
+            page_files: Cell::new(0),
             surface: Cell::default(),
             window_size: Cell::default(),
             lines: RefCell::new(Value::Null),
@@ -2327,7 +2331,9 @@ impl Chrome {
         view: &WebView,
         url: &str,
     ) {
-        self.download(state, url);
+        let history = self.tab_history.borrow().get(&view.id()).cloned().flatten();
+        let page = history.and_then(|tab| tab.past.last().cloned());
+        self.download(window, state, page, url);
         if let Ok(url) = Url::parse(url) {
             self.skipped_addresses.borrow_mut().insert(url);
         }
@@ -2360,18 +2366,53 @@ impl Chrome {
             .evaluate_javascript(format!("window.openBrowserPanel({})", json!(name)), |_| {});
     }
 
-    fn download(&self, state: &RunningAppState, input: &str) {
-        let Some(url) = web_url(input) else {
-            return;
+    /// Save a file that the user asked for, from the page of a tab if there is one.
+    fn download(
+        &self,
+        window: &ServoShellWindow,
+        state: &RunningAppState,
+        page: Option<Url>,
+        input: &str,
+    ) {
+        if let Some(url) = web_url(input) {
+            let request = servo::DownloadRequest::new(url, page, window.is_privacy());
+            self.start_download(state, request);
+        }
+    }
+
+    /// Save the file of a link with a `download` attribute. A page can start one by itself, and
+    /// some more after each press.
+    pub(crate) fn page_downloads(&self, state: &RunningAppState, request: servo::DownloadRequest) {
+        let pressed = self
+            .last_press
+            .get()
+            .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS_A_MOVE);
+        let limit = if pressed { PAGE_FILES } else { 1 };
+        let count = self.page_files.get() + 1;
+        self.page_files.set(count);
+        if count <= limit {
+            self.start_download(state, request);
+            self.open_panel("downloadStarted");
+        } else if count == limit + 1 {
+            self.open_panel("filesStopped");
+        }
+    }
+
+    fn start_download(&self, state: &RunningAppState, request: servo::DownloadRequest) {
+        let url = web_url(request.url().as_str());
+        let mut file_name = match request.file_name() {
+            Some(name) => crate::parser::safe_file_name(name),
+            None => url
+                .as_ref()
+                .and_then(|url| url.path_segments())
+                .and_then(|parts| parts.last())
+                .map_or_else(|| "download".to_owned(), crate::parser::download_file_name),
         };
-        let file_name = url
-            .path_segments()
-            .and_then(|parts| parts.last())
-            .map_or_else(|| "download".to_owned(), crate::parser::download_file_name);
         let index = self.transfers.list.borrow().len();
         // A file that the page made has no address to get it from again.
         self.transfers.list.borrow_mut().push(json!({
-            "window": self.view.id().to_string(), "name": file_name, "status":"Starting", "active":true, "url":url.as_str(),
+            "window": self.view.id().to_string(), "name": file_name, "status":"Starting", "active":true,
+            "url": url.as_ref().map(Url::as_str),
         }));
         let Some(directory) = dirs::download_dir() else {
             let _ = self
@@ -2413,6 +2454,12 @@ impl Chrome {
                             },
                         };
                         match event {
+                            servo::DownloadEvent::Response { file_name: name } => {
+                                if let Some(name) = name {
+                                    file_name = crate::parser::safe_file_name(&name);
+                                    notify(json!({ "name": file_name }));
+                                }
+                            },
                             servo::DownloadEvent::Data(chunk) => {
                                 file.write_all(&chunk).map_err(|e| e.to_string())?;
                                 bytes += chunk.len();
@@ -2425,6 +2472,9 @@ impl Chrome {
                                 }
                             },
                             servo::DownloadEvent::Finished(result) => {
+                                if stop.load(Ordering::Relaxed) {
+                                    return Err(String::new());
+                                }
                                 result?;
                                 break;
                             },
@@ -2463,9 +2513,16 @@ impl Chrome {
             let _ = self.transfers.sender.send((index, failed));
             return;
         }
-        state.servo().network_manager().download(url, move |event| {
-            let _ = tx.send(event);
-        });
+        let download = state
+            .servo()
+            .network_manager()
+            .download(request, move |event| {
+                let _ = tx.send(event);
+            });
+        self.transfers
+            .stops
+            .borrow_mut()
+            .insert(index, (stopped, download));
     }
 
     fn save_page(&self, view: &WebView) {
@@ -2766,9 +2823,11 @@ impl Chrome {
             },
             Some("cancelDownload") => {
                 if let Some(index) = request["index"].as_u64() &&
-                    let Some(stop) = self.transfers.stops.borrow().get(&(index as usize))
+                    let Some((stop, download)) =
+                        self.transfers.stops.borrow().get(&(index as usize))
                 {
                     stop.store(true, Ordering::Relaxed);
+                    download.cancel();
                 }
             },
             Some("newWindow") => {
@@ -2795,7 +2854,8 @@ impl Chrome {
             },
             Some("download") => {
                 if let Some(url) = request["url"].as_str() {
-                    self.download(state, url);
+                    let page = window.active_webview().and_then(|view| view.url());
+                    self.download(window, state, page, url);
                 }
             },
             Some("openDownload" | "showDownload") => {

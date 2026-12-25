@@ -157,7 +157,13 @@ pub(crate) fn download_file_name(segment: &str) -> String {
             after
         };
     }
-    let name: String = String::from_utf8_lossy(&bytes)
+    safe_file_name(&String::from_utf8_lossy(&bytes))
+}
+
+/// A name from the web, without what a file system or a person could take for something else.
+#[cfg(not(any(target_os = "android", target_env = "ohos")))]
+pub(crate) fn safe_file_name(name: &str) -> String {
+    let name: String = name
         .chars()
         .map(|c| match c {
             '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',

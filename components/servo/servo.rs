@@ -107,7 +107,7 @@ use crate::clipboard_delegate::StringRequest;
 use crate::gamepad_delegate::{GamepadHapticEffectRequest, GamepadHapticEffectRequestType};
 use crate::geolocation_delegate::{PositionRequest, PositionWatch};
 use crate::javascript_evaluator::JavaScriptEvaluator;
-use crate::network_manager::NetworkManager;
+use crate::network_manager::{DownloadRequest, NetworkManager};
 use crate::proxies::ConstellationProxy;
 use crate::responders::ServoErrorChannel;
 use crate::servo_delegate::{DefaultServoDelegate, ServoDelegate, ServoError};
@@ -1095,6 +1095,17 @@ impl ServoInner {
                         response_sent: false,
                     };
                     webview.delegate().request_navigation(webview, request);
+                }
+            },
+            ConstellationToEmbedderMsg::DownloadHyperlink(
+                webview_id,
+                request,
+                file_name,
+                is_private,
+            ) => {
+                if let Some(webview) = self.get_webview_handle(webview_id) {
+                    let request = DownloadRequest::from_page(request, file_name, is_private);
+                    webview.delegate().request_download(webview, request);
                 }
             },
             ConstellationToEmbedderMsg::AllowOpeningWebView(webview_id, response_sender) => {
