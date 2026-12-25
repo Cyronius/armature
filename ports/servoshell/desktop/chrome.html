@@ -3466,9 +3466,9 @@
     for (const row of list) {
       if (!row) { menu.append(document.createElement("hr")); continue; }
       if (row.label) { menu.append(make("div", "menu-label", row.label)); continue; }
-      const element = rowElement({...row, run: () => {
+      const element = rowElement({...row, run: newTab => {
         closeMenu(false);
-        row.run();
+        row.run(newTab);
         if (row.keep || surface === "bar" || home || settingsTab || !byId("appmenu").hidden) return;
         if (surface === "dialog" && shownDialog?.kind !== "permission") focusDialog(); else send("focusPage");
       }});
