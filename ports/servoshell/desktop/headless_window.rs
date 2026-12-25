@@ -134,7 +134,7 @@ impl PlatformWindow for HeadlessWindow {
             .unwrap_or_else(|| self.device_hidpi_scale_factor())
     }
 
-    fn set_fullscreen(&self, state: bool) {
+    fn set_fullscreen(&self, _: servo::WebViewId, state: bool) {
         self.fullscreen.set(state);
     }
 

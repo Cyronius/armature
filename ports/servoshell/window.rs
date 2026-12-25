@@ -504,7 +504,7 @@ pub(crate) trait PlatformWindow {
     fn request_resize(&self, webview: &WebView, outer_size: DeviceIntSize)
     -> Option<DeviceIntSize>;
     fn set_position(&self, _point: DeviceIntPoint) {}
-    fn set_fullscreen(&self, _state: bool) {}
+    fn set_fullscreen(&self, _view: WebViewId, _state: bool) {}
     fn set_cursor(&self, _cursor: Cursor) {}
     #[cfg(all(
         feature = "webxr",

@@ -84,7 +84,8 @@ pub struct HeadedWindow {
     /// It equals viewport size + (0, toolbar height).
     inner_size: Cell<PhysicalSize<u32>>,
     fullscreen: Cell<bool>,
-    fullscreen_from_document: Cell<bool>,
+    /// The tab whose page fills the screen.
+    fullscreen_from_document: Cell<Option<WebViewId>>,
     browser_fullscreen: Cell<bool>,
     device_pixel_ratio_override: Option<f32>,
     xr_window_poses: RefCell<Vec<Rc<XRWindowPose>>>,
@@ -221,7 +222,7 @@ impl HeadedWindow {
             winit_window,
             webview_relative_mouse_point: Cell::new(Point2D::zero()),
             fullscreen: Cell::new(false),
-            fullscreen_from_document: Cell::new(false),
+            fullscreen_from_document: Cell::new(None),
             browser_fullscreen: Cell::new(false),
             inner_size: Cell::new(inner_size),
             screen_size,
@@ -276,6 +277,13 @@ impl HeadedWindow {
     pub(crate) fn tick_chrome(&self, window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             chrome.tick(window, state);
+            // Nothing can be answered or left while a page without its tab fills the screen.
+            let active = window.active_webview().map(|view| view.id());
+            if let Some(page) = self.fullscreen_from_document.get() &&
+                (active != Some(page) || chrome.asks(page))
+            {
+                self.leave_page_fullscreen(window);
+            }
             if self.is_chrome_hidden() {
                 self.focus_chrome(window, false);
             } else if self.page_has_dialog(window) {
@@ -672,8 +680,8 @@ impl HeadedWindow {
                 Modifiers::empty(),
                 Key::Named(NamedKey::F11),
                 || {
-                    if self.fullscreen_from_document.get() {
-                        active_webview.exit_fullscreen();
+                    if self.is_fullscreen_from_document() {
+                        self.leave_page_fullscreen(window);
                     } else {
                         self.toggle_browser_fullscreen();
                     }
@@ -792,7 +800,7 @@ impl HeadedWindow {
                 self.is_fullscreen_from_document(),
                 Modifiers::empty(),
                 Key::Named(NamedKey::Escape),
-                || active_webview.exit_fullscreen(),
+                || self.leave_page_fullscreen(window),
             )
             // Select the first 8 tabs via shortcuts
             .shortcut(CMD_OR_CONTROL, '1', || {
@@ -1385,7 +1393,7 @@ impl HeadedWindow {
     }
 
     fn apply_fullscreen(&self) {
-        let state = self.browser_fullscreen.get() || self.fullscreen_from_document.get();
+        let state = self.browser_fullscreen.get() || self.is_fullscreen_from_document();
         if self.fullscreen.replace(state) != state {
             self.winit_window.set_fullscreen(state.then(|| {
                 winit::window::Fullscreen::Borderless(self.winit_window.current_monitor())
@@ -1394,7 +1402,19 @@ impl HeadedWindow {
     }
 
     pub(crate) fn is_fullscreen_from_document(&self) -> bool {
-        self.fullscreen_from_document.get()
+        self.fullscreen_from_document.get().is_some()
+    }
+
+    /// Show the interface again at once. The page is told, but it can be stopped by its own message.
+    fn leave_page_fullscreen(&self, window: &ServoShellWindow) {
+        let Some(id) = self.fullscreen_from_document.take() else {
+            return;
+        };
+        if let Some(view) = window.webview_by_id(id) {
+            view.exit_fullscreen();
+        }
+        self.apply_fullscreen();
+        self.winit_window.request_redraw();
     }
 }
 
@@ -1529,8 +1549,12 @@ impl PlatformWindow for HeadedWindow {
             .set_outer_position::<PhysicalPosition<i32>>(PhysicalPosition::new(point.x, point.y))
     }
 
-    fn set_fullscreen(&self, state: bool) {
-        self.fullscreen_from_document.set(state);
+    fn set_fullscreen(&self, view: WebViewId, state: bool) {
+        if state {
+            self.fullscreen_from_document.set(Some(view));
+        } else if self.fullscreen_from_document.get() == Some(view) {
+            self.fullscreen_from_document.set(None);
+        }
         self.apply_fullscreen();
         self.winit_window.request_redraw();
     }
@@ -1699,6 +1723,9 @@ impl PlatformWindow for HeadedWindow {
     fn show_embedder_control(&self, webview_id: WebViewId, embedder_control: EmbedderControl) {
         let control_id = embedder_control.id();
         let chrome = self.chrome.borrow();
+        if self.is_chrome_hidden() && matches!(embedder_control, EmbedderControl::ContextMenu(_)) {
+            return;
+        }
         let dialog = match embedder_control {
             EmbedderControl::InputMethod(input_method_control) => {
                 self.show_ime(webview_id, control_id, input_method_control);

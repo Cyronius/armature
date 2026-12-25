@@ -1488,6 +1488,14 @@ impl Chrome {
         })
     }
 
+    /// Whether a page has a question of any kind, a permission request included.
+    pub(crate) fn asks(&self, webview: WebViewId) -> bool {
+        self.dialogs
+            .borrow()
+            .iter()
+            .any(|(_, view, _)| *view == webview)
+    }
+
     fn answer_dialog(&self, response: &Value) {
         let Some(id) = response["id"].as_u64() else {
             return;

@@ -989,7 +989,7 @@ impl WebViewDelegate for RunningAppState {
 
     fn notify_fullscreen_state_changed(&self, webview: WebView, fullscreen_state: bool) {
         self.platform_window_for_webview(&webview)
-            .set_fullscreen(fullscreen_state);
+            .set_fullscreen(webview.id(), fullscreen_state);
     }
 
     fn show_bluetooth_device_dialog(
