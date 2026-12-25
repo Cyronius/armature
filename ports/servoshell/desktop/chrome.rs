@@ -630,6 +630,37 @@ impl WebViewDelegate for ChromeDelegate {
     }
 }
 
+/// Read the saved state. A file that cannot be understood is kept under another name, and one
+/// that cannot be read is not written to, so that neither is replaced by an empty one.
+fn read_profile(path: Option<PathBuf>) -> (Value, Option<PathBuf>) {
+    let Some(path) = path else {
+        return (Value::Null, None);
+    };
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return (Value::Null, Some(path));
+        },
+        Err(error) => {
+            log::error!("Could not read {}: {error}", path.display());
+            return (Value::Null, None);
+        },
+    };
+    match serde_json::from_slice(&bytes) {
+        Ok(saved) => (saved, Some(path)),
+        Err(error) => {
+            let kept = path.with_extension(format!("damaged-{}.json", now_millis()));
+            log::error!(
+                "Could not understand {}: {error}. It is kept as {}",
+                path.display(),
+                kept.display()
+            );
+            let path = fs::rename(&path, &kept).is_ok().then_some(path);
+            (Value::Null, path)
+        },
+    }
+}
+
 /// Windows of earlier runs that are kept while nobody restores them.
 const MAX_OLDER_WINDOWS: usize = 10;
 
@@ -672,11 +703,7 @@ impl BrowserData {
             .then(|| servo::opts::get().config_dir.as_ref())
             .flatten()
             .map(|dir| dir.join("armature-chrome.json"));
-        let saved: Value = path
-            .as_ref()
-            .and_then(|path| fs::read(path).ok())
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
+        let (saved, path) = read_profile(path);
         let mut previous = SavedWindow::read_session(&saved["session"]);
         let last_run = previous.len();
         for window in SavedWindow::read_session(&saved["previous"]) {
