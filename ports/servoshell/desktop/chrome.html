@@ -467,8 +467,8 @@
   /* Four cards to a band: four across, or two when four will not fit, never three and one. */
   .set-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(25% - 7.5px, min(50% - 5px, (630px - 100%) * 999)), 1fr)); gap: 10px; }
   .set-layouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 10px; margin-bottom: 10px; }
-  .set-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 5px 5px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); text-align: left; }
-  .set-card:hover { border-color: var(--line-strong); }
+  .set-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 5px 5px 7px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--raised); text-align: left; }
+  .set-card:hover { background: var(--hover); }
   /* The chosen mark is a border so that the focus ring can still show around it. */
   .set-card[aria-checked=true] { padding: 4px 4px 6px; border: 2px solid var(--accent); }
   .set-card:focus-visible, .set-seg button:focus-visible { outline-offset: 2px; outline-color: var(--text); }
@@ -762,7 +762,7 @@
   const siteName = url => {
     const host = hostOf(url);
     if (isAddress(host)) return host;
-    const labels = host.split(".");
+    const labels = host.replace(/\.$/, "").split(".");
     const national = labels.length > 2 && labels[labels.length - 1].length === 2 && /^(ac|co|com|edu|gov|net|or|org)$/.test(labels[labels.length - 2]);
     return labels.length > 1 ? labels[labels.length - (national ? 3 : 2)] : labels[0];
   };
@@ -1318,6 +1318,7 @@
     if (classic) closeMenu(false);
     nameBack = classic && ["rename", "renameBookmark"].includes(name) ? wayBack(document.activeElement) || menuBack : null;
     if (name !== "root") keepDraft();
+    if (surface === "bar" && view === "closing" && name !== "closing") send("keepOpen");
     // A list that opens again starts at the row that is chosen in it.
     if (surface !== "bar") rowsDrawn = "";
     view = name;
@@ -2455,15 +2456,18 @@
     form.append(buttons);
     form.onsubmit = async event => {
       event.preventDefault();
+      const mine = editing, stillHere = () => editing === mine && surface === "bar" && view === "edit";
       const values = Object.fromEntries(fields.map(([name, , type]) => {
         const value = byId("edit-" + name).value;
         return [name, type === "number" ? Number(value) || 0 : value];
       }));
       try {
         await request(`profile.${kind}.${entry ? "update" : "add"}`, {entry: entry?.id, [body]: values});
-        leaveEditor();
+        // A slow store must not close what the person opened in the meantime.
+        if (stillHere()) leaveEditor();
       } catch (failure) {
-        drawError(failure.message);
+        if (stillHere()) drawError(failure.message);
+        else quietMenu([{label: "Not saved: " + failure.message}, {icon: "close", title: "Close this notice", run: () => {}}], "notSaved", 20000);
       }
     };
     report();
@@ -3055,7 +3059,7 @@
   // So are "12:30" and "$19.99", which cannot be the name of a computer.
   const looksLikeAddress = text => !(/^https?:\/\//i.test(text) && !canParse(text)) && !/^\d+:\d+$/.test(text) &&
     !(/^[^\s\/:@]+(:\d+)?([\/?#]|$)/.test(text) && !canParse("https://" + text)) &&
-    /^\/|^[a-z]:[\\/]|^[a-z][a-z0-9+.-]*:\/\/|^[\w.-]+:\d{1,5}(?=[\/?#]|$)|^(about|blob|data|file|javascript|resource|servo):\S|^\[[0-9a-f:.]+\](:\d+)?(\/|$)|^\S+:\S*@|^localhost(\/|$)|^(?!v?\d+(\.\d+){1,2}$)(?!\w\.\w\.$)(?!\S*\.\.)[^\s:\/]+\.[^\s:\/]+(:\d+|$|\/\S*$)/i.test(text);
+    /^\/|^[a-z]:[\\/]|^\\\\[^\\]|^[a-z][a-z0-9+.-]*:\/\/|^[\w.-]+:\d{1,5}(?=[\/?#]|$)|^(about|blob|data|file|javascript|resource|servo):\S|^\[[0-9a-f:.]+\](:\d+)?(\/|$)|^\S+:\S*@|^localhost(\/|$)|^(?!v?\d+(\.\d+){1,2}$)(?!\w\.\w\.$)(?!\S*\.\.)[^\s:\/]+\.[^\s:\/]+(:\d+|$|\/\S*$)/i.test(text);
   const canParse = text => { try { return Boolean(new URL(text)); } catch { return false; } };
   // DuckDuckGo is the shell's own default, so its searches go through as typed.
   function searchUrl(text, search = !looksLikeAddress(text)) {
@@ -4580,7 +4584,7 @@
     const host = byId("settings"), page = settingsPage;
     if (page.section === "privacy" && (page.stale || !page.loadedAt) && !editing) loadSettingsSaved();
     const narrow = (windowWidth || innerWidth) - sideWidth() < 840;
-    const drawn = JSON.stringify([page.section === "appearance" && tabs.slice(0, 3).map(tab => [tab.url, tab.active, Boolean(tab.icon)]), page.section, narrow, themeId, {...settings, sidebarWidth: 0}, classic, browser.canRestore, browser.previous, browser.canReopen, browser.profileData, page.listsKey, page.error, clearArmed, page.section === "privacy" && (browser.history || []).length]);
+    const drawn = JSON.stringify([page.section === "appearance" && tabs.slice(0, 3).map(tab => [tab.url, tab.active, Boolean(tab.icon)]), page.section, narrow, themeId, {...settings, sidebarWidth: 0}, classic, browser.canRestore, browser.previous, browser.canReopen, browser.profileData, page.listsKey, page.error, clearArmed, page.section === "privacy" && [(browser.history || []).length, (browser.downloads || []).length]]);
     if (drawn === page.drawn) return;
     page.drawn = drawn;
     host.classList.toggle("narrow", narrow);
@@ -4793,6 +4797,7 @@
     const ended = (state.downloads || []).filter(transfer => transfer.here && transfer.finished > endedSeen);
     if (ended.length) {
       endedSeen = Math.max(...ended.map(transfer => transfer.finished));
+      announce(ended.some(transfer => !transfer.path) ? "A download failed" : "Download finished");
       if (!classic && !barHeld()) {
         tagNote = ended.some(transfer => !transfer.path) ? "A download failed, Ctrl+J shows it" : "Download finished";
         showNote();

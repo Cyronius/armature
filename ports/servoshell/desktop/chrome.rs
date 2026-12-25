@@ -3266,7 +3266,9 @@ const FIND: &str = r#"function(text, backward, stay) {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, node =>
         node.nodeType === 1 && SKIPPED.test(node.localName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
     const blockOf = element => { while (element !== document.body && INLINE.test(element.localName)) element = element.parentElement; return element; };
-    const pattern = text.toLowerCase().replace(/\s+/g, " ");
+    // One letter of the page stays one letter here, also where the small form is two, as for "İ".
+    const small = letter => letter.toLowerCase()[0];
+    const pattern = text.split("").map(small).join("").replace(/\s+/g, " ");
     const matches = [];
     let parts = [], line = "", places = [], block = null, node;
     const search = () => {
@@ -3285,8 +3287,7 @@ const FIND: &str = r#"function(text, backward, stay) {
                 for (let at = 0; at < data.length; at++) {
                     const space = /\s/.test(data[at]);
                     if (space && letters[letters.length - 1] === " ") continue;
-                    const lower = data[at].toLowerCase();
-                    letters.push(space ? " " : lower.length === 1 ? lower : data[at]);
+                    letters.push(space ? " " : small(data[at]));
                     places.push([part, at]);
                 }
             }

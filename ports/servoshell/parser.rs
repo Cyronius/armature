@@ -133,6 +133,10 @@ fn try_as_file(request: &str) -> Option<ServoUrl> {
     {
         return ServoUrl::parse(&format!("file:///{}", request)).ok();
     }
+    // A Windows share, such as \\\\server\\pages, which no search engine should get.
+    if let Some(share) = request.strip_prefix(r"\\") {
+        return ServoUrl::parse(&format!("file://{share}")).ok();
+    }
     None
 }
 
