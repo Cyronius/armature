@@ -1355,7 +1355,7 @@
       sub: failed ? "This page was not loaded" : connectionText()};
   }
   const connectionText = () => browser.scheme === "http" ? "This connection is not encrypted" :
-    browser.distrusted ? "Encrypted, but the site’s identity is not confirmed" : "Encrypted connection";
+    browser.distrusted ? "Encrypted, identity not confirmed" : "Encrypted connection";
   const onFile = () => Boolean(active()?.url?.startsWith("file:"));
   const historyRow = (entry, key) => ({...pageRow(entry, key), actions: browser.privacy ? [] : [
     {icon: "close", label: "Remove from history", run: () => send("removeHistory", {url: entry.url})}]});
