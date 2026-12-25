@@ -214,6 +214,8 @@ pub(crate) enum PageDialog {
     Permission(PermissionRequest),
     /// Choosing a Bluetooth device for a site.
     Device(BluetoothDeviceSelectionRequest),
+    /// Opening a link in another app, with the kind of app.
+    App(Url, &'static str),
 }
 
 impl PageDialog {
@@ -225,7 +227,7 @@ impl PageDialog {
             Self::Login(_) => None,
             Self::Color(picker, _) => Some(picker.id()),
             Self::Passkey(prompt, _) => Some(prompt.id()),
-            Self::Permission(_) | Self::Device(_) => None,
+            Self::Permission(_) | Self::Device(_) | Self::App(..) => None,
         }
     }
 
@@ -233,7 +235,7 @@ impl PageDialog {
     fn is_modal(&self) -> bool {
         matches!(
             self,
-            Self::Simple(_) | Self::Login(_) | Self::Passkey(..) | Self::Device(_)
+            Self::Simple(_) | Self::Login(_) | Self::Passkey(..) | Self::Device(_) | Self::App(..)
         )
     }
 
@@ -385,6 +387,10 @@ impl PageDialog {
                     .collect();
                 json!({ "kind": "device", "devices": devices })
             },
+            Self::App(url, app) => {
+                let address: String = url.as_str().chars().take(LABEL_LIMIT).collect();
+                json!({ "kind": "app", "app": app, "address": address })
+            },
         }
     }
 
@@ -491,6 +497,8 @@ impl PageDialog {
                     None => request.cancel(),
                 };
             },
+            // `Chrome` opens the link, because it can say that there is no app for it.
+            Self::App(..) => {},
         }
         None
     }
@@ -1307,6 +1315,35 @@ fn open_with_desktop(path: &std::path::Path) {
     }
 }
 
+/// Hand a link to the app that the system has for it. Returns whether there is one.
+fn open_in_app(url: &Url) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        let (verb, address) = (wide("open"), wide(url.as_str()));
+        const SW_SHOWNORMAL: i32 = 1;
+        // SAFETY: Both strings end in a null and live until the call returns.
+        let result = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                verb.as_ptr(),
+                address.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        // The function reports an error as a handle of 32 or less.
+        result as usize > 32
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        open_with_desktop(std::path::Path::new(url.as_str()));
+        true
+    }
+}
+
 struct ClosedTab {
     tab: Rc<SavedTab>,
     id: String,
@@ -1699,6 +1736,12 @@ impl Chrome {
                 self.last_press.set(Some(std::time::Instant::now()));
                 self.page_tabs.set(0);
                 self.press_opens_behind.set(false);
+            }
+            if let PageDialog::App(url, _) = &dialog &&
+                response["accept"] == true &&
+                !open_in_app(url)
+            {
+                self.say_no_app(url);
             }
             if let Some(dialog) = dialog.respond(response) {
                 self.dialogs
@@ -2124,12 +2167,26 @@ impl Chrome {
         entry.2 = site;
     }
 
-    /// Say that a link the person pressed needs another app.
-    pub(crate) fn refuse_link(&self, view: &WebView, url: &Url) {
-        if self.page_was_used(view.id()) {
-            let address: String = url.as_str().chars().take(LABEL_LIMIT).collect();
-            self.open_panel(&format!("otherApp:{address}"));
+    /// Ask whether a link the person pressed may open in another app, or say that it stays closed.
+    pub(crate) fn offer_link(&self, view: &WebView, url: &Url) {
+        if !self.page_was_used(view.id()) {
+            return;
         }
+        let asked = |(_, id, dialog): &(u64, _, _)| {
+            *id == view.id() && matches!(dialog, PageDialog::App(..))
+        };
+        if self.dialogs.borrow().iter().any(asked) {
+            return;
+        }
+        match crate::parser::app_for_scheme(url.scheme()) {
+            Some(app) => self.show_dialog(view.id(), PageDialog::App(url.clone(), app)),
+            None => self.say_no_app(url),
+        }
+    }
+
+    fn say_no_app(&self, url: &Url) {
+        let address: String = url.as_str().chars().take(LABEL_LIMIT).collect();
+        self.open_panel(&format!("otherApp:{address}"));
     }
 
     /// A page starts a navigation of its tab. Returns whether it may go on.

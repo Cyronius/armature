@@ -26,6 +26,8 @@ The chrome WebView is hidden from devtools and WebDriver.
 | `openBrowserPanel(name)` | `tab1`–`tab8` and `tabLast` (Ctrl+1–9), `tabNext` and `tabPrevious` (Ctrl+Tab, Ctrl+Page Down and their opposites) | Switch tabs in the order the interface draws them. |
 | `openBrowserPanel(name)` | `pageFills`, `pageLeaves` | A page starts or stops to fill the screen. Only a `surface` with `fullscreen: true` is drawn until it leaves. |
 | `openBrowserPanel(name)` | `findNext` (F3, Ctrl+G) and `findPrevious` (with Shift) | Repeat the last search in the page, also while the bar is closed. Sent only when the page did not use the key itself. |
+| `openBrowserPanel(name)` | `filesStopped` | A page tried to save more than ten files after one press, or more than one file without a press. The rest is dropped. |
+| `openBrowserPanel(name)` | `otherApp:` and an address | A pressed link needs another app, and Armature does not open that kind of link or the system has no app for it. |
 | `openBrowserPanel(name)` | `privacyReopen` | Ctrl+Shift+T in a privacy window, which keeps no closed tabs. |
 | `openBrowserPanel(name)` | `enter` and `leave` (F6), `downloadStarted` | Take the keyboard, or give it up; and show that a file the page linked to is being downloaded. |
 | `focusAddress()` | — | Ctrl+L. |
@@ -84,7 +86,11 @@ until answered.
 For `device` (choosing a Bluetooth device) it is `{id, kind, devices}`, each device `{name, address}`. Answer with
 `accept` and `index`, the chosen device's place in `devices`; anything else cancels.
 
-An alert, confirm, prompt, login, passkey prompt or device chooser belongs to its tab. The shell holds pointer input to that tab's page until the dialog is answered, and
+For `app` (a pressed link for another app, such as a mail or telephone link) it is `{id, kind, app, address}`: the kind
+of app (`mail`, `phone` or `meeting`) and the link. Answer with `accept` to give the link to the app the system has for
+it. The address is text from the page. Do not accept a press that comes at once after the dialog appears.
+
+An alert, confirm, prompt, login, passkey prompt, device chooser or app question belongs to its tab. The shell holds pointer input to that tab's page until the dialog is answered, and
 keeps the interface focused while that tab is active. Other tabs and shell shortcuts keep working. Answer with
 `dialogResponse`. If the tab closes first, the page gets its default answer.
 

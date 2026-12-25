@@ -69,10 +69,19 @@ pub fn get_default_url(
 /// The schemes without `//` that the engine can open.
 const OPAQUE_SCHEMES: [&str; 6] = ["about", "blob", "data", "javascript", "resource", "servo"];
 
-/// Interpret an input URL.
-///
-/// If this is not a valid URL, try to "fix" it by adding a scheme or if all else fails,
-/// interpret the string as a search term.
+/// The kind of app that a link belongs to, for the links that Armature offers to open. Other
+/// schemes stay closed, because some of them can run programs or change the system.
+#[cfg(not(any(target_os = "android", target_env = "ohos")))]
+pub(crate) fn app_for_scheme(scheme: &str) -> Option<&'static str> {
+    Some(match scheme {
+        "mailto" => "mail",
+        "tel" | "sms" | "callto" | "sip" | "sips" | "facetime" | "facetime-audio" => "phone",
+        "msteams" | "zoommtg" | "zoomus" | "webex" | "webexteams" | "wbx" | "gotomeeting" |
+        "gotoopener" | "skype" => "meeting",
+        _ => return None,
+    })
+}
+
 /// Whether the engine itself can load addresses of this kind.
 pub(crate) fn can_open(scheme: &str) -> bool {
     matches!(
@@ -94,6 +103,10 @@ pub(crate) fn can_open(scheme: &str) -> bool {
     )
 }
 
+/// Interpret an input URL.
+///
+/// If this is not a valid URL, try to "fix" it by adding a scheme or if all else fails,
+/// interpret the string as a search term.
 pub(crate) fn location_bar_input_to_url(request: &str, searchpage: &str) -> Option<ServoUrl> {
     let request = request.trim();
     if let Some(file) = try_as_file(request) {

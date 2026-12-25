@@ -2515,11 +2515,17 @@
     if (kind !== "menu" && windowHeight && y + height > windowHeight && top - height >= 0) return top - height;
     return y;
   }
+  // The person or the place that a link for another app is about.
+  const appTarget = address => {
+    const text = address.replace(/^(mailto|tel|sms|callto|sips?|facetime(-audio)?):(\/\/)?/i, "");
+    const target = text === address ? address : text.split("?")[0];
+    try { return seen(decodeURIComponent(target)); } catch { return seen(target); }
+  };
   let lastLogin = null;   // who last tried to sign in where, in case the site asks again
   function answerDialog(accept, index = null) {
     if (!shownDialog) return;
     // A press that was meant for the page or for the last request must not allow this one.
-    if (accept && ["permission", "device", "passkey"].includes(shownDialog.kind) && Date.now() - dialogSince < 700) { dialogSince = Date.now(); return; }
+    if (accept && ["permission", "device", "passkey", "app"].includes(shownDialog.kind) && Date.now() - dialogSince < 700) { dialogSince = Date.now(); return; }
     // A double press answers one question of the page, not the next one too.
     if (accept && shownDialog.kind === "confirm" && dialogSince - answeredAt < 1000 && Date.now() - dialogSince < 400) return;
     answeredAt = Date.now();
@@ -2891,18 +2897,19 @@
           return;
         }
         // The origin comes from the shell, so the page cannot pretend to be someone else.
-        const login = dialog.kind === "login", permission = dialog.kind === "permission", device = dialog.kind === "device";
+        const login = dialog.kind === "login", permission = dialog.kind === "permission", device = dialog.kind === "device", app = dialog.kind === "app";
         const site = dialog.origin === "null" ? "This page" : dialog.origin;
         const host = hostOf(tab.url) && new URL(tab.url).host;
         // A frame can belong to another site than the page around it.
         const from = hostOf(dialog.origin) && new URL(dialog.origin).host;
         const speaker = from && from !== host ? host ? `${from}, inside ${host},` : from : host ? dialog.origin === "null" ? `Part of ${host}` : host : "This page";
         byId("dialog-origin").textContent = login ? (dialog.proxy ? "Proxy " : "") + dialog.origin :
-          permission ? site : device ? host || "This page" : speaker + " says";
+          permission ? site : device || app ? host || "This page" : speaker + " says";
         byId("dialog-message").textContent = login ?
           (dialog.proxy ? "The proxy asks you to sign in." : "This site asks you to sign in.") :
           permission ? (dialog.origin === "null" ? "This page" : "This site") + " wants to " + dialog.feature + "." :
           device ? (dialog.devices.length ? "Choose a Bluetooth device to pair with this site." : "No Bluetooth devices were found.") :
+          app ? `This page wants to open your ${dialog.app} app:\n${appTarget(dialog.address).slice(0, 200)}` :
           dialog.message;
         const devices = byId("dialog-devices");
         devices.hidden = !device;
@@ -2932,7 +2939,7 @@
         byId("dialog-password").value = "";
         byId("dialog-hint").hidden = !permission;
         byId("dialog-hint").textContent = "F6 brings the keyboard here.";
-        byId("dialog-ok").textContent = login ? "Sign in" : permission ? "Allow" : device ? "Pair" : "OK";
+        byId("dialog-ok").textContent = login ? "Sign in" : permission ? "Allow" : device ? "Pair" : app ? `Open ${dialog.app} app` : "OK";
         byId("dialog-cancel").textContent = permission ? "Block" : "Cancel";
         byId("dialog-cancel").hidden = dialog.kind === "alert";
         byId("dialog-stop").hidden = !dialog.again;
@@ -4898,7 +4905,7 @@
     }
     else if (name.startsWith("otherApp:")) {
       const address = seen(name.slice(9)).slice(0, 80), kind = {mailto: "Mail links", tel: "Telephone links", sms: "Message links"}[address.split(":")[0]] || `Links that start with "${address.split(":")[0]}:"`;
-      const words = `${kind} do not open here`, target = address.replace(/^(mailto|tel|sms):/, "").split("?")[0];
+      const words = `${kind} do not open here`, target = appTarget(address);
       announce(`${words}: ${target}`);
       if (classic) quietMenu([{label: `${words}: ${target}`}, {icon: "close", title: "Close this notice", run: () => {}}], "otherApp", 12000);
       else { tagNote = words; showNote(); }

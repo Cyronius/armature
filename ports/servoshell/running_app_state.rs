@@ -1014,7 +1014,7 @@ impl WebViewDelegate for RunningAppState {
         {
             // The engine would replace the page with an error for a mail or telephone link.
             if !crate::parser::can_open(request.url.scheme()) {
-                chrome.refuse_link(&webview, &request.url);
+                chrome.offer_link(&webview, &request.url);
                 request.deny();
                 window.set_needs_update();
                 return;
