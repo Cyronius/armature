@@ -122,6 +122,7 @@
   .title { position: relative; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; line-height: 1.5; }
   .title::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 28px; background: linear-gradient(to right, transparent, var(--row)); }
   .row > .sub { flex: 0 2 auto; min-width: 48px; }
+  .row[aria-selected="false"] > .enter { visibility: hidden; }
   .title[dir="rtl"]::after { right: auto; left: 0; background: linear-gradient(to left, transparent, var(--row)); }
   .sub, .key { flex: none; max-width: 220px; overflow: hidden; white-space: nowrap; line-height: 1.5; color: var(--faint); font-variant-numeric: tabular-nums; }
   .row:hover .sub, .row:hover .key, .row:hover .count, .row:hover .close,
@@ -251,11 +252,11 @@
   #dialog-color { display: flex; flex-direction: column; gap: 10px; width: 232px; }
   #dialog-color canvas { display: block; border-radius: 4px; cursor: crosshair; touch-action: none; }
   #color-row { display: flex; align-items: center; gap: 8px; }
-  #color-swatch { width: 30px; height: 30px; flex: none; border: 1px solid var(--line); border-radius: 6px; }
+  #color-swatch { width: 30px; height: 30px; flex: none; border: 1px solid var(--dim); border-radius: 6px; }
   #color-hex { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); outline: none; font-variant-numeric: tabular-nums; }
   #color-hex:focus { border-color: var(--accent); }
   #color-presets { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
-  #color-presets button { height: 18px; border-radius: 4px; border: 1px solid var(--line); }
+  #color-presets button { height: 18px; border-radius: 4px; border: 1px solid var(--dim); }
   #color-presets button:focus-visible { outline-offset: 1px; }
   #color-buttons { display: flex; justify-content: flex-end; gap: 8px; }
   #color-buttons button { height: 28px; padding: 0 14px; border-radius: 6px; background: var(--active); }
@@ -360,7 +361,7 @@
   #homepage, #settings { position: fixed; z-index: 2; top: var(--top); right: 0; bottom: 0; left: var(--side-inset); overflow-y: auto; background: var(--ground); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   @media (max-width: 480px) {
     #bar:not(.docked) #entry kbd, #bar.writing:not(.docked) :is(#back, #forward, #reload) { display: none; }
-    #bar.writing:not(.docked) .row > .sub { display: none; }
+    #bar.writing:not(.docked) .row:not(.websearch) > .sub { display: none; }
     #toolbar { gap: 4px; }
     #toolbar #sidebar-button, body.viewing #nav { display: none; }
     #nav, #actions { flex: 0 0 auto; }
@@ -1317,7 +1318,7 @@
     // Nothing is chosen in the list of downloads, where Enter could open or save a file.
     selected = ["downloads", "bookmarks"].includes(name) ? -1 : 0;
     // A page can read what is searched in it, so old words wait for Enter on another site.
-    const elsewhere = name === "find" && !value && findSite !== hostOf(active()?.url);
+    const elsewhere = name === "find" && !value && findSite !== siteOf(active()?.url);
     if (name === "find" && !value) value = lastFind;
     // What is found lies in the page, so nothing may cover all of it.
     if (name === "find") showPage();
@@ -1583,7 +1584,11 @@
     const title = seen((browser.history || []).find(entry => entry.url === url)?.title);
     return title ? pageRow({url, title}) : {...pageRow({url, title: url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}), sub: ""};
   };
-  const clearRow = () => ({icon: "trash", title: clearArmed ? "Press again: history, tabs, downloads" : "Clear history", run: clearHistory});
+  // A file that is still on its way keeps the list of downloads.
+  const canClear = () => !browser.privacy && Boolean((browser.history || []).length || canReopen() || browser.previous?.windows ||
+    ((browser.downloads || []).length && !browser.downloads.some(transfer => transfer.active)));
+  const CLEARS = "Also clears recently closed tabs, earlier windows and the list of downloads";
+  const clearRow = () => ({icon: "trash", title: clearArmed ? "Press again to clear it all" : "Clear history", hint: CLEARS, run: clearHistory});
 
   // Every line with its tabs, as rows: the list the drawer and the Tabs tile both show.
   function lineRows() {
@@ -1633,15 +1638,16 @@
   // The page reports where the match is and how many there are, so a miss can say so.
   let findState = {text: "", at: 0, count: 0};
   let lastFind = "", findSite = "";
+  const siteOf = url => hostOf(url) || url;
   // F3 and Ctrl+G repeat the last search, also while the bar is closed.
   function findAgain(backward) {
-    if (!lastFind || home || settingsTab || (findSite !== hostOf(active()?.url) && !(surface === "bar" && view === "find"))) { openBar("find"); send("focusChrome"); return; }
+    if (!lastFind || home || settingsTab || (findSite !== siteOf(active()?.url) && !(surface === "bar" && view === "find"))) { openBar("find"); send("focusChrome"); return; }
     if (surface === "bar" && view === "find") runFind(backward);
     else if (surface !== "dialog") { showPage(); request("find", {text: lastFind, backward, stay: false}).catch(() => {}); }
   }
   function runFind(backward, stay = false) {
     const text = input.value;
-    if (text) { lastFind = text; findSite = hostOf(active()?.url); }
+    if (text) { lastFind = text; findSite = siteOf(active()?.url); }
     if (!text || home || settingsTab) { findState = {text: "", at: 0, count: 0}; return; }
     request("find", {text, backward, stay}).then(result => {
       const [at, count, frames] = Array.isArray(result) ? result : [0, 0];
@@ -1697,7 +1703,7 @@
       if (found.length) section("History", found.slice(0, barShown).map(entry => historyRow(entry)));
       else list.push({empty: query ? "Nothing in history matches. It holds the last 100 pages." : "No pages in history yet."});
       moreRow(found);
-      if ((browser.history || []).length && !query && !browser.privacy) list.push(clearRow());
+      if (canClear() && !query) list.push(clearRow());
     } else if (view === "bookmarks") {
       const found = (browser.bookmarks || []).filter(entry => matches(query, entry.title, entry.url));
       if (canBookmark() && !query) list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
@@ -1767,9 +1773,9 @@
       // Whoever asked for the tab list wants a tab first, and a search only failing that.
       if (listTabs) section("Open tabs", open);
       const address = looksLikeAddress(text);
-      list.push({icon: address ? "globe" : "search", title: text, sub: address ? "Open this address" : `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, key: "Enter", run: newTab => go(text, newTab)});
+      list.push({icon: address ? "globe" : "search", kind: address ? undefined : "websearch", title: text, sub: address ? "Open this address" : `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, key: "Enter", run: newTab => go(text, newTab)});
       // "node.js" and "todo:5" look like addresses and can be words.
-      if (address && (!/[\/:\\]/.test(text) || /^(?!localhost:)[a-z][\w-]*:\d+$/i.test(text))) list.push({icon: "search", title: text, sub: `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, run: newTab => go(text, newTab, true)});
+      if (address && (!/[\/:\\]/.test(text) || /^(?!localhost:)[a-z][\w-]*:\d+$/i.test(text))) list.push({icon: "search", kind: "websearch", title: text, sub: `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, run: newTab => go(text, newTab, true)});
       // With many tabs, the matches leave room for bookmarks and history.
       if (!listTabs) section("Open tabs", open.slice(0, 6));
       const seen = new Set(listTabs ? [] : open.slice(0, 6).map(row => row.site));
@@ -1839,7 +1845,7 @@
     if (row.sub) element.append(make("span", "sub", row.sub));
     if (row.count) element.append(make("span", "count", String(row.count)));
     if (row.more) element.insertAdjacentHTML("beforeend", svg(row.more === true ? "right" : row.more));
-    else if (row.key) element.append(make("span", "key", row.key));
+    else if (row.key) element.append(make("span", row.key === "Enter" ? "key enter" : "key", row.key));
     if (row.star !== undefined) {
       const star = make("button", "close star");
       const label = row.star ? "Remove bookmark" : "Bookmark this page";
@@ -2481,6 +2487,9 @@
     if (!shownDialog) return;
     // A press that was meant for the page or for the last request must not allow this one.
     if (accept && ["permission", "device", "passkey"].includes(shownDialog.kind) && Date.now() - dialogSince < 700) { dialogSince = Date.now(); return; }
+    // A double press answers one question of the page, not the next one too.
+    if (accept && shownDialog.kind === "confirm" && dialogSince - answeredAt < 1000 && Date.now() - dialogSince < 400) return;
+    answeredAt = Date.now();
     if (shownDialog.kind === "passkey") { answerPasskey(accept); return; }
     const value = shownDialog.kind === "prompt" ? byId("dialog-value").value : null;
     const selected = shownDialog.kind === "select" ? chosen : null;
@@ -2780,7 +2789,7 @@
     else if (dialog.kind === "login") byId(byId("dialog-user").value ? "dialog-password" : "dialog-user").focus();
     else byId(byId("dialog-ok").hidden ? "dialog-cancel" : "dialog-ok").focus();
   }
-  let dialogSince = 0;
+  let dialogSince = 0, answeredAt = 0;
   // Say something that appears without the keyboard to a screen reader.
   const announce = text => { byId("live").textContent = text; };
   const promptText = new Map();   // dialog -> what was typed in it
@@ -3169,10 +3178,11 @@
       const rect = menu.getBoundingClientRect();
       // Cut the last row in half when more rows follow, or the list looks complete.
       menu.style.maxHeight = "";
-      if (menu.scrollHeight > menu.clientHeight + 1 && !menu.scrollTop) {
+      for (let tries = 0; tries < 4 && menu.scrollHeight > menu.clientHeight + 1 && !menu.scrollTop; tries++) {
         const edge = menu.getBoundingClientRect().bottom;
         const near = [...menu.querySelectorAll(".row")].map(row => row.getBoundingClientRect()).find(row => row.top < edge && row.bottom > edge - 6);
-        if (!near || near.top > edge - 9 || near.bottom < edge + 6) menu.style.maxHeight = menu.offsetHeight - 15 + "px";
+        if (near && near.top <= edge - 9 && near.bottom >= edge + 6) break;
+        menu.style.maxHeight = menu.offsetHeight - 15 + "px";
       }
       const right = Math.round(byId("menu-button").getBoundingClientRect().right) || width - 6;
       menu.style.left = Math.round(Math.max(0, Math.min(width - rect.width, menuAt ? menuAt.x : right - rect.width))) + "px";
@@ -3671,8 +3681,8 @@
     return () => {
       if (element.isConnected && element.getClientRects().length) return element.closest("#sidebar .row") || element;
       if (tab) return byId("tabs").querySelector(`[data-tab="${tab}"]`) || byId("tabs").querySelector('.tab[aria-selected="true"]');
-      const rows = byId("sidebar").querySelectorAll(".row");
-      return at >= 0 && byId("sidebar").getClientRects().length ? rows[Math.min(at, rows.length - 1)] : null;
+      const rows = [...byId("sidebar").querySelectorAll(".row")].filter(row => row.getClientRects().length);
+      return at >= 0 && byId("sidebar").getClientRects().length ? rows[Math.min(at, rows.length - 1)] || byId("side-filter") : null;
     };
   }
   const openMenuAt = (element, list) => {
@@ -3891,7 +3901,7 @@
     } else if (!list.length) {
       list.push({empty: "Nothing in history matches. Try a shorter word, or part of the address."});
     }
-    if (all.length && !query && !browser.privacy) list.push(clearRow());
+    if (canClear() && !query) list.push(clearRow());
     return list;
   }
   // Cheap to compute, and it changes whenever what the panel shows would.
@@ -3900,7 +3910,7 @@
     if (panel === "tabs") return head + JSON.stringify(lineRows(), (name, value) => name === "closeLine" ? undefined : value);
     if (panel === "bookmarks") return head + JSON.stringify(browser.bookmarks || []);
     const history = browser.history || [];
-    return head + JSON.stringify([history.length, history[0], history[history.length - 1], history.map(entry => entry.title).join("\u0001"), browser.closed, reopenLabel(), canReopen(), clearArmed, new Date().toDateString()]);
+    return head + JSON.stringify([history.length, history[0], history[history.length - 1], history.map(entry => entry.title).join("\u0001"), browser.closed, reopenLabel(), canReopen(), canClear(), clearArmed, new Date().toDateString()]);
   }
   function buildSidebar(side) {
     const head = make("div", "side-head"), group = make("div", "side-switch");
@@ -4476,8 +4486,8 @@
     const edit = (kind, entry) => () => { page.stale = true; openEditor(kind, entry); };
     const visited = (browser.history || []).length;
     body.append(make("h2", "", "Browsing history"),
-      setRow(visited >= 100 ? "The last 100 pages are in history, older ones are gone" : visited ? `${visited} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : "Clears the recently closed tabs and earlier windows too",
-        setButton(clearArmed ? "Press again: history, tabs, downloads" : "Clear history", "clear-history", clearHistory, visited > 0 && !browser.privacy)));
+      setRow(visited >= 100 ? "The last 100 pages are in history, older ones are gone" : visited ? `${visited} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : CLEARS,
+        setButton(clearArmed ? "Press again to clear it all" : "Clear history", "clear-history", clearHistory, canClear())));
     if (!browser.profileData) {
       body.append(make("h2", "", "Saved data"), make("p", "", browser.privacy ? "A privacy window keeps no saved passwords, cards or addresses." :
         "Armature cannot save passwords, cards or addresses on this system yet."));

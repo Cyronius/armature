@@ -1992,7 +1992,8 @@ impl Chrome {
             "downloads":downloads,
             "profileData":profile_data,
             "profileProblem":if privacy { "" } else { *data.problem.lock().unwrap() },
-            "canRestore":!data.previous.is_empty(),
+            // What closed in this run has its own command.
+            "canRestore":data.previous.len() > data.closed_now,
             "unclean":data.unclean && !data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty(),
             "canReopenWindow":!window.is_privacy() && data.closed_now > 0,
             "window":[self.window_size.get().0.round(), self.window_size.get().1.round()],
