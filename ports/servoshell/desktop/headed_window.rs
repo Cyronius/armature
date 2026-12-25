@@ -407,6 +407,13 @@ impl HeadedWindow {
         self.winit_window.focus_window();
     }
 
+    fn reload(&self, view: &WebView) {
+        match self.chrome.borrow().as_ref() {
+            Some(chrome) => chrome.reload(view),
+            None => view.reload(),
+        }
+    }
+
     pub(crate) fn focus_new_tab_address(&self, window: &ServoShellWindow) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             self.focus_chrome(window, true);
@@ -884,13 +891,13 @@ impl HeadedWindow {
                 || window.schedule_close(),
             )
             .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, 'R', || {
-                active_webview.reload()
+                self.reload(&active_webview)
             })
             .optional_shortcut(
                 self.chrome_has_focus(),
                 Modifiers::empty(),
                 Key::Named(NamedKey::F5),
-                || active_webview.reload(),
+                || self.reload(&active_webview),
             )
             // The page is asked first about these keys, but only while it has the keyboard.
             .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, '=', || {
@@ -1646,9 +1653,9 @@ impl PlatformWindow for HeadedWindow {
             .shortcut(CMD_OR_CONTROL, '0', || {
                 webview.set_page_zoom(1.0);
             })
-            .shortcut(CMD_OR_CONTROL, 'R', || webview.reload())
+            .shortcut(CMD_OR_CONTROL, 'R', || self.reload(webview))
             .shortcut(Modifiers::empty(), Key::Named(NamedKey::F5), || {
-                webview.reload()
+                self.reload(&webview)
             })
             // A page may use these keys itself (bold, for one), so they open panels only if it does not.
             .optional_shortcut(

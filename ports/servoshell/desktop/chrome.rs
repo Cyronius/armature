@@ -1581,7 +1581,12 @@ impl Chrome {
                     "dialog": dialog,
                     "id": id.to_string(),
                     "active": Some(id) == active,
-                    "url": view.url().map(|url| url.to_string()),
+                    // A new tab is one from the start, not only once the engine has loaded it.
+                    "url": opening.get(&id).filter(|url| {
+                        url.scheme() == "servo" &&
+                            view.load_status() != LoadStatus::Complete &&
+                            view.url().is_none_or(|url| url.as_str() == "about:blank")
+                    }).cloned().or_else(|| view.url()).map(|url| url.to_string()),
                     "title": short_title(&view),
                     "waiting": self.is_waiting(id),
                     "pending": self.navigations.borrow().get(&id)
@@ -1808,6 +1813,12 @@ impl Chrome {
                 .borrow_mut()
                 .move_before(view.id(), before);
         }
+    }
+
+    pub(crate) fn reload(&self, view: &WebView) {
+        self.dismiss_dialogs_for(view.id());
+        self.messages_shown.borrow_mut().remove(&view.id());
+        view.reload();
     }
 
     /// Load an address in a tab. The engine drops it while another is on its way, so it is kept
@@ -2571,9 +2582,7 @@ impl Chrome {
                 if let Some(view) =
                     target_view(window, &request["tab"]).or_else(|| window.active_webview())
                 {
-                    self.dismiss_dialogs_for(view.id());
-                    self.messages_shown.borrow_mut().remove(&view.id());
-                    view.reload();
+                    self.reload(&view);
                     window.set_needs_update();
                 }
             },

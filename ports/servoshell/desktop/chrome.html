@@ -1294,6 +1294,7 @@
   }
   function closeBar(returnFocus = true) {
     if (surface !== "bar") return;
+    if (view === "closing") send("keepOpen");
     input.blur();
     forgetEditor();
     if (!classic && (pinned || home)) {
@@ -2317,7 +2318,10 @@
     const login = shownDialog.kind === "login" && accept ?
       {username: byId("dialog-user").value, password: byId("dialog-password").value} : {};
     if (shownDialog.kind === "login") lastLogin = accept ? {tab: active()?.id, origin: shownDialog.origin, user: login.username, at: Date.now()} : null;
-    send("dialogResponse", {id: shownDialog.id, accept, value, index, selected, ...login, ...color});
+    const answer = {id: shownDialog.id, accept, value, index, selected, ...login, ...color};
+    // Some permissions fail unless the page has the keyboard when the answer comes.
+    if (accept && shownDialog.kind === "permission") { dialogSince = Date.now(); send("focusPage"); setTimeout(() => send("dialogResponse", answer), 80); }
+    else send("dialogResponse", answer);
     if (shownDialog.kind === "login") byId("dialog-password").value = "";
   }
   function choose(id) {
