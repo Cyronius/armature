@@ -185,6 +185,9 @@
   #home-mark svg { width: 20px; height: 20px; }
   body #bar.docked { z-index: 4; }
   #arrange { position: absolute; z-index: 2; top: 20px; right: 20px; display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 10px; border-radius: 6px; color: var(--dim); }
+  #board-privacy { position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 32px; padding: 4px 16px; border-top: 1px solid var(--line); background: var(--ground); color: var(--text); font-size: 12px; }
+  #board-privacy[hidden] { display: none; }
+  body.pinned #board-privacy { left: var(--drawer-width); }
   #arrange span { display: none; }
   body.wide #arrange span { display: inline; }
   #arrange:hover, #arrange[aria-pressed="true"] { background: var(--active); color: var(--text); }
@@ -612,6 +615,7 @@
   <main id="board" hidden aria-label="New tab"></main>
   <button type="button" class="tool" id="home-mark" hidden aria-label="Open the drawer" title="Armature (Alt)"></button>
   <button type="button" id="arrange" hidden aria-pressed="false"></button>
+  <div id="board-privacy" hidden></div>
   <div id="tray" hidden aria-label="Tiles"></div>
   <div id="classic" hidden>
     <div id="strip">
@@ -1835,7 +1839,7 @@
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       ["rename", "renameBookmark"].includes(view) ? ["Enter to save", "Esc to close"] :
       view === "closing" ? ["Arrows to move", "Enter to choose"] : docked ? [leave, "Arrows to move"] : ["Arrows to move", "Enter to open", "Ctrl+Enter for a new tab", leave];
-    if (browser.privacy) keys.push("Privacy mode: only downloads are saved");
+    if (browser.privacy) keys.unshift("Privacy window: only downloads are saved");
     byId("foot").replaceChildren(...(footNote ? [footNote] : list.length || view === "edit" ? keys : []).map(hint => make("span", "", hint)));
     byId("bar").classList.toggle("blank", classic && !list.length && view !== "edit");
     report();
@@ -1914,7 +1918,10 @@
     const to = from && byId("board").querySelector(`[data-id="${from.dataset.id}"]`);
     if (to) controls(to)[place]?.focus();
   }
+  const PRIVACY_WORDS = "Privacy window: its tabs, pages and searches are not saved. Files you download stay.";
   function drawBoard() {
+    byId("board-privacy").hidden = !browser.privacy;
+    byId("board-privacy").replaceChildren(iconNode("lock"), make("span", "", PRIVACY_WORDS));
     const element = byId("board");
     element.classList.toggle("arranging", arranging);
     element.replaceChildren();
@@ -2074,6 +2081,7 @@
   function refreshHome() {
     document.body.classList.toggle("home", boardHome());
     for (const id of ["board", "arrange"]) byId(id).hidden = !boardHome();
+    byId("board-privacy").hidden = !boardHome() || !browser.privacy;
     byId("home-mark").hidden = classic || !(home || settingsTab);
     // Leaving the board with nothing called up, the keyboard goes back to the page.
     if (!home && !settingsTab && idle()) send("focusPage");
@@ -3949,7 +3957,7 @@
       search.onclick = () => openBar("root", {address: ""});
       const privacy = make("p", "home-privacy");
       privacy.id = "home-privacy";
-      privacy.append(iconNode("lock"), make("span", "", "Privacy window: its tabs, pages and searches are not saved. Files you download stay."));
+      privacy.append(iconNode("lock"), make("span", "", PRIVACY_WORDS));
       const tiles = make("div", "home-tiles");
       tiles.id = "home-tiles";
       const activity = make("div", "home-activity");
