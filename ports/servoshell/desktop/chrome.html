@@ -2236,6 +2236,13 @@
       return;
     }
     const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
+    const aside = {ArrowRight: 1, ArrowLeft: -1}[event.key];
+    if (aside && (event.target === input ? !input.value : event.target.closest?.("#results button"))) {
+      const stops = [input, ...byId("row-" + selected)?.querySelectorAll("button") || []];
+      const to = stops[stops.indexOf(event.target) + aside];
+      if (to && stops.includes(event.target)) { event.preventDefault(); to.focus(); }
+      return;
+    }
     // A focused button takes its own Enter, except the site button, whose card is open under it.
     if (event.key === "Enter" && event.target instanceof HTMLButtonElement && !(view === "site" && event.target === byId("site"))) return;
     if (step) {
@@ -2291,7 +2298,7 @@
       if (to || event.shiftKey) return;
     }
     const page = !home && !settingsTab;
-    const roots = classic ? ["classic", ...(view === "edit" ? ["bar"] : []), "homepage", "settings"] : ["home-mark", "bar", "board", "arrange", "tray", "settings"];
+    const roots = docked && surface === "bar" && !pinned ? ["bar"] : classic ? ["classic", ...(view === "edit" ? ["bar"] : []), "homepage", "settings"] : ["home-mark", "bar", "board", "arrange", "tray", "settings"];
     const list = roots.flatMap(id => byId(id).matches("button") ? [byId(id)].filter(element => element.getClientRects().length) : stopsIn(byId(id)));
     moveFocus(list, event.shiftKey, page && (classic || pinned));
   });
