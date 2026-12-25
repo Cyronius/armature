@@ -18,7 +18,7 @@ The chrome WebView is hidden from devtools and WebDriver.
 
 | Function | Argument | When |
 |---|---|---|
-| `updateChrome(tabs)` | Array of tabs, in window order: `{id, active, url, title, loading, pending, failed, checked, back, forward, opener, icon, dialog}` | A tab changed. `loading` is true from the moment an address is asked for, and `pending` is that address until its page arrives. `failed` says that the tab shows an error page in place of `url`; `checked` that the shell knows. `icon` is a data URL or null. `dialog` is the tab's oldest open page dialog or null (see below). |
+| `updateChrome(tabs)` | Array of tabs, in window order: `{id, active, url, title, loading, pending, failed, checked, back, forward, opener, was, icon, dialog}` | A tab changed. `loading` is true from the moment an address is asked for, and `pending` is that address until its page arrives. `failed` says that the tab shows an error page in place of `url`; `checked` that the shell knows. `was` is the id a reopened tab had before it was closed. `icon` is a data URL or null. `dialog` is the tab's oldest open page dialog or null (see below). |
 | `updateBrowser(state)` | `{window: [width, height], drawer, board, lines, settings, systemTheme, bookmarks, history, downloads, closed, canReopen, canRestore, profileData, ...}` | Browser-wide state changed. `settings` is what the `settings` op last stored, or null. `systemTheme` is `"light"` or `"dark"`, and the state is sent again when the system changes it. `profileData` says whether this run keeps saved passwords, cards and addresses (see below). `origin` and `scheme` describe the active page and are null for anything but `http` and `https`. `distrusted` says that the engine refused this site's certificate and the user went on, so its identity is not confirmed. `privacy` marks a privacy window. `unclean` says that the last run ended early, and `previous` is `{windows, tabs}`, what `restoreTabs` would open. `downloads` lists this window's transfers, oldest first: `{name, url, status, active, path, bytes, finished}`, where `path` is set once the file is saved and `finished` is in milliseconds. |
 | `chromeEvent(event)` | `{type}`: `summon` (lone Alt), `dismiss` (press on the page), `corner` / `cornerLeave` (pointer at the top-left corner), `pointer` / `pointerUp` with `x`, `y` while the interface holds the pointer capture; `fieldMenu` with `{id, items}` for a right-click in one of the interface's own text fields | Input the shell saw outside the interface. The items of a field menu are `{label, enabled, index}`; answer with `dialogResponse` and keep the field focused, as the action applies to it. |
 | `finishChromeRequest(reply)` | `{id, result}` or `{id, error}` | Answer to a request that carried an `id`. |
@@ -94,11 +94,12 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `navigate` | `{url}` | Load in the active tab. |
 | `openTab` | `{url}` | Open a tab. |
 | `newTab`, `back`, `forward` | — | Commands for the active tab. |
-| `selectTab`, `closeTab` | `{tab}` | Show a tab and give its page the keyboard, or close it. |
+| `selectTab` | `{tab}` | Show a tab and give its page the keyboard. |
+| `closeTab` | `{tab, batch}` | Close a tab. Tabs closed with the same `batch`, an optional number, come back together with `reopenTab`. |
 | `newPrivacyWindow` | — | Open a privacy window. |
 | `reload` | `{tab}` optional | Reload a tab, or the active one. |
 | `moveTab` | `{tab, before}` | Put a tab in front of another in the window's order, or last when `before` is null. |
-| `reopenTab`, `restoreTabs` | — | Reopen the last closed tab with its history, or restore the previous session. |
+| `reopenTab`, `restoreTabs` | — | Reopen the last closed tab, or the last tabs closed together, with their history and in their old places, or restore the previous session. |
 | `fullscreen` | — | Toggle browser fullscreen. |
 | `pageScheme` | `{scheme: "light" \| "dark" \| "system"}` | The colour scheme pages see as `prefers-color-scheme`. `"system"` (or any other value) goes back to the system's. |
 | `bookmark` | — | Toggle a bookmark for the active tab. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one (never in a privacy window), and `bookmarked` whether it is already bookmarked. |

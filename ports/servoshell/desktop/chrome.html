@@ -916,16 +916,27 @@
       send("lines", {data});
     }
   }
+  const closedPlaces = new Map();   // closed tab -> the group and the parent it had
   function syncLines() {
     const live = new Set(tabs.map(tab => tab.id));
     for (const [id, entry] of placed) {
       if (live.has(id)) continue;
+      const own = groups.find(group => group.id === entry.group);
+      if (own) closedPlaces.set(id, {group: {...own, folded: false}, parent: entry.parent});
+      if (closedPlaces.size > 60) closedPlaces.delete(closedPlaces.keys().next().value);
       // A closed tab hands its branch to the tab it came from.
       for (const other of placed.values()) if (other.parent === id) other.parent = entry.parent;
       placed.delete(id);
     }
     let previous = null;
+    const again = new Map(tabs.filter(tab => tab.was && !placed.has(tab.id)).map(tab => [tab.was, tab.id]));
     for (const tab of tabs) {
+      const before = !placed.has(tab.id) && closedPlaces.get(tab.was);
+      if (before) {
+        // A reopened tab goes back to its group, which comes back too if it is gone.
+        if (!groups.some(group => group.id === before.group.id)) groups.push({...before.group});
+        placed.set(tab.id, {group: before.group.id, parent: live.has(before.parent) ? before.parent : again.get(before.parent) ?? null});
+      }
       if (!placed.has(tab.id)) {
         const opener = placed.get(tab.opener);
         let group, parent = null;
@@ -1069,8 +1080,13 @@
       placeTab(tab, group.id, after ? line[line.findIndex(entry => entry.id === over) + 1]?.id || null : over);
     } else if (target) moveTab(tab, Number(target.dataset.group) || 0);
   }
+  // Tabs closed at once come back at once with "Reopen closed tab".
+  function closeTogether(list) {
+    const batch = Date.now();
+    for (const tab of list) send("closeTab", {tab: tab.id, batch});
+  }
   function closeLine(group) {
-    for (const {tab} of members(group)) send("closeTab", {tab: tab.id});
+    closeTogether(members(group).map(({tab}) => tab));
   }
   // The route map is drawn a row at a time: each row holds its own station and the pieces of
   // line that pass through it, so the map scrolls and folds with the list.
@@ -1254,7 +1270,7 @@
     {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => send("newTab")},
     {label: "New privacy window", key: "Ctrl+Shift+P", icon: "lock", run: () => { closeBar(); send("newPrivacyWindow"); }},
     {label: "Close this tab", key: "Ctrl+W", icon: "close", when: () => active(), run: () => { const tab = active(); closeBar(); send("closeTab", {tab: tab.id}); }},
-    {label: "Close other tabs", icon: "close", when: () => tabs.length > 1, run: () => { const others = tabs.filter(tab => !tab.active); closeBar(); for (const tab of others) send("closeTab", {tab: tab.id}); }},
+    {label: "Close other tabs", icon: "close", when: () => tabs.length > 1, run: () => { const others = tabs.filter(tab => !tab.active); closeBar(); closeTogether(others); }},
     {label: "Reload", key: "Ctrl+R", icon: "reload", when: () => active(), run: () => { closeBar(); send("reload"); }},
     {label: "Back", key: "Alt+Left", icon: "back", when: () => active()?.back, run: () => { closeBar(); send("back"); }},
     {label: "Forward", key: "Alt+Right", icon: "forward", when: () => active()?.forward, run: () => { closeBar(); send("forward"); }},
@@ -3087,7 +3103,7 @@
       group && members(group).length > 1 && {icon: "route", title: "Move to a new group", run: () => moveTab(tab.id, 0)},
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
       {icon: "close", title: "Close tab", key: "Ctrl+W", run: () => send("closeTab", {tab: tab.id})},
-      others.length > 0 && {icon: "close", title: "Close other tabs", run: () => { for (const other of others) send("closeTab", {tab: other.id}); }},
+      others.length > 0 && {icon: "close", title: "Close other tabs", run: () => closeTogether(others)},
       browser.canReopen && {icon: "undo", title: "Reopen closed tab", key: "Ctrl+Shift+T", run: () => send("reopenTab")},
     ].filter(row => row !== false && row !== undefined);
   }

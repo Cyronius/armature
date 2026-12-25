@@ -1038,6 +1038,14 @@ fn open_with_desktop(path: &std::path::Path) {
     }
 }
 
+struct ClosedTab {
+    tab: Rc<SavedTab>,
+    id: String,
+    /// Its place in the window.
+    at: usize,
+    batch: u64,
+}
+
 pub(crate) struct Chrome {
     pub(crate) view: WebView,
     pub(crate) context: Rc<OffscreenRenderingContext>,
@@ -1049,7 +1057,11 @@ pub(crate) struct Chrome {
     last_state: RefCell<Value>,
     last_browser: RefCell<Value>,
     visits: RefCell<HashMap<String, String>>,
-    recently_closed: RefCell<Vec<Rc<SavedTab>>>,
+    recently_closed: RefCell<Vec<ClosedTab>>,
+    /// The number the interface gave the tabs it closes together, or 0.
+    closing_batch: Cell<u64>,
+    /// Reopened tabs, with the id each one had before.
+    reopened: RefCell<HashMap<WebViewId, String>>,
     /// Each tab's history as of the last update, for a tab that is closed and then reopened.
     tab_history: RefCell<HashMap<WebViewId, Option<Rc<SavedTab>>>>,
     /// Tabs that show an engine page in place of the address they asked for, with that address.
@@ -1133,6 +1145,8 @@ impl Chrome {
             last_browser: RefCell::new(Value::Null),
             visits: RefCell::new(HashMap::new()),
             recently_closed: RefCell::new(Vec::new()),
+            closing_batch: Cell::new(0),
+            reopened: RefCell::new(HashMap::new()),
             tab_history: RefCell::new(HashMap::new()),
             navigations: RefCell::new(HashMap::new()),
             failed: Rc::default(),
@@ -1302,6 +1316,7 @@ impl Chrome {
                     "back": view.can_go_back(),
                     "forward": view.can_go_forward(),
                     "opener": openers.get(&id).map(|opener| opener.to_string()),
+                    "was": self.reopened.borrow().get(&id),
                     "icon": icon,
                 })
             })
@@ -1429,7 +1444,7 @@ impl Chrome {
             "board":data.board,
             "settings":data.settings,
             "systemTheme":system_theme(window),
-            "closed":self.recently_closed.borrow().iter().rev().map(|tab| tab.url.as_str()).collect::<Vec<_>>(),
+            "closed":self.recently_closed.borrow().iter().rev().map(|closed| closed.tab.url.as_str()).collect::<Vec<_>>(),
             "previous":{"windows":data.previous.len(),
                 "tabs":data.previous.iter().map(|window| window.tabs.len()).sum::<usize>()},
         });
@@ -1439,33 +1454,51 @@ impl Chrome {
         }
     }
 
-    pub(crate) fn record_closed(&self, view: &WebView, privacy: bool) {
+    pub(crate) fn record_closed(&self, view: &WebView, at: usize, privacy: bool) {
         if privacy {
             return;
         }
         if let Some(url) = view.url().and_then(|url| web_url(url.as_str())) {
             let mut closed = self.recently_closed.borrow_mut();
-            if closed.len() == 20 {
+            if closed.len() == 60 {
                 closed.remove(0);
             }
             let saved = self.tab_history.borrow().get(&view.id()).cloned().flatten();
-            closed.push(saved.filter(|tab| tab.url == url).unwrap_or_else(|| {
+            let tab = saved.filter(|tab| tab.url == url).unwrap_or_else(|| {
                 Rc::new(SavedTab {
                     url,
                     past: Vec::new(),
                     future: Vec::new(),
                 })
-            }));
+            });
+            closed.push(ClosedTab {
+                tab,
+                id: view.id().to_string(),
+                at,
+                batch: self.closing_batch.get(),
+            });
         }
     }
 
     pub(crate) fn reopen_tab(&self, window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>) {
-        let closed = self.recently_closed.borrow_mut().pop();
-        if let Some(tab) = closed {
-            window.create_and_activate_toplevel_webview(
+        let mut batch = None;
+        loop {
+            let closed = self
+                .recently_closed
+                .borrow_mut()
+                .pop_if(|closed| batch.is_none_or(|batch| batch != 0 && closed.batch == batch));
+            let Some(closed) = closed else { return };
+            batch = Some(closed.batch);
+            let view = window.create_and_activate_toplevel_webview(
                 state.clone(),
-                crate::window::TopLevelWebViewCreationRequest::Restored(tab),
+                crate::window::TopLevelWebViewCreationRequest::Restored(closed.tab),
             );
+            self.reopened.borrow_mut().insert(view.id(), closed.id);
+            let before = window.webview_ids().get(closed.at).copied();
+            window
+                .webview_collection
+                .borrow_mut()
+                .move_before(view.id(), before);
         }
     }
 
@@ -2101,7 +2134,10 @@ impl Chrome {
                         window.activate_webview(view.id());
                         focus_page(window);
                     } else {
+                        self.closing_batch
+                            .set(request["batch"].as_u64().unwrap_or(0));
                         window.close_webview(view.id());
+                        self.closing_batch.set(0);
                     }
                 }
             },
