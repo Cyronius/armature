@@ -1272,6 +1272,13 @@ impl Chrome {
         }
     }
 
+    /// Whether the user pressed something on the page, or in its menu, a moment ago.
+    pub(crate) fn pressed_lately(&self) -> bool {
+        self.last_press
+            .get()
+            .is_some_and(|press| press.elapsed() < std::time::Duration::from_secs(5))
+    }
+
     pub(crate) fn show_dialog(&self, webview: WebViewId, dialog: PageDialog) {
         let id = self.next_dialog.get();
         self.next_dialog.set(id + 1);
@@ -1323,6 +1330,9 @@ impl Chrome {
         if let Some(index) = dialogs.iter().position(|(number, ..)| *number == id) {
             let (number, view, dialog) = dialogs.remove(index);
             drop(dialogs);
+            if matches!(dialog, PageDialog::ContextMenu(..)) {
+                self.last_press.set(Some(std::time::Instant::now()));
+            }
             if let Some(dialog) = dialog.respond(response) {
                 self.dialogs
                     .borrow_mut()

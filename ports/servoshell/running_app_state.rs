@@ -911,6 +911,19 @@ impl WebViewDelegate for RunningAppState {
             .openers
             .insert(webview.id(), parent_webview.id());
         window.add_webview(webview.clone());
+        // A tab nobody asked for stays in the background, where it cannot interrupt.
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        if let Some(headed) = platform_window.as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref() &&
+            !(chrome.pressed_lately() &&
+                window
+                    .active_webview()
+                    .is_some_and(|active| active.id() == parent_webview.id()))
+        {
+            webview.hide();
+            window.set_needs_update();
+            return;
+        }
         window.activate_webview(webview.id());
     }
 
