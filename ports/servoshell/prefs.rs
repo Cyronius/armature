@@ -853,6 +853,8 @@ fn parse_arguments_helper(args_without_binary: Args) -> ArgumentParsingResult {
         return ArgumentParsingResult::ErrorParsing;
     }
     if web_chrome {
+        // Out of these keys, the engine draws an icon a frame late, and a menu has more than ten.
+        preferences.image_key_batch_size = 200;
         // Sites such as GitHub rely on these features. Preserve explicit --pref overrides.
         for &pref in WEB_CHROME_PREFS {
             if !cmd_args

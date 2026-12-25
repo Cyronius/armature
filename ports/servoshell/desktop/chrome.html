@@ -803,9 +803,22 @@
     const encoded = JSON.stringify(wanted);
     if (encoded !== reported) {
       reported = encoded;
-      send("surface", wanted);
+      askSurface(wanted);
     }
   }
+  let surfaceTimer = 0;
+  function askSurface(wanted) {
+    send("surface", wanted);
+    // The shell waits for the frame with this change, which might not come.
+    clearTimeout(surfaceTimer);
+    surfaceTimer = setTimeout(() => send("surface", wanted), 400);
+  }
+  // The frame of the resize itself can still miss what was just opened, so the one after it counts.
+  let resizes = 0;
+  addEventListener("resize", () => {
+    const resize = ++resizes, last = next => requestAnimationFrame(() => { if (resize === resizes) next(); });
+    last(() => last(() => send("surfaceResized", {width: innerWidth, height: innerHeight})));
+  });
   function report() {
     if (classic) { reportClassic(); return; }
     document.body.classList.toggle("beside", beside());
@@ -824,7 +837,7 @@
     const encoded = JSON.stringify(wanted);
     if (encoded !== reported) {
       reported = encoded;
-      send("surface", wanted);
+      askSurface(wanted);
     }
   }
   function show(name, quiet) {
@@ -2890,16 +2903,6 @@
 
   // ---- the classic layout: tab strip, toolbar, bookmarks toolbar, menu
   const iconNode = name => { const holder = make("span"); holder.innerHTML = svg(name); return holder.firstChild; };
-  // The engine can lose a standing icon's picture when other icons are drawn, so they are made again.
-  let iconTimer = 0;
-  function refreshIcons() {
-    // Replacing the icon under a press would lose its click.
-    if (pressed) return;
-    for (const root of [byId("classic"), byId("homepage"), byId("settings")]) {
-      // The engine never un-hovers a button whose icon is replaced under the pointer.
-      if (!root.hidden) for (const icon of root.querySelectorAll("svg")) if (!icon.parentElement.matches(":hover")) icon.replaceWith(icon.cloneNode(true));
-    }
-  }
   // The window can take its new size after the shell announced it, and what is open is placed again then.
   addEventListener("resize", () => requestAnimationFrame(() => { if (classic) { renderClassic(); report(); } }));
   function reportClassic() {
@@ -2920,12 +2923,8 @@
     const wanted = {anchor: "left", width, height: "full", reserve: false, inset: {top, left: sideRoom()}, regions};
     const encoded = JSON.stringify(wanted);
     if (encoded !== reported) {
-      // The engine can lose a picture when a popup changes what is drawn. One refresh follows a
-      // burst of changes, since each one lays out the whole interface again.
-      clearTimeout(iconTimer);
-      iconTimer = setTimeout(refreshIcons, 120);
       reported = encoded;
-      send("surface", wanted);
+      askSurface(wanted);
     }
   }
   // Popups hang from the toolbar, or sit where the page asked for them, and never leave the window.
@@ -3020,7 +3019,7 @@
     pressAt = {x: event.clientX, y: event.clientY};
     if (event.button === 0 && field instanceof HTMLInputElement && field.selectionStart !== field.selectionEnd) field.setSelectionRange(field.selectionEnd, field.selectionEnd);
   }, true);
-  document.addEventListener("mouseup", () => { pressed = false; if (classic) setTimeout(refreshIcons); }, true);
+  document.addEventListener("mouseup", () => { pressed = false; }, true);
   input.addEventListener("focus", () => {
     if (!classic || surface === "bar") return;
     selectOnRelease = true;

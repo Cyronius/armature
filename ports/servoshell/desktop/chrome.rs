@@ -116,6 +116,20 @@ impl Surface {
         }
     }
 
+    /// Whether this surface shows something that `other` has no picture of.
+    fn appears_after(&self, other: &Self) -> bool {
+        !self.is_empty() && (!self.same_place(other) || self.regions != other.regions)
+    }
+
+    fn is_empty(&self) -> bool {
+        self.width == 0.0 || self.height == Some(0.0)
+    }
+
+    fn same_place(&self, other: &Self) -> bool {
+        !other.is_empty() &&
+            (self.centered, self.at, self.width) == (other.centered, other.at, other.width)
+    }
+
     /// The rectangle of this surface inside a window of the given size, as `(x, y, width,
     /// height)`. A surface never extends past the window.
     pub(crate) fn rect_in(&self, window_width: f32, window_height: f32) -> (f32, f32, f32, f32) {
@@ -572,6 +586,7 @@ struct ChromeDelegate {
     window: Weak<ServoShellWindow>,
     messages: Rc<Messages>,
     frame_ready: Rc<Cell<bool>>,
+    frames: Rc<Cell<u64>>,
 }
 
 impl WebViewDelegate for ChromeDelegate {
@@ -581,6 +596,7 @@ impl WebViewDelegate for ChromeDelegate {
 
     fn notify_new_frame_ready(&self, _: WebView) {
         self.frame_ready.set(true);
+        self.frames.set(self.frames.get() + 1);
         if let Some(window) = self.window.upgrade() {
             window.set_needs_repaint();
         }
@@ -623,8 +639,11 @@ impl WebViewDelegate for ChromeDelegate {
     fn show_console_message(&self, _: WebView, _: ConsoleLogLevel, message: String) {
         // Only the bundled, opaque-origin chrome WebView has this delegate.
         if let Some(body) = message.strip_prefix(PREFIX) &&
-            let Ok(request) = serde_json::from_str(body)
+            let Ok(mut request) = serde_json::from_str::<Value>(body)
         {
+            if request["op"] == "surface" || request["op"] == "surfaceResized" {
+                request["frame"] = json!(self.frames.get());
+            }
             self.messages.requests.borrow_mut().push(request);
         }
     }
@@ -1157,6 +1176,15 @@ pub(crate) struct Chrome {
     pub(crate) context: Rc<OffscreenRenderingContext>,
     /// The interface has a new frame to paint. Until it does, its last frame is drawn again as it is.
     pub(crate) frame_ready: Rc<Cell<bool>>,
+    /// How many frames the interface has drawn.
+    frames: Rc<Cell<u64>>,
+    /// The next surface, and the frame after which it is drawn.
+    next_surface: Cell<Option<(Surface, u64)>>,
+    empty_since: Cell<Option<(WebViewId, std::time::Instant)>>,
+    /// The size the interface was last asked to take.
+    laid_out: Cell<(f32, f32)>,
+    /// The last of those sizes that it has taken.
+    sized: Cell<(f32, f32)>,
     messages: Rc<Messages>,
     ready: Cell<bool>,
     pub(crate) address_focus_pending: Cell<bool>,
@@ -1240,6 +1268,7 @@ impl Chrome {
         }
         let messages = Rc::new(Messages::default());
         let frame_ready = Rc::new(Cell::new(true));
+        let frames = Rc::new(Cell::new(0));
         let view = WebViewBuilder::new(state.servo(), context.clone())
             .url(Url::parse(&data).expect("valid chrome data URL"))
             .hidpi_scale_factor(window.platform_window().hidpi_scale_factor())
@@ -1248,6 +1277,7 @@ impl Chrome {
                 window: Rc::downgrade(window),
                 messages: messages.clone(),
                 frame_ready: frame_ready.clone(),
+                frames: frames.clone(),
             }))
             .build();
         view.show();
@@ -1258,6 +1288,11 @@ impl Chrome {
         Self {
             view,
             frame_ready,
+            frames,
+            next_surface: Cell::new(None),
+            empty_since: Cell::new(None),
+            laid_out: Cell::default(),
+            sized: Cell::default(),
             context,
             messages,
             ready: Cell::new(false),
@@ -1314,6 +1349,68 @@ impl Chrome {
             .set(Some((std::time::Instant::now(), quit)));
         self.open_panel("closing");
         true
+    }
+
+    /// Whether the last page stays in the picture, because the tab has nothing of its own yet and
+    /// the interface does not cover it with a home page.
+    pub(crate) fn keeps_last_page(&self, view: &WebView, covered: bool) -> bool {
+        let empty = view.url().is_none_or(|url| {
+            url.as_str() == "about:blank" || url.as_str().starts_with("servo:newtab")
+        });
+        if covered || !empty {
+            self.empty_since.set(None);
+            return false;
+        }
+        let now = std::time::Instant::now();
+        let since = self.empty_since.get().filter(|(id, _)| *id == view.id());
+        let (id, since) = since.unwrap_or((view.id(), now));
+        self.empty_since.set(Some((id, since)));
+        since.elapsed() < std::time::Duration::from_millis(400)
+    }
+
+    /// The interface has its new size, so its next frame can be shown.
+    fn surface_resized(&self, size: (f64, f64), frame: u64) {
+        let laid_out = self.laid_out.get();
+        let same = |a: f64, b: f32| (a - f64::from(b)).abs() < 1.5;
+        if same(size.0, laid_out.0) && same(size.1, laid_out.1) {
+            self.sized.set(laid_out);
+        }
+        if let Some((surface, u64::MAX)) = self.next_surface.get() &&
+            self.sized.get() == laid_out
+        {
+            self.next_surface.set(Some((surface, frame)));
+        }
+    }
+
+    /// The surface to lay the interface out for, which can still wait for its frame.
+    pub(crate) fn surface_to_lay_out(&self) -> Surface {
+        let next = self.next_surface.get();
+        next.map_or_else(|| self.surface.get(), |(surface, _)| surface)
+    }
+
+    /// The next frames still show the interface at its last size.
+    pub(crate) fn wait_for_size(&self, width: f32, height: f32, resized: bool) {
+        self.laid_out.set((width, height));
+        if let Some((surface, frame)) = self.next_surface.get() {
+            let frame = match (resized, frame) {
+                (true, _) => u64::MAX,
+                // It has this size already, so any new frame will do.
+                (false, u64::MAX) if self.sized.get() == (width, height) => self.frames.get(),
+                _ => frame,
+            };
+            self.next_surface.set(Some((surface, frame)));
+        }
+    }
+
+    /// The surface to draw now, which changes together with the frame that belongs to it.
+    pub(crate) fn current_surface(&self) -> Surface {
+        if let Some((surface, frame)) = self.next_surface.get() &&
+            self.frames.get() > frame
+        {
+            self.next_surface.set(None);
+            self.surface.set(surface);
+        }
+        self.surface.get()
     }
 
     /// Whether a moment ago the user pressed something that brings a new tab to the front.
@@ -2208,9 +2305,33 @@ impl Chrome {
             Some("release") => self.capture.set(false),
             Some("surface") => {
                 let surface = Surface::from_request(&request);
-                if self.surface.replace(surface) != surface {
-                    window.set_needs_repaint();
+                let current = self.surface.get();
+                let pending = self.next_surface.take();
+                let waits = pending.map(|(surface, _)| surface);
+                if surface == current {
+                    return;
                 }
+                // Showing a popup's area before its first frame would flash an empty box. The
+                // interface asks again when no frame comes.
+                if surface.appears_after(&current) && waits != Some(surface) {
+                    // A new place needs the interface at its new size, not only a new frame.
+                    let frame = if pending.is_some_and(|(_, frame)| frame == u64::MAX) ||
+                        !surface.same_place(&current)
+                    {
+                        u64::MAX
+                    } else {
+                        request["frame"].as_u64().unwrap_or_default()
+                    };
+                    self.next_surface.set(Some((surface, frame)));
+                } else {
+                    self.surface.set(surface);
+                }
+                window.set_needs_repaint();
+            },
+            Some("surfaceResized") => {
+                let size = |side: &str| request[side].as_f64().unwrap_or_default();
+                let frame = request["frame"].as_u64().unwrap_or_default();
+                self.surface_resized((size("width"), size("height")), frame);
             },
             Some("openTab") => {
                 if let Some(url) = requested_url(&request, state) {

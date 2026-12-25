@@ -287,6 +287,7 @@ impl Gui {
         context.run(winit_window, |ctx| {
             *chrome_surface_rect = egui::Rect::NOTHING;
             chrome_regions.clear();
+            let window_rect = ctx.available_rect_before_wrap();
 
             if let Some(chrome) = headed_window.chrome().as_ref() &&
                 !headed_window.is_chrome_hidden()
@@ -297,8 +298,9 @@ impl Gui {
                 chrome
                     .window_size
                     .set((available.width(), available.height()));
-                let surface = chrome.surface.get();
-                let (x, y, width, height) = surface.rect_in(available.width(), available.height());
+                let surface = chrome.current_surface();
+                let next = chrome.surface_to_lay_out();
+                let (x, y, width, height) = next.rect_in(available.width(), available.height());
                 let chrome_rect = egui::Rect::from_min_size(
                     pos2(available.min.x + x, available.min.y + y),
                     egui::vec2(width, height),
@@ -331,8 +333,9 @@ impl Gui {
                     if resized {
                         chrome.view.resize(size);
                     }
+                    chrome.wait_for_size(width, height, resized);
                     // Repaint the interface only when it has a new frame, not on every page frame.
-                    if chrome.frame_ready.take() || resized {
+                    if chrome.frame_ready.take() || (resized && next == surface) {
                         chrome
                             .context
                             .make_current()
@@ -340,7 +343,13 @@ impl Gui {
                         chrome.view.paint();
                         chrome.context.present();
                     }
-                    *chrome_surface_rect = chrome_rect;
+                    let drawn = surface.rect_in(available.width(), available.height());
+                    let has_picture = drawn == (x, y, width, height);
+                    *chrome_surface_rect = if has_picture {
+                        chrome_rect
+                    } else {
+                        egui::Rect::NOTHING
+                    };
                     chrome_regions.extend(
                         surface
                             .regions_in(available.width(), available.height())
@@ -354,6 +363,10 @@ impl Gui {
                     );
                 } else {
                     *chrome_surface_rect = egui::Rect::NOTHING;
+                    // The engine announces a frame again and again until it is painted.
+                    if chrome.frame_ready.take() && chrome.context.make_current().is_ok() {
+                        chrome.view.paint();
+                    }
                 }
                 if let Some(tree_id) = chrome.view.accesskit_tree_id() {
                     ctx.accesskit_node_builder(Id::new(chrome.view.id()), |node| {
@@ -421,7 +434,20 @@ impl Gui {
                 ))
             }
 
-            window.repaint_webviews();
+            let keeps_last_page = window.webviews().len() > 1 &&
+                window.active_webview().is_some_and(|view| {
+                    let chrome = headed_window.chrome();
+                    let covered = chrome_regions.iter().any(|region| {
+                        region.width() >= window_rect.width() &&
+                            region.height() >= window_rect.height()
+                    });
+                    chrome
+                        .as_ref()
+                        .is_some_and(|chrome| chrome.keeps_last_page(&view, covered))
+                });
+            if !keeps_last_page {
+                window.repaint_webviews();
+            }
 
             paint_webview(ctx, available_rect, rendering_context);
 

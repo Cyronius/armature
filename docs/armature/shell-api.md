@@ -89,6 +89,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 |---|---|---|
 | `ready` | — | The interface is loaded and can receive messages. |
 | `surface` | `{anchor: "left" \| "center" \| "at", x, y, width, height: number \| "full", reserve, regions, inset}` | The rectangle the interface draws in, at the top of the window, or with `anchor: "at"` at `x`, `y` (moved back inside the window near an edge). Opaque. `reserve` lays the page out beside it. Width 0 draws nothing. `regions` and `inset` are optional; see below. |
+| `surfaceResized` | `{width, height}` | The size of the document in CSS pixels, sent after each `resize` event. Something new on the surface shows with the first frame after it. |
 | `capture` / `release` | — | Start or stop receiving `pointer` events while dragging outside the surface. |
 | `focusChrome` / `focusPage` | — | Move keyboard focus to the interface or back to the page. |
 | `navigate` | `{url, search}` | Load in the active tab. With `search`, text that is not a web address goes to the default search engine; without it, the shell decides what the text is. |
