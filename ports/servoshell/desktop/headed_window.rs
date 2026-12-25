@@ -821,6 +821,9 @@ impl HeadedWindow {
                 active_webview.toggle_webrender_debugging(WebRenderDebugOption::Profiler);
             })
             .shortcut(CMD_OR_ALT, Key::Named(NamedKey::ArrowRight), || {
+                if !active_webview.can_go_forward() {
+                    return;
+                }
                 self.dismiss_embedder_controls_for_webview(active_webview.id());
                 window.queue_user_interface_command(UserInterfaceCommand::Forward);
             })
@@ -833,6 +836,9 @@ impl HeadedWindow {
                 },
             )
             .shortcut(CMD_OR_ALT, Key::Named(NamedKey::ArrowLeft), || {
+                if !active_webview.can_go_back() {
+                    return;
+                }
                 self.dismiss_embedder_controls_for_webview(active_webview.id());
                 window.queue_user_interface_command(UserInterfaceCommand::Back);
             })
