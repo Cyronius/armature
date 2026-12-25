@@ -522,7 +522,8 @@ between: the plain keys are Slate, the `daylight-` keys are Daylight.
   search box, dialog inputs, the track of a switch and of a segmented control, and the Chromeless tray.
 - **Edge** (`line`): dividers between regions (under the toolbar, beside the sidebar), the ring around the selected tab, card borders, and the edge of a Chromeless surface.
 - **Strong Edge** (`line-strong`): the edge that has to be seen. Every Classic popup's border, the ring around a
-  list's selected row, scrollbar thumbs, the border of every field that takes text (address, dialog, editor, drawer), of the
+  list's selected row, the current row of the sidebar, a pressed toolbar button, the chosen segment, panel and
+  Settings section, scrollbar thumbs, the border of every field that takes text (address, dialog, editor, drawer), of the
   sidebar filter, the home search box, switches, segmented controls and Settings buttons, key caps, and the dashed
   outlines of arranging mode.
 - **Text** (`text`), **Dim** (`dim`) for icons, unselected tabs and secondary controls, **Faint** (`faint`) for
@@ -907,9 +908,19 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   never while the keyboard is in the interface.
 - **Links for other apps:** a pressed mail, telephone or meeting link asks first, and names the app and the person or
   place. Every other kind leaves the page as it is, and a notice says so.
-- **Files that a page saves:** one without a press and ten after a press. A notice says that the rest were stopped.
+- **Files that a page saves:** one without a press and ten after a press, also when the page opens a file that cannot
+  be shown. A notice says that the rest were stopped.
+- **What a press is:** a mouse press, a touch, a screen reader's press, Enter or Space in the page.
+- **Questions that a stray key could answer:** a Bluetooth, passkey or other-app question starts on Cancel, and no
+  device is chosen in advance.
+- **Stopped messages:** a notice says that the page cannot show messages until it loads again.
+- **Failed downloads:** the row gives the reason in plain words, and its tip keeps the words of the error.
+- **Removal is not the first stop:** in Bookmarks, the row that removes the bookmark of this page stands under the list.
 - **Rows with buttons:** a row's accessible name leaves out its buttons, and its description lists them.
-- **Held keys:** a held Ctrl+W, T, N or Shift+P acts once.
+- **Held keys:** a held Ctrl+W, T, N or Shift+P acts once, and so do Delete on a tab and Enter on a row.
+- **Start:** the page and the interface appear together. Until then the window shows the ground of the theme.
+- **Automatic theme:** it follows the system, also when the system changes while the window is open.
+- **Many pages of history:** the removal of a whole site asks first, and "Keep them" comes first.
 - **What the strip would show:** Chromeless says in the site tag that a tab opened behind, or that one waits for an answer.
 - **Addresses on their way:** a restart or a reopened window goes on to an address that had not answered yet.
 - **The sidebar over a narrow window** opens and closes for that window alone.
