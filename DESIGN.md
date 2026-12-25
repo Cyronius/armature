@@ -520,9 +520,9 @@ between: the plain keys are Slate, the `daylight-` keys are Daylight.
   and segment, and plain dialog buttons.
 - **Field** (`field`): where text is typed or a value is set: the address field, the sidebar's filter, the home
   search box, dialog inputs, the track of a switch and of a segmented control, and the Chromeless tray.
-- **Edge** (`line`): dividers between regions (under the toolbar, beside the sidebar), the ring around the selected tab, card borders, scrollbar thumbs, and the edge of a Chromeless surface.
+- **Edge** (`line`): dividers between regions (under the toolbar, beside the sidebar), the ring around the selected tab, card borders, and the edge of a Chromeless surface.
 - **Strong Edge** (`line-strong`): the edge that has to be seen. Every Classic popup's border, the ring around a
-  list's selected row, the border of every field that takes text (address, dialog, editor, drawer), of the
+  list's selected row, scrollbar thumbs, the border of every field that takes text (address, dialog, editor, drawer), of the
   sidebar filter, the home search box, switches, segmented controls and Settings buttons, key caps, and the dashed
   outlines of arranging mode.
 - **Text** (`text`), **Dim** (`dim`) for icons, unselected tabs and secondary controls, **Faint** (`faint`) for
@@ -773,7 +773,11 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
   Edge rules between groups. It scrolls when taller than the window less 100px.
 - **Page menus and dialogs:** a context menu or `<select>` list is 200px to 360px wide (480px for a list), with
   28px items at 5px corners that take Active when hovered or selected; the chosen option is in 600. A dialog is
-  440px wide with 16px padding.
+  440px wide with 16px padding. A page's question never takes a key press meant for something else: while the bar or
+  a menu is open it waits, and while another field of the interface has the keyboard it opens without taking it. A
+  press or a shortcut in the interface closes a page's menu, list or picker.
+- **Field menu:** Cut, Copy, Paste and Select all on a right-click in one of the interface's own fields. Built as a
+  page menu, 140px or wider, and the field keeps the keyboard.
 - **Theme card:** Raised, a 1px Edge, 8px corners, 5px padding, in a grid four across, or two across under
   630px of room, so a band of four never breaks three and one. It holds
   a 96px drawing of the frame in that theme's own colours and a 13px name in 600. Hover: Strong Edge. Chosen: a
@@ -790,7 +794,8 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 - **Address field:** 32px, Field, a 1px Strong Edge, 8px corners, 14px text. Site information at its start and the
   bookmark star at its end, as 26px buttons, each shown only when it applies. Focus: the border turns Accent and
   gains a 1px Accent ring. The site button turns into the spinner while the page loads. A sign-in written into an
-  address is never shown.
+  address is never shown. Text that was typed and not sent stays with its tab when another tab is shown. A site whose
+  certificate was refused and then accepted by hand gets the information icon in Attention, never the lock.
 - **Find (both layouts):** typed in the address field or the bar, with the count and two arrow buttons at the
   field's end, so nothing covers the page. Only a search with no match opens a list.
 - **Suggestions dropdown:** the Command Bar's results under the address field, with no entry strip of its own.

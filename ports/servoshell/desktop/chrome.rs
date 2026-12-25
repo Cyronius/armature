@@ -228,7 +228,8 @@ impl PageDialog {
     }
 
     /// What the interface needs to draw the dialog. Message text comes from the page.
-    fn describe(&self) -> Value {
+    /// `own` is true for a menu of the interface itself.
+    fn describe(&self, own: bool) -> Value {
         match self {
             Self::Simple(dialog) => {
                 let (kind, value) = match dialog {
@@ -237,6 +238,33 @@ impl PageDialog {
                     SimpleDialog::Prompt(prompt) => ("prompt", Some(prompt.current_value())),
                 };
                 json!({ "kind": kind, "message": dialog.message(), "value": value })
+            },
+            // The interface's own fields have no page to go back to, so only the editing items count.
+            Self::ContextMenu(menu, _) if own => {
+                let items: Vec<_> = menu
+                    .items()
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, item)| match item {
+                        ContextMenuItem::Item {
+                            label,
+                            action,
+                            enabled,
+                        } if matches!(
+                            action,
+                            ContextMenuAction::Cut |
+                                ContextMenuAction::Copy |
+                                ContextMenuAction::Paste |
+                                ContextMenuAction::SelectAll
+                        ) =>
+                        {
+                            let label = menu_wording(*action, label).0;
+                            Some(json!({ "label": label, "enabled": enabled, "index": index }))
+                        },
+                        _ => None,
+                    })
+                    .collect();
+                json!({ "type": "fieldMenu", "items": items })
             },
             Self::ContextMenu(menu, (x, y)) => {
                 let info = menu.element_info();
@@ -1032,6 +1060,8 @@ pub(crate) struct Chrome {
     /// Dialogs pages have open, oldest first, each with the number the interface answers it by.
     dialogs: RefCell<Vec<(u64, WebViewId, PageDialog)>>,
     next_dialog: Cell<u64>,
+    /// The newest menu of the interface's own fields that was handed to it.
+    field_menu: Cell<u64>,
 }
 
 impl Chrome {
@@ -1096,6 +1126,7 @@ impl Chrome {
             proxy,
             dialogs: RefCell::new(Vec::new()),
             next_dialog: Cell::new(1),
+            field_menu: Cell::new(0),
         }
     }
 
@@ -1178,6 +1209,9 @@ impl Chrome {
         // when its tab stops being the active one.
         let mut pages = self.dialog_pages.borrow_mut();
         self.dialogs.borrow_mut().retain(|(number, id, dialog)| {
+            if *id == self.view.id() {
+                return dialog.is_popup();
+            }
             let Some(view) = window.webview_by_id(*id) else {
                 return false;
             };
@@ -1221,7 +1255,7 @@ impl Chrome {
                         .iter()
                         .find(|(_, view, _)| *view == id)
                         .map(|(number, _, dialog)| {
-                            let mut description = dialog.describe();
+                            let mut description = dialog.describe(false);
                             description["id"] = json!(number);
                             description
                         });
@@ -1244,7 +1278,20 @@ impl Chrome {
                 })
             })
             .collect();
+        let field_menu = dialogs
+            .iter()
+            .rev()
+            .find(|(number, view, _)| *view == self.view.id() && *number > self.field_menu.get())
+            .map(|(number, _, dialog)| {
+                self.field_menu.set(*number);
+                let mut event = dialog.describe(true);
+                event["id"] = json!(number);
+                event
+            });
         drop(dialogs);
+        if let Some(event) = field_menu {
+            self.deliver("chromeEvent", &event);
+        }
         for (index, patch) in self.transfer_events.try_iter() {
             if let (Some(transfer), Some(patch)) = (
                 self.transfers.borrow_mut().get_mut(index),

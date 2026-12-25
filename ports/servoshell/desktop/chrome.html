@@ -131,6 +131,10 @@
   .row:not(:hover):not([aria-selected="true"]):not(:focus-visible):not(:focus-within) .act:not(.shown) { visibility: hidden; }
   #finder { display: flex; align-items: center; gap: 2px; flex: none; order: 9; }
   #find-count { padding: 0 6px; font-size: 12px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #fieldmenu { position: fixed; z-index: 10; min-width: 140px; padding: 4px; border: 1px solid var(--line-strong); background: var(--ground); }
+  #fieldmenu button { display: block; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; text-align: left; }
+  #fieldmenu button:hover { background: var(--active); }
+  #fieldmenu button:disabled { background: transparent; color: var(--disabled); }
   #tip { position: fixed; z-index: 9; max-height: 77px; overflow: hidden; max-width: min(320px, 100vw); padding: 4px 8px; border: 1px solid var(--line-strong); background: var(--ground); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; pointer-events: none; }
   #results:empty, #foot:empty { display: none; }
   .hint { margin-left: 6px; color: var(--faint); }
@@ -611,6 +615,7 @@
   </div>
   <main id="homepage" hidden aria-label="New tab"></main>
   <main id="settings" hidden aria-label="Settings"></main>
+  <div id="fieldmenu" role="menu" aria-label="Edit" hidden></div>
   <div id="tip" role="tooltip" hidden></div>
 </div>
 <script>
@@ -788,6 +793,8 @@
       surface === "bar" && docked ?
       {anchor: "left", width: drawerWidth, height: "full", reserve: pinned} :
       {anchor: surface === "bar" || surface === "dialog" ? "center" : "left", width: Math.ceil(rect.width), height: Math.ceil(rect.height)};
+    // The bar can be shorter than the menu of its field.
+    if (!byId("fieldmenu").hidden && typeof wanted.height === "number") wanted.height = Math.max(wanted.height, Math.ceil(byId("fieldmenu").getBoundingClientRect().bottom));
     const encoded = JSON.stringify(wanted);
     if (encoded !== reported) {
       reported = encoded;
@@ -2688,7 +2695,7 @@
     if (!home && !settingsTab) {
       regions = [{x: 0, y: 0, width, height: top}];
       if (left) regions.push({x: 0, y: top, width: left, height: height - top});
-      for (const id of ["bar", "dialog", "appmenu", "tip"]) {
+      for (const id of ["bar", "dialog", "appmenu", "tip", "fieldmenu"]) {
         const rect = byId(id).getBoundingClientRect();
         if (rect.width && rect.height) regions.push({x: Math.floor(rect.left), y: Math.floor(rect.top), width: Math.ceil(rect.width), height: Math.ceil(rect.height)});
       }
@@ -2736,12 +2743,49 @@
     byId("crumb").hidden = byId("finder").hidden = true;
     document.body.classList.remove("viewing");
   }
-  let selectOnRelease = false, pressed = false;
+  let selectOnRelease = false, pressed = false, pressAt = {x: 0, y: 0};
+  // ---- the menu of a text field. The field keeps the keyboard, so what is typed there stays.
+  let fieldMenu = null;
+  function closeFieldMenu(index = null) {
+    if (!fieldMenu) return;
+    send("dialogResponse", {id: fieldMenu, accept: index !== null, index});
+    fieldMenu = null;
+    byId("fieldmenu").hidden = true;
+    report();
+  }
+  function openFieldMenu(id, items) {
+    closeFieldMenu();
+    fieldMenu = id;
+    if (!items.some(item => item.enabled)) { closeFieldMenu(); return; }
+    const menu = byId("fieldmenu");
+    menu.replaceChildren(...items.map(item => {
+      const button = make("button", "", item.label);
+      button.type = "button";
+      button.tabIndex = -1;
+      button.disabled = !item.enabled;
+      button.setAttribute("role", "menuitem");
+      button.onclick = () => closeFieldMenu(item.index);
+      return button;
+    }));
+    menu.hidden = false;
+    const rect = menu.getBoundingClientRect(), room = byId(surface === "bar" && !classic ? "bar" : "classic").getBoundingClientRect();
+    const width = classic || boardHome() || settingsTab ? windowWidth : room.width || windowWidth;
+    menu.style.left = Math.max(0, Math.min(width - rect.width, pressAt.x)) + "px";
+    menu.style.top = Math.max(0, Math.min((windowHeight || innerHeight) - rect.height, pressAt.y)) + "px";
+    report();
+  }
+  document.addEventListener("mousedown", event => { if (!byId("fieldmenu").contains(event.target)) closeFieldMenu(); }, true);
+  document.addEventListener("keydown", event => {
+    if (!fieldMenu) return;
+    closeFieldMenu();
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); }
+  }, true);
   document.addEventListener("mousedown", event => {
     pressed = true;
     // The engine deletes a selection that is pressed on, so a press collapses it first.
     const field = event.target;
-    if (field instanceof HTMLInputElement && field.selectionStart !== field.selectionEnd) field.setSelectionRange(field.selectionEnd, field.selectionEnd);
+    pressAt = {x: event.clientX, y: event.clientY};
+    if (event.button === 0 && field instanceof HTMLInputElement && field.selectionStart !== field.selectionEnd) field.setSelectionRange(field.selectionEnd, field.selectionEnd);
   }, true);
   document.addEventListener("mouseup", () => { pressed = false; if (classic) setTimeout(refreshIcons); }, true);
   input.addEventListener("focus", () => {
@@ -2766,7 +2810,7 @@
     const inside = id => byId(id).contains(event.target);
     downloadsWereOpen = !byId("appmenu").hidden && menuAt?.id === "downloads" && inside("downloads-button");
     if (!byId("appmenu").hidden && !inside("appmenu") && !inside("menu-button")) closeMenu(false);
-    if (surface === "bar" && view !== "edit" && !inside("bar") && !inside("urlbar")) closeBar(false);
+    if (surface === "bar" && view !== "edit" && !inside("bar") && !inside("urlbar") && !inside("fieldmenu")) closeBar(false);
   }, true);
   document.addEventListener("keydown", event => {
     if (classic && event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "b") {
@@ -4000,7 +4044,9 @@
       {icon: "close", title: "Not now", run: () => {}}],
       {x: Math.round(rect.right) - 300, y: 81, id: "bookmarked"});
   }
-  window.chromeEvent = ({type, x}) => {
+  window.chromeEvent = ({type, x, id, items}) => {
+    if (type === "fieldMenu") { openFieldMenu(id, items); return; }
+    if (type === "dismiss" || type === "summon") closeFieldMenu();
     if (type === "dismiss" && surface === "dialog") closeMenu();
     if (type === "dismiss" || type === "summon") hideTip();
     // The page has the keyboard now, so no control here keeps a focus ring.
