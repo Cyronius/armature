@@ -1776,12 +1776,12 @@
       }
       list.push(...lineRows());
       list.push({icon: "plus", title: classic ? "New tab group" : "New line", kind: "newline", run: newLine});
-      // In the drawer these stay in place under the lines, unless the window is too short to
-      // leave the lines room: then they scroll with the rest.
+      // In the drawer these stay in place under the lines. A short window keeps only the way to the rest.
       const always = [commandRow(COMMANDS[0]), {label: "Armature"}, ...COMMANDS.filter(command => command.more).map(commandRow),
         {icon: "search", title: "All commands", more: true, run: () => openBar("commands")}];
-      const pinnedFoot = docked && (windowHeight || 800) >= 620;
-      list.push(...always.map(row => pinnedFoot ? {...row, fixed: true} : row));
+      const height = windowHeight || 800, kept = ["New tab", "Settings", "All commands"];
+      const stays = row => docked && (height >= 620 || (height >= 360 && kept.includes(row.title)));
+      list.push(...always.filter(row => !stays(row)), ...always.filter(stays).map(row => ({...row, fixed: true})));
     } else {
       const open = tabs.filter(tab => matches(query, tab.title, tab.url)).map(tabRow);
       // Whoever asked for the tab list wants a tab first, and a search only failing that.
