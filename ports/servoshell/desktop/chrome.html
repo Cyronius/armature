@@ -2717,7 +2717,7 @@
     shownDialog = null;
     show("", true);
     if (pinned) openBar("root", {dock: true, focus: false});
-    else { report(); send("focusPage"); updateTag(); }
+    else { report(); if (!home && !settingsTab) send("focusPage"); updateTag(); }
   }
   byId("dialog-ok").onclick = () => answerDialog(true);
   byId("dialog-cancel").onclick = () => answerDialog(false);
