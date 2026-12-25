@@ -1215,6 +1215,7 @@
     dismissPopup();
     if (name === "find" && view === "find" && surface === "bar" && input.value) { input.focus(); input.select(); return; }
     if (classic) closeMenu(false);
+    if (name !== "root") keepDraft();
     view = name;
     listTabs = tabs;
     pristine = Boolean(address);
@@ -1234,15 +1235,18 @@
     if (input.value && mark) input.select();
   }
   function openDrawer() {
-    const value = drafts.get(active()?.id)?.text;
-    drafts.delete(active()?.id);
-    openBar("root", {dock: true, value});
+    openBar("root", {dock: true, value: takeDraft()});
   }
   let renaming = null, bookmarkRenamed = null;
   const openRename = group => { renaming = group; openBar("rename", {value: group.name || suggestedName(members(group))}); };
   // In Classic a finished task gives the field back to the page's address.
   const doneNaming = () => classic ? closeBar() : openBar("root");
-  const backToRoot = () => openBar("root", {address: classic ? addressOf(active()) : ""});
+  const backToRoot = () => classic ? openAddress() : openBar("root", {value: takeDraft()});
+  function takeDraft() {
+    const text = drafts.get(active()?.id)?.text;
+    drafts.delete(active()?.id);
+    return text;
+  }
   function applyDock() {
     byId("bar").classList.toggle("docked", docked);
     for (const id of ["mark", "pin", "edge"]) byId(id).hidden = !docked;
@@ -1732,12 +1736,13 @@
       into.append(rowElement(row, index++));
     }
     held?.(input);
+    syncUnsent();
     if (asked !== rowsDrawn) {
       rowsDrawn = asked;
       results.scrollTop = 0;
       if (selected > 0) byId("row-" + selected)?.scrollIntoView({block: "nearest"});
     }
-    input.setAttribute("aria-activedescendant", rows.length ? "row-" + selected : "");
+    input.setAttribute("aria-activedescendant", rows.length && selected >= 0 ? "row-" + selected : "");
     input.setAttribute("aria-expanded", String(surface === "bar" && rows.length > 0));
     const leave = view === "root" ? "Esc to close" : "Backspace to go back";
     const keys = view === "find" && rows.length ? ["Enter to search the web", "Esc to close"] : view === "find" ? ["Enter for the next match", "Shift+Enter for the previous", "Esc to close"] :
@@ -2936,6 +2941,7 @@
     byId("ghost").hidden = Boolean(input.value);
     byId("crumb").hidden = byId("finder").hidden = true;
     document.body.classList.remove("viewing");
+    syncUnsent();
   }
   let selectOnRelease = false, pressed = false, pressAt = {x: 0, y: 0};
   // ---- the menu of a text field. The field keeps the keyboard, so what is typed there stays.
@@ -3175,6 +3181,14 @@
       openMenuAt(element, list());
     });
   }
+  // Typed text that was not sent does not name the page, so the page's lock and star go away.
+  const unsent = () => classic && (surface === "bar" ? view === "root" && !pristine && Boolean(input.value.trim()) : drafts.has(active()?.id));
+  let unsentShown = false;
+  function syncUnsent() {
+    if (unsent() === unsentShown) return;
+    unsentShown = unsent();
+    renderClassic();
+  }
   function renderClassic() {
     if (!classic || lineDrag?.active) return;
     const tab = active();
@@ -3184,16 +3198,17 @@
     renderStrip();
     const plain = Boolean(browser.origin) && browser.scheme === "http", unsure = plain || Boolean(browser.distrusted && !tab?.failed);
     const site = byId("site");
-    site.innerHTML = tab?.loading ? SPIN : svg(home ? "search" : settingsTab ? "settings" : !browser.origin ? "page" : tab?.failed || browser.distrusted ? "info" : plain ? "unlocked" : "lock");
-    site.style.color = unsure ? "var(--attention)" : "";
-    site.title = tab?.loading ? "Loading" : onFile() ? "A file on this computer" : home || settingsTab || !browser.origin ? "Armature" : tab?.failed ? "This page was not loaded" : connectionText();
+    const waits = unsent();
+    site.innerHTML = tab?.loading ? SPIN : svg(home || waits ? "search" : settingsTab ? "settings" : !browser.origin ? "page" : tab?.failed || browser.distrusted ? "info" : plain ? "unlocked" : "lock");
+    site.style.color = unsure && !waits ? "var(--attention)" : "";
+    site.title = waits ? "This address is not open yet" : tab?.loading ? "Loading" : onFile() ? "A file on this computer" : home || settingsTab || !browser.origin ? "Armature" : tab?.failed ? "This page was not loaded" : connectionText();
     byId("zoom").hidden = !onPage() || zoomOf(tab) === 100;
     byId("zoom").textContent = zoomOf(tab) + "%";
     byId("zoom").title = "Zoom back to actual size (Ctrl+0)";
     byId("zoom").setAttribute("aria-label", `Zoom ${zoomOf(tab)}%, back to actual size`);
     const star = byId("star");
     const starLabel = browser.bookmarked ? "Remove bookmark" : "Bookmark this page";
-    star.hidden = !browser.canBookmark || home || settingsTab;
+    star.hidden = !browser.canBookmark || home || settingsTab || waits;
     star.title = starLabel + " (Ctrl+D)";
     star.setAttribute("aria-label", starLabel);
     star.setAttribute("aria-pressed", String(Boolean(browser.bookmarked)));
@@ -4241,7 +4256,9 @@
     // An untouched address field belongs to the tab it was opened on.
     const moved = shownTab !== (active()?.id ?? null), left = tabs.find(tab => tab.id === shownTab);
     shownTab = active()?.id ?? null;
-    for (const [id, draft] of drafts) if (tabs.find(tab => tab.id === id)?.url !== draft.url) drafts.delete(id);
+    // A page can change the end of its own address at any time, and that is no reason to lose text.
+    const place = url => (url || "").split(/[?#]/)[0];
+    for (const [id, draft] of drafts) if (place(tabs.find(tab => tab.id === id)?.url) !== place(draft.url)) drafts.delete(id);
     if (moved && classic) {
       if (view === "edit") send("focusChrome");
       else {
@@ -4452,8 +4469,7 @@
       if (mark && !home) input.select();
       return;
     }
-    const draft = drafts.get(active()?.id)?.text;
-    drafts.delete(active()?.id);
+    const draft = takeDraft();
     openBar("root", {address: draft || addressOf(active()), mark});
     if (draft) { pristine = false; render(); }
     if (ahead) {
