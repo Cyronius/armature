@@ -718,6 +718,15 @@ impl HeadedWindow {
             return false;
         };
 
+        // A key that is held down must not close or open one tab after the other.
+        if key_event.event.repeat &&
+            key_event.event.modifiers.contains(CMD_OR_CONTROL) &&
+            matches!(&key_event.event.key, Key::Character(key)
+                if matches!(key.to_lowercase().as_str(), "w" | "t" | "n" | "p"))
+        {
+            return true;
+        }
+
         let mut handled = true;
         ShortcutMatcher::from_event(key_event.event.clone())
             .shortcut(CMD_OR_CONTROL, 'W', || {
