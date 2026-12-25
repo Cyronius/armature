@@ -19,12 +19,12 @@ use servo::{
     AuthenticationRequest, BluetoothDeviceSelectionRequest, Cursor, DeviceIndependentIntRect,
     DeviceIndependentPixel, DeviceIntPoint, DeviceIntRect, DeviceIntSize, DevicePixel, DevicePoint,
     EmbedderControl, EmbedderControlId, ImeEvent, InputEvent, InputEventId, InputEventResult,
-    InputMethodControl, Key, KeyState, KeyboardEvent, Modifiers, MouseButton as ServoMouseButton,
-    MouseButtonAction, MouseButtonEvent, MouseLeftViewportEvent, MouseMoveEvent, NamedKey,
-    OffscreenRenderingContext, PermissionRequest, RenderingContext, ScreenGeometry, Theme,
-    TouchEvent, TouchEventType, TouchId, TouchPointerType, WebRenderDebugOption, WebView,
-    WebViewId, WheelDelta, WheelEvent, WheelMode, WindowRenderingContext,
-    convert_rect_to_css_pixel,
+    InputMethodControl, JSValue, Key, KeyState, KeyboardEvent, Modifiers,
+    MouseButton as ServoMouseButton, MouseButtonAction, MouseButtonEvent, MouseLeftViewportEvent,
+    MouseMoveEvent, NamedKey, OffscreenRenderingContext, PermissionRequest, RenderingContext,
+    ScreenGeometry, Theme, TouchEvent, TouchEventType, TouchId, TouchPointerType,
+    WebRenderDebugOption, WebView, WebViewId, WebViewPoint, WheelDelta, WheelEvent, WheelMode,
+    WindowRenderingContext, convert_rect_to_css_pixel,
 };
 use url::Url;
 use winit::dpi::{LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize};
@@ -118,6 +118,35 @@ pub struct HeadedWindow {
     visible_input_method: Cell<Option<EmbedderControlId>>,
     /// The position of the mouse cursor after the most recent `MouseMove` event.
     last_mouse_position: Cell<Option<Point2D<f32, DeviceIndependentPixel>>>,
+}
+
+/// Where the element with the keyboard is, inside the part of the page that shows.
+const FOCUS_POINT: &str = r#"(() => {
+    const element = document.activeElement, own = element && element !== document.body && element !== document.documentElement;
+    if (own) element.scrollIntoView({block: "nearest", behavior: "instant"});
+    const box = own ? element.getClientRects()[0] || element.getBoundingClientRect() : {left: 0, top: 0, width: 24, height: 24};
+    const inside = (value, end) => Math.max(1, Math.min(value, end - 1));
+    return [inside(box.left + Math.min(12, box.width / 2), innerWidth), inside(box.top + box.height / 2, innerHeight)];
+})()"#;
+
+/// Open the page's context menu for the keyboard, as a right click on the focused element does.
+fn open_page_menu(webview: &WebView) {
+    let view = webview.clone();
+    webview.evaluate_javascript(FOCUS_POINT, move |result| {
+        let Ok(JSValue::Array(point)) = result else {
+            return;
+        };
+        let [JSValue::Number(x), JSValue::Number(y)] = point[..] else {
+            return;
+        };
+        for action in [MouseButtonAction::Down, MouseButtonAction::Up] {
+            view.notify_input_event(InputEvent::MouseButton(MouseButtonEvent::new(
+                action,
+                ServoMouseButton::Secondary,
+                WebViewPoint::Page(Point2D::new(x as f32, y as f32)),
+            )));
+        }
+    });
 }
 
 impl HeadedWindow {
@@ -1725,6 +1754,14 @@ impl PlatformWindow for HeadedWindow {
                 webview.set_page_zoom(1.0);
             })
             .shortcut(CMD_OR_CONTROL, 'R', || self.reload(webview))
+            .shortcut(
+                Modifiers::empty(),
+                Key::Named(NamedKey::ContextMenu),
+                || open_page_menu(webview),
+            )
+            .shortcut(Modifiers::SHIFT, Key::Named(NamedKey::F10), || {
+                open_page_menu(webview)
+            })
             .shortcut(Modifiers::empty(), Key::Named(NamedKey::F5), || {
                 self.reload(&webview)
             })
