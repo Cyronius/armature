@@ -1207,6 +1207,8 @@ pub(crate) struct Chrome {
     /// Dialogs pages have open, oldest first, each with the number the interface answers it by.
     dialogs: RefCell<Vec<(u64, WebViewId, PageDialog)>>,
     next_dialog: Cell<u64>,
+    /// How many messages the page of each tab has shown, and whether the user stopped them.
+    messages_shown: RefCell<HashMap<WebViewId, (usize, bool)>>,
     /// The newest menu of the interface's own fields that was handed to it.
     field_menu: Cell<u64>,
 }
@@ -1278,6 +1280,7 @@ impl Chrome {
             proxy,
             dialogs: RefCell::new(Vec::new()),
             next_dialog: Cell::new(1),
+            messages_shown: RefCell::default(),
             field_menu: Cell::new(0),
         }
     }
@@ -1306,6 +1309,19 @@ impl Chrome {
     }
 
     pub(crate) fn show_dialog(&self, webview: WebViewId, dialog: PageDialog) {
+        let dialog = match dialog {
+            PageDialog::Simple(message) => {
+                let mut shown = self.messages_shown.borrow_mut();
+                let (count, stopped) = shown.entry(webview).or_default();
+                *count += 1;
+                if *stopped {
+                    message.dismiss();
+                    return;
+                }
+                PageDialog::Simple(message)
+            },
+            other => other,
+        };
         let id = self.next_dialog.get();
         self.next_dialog.set(id + 1);
         self.dialogs.borrow_mut().push((id, webview, dialog));
@@ -1356,6 +1372,9 @@ impl Chrome {
         if let Some(index) = dialogs.iter().position(|(number, ..)| *number == id) {
             let (number, view, dialog) = dialogs.remove(index);
             drop(dialogs);
+            if response["stop"] == true {
+                self.messages_shown.borrow_mut().entry(view).or_default().1 = true;
+            }
             if matches!(dialog, PageDialog::ContextMenu(..)) {
                 self.last_press.set(Some(std::time::Instant::now()));
             }
@@ -1438,6 +1457,10 @@ impl Chrome {
                         .map(|(number, _, dialog)| {
                             let mut description = dialog.describe(false);
                             description["id"] = json!(number);
+                            description["again"] = json!(
+                                matches!(dialog, PageDialog::Simple(_)) &&
+                                    self.messages_shown.borrow().get(&id).is_some_and(|shown| shown.0 > 1)
+                            );
                             description
                         });
                 json!({
@@ -1667,6 +1690,7 @@ impl Chrome {
     /// Load an address in a tab. The engine drops it while another is on its way, so it is kept
     /// and asked for again once that one arrives.
     fn navigate(&self, view: &WebView, url: Url) {
+        self.messages_shown.borrow_mut().remove(&view.id());
         self.dismiss_dialogs_for(view.id());
         let mut navigations = self.navigations.borrow_mut();
         let next = navigations.contains_key(&view.id()).then(|| url.clone());
@@ -2313,6 +2337,7 @@ impl Chrome {
                     target_view(window, &request["tab"]).or_else(|| window.active_webview())
                 {
                     self.dismiss_dialogs_for(view.id());
+                    self.messages_shown.borrow_mut().remove(&view.id());
                     view.reload();
                     window.set_needs_update();
                 }

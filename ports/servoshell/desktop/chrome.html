@@ -583,6 +583,7 @@
     <div id="dialog-warning" hidden>The connection is not secure, so the password can be read on the way.</div>
     <div id="dialog-hint" hidden></div>
     <div id="dialog-buttons">
+      <button type="button" id="dialog-stop" hidden>Stop messages from this page</button>
       <button type="button" id="dialog-cancel">Cancel</button>
       <button type="button" id="dialog-ok">OK</button>
     </div>
@@ -2654,6 +2655,7 @@
         byId("dialog-ok").textContent = login ? "Sign in" : permission ? "Allow" : device ? "Pair" : "OK";
         byId("dialog-cancel").textContent = permission ? "Block" : "Cancel";
         byId("dialog-cancel").hidden = dialog.kind === "alert";
+        byId("dialog-stop").hidden = !dialog.again;
         // A pinned drawer's keyboard stays put; the request does not take it from the page.
         surface = "";
         const typing = document.activeElement instanceof HTMLInputElement && !byId("dialog").contains(document.activeElement);
@@ -2674,6 +2676,7 @@
   }
   byId("dialog-ok").onclick = () => answerDialog(true);
   byId("dialog-cancel").onclick = () => answerDialog(false);
+  byId("dialog-stop").onclick = () => { if (shownDialog) send("dialogResponse", {id: shownDialog.id, accept: false, stop: true}); };
   byId("dialog").addEventListener("keydown", event => {
     if (event.key === "Tab" && shownDialog?.kind !== "menu" && shownDialog?.kind !== "select") {
       event.preventDefault();
@@ -2716,7 +2719,7 @@
       return;
     }
     if (event.key === "Escape") { event.preventDefault(); answerDialog(false); }
-    else if (event.key === "Enter" && document.activeElement !== byId("dialog-cancel")) { event.preventDefault(); answerDialog(true); }
+    else if (event.key === "Enter" && ![byId("dialog-cancel"), byId("dialog-stop")].includes(document.activeElement)) { event.preventDefault(); answerDialog(true); }
   });
 
   // ---- settings kept with the profile: the layout, the theme, and what the classic layout shows
