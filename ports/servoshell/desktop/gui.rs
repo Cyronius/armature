@@ -380,7 +380,17 @@ impl Gui {
                 window.repaint_webviews();
             }
 
-            paint_webview(ctx, available_rect, rendering_context);
+            if headed_window.interface_awaited() {
+                let [red, green, blue] = headed_window
+                    .chrome()
+                    .as_ref()
+                    .map_or([0xff; 3], |chrome| chrome.ground);
+                let ground = egui::Color32::from_rgb(red, green, blue);
+                ctx.layer_painter(LayerId::background())
+                    .rect_filled(window_rect, 0.0, ground);
+            } else {
+                paint_webview(ctx, available_rect, rendering_context);
+            }
 
             // The web chrome is painted after the page so that its surface lies over it.
             if chrome_surface_rect.is_positive() &&

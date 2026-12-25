@@ -343,8 +343,25 @@ impl HeadedWindow {
             .map(|chrome| chrome.view.clone())
     }
 
+    /// The theme of the system, without the one that the interface chose for pages.
+    pub(crate) fn system_is_dark(&self) -> bool {
+        self.winit_window.theme() == Some(winit::window::Theme::Dark)
+    }
+
+    /// Whether the interface has not said yet which space it takes. The page would jump then.
+    pub(crate) fn interface_awaited(&self) -> bool {
+        !self.is_chrome_hidden() &&
+            self.chrome
+                .borrow()
+                .as_ref()
+                .is_some_and(|chrome| chrome.is_awaited())
+    }
+
     /// Whether the active tab has a dialog open in the interface, which holds back input to its page.
     fn page_held(&self, window: &ServoShellWindow) -> bool {
+        if self.interface_awaited() {
+            return true;
+        }
         window.active_webview().is_some_and(|view| {
             self.chrome
                 .borrow()
@@ -1398,6 +1415,8 @@ impl HeadedWindow {
                     }
                 },
                 WindowEvent::ThemeChanged(theme) => {
+                    // The interface follows the system with its theme "Automatic".
+                    window.set_needs_update();
                     if self.page_scheme.get().is_none() {
                         webview.notify_theme_change(match theme {
                             winit::window::Theme::Light => Theme::Light,

@@ -1023,11 +1023,37 @@ fn system_theme(window: &ServoShellWindow) -> &'static str {
     match PORTAL_SCHEME.load(Ordering::Relaxed) {
         1 => "dark",
         2 => "light",
-        _ => match window.platform_window().theme() {
-            servo::Theme::Dark => "dark",
-            servo::Theme::Light => "light",
+        _ if window
+            .platform_window()
+            .as_headed_window()
+            .is_some_and(|headed| headed.system_is_dark()) =>
+        {
+            "dark"
         },
+        _ => "light",
     }
+}
+
+const INTERFACE: &str = include_str!("chrome.html");
+
+/// The ground colour of a theme, from the list of themes in the interface.
+fn theme_ground(id: &str) -> Option<[u8; 3]> {
+    let theme = INTERFACE.split_once(&format!("{{id: \"{id}\","))?.1;
+    let colour = theme.split_once(" ground: \"#")?.1.get(..6)?;
+    let part = |at: usize| u8::from_str_radix(&colour[at..at + 2], 16).ok();
+    Some([part(0)?, part(2)?, part(4)?])
+}
+
+fn first_ground(state: &RunningAppState, window: &ServoShellWindow) -> [u8; 3] {
+    let own = state.browser_data.borrow().settings["theme"]
+        .as_str()
+        .and_then(theme_ground);
+    let system = if system_theme(window) == "dark" {
+        "slate"
+    } else {
+        "daylight"
+    };
+    own.or_else(|| theme_ground(system)).unwrap_or_default()
 }
 
 /// Follow `org.freedesktop.appearance` `color-scheme` on a thread, waking the shell on a change.
@@ -1361,6 +1387,10 @@ pub(crate) struct Chrome {
     frames: Rc<Cell<u64>>,
     /// The next surface, and the frame after which it is drawn.
     next_surface: Cell<Option<(Surface, u64)>>,
+    /// Whether the interface has taken its place in this window, or has said that it shows nothing.
+    placed: Cell<bool>,
+    /// The colour of the window until then.
+    pub(crate) ground: [u8; 3],
     empty_since: Cell<Option<(WebViewId, std::time::Instant)>>,
     /// The size the interface was last asked to take.
     laid_out: Cell<(f32, f32)>,
@@ -1449,7 +1479,7 @@ impl Chrome {
         // Percent encode the bundled document without form encoding's special handling of spaces.
         use std::fmt::Write;
         let mut data = String::from("data:text/html;charset=utf-8,");
-        for byte in include_bytes!("chrome.html") {
+        for byte in INTERFACE.bytes() {
             write!(data, "%{byte:02X}").expect("writing to a String");
         }
         let messages = Rc::new(Messages::default());
@@ -1480,6 +1510,8 @@ impl Chrome {
             frame_ready,
             frames,
             next_surface: Cell::new(None),
+            placed: Cell::new(false),
+            ground: first_ground(state, window),
             empty_since: Cell::new(None),
             laid_out: Cell::default(),
             sized: Cell::default(),
@@ -1619,6 +1651,19 @@ impl Chrome {
             };
             self.next_surface.set(Some((surface, frame)));
         }
+    }
+
+    /// Whether the interface of a new window has not taken its place yet.
+    pub(crate) fn is_awaited(&self) -> bool {
+        if self.placed.get() {
+            return false;
+        }
+        let surface = self.surface.get();
+        // Its first size can come from before the window had its own.
+        let half = surface.inset.0 > 0.0 && surface.width + 1.0 < self.window_size.get().0;
+        let awaited = surface.is_empty() || half;
+        self.placed.set(!awaited);
+        awaited
     }
 
     /// The surface to draw now, which changes together with the frame that belongs to it.
@@ -2735,6 +2780,9 @@ impl Chrome {
             Some("release") => self.capture.set(false),
             Some("surface") => {
                 let surface = Surface::from_request(&request);
+                if surface.is_empty() && !self.placed.replace(true) {
+                    window.set_needs_repaint();
+                }
                 let current = self.surface.get();
                 let pending = self.next_surface.take();
                 let waits = pending.map(|(surface, _)| surface);
