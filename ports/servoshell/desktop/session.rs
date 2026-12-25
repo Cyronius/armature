@@ -24,8 +24,16 @@ pub(crate) struct SavedTab {
 fn session_url(input: &str) -> Option<Url> {
     match input {
         "servo:newtab" | "servo:newtab#settings" | "about:blank" => Url::parse(input).ok(),
-        _ => web_url(input),
+        _ => web_url(input).or_else(|| {
+            // Only the person can open a file of this computer, a web page cannot.
+            Url::parse(input).ok().filter(|url| url.scheme() == "file")
+        }),
     }
+}
+
+/// The address of a tab that can be opened again, unless it is an empty one.
+pub(super) fn reopenable_url(input: &str) -> Option<Url> {
+    session_url(input).filter(|url| matches!(url.scheme(), "http" | "https" | "file"))
 }
 
 impl SavedTab {
@@ -204,19 +212,20 @@ mod tests {
     fn reads_legacy_urls_and_preserves_selection_after_filtering() {
         let old = SavedWindow::read_session(&json!([
             "https://user:secret@example.org/a",
-            "file:///private"
+            "data:text/plain,private"
         ]));
         assert_eq!(old.len(), 1);
         assert_eq!(old[0].tabs.len(), 1);
         assert_eq!(old[0].tabs[0].url.as_str(), "https://example.org/a");
 
         let windows = SavedWindow::read_session(&json!([
-            {"tabs":[{"url":"file:///private"},{"url":"servo:newtab"},
+            {"tabs":[{"url":"javascript:void 0"},{"url":"servo:newtab"},
                 {"url":"https://example.org/b","past":["https://example.org/a"],
                  "future":["data:text/plain,private","https://example.org/c"]}], "selected":2},
-            {"tabs":[{"url":"about:blank"}],"selected":0}
+            {"tabs":[{"url":"file:///C:/notes.html"}],"selected":0}
         ]));
         assert_eq!(windows.len(), 2);
+        assert_eq!(windows[1].tabs[0].url.path(), "/C:/notes.html");
         assert_eq!(windows[0].selected, 1);
         let active = &windows[0].tabs[1];
         assert_eq!(active.past[0].path(), "/a");

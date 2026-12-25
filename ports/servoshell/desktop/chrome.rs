@@ -976,7 +976,7 @@ impl BrowserData {
             window
                 .tabs
                 .iter()
-                .all(|tab| web_url(tab.url.as_str()).is_none())
+                .all(|tab| super::session::reopenable_url(tab.url.as_str()).is_none())
         };
         closed.retain(|window| !blank(window) && !self.previous.contains(window));
         let kept_more = !closed.is_empty();
@@ -2020,7 +2020,9 @@ impl Chrome {
             let navigation = navigations.get(&view.id())?;
             navigation.next.clone().or(navigation.asked.clone())
         };
-        let shown = view.url().and_then(|url| web_url(url.as_str()));
+        let shown = view
+            .url()
+            .and_then(|url| super::session::reopenable_url(url.as_str()));
         if let Some(url) = shown.or_else(asked) {
             let mut closed = self.recently_closed.borrow_mut();
             if closed.len() == 60 {
