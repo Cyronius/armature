@@ -882,6 +882,8 @@ impl BrowserData {
             let mut kept = Vec::new();
             let mut selected = 0;
             let active = window.active_webview().map(|view| view.id());
+            let platform_window = window.platform_window();
+            let headed = platform_window.as_headed_window();
             for id in window.webview_ids() {
                 live.insert(id);
                 let Some(entry) = self.tab_history.get(&id) else {
@@ -893,14 +895,26 @@ impl BrowserData {
                     if Some(id) == active {
                         selected = tabs.len();
                     }
-                    tabs.push(tab.clone());
+                    let file_is_next = headed.is_some_and(|headed| {
+                        let chrome = headed.chrome();
+                        chrome
+                            .as_ref()
+                            .is_some_and(|chrome| chrome.file_is_next(id))
+                    });
+                    tabs.push(if file_is_next {
+                        Rc::new(SavedTab {
+                            url: tab.url.clone(),
+                            past: tab.past.clone(),
+                            future: Vec::new(),
+                        })
+                    } else {
+                        tab.clone()
+                    });
                 }
             }
             if !tabs.is_empty() {
                 // The arrangement of the tabs into lines is kept by the window's interface.
-                let platform_window = window.platform_window();
-                let lines = platform_window
-                    .as_headed_window()
+                let lines = headed
                     .and_then(|headed| {
                         headed
                             .chrome()
