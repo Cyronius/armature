@@ -136,7 +136,7 @@
   #find-count { padding: 0 6px; font-size: 12px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
   #fieldmenu { position: fixed; z-index: 10; min-width: 140px; padding: 4px; border: 1px solid var(--line-strong); background: var(--ground); }
   #fieldmenu button { display: block; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; text-align: left; }
-  #fieldmenu button:hover { background: var(--active); }
+  #fieldmenu button:hover, #fieldmenu button.chosen { background: var(--active); }
   #fieldmenu button:disabled { background: transparent; color: var(--disabled); }
   #tip { position: fixed; z-index: 9; max-height: 77px; overflow: hidden; max-width: min(320px, 100vw); padding: 4px 8px; border: 1px solid var(--line-strong); background: var(--ground); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; pointer-events: none; }
   #results:empty, #foot:empty { display: none; }
@@ -1732,10 +1732,10 @@
       if (address && (!/[\/:\\]/.test(text) || /^(?!localhost:)[a-z][\w-]*:\d+$/i.test(text))) list.push({icon: "search", title: text, sub: `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, run: newTab => go(text, newTab, true)});
       // With many tabs, the matches leave room for bookmarks and history.
       if (!listTabs) section("Open tabs", open.slice(0, 6));
-      const seen = new Set();
+      const seen = new Set(listTabs ? [] : open.slice(0, 6).map(row => row.site));
       const pages = [...(browser.bookmarks || []).map(entry => [entry, "Bookmark"]), ...(browser.history || []).map(entry => [entry, "History"])]
         .filter(([entry]) => matches(query, entry.title, entry.url) && !seen.has(entry.url) && seen.add(entry.url)).slice(0, 6);
-      section("Bookmarks and history", pages.map(([entry, key]) => pageRow(entry, key)));
+      section("Bookmarks and history", pages.map(([entry, key]) => ({...pageRow(entry, key), menu: () => pageMenuRows(entry, key === "Bookmark")})));
       section("Commands", allCommands().filter(available).filter(command => matches(query, labelOf(command))).slice(0, 6).map(commandRow));
     }
     return list;
@@ -2203,6 +2203,8 @@
     }
     const besideKey = beside() && event.key !== "Escape" && byId("bar").contains(event.target);
     if ((surface !== "bar" && !besideKey) || onBoard) return;
+    // The Enter that ends a composition belongs to the input method.
+    if (event.isComposing) return;
     if (view === "edit") {
       if (event.key === "Escape") { event.preventDefault(); leaveEditor(); }
       // The engine does not submit a form on Enter by itself.
@@ -3160,6 +3162,16 @@
   document.addEventListener("mousedown", event => { if (!byId("fieldmenu").contains(event.target)) closeFieldMenu(); }, true);
   document.addEventListener("keydown", event => {
     if (!fieldMenu) return;
+    const items = [...byId("fieldmenu").querySelectorAll("button:enabled")], step = {ArrowDown: 1, ArrowUp: -1}[event.key];
+    const at = items.findIndex(item => item.classList.contains("chosen"));
+    if (step || (event.key === "Enter" && at >= 0)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!step) { items[at].click(); return; }
+      items[at]?.classList.remove("chosen");
+      items[at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length].classList.add("chosen");
+      return;
+    }
     closeFieldMenu();
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); }
   }, true);
@@ -4037,7 +4049,7 @@
       closed.push({icon: "undo", kind: "home-all", run: () => send("restoreTabs"),
         title: `Restore ${windows} ${windows === 1 ? "window" : "windows"}, ${count} ${count === 1 ? "tab" : "tabs"}`});
     }
-    const history = (browser.history || []).slice(0, 8).map(entry => pageRow(entry));
+    const history = (browser.history || []).slice(0, 8).map(entry => ({...pageRow(entry), menu: () => pageMenuRows(entry, false)}));
     if (history.length) history.push({icon: "clock", kind: "home-all", title: "Show all history", run: () => openSide("history")});
     const downloads = downloadRows().slice(0, 4);
     if (downloads.length) downloads.push({icon: "download", kind: "home-all", title: "Show all downloads", run: () => openBar("downloads")});
