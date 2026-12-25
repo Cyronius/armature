@@ -1288,6 +1288,8 @@ impl HeadedWindow {
                     );
                 },
                 WindowEvent::CloseRequested => {
+                    // Alt+F4 is not a press of Alt alone, which would open the menu.
+                    self.alt_tap.cancel();
                     if !self.hold_close(false) {
                         window.schedule_close();
                     }
