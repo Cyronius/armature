@@ -350,6 +350,8 @@
   #sidebar { position: absolute; top: var(--top); bottom: 0; left: 0; display: flex; flex-direction: column; width: var(--side-width); border-right: 1px solid var(--line); background: var(--ground); }
   #homepage, #settings { position: fixed; z-index: 2; top: var(--top); right: 0; bottom: 0; left: var(--side-inset); overflow-y: auto; background: var(--ground); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   @media (max-width: 480px) {
+    #bar:not(.docked) #entry kbd, #bar.writing:not(.docked) :is(#back, #forward, #reload) { display: none; }
+    #bar.writing:not(.docked) .row > .sub { display: none; }
     #toolbar { gap: 4px; }
     #toolbar #sidebar-button, body.viewing #nav { display: none; }
     #nav, #actions { flex: 0 0 auto; }
@@ -1734,6 +1736,7 @@
     byId("forward").disabled = !tab?.forward;
     drawReload(tab);
     byId("bar").classList.toggle("editing", view === "edit");
+    byId("bar").classList.toggle("writing", surface === "bar" && (view !== "root" || Boolean(input.value) && !pristine));
     byId("editor").hidden = view !== "edit";
     const crumb = byId("crumb");
     crumb.hidden = view === "root";
@@ -3021,7 +3024,7 @@
   }, true);
   document.addEventListener("mouseup", () => { pressed = false; }, true);
   input.addEventListener("focus", () => {
-    if (!classic || surface === "bar") return;
+    if (!(classic || boardHome()) || surface === "bar") return;
     selectOnRelease = true;
     openAddress(false);
     // Focus from the keyboard selects at once; a press waits for its release, below.
@@ -3470,7 +3473,8 @@
     next.focus();
     return true;
   }
-  function openSettings() {
+  function openSettings(section) {
+    if (section) settingsPage.section = section;
     closeBar(false);
     closeMenu(false);
     const open = tabs.find(tab => tab.url === SETTINGS_URL);
@@ -3784,7 +3788,7 @@
       settings.sidebar ?
         {icon: "drawer", label: "Hide the sidebar", hint: "Give pages the full width.", run: () => setSettings({sidebar: false})} :
         {icon: "drawer", label: "Open the sidebar", hint: "Tabs and history at the side.", run: () => setSettings({sidebar: true})},
-      {icon: "settings", label: "Choose a theme", hint: "Twelve looks, light to dark.", run: () => openSettings()},
+      {icon: "settings", label: "Choose a theme", hint: "Twelve looks, light to dark.", run: () => openSettings("appearance")},
     ];
   }
   function homeTile(entry) {
@@ -4494,7 +4498,7 @@
     if (Date.now() - earlyAt > 2000) early = "";
     early += event.key;
     earlyAt = Date.now();
-    if (classic && home) openAddress();
+    if (home) openAddress();
   });
   function openAddress(mark = true) {
     const ahead = Date.now() - earlyAt < 2000 ? early : "";
