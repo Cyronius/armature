@@ -935,16 +935,16 @@
   function members(group) {
     const mine = tabs.filter(tab => placed.get(tab.id)?.group === group.id);
     const inside = new Set(mine.map(tab => tab.id));
-    const ordered = [];
-    const walk = (parent, depth) => {
-      for (const tab of mine) {
-        const from = placed.get(tab.id).parent;
-        if ((inside.has(from) ? from : null) !== parent) continue;
-        ordered.push({tab, depth});
-        if (depth < 8) walk(tab.id, depth + 1);
-      }
+    const ordered = [], drawn = new Set();
+    const add = (tab, depth) => {
+      if (drawn.has(tab.id)) return;
+      drawn.add(tab.id);
+      ordered.push({tab, depth});
+      for (const child of mine) if (placed.get(child.id).parent === tab.id) add(child, Math.min(depth + 1, 8));
     };
-    walk(null, 0);
+    for (const tab of mine) if (!inside.has(placed.get(tab.id).parent)) add(tab, 0);
+    // No tab may drop out of the list, whatever its saved parents say.
+    for (const tab of mine) add(tab, 0);
     return ordered;
   }
   // An unnamed group is called after its sites: "github & docs", or "github, docs +2".
@@ -968,20 +968,26 @@
     const next = at === "last" ? all[all.length - 1] : at !== null ? all[at] : all[(from + step + all.length) % all.length];
     if (next && !next.active) send("selectTab", {tab: next.id});
   }
+  // Whether a tab is this one, or was opened from it at any distance.
+  function openedFrom(tabId, other) {
+    for (const seen = new Set(); other && !seen.has(other); other = placed.get(other)?.parent) {
+      if (other === tabId) return true;
+      seen.add(other);
+    }
+    return false;
+  }
   // Put a tab in front of another one in the strip, or after the last of a group.
   function placeTab(tabId, groupId, before) {
     const entry = placed.get(tabId);
-    if (!entry || before === tabId) return;
-    for (let up = before; up; up = placed.get(up)?.parent) if (up === tabId) return;
+    if (!entry || openedFrom(tabId, before)) return;
     moveTab(tabId, groupId);
-    const beside = before || [...placed.keys()].filter(id => id !== tabId && placed.get(id).group === groupId).pop();
+    const beside = before || [...placed.keys()].filter(id => placed.get(id).group === groupId && !openedFrom(tabId, id)).pop();
     entry.parent = placed.get(beside)?.parent ?? null;
-    if (entry.parent === tabId) entry.parent = null;
     send("moveTab", {tab: tabId, before: before || null});
   }
   function shiftTab(tabId, step) {
     const group = groups.find(entry => entry.id === placed.get(tabId)?.group);
-    const line = drawnTabs(group), at = line.findIndex(tab => tab.id === tabId);
+    const line = drawnTabs(group).filter(tab => tab.id === tabId || !openedFrom(tabId, tab.id)), at = line.findIndex(tab => tab.id === tabId);
     if (at + step < 0 || at + step >= line.length) return;
     placeTab(tabId, group.id, (step < 0 ? line[at - 1] : line[at + 2])?.id || null);
   }
