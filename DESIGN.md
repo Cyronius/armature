@@ -889,10 +889,17 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   list of downloads, so a window closes without a question while another one stays open. The question comes in the
   window with the keyboard, and it ends a page's fullscreen.
 - **Last tab:** it closes its window as the close button does, so "Reopen closed window" brings the tab back.
+- **What is current is in view:** a list of tabs that opens, or whose current tab changes, shows the current one.
+- **After a tab closes:** the tab that was in front before it comes back, or else its neighbour on the right.
+- **F6 goes round everywhere:** on the home page and in Settings it moves between the address field and the page's own controls.
+- **The star and the address agree:** the star waits until the page of the shown address has loaded.
+- **Privacy windows open clean:** their home page lists no history, downloads or closed tabs of other windows. The menu
+  still leads to them.
 - **Links during a load:** a link pressed while another page is on its way, or after Stop, is followed as soon as the
   engine can. Its address shows at once.
 - **Addresses on their way:** a restart or a reopened window goes on to an address that had not answered yet.
 - **Find in a narrow window:** it closes the sidebar, because the matches lie under it.
+- **Saved names:** a finished download carries the name of the file on the disk, also when a number was added.
 - **Files:** while a file downloads, the page with its link stays in view and Back does not skip it.
 - **Held keys:** Enter and Space that are held down never answer a page dialog.
 - **Old search words:** Find offers them on another site, but searches only after Enter, because a page can read them.
