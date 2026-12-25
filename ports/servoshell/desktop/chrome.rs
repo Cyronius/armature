@@ -758,9 +758,12 @@ impl BrowserData {
                             file.persist(&path)?;
                             Ok(())
                         })();
+                        let mut problem = problem.lock().unwrap();
                         if let Err(error) = result {
                             log::warn!("Could not save Armature browser state: {error}");
-                            *problem.lock().unwrap() = "unsaved";
+                            *problem = "unsaved";
+                        } else if *problem == "unsaved" {
+                            *problem = "";
                         }
                     }
                 })

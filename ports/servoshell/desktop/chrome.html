@@ -726,7 +726,7 @@
     if (className) element.className = className;
     if (text !== undefined) element.textContent = text;
     // A right-to-left title starts at the right, so its beginning stays in view.
-    if (/title|chip/.test(className || "") && /^[^A-Za-zÀ-֏]*[֐-ࣿיִ-ﻼ]/.test(text || "")) element.dir = "rtl";
+    if (/title|chip/.test(className || "") && /^[^A-Za-zÀ-֏]*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/.test(text || "")) element.dir = "rtl";
     return element;
   };
   const hostOf = url => {
@@ -1154,8 +1154,9 @@
     lineDrag.target?.classList.remove("drop", "before", "after");
     lineDrag = null;
     // What changed while the rows were held still is drawn now.
-    if (moved) { render(); renderBoard(); }
+    if (moved) drawHeld();
   });
+  const drawHeld = () => { render(); renderBoard(); renderClassic(); };
   function dropLine() {
     const {active: moved, target, tab, element, after} = lineDrag;
     element.classList.remove("dragging");
@@ -1171,6 +1172,7 @@
       const line = drawnTabs(group).filter(entry => entry.id !== tab);
       placeTab(tab, group.id, after ? line[line.findIndex(entry => entry.id === over) + 1]?.id || null : over);
     } else if (target) moveTab(tab, Number(target.dataset.group) || 0);
+    drawHeld();
   }
   // Tabs closed at once come back at once with "Reopen closed tab".
   function closeTogether(list) {
@@ -1440,7 +1442,8 @@
     ({label: `Move this tab to ${groupName(group)}`, icon: "right", run: () => { moveTab(active().id, group.id); doneNaming(); }})) : [];
   const allCommands = () => [...COMMANDS, ...moveCommands()];
   const available = command => !command.when || command.when();
-  const matches = (query, ...fields) => fields.some(field => (field || "").toLowerCase().includes(query));
+  // Every word must be somewhere, in any order.
+  const matches = (query, ...fields) => query.split(/\s+/).every(word => fields.some(field => (field || "").toLowerCase().includes(word)));
   const commandRow = command => ({icon: command.icon, title: labelOf(command), key: command.key, more: command.more, run: command.run});
   const tabRow = tab => ({
     site: tab.url === SETTINGS_URL ? undefined : tab.url || "", icon: tab.url === SETTINGS_URL ? "settings" : undefined, loading: tab.loading, title: titleOf(tab), sub: hostOf(tab.url),
@@ -1448,7 +1451,7 @@
     run: () => { closeBar(false); send("selectTab", {tab: tab.id}); },
   });
   const pageRow = (entry, key) => ({
-    site: entry.url || "", address: entry.url, title: entry.title || entry.url, sub: hostOf(entry.url), key,
+    site: entry.url || "", address: entry.url, title: seen(entry.title) || entry.url, sub: hostOf(entry.url), key,
     run: newTab => go(entry.url, newTab),
   });
   function connectionRow() {
@@ -2153,7 +2156,13 @@
   const stopsIn = root => [...root.querySelectorAll("button, input, canvas, [tabindex]")].filter(element =>
     !element.disabled && element.tabIndex >= 0 && element.getClientRects().length && getComputedStyle(element).visibility !== "hidden");
   function moveFocus(list, back, leave) {
-    const at = list.indexOf(document.activeElement), next = at < 0 ? (back ? list.length - 1 : 0) : at + (back ? -1 : 1);
+    const now = document.activeElement, at = list.indexOf(now);
+    let next = at < 0 ? (back ? list.length - 1 : 0) : at + (back ? -1 : 1);
+    // A tab reached with an arrow key is not a stop itself, so its place in the document counts.
+    if (at < 0 && now && now !== document.body) {
+      const after = list.findIndex(element => now.compareDocumentPosition(element) & 4);
+      next = (after < 0 ? list.length : after) - (back ? 1 : 0);
+    }
     if (leave && (next < 0 || next >= list.length)) { document.activeElement?.blur(); send("focusPage"); return; }
     const to = list[(next + list.length) % list.length];
     to?.focus();
@@ -3228,7 +3237,7 @@
       const chip = make("button", "chip");
       chip.type = "button";
       chip.title = entry.url;
-      chip.append(siteIcon(entry.url), make("span", "title", entry.title || hostOf(entry.url) || entry.url));
+      chip.append(siteIcon(entry.url), make("span", "title", seen(entry.title) || hostOf(entry.url) || entry.url));
       chip.onclick = event => go(entry.url, event.ctrlKey || event.metaKey);
       chip.onkeydown = newTabOnCtrlEnter(() => go(entry.url, true));
       chip.onauxclick = event => { if (event.button === 1) go(entry.url, true); };
@@ -3387,7 +3396,7 @@
   }
   // A notice under the toolbar with something to press. It goes away by itself.
   function quietMenu(list, id, wait = 6000) {
-    if (!menuFree()) return;
+    if (!menuFree() && !(quietShown && surface === "" && menuAt?.id === id)) return;
     openMenu(list, {x: windowWidth - 306, y: topHeight() - 1, id}, false, true);
     putAwayLater(id, wait);
   }
@@ -4373,7 +4382,7 @@
     const moved = shownTab !== (active()?.id ?? null), left = tabs.find(tab => tab.id === shownTab);
     shownTab = active()?.id ?? null;
     // A page can change the end of its own address at any time, and that is no reason to lose text.
-    const place = url => (url || "").split(/[?#]/)[0];
+    const place = url => hostOf(url) || (url || "").split(/[?#]/)[0];
     for (const [id, draft] of drafts) if (place(tabs.find(tab => tab.id === id)?.url) !== place(draft.url)) drafts.delete(id);
     if (moved && classic) {
       if (view === "edit") send("focusChrome");
@@ -4510,11 +4519,9 @@
   function offerBookmarksBar() {
     if (!classic || settings.bookmarksBar || settings.bookmarksBarOffered || !byId("appmenu").hidden) return;
     setSettings({bookmarksBarOffered: true});
-    const rect = byId("star").getBoundingClientRect();
-    openMenu([{label: "Page bookmarked. Keep bookmarks in view?"},
+    quietMenu([{label: "Page bookmarked. Keep bookmarks in view?"},
       {icon: "bookmark", title: "Show the bookmarks toolbar", hint: "Ctrl+Shift+B", run: () => setSettings({bookmarksBar: true})},
-      {icon: "close", title: "Not now", run: () => {}}],
-      {x: Math.round(rect.right) - 300, y: 81, id: "bookmarked"});
+      {icon: "close", title: "Not now", run: () => {}}], "bookmarked");
   }
   window.chromeEvent = ({type, x, id, items}) => {
     if (type === "fieldMenu") { openFieldMenu(id, items); return; }
