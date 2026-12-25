@@ -1206,6 +1206,14 @@ const HAS_LINK: &str = r#"(url => {
             form.action.split(/[?#]/)[0] === url.split(/[?#]/)[0]);
 })"#;
 
+/// Whether the page itself can be what leaves for this address, and not a frame in it.
+const MAY_LEAVE: &str = r#"(url => {
+    const here = target => !target || /^_(self|top|parent)$/i.test(target);
+    const path = address => address.split(/[?#]/)[0];
+    return !frames.length || [...document.querySelectorAll("a[href], area[href]")].some(a => a.href === url && here(a.target)) ||
+        [...document.forms].some(form => here(form.target) && path(form.action) === path(url));
+})"#;
+
 /// The stopped page still replaces this one for a moment, which takes the keyboard from its field.
 const KEEP_FOCUS: &str = r#"(() => {
     let last = document.activeElement;
@@ -2184,6 +2192,13 @@ impl Chrome {
                         link: Some(url.clone()),
                     },
                 );
+                drop(navigations);
+                // A press in a frame loads the frame, and the tab itself goes nowhere.
+                self.ask_page(
+                    view,
+                    format!("!{MAY_LEAVE}({})", json!(url.as_str())),
+                    json!({ "op": "frameOnly", "tab": view.id().to_string(), "url": url.as_str() }),
+                );
                 return;
             };
             navigation.rival = Some(url.clone());
@@ -2193,22 +2208,27 @@ impl Chrome {
                 return;
             }
             // The engine drops this link while the other page is on its way, so it is asked for again.
-            let messages = Rc::downgrade(&self.messages);
-            let proxy = self.proxy.clone();
-            let request =
-                json!({ "op": "followLink", "tab": view.id().to_string(), "url": url.as_str() });
-            view.evaluate_javascript(
+            drop(navigations);
+            self.ask_page(
+                view,
                 format!("{HAS_LINK}({})", json!(url.as_str())),
-                move |result| {
-                    if let Ok(JSValue::Boolean(true)) = result &&
-                        let Some(messages) = messages.upgrade()
-                    {
-                        messages.requests.borrow_mut().push(request);
-                        let _ = proxy.send_event(AppEvent::Waker(None));
-                    }
-                },
+                json!({ "op": "followLink", "tab": view.id().to_string(), "url": url.as_str() }),
             );
         }
+    }
+
+    /// Handle a request once the page says yes to a question.
+    fn ask_page(&self, view: &WebView, question: String, request: Value) {
+        let messages = Rc::downgrade(&self.messages);
+        let proxy = self.proxy.clone();
+        view.evaluate_javascript(question, move |result| {
+            if let Ok(JSValue::Boolean(true)) = result &&
+                let Some(messages) = messages.upgrade()
+            {
+                messages.requests.borrow_mut().push(request);
+                let _ = proxy.send_event(AppEvent::Waker(None));
+            }
+        });
     }
 
     fn file_is_next(&self, id: WebViewId) -> bool {
@@ -2860,6 +2880,19 @@ impl Chrome {
                 {
                     self.navigate_for(&view, url, true);
                     window.set_needs_update();
+                }
+            },
+            Some("frameOnly") => {
+                if let Some(view) = target_view(window, &request["tab"]) {
+                    let mut navigations = self.navigations.borrow_mut();
+                    let same = navigations.get(&view.id()).is_some_and(|navigation| {
+                        navigation.asked.is_none() &&
+                            navigation.link.as_ref().map(Url::as_str) == request["url"].as_str()
+                    });
+                    if same {
+                        navigations.remove(&view.id());
+                        window.set_needs_update();
+                    }
                 }
             },
             Some("downloadInstead") => {
