@@ -630,6 +630,7 @@ regions, each opaque, so the page shows everywhere else.
 - **Toolbar:** 42px high on Toolbar, directly under the strip, with a 1px Edge beneath. Back, forward and reload at
   the left; the address field in the middle, up to 760px wide and never under 120px; downloads (once there has been
   one), the sidebar toggle and the menu at the right. The two sides take equal room so the field stays centred.
+  While another page is on its way, reload becomes stop. Stop, and Escape in the page, keep the page that is there.
 - **Bookmarks toolbar:** optional (Ctrl+Shift+B), 30px high on Toolbar, at 82px from the top. One row of chips;
   those that do not fit wait in a menu behind a button at its right end.
 - **Sidebar:** optional, on the left under the rows, as tall as the rest of the window. 280px at first; the user
@@ -798,7 +799,8 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
   bookmark star at its end, as 26px buttons, each shown only when it applies. Focus: the border turns Accent and
   gains a 1px Accent ring. The site button turns into the spinner while the page loads. A sign-in written into an
   address is never shown. Text that was typed and not sent stays with its tab when another tab is shown or the
-  person looks elsewhere; Escape drops it. A long host is cut at its start, so its end, which says whose site it is,
+  person looks elsewhere; Escape drops it. While it stands there the search icon takes the place of the site's lock
+  and the star is away, since both speak of the page. A long host is cut at its start, so its end, which says whose site it is,
   stays in view. While the page is zoomed, its level stands before the star as a pill that zooms back. A site whose
   certificate was refused and then accepted by hand gets the information icon in Attention, never the lock.
 - **Find (both layouts):** typed in the address field or the bar, with the count and two arrow buttons at the
@@ -857,14 +859,26 @@ tab's station, and a diagonal when the tab was opened from the one above. The ma
 scrolls, folds and reorders with the list. Dragging a tab onto a group's name or chip moves it there with the tabs
 opened from it; in the strip a tab dropped beside another takes that place, marked by a 2px Accent bar, and
 the tabs opened from it stay where they are. The tab's
-menu and Ctrl+Shift+Left or Right do the same from the keyboard. The map appears in the Classic sidebar's Tabs panel and in the Chromeless drawer; in the Classic strip it
+menu and Ctrl+Shift+Left or Right do the same from the keyboard. A tab moved to a new group asks for the group's
+name at once. The map appears in the Classic sidebar's Tabs panel and in the Chromeless drawer; in the Classic strip it
 is reduced to the chip and the bar under each tab.
 
 ### Notices
 
 What happened without being asked for, or could be a slip, is said in a small menu that takes no focus and goes away
 by itself: a finished download, a removed bookmark, tabs of an earlier run. It hangs from the toolbar rows at the
-right and offers the way back. In Chromeless the tag says it.
+right and offers the way back. In Chromeless the tag says it. A screen reader hears every notice, and F6 goes to it.
+A failed download also stays marked on the downloads button until the downloads are opened. Trouble with the saved
+data (damaged, not writable, used by another copy) is a notice too, and in Chromeless the first line of the bar.
+
+### Interruptions
+
+- **Tabs behind:** a middle click, a Ctrl+click and a tab that a page opens by itself stay behind the page.
+- **Allow waits:** Allow does nothing in the first 0.7s, so a press meant for something else never allows a request.
+- **Repeated messages:** from a page's second message on, its dialog offers "Stop messages from this page", until the
+  page is loaded again.
+- **Close with a download under way:** the bar asks once. The first choice, and Escape, keep the window open.
+- **One frame, one change:** a popup shows only when its content is drawn and at its size. Nothing blinks empty.
 
 ### Tips
 
