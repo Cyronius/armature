@@ -712,6 +712,8 @@ pub(crate) struct BrowserData {
     /// The transfers of all windows that are not private.
     transfers: Rc<Transfers>,
     sessions: Vec<SavedWindow>,
+    /// The windows in `sessions` are gone, and only privacy windows are left.
+    sessions_ended: bool,
     pub(crate) tab_history: HashMap<servo::WebViewId, Option<Rc<SavedTab>>>,
     /// The tab that opened each tab, for tabs opened by a page.
     pub(crate) openers: HashMap<servo::WebViewId, servo::WebViewId>,
@@ -786,6 +788,7 @@ impl BrowserData {
             history: saved["history"].as_array().cloned().unwrap_or_default(),
             bookmarks: saved["bookmarks"].as_array().cloned().unwrap_or_default(),
             sessions: previous[..last_run].to_vec(),
+            sessions_ended: false,
             previous,
             last_run,
             closed_now: 0,
@@ -885,6 +888,12 @@ impl BrowserData {
         let closing_all = windows.iter().all(|window| window.should_close());
         let mut session = Vec::new();
         let mut closed = Vec::new();
+        // The windows that closed before this one opened can be restored, as any closed window.
+        if closing_all && !exiting {
+            self.sessions_ended = private.iter().any(|window| !window.should_close());
+        } else if std::mem::take(&mut self.sessions_ended) {
+            closed.append(&mut self.sessions);
+        }
         for window in windows {
             let closes = window.should_close() && !exiting && !closing_all;
             let mut tabs = Vec::new();
