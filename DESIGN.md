@@ -880,17 +880,23 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   for a bookmark or a history row too. Ctrl+Enter opens a tab in front.
 - **Tabs that a page opens:** at most three for one press. A notice says that the rest were stopped.
 - **A page in fullscreen:** it gives the screen back when another tab comes to the front or when the page asks
-  something, so a question is never hidden. Escape and F11 end it at once.
+  something, so a question is never hidden. Escape and F11 end it at once. For its first 4s a notice at the top names
+  the site and says that Escape leaves.
 - **Menus of rows:** a right click, the menu key or Shift+F10 on a tab, group, bookmark or history row opens its menu. In
   Chromeless the bar lists the same actions.
 - **Width of tabs:** tabs keep their width after a press on a close button, until the pointer leaves the strip.
-- **Last tab, last window:** every way to close them asks first while a download is under way.
+- **Last tab, last window:** every way to close them asks first while a download is under way. All windows share one
+  list of downloads, so a window closes without a question while another one stays open.
 - **Allow waits:** Allow does nothing in the first 0.7s, so a press meant for something else never allows a request.
 - **Long lists:** draw at most 60 bookmarks at a time. The sidebar adds more while it is scrolled, and the bar has a
   "Show more" row.
 - **Route colours on a chosen or hovered row:** the marks move towards Text until they reach 3:1 on Active and Hover.
 - **A question that waits:** when the bar or a menu holds back a question of the page in front, its tab shows the question
-  mark too.
+  mark too, in the strip and in every list of tabs. In Chromeless the foot of the drawer also says it.
+- **Pinned drawer in a narrow window:** with less than 200px left for the page, the drawer goes over the page and closes
+  as an unpinned one does. It is pinned again when the window has room.
+- **Keyboard after a change:** when a row is removed, renamed or its menu closes, the keyboard goes back to that row or
+  to the one that took its place.
 - **Sidebar over the page (narrow window):** it closes when a page or a new tab opens.
 - **Repeated messages:** from a page's second message on, its dialog offers "Stop messages from this page", until the
   page is loaded again.
