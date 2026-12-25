@@ -897,7 +897,8 @@ impl BrowserData {
         closed.retain(|window| !blank(window) && !self.previous.contains(window));
         let kept_more = !closed.is_empty();
         for window in closed {
-            self.previous.insert(self.last_run, window);
+            let at = self.last_run.min(self.previous.len());
+            self.previous.insert(at, window);
         }
         self.previous.truncate(self.last_run + MAX_OLDER_WINDOWS);
         self.tab_history.retain(|id, _| live.contains(id));
@@ -2508,6 +2509,7 @@ impl Chrome {
                 let mut data = state.browser_data.borrow_mut();
                 data.history.clear();
                 data.previous.clear();
+                data.last_run = 0;
                 data.save(false);
             },
             Some("moveTab") => {
