@@ -72,6 +72,10 @@
         heading = `${host} uses a port browsers block`;
         explain = `Port ${location.port || "this port"} is kept for other kinds of traffic, so browsers don’t load web pages from it. Check the address for a stray number after the colon.`;
         retry = unreachable = false;
+      } else if (said.includes("unsupported scheme")) {
+        heading = "Armature can’t open this kind of address";
+        explain = `Armature opens web pages and files, but not addresses that start with “${location.protocol}”.`;
+        retry = unreachable = false;
       } else if (said.includes("local network")) {
         heading = "Armature blocked this part of the page";
         explain = `The page may not reach ${host}, which is on this computer or in its network.`;

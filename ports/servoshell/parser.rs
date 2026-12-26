@@ -131,6 +131,9 @@ pub(crate) fn location_bar_input_to_url(request: &str, searchpage: &str) -> Opti
             },
             _ => Some(url),
         }
+    } else if is_host_and_port(request) {
+        // A name such as "my_nas" or "3dprinter" is no scheme, so the text is no address yet.
+        ServoUrl::parse(&format!("http://{request}")).ok()
     } else {
         try_as_domain(request).or_else(|| try_as_search_page(request, searchpage))
     }
@@ -244,6 +247,7 @@ fn is_host_and_port(s: &str) -> bool {
     let is_name = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
     !host.is_empty() &&
         host.chars().all(is_name) &&
+        !host.chars().all(|c| c.is_ascii_digit()) &&
         !OPAQUE_SCHEMES.contains(&host.to_ascii_lowercase().as_str()) &&
         port.chars().all(|c| c.is_ascii_digit()) &&
         port.parse::<u16>().is_ok_and(|port| port > 0)

@@ -621,6 +621,13 @@ mod web_chrome {
 
 #[test]
 fn test_url_ipv4_address_uses_http() {
+    let result = location_bar_input_to_url("my_nas:5000", "").unwrap();
+    assert_eq!(result.as_str(), "http://my_nas:5000/");
+    let result = location_bar_input_to_url("3dprinter:80/a", "").unwrap();
+    assert_eq!(result.as_str(), "http://3dprinter/a");
+    let result = location_bar_input_to_url("12:30", "https://s.test/?q=%s").unwrap();
+    assert_eq!(result.as_str(), "https://s.test/?q=12%3A30");
+
     let result = location_bar_input_to_url("nas:5000/files?a=1", "").unwrap();
     assert_eq!(result.as_str(), "http://nas:5000/files?a=1");
     let result = location_bar_input_to_url("python:3.12", "https://search.example/?q=%s").unwrap();
