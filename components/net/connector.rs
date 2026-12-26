@@ -416,18 +416,23 @@ impl CertificateErrorOverrideManager {
         true
     }
 
-    /// Given the string representation of a server host name, remove information about a
-    /// [Certificate] with verification errors. If there was one, return it with the token that
-    /// accepts it for this host.
+    /// Given the string representation of a server host name, return the last [Certificate] of it
+    /// with verification errors, with the token that accepts it for this host. The error says
+    /// whether a certificate was the reason, because two requests can fail at the same time.
     pub(crate) fn offer_certificate_failing_verification(
         &self,
         host: &str,
+        error: &(dyn Error + 'static),
     ) -> Option<(CertificateDer<'static>, String)> {
+        if !is_certificate_error(error) {
+            return None;
+        }
         let server_name = server_name(host)?;
         let mut internal = self.0.lock();
         let certificate = internal
             .certificates_failing_to_verify
-            .remove(&server_name)?;
+            .get(&server_name)?
+            .clone();
         // Two pages can wait with the same warning, and both buttons must work.
         if let Some(offer) = internal.offers.get(&server_name) &&
             offer.0 == certificate
@@ -438,6 +443,24 @@ impl CertificateErrorOverrideManager {
         internal.offers.insert(server_name, offer.clone());
         Some(offer)
     }
+}
+
+fn is_certificate_error(error: &(dyn Error + 'static)) -> bool {
+    let mut next = Some(error);
+    while let Some(error) = next {
+        if let Some(error) = error.downcast_ref::<rustls::Error>() {
+            return matches!(error, rustls::Error::InvalidCertificate(..));
+        }
+        // An `io::Error` does not name the error that it holds as its source.
+        next = match error
+            .downcast_ref::<io::Error>()
+            .and_then(io::Error::get_ref)
+        {
+            Some(held) => Some(held),
+            None => error.source(),
+        };
+    }
+    false
 }
 
 fn server_name(host: &str) -> Option<ServerName<'static>> {
