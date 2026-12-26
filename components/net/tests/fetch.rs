@@ -795,7 +795,10 @@ fn test_fetch_with_hsts() {
     // The server certificate is self-signed, so we need to add an override
     // so that the connection works properly.
     for certificate in server.certificates.as_ref().unwrap().iter() {
-        context.state.override_manager.add_override(certificate);
+        context
+            .state
+            .override_manager
+            .add_override("localhost", certificate);
     }
 
     {
@@ -858,7 +861,10 @@ fn test_load_adds_host_to_hsts_list_when_url_is_https() {
     // The server certificate is self-signed, so we need to add an override
     // so that the connection works properly.
     for certificate in server.certificates.as_ref().unwrap().iter() {
-        context.state.override_manager.add_override(certificate);
+        context
+            .state
+            .override_manager
+            .add_override("localhost", certificate);
     }
 
     let request = RequestBuilder::new(Some(TEST_WEBVIEW_ID), url.clone(), Referrer::NoReferrer)
@@ -934,28 +940,36 @@ fn test_fetch_self_signed() {
 
     let response = fetch_with_context(request, &mut context);
 
+    let Some(NetworkError::SslValidation(_, _, token)) = response.get_network_error().cloned()
+    else {
+        panic!("Expected a certificate error");
+    };
+
+    // Only the token of the warning accepts the certificate.
+    assert!(!context.state.override_manager.accept_offer("0"));
+    assert!(context.state.override_manager.accept_offer(&token));
+    assert!(!context.state.override_manager.accept_offer(&token));
+
+    let request = |url: &UrlWithBlobClaim| {
+        RequestBuilder::new(Some(TEST_WEBVIEW_ID), url.clone(), Referrer::NoReferrer)
+            .method(Method::GET)
+            .body(None)
+            .destination(Destination::Document)
+            .origin(url.clone().origin())
+            .pipeline_id(Some(TEST_PIPELINE_ID))
+            .policy_container(Default::default())
+            .build()
+    };
+    // Another host with the same certificate still gets the warning.
+    let mut other_host = url.clone();
+    other_host.as_mut_url().set_host(Some("[::1]")).unwrap();
+    let response = fetch_with_context(request(&other_host), &mut context);
     assert!(matches!(
         response.get_network_error(),
         Some(NetworkError::SslValidation(..))
     ));
 
-    // The server certificate is self-signed, so we need to add an override
-    // so that the connection works properly.
-    for certificate in server.certificates.as_ref().unwrap().iter() {
-        context.state.override_manager.add_override(certificate);
-    }
-
-    let request = RequestBuilder::new(Some(TEST_WEBVIEW_ID), url.clone(), Referrer::NoReferrer)
-        .method(Method::GET)
-        .body(None)
-        .destination(Destination::Document)
-        .origin(url.clone().origin())
-        .pipeline_id(Some(TEST_PIPELINE_ID))
-        .policy_container(Default::default())
-        .build();
-
-    let response = fetch_with_context(request, &mut context);
-
+    let response = fetch_with_context(request(&url), &mut context);
     assert!(response.status.code().is_success());
 
     let _ = server.close();

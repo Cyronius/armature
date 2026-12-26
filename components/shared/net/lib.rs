@@ -6,7 +6,7 @@
 
 use std::collections::hash_map::Entry;
 use std::fmt::{self, Debug, Display};
-use std::sync::{LazyLock, OnceLock};
+use std::sync::OnceLock;
 use std::thread::{self, JoinHandle};
 
 use bytes::Bytes;
@@ -24,7 +24,6 @@ use parking_lot::RwLock;
 use pixels::CorsStatus;
 use profile_traits::generic_callback::GenericCallback as ProfileGenericCallback;
 use profile_traits::mem::ReportsChan;
-use rand::{Rng, rng};
 use request::RequestId;
 use rustc_hash::FxHashMap;
 use rustls::{CipherSuite, NamedGroup, ProtocolVersion};
@@ -1339,7 +1338,8 @@ pub struct CookieAsyncResponse {
 pub enum NetworkError {
     LoadCancelled,
     /// SSL validation error, to be converted to Resource::BadCertHTML in the HTML parser.
-    SslValidation(String, Vec<u8>),
+    /// It holds the reason, the certificate and the token that accepts the certificate.
+    SslValidation(String, Vec<u8>, String),
     /// Crash error, to be converted to Resource::Crash in the HTML parser.
     Crash(String),
     UnsupportedScheme,
@@ -1407,7 +1407,7 @@ impl fmt::Debug for NetworkError {
             NetworkError::InvalidPort => write!(f, "Request attempted on bad port"),
             NetworkError::LocalDirectoryError => write!(f, "Local directory access failed"),
             NetworkError::LoadCancelled => write!(f, "Load cancelled"),
-            NetworkError::SslValidation(s, _) => write!(f, "SSL validation error: {}", s),
+            NetworkError::SslValidation(s, ..) => write!(f, "SSL validation error: {}", s),
             NetworkError::Crash(s) => write!(f, "Crash: {}", s),
             NetworkError::PartialResponseToNonRangeRequestError => write!(
                 f,
@@ -1448,10 +1448,15 @@ impl NetworkError {
         )
     }
 
-    pub fn from_hyper_error(error: &HyperError, certificate: Option<CertificateDer>) -> Self {
+    pub fn from_hyper_error(
+        error: &HyperError,
+        certificate: Option<(CertificateDer, String)>,
+    ) -> Self {
         let error_string = error.to_string();
         match certificate {
-            Some(certificate) => NetworkError::SslValidation(error_string, certificate.to_vec()),
+            Some((certificate, token)) => {
+                NetworkError::SslValidation(error_string, certificate.to_vec(), token)
+            },
             _ => NetworkError::HttpError(error_string),
         }
     }
@@ -1514,5 +1519,3 @@ pub fn set_default_accept_language(headers: &mut HeaderMap) {
     // To reduce fingerprinting we set only a single language.
     headers.insert(header::ACCEPT_LANGUAGE, get_current_locale().1.clone());
 }
-
-pub static PRIVILEGED_SECRET: LazyLock<u32> = LazyLock::new(|| rng().next_u32());

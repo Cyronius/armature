@@ -6,8 +6,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{io, mem, str};
 
-use base64::Engine as _;
-use base64::engine::general_purpose;
 use bytes::Bytes;
 use content_security_policy as csp;
 use embedder_traits::resources::{self, Resource};
@@ -37,7 +35,6 @@ use net_traits::{
 use parking_lot::Mutex;
 use profile_traits::generic_callback::GenericCallback as ProfileGenericCallback;
 use rustc_hash::FxHashMap;
-use rustls_pki_types::CertificateDer;
 use serde::{Deserialize, Serialize};
 use servo_base::generic_channel::CallbackSetter;
 use servo_base::id::PipelineId;
@@ -1044,7 +1041,7 @@ fn create_about_memory(url: ServoUrl, timing_type: ResourceTimingType) -> Respon
     response
 }
 
-/// Handle a request from the user interface to ignore validation errors for a certificate.
+/// Handle a request from the warning page to ignore the validation errors of its certificate.
 fn handle_allowcert_request(request: &mut Request, context: &FetchContext) -> io::Result<()> {
     let error = |string| Err(io::Error::other(string));
 
@@ -1083,26 +1080,11 @@ fn handle_allowcert_request(request: &mut Request, context: &FetchContext) -> io
         _ => return error("Certificate not sent in a single chunk"),
     };
 
-    let split_idx = match body_bytes.iter().position(|b| *b == b'&') {
-        Some(split_idx) => split_idx,
-        None => return error("Could not find ampersand in data"),
-    };
-    let (secret, cert_base64) = body_bytes.split_at(split_idx);
-
-    let secret = str::from_utf8(secret).ok().and_then(|s| s.parse().ok());
-    if secret != Some(*net_traits::PRIVILEGED_SECRET) {
-        return error("Invalid secret sent. Ignoring request");
+    let accepted = str::from_utf8(&body_bytes)
+        .is_ok_and(|token| context.state.override_manager.accept_offer(token));
+    if !accepted {
+        return error("Invalid token sent. Ignoring request");
     }
-
-    let cert_bytes = match general_purpose::STANDARD_NO_PAD.decode(&cert_base64[1..]) {
-        Ok(bytes) => bytes,
-        Err(_) => return error("Could not decode certificate base64"),
-    };
-
-    context
-        .state
-        .override_manager
-        .add_override(&CertificateDer::from_slice(&cert_bytes).into_owned());
     Ok(())
 }
 

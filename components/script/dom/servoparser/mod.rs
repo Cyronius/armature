@@ -1481,11 +1481,16 @@ impl ParserContext {
         // Step 21.11. Set responseOrigin to the result of determining the origin
         // given response's URL, finalSandboxFlags, and entry's document state's
         // initiator origin.
-        let origin = determine_the_origin(
-            metadata.as_ref().map(|metadata| &metadata.final_url),
-            final_sandboxing_flag_set,
-            self.source_origin.clone(),
-        );
+        let origin = if matches!(error, Some(NetworkError::SslValidation(..))) {
+            // The site must not read or press the button that accepts its own certificate.
+            MutableOrigin::new(ImmutableOrigin::new_opaque())
+        } else {
+            determine_the_origin(
+                metadata.as_ref().map(|metadata| &metadata.final_url),
+                final_sandboxing_flag_set,
+                self.source_origin.clone(),
+            )
+        };
 
         let Some(document) = script_thread.handle_page_headers_available(
             cx,
@@ -1604,12 +1609,13 @@ impl ParserContext {
         // and navigationParams's user involvement.
         if let Some(error) = error {
             let page = match error {
-                NetworkError::SslValidation(reason, bytes) => {
+                NetworkError::SslValidation(reason, bytes, token) => {
                     let page = resources::read_string(Resource::BadCertHTML);
-                    let page = page.replace("${reason}", &reason);
+                    let page = page.replace("${token}", &token);
                     let encoded_bytes = general_purpose::STANDARD_NO_PAD.encode(bytes);
                     let page = page.replace("${bytes}", encoded_bytes.as_str());
-                    page.replace("${secret}", &net_traits::PRIVILEGED_SECRET.to_string())
+                    // The server can choose words of the reason, so it comes last.
+                    page.replace("${reason}", &reason)
                 },
                 NetworkError::BlobURLStoreError(reason) |
                 NetworkError::WebsocketConnectionFailure(reason) |

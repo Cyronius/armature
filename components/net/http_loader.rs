@@ -732,7 +732,7 @@ async fn obtain_response(
             warn!("network error: {error:?}");
             NetworkError::from_hyper_error(
                 &error,
-                override_manager.remove_certificate_failing_verification(host.as_str()),
+                override_manager.offer_certificate_failing_verification(host.as_str()),
             )
         });
 

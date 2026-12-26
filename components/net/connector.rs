@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::RefCell;
-use std::collections::hash_map::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::convert::TryFrom;
 use std::error::Error;
 use std::net::{IpAddr, SocketAddr};
@@ -29,6 +29,7 @@ use hyper_util::rt::{TokioIo, TokioTimer};
 use log::warn;
 use net_traits::policy_container::IpAddressSpace;
 use parking_lot::Mutex;
+use rand::{RngExt, rng};
 use rustls::client::danger::ServerCertVerifier;
 use rustls::client::{ClientConnection, EchStatus};
 use rustls::crypto::{CryptoProvider, aws_lc_rs};
@@ -371,15 +372,17 @@ struct CertificateErrorOverrideManagerInternal {
     /// A mapping of certificates and their hosts, which have seen certificate errors.
     /// This is used to later create an override in this [CertificateErrorOverrideManager].
     certificates_failing_to_verify: HashMap<ServerName<'static>, CertificateDer<'static>>,
-    /// A list of certificates that should be accepted despite encountering verification
-    /// errors.
-    overrides: Vec<CertificateDer<'static>>,
+    /// The certificates that the user may still accept, each with the one-time token of its
+    /// warning page.
+    offers: HashMap<ServerName<'static>, (CertificateDer<'static>, String)>,
+    /// The certificates that are accepted despite verification errors, each only for its host.
+    overrides: HashSet<(ServerName<'static>, CertificateDer<'static>)>,
 }
 
 /// This data structure is used to track certificate verification errors and overrides.
 /// It tracks:
 ///  - A list of [Certificate]s with verification errors mapped by their [ServerName]
-///  - A list of [Certificate]s for which to ignore verification errors.
+///  - The [Certificate]s for which to ignore verification errors, each for one [ServerName].
 #[derive(Clone, Debug, Default)]
 pub struct CertificateErrorOverrideManager(Arc<Mutex<CertificateErrorOverrideManagerInternal>>);
 
@@ -388,30 +391,63 @@ impl CertificateErrorOverrideManager {
         Self(Default::default())
     }
 
-    /// Add a certificate to this manager's list of certificates for which to ignore
-    /// validation errors.
-    pub fn add_override(&self, certificate: &CertificateDer<'static>) {
-        self.0.lock().overrides.push(certificate.clone());
+    /// Ignore the validation errors of a certificate when this host sends it.
+    pub fn add_override(&self, host: &str, certificate: &CertificateDer<'static>) {
+        if let Some(host) = server_name(host) {
+            self.0.lock().overrides.insert((host, certificate.clone()));
+        }
     }
 
-    /// Given the a string representation of a sever host name, remove information about
-    /// a [Certificate] with verification errors. If a certificate with
-    /// verification errors was found, return it, otherwise None.
-    pub(crate) fn remove_certificate_failing_verification(
+    /// Accept the certificate that was offered with this token, for the host that sent it.
+    /// Returns false if there is no such offer.
+    pub fn accept_offer(&self, token: &str) -> bool {
+        let mut internal = self.0.lock();
+        let Some(host) = internal
+            .offers
+            .iter()
+            .find(|(_, (_, offered))| offered == token)
+            .map(|(host, _)| host.clone())
+        else {
+            return false;
+        };
+        if let Some((certificate, _)) = internal.offers.remove(&host) {
+            internal.overrides.insert((host, certificate));
+        }
+        true
+    }
+
+    /// Given the string representation of a server host name, remove information about a
+    /// [Certificate] with verification errors. If there was one, return it with the token that
+    /// accepts it for this host.
+    pub(crate) fn offer_certificate_failing_verification(
         &self,
         host: &str,
-    ) -> Option<CertificateDer<'static>> {
-        let server_name = match ServerName::try_from(host) {
-            Ok(name) => name.to_owned(),
-            Err(error) => {
-                warn!("Could not convert host string into RustTLS ServerName: {error:?}");
-                return None;
-            },
-        };
-        self.0
-            .lock()
+    ) -> Option<(CertificateDer<'static>, String)> {
+        let server_name = server_name(host)?;
+        let mut internal = self.0.lock();
+        let certificate = internal
             .certificates_failing_to_verify
-            .remove(&server_name)
+            .remove(&server_name)?;
+        // Two pages can wait with the same warning, and both buttons must work.
+        if let Some(offer) = internal.offers.get(&server_name) &&
+            offer.0 == certificate
+        {
+            return Some(offer.clone());
+        }
+        let offer = (certificate, format!("{:032x}", rng().random::<u128>()));
+        internal.offers.insert(server_name, offer.clone());
+        Some(offer)
+    }
+}
+
+fn server_name(host: &str) -> Option<ServerName<'static>> {
+    // A URI keeps the brackets of an IPv6 address, and a server name has none.
+    match ServerName::try_from(host.trim_matches(['[', ']'])) {
+        Ok(name) => Some(name.to_owned()),
+        Err(error) => {
+            warn!("Could not convert host string into RustTLS ServerName: {error:?}");
+            None
+        },
     }
 }
 
@@ -625,17 +661,14 @@ impl rustls::client::danger::ServerCertVerifier for CertificateVerificationOverr
             return Ok(rustls::client::danger::ServerCertVerified::assertion());
         }
 
-        // If there's an override for this certificate, just accept it.
-        for cert_with_exception in &*self.override_manager.0.lock().overrides {
-            if *end_entity == *cert_with_exception {
-                return Ok(rustls::client::danger::ServerCertVerified::assertion());
-            }
+        let failure = (server_name.to_owned(), end_entity.clone().into_owned());
+        let mut internal = self.override_manager.0.lock();
+        if internal.overrides.contains(&failure) {
+            return Ok(rustls::client::danger::ServerCertVerified::assertion());
         }
-        self.override_manager
-            .0
-            .lock()
+        internal
             .certificates_failing_to_verify
-            .insert(server_name.to_owned(), end_entity.clone().into_owned());
+            .insert(failure.0, failure.1);
         Err(error)
     }
 }
