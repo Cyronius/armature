@@ -3236,10 +3236,12 @@
   // In a narrow window the sidebar covers the page, so it opens and closes for that window alone.
   let sideShut = true;
   const narrowSide = () => windowWidth > 0 && windowWidth < 520;
-  const sideOpen = () => narrowSide() ? !sideShut : Boolean(settings.sidebar);
+  // A privacy window opens without the list of what was done in the others.
+  const ownSide = () => narrowSide() || Boolean(browser.privacy);
+  const sideOpen = () => ownSide() ? !sideShut : Boolean(settings.sidebar);
   const sideOver = () => classic && sideOpen() && narrowSide();
-  const closeSide = () => { if (narrowSide()) { sideShut = true; applySettings(); } else setSettings({sidebar: false}); };
-  const openSideAt = panel => { sideShut = false; setSettings({sidebarPanel: panel, ...!narrowSide() && {sidebar: true}}); };
+  const closeSide = () => { if (ownSide()) { sideShut = true; applySettings(); } else setSettings({sidebar: false}); };
+  const openSideAt = panel => { sideShut = false; setSettings({sidebarPanel: panel, ...!ownSide() && {sidebar: true}}); };
   const toggleSide = () => sideOpen() ? closeSide() : openSideAt(settings.sidebarPanel);
   const showPage = () => { if (sideOver()) closeSide(); };
   const sideRoom = () => sideOver() ? 0 : sideWidth();
@@ -5062,7 +5064,7 @@
     document.body.classList.toggle("privacy", Boolean(state.privacy));
     const [width, height] = state.window || [];
     windowWidth = width || windowWidth;
-    if (!narrowSide()) sideShut = !settings.sidebar;
+    if (!ownSide()) sideShut = !settings.sidebar;
     windowHeight = height || windowHeight;
     if (width) document.documentElement.style.setProperty("--bar-width", Math.min(640, width) + "px");
     if (height) document.documentElement.style.setProperty("--bar-height", Math.max(160, Math.min(520, height - 80)) + "px");

@@ -639,7 +639,7 @@ regions, each opaque, so the page shows everywhere else.
 - **Sidebar:** optional, on the left under the rows, as tall as the rest of the window. 280px at first; the user
   drags its right edge (a 6px handle) between 200px and half the window, and it keeps that width. From 300px its
   panel switch shows all three names. Under 520px of window it covers the page, and picking a tab or a page puts
-  it away.
+  it away. In a privacy window it starts closed, and it opens for that window alone.
 - **Page:** inset by 82px at the top (112px with the bookmarks toolbar) and by the sidebar's width at the left.
 - **Popups:** hang 81px from the top, overlapping the toolbar's bottom edge by a pixel. Suggestions are as wide as
   the address field, at least 480px, centred on it and never wider than the window; at most 520px tall and never
