@@ -897,6 +897,11 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   restart no tab counts as one that was in front before.
 - **F6 goes round everywhere:** on the home page and in Settings it moves between the address field and the page's own controls.
 - **Drafts:** words that were typed on a new tab and not sent come back with the tab, and more letters go after them.
+- **Local connections ask:** a site from the internet asks before it reaches an app on this computer or a device in its
+  network. The question names the site and the address, and has three answers: Block, Always allow, Allow this time.
+  Block comes first for the keyboard. The answer holds until the page leaves. Settings, Privacy lists the sites that are
+  always allowed. No switch allows every site. A privacy window has no "Always allow".
+- **The site tag never covers a question** of the page, also when both come with the first page.
 - **What leaves the history:** a page goes when its last visit is older than the range in Settings (1 week, 1 month,
   3 months or 1 year; 3 months at first). A new visit keeps it. A shorter range removes nothing at once: old pages go
   at the next start or once a day, so a wrong click loses nothing.

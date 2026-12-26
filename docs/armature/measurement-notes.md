@@ -1061,3 +1061,20 @@ The same tests ran on a build from before that work, on the same machine:
   `fetch/api/abort` ran on both builds too. The few differences are tests that change from run to run on both.
 
 The README conformance scores are unchanged: this was a targeted run, not a full-suite run.
+
+## 25-december-2026-local-network-access
+
+Targeted run on a Windows release build after requests to more private address spaces began to need permission.
+
+- 4,538 test pages ran: `fetch`, `beacon`, `websockets`, `workers`, `service-workers`, `mixed-content`, `cors`, `xhr`,
+  `eventsource`, `upgrade-insecure-requests`, `secure-contexts`, `FileAPI/url`, sandboxing, frames, form submission,
+  links, `location`, windows, `content-security-policy/navigation`, `content-security-policy/inheritance` and
+  `referrer-policy/generic`.
+- The pages with results other than recorded ran again on a build from before the change. 15 pages differed, and
+  repeated runs showed the same changes from run to run on both builds.
+- The first version refused forms from sandboxed frames and after a redirect. `fetch/origin/assorted.window.html` and
+  `html/browsers/sandboxing/sandbox-disallow-forms.html` found this, and both pass now.
+- All test servers run on one computer, so no test asks for permission. The question itself was tested in the window
+  with `network_address_spaces_for_tests`.
+
+The README conformance scores are unchanged: this was a targeted run, not a full-suite run.
