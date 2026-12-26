@@ -2088,7 +2088,7 @@ impl Chrome {
             {
                 self.last_press.set(Some(std::time::Instant::now()));
                 self.page_tabs.set(0);
-                self.press_opens_behind.set(false);
+                self.press_opens_behind.set(true);
             }
             if let PageDialog::App(url, _) = &dialog &&
                 response["accept"] == true &&

@@ -898,6 +898,14 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   restart no tab counts as one that was in front before.
 - **F6 goes round everywhere:** on the home page and in Settings it moves between the address field and the page's own controls.
 - **Drafts:** words that were typed on a new tab and not sent come back with the tab, and more letters go after them.
+- **Closed tabs outlive a restart:** the last 60 can be opened again, until the history is cleared. With nothing left,
+  Ctrl+Shift+T says so.
+- **A known site comes first:** three or more letters that start the name of a site in the open tabs, the bookmarks or
+  the newest pages choose that site, and the search is the second row. A number alone stays a search.
+- **A tab from the page's menu opens behind,** as one from the middle button does.
+- **Another tab puts the bar away:** a key that changes the tab closes the bar and the drawer. A pinned drawer stays
+  and gives up the keyboard.
+- **A download that a crash stops** is in the list as failed, and its partial file is deleted at the next start.
 - **Local connections ask:** a site from the internet asks before it reaches an app on this computer or a device in its
   network. The question names the site and the address, and has three answers: Block, Always allow, Allow this time.
   Block comes first for the keyboard. The answer holds until the page leaves. Settings, Privacy lists the sites that are
@@ -948,6 +956,8 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   start of the page.
 - **Old search words:** Find offers them on another site, but searches only after Enter, because a page can read them.
 - **Allow waits:** Allow does nothing in the first 0.7s, so a press meant for something else never allows a request.
+- **Typing does not answer:** a question of the page takes no Enter or Space in its first half second, or within a
+  second of a letter that was typed at it.
 - **Long lists:** draw at most 60 bookmarks at a time. The sidebar adds more while it is scrolled, and the bar has a
   "Show more" row.
 - **Route colours on a chosen or hovered row:** the marks move towards Text until they reach 3:1 on Active and Hover.

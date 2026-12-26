@@ -457,6 +457,7 @@
   #settings.narrow .set-wrap h1 { margin-bottom: 12px; }
   .set-nav { grid-area: nav; align-self: start; position: sticky; top: 32px; display: flex; flex-direction: column; gap: 2px; }
   #settings.narrow .set-nav { position: static; flex-direction: row; flex-wrap: wrap; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  body:not(.classic) #settings:not(.narrow) .set-nav { top: 68px; }
   .set-nav button { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 12px 0 10px; border-radius: 6px; color: var(--dim); text-align: left; white-space: nowrap; }
   .set-nav button:hover { background: var(--hover); color: var(--text); }
   .set-nav button[aria-current] { background: var(--active); color: var(--text-on-active); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -1536,7 +1537,7 @@
     {label: "Zoom in", key: "Ctrl+Plus", icon: "plus", when: onPage, run: () => send("zoom", {step: 1})},
     {label: "Zoom out", key: "Ctrl+Minus", icon: "minus", when: onPage, run: () => send("zoom", {step: -1})},
     {label: () => `Zoom to actual size (now ${zoomOf(active())}%)`, key: "Ctrl+0", icon: "page", when: () => onPage() && zoomOf(active()) !== 100, run: () => send("zoom", {step: 0})},
-    {label: () => browser.bookmarked ? "Remove the bookmark of this page" : "Bookmark this page", key: "Ctrl+D", icon: "star", when: () => canBookmark(), run: () => toggleBookmark()},
+    {label: () => browser.bookmarked ? "Remove this bookmark" : "Bookmark this page", key: "Ctrl+D", icon: "star", when: () => canBookmark(), run: () => toggleBookmark()},
     {label: "History", icon: "clock", more: true, run: () => openBar("history")},
     {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
     {label: "Downloads", key: "Ctrl+J", icon: "download", more: true, run: () => openBar("downloads")},
@@ -1636,7 +1637,7 @@
     setTimeout(() => bookmarkGone(entry, at), 0);
   }
   // The star belongs to the page of the address that is shown, so it waits until that has loaded.
-  const canBookmark = () => browser.canBookmark && !onItsWay(active());
+  const canBookmark = () => browser.canBookmark && !onItsWay(active()) && (!active()?.failed || browser.bookmarked);
   function toggleBookmark() {
     if (!browser.privacy && !canBookmark()) {
       const later = onItsWay(active()) || active()?.loading;
@@ -1722,7 +1723,7 @@
     // Where a file went is too long for a row, so the row says it is saved and its tip says where.
     const saved = status.startsWith("Saved to ");
     const opens = saved && transfer.path;
-    return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most < 28 && transfer.active ? 24 : most),
+    return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most < 24 ? (transfer.active ? 24 : failed ? 16 : most) : most),
       actions: transfer.active && transfer.url ? [{icon: "close", label: "Cancel " + transfer.name, shown: true, run: () => send("cancelDownload", {index})}] :
         transfer.active ? [] : [{icon: "close", label: "Remove " + transfer.name + " from this list", run: () => send("removeDownload", {index})}],
       key: failed ? (cancelled ? "Cancelled · Retry" : "Failed" + (most > 40 ? ", " + failure(status) : "") + " · Retry") : saved ? (most < 28 && transfer.bytes ? "" : "Saved") + (transfer.bytes ? (most < 28 ? "" : " · ") + fileSize(transfer.bytes) : "") : most > 40 ? status : status.replace(" received", ""), hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
@@ -1825,7 +1826,7 @@
       const file = fileAddress(text);
       if (file) list.push({icon: "download", title: "Download " + text, key: "Enter", run: () => { send("download", {url: file}); input.value = ""; selected = -1; render(); }});
       else if (text) list.push({empty: "Type the full address of a file to download it, for example example.org/file.zip."});
-      const transfers = downloadRows(windowWidth < 600 ? 28 : docked ? 36 : 80);
+      const transfers = downloadRows(windowWidth < 600 ? 28 : docked ? 24 : 80);
       section("Downloads", transfers);
       if (!transfers.length) list.push({empty: "No downloads yet."});
       if (active() && !home && !settingsTab) list.push({icon: "download", title: "Save this page as HTML", run: () => { send("savePage"); selected = -1; }});
@@ -3891,7 +3892,7 @@
     openDownloadsMenu(byKeyboard);
   };
   let downloadsDrawn = "";
-  const downloadsMenuRows = () => [...downloadRows(18).slice(0, 6), null, {icon: "download", title: "Show all downloads", more: true, run: () => openBar("downloads")}];
+  const downloadsMenuRows = () => [...downloadRows(21).slice(0, 6), null, {icon: "download", title: "Show all downloads", more: true, run: () => openBar("downloads")}];
   function openDownloadsMenu(keyboard, quiet = false) {
     seeDownloads();
     byId("downloads-button").hidden = false;
@@ -4191,7 +4192,7 @@
     if (panel === "bookmarks") {
       const all = browser.bookmarks || [];
       const found = all.filter(entry => entry?.url && matches(query, entry.title, entry.url));
-      const mark = {icon: "star", title: browser.bookmarked ? "Remove the bookmark of this page" : "Bookmark this page", key: "Ctrl+D", run: () => toggleBookmark()};
+      const mark = {icon: "star", title: browser.bookmarked ? "Remove this bookmark" : "Bookmark this page", key: "Ctrl+D", run: () => toggleBookmark()};
       if (canBookmark() && !query && !browser.bookmarked) list.push(mark);
       if (found.length) {
         list.push({label: query ? `${found.length} of ${all.length} match` : all.length === 1 ? "1 bookmark" : all.length + " bookmarks"});
