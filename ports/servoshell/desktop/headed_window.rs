@@ -427,7 +427,7 @@ impl HeadedWindow {
     fn note_page_press(&self, background: bool) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             chrome.press_opens_behind.set(background);
-            chrome.page_tabs.set(0);
+            chrome.page_tabs.set((0, false));
             chrome.page_files.set((0, false));
             chrome.last_press.set(Some(std::time::Instant::now()));
         }

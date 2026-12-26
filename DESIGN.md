@@ -882,7 +882,7 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 
 - **Tabs behind:** a middle click, a Ctrl+click and a tab that a page opens by itself stay behind the page. That holds
   for a bookmark or a history row too. Ctrl+Enter opens a tab in front.
-- **Tabs that a page opens:** at most three for one press. A notice says that the rest were stopped.
+- **Tabs that a page opens:** one without a press and three after a press. A notice says that the rest were stopped.
 - **A page in fullscreen:** it gives the screen back when another tab comes to the front or when the page asks
   something, so a question is never hidden. Escape and F11 end it at once. For its first 4s a notice at the top names
   the site and says that Escape leaves.

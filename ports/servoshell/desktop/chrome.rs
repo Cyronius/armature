@@ -1394,9 +1394,9 @@ const PART_PREFIX: &str = "Unfinished download ";
 const MESSAGE_LIMIT: usize = 10_000;
 const VALUE_LIMIT: usize = 100_000;
 const LABEL_LIMIT: usize = 1_000;
-/// How many tabs pages can open without another press.
+/// How many tabs pages can open after a press.
 const PAGE_TABS: u32 = 3;
-/// How many files a page can save without another press.
+/// How many files a page can save after a press.
 const PAGE_FILES: u32 = 10;
 
 /// The engine shows this page in place of a file it cannot display.
@@ -1580,7 +1580,7 @@ pub(crate) struct Chrome {
     in_front: Cell<Option<(WebViewId, Option<std::time::Instant>)>>,
     /// The size the interface was last asked to take.
     laid_out: Cell<(f32, f32)>,
-    /// The last of those sizes that it has taken.
+    /// The last of those sizes that it has taken, and the last frame before it said so.
     sized: Cell<(f32, f32)>,
     sized_frame: Cell<u64>,
     /// When a new window's interface first had a place.
@@ -1629,8 +1629,8 @@ pub(crate) struct Chrome {
     pub(crate) last_press: Cell<Option<std::time::Instant>>,
     /// When the person last pressed a key or a button in a page, and in which one.
     pub(crate) last_use: Cell<Option<(WebViewId, std::time::Instant)>>,
-    /// How many tabs pages opened since that press.
-    pub(crate) page_tabs: Cell<u32>,
+    /// How many tabs pages opened since that press, and whether a notice said that they stopped.
+    pub(crate) page_tabs: Cell<(u32, bool)>,
     /// How many files pages saved since the last press, and whether a notice said that they stopped.
     pub(crate) page_files: Cell<(u32, bool)>,
     /// Where the interface asked to be drawn.
@@ -1744,7 +1744,7 @@ impl Chrome {
             dialog_pages: RefCell::new(HashMap::new()),
             last_press: Cell::new(None),
             last_use: Cell::new(None),
-            page_tabs: Cell::new(0),
+            page_tabs: Cell::new((0, false)),
             page_files: Cell::default(),
             surface: Cell::default(),
             window_size: Cell::default(),
@@ -1932,12 +1932,21 @@ impl Chrome {
 
     /// Whether a page can open one more tab. A press starts the count again.
     pub(crate) fn may_open_tab(&self) -> bool {
-        let count = self.page_tabs.get() + 1;
-        self.page_tabs.set(count);
-        if count == PAGE_TABS + 1 {
+        let limit = if self.pressed_lately() { PAGE_TABS } else { 1 };
+        let (count, told) = self.page_tabs.get();
+        let stopped = count >= limit;
+        self.page_tabs
+            .set((count.saturating_add(1), told || stopped));
+        if stopped && !told {
             self.open_panel("tabsStopped");
         }
-        count <= PAGE_TABS
+        !stopped
+    }
+
+    fn pressed_lately(&self) -> bool {
+        self.last_press
+            .get()
+            .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS_A_MOVE)
     }
 
     pub(crate) fn show_dialog(&self, webview: WebViewId, dialog: PageDialog) {
@@ -2104,7 +2113,7 @@ impl Chrome {
                 view != self.view.id()
             {
                 self.last_press.set(Some(std::time::Instant::now()));
-                self.page_tabs.set(0);
+                self.page_tabs.set((0, false));
                 self.press_opens_behind.set(true);
             }
             if let PageDialog::App(url, _) = &dialog &&
@@ -2920,11 +2929,7 @@ impl Chrome {
 
     /// Whether a page can save one more file. A notice says once that the rest were stopped.
     fn may_save_file(&self) -> bool {
-        let pressed = self
-            .last_press
-            .get()
-            .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS_A_MOVE);
-        let limit = if pressed { PAGE_FILES } else { 1 };
+        let limit = if self.pressed_lately() { PAGE_FILES } else { 1 };
         let (count, told) = self.page_files.get();
         let stopped = count >= limit;
         self.page_files
