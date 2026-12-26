@@ -633,7 +633,7 @@ regions, each opaque, so the page shows everywhere else.
   the left; the address field in the middle, up to 760px wide and never under 120px; downloads (once there has been
   one), the sidebar toggle and the menu at the right. The two sides take equal room so the field stays centred.
   While another page is on its way, or a page still loads its parts, reload becomes stop. Stop keeps the page that is
-  there. Escape in the page does the same while another page is on its way.
+  there. Escape in the page does the same while another page is on its way, and so does Escape on a new tab.
 - **Bookmarks toolbar:** optional (Ctrl+Shift+B), 30px high on Toolbar, at 82px from the top. One row of chips;
   those that do not fit wait in a menu behind a button at its right end.
 - **Sidebar:** optional, on the left under the rows, as tall as the rest of the window. 280px at first; the user

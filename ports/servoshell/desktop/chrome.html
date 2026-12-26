@@ -2442,6 +2442,8 @@
       if (shownDialog.kind !== "permission") answerDialog(false); else send("focusPage");
       return;
     }
+    // A new tab with a page on its way has no page of its own that could take the key.
+    if (event.key === "Escape" && home && !event.defaultPrevented && ["", "tag"].includes(surface) && byId("appmenu").hidden && onItsWay(active())) { event.preventDefault(); send("stop"); return; }
     if (event.key === "Escape" && classic && surface === "" && !home && !settingsTab && !event.defaultPrevented) { document.activeElement?.blur(); send("focusPage"); return; }
     if (event.key !== "Tab" || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
     event.preventDefault();
