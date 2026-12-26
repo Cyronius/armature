@@ -108,7 +108,8 @@ Everything goes through `./mach` (Python, run via `uv`).
   - Each `.webidl` file needs a spec link with an allowed prefix (see `WEBIDL_STANDARDS` in `python/tidy/tidy.py`).
     Use `w3c.github.io/...` URLs for FXTF and SVG specs, not drafts.fxtf.org or svgwg.org.
   - New `Error::*` uses need a message.
-- **Vendored copies:** `third_party/stylo` (AS-NNN), `html5ever` (AH), `xml5ever` (AX) and `markup5ever` (AM). Each
+- **Vendored copies:** `third_party/stylo` (AS-NNN), `html5ever` (AH), `xml5ever` (AX), `markup5ever` (AM) and
+  `accesskit_consumer` (AK). Each
   has a change log, `third_party/<name>.md`, whose rules tidy checks:
   - A commit touching a copy touches only that copy and its `.md` file.
   - The subject starts with `stylo:` (or the copy's name) and the commit has a `Stylo-Change: AS-NNN`-style trailer.

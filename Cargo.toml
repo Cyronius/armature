@@ -13,11 +13,12 @@ members = [
     "tests/unit/*",
 ]
 default-members = ["ports/servoshell"]
-# Stylo, html5ever, xml5ever, markup5ever and application-services are vendored and build outside this workspace;
+# Stylo, html5ever, xml5ever, markup5ever, accesskit_consumer and application-services are vendored and build outside this workspace;
 # see the .md file beside each in third_party/.
 exclude = [
     ".cargo",
     "support/crown",
+    "third_party/accesskit_consumer",
     "third_party/application-services",
     "third_party/html5ever",
     "third_party/markup5ever",
@@ -502,6 +503,8 @@ lto = "thin"
 codegen-units = 1
 
 [patch.crates-io]
+# The vendored accesskit_consumer (see third_party/accesskit_consumer.md).
+accesskit_consumer = { path = "third_party/accesskit_consumer" }
 # The vendored markup5ever (see third_party/markup5ever.md). The vendored html5ever and xml5ever depend on
 # markup5ever by version, so this makes them build against the copy too.
 markup5ever = { path = "third_party/markup5ever" }
