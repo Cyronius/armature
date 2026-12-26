@@ -1043,6 +1043,9 @@ impl BrowserData {
             self.closed_now += 1;
         }
         self.previous.truncate(self.last_run + MAX_OLDER_WINDOWS);
+        self.closed_now = self
+            .closed_now
+            .min(self.previous.len().saturating_sub(self.last_run));
         self.tab_history.retain(|id, _| live.contains(id));
         self.openers.retain(|id, _| live.contains(id));
         self.opening.retain(|id, _| live.contains(id));

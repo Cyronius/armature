@@ -201,6 +201,7 @@
   #arrange:hover, #arrange[aria-pressed="true"] { background: var(--active); color: var(--text); }
   #tray { position: absolute; z-index: 4; right: 0; bottom: 0; left: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 24px; border-top: 1px solid var(--line); background: var(--field); }
   #tray .label { padding: 0 4px; }
+  #bar.docked.open ~ #tray { left: var(--drawer-width); }
   .choice { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px dashed var(--line-strong); border-radius: 6px; font-size: 12px; color: var(--faint); }
   .choice[aria-pressed="true"] { border: 1px solid transparent; background: var(--raised); color: var(--text); }
   /* A tile that can be added looks like a control; one that is not built yet does not. */
@@ -511,18 +512,18 @@
   .set-dia-page div + div + div { width: 70%; }
   .set-row.off { color: var(--disabled); }
   .set-dia-float { position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-right: 1px dashed var(--line-strong); background: var(--toolbar); }
-  .set-row { display: flex; align-items: center; gap: 16px; width: calc(100% + 20px); min-height: 44px; margin: 0 -10px; padding: 6px 10px; border-radius: 6px; text-align: left; }
+  .set-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; width: calc(100% + 20px); min-height: 44px; margin: 0 -10px; padding: 6px 10px; border-radius: 6px; text-align: left; }
   button.set-row:hover { background: var(--hover); }
   button.set-row:active { background: var(--active); }
   button.set-row:active span { color: var(--text); }
   button.set-row:hover:not(:disabled) > .set-switch { outline: 1px solid var(--text); }
-  .set-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .set-row-text { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .set-row-text span + span { font-size: 12px; color: var(--dim); }
   .set-switch { position: relative; flex: none; width: 34px; height: 20px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--field); }
   .set-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--dim); }
   [aria-checked=true] > .set-switch { border-color: var(--accent-fill); background: var(--accent-fill); }
   [aria-checked=true] > .set-switch::after { left: 17px; background: var(--on-accent); }
-  .set-seg { display: flex; flex: none; gap: 2px; padding: 2px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); }
+  .set-seg { display: flex; flex-wrap: wrap; flex: 0 1 auto; gap: 2px; padding: 2px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); }
   .set-seg button { height: 24px; padding: 0 12px; border-radius: 5px; }
   .set-seg button:hover { background: var(--hover); }
   .set-seg button[aria-checked=true] { background: var(--active); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -562,7 +563,7 @@
       <i id="break"></i>
       <button type="button" id="crumb" hidden></button>
       <span class="field">
-        <input id="input" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list"
+        <input id="input" role="combobox" aria-expanded="true" aria-controls="results fixed" aria-autocomplete="list"
                aria-label="Search, type an address, or pick a tab" autocomplete="off" spellcheck="false">
         <label id="ghost" for="input"></label>
       </span>
@@ -920,6 +921,7 @@
       tag.dataset.plain = "false";
       tag.innerHTML = SPIN;
       tag.append("Opening " + hostTail(hostOf(tab.pending), Math.max(20, Math.floor(windowWidth / 12))));
+      tag.setAttribute("aria-label", `Opening ${hostOf(tab.pending)}. Open the command bar`);
       return;
     }
     const plain = Boolean(tab?.url?.startsWith("http:"));
@@ -1606,7 +1608,8 @@
     browser.distrusted ? "Encrypted, identity not confirmed" : "Encrypted connection";
   const ownPage = () => home || settingsTab || !active() || active().url?.startsWith("servo:");
   const onFile = () => Boolean(active()?.url?.startsWith("file:"));
-  const historyRow = (entry, key) => ({...pageRow(entry, key), menu: () => pageMenuRows(entry, false), actions: browser.privacy ? [] : [
+  // The count is part of the row, so that a kept row never asks with an old one.
+  const historyRow = (entry, key) => ({...pageRow(entry, key), ofSite: entry.ofSite, menu: () => pageMenuRows(entry, false), actions: browser.privacy ? [] : [
     {icon: "close", label: "Remove from history", run: () => send("removeHistory", {url: entry.url})}]});
   const bookmarkRow = (entry, key) => ({...pageRow(entry, key), menu: () => pageMenuRows(entry, true), actions: browser.privacy ? [] : [
     {icon: "pencil", label: "Rename this bookmark", run: () => { bookmarkRenamed = entry; openBar("renameBookmark", {value: entry.title || entry.url}); }},
@@ -1685,7 +1688,10 @@
     return list;
   }
   // The end of a file name tells two long ones apart, so the middle gives way.
-  const shortName = (name, most = 36) => name.length > most ? name.slice(0, most - 16) + "…" + name.slice(-14) : name;
+  const shortName = (name, most = 36) => {
+    const end = Math.min(14, Math.floor(most * 0.6));
+    return name.length > most ? name.slice(0, most - end - 1) + "…" + name.slice(-end) : name;
+  };
   const fileSize = bytes => bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1e3)) + " KB";
   // When the newest finished download was last looked at, so the button can show it is new.
   let downloadsSeen = Date.now(), endedSeen = Date.now();
@@ -1705,7 +1711,7 @@
     // Where a file went is too long for a row, so the row says it is saved and its tip says where.
     const saved = status.startsWith("Saved to ");
     const opens = saved && transfer.path;
-    return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most),
+    return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most < 28 && transfer.active ? 24 : most),
       actions: transfer.active && transfer.url ? [{icon: "close", label: "Cancel " + transfer.name, shown: true, run: () => send("cancelDownload", {index})}] :
         transfer.active ? [] : [{icon: "close", label: "Remove " + transfer.name + " from this list", run: () => send("removeDownload", {index})}],
       key: failed ? (cancelled ? "Cancelled · Retry" : "Failed" + (most > 40 ? ", " + failure(status) : "") + " · Retry") : saved ? "Saved" + (transfer.bytes ? " · " + fileSize(transfer.bytes) : "") : most > 40 ? status : status.replace(" received", ""), hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
@@ -1808,7 +1814,7 @@
       const file = fileAddress(text);
       if (file) list.push({icon: "download", title: "Download " + text, key: "Enter", run: () => { send("download", {url: file}); input.value = ""; selected = -1; render(); }});
       else if (text) list.push({empty: "Type the full address of a file to download it, for example example.org/file.zip."});
-      const transfers = downloadRows(docked ? 36 : 80);
+      const transfers = downloadRows(windowWidth < 600 ? 28 : docked ? 36 : 80);
       section("Downloads", transfers);
       if (!transfers.length) list.push({empty: "No downloads yet."});
       if (active() && !home && !settingsTab) list.push({icon: "download", title: "Save this page as HTML", run: () => { send("savePage"); selected = -1; }});
@@ -2070,7 +2076,7 @@
     const keys = view === "find" && rows.length ? ["Arrows to choose the web search", "Esc to close"] : view === "find" ? ["Enter or F3 for the next match", "Shift for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       ["rename", "renameBookmark"].includes(view) ? ["Enter to save", "Esc to close"] :
-      view === "closing" ? ["Arrows to move", "Enter to choose"] : docked ? [leave, "Arrows to move"] : ["Arrows to move", "Enter to open", ...view === "downloads" ? [] : ["Ctrl+Enter for a new tab"], leave];
+      view === "closing" ? ["Arrows to move", "Enter to choose"] : docked ? [leave, "Arrows to move"] : ["Arrows to move", view === "downloads" ? "Enter to open or try again" : "Enter to open", ...view === "downloads" ? [] : ["Ctrl+Enter for a new tab"], leave];
     if (dialogHeld && !classic) keys.splice(0, keys.length, "This page waits for your answer", "Esc shows it");
     if (browser.privacy) keys.unshift("Privacy window: only downloads are saved");
     byId("foot").replaceChildren(...(footNote ? [footNote] : list.length || view === "edit" ? keys : []).map(hint => make("span", "", hint)));
@@ -3555,7 +3561,7 @@
     element.setAttribute("role", "tab");
     element.setAttribute("aria-selected", String(Boolean(tab.active)));
     const waits = Boolean(tab.dialog) && (!tab.active || dialogHeld);
-    element.setAttribute("aria-label", title + (waits ? ", waits for your answer" : ""));
+    element.setAttribute("aria-label", title + (waits ? ", waits for your answer" : tab.loading ? ", loading" : ""));
     element.tabIndex = tab.active ? 0 : -1;
     element.title = title;
     element.dataset.tab = tab.id;
@@ -3687,10 +3693,14 @@
   function renderBookbar() {
     const bar = byId("bookbar");
     const list = browser.bookmarks || [];
-    const signature = themeId + JSON.stringify(list) + iconOf.size + "/" + windowWidth + "/" + innerWidth;
+    const signature = themeId + JSON.stringify(list) + [...iconOf].map(([host, icon]) => host + iconKey(icon)).join() + "/" + windowWidth + "/" + innerWidth;
     if (bar.hidden || signature === bookbarDrawn) return;
     bookbarDrawn = signature;
+    const held = bar.contains(document.activeElement) && document.activeElement, address = held?.title;
     bar.replaceChildren();
+    if (held) setTimeout(() => {
+      if (document.activeElement === document.body) ([...bar.querySelectorAll("button")].find(chip => chip.title === address) || bar.querySelector("button"))?.focus();
+    }, 0);
     if (!list.length) bar.append(make("span", "empty", "Pages you bookmark with the star appear here."));
     for (const entry of list.slice(0, 40)) {
       const chip = make("button", "chip");
@@ -3839,7 +3849,7 @@
     openDownloadsMenu(byKeyboard);
   };
   let downloadsDrawn = "";
-  const downloadsMenuRows = () => [...downloadRows(24).slice(0, 6), null, {icon: "download", title: "Show all downloads", more: true, run: () => openBar("downloads")}];
+  const downloadsMenuRows = () => [...downloadRows(18).slice(0, 6), null, {icon: "download", title: "Show all downloads", more: true, run: () => openBar("downloads")}];
   function openDownloadsMenu(keyboard, quiet = false) {
     seeDownloads();
     byId("downloads-button").hidden = false;
@@ -3872,9 +3882,16 @@
     openDownloadsMenu(false, true);
     putAwayLater("downloads", 6000);
   }
+  let noticeWaits = 0;
   // A notice under the toolbar with something to press. It goes away by itself.
   function quietMenu(list, id, wait = 6000) {
-    if (!menuFree() && !(quietShown && surface === "" && !byId("appmenu").hidden)) return;
+    // The shell says these only once, so they wait for their place.
+    const waits = ["tabsStopped", "filesStopped", "messagesStopped"].includes(id);
+    if (waits) clearTimeout(noticeWaits);
+    if (!menuFree() && !(quietShown && surface === "" && !byId("appmenu").hidden)) {
+      if (waits) noticeWaits = setTimeout(() => quietMenu(list, id, wait), 1000);
+      return;
+    }
     openMenu(list, {x: windowWidth - 306, y: topHeight() - 1, id}, false, true);
     putAwayLater(id, wait);
   }
@@ -3904,6 +3921,8 @@
     const others = tabs.filter(other => other.id !== tab.id);
     return [
       {icon: "reload", title: "Reload tab", run: () => send("reload", {tab: tab.id})},
+      ...(classic && group ? [[-1, "back", "left"], [1, "forward", "right"]] : []).filter(([step]) => drawnTabs(group)[drawnTabs(group).findIndex(other => other.id === tab.id) + step])
+        .map(([step, icon, side]) => ({icon, title: `Move tab ${side}`, key: "Ctrl+Shift+" + (step < 0 ? "Left" : "Right"), run: () => shiftTab(tab.id, step)})),
       ...groups.filter(other => other !== group).map(other => ({icon: "right", title: `Move to ${groupName(other)}`, run: () => moveTab(tab.id, other.id)})),
       group && members(group).length > 1 && {icon: "route", title: classic ? "Move to a new group" : "Move to a new line", run: () => moveToNewLine(tab.id)},
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
@@ -3936,7 +3955,7 @@
       if (element.isConnected && element.getClientRects().length) return element.closest("#sidebar .row") || element;
       if (tab) return byId("tabs").querySelector(`[data-tab="${tab}"]`) || byId("tabs").querySelector('.tab[aria-selected="true"]');
       const rows = [...byId("sidebar").querySelectorAll(".row")].filter(row => row.getClientRects().length);
-      return at >= 0 && byId("sidebar").getClientRects().length ? find() || rows[Math.min(at, rows.length - 1)] || byId("side-filter") : null;
+      return at >= 0 && byId("sidebar").getClientRects().length ? rows.find(row => row === find()) || rows[Math.min(at, rows.length - 1)] || byId("side-filter") : null;
     };
   }
   const openMenuAt = (element, list) => {
@@ -3954,6 +3973,7 @@
     const menu = byId("appmenu");
     menu.hidden = false;
     if (quiet) announce([...menu.querySelectorAll(".menu-label, .title")].map(part => part.textContent).join(". ") + ". F6 brings the keyboard here.");
+    menu.setAttribute("role", quiet ? "group" : "menu");
     menu.setAttribute("aria-label", !at ? "Armature menu" : quiet ? "Notice" : at.id === "downloads" ? "Downloads" : "Actions");
     byId("menu-button").setAttribute("aria-expanded", String(!at));
     report();
@@ -3978,7 +3998,7 @@
         else if (back?.()) back().focus();
         else if (!home && !settingsTab) send("focusPage");
       }});
-      element.setAttribute("role", "menuitem");
+      if (!quietShown) element.setAttribute("role", "menuitem");
       menu.append(element);
     }
     held?.(menu);
@@ -4437,8 +4457,9 @@
   function homeFill(parent, signature, build) {
     if (homeSeen.get(parent) === signature) return;
     homeSeen.set(parent, signature);
-    const held = [...parent.querySelectorAll("button, .row")].indexOf(document.activeElement);
+    const held = [...parent.querySelectorAll("button, .row")].indexOf(document.activeElement), sameItem = heldIn(parent);
     parent.replaceChildren(...build());
+    if (sameItem) { sameItem(parent.querySelector("button, .row") || input); return; }
     const controls = parent.querySelectorAll("button, .row");
     if (held >= 0) controls[Math.min(held, controls.length - 1)]?.focus();
   }
@@ -4716,8 +4737,9 @@
       body.append(make("p", "", "Armature opens the tabs you had last time. When a link starts it, they wait in the menu under “Restore previous windows”."));
     }
     body.append(make("h2", "", "New tab page"),
-      setSwitch("Show shortcuts", "Sites you bookmarked or visit most", "homeShortcuts", true),
-      setSwitch("Show recent activity", "Recently closed tabs, downloads and history", "homeRecent", true),
+      ...classic ? [setSwitch("Show shortcuts", "Sites you bookmarked or visit most", "homeShortcuts", true),
+        setSwitch("Show recent activity", "Recently closed tabs, downloads and history", "homeRecent", true)] :
+        [make("p", "", "You choose the tiles on the page itself: open a new tab and press “Arrange tiles”.")],
       make("h2", "", "Downloads"),
       setRow("Files are saved to your Downloads folder", "", setButton("Show downloads", "downloads", () => openBar("downloads"))),
       make("h2", "", "Advanced"),

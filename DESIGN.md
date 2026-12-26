@@ -708,7 +708,7 @@ pages the interface owns, and all take their colour from `shadow`.
 - **Lifted tile** (`box-shadow: 0 16px 36px var(--shadow)`): a tile picked up in arranging mode, with a 2px Accent
   outline.
 
-A 1px ring drawn with `box-shadow` (`0 0 0 1px`) is an edge, not a shadow: Edge around the selected tab, Accent
+A 1px ring drawn with `box-shadow` (`0 0 0 1px`) is an edge, not a shadow: Strong Edge around the selected tab, Accent
 around a focused address field or filter.
 
 ### Named Rules
@@ -787,7 +787,7 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
   press or a shortcut in the interface closes a page's menu, list or picker.
 - **Field menu:** Cut, Copy, Paste and Select all on a right-click in one of the interface's own fields. Built as a
   page menu, 140px or wider, and the field keeps the keyboard.
-- **Theme card:** Raised, a 1px Edge, 8px corners, 5px padding, in a grid four across, or two across under
+- **Theme card:** Raised, a 1px Strong Edge, 8px corners, 5px padding, in a grid four across, or two across under
   630px of room, so a band of four never breaks three and one. It holds
   a 96px drawing of the frame in that theme's own colours and a 13px name in 600. Hover: Strong Edge. Chosen: a
   2px Accent border and an 18px Accent Fill badge with a tick. The Automatic card is wide and shows Daylight and
