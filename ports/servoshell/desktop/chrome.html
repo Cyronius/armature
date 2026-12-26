@@ -3517,7 +3517,7 @@
   document.addEventListener("keydown", event => {
     if (classic && event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "b") {
       event.preventDefault();
-      setSettings({bookmarksBar: !settings.bookmarksBar});
+      if (!event.repeat) setSettings({bookmarksBar: !settings.bookmarksBar});
     }
   });
 

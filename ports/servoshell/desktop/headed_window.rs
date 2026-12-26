@@ -759,11 +759,15 @@ impl HeadedWindow {
         };
 
         // A key that is held down must not close or open one tab after the other.
-        if key_event.event.repeat &&
-            key_event.event.modifiers.contains(CMD_OR_CONTROL) &&
-            matches!(&key_event.event.key, Key::Character(key)
-                if matches!(key.to_lowercase().as_str(), "w" | "t" | "n" | "p"))
-        {
+        let is_switch = match &key_event.event.key {
+            Key::Character(key) => {
+                key_event.event.modifiers.contains(CMD_OR_CONTROL) &&
+                    matches!(key.to_lowercase().as_str(), "w" | "t" | "n" | "p" | "q")
+            },
+            Key::Named(NamedKey::F11) => true,
+            _ => false,
+        };
+        if key_event.event.repeat && is_switch {
             return true;
         }
 
@@ -1038,9 +1042,14 @@ impl HeadedWindow {
             .optional_shortcut(zooms, CMD_OR_CONTROL, '0', || {
                 active_webview.set_page_zoom(1.0);
             })
-            .optional_shortcut(self.chrome_has_focus(), CMD_OR_CONTROL, 'D', || {
-                self.open_chrome_panel("bookmark");
-            })
+            .optional_shortcut(
+                self.chrome_has_focus() && !key_event.event.repeat,
+                CMD_OR_CONTROL,
+                'D',
+                || {
+                    self.open_chrome_panel("bookmark");
+                },
+            )
             .optional_shortcut(
                 self.chrome_has_focus(),
                 Modifiers::empty(),
@@ -1861,6 +1870,8 @@ impl PlatformWindow for HeadedWindow {
             return;
         }
 
+        // These keys switch something, so one that is held does it once.
+        let switches = self.visible_chrome_view().is_some() && !keyboard_event.event.repeat;
         ShortcutMatcher::from_event(keyboard_event.event)
             .shortcut(CMD_OR_CONTROL, '=', || {
                 webview.set_page_zoom(webview.page_zoom() + 0.1);
@@ -1914,36 +1925,21 @@ impl PlatformWindow for HeadedWindow {
                 'G',
                 || self.open_chrome_panel("findPrevious"),
             )
-            .optional_shortcut(
-                self.visible_chrome_view().is_some(),
-                CMD_OR_CONTROL | Modifiers::SHIFT,
-                'B',
-                || self.open_chrome_panel("bookmarksBar"),
-            )
-            .optional_shortcut(
-                self.visible_chrome_view().is_some(),
-                CMD_OR_CONTROL,
-                'B',
-                || self.open_chrome_panel("bookmarks"),
-            )
-            .optional_shortcut(
-                self.visible_chrome_view().is_some(),
-                CMD_OR_CONTROL,
-                'H',
-                || self.open_chrome_panel("history"),
-            )
-            .optional_shortcut(
-                self.visible_chrome_view().is_some(),
-                CMD_OR_CONTROL,
-                'D',
-                || self.open_chrome_panel("bookmark"),
-            )
-            .optional_shortcut(
-                self.visible_chrome_view().is_some(),
-                CMD_OR_CONTROL,
-                'J',
-                || self.open_chrome_panel("downloads"),
-            );
+            .optional_shortcut(switches, CMD_OR_CONTROL | Modifiers::SHIFT, 'B', || {
+                self.open_chrome_panel("bookmarksBar")
+            })
+            .optional_shortcut(switches, CMD_OR_CONTROL, 'B', || {
+                self.open_chrome_panel("bookmarks")
+            })
+            .optional_shortcut(switches, CMD_OR_CONTROL, 'H', || {
+                self.open_chrome_panel("history")
+            })
+            .optional_shortcut(switches, CMD_OR_CONTROL, 'D', || {
+                self.open_chrome_panel("bookmark")
+            })
+            .optional_shortcut(switches, CMD_OR_CONTROL, 'J', || {
+                self.open_chrome_panel("downloads")
+            });
     }
 
     fn has_platform_focus(&self) -> bool {

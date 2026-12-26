@@ -1675,12 +1675,15 @@ impl Chrome {
         // Another window goes on with the download: one owner is the profile, one is this window.
         let goes_on = !quit && Rc::strong_count(&self.transfers) > 2;
         let busy = !goes_on && list.iter().any(|t| t["active"] == true);
-        let asked = self
-            .transfers
-            .asked
-            .get()
-            .is_some_and(|(at, _)| at.elapsed() < std::time::Duration::from_secs(10));
-        if !busy || asked || !self.ready.get() {
+        let since = self.transfers.asked.get().map(|(at, _)| at.elapsed());
+        if !busy || !self.ready.get() {
+            return false;
+        }
+        // A double click or a held key is one try.
+        if since.is_some_and(|since| since < std::time::Duration::from_millis(600)) {
+            return true;
+        }
+        if since.is_some_and(|since| since < std::time::Duration::from_secs(10)) {
             return false;
         }
         self.transfers
