@@ -1577,6 +1577,15 @@
     askedAt.set(place, Date.now());
     send("findHistory", {place, text, most});
   }
+  // The site whose name starts with these letters, so that a short form of it is not sent to a search engine.
+  function knownSite(query) {
+    if (!/^[^\s\/]*[^\d\s\/][^\s\/]*$/.test(query) || query.length < 3) return null;
+    for (const {url} of [...tabs, ...(browser.bookmarks || []), ...newestPages()]) {
+      const origin = /^https?:\/\/[^\/?#]+/i.exec(url || "")?.[0];
+      if (origin && origin.replace(/^https?:\/\/(www\.)?/i, "").startsWith(query.replace(/^www\./, ""))) return origin;
+    }
+    return null;
+  }
   const newestPages = () => browser.history?.pages || [];
   function pagesFor(place, query, most) {
     const {change = 0, count = 0} = browser.history || {}, newest = newestPages();
@@ -1876,8 +1885,10 @@
       const address = looksLikeAddress(text);
       // The drawer is too narrow for a second column, so the row itself says that Enter goes to the web.
       const asked = docked ? `Search the web for ${text}` : text;
+      const known = !address && !listTabs && !badAddress(text) && knownSite(query);
+      if (known) list.push({icon: "globe", kind: "known", title: known.replace(/^https?:\/\/(www\.)?/, ""), sub: "Open this site", key: "Enter", run: newTab => go(known, newTab, false)});
       if (badAddress(text)) list.push({empty: "This address has a mistake. Check the number after the colon."});
-      list.push({icon: address ? "globe" : "search", kind: address ? undefined : "websearch", title: address ? text : asked, sub: address ? "Open this address" : `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, key: "Enter", run: newTab => go(text, newTab)});
+      list.push({icon: address ? "globe" : "search", kind: address ? undefined : "websearch", title: address ? text : asked, sub: address ? "Open this address" : `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, key: known ? undefined : "Enter", run: newTab => go(text, newTab)});
       // "node.js" and "todo:5" look like addresses and can be words.
       if (address && (!/[\/:\\]/.test(text) || /^(?!localhost:)[a-z][\w-]*:\d+$/i.test(text))) list.push({icon: "search", kind: "websearch", title: asked, sub: `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, run: newTab => go(text, newTab, true)});
       // With many tabs, the matches leave room for bookmarks and history.
