@@ -4,7 +4,8 @@
 // the LICENSE-MIT file), at your option.
 
 use accesskit::{Node as NodeData, NodeId as LocalNodeId, Tree as TreeData, TreeId, TreeUpdate};
-use alloc::{vec, vec::Vec};
+// Armature (AK-001): `vec!` is used in the tests only.
+use alloc::vec::Vec;
 use core::fmt;
 use hashbrown::{HashMap, HashSet};
 
