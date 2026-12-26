@@ -4942,6 +4942,12 @@
     renderPages();
     if (wasSettings !== settingsTab || classic) report();
     syncDialog();
+    if (moved && shownTab) {
+      // The shell keeps the last page until this tab is drawn here too.
+      const tab = shownTab, tell = () => { if (shownTab === tab) send("shows", {tab}); };
+      tell();
+      setTimeout(tell, 80);
+    }
   };
   let shownZoom = 100;
   let bookmarkCount = null, lossShown = false;

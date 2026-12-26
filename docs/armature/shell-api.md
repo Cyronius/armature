@@ -105,6 +105,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `ready` | — | The interface is loaded and can receive messages. |
 | `surface` | `{anchor: "left" \| "center" \| "at", x, y, width, height: number \| "full", reserve, regions, inset}` | The rectangle the interface draws in, at the top of the window, or with `anchor: "at"` at `x`, `y` (moved back inside the window near an edge). Opaque. `reserve` lays the page out beside it. Width 0 draws nothing. `regions` and `inset` are optional; see below. |
 | `surfaceResized` | `{width, height}` | The size of the document in CSS pixels, sent after each `resize` event. Something new on the surface shows with the first frame after it. |
+| `shows` | `{tab}` | The interface shows this tab as the one in front. The shell keeps the last page in view until the first frame after it, at most for a second, so that a page never stands under the address of another. Send it again after 80 ms, in case no frame came. |
 | `capture` / `release` | — | Start or stop receiving `pointer` events while dragging outside the surface. |
 | `focusChrome` / `focusPage` | — | Move keyboard focus to the interface or back to the page. |
 | `fieldMenu` | — | Open the edit menu of the interface's own text field that has the keyboard, as a right click on it does. The shell answers with the `fieldMenu` event. |

@@ -673,7 +673,10 @@ impl WebViewDelegate for ChromeDelegate {
         if let Some(body) = message.strip_prefix(PREFIX) &&
             let Ok(mut request) = serde_json::from_str::<Value>(body)
         {
-            if request["op"] == "surface" || request["op"] == "surfaceResized" {
+            if matches!(
+                request["op"].as_str(),
+                Some("surface" | "surfaceResized" | "shows")
+            ) {
                 request["frame"] = json!(self.frames.get());
             }
             self.messages.requests.borrow_mut().push(request);
@@ -1481,6 +1484,10 @@ pub(crate) struct Chrome {
     /// The colour of the window until then.
     pub(crate) ground: [u8; 3],
     empty_since: Cell<Option<(WebViewId, std::time::Instant)>>,
+    /// The tab that the interface says it shows, and the frame after which it does.
+    shows: Cell<Option<(WebViewId, u64)>>,
+    /// The tab in front, and since when it took the place of another one.
+    in_front: Cell<Option<(WebViewId, Option<std::time::Instant>)>>,
     /// The size the interface was last asked to take.
     laid_out: Cell<(f32, f32)>,
     /// The last of those sizes that it has taken.
@@ -1610,6 +1617,8 @@ impl Chrome {
             placed: Cell::new(false),
             ground: first_ground(state, window),
             empty_since: Cell::new(None),
+            shows: Cell::new(None),
+            in_front: Cell::new(None),
             laid_out: Cell::default(),
             sized: Cell::default(),
             context,
@@ -1700,6 +1709,25 @@ impl Chrome {
     /// Whether the last page stays in the picture, because the tab has nothing of its own yet and
     /// the interface does not cover it with a home page.
     pub(crate) fn keeps_last_page(&self, view: &WebView, only: bool, covered: bool) -> bool {
+        // A page must not stand under the address of another tab, so both change together.
+        let now = std::time::Instant::now();
+        let since = match self.in_front.get() {
+            Some((id, since)) if id == view.id() => since,
+            before => {
+                let since = before.map(|_| now);
+                self.in_front.set(Some((view.id(), since)));
+                since
+            },
+        };
+        let told = self
+            .shows
+            .get()
+            .is_some_and(|(id, frame)| id == view.id() && self.frames.get() > frame);
+        let is_new =
+            since.is_some_and(|since| since.elapsed() < std::time::Duration::from_millis(1000));
+        if is_new && !covered && !told {
+            return true;
+        }
         let leaves = self.returns_to(view).is_some();
         let empty = view.url().is_none_or(|url| {
             url.as_str() == "about:blank" || url.as_str().starts_with("servo:newtab")
@@ -1708,7 +1736,6 @@ impl Chrome {
             self.empty_since.set(None);
             return false;
         }
-        let now = std::time::Instant::now();
         let since = self.empty_since.get().filter(|(id, _)| *id == view.id());
         let (id, since) = since.unwrap_or((view.id(), now));
         self.empty_since.set(Some((id, since)));
@@ -3093,6 +3120,21 @@ impl Chrome {
                     self.surface.set(surface);
                 }
                 window.set_needs_repaint();
+            },
+            Some("shows") => {
+                let tab = request["tab"].as_str().unwrap_or_default();
+                let known = self.shows.get();
+                if let Some((id, _)) = window
+                    .webviews()
+                    .into_iter()
+                    .find(|(id, _)| id.to_string() == tab)
+                {
+                    // The interface says it again when no frame came, because nothing changed in it.
+                    let again = known.is_some_and(|(known, _)| known == id);
+                    let frame = request["frame"].as_u64().unwrap_or_default();
+                    self.shows.set(Some((id, if again { 0 } else { frame })));
+                    window.set_needs_repaint();
+                }
             },
             Some("surfaceResized") => {
                 let size = |side: &str| request[side].as_f64().unwrap_or_default();
