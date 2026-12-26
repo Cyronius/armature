@@ -104,7 +104,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `capture` / `release` | — | Start or stop receiving `pointer` events while dragging outside the surface. |
 | `focusChrome` / `focusPage` | — | Move keyboard focus to the interface or back to the page. |
 | `fieldMenu` | — | Open the edit menu of the interface's own text field that has the keyboard, as a right click on it does. The shell answers with the `fieldMenu` event. |
-| `navigate` | `{url, search}` | Load in the active tab. With `search`, the text goes to the shell's own search engine, whatever it looks like; without it, the shell decides what the text is. |
+| `navigate` | `{url, search, tab}` | Load in the tab `tab`, or without it in the active tab. With `search`, the text goes to the shell's own search engine, whatever it looks like; without it, the shell decides what the text is. |
 | `openTab` | `{url, search, behind}` | The same in a new tab. With `behind: true` the tab opens behind the page in front. |
 | `newTab`, `back`, `forward` | — | Commands for the active tab. |
 | `stop` | — | Keep the active tab on its page while another one is on its way (`waiting`), and end the load of the page it shows. A tab whose first page was stopped reports `servo:newtab`. |

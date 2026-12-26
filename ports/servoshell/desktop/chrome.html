@@ -1495,7 +1495,7 @@
       clearTimeout(goingTimer);
       goingTimer = setTimeout(() => { going = null; syncUrl(); renderClassic(); }, 1000);
     }
-    closeBar(false); showPage(); send(newTab ? "openTab" : "navigate", {url, search});
+    closeBar(false); showPage(); send(newTab ? "openTab" : "navigate", {url, search, tab: newTab ? undefined : active()?.id});
   };
 
   const zoomOf = tab => tab?.zoom || 100;

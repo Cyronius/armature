@@ -1237,6 +1237,8 @@ struct Navigation {
     by_page: bool,
     /// The link that started it.
     link: Option<Url>,
+    /// Whether the page the tab was on still loaded.
+    unfinished: bool,
 }
 
 /// The page as text that opens from a file: its links and pictures keep their full address.
@@ -1440,7 +1442,7 @@ pub(crate) struct Chrome {
     pub(crate) address_focus_pending: Cell<bool>,
     last_state: RefCell<Value>,
     last_browser: RefCell<Value>,
-    visits: RefCell<HashMap<String, String>>,
+    visits: RefCell<HashMap<String, (String, bool)>>,
     /// Tabs with a new page that the person asked for, by their id.
     asked_pages: RefCell<HashSet<String>>,
     /// Tabs whose first page was stopped, which are new tabs again.
@@ -1453,6 +1455,8 @@ pub(crate) struct Chrome {
     returns: RefCell<HashMap<WebViewId, (Url, Url)>>,
     /// Tabs with a page that never said it started, as the page for a file does.
     odd_pages: RefCell<HashSet<WebViewId>>,
+    /// Since when a page that still loads can be read.
+    readable_since: RefCell<HashMap<WebViewId, std::time::Instant>>,
     /// The press that already explained a page's own move to another address.
     press_used: Cell<Option<std::time::Instant>>,
     recently_closed: RefCell<Vec<ClosedTab>>,
@@ -1463,7 +1467,7 @@ pub(crate) struct Chrome {
     /// Each tab's history as of the last update, for a tab that is closed and then reopened.
     tab_history: RefCell<HashMap<WebViewId, Option<Rc<SavedTab>>>>,
     /// Tabs that show an engine page in place of the address they asked for, with that address.
-    failed: Rc<RefCell<HashMap<WebViewId, Url>>>,
+    failed: Rc<RefCell<HashMap<WebViewId, HashSet<Url>>>>,
     /// Tabs whose page has not yet said whether it is a real one.
     unchecked: Rc<RefCell<HashSet<WebViewId>>>,
     distrusted: Rc<RefCell<HashSet<String>>>,
@@ -1571,6 +1575,7 @@ impl Chrome {
             skipped_addresses: RefCell::default(),
             returns: RefCell::default(),
             odd_pages: RefCell::default(),
+            readable_since: RefCell::default(),
             press_opens_behind: Cell::new(false),
             recently_closed: RefCell::new(Vec::new()),
             closing_batch: Cell::new(0),
@@ -1895,6 +1900,7 @@ impl Chrome {
                         asked: Some(url.clone()),
                         by_page: false,
                         link: None,
+                        unfinished: false,
                     });
             }
         }
@@ -1998,7 +2004,8 @@ impl Chrome {
                     "loading": self.navigations.borrow().contains_key(&id) ||
                         (!self.left_unfinished.borrow().contains(&id) &&
                             matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed)),
-                    "failed": back_to.is_none() && self.failed.borrow().get(&id).is_some_and(|failed| view.url().as_ref() == Some(failed)),
+                    "failed": back_to.is_none() && view.load_status() == LoadStatus::Complete &&
+                        view.url().is_some_and(|url| self.failed.borrow().get(&id).is_some_and(|failed| failed.contains(&url))),
                     "checked": !self.unchecked.borrow().contains(&id),
                     "zoom": (view.page_zoom() * 100.0).round(),
                     "back": view.can_go_back(),
@@ -2088,7 +2095,12 @@ impl Chrome {
             if privacy {
                 continue;
             }
-            if tab["loading"] == true || tab["failed"] == true || tab["checked"] != true {
+            // An error page is complete at once, so a page that still loads after a second is real.
+            let read = self.readable_since.borrow().iter().any(|(view, since)| {
+                view.to_string() == id && since.elapsed() > std::time::Duration::from_secs(1)
+            });
+            let complete = tab["loading"] != true && tab["checked"] == true;
+            if tab["failed"] == true || !(complete || read) {
                 continue;
             }
             // The page for a file is here only until the step back.
@@ -2096,7 +2108,7 @@ impl Chrome {
                 continue;
             }
             let url = url.to_string();
-            if visits.get(id) != Some(&url) {
+            if visits.get(id).is_none_or(|(last, _)| *last != url) {
                 let press = self.last_press.get().filter(|press| {
                     press.elapsed() < PRESS_EXPLAINS_A_MOVE && Some(*press) != self.press_used.get()
                 });
@@ -2104,10 +2116,11 @@ impl Chrome {
                 if !asked && press.is_some() {
                     self.press_used.set(press);
                 }
-                let before = visits.insert(id.to_owned(), url.clone());
-                // A page that moves by itself takes the place of its last address, or it could
-                // push everything else out of the history.
-                if let Some(before) = before.filter(|_| !asked && press.is_none()) &&
+                let by_page = !asked && press.is_none() && visits.contains_key(id);
+                let before = visits.insert(id.to_owned(), (url.clone(), by_page));
+                // An address that a page moved to by itself takes the place of the last such one,
+                // or the page could push everything else out of the history.
+                if let Some((before, _)) = before.filter(|(_, moved)| by_page && *moved) &&
                     !data.history.iter().any(|entry| entry["url"] == url)
                 {
                     data.history.retain(|entry| entry["url"] != before);
@@ -2185,16 +2198,20 @@ impl Chrome {
         let shown = view
             .url()
             .and_then(|url| super::session::reopenable_url(url.as_str()));
-        if let Some(url) = shown.or_else(asked) {
+        // A tab that was on its way comes back at the address that was asked for.
+        if let Some(url) = asked().or_else(|| shown.clone()) {
             let mut closed = self.recently_closed.borrow_mut();
             if closed.len() == 60 {
                 closed.remove(0);
             }
             let saved = self.tab_history.borrow().get(&view.id()).cloned().flatten();
+            let past = saved.as_ref().map(|tab| tab.past.clone());
             let tab = saved.filter(|tab| tab.url == url).unwrap_or_else(|| {
+                let mut past = past.unwrap_or_default();
+                past.extend(shown.filter(|shown| *shown != url));
                 Rc::new(SavedTab {
                     url,
-                    past: Vec::new(),
+                    past,
                     future: Vec::new(),
                 })
             });
@@ -2250,6 +2267,7 @@ impl Chrome {
                 asked: view.url(),
                 by_page: false,
                 link: None,
+                unfinished: view.load_status() != LoadStatus::Complete,
             });
         view.reload();
     }
@@ -2270,6 +2288,7 @@ impl Chrome {
                 asked: Some(url.clone()),
                 by_page: false,
                 link: None,
+                unfinished: view.load_status() != LoadStatus::Complete,
             },
         );
         view.load(url);
@@ -2319,7 +2338,7 @@ impl Chrome {
             // A page that moves by itself must not get in the way of the address that was asked for.
             return !navigations.get(&view.id()).is_some_and(|navigation| {
                 navigation.from.is_some() &&
-                    navigation.from == view.url() &&
+                    navigation.asked != view.url() &&
                     navigation.asked.as_ref().is_some_and(|asked| asked != url)
             });
         }
@@ -2338,6 +2357,7 @@ impl Chrome {
                 asked: None,
                 by_page: true,
                 link: Some(url.clone()),
+                unfinished: view.load_status() != LoadStatus::Complete,
             },
         );
         drop(navigations);
@@ -2438,7 +2458,10 @@ impl Chrome {
             .navigations
             .borrow()
             .get(&view.id())
-            .is_some_and(|navigation| navigation.from != view.url());
+            .is_some_and(|navigation| {
+                navigation.from != view.url() &&
+                    (!navigation.unfinished || navigation.asked == view.url())
+            });
         // The engine does not report that a reload started, so its next report ends the wait.
         let reloaded = status != LoadStatus::Started &&
             self.navigations
@@ -2449,17 +2472,23 @@ impl Chrome {
             if self.navigations.borrow_mut().remove(&view.id()).is_some() {
                 self.asked_pages.borrow_mut().insert(view.id().to_string());
             }
+            self.readable_since.borrow_mut().remove(&view.id());
             if status == LoadStatus::Started {
                 self.odd_pages.borrow_mut().remove(&view.id());
             } else {
                 self.odd_pages.borrow_mut().insert(view.id());
             }
-            self.failed.borrow_mut().remove(&view.id());
             self.unchecked.borrow_mut().insert(view.id());
         }
         match status {
-            LoadStatus::Started | LoadStatus::HeadParsed => {},
+            LoadStatus::Started => {},
+            LoadStatus::HeadParsed => {
+                self.readable_since
+                    .borrow_mut()
+                    .insert(view.id(), std::time::Instant::now());
+            },
             LoadStatus::Complete => {
+                self.readable_since.borrow_mut().remove(&view.id());
                 let Some(url) = view.url().filter(|url| web_url(url.as_str()).is_some()) else {
                     self.unchecked.borrow_mut().remove(&view.id());
                     return;
@@ -2490,8 +2519,14 @@ impl Chrome {
                             .borrow_mut()
                             .insert(url.origin().ascii_serialization());
                     }
-                    if !kind.is_empty() {
-                        failed.borrow_mut().insert(id, url);
+                    // The mark is kept for each address, because Back shows a page without a load.
+                    if kind.is_empty() {
+                        failed
+                            .borrow_mut()
+                            .get_mut(&id)
+                            .map(|failed| failed.remove(&url));
+                    } else {
+                        failed.borrow_mut().entry(id).or_default().insert(url);
                     }
                     unchecked.borrow_mut().remove(&id);
                     let _ = proxy.send_event(AppEvent::Waker(None));
@@ -2843,7 +2878,9 @@ impl Chrome {
                 );
             },
             Some("navigate") => {
-                if let Some(view) = window.active_webview() &&
+                // The front tab can change while the request is on its way.
+                if let Some(view) =
+                    target_view(window, &request["tab"]).or_else(|| window.active_webview()) &&
                     let Some(url) = requested_url(&request, state)
                 {
                     focus_page(window);
