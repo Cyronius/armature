@@ -27,3 +27,8 @@ The rules are those of [the vendored Stylo](stylo.md#rules-for-changing-the-copy
 relative to `third_party/accesskit_consumer/`.
 
 ## Armature changes
+
+### AK-001: Keep the focus of each tree when the window gets or loses the system focus
+
+- Files: `src/tree.rs`
+- Why: The focused node can be in the tree of a page, which is grafted into the tree of the window. The old code wrote its local ID into the tree of the window as the focus. That tree has no such node, so the program stopped with "Focused ID is not in the node list". The change is the one of upstream commit `5626dc8bc628878413d2c0d0014e45509fa8d536` (#768, in release 0.39.0).
