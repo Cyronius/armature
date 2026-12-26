@@ -815,6 +815,30 @@ fn test_accessibility_bounds_updated_after_script_scroll() {
 }
 
 #[test]
+fn test_accessibility_bounds_updated_after_content_becomes_shorter() {
+    let url = "data:text/html,<!DOCTYPE html>\
+               <div id='box' style='position:absolute;left:0;top:0;width:100px;height:100px;overflow:auto'>\
+               <main style='width:50px;height:50px'>Target</main>\
+               <div id='rest' style='height:200px'></div></div>";
+    let (servo_test, delegate, webview, mut tree) = build_webview_and_tree(url);
+    for (script, top) in [
+        ("box.scrollTo(0, 40); rest.style.height = '10px';", 0.0),
+        ("rest.style.height = '200px'; box.scrollTo(0, 40);", -40.0),
+        ("rest.style.height = '10px';", 0.0),
+    ] {
+        let _ = evaluate_javascript(&servo_test, webview.clone(), script);
+        update_tree_after_min_updates(&servo_test, &delegate, &mut tree, 1);
+        let root = assert_tree_structure_and_get_root_web_area(&tree);
+        let main = find_first_matching_node(root, |node| node.role() == Role::Main)
+            .expect("Document should contain a main element");
+        assert_rect_eq(
+            main.bounding_box().expect("main should have bounds"),
+            Rect::new(0.0, top, 50.0, top + 50.0),
+        );
+    }
+}
+
+#[test]
 fn test_accessibility_build_initial_tree_after_scroll() {
     let servo_test = build_test();
     let url = "data:text/html,<!DOCTYPE html>\
@@ -1295,6 +1319,39 @@ fn test_accessibility_click_link() {
     let text = children[0];
     assert_eq!(text.role(), Role::Label);
     assert_eq!(text.value(), Some("just a text node".to_owned()));
+}
+
+#[test]
+fn test_accessibility_focus_leaves_with_its_node() {
+    let url = "data:text/html,<!DOCTYPE html><div id='box'><button>Close</button></div>";
+    let (servo_test, delegate, webview, mut tree) = build_webview_and_tree(url);
+
+    press_tab_key(&webview);
+    for update in wait_for_min_updates(&servo_test, delegate.clone(), 1) {
+        tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    }
+    let focused_node = tree.state().focus().expect("Should be a focused node");
+    assert_eq!(focused_node.label(), Some("Close".to_owned()));
+
+    // The window loses the system focus and gets it back.
+    tree.update_host_focus_state_and_process_changes(false, &mut NoOpChangeHandler);
+    assert!(tree.state().focus().is_none());
+    tree.update_host_focus_state_and_process_changes(true, &mut NoOpChangeHandler);
+    let focused_node = tree.state().focus().expect("Should be a focused node");
+    assert_eq!(focused_node.label(), Some("Close".to_owned()));
+
+    // A generic container cannot take the place of the button that goes.
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "let note = document.createElement('div'); note.tabIndex = -1; note.textContent = 'Closed'; \
+         box.replaceChildren(note); note.focus();",
+    );
+    for update in wait_for_min_updates(&servo_test, delegate.clone(), 1) {
+        tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    }
+    let focused_node = tree.state().focus().expect("Should be a focused node");
+    assert_eq!(focused_node.data().html_tag(), Some("body"));
 }
 
 #[test]

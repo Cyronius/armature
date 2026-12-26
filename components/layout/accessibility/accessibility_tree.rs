@@ -71,6 +71,8 @@ pub struct AccessibilityTree {
     /// If any nodes were scrolled since the last update, they are tracked here so that the next
     /// update can update the tree accordingly.
     pending_scroll_updates: FxHashMap<ExternalScrollId, LayoutVector2D>,
+    /// The boxes that were scrolled away from their start after the last update.
+    scrolled: FxHashSet<ExternalScrollId>,
     /// Sent to the embedder alongside each [`accesskit::TreeUpdate`], so that the embedder can
     /// drop updates from documents which have been navigated away from.
     embedder_epoch: Epoch,
@@ -178,6 +180,7 @@ impl AccessibilityTree {
             tree_id,
             root_node: None,
             pending_scroll_updates: FxHashMap::default(),
+            scrolled: FxHashSet::default(),
             embedder_epoch,
             pending_actions: vec![],
             referring_nodes: FxHashSet::default(),
@@ -205,6 +208,7 @@ impl AccessibilityTree {
 
         self.update_focused_node(context.focused_element, &mut update);
 
+        self.add_scroll_updates_from_layout(&context);
         self.handle_pending_scroll_updates(&mut update);
 
         update.finalize(
@@ -458,6 +462,25 @@ impl AccessibilityTree {
             })
             .collect();
         self.pending_scroll_updates = scroll_updates;
+    }
+
+    /// Layout moves a box back when its content becomes shorter, and no scroll event says so.
+    fn add_scroll_updates_from_layout(&mut self, context: &AccessibilityContext) {
+        let scroll_tree = &context.stacking_context_tree.paint_info.scroll_tree;
+        self.pending_scroll_updates
+            .extend(self.scrolled.drain().map(|id| (id, LayoutVector2D::zero())));
+        for offset in self.pending_scroll_updates.values_mut() {
+            *offset = LayoutVector2D::zero();
+        }
+        for node in &scroll_tree.nodes {
+            if let SpatialTreeNodeInfo::Scroll(ref info) = node.info &&
+                info.offset != LayoutVector2D::zero()
+            {
+                self.scrolled.insert(info.external_id);
+                self.pending_scroll_updates
+                    .insert(info.external_id, info.offset);
+            }
+        }
     }
 
     /// For each entry in [`Self::pending_scroll_updates`], set the scroll offset on the
@@ -915,6 +938,10 @@ impl<'update> AccessibilityUpdate<'update> {
                 .map(accesskit::Tree::new));
 
             tree.drop_removed_nodes(self, rooted_nodes_for_integrity_check);
+            // AccessKit panics when the focused node is not in the tree.
+            tree.focused_node_id = tree
+                .focused_node_id
+                .filter(|id| tree.node_for_id(*id).is_some());
 
             let changed_nodes: Vec<_> = changed_nodes
                 .into_iter()
