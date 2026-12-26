@@ -179,6 +179,7 @@
   .tile .empty { padding: 2px 6px 10px; font-size: 12px; line-height: 1.45; color: var(--faint); }
   .tile .sub, .tile .station .key { display: none; }
   .grip, .size, .remove { display: none; }
+  .arranging .tile-head { cursor: grab; }
   .arranging .grip { display: grid; place-items: center; width: 20px; height: 22px; margin-left: -6px; cursor: grab; }
   .arranging .remove { display: grid; place-items: center; width: 22px; height: 22px; margin: 0 -6px 0 auto; border-radius: 5px; color: var(--faint); }
   .arranging .note + .remove { margin-left: 4px; }
@@ -1715,7 +1716,7 @@
     return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most < 28 && transfer.active ? 24 : most),
       actions: transfer.active && transfer.url ? [{icon: "close", label: "Cancel " + transfer.name, shown: true, run: () => send("cancelDownload", {index})}] :
         transfer.active ? [] : [{icon: "close", label: "Remove " + transfer.name + " from this list", run: () => send("removeDownload", {index})}],
-      key: failed ? (cancelled ? "Cancelled · Retry" : "Failed" + (most > 40 ? ", " + failure(status) : "") + " · Retry") : saved ? "Saved" + (transfer.bytes ? " · " + fileSize(transfer.bytes) : "") : most > 40 ? status : status.replace(" received", ""), hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
+      key: failed ? (cancelled ? "Cancelled · Retry" : "Failed" + (most > 40 ? ", " + failure(status) : "") + " · Retry") : saved ? (most < 28 && transfer.bytes ? "" : "Saved") + (transfer.bytes ? (most < 28 ? "" : " · ") + fileSize(transfer.bytes) : "") : most > 40 ? status : status.replace(" received", ""), hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
       loading: transfer.active, reveal: opens ? index : undefined, since: transfer.finished || 0, entry: "download" + index,
       run: failed ? () => send("download", {url: transfer.url, index}) : opens ? () => send("openDownload", {index}) : () => {}};
   }).reverse();
@@ -2005,7 +2006,7 @@
     const labels = [...element.querySelectorAll("button")].map(button => button.getAttribute("aria-label"));
     if (labels.length) {
       // A row's own name must not contain the names of its buttons.
-      element.setAttribute("aria-label", [row.waits && "Waits for your answer", row.title, row.sub, row.count, row.key !== "Enter" && row.key].filter(Boolean).join(", "));
+      element.setAttribute("aria-label", [row.waits && "Waits for your answer", row.title, row.sub, row.count, row.reveal !== undefined && !/^Saved/.test(row.key) && "Saved", row.key !== "Enter" && row.key].filter(Boolean).join(", "));
       const state = row.open === undefined || position === undefined ? "" : row.open ? "Expanded. " : "Collapsed. ";
       element.setAttribute("aria-description", state + "Buttons: " + labels.join(", "));
     }
@@ -2185,6 +2186,7 @@
       section.style.setProperty("--w", Math.min(tile.w, columns));
       section.style.setProperty("--h", height);
       const head = make("div", "tile-head");
+      head.onmousedown = event => { if (!event.button && !event.target.closest("button")) startTileDrag(event, tile, section, "move"); };
       const grip = make("button", "grip");
       grip.type = "button";
       grip.innerHTML = svg("grip");
@@ -2365,7 +2367,7 @@
   input.oninput = () => {
     // The engine reports an input when the field is pressed, with nothing changed.
     if (pristine && input.value === opened) return;
-    rowPicked = false; pristine = false; selected = (view === "downloads" && !fileAddress(input.value.trim())) || (view === "bookmarks" && !input.value) ? -1 : 0;
+    rowPicked = false; pristine = false; selected = (view === "downloads" && !fileAddress(input.value.trim())) || (view === "bookmarks" && !input.value) || (view === "root" && badAddress(input.value.trim())) ? -1 : 0;
     byId("ghost").hidden = Boolean(input.value);
     // Fast typing draws the list once a frame, and a key that uses the list draws it first.
     if (!renderWaits) { renderWaits = true; requestAnimationFrame(renderNow); }
@@ -3166,7 +3168,13 @@
       } else if (select && (event.key === "Home" || event.key === "End")) {
         selectMenuItem(event.key === "Home" ? 0 : menuItems.length - 1);
       } else if (event.key === "Enter" || (event.key === " " && Date.now() - typedAt > 800)) {
-        if (select && shownDialog.multiple && event.key === "Enter") answerDialog(true);
+        if (select && shownDialog.multiple && event.key === "Enter") {
+          // Without a tick of its own, Enter takes the row that it is on.
+          const untouched = chosen.length === shownDialog.selected.length && chosen.every(id => shownDialog.selected.includes(id));
+          const here = Number(current?.dataset.id);
+          if (current && untouched && !chosen.includes(here)) chosen = [...chosen, here];
+          answerDialog(true);
+        }
         else if (select && current) choose(Number(current.dataset.id));
         else current?.click();
       } else if (event.key === "Escape" || event.key === "Tab") {
@@ -3532,7 +3540,7 @@
   document.addEventListener("mousedown", event => {
     if (!classic) return;
     const inside = id => byId(id).contains(event.target);
-    downloadsWereOpen = !byId("appmenu").hidden && menuAt?.id === "downloads" && inside("downloads-button");
+    downloadsWereOpen = !byId("appmenu").hidden && menuAt?.id === "downloads" && !quietShown && inside("downloads-button");
     if (!byId("appmenu").hidden && !inside("appmenu") && !inside("menu-button")) closeMenu(false);
     if (surface === "bar" && view !== "edit" && !inside("bar") && !inside("urlbar") && !inside("fieldmenu")) { keepDraft(); closeBar(false); }
   }, true);
@@ -4975,9 +4983,9 @@
     const behind = tabs.length > drawnCount && drawnCount && !moved ? "Opened behind this page" : waiting > waitingCount ? "Another tab waits for your answer" : "";
     drawnCount = tabs.length;
     waitingCount = waiting;
-    if (!classic && behind && !barHeld()) { tagNote = behind; setTimeout(showNote, 0); }
+    if (!classic && behind && !barHeld()) { tagNote = behind; setTimeout(showNote, 0, true); }
     const zoom = zoomOf(active());
-    if (!classic && !moved && zoom !== shownZoom && !barHeld()) { tagNote = `Zoom ${zoom}%`; setTimeout(showNote, 0); }
+    if (!classic && !moved && zoom !== shownZoom && !barHeld()) { tagNote = `Zoom ${zoom}%`; setTimeout(showNote, 0, true); }
     shownZoom = zoom;
     // A count belongs to the page it was made on.
     if (moved || shownUrl !== active()?.url) findState = {text: "", at: 0, count: 0};
