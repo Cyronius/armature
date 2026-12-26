@@ -4976,7 +4976,13 @@
       drafts.set(left.id, {url: left.url, text: input.value});
       input.value = "";
       if (pinned && surface === "bar") openBar("root", {dock: true, focus: document.activeElement === input}); else closeBar(false);
-    } else if (moved && !classic && home && surface === "bar" && !pinned) closeBar(false);
+    } else if (moved && !classic && surface === "bar" && !pinned && (left || home)) {
+      if (view === "edit") send("focusChrome"); else closeBar(false);
+    }
+    // A list stays open while tabs are closed from it, so it keeps the keyboard.
+    if (moved && !classic && !left && surface === "bar" && byId("bar").contains(document.activeElement)) send("focusChrome");
+    // The page of the other tab has the keyboard now, so the pinned drawer must not look as if it had it.
+    if (moved && !classic && pinned && left && surface === "bar" && view === "root" && byId("bar").contains(document.activeElement)) document.activeElement.blur();
     if (moved && !classic && !left && surface === "bar" && view === "root" && !pristine && input.value.trim()) orphan = true;
     // Chromeless has no strip where a tab that opened behind would show.
     const waiting = tabs.filter(tab => !tab.active && tab.dialog).length;
