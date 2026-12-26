@@ -946,6 +946,8 @@ searches, Downloads, the sidebar button and the menu. Tapping Alt on its own ope
   star bookmarks the page.
 - **The bookmarks toolbar** (Ctrl/Cmd+Shift+B) shows bookmarks under the toolbar.
 - **The sidebar** holds Tabs, Bookmarks and History panels (Ctrl/Cmd+B and Ctrl/Cmd+H). Drag its edge to resize it.
+- **The history** keeps a page for 3 months after its last visit. Settings, Privacy also offers 1 week, 1 month and
+  1 year.
 - **A new tab** opens a home page: a search box, shortcut tiles for bookmarks and most-visited sites, and recently
   closed tabs, downloads and history.
 - **Settings** is a page of its own: General, Appearance (layout, theme, toolbars and sidebar), Search (the default
