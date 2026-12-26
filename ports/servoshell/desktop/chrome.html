@@ -5161,6 +5161,8 @@
   };
   window.openBrowserPanel = name => {
     const tab = /^tab(\d|Next|Previous|Last)$/.exec(name)?.[1];
+    // A menu that stays would cover what the key opens, and show old names.
+    if (/^(history|bookmarks|bookmarksBar|bookmark)$/.test(name) && !quietShown) closeMenu(false);
     if (tab) switchTab(tab === "Next" ? 1 : -1, tab === "Last" ? "last" : Number(tab) ? Number(tab) - 1 : null);
     else if (name === "leave") {
       // The home page and Settings are part of the interface, so the keyboard goes round in here.
