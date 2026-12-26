@@ -809,7 +809,7 @@
   const titleOf = tab => tab.url === SETTINGS_URL ? "Settings" : tab.url === "servo:newtab" ? "New tab" : tab.loading && tab.url === "about:blank" ? (tab.pending || tab.bound || "").replace(/^https?:\/\/([^\/?#]*@)?/, "") || "Loading" : seen(tab.title) || addressOf(tab) || "New tab";
   // A title of invisible characters would leave the tab blank.
   // Marks that turn the order of letters around could change the words of the interface beside a title.
-  const seen = title => /[^\s\u00ad\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]/.test(title || "") ? String(title).replace(/[\u202a-\u202e\u2066-\u2069]/g, "") : "";
+  const seen = title => /(?![\u115f\u1160\u2800\u3164\uffa0])[\p{L}\p{N}\p{P}\p{S}]/u.test(title || "") ? String(title).replace(/[\u202a-\u202e\u2066-\u2069]/g, "") : "";
   // The first letters of a name, without half a letter at the end.
   const cut = (text, most) => [...text].slice(0, most).join("");
 
@@ -1698,9 +1698,10 @@
   // The tip keeps the exact words of the error.
   const failure = status => {
     const code = /\b([45]\d\d)\b/.exec(status)?.[1];
-    return /reading a body|incomplete|decompress/i.test(status) ? "the file did not arrive complete" : code ? `the site answered ${code}` :
+    return /reading a body|incomplete|decompress/i.test(status) ? "the file did not arrive complete" :
+      /os error (3|5|13|19|21|32|33)\)/.test(status) ? "the folder cannot be used" : code ? `the site answered ${code}` :
       /ssl|certificate/i.test(status) ? "the connection is not secure" : /time[d]? ?out/i.test(status) ? "the site took too long" :
-      /space|disk full/i.test(status) ? "the disk is full" : /denied|permission|unused filename|folder/i.test(status) ? "the folder cannot be used" :
+      /no space|not enough space|disk full|os error (28|39|112)\)/i.test(status) ? "the disk is full" : /denied|permission|unused filename|folder/i.test(status) ? "the folder cannot be used" :
       /dns|resolve|refused|unreachable|connecti/i.test(status) ? "no connection to the site" : "the file did not arrive complete";
   };
   const downloadRows = most => (browser.downloads || []).map(transfer => {
@@ -2649,7 +2650,7 @@
   function answerDialog(accept, index = null, always = false) {
     if (!shownDialog) return;
     // A press that was meant for the page or for the last request must not allow this one.
-    if (accept && ["permission", "device", "passkey", "app"].includes(shownDialog.kind) && Date.now() - dialogSince < 700) { dialogSince = Date.now(); return; }
+    if (accept && ["permission", "device", "passkey", "app", "login"].includes(shownDialog.kind) && Date.now() - dialogSince < 700) { dialogSince = Date.now(); return; }
     // A double press answers one question of the page, not the next one too.
     if (accept && shownDialog.kind === "confirm" && dialogSince - answeredAt < 1000 && Date.now() - dialogSince < 400) return;
     answeredAt = Date.now();
@@ -3136,6 +3137,11 @@
       moveFocus(stopsIn(byId("dialog")), event.shiftKey);
       return;
     }
+    if (event.key === "Enter" && event.target.id === "dialog-user" && !byId("dialog-password").value) {
+      event.preventDefault();
+      byId("dialog-password").focus();
+      return;
+    }
     const lines = {ArrowDown: 2, ArrowUp: -2, PageDown: 10, PageUp: -10}[event.key];
     if (lines && shownDialog && !popup() && !(event.target instanceof HTMLInputElement)) {
       event.preventDefault();
@@ -3281,11 +3287,14 @@
     applySettings();
     if (patch.bookmarksBar && quietShown && menuAt?.id === "bookmarked") closeMenu(false);
   }
+  let adoptLater = 0;
   function adoptSettings(saved) {
     const next = {...DEFAULTS, ...(saved && typeof saved === "object" ? saved : {})};
     const encoded = JSON.stringify(next);
     // State sent just before a change here still carries the old settings.
-    if (encoded !== settingsSaved && Date.now() - settingsSent > 500) {
+    const early = 500 - (Date.now() - settingsSent);
+    if (encoded !== settingsSaved && early >= 0) { clearTimeout(adoptLater); adoptLater = setTimeout(() => adoptSettings(browser.settings), early + 20); }
+    else if (encoded !== settingsSaved) {
       settingsSaved = encoded;
       settings = next;
       applySettings();
@@ -3626,10 +3635,10 @@
   const groupNumbers = new WeakMap();
   let groupsMet = 0;
   const numberOf = group => { if (!groupNumbers.has(group)) groupNumbers.set(group, ++groupsMet); return groupNumbers.get(group); };
-  const keptTabs = keeper();
+  const keptTabs = keeper(), keptChips = keeper();
   function renderStrip() {
     const named = groups.length > 1 || groups.some(group => group.name || group.folded);
-    const signature = JSON.stringify([themeId, dialogHeld, named, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.pending, tab.title, tab.loading, iconKey(tab.icon), tab.dialog?.id, placed.get(tab.id)?.group])]);
+    const signature = JSON.stringify([themeId, dialogHeld, named, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.pending, tab.bound, tab.title, tab.loading, iconKey(tab.icon), tab.dialog?.id, placed.get(tab.id)?.group])]);
     if (signature === stripDrawn) return;
     stripDrawn = signature;
     const focused = document.activeElement?.closest?.("#tabs .tab, #tabs .group-chip");
@@ -3639,26 +3648,30 @@
     for (const group of groups) {
       const line = members(group);
       if (named) {
-        const chip = make("button", "group-chip");
-        chip.type = "button";
-        chip.append(make("i"), make("span", "chip-name", groupName(group, line)), ...(group.folded ? [make("span", "chip-count", String(line.length))] : []));
-        chip.firstChild.style.background = routeOf(group);
-        chip.title = (group.folded ? "Show " : "Fold ") + groupName(group, line);
-        chip.setAttribute("aria-expanded", String(!group.folded));
-        chip.dataset.group = group.id;
-        chip.onclick = () => { if (!suppressClick) foldGroup(group); };
-        chip.oncontextmenu = event => event.preventDefault();
-        chip.onmousedown = event => { if (event.button === 2) openMenu(groupMenuRows(group), {x: event.clientX, y: event.clientY}); };
-        chip.onkeydown = event => {
-          if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
-          event.preventDefault();
-          openMenuAt(chip, groupMenuRows(group));
-        };
+        const name = groupName(group, line), colour = routeOf(group), id = group.id;
+        const chip = keptChips.take(JSON.stringify([id, name, colour, group.folded, group.folded && line.length]), () => {
+          const chip = make("button", "group-chip"), ownGroup = () => groups.find(group => group.id === id);
+          chip.type = "button";
+          chip.append(make("i"), make("span", "chip-name", name), ...(group.folded ? [make("span", "chip-count", String(line.length))] : []));
+          chip.firstChild.style.background = colour;
+          chip.title = (group.folded ? "Show " : "Fold ") + name;
+          chip.setAttribute("aria-expanded", String(!group.folded));
+          chip.dataset.group = group.id;
+          chip.onclick = () => { if (!suppressClick) foldGroup(ownGroup()); };
+          chip.oncontextmenu = event => event.preventDefault();
+          chip.onmousedown = event => { if (event.button === 2) openMenu(groupMenuRows(ownGroup()), {x: event.clientX, y: event.clientY}); };
+          chip.onkeydown = event => {
+            if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
+            event.preventDefault();
+            openMenuAt(chip, groupMenuRows(ownGroup()));
+          };
+          return chip;
+        });
         nodes.push(chip);
       }
       for (const tab of drawnTabs(group, line)) {
         const colour = named && routeOf(group);
-        const key = JSON.stringify([tab.id, tab.active, tab.url, tab.pending, tab.title, tab.loading, iconKey(tab.icon), tab.dialog?.id, tab.active && dialogHeld, colour]);
+        const key = JSON.stringify([tab.id, tab.active, tab.url, tab.pending, tab.bound, tab.title, tab.loading, iconKey(tab.icon), tab.dialog?.id, tab.active && dialogHeld, colour]);
         const element = keptTabs.take(key, () => tabElement(tab, colour));
         element.classList.remove("narrow");
         element.style.flex = "";
@@ -3666,6 +3679,7 @@
       }
     }
     keptTabs.done();
+    keptChips.done();
     putIn(strip, nodes);
     // Group names give way first, then the titles of the tabs.
     const drawn = [...strip.querySelectorAll(".tab")], chips = [...strip.querySelectorAll(".group-chip")];
@@ -4535,9 +4549,9 @@
     homeGroups().forEach(([name, list], at) => {
       const group = activity.children[at];
       group.hidden = !list.length;
-      if (!list.length) return;
+      if (!list.length) { homeSeen.delete(group); return; }
       groupsShown += 1;
-      homeFill(group, JSON.stringify(list.map(row => [row.site, row.icon, row.title, row.sub, row.key, row.loading])) + themeId + iconOf.size,
+      homeFill(group, JSON.stringify(list.map(row => [row.entry, row.site, row.icon, row.title, row.sub, row.key, row.loading])) + themeId + iconOf.size,
         () => [make("h2", "", name), ...list.map(row => rowElement(row))]);
     });
     activity.hidden = !groupsShown || settings.homeRecent === false;
@@ -4856,7 +4870,7 @@
     const host = byId("settings"), page = settingsPage;
     if (page.section === "privacy" && (page.stale || !page.loadedAt) && !editing) loadSettingsSaved();
     const narrow = (windowWidth || innerWidth) - sideWidth() < 840;
-    const drawn = JSON.stringify([page.section === "appearance" && tabs.slice(0, 3).map(tab => [tab.url, tab.active, Boolean(tab.icon)]), page.section, narrow, themeId, {...settings, sidebarWidth: 0}, classic, browser.canRestore, browser.previous, browser.canReopen, browser.localAccess, browser.profileData, page.listsKey, page.error, clearArmed, page.section === "privacy" && [browser.history?.count, (browser.downloads || []).length]]);
+    const drawn = JSON.stringify([page.section === "appearance" && tabs.slice(0, 3).map(tab => [tab.url, tab.active, Boolean(tab.icon)]), page.section, narrow, themeId, {...settings, sidebarWidth: 0}, classic, browser.canRestore, browser.previous, browser.canReopen, browser.localAccess, browser.profileData, page.listsKey, page.error, clearArmed, page.section === "privacy" && [browser.history?.count, (browser.downloads || []).length, canClear()]]);
     if (drawn === page.drawn) return;
     page.drawn = drawn;
     host.classList.toggle("narrow", narrow);

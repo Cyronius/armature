@@ -1205,7 +1205,19 @@ fn icon_data_url(icon: &servo::Image) -> Option<String> {
             .collect(),
     };
     let picture = image::RgbaImage::from_raw(icon.width, icon.height, pixels)?;
-    let picture = image::imageops::resize(&picture, 32, 32, image::imageops::FilterType::Triangle);
+    // A picture that is not square keeps its shape in the middle.
+    let longer = icon.width.max(icon.height).max(1);
+    let side = |length: u32| ((length * 32 + longer / 2) / longer).max(1);
+    let (width, height) = (side(icon.width), side(icon.height));
+    let shape = image::imageops::resize(
+        &picture,
+        width,
+        height,
+        image::imageops::FilterType::Triangle,
+    );
+    let mut picture = image::RgbaImage::new(32, 32);
+    let (x, y) = ((32 - width) / 2, (32 - height) / 2);
+    image::imageops::replace(&mut picture, &shape, x.into(), y.into());
     let mut png = std::io::Cursor::new(Vec::new());
     picture.write_to(&mut png, image::ImageFormat::Png).ok()?;
     Some(format!("data:image/png;base64,{}", base64(png.get_ref())))
@@ -2977,7 +2989,19 @@ impl Chrome {
         };
         let sender = self.transfers.sender.clone();
         let proxy = self.proxy.clone();
+        let answered = Arc::new(AtomicBool::new(false));
+        // A page that hangs or closes never answers, and its row must not wait for good.
+        let (late, late_sender, late_proxy) = (answered.clone(), sender.clone(), proxy.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(20));
+            if !late.load(Ordering::Relaxed) {
+                let _ =
+                    late_sender.send((index, failed_transfer("Failed: the page did not answer")));
+                let _ = late_proxy.send_event(AppEvent::Waker(None));
+            }
+        });
         view.evaluate_javascript(SAVED_PAGE, move |result| {
+            answered.store(true, Ordering::Relaxed);
             let finish = move |patch| {
                 let _ = sender.send((index, patch));
                 let _ = proxy.send_event(AppEvent::Waker(None));
@@ -3259,7 +3283,13 @@ impl Chrome {
                         chrome.recently_closed.borrow_mut().clear();
                         let mut transfers = chrome.transfers.list.borrow_mut();
                         // A download under way is known by its place in the list.
-                        if !transfers.iter().any(|transfer| transfer["active"] == true) {
+                        if transfers.iter().any(|transfer| transfer["active"] == true) {
+                            for (index, transfer) in transfers.iter_mut().enumerate() {
+                                if transfer["active"] != true {
+                                    *transfer = json!({"index": index, "removed": true});
+                                }
+                            }
+                        } else {
                             transfers.clear();
                         }
                     }
