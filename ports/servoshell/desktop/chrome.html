@@ -1700,7 +1700,8 @@
     if (text) { lastFind = text; findSite = siteOf(active()?.url); }
     if (!text || home || settingsTab) { findState = {text: "", at: 0, count: 0}; return; }
     request("find", {text, backward, stay}).then(result => {
-      const [at, count, frames] = Array.isArray(result) ? result : [0, 0];
+      // A page can change what its own search gives back.
+      const [at, count] = Array.isArray(result) ? result.map(value => Number.isInteger(value) ? value : 0) : [0, 0], frames = result?.[2] === true;
       findState = {text, at, count, frames, failed: !Array.isArray(result)};
       if (view === "find") render();
     }).catch(() => {});

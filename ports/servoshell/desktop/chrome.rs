@@ -3381,8 +3381,13 @@ const FIND: &str = r#"function(text, backward, stay) {
     if (!matches.length) return [0, 0, Boolean(document.querySelector("iframe, frame"))];
     const selection = getSelection();
     const current = matches.findIndex(([node, index]) => selection.anchorNode === node && selection.anchorOffset === index);
-    const direction = backward ? -1 : 1;
-    const next = stay && current !== -1 ? current : current === -1 ? (backward ? matches.length - 1 : 0) : (current + direction + matches.length) % matches.length;
+    const direction = backward ? -1 : 1, count = matches.length;
+    // The first search starts where the person is: at the selection or the last click, or else at the top of the view.
+    const place = selection.anchorNode, holds = place?.nodeType === 1 ? place : place?.parentElement, area = holds?.getBoundingClientRect();
+    const seen = area && area.bottom > 0 && area.top < innerHeight;
+    const ahead = current !== -1 ? current : matches.findIndex(([node, index]) => !seen ? node.parentElement.getBoundingClientRect().bottom > 0 :
+        node === place ? index >= selection.anchorOffset : place.compareDocumentPosition(node) & 4);
+    const next = current === -1 && !backward ? Math.max(0, ahead) : stay && current !== -1 ? current : ((ahead === -1 ? count : ahead) + direction + count) % count;
     const [target, start, last, end] = matches[next];
     selection.setBaseAndExtent(target, start, last, end);
     const holder = target.parentElement;
