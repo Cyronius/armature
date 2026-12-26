@@ -127,8 +127,9 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
 | `lines`, `board` | `{data}` | Opaque layout state the shell keeps with the session. |
 | `settings` | `{data}` | Opaque settings the shell keeps with the profile and hands back as `settings` in `updateBrowser`. `data` holds only what changed, and the rest stays as it is. A value over 64 KB of JSON is ignored. |
-| `download` | `{url}` | Download to the user's downloads folder. |
-| `cancelDownload` | `{index}` | Stop a transfer, by its place in `downloads`. |
+| `download` | `{url, index}` | Download to the user's downloads folder. `index` names a transfer that failed or was cancelled, and the new one takes its place in the list. |
+| `cancelDownload` | `{index}` | Stop a transfer, by the `index` of its entry in `downloads`. |
+| `removeDownload` | `{index}` | Take a transfer that has ended off the list. The file stays. |
 | `openDownload`, `showDownload` | `{index}` | Open a finished file, or its folder, with the desktop. When the file is gone, its `status` says so and `path` becomes null. |
 | `certificate` | `{id}` | Read the active page's certificate. The result is `{issuer, expires}`, with `expires` as `YYYY-MM-DD`. It does not say that the certificate is trusted; `distrusted` does. |
 | `dismissUnclean` | — | Stop saying that the last run ended early. |

@@ -1659,7 +1659,8 @@
       /space|disk full/i.test(status) ? "the disk is full" : /denied|permission|unused filename|folder/i.test(status) ? "the folder cannot be used" :
       /dns|resolve|refused|unreachable|connecti/i.test(status) ? "no connection to the site" : "the file did not arrive complete";
   };
-  const downloadRows = most => (browser.downloads || []).map((transfer, index) => {
+  const downloadRows = most => (browser.downloads || []).map(transfer => {
+    const index = transfer.index;
     const status = String(transfer.status || "");
     const cancelled = status === "Cancelled";
     const failed = transfer.url && !transfer.active && (cancelled || status.startsWith("Failed:"));
@@ -1667,10 +1668,11 @@
     const saved = status.startsWith("Saved to ");
     const opens = saved && transfer.path;
     return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most),
-      actions: transfer.active && transfer.url ? [{icon: "close", label: "Cancel " + transfer.name, shown: true, run: () => send("cancelDownload", {index})}] : [],
-      key: failed ? (cancelled ? "Cancelled · Retry" : "Failed" + (most > 40 ? ", " + failure(status) : "") + " · Retry") : saved ? "Saved" + (transfer.bytes ? " · " + fileSize(transfer.bytes) : "") : status, hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
-      loading: transfer.active, reveal: opens ? index : undefined, entry: "download" + index,
-      run: failed ? () => send("download", {url: transfer.url}) : opens ? () => send("openDownload", {index}) : () => {}};
+      actions: transfer.active && transfer.url ? [{icon: "close", label: "Cancel " + transfer.name, shown: true, run: () => send("cancelDownload", {index})}] :
+        transfer.active ? [] : [{icon: "close", label: "Remove " + transfer.name + " from this list", run: () => send("removeDownload", {index})}],
+      key: failed ? (cancelled ? "Cancelled · Retry" : "Failed" + (most > 40 ? ", " + failure(status) : "") + " · Retry") : saved ? "Saved" + (transfer.bytes ? " · " + fileSize(transfer.bytes) : "") : most > 40 ? status : status.replace(" received", ""), hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
+      loading: transfer.active, reveal: opens ? index : undefined, since: transfer.finished || 0, entry: "download" + index,
+      run: failed ? () => send("download", {url: transfer.url, index}) : opens ? () => send("openDownload", {index}) : () => {}};
   }).reverse();
 
   // The shell reads the site's certificate once per origin when the site card opens.
@@ -1926,7 +1928,8 @@
       reveal.innerHTML = svg("folder");
       reveal.title = "Show in folder";
       reveal.setAttribute("aria-label", "Show " + row.title + " in its folder");
-      reveal.onclick = event => { event.stopPropagation(); send("showDownload", {index: row.reveal}); };
+      // This button takes the place of Cancel, so a press that was meant for that one does nothing.
+      reveal.onclick = event => { event.stopPropagation(); if (Date.now() - row.since > 1500) send("showDownload", {index: row.reveal}); };
       element.append(reveal);
     }
     for (const action of row.actions || []) {
@@ -3780,6 +3783,14 @@
       if (menu.matches(":hover")) noticeTimer = setTimeout(put, 1500); else closeMenu(false);
     }, wait);
   }
+  function barAwayLater() {
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(function put() {
+      const bar = byId("bar");
+      if (surface !== "bar" || view !== "downloads" || bar.contains(document.activeElement)) return;
+      if (bar.matches(":hover")) noticeTimer = setTimeout(put, 1500); else closeBar(false);
+    }, 6000);
+  }
   function noticeDownload() {
     if (!menuFree()) return;
     openDownloadsMenu(false, true);
@@ -5006,7 +5017,7 @@
       if (own) { send("focusChrome"); if (inside) openAddress(); else stopsIn(own)[0]?.focus(); }
     }
     else if (name === "enter") { if (quietShown && !byId("appmenu").hidden) byId("appmenu").querySelector(".row")?.focus(); else if (surface === "dialog") stopsIn(byId("dialog"))[0]?.focus(); else openAddress(); }
-    else if (name === "downloadStarted") { if (classic) noticeDownload(); else if (!barHeld()) openBar("downloads", {focus: false}); }
+    else if (name === "downloadStarted") { if (classic) noticeDownload(); else if (!barHeld()) { openBar("downloads", {focus: false}); barAwayLater(); } }
     else if (name === "privacyReopen") {
       if (classic) quietMenu([{label: "A privacy window does not keep closed tabs"}], "removed", 4000);
       else { tagNote = "A privacy window does not keep closed tabs"; showNote(); }

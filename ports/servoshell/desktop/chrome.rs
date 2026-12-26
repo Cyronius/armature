@@ -794,6 +794,10 @@ impl BrowserData {
                 .ok();
             writer.as_ref().map(|_| sender)
         });
+        let mut downloads = saved["downloads"].as_array().cloned().unwrap_or_default();
+        for (index, transfer) in downloads.iter_mut().enumerate() {
+            transfer["index"] = json!(index);
+        }
         let data = Self {
             history: saved["history"].as_array().cloned().unwrap_or_default(),
             bookmarks: saved["bookmarks"].as_array().cloned().unwrap_or_default(),
@@ -802,8 +806,8 @@ impl BrowserData {
             previous,
             last_run,
             closed_now: 0,
-            transfers: Transfers::new(saved["downloads"].as_array().cloned().unwrap_or_default()),
-            downloads: saved["downloads"].as_array().cloned().unwrap_or_default(),
+            transfers: Transfers::new(downloads.clone()),
+            downloads,
             tab_history: HashMap::new(),
             openers: HashMap::new(),
             opening: HashMap::new(),
@@ -868,6 +872,11 @@ impl BrowserData {
         self.downloads.push(kept);
         let extra = self.downloads.len().saturating_sub(MAX_DOWNLOADS);
         self.downloads.drain(..extra);
+        self.save(false);
+    }
+
+    fn forget_download(&mut self, index: usize) {
+        self.downloads.retain(|kept| kept["index"] != index);
         self.save(false);
     }
 
@@ -1207,6 +1216,13 @@ impl Transfers {
         let transfers = Self::default();
         transfers.list.replace(kept);
         Rc::new(transfers)
+    }
+
+    /// Make a place at the end of the list.
+    fn add(&self) -> usize {
+        let mut list = self.list.borrow_mut();
+        list.push(Value::Null);
+        list.len() - 1
     }
 }
 
@@ -2118,6 +2134,7 @@ impl Chrome {
         }
         let own = json!(self.view.id().to_string());
         let mut downloads = self.transfers.list.borrow().clone();
+        downloads.retain(|transfer| transfer["removed"] != true);
         for transfer in &mut downloads {
             transfer["here"] = json!(transfer["window"] == own);
         }
@@ -2496,7 +2513,7 @@ impl Chrome {
         let page = history.and_then(|tab| tab.past.last().cloned());
         let saved = self.may_save_file();
         if saved {
-            self.download(window, state, page, url);
+            self.download(window, state, page, url, None);
         }
         if let Ok(url) = Url::parse(url) {
             self.skipped_addresses.borrow_mut().insert(url);
@@ -2539,18 +2556,42 @@ impl Chrome {
         state: &RunningAppState,
         page: Option<Url>,
         input: &str,
+        again: Option<usize>,
     ) {
         if let Some(url) = web_url(input) {
+            let again = again.filter(|index| self.forget_transfer(window, state, *index));
             let request = servo::DownloadRequest::new(url, page, window.is_privacy());
-            self.start_download(state, request);
+            self.start_download(state, request, again);
         }
+    }
+
+    /// Take a transfer that has ended off the list. Its place stays, so the others keep theirs.
+    fn forget_transfer(
+        &self,
+        window: &ServoShellWindow,
+        state: &RunningAppState,
+        index: usize,
+    ) -> bool {
+        let mut list = self.transfers.list.borrow_mut();
+        let Some(transfer) = list
+            .get_mut(index)
+            .filter(|transfer| transfer["active"] != true)
+        else {
+            return false;
+        };
+        *transfer = json!({"index": index, "removed": true});
+        if !window.is_privacy() {
+            state.browser_data.borrow_mut().forget_download(index);
+        }
+        window.set_needs_update();
+        true
     }
 
     /// Save the file of a link with a `download` attribute. A page can start one by itself, and
     /// some more after each press.
     pub(crate) fn page_downloads(&self, state: &RunningAppState, request: servo::DownloadRequest) {
         if self.may_save_file() {
-            self.start_download(state, request);
+            self.start_download(state, request, None);
             self.open_panel("downloadStarted");
         }
     }
@@ -2572,7 +2613,13 @@ impl Chrome {
         !stopped
     }
 
-    fn start_download(&self, state: &RunningAppState, request: servo::DownloadRequest) {
+    /// `again` is the place of a transfer that failed, which this one takes.
+    fn start_download(
+        &self,
+        state: &RunningAppState,
+        request: servo::DownloadRequest,
+        again: Option<usize>,
+    ) {
         let url = web_url(request.url().as_str());
         let mut file_name = match request.file_name() {
             Some(name) => crate::parser::safe_file_name(name),
@@ -2582,12 +2629,12 @@ impl Chrome {
                 .and_then(|parts| parts.last())
                 .map_or_else(|| "download".to_owned(), crate::parser::download_file_name),
         };
-        let index = self.transfers.list.borrow().len();
+        let index = again.unwrap_or_else(|| self.transfers.add());
         // A file that the page made has no address to get it from again.
-        self.transfers.list.borrow_mut().push(json!({
+        self.transfers.list.borrow_mut()[index] = json!({
             "window": self.view.id().to_string(), "name": file_name, "status":"Starting", "active":true,
-            "url": url.as_ref().map(Url::as_str),
-        }));
+            "url": url.as_ref().map(Url::as_str), "index": index,
+        });
         let Some(directory) = dirs::download_dir() else {
             let _ = self
                 .transfers
@@ -2712,11 +2759,11 @@ impl Chrome {
         } else {
             name
         };
-        let index = self.transfers.list.borrow().len();
+        let index = self.transfers.add();
         let own = self.view.id().to_string();
-        self.transfers.list.borrow_mut().push(
-            json!({"window":own,"name":format!("{name}.html"),"status":"Saving","active":true}),
-        );
+        self.transfers.list.borrow_mut()[index] = json!({
+            "window": own, "name": format!("{name}.html"), "status": "Saving", "active": true, "index": index,
+        });
         let Some(directory) = dirs::download_dir() else {
             let _ = self
                 .transfers
@@ -3033,7 +3080,13 @@ impl Chrome {
             Some("download") => {
                 if let Some(url) = request["url"].as_str() {
                     let page = window.active_webview().and_then(|view| view.url());
-                    self.download(window, state, page, url);
+                    let again = request["index"].as_u64().map(|index| index as usize);
+                    self.download(window, state, page, url, again);
+                }
+            },
+            Some("removeDownload") => {
+                if let Some(index) = request["index"].as_u64() {
+                    self.forget_transfer(window, state, index as usize);
                 }
             },
             Some("openDownload" | "showDownload") => {
