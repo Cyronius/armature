@@ -96,9 +96,11 @@ const INSERTION_POINT_LOGICAL_WIDTH: Au = Au(AU_PER_PX);
 /// A color to use for the selection rectangle when the document isn't focused (does not
 /// have system focus or its frame itself does not have focus).
 ///
+/// This gray stands out by 3:1 from white and from black, and black text on it stays readable.
+///
 /// TODO: This should eventually come from the system theme.
 static UNFOCUSED_SELECTION_COLOR: LazyLock<AbsoluteColor> =
-    LazyLock::new(|| AbsoluteColor::srgb_legacy(200, 200, 200, 1.0));
+    LazyLock::new(|| AbsoluteColor::srgb_legacy(148, 148, 148, 1.0));
 
 pub(crate) struct DisplayListBuilder<'a> {
     /// The [`FragmentTree`] that we are building a display list for.
