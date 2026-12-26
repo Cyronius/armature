@@ -115,7 +115,8 @@ use crate::site_data_manager::{CookieOperationResponse, SiteDataManager};
 use crate::webview::{MINIMUM_WEBVIEW_SIZE, WebView, WebViewInner};
 use crate::webview_delegate::{
     AllowOrDenyRequest, AuthenticationRequest, BluetoothDeviceSelectionRequest, EmbedderControl,
-    FilePicker, NavigationRequest, PermissionRequest, ProtocolHandlerRegistration, WebResourceLoad,
+    FilePicker, NavigationRequest, PermissionRequest, ProtocolHandlerRegistration, SimpleDialog,
+    WebResourceLoad,
 };
 
 #[cfg(all(
@@ -649,10 +650,19 @@ impl ServoInner {
             },
             EmbedderMsg::ShowSimpleDialog(webview_id, simple_dialog) => {
                 if let Some(webview) = self.get_webview_handle(webview_id) {
-                    webview.delegate().show_embedder_control(
-                        webview,
-                        EmbedderControl::SimpleDialog(simple_dialog.into()),
-                    );
+                    let dialog: SimpleDialog = simple_dialog.into();
+                    // The script of a page that was left still runs, and it would speak for the next page.
+                    if self
+                        .paint
+                        .borrow()
+                        .has_replaced(webview_id, dialog.id().pipeline_id)
+                    {
+                        dialog.dismiss();
+                        return;
+                    }
+                    webview
+                        .delegate()
+                        .show_embedder_control(webview, EmbedderControl::SimpleDialog(dialog));
                 }
             },
             EmbedderMsg::AllowProtocolHandlerRequest(
@@ -1018,6 +1028,13 @@ impl ServoInner {
             },
             EmbedderMsg::ShowEmbedderControl(control_id, position, embedder_control_request) => {
                 if let Some(webview) = self.get_webview_handle(control_id.webview_id) {
+                    if self
+                        .paint
+                        .borrow()
+                        .has_replaced(control_id.webview_id, control_id.pipeline_id)
+                    {
+                        return;
+                    }
                     webview.show_embedder_control(control_id, position, embedder_control_request);
                 }
             },

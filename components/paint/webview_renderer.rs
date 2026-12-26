@@ -372,6 +372,22 @@ impl WebViewRenderer {
         self.webview.set_animating(self.animating());
     }
 
+    /// Whether this view showed the document earlier, and another document has taken its place.
+    pub(crate) fn has_replaced(&self, pipeline_id: PipelineId) -> bool {
+        let was_shown = self
+            .pipelines
+            .get(&pipeline_id)
+            .is_some_and(|details| details.pipeline.is_some());
+        let mut is_shown = false;
+        self.for_each_connected_pipeline(&mut |details| {
+            is_shown |= details
+                .pipeline
+                .as_ref()
+                .is_some_and(|pipeline| pipeline.id == pipeline_id);
+        });
+        was_shown && !is_shown
+    }
+
     pub(crate) fn for_each_connected_pipeline(&self, callback: &mut impl FnMut(&PipelineDetails)) {
         if let Some(root_pipeline_id) = self.root_pipeline_id {
             self.for_each_connected_pipeline_internal(root_pipeline_id, callback);

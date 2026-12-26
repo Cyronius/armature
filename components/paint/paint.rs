@@ -744,6 +744,13 @@ impl Paint {
             .set_page_zoom(webview_id, new_zoom);
     }
 
+    /// Whether the document was shown in the view earlier, and another one has taken its place.
+    pub fn has_replaced(&self, webview_id: WebViewId, pipeline_id: PipelineId) -> bool {
+        self.painter(webview_id.into())
+            .webview_renderer(webview_id)
+            .is_some_and(|renderer| renderer.has_replaced(pipeline_id))
+    }
+
     pub fn page_zoom(&self, webview_id: WebViewId) -> f32 {
         self.painter(webview_id.into()).page_zoom(webview_id)
     }
