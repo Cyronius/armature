@@ -520,9 +520,9 @@ between: the plain keys are Slate, the `daylight-` keys are Daylight.
   and segment, and plain dialog buttons.
 - **Field** (`field`): where text is typed or a value is set: the address field, the sidebar's filter, the home
   search box, dialog inputs, the track of a switch and of a segmented control, and the Chromeless tray.
-- **Edge** (`line`): dividers between regions (under the toolbar, beside the sidebar), the ring around the selected tab, card borders, and the edge of a Chromeless surface.
-- **Strong Edge** (`line-strong`): the edge that has to be seen. Every Classic popup's border, the ring around a
-  list's selected row, the current row of the sidebar, a pressed toolbar button, the chosen segment, panel and
+- **Edge** (`line`): dividers between regions (under the toolbar, beside the sidebar), card borders, and the edge of a Chromeless surface.
+- **Strong Edge** (`line-strong`): the edge that has to be seen. Every Classic popup's border, the ring around the
+  selected tab and a list's selected row, the current row of the sidebar, a pressed toolbar button, the chosen segment, panel and
   Settings section, scrollbar thumbs, the border of every field that takes text (address, dialog, editor, drawer), of the
   sidebar filter, the home search box, switches, segmented controls and Settings buttons, key caps, and the dashed
   outlines of arranging mode.
@@ -670,6 +670,7 @@ regions, each opaque, so the page shows everywhere else.
 Every surface is laid out from the top-left corner and takes its own size; the shell is then asked for one
 rectangle of exactly that size.
 
+- **Settings:** the Command Bar and a dialog sit 16px from the top, centred, as on the board.
 - **Site tag:** 26px high, in the top-left corner, with an edge on its right and bottom only. It shows for three
   seconds when the site changes.
 - **Corner mark:** a 40px square in the same corner, holding the mark at 20px.
@@ -892,8 +893,12 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   window with the keyboard, and it ends a page's fullscreen.
 - **Last tab:** it closes its window as the close button does, so "Reopen closed window" brings the tab back.
 - **What is current is in view:** a list of tabs that opens, or whose current tab changes, shows the current one.
-- **After a tab closes:** the tab that was in front before it comes back, or else its neighbour on the right.
+- **After a tab closes:** the tab that was in front before it comes back, or else its neighbour on the right. After a
+  restart no tab counts as one that was in front before.
 - **F6 goes round everywhere:** on the home page and in Settings it moves between the address field and the page's own controls.
+- **Drafts:** words that were typed on a new tab and not sent come back with the tab, and more letters go after them.
+- **What enters the history:** a page that can be read for 1s, also when it never ends its load. An address that a page adds
+  by itself takes the place of its last one, and never of a page that the person opened.
 - **Sent addresses stay:** after Enter the field keeps the new address, with a neutral mark until the shell confirms it.
 - **Questions after fullscreen:** a question that ends a page's fullscreen takes the keyboard, as any other does.
 - **Keys and buttons agree:** Alt+Left and Alt+Right do nothing while their button is off.
@@ -914,7 +919,9 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 - **Questions that a stray key could answer:** a Bluetooth, passkey or other-app question starts on Cancel, and no
   device is chosen in advance.
 - **Stopped messages:** a notice says that the page cannot show messages until it loads again.
-- **Failed downloads:** the row gives the reason in plain words, and its tip keeps the words of the error.
+- **Failed downloads:** the row gives the reason in plain words, and its tip keeps the words of the error. Retry uses the
+  same row again. Each row that has ended can leave the list, and its file stays.
+- **A download that a page starts:** its notice leaves after 6s in both layouts.
 - **Removal is not the first stop:** in Bookmarks, the row that removes the bookmark of this page stands under the list.
 - **Rows with buttons:** a row's accessible name leaves out its buttons, and its description lists them.
 - **Held keys:** a held Ctrl+W, T, N or Shift+P acts once, and so do Delete on a tab and Enter on a row.
@@ -928,6 +935,8 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 - **Saved names:** a finished download carries the name of the file on the disk, also when a number was added.
 - **Files:** while a file downloads, the page with its link stays in view and Back does not skip it.
 - **Held keys:** Enter and Space that are held down never answer a page dialog.
+- **Where Find starts:** at the selection in view, or else at the top of the view. It never sends the reader back to the
+  start of the page.
 - **Old search words:** Find offers them on another site, but searches only after Enter, because a page can read them.
 - **Allow waits:** Allow does nothing in the first 0.7s, so a press meant for something else never allows a request.
 - **Long lists:** draw at most 60 bookmarks at a time. The sidebar adds more while it is scrolled, and the bar has a
@@ -939,10 +948,16 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   as an unpinned one does. It is pinned again when the window has room.
 - **Keyboard after a change:** when a row is removed, renamed or its menu closes, the keyboard goes back to that row or
   to the one that took its place.
+- **The keyboard stays with its item:** when a list changes under the keyboard, the focus stays on the same tab, page or
+  file, and not on the same place.
+- **Delete on a row:** it removes a page from the history and a bookmark, as it closes a tab.
 - **Sidebar over the page (narrow window):** it closes when a page or a new tab opens.
+- **Only the page in view speaks:** a page that was left, or that another page replaced, can show no message, list or
+  picker.
 - **Repeated messages:** from a page's second message on, its dialog offers "Stop messages from this page", until the
   page is loaded again. A stop holds for its site only, so the next site in the tab can speak.
 - **Close with a download under way:** the bar asks once. The first choice, and Escape, keep the window open.
+- **Buttons that change places:** when Cancel becomes "Show in folder", the new button waits 1.5s.
 - **Edges of popups:** place them on whole CSS pixels, and cut them out of the interface with the engine's own rounding,
   or a thin edge is lost on a scaled screen.
 - **One frame, one change:** a popup shows only when its content is drawn and at its size. Nothing blinks empty.
