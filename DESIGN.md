@@ -970,8 +970,8 @@ with a Strong Edge, square, 4px from the control, 0.6s after the pointer rests o
 ### Spinner
 
 The @ mark at 16px (12px in the address bar), drawn in Accent at 30% opacity, with its outer loop tracing itself in
-full Accent: the stroke draws along the loop, then clears from where it started, every 1.6s at constant speed. It
-replaces a tab's or row's icon while that tab loads. With reduced motion the loop stands still, fully drawn.
+full Accent: the stroke draws along the loop, then clears from where it started, every 1.6s in 20 steps, because
+each redraw costs processor time. It replaces a tab's or row's icon while that tab loads. With reduced motion the loop stands still, fully drawn.
 
 ## Do's and Don'ts
 
