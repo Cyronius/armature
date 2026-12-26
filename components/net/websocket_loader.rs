@@ -23,12 +23,13 @@ use headers::{
 use http::HeaderMap;
 use http::header::{self, HeaderName, HeaderValue};
 use log::{debug, trace, warn};
+use net_traits::policy_container::IpAddressSpace;
 use net_traits::request::{RequestBuilder, RequestMode};
 use net_traits::{CookieSource, MessageData, WebSocketDomAction, WebSocketNetworkEvent};
 use profile_traits::generic_callback::GenericCallback as ProfileGenericCallback;
 use servo_base::generic_channel::CallbackSetter;
 use servo_url::ServoUrl;
-use tokio::net::TcpStream;
+use tokio::net::{TcpStream, lookup_host};
 use tokio::select;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio_rustls::TlsConnector;
@@ -37,6 +38,7 @@ use tungstenite::handshake::client::Response;
 use tungstenite::protocol::CloseFrame;
 use tungstenite::{ClientRequestBuilder, Message};
 
+use crate::address_space::space_of_address;
 use crate::async_runtime::spawn_task;
 use crate::connector::TlsConfig;
 use crate::cookie::ServoCookie;
@@ -309,6 +311,7 @@ pub(crate) async fn start_websocket(
     client: &net_traits::request::Request,
     tls_config: TlsConfig,
     dom_action_receiver: CallbackSetter<WebSocketDomAction>,
+    space: IpAddressSpace,
 ) -> Result<Response, Error> {
     trace!("starting WS connection to {}", client.url());
 
@@ -329,7 +332,12 @@ pub(crate) async fn start_websocket(
         .port_or_known_default()
         .ok_or_else(|| Error::Url(UrlError::UnableToConnect("Unknown port".into())))?;
 
-    let try_socket = TcpStream::connect((&*domain.to_string(), port)).await;
+    let addresses: Vec<_> = lookup_host((&*domain.to_string(), port))
+        .await
+        .map_err(Error::Io)?
+        .filter(|address| space_of_address(*address) == space)
+        .collect();
+    let try_socket = TcpStream::connect(&*addresses).await;
     let socket = try_socket.map_err(Error::Io)?;
     let connector = TlsConnector::from(Arc::new(tls_config));
 

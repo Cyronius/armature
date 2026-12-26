@@ -47,6 +47,7 @@ use crate::fetch::headers::determine_nosniff;
 use crate::filemanager_thread::FileManagerThreadMsg;
 use crate::http_status::HttpStatus;
 use crate::mime_classifier::{ApacheBugFlag, MimeClassifier};
+use crate::policy_container::IpAddressSpace;
 use crate::pub_domains::{StoragePartition, TopLevelPartition};
 use crate::request::{Request, RequestBuilder};
 use crate::response::{CacheState, Response, ResponseInit};
@@ -1219,6 +1220,8 @@ pub struct Metadata {
     pub redirected: bool,
     /// Detailed TLS metadata associated with the response, if any.
     pub tls_security_info: Option<TlsSecurityInfo>,
+    /// Where the response came from, if it came over the network.
+    pub ip_address_space: Option<IpAddressSpace>,
 }
 
 impl Metadata {
@@ -1240,6 +1243,7 @@ impl Metadata {
             timing: None,
             redirected: false,
             tls_security_info: None,
+            ip_address_space: None,
         }
     }
 
@@ -1358,6 +1362,8 @@ pub enum NetworkError {
     MimeType(String),
     SubresourceIntegrity,
     MixedContent,
+    /// The page may not reach this computer or its network.
+    LocalNetworkAccess,
     CacheError,
     InvalidPort,
     WebsocketConnectionFailure(String),
@@ -1396,6 +1402,7 @@ impl fmt::Debug for NetworkError {
                 write!(f, "Subresource integrity validation failed")
             },
             NetworkError::MixedContent => write!(f, "Blocked as mixed content"),
+            NetworkError::LocalNetworkAccess => write!(f, "Blocked from the local network"),
             NetworkError::CacheError => write!(f, "Couldn't find response in cache"),
             NetworkError::InvalidPort => write!(f, "Request attempted on bad port"),
             NetworkError::LocalDirectoryError => write!(f, "Local directory access failed"),
@@ -1425,6 +1432,7 @@ impl NetworkError {
             self,
             NetworkError::ContentSecurityPolicy |
                 NetworkError::MixedContent |
+                NetworkError::LocalNetworkAccess |
                 NetworkError::SubresourceIntegrity |
                 NetworkError::Nosniff |
                 NetworkError::InvalidPort |

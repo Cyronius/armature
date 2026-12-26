@@ -28,7 +28,7 @@ use js::context::JSContext;
 use markup5ever::TokenizerResult;
 use mime::{self, Mime};
 use net_traits::mime_classifier::{ApacheBugFlag, MediaType, MimeClassifier, NoSniffFlag};
-use net_traits::policy_container::{EmbedderPolicy, PolicyContainer};
+use net_traits::policy_container::{EmbedderPolicy, IpAddressSpace, PolicyContainer};
 use net_traits::{
     FetchMetadata, LoadContext, Metadata, NetworkError, ReferrerPolicy, ResourceFetchTiming,
 };
@@ -1001,6 +1001,8 @@ pub(crate) struct ParserContext {
     /// properly. In the case that the initiator is in another event loop, this
     /// will be a non-aliased copy of the origin.
     source_origin: Option<MutableOrigin>,
+    /// The address space of the page that started the load, for a `data:` or `blob:` document.
+    creator_address_space: Option<IpAddressSpace>,
     document: Option<Trusted<Document>>,
 }
 
@@ -1034,8 +1036,13 @@ impl ParserContext {
             },
             target_snapshot_params,
             source_origin,
+            creator_address_space: None,
             document: None,
         }
+    }
+
+    pub(crate) fn set_creator_address_space(&mut self, space: Option<IpAddressSpace>) {
+        self.creator_address_space = space;
     }
 
     pub(crate) fn set_policy_container(&mut self, policy_container: Option<Arc<PolicyContainer>>) {
@@ -1060,7 +1067,7 @@ impl ParserContext {
     }
 
     /// <https://html.spec.whatwg.org/multipage/#creating-a-policy-container-from-a-fetch-response>
-    fn create_policy_container_from_fetch_response(metadata: &Metadata) -> PolicyContainer {
+    fn create_policy_container_from_fetch_response(&self, metadata: &Metadata) -> PolicyContainer {
         // TODO Step 1. If response's URL's scheme is "blob", then return a clone of response's
         // URL's blob URL entry's environment's policy container.
 
@@ -1076,6 +1083,12 @@ impl ParserContext {
             embedder_policy: EmbedderPolicy::from_headers(metadata.headers.as_deref()),
             // Step 5. Set result's referrer policy to the result of parsing the `Referrer-Policy` header given response. [REFERRERPOLICY]
             referrer_policy: ReferrerPolicy::parse_header_for_response(&metadata.headers),
+            // <https://wicg.github.io/local-network-access/#integration-with-html>
+            ip_address_space: match metadata.final_url.scheme() {
+                "http" | "https" => metadata.ip_address_space,
+                "data" | "blob" | "about" | "javascript" => self.creator_address_space,
+                _ => Some(IpAddressSpace::Loopback),
+            },
         }
     }
 
@@ -1439,7 +1452,7 @@ impl ParserContext {
             .as_ref()
             .map(|metadata| {
                 (
-                    Self::create_policy_container_from_fetch_response(metadata),
+                    self.create_policy_container_from_fetch_response(metadata),
                     ReportingEndpoint::parse_reporting_endpoints_header(
                         &self.url.clone(),
                         &metadata.headers,
@@ -1628,6 +1641,7 @@ impl ParserContext {
                 NetworkError::Nosniff |
                 NetworkError::SubresourceIntegrity |
                 NetworkError::MixedContent |
+                NetworkError::LocalNetworkAccess |
                 NetworkError::CacheError |
                 NetworkError::InvalidPort |
                 NetworkError::LocalDirectoryError |

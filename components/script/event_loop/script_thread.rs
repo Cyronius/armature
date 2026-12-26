@@ -4345,7 +4345,7 @@ impl ScriptThread {
         }
 
         let source_origin = origin_from_snapshot();
-        let context = ParserContext::new(
+        let mut context = ParserContext::new(
             incomplete.webview_id(),
             incomplete.pipeline_id,
             incomplete.load_data.url.clone(),
@@ -4354,6 +4354,7 @@ impl ScriptThread {
             incomplete.target_snapshot_params,
             source_origin,
         );
+        context.set_creator_address_space(incomplete.load_data.address_space_of_creator());
         self.incomplete_parser_contexts
             .0
             .borrow_mut()
@@ -4579,6 +4580,8 @@ impl ScriptThread {
             incomplete.target_snapshot_params,
             source_origin,
         );
+
+        context.set_creator_address_space(incomplete.load_data.address_space_of_creator());
 
         let mut meta = Metadata::default(incomplete.load_data.url.clone());
         meta.set_content_type(Some(&mime::TEXT_HTML));

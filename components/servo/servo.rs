@@ -41,6 +41,7 @@ use net::resource_thread::new_resource_threads;
 #[cfg(feature = "multiprocess")]
 use net_traits::FetchThread;
 use net_traits::ResourceThreads;
+use net_traits::policy_container::IpAddressSpace;
 use paint::{InitialPaintState, Paint};
 pub use paint_api::rendering_context::RenderingContext;
 use paint_api::{CrossProcessPaintApi, PaintMessage, PaintProxy};
@@ -611,6 +612,32 @@ impl ServoInner {
                         .request_authentication(webview, authentication_request);
                 }
             },
+            NetToEmbedderMsg::RequestLocalNetworkAccess(
+                webview_id,
+                origin,
+                target,
+                space,
+                response_sender,
+            ) => {
+                if let Some(webview) = self.get_webview_handle(webview_id) {
+                    let permission_request = PermissionRequest {
+                        requested_feature: match space {
+                            IpAddressSpace::Loopback => PermissionFeature::LoopbackNetwork,
+                            _ => PermissionFeature::LocalNetwork,
+                        },
+                        origin,
+                        target: Some(target),
+                        allow_deny_request: AllowOrDenyRequest::new_same_process(
+                            response_sender,
+                            AllowOrDeny::Deny,
+                            self.servo_errors.sender(),
+                        ),
+                    };
+                    webview
+                        .delegate()
+                        .request_permission(webview, permission_request);
+                }
+            },
             NetToEmbedderMsg::EmbedderCookieOperationResponseWithCookies(operation_id, cookies) => {
                 self.site_data_manager.handle_cookie_response(
                     operation_id,
@@ -903,6 +930,7 @@ impl ServoInner {
                     let permission_request = PermissionRequest {
                         requested_feature,
                         origin,
+                        target: None,
                         allow_deny_request: AllowOrDenyRequest::new(
                             response_sender,
                             AllowOrDeny::Deny,
@@ -919,6 +947,7 @@ impl ServoInner {
                     let permission_request = PermissionRequest {
                         requested_feature,
                         origin,
+                        target: None,
                         allow_deny_request: AllowOrDenyRequest::new_from_callback(
                             callback,
                             AllowOrDeny::Deny,

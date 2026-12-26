@@ -40,7 +40,9 @@ use net_traits::blob_url_store::UrlWithBlobClaim;
 use net_traits::fetch::headers::get_value_from_header_list;
 use net_traits::http_status::HttpStatus;
 use net_traits::mime_classifier::minimize_mime_type;
-use net_traits::policy_container::{RequestPolicyContainer, cross_origin_resource_policy_allows};
+use net_traits::policy_container::{
+    IpAddressSpace, RequestPolicyContainer, cross_origin_resource_policy_allows,
+};
 use net_traits::pub_domains::{StoragePartition, TopLevelPartition, is_same_site};
 use net_traits::request::{
     BodyChunkRequest, BodyChunkResponse, CacheMode, CredentialsMode, Destination, Initiator,
@@ -77,6 +79,7 @@ use tokio_stream::wrappers::ReceiverStream;
 use tracing::Instrument;
 use uuid::Uuid;
 
+use crate::address_space::{self, AddressSpaces};
 use crate::async_runtime::spawn_task;
 use crate::connector::{
     CertificateErrorOverrideManager, ServoClient, TlsHandshakeInfo, create_tls_config,
@@ -134,6 +137,7 @@ pub struct HttpState {
     pub cors_cache: RwLock<CorsCache>,
     pub history_states: RwLock<FxHashMap<HistoryStateId, Vec<u8>>>,
     pub client: ServoClient,
+    pub address_spaces: AddressSpaces,
     pub override_manager: CertificateErrorOverrideManager,
     pub embedder_proxy: GenericEmbedderProxy<NetToEmbedderMsg>,
     pub service_worker_fetches:
@@ -520,7 +524,7 @@ const FRAGMENT: &AsciiSet = &CONTROLS.add(b'|').add(b'{').add(b'}');
 /// This sets up the callback infrastructure to send body frames to `body_sender` and fires the client request.
 async fn obtain_response(
     fetch_params: &mut FetchParams,
-    client: &ServoClient,
+    space: IpAddressSpace,
     url: &ServoUrl,
     body_sender: Option<StdArc<Mutex<Option<IpcSender<BodyChunkRequest>>>>>,
     request_id: Option<&Uuid>,
@@ -667,8 +671,10 @@ async fn obtain_response(
 
     let navigation_timing = (fetch_params.request.mode == RequestMode::Navigate)
         .then(|| fetch_params.timing_info.clone());
-    let client_future = client
-        .request(request)
+    let client_future = context
+        .state
+        .client
+        .request(space, request)
         .and_then(move |res| {
             if let Some(timing) = navigation_timing {
                 timing.set_attribute(ResourceAttribute::ResponseStart);
@@ -1200,6 +1206,14 @@ pub(crate) async fn http_fetch(
             context,
         )
         .await;
+
+        // A local page can have put a response in the cache that this page may not see.
+        if !matches!(fetch_result.cache_state, CacheState::None) &&
+            let Err(error) =
+                address_space::check_cached(&fetch_params.request, &context.state).await
+        {
+            return Response::network_error(error);
+        }
 
         // Step 4.4. If request’s response tainting is "cors" and a CORS check for request
         // and response returns failure, then return a network error.
@@ -2377,6 +2391,19 @@ async fn http_network_fetch(
 
     let url = request.current_url();
     let request_id = request.id.0;
+
+    // <https://wicg.github.io/local-network-access/#integration-with-fetch>
+    let space = tokio::select! {
+        biased;
+        space = address_space::check(request, &context.state) => match space {
+            Ok(space) => space,
+            Err(error) => return Response::network_error(error),
+        },
+        _ = context.cancellation_listener.wait_for_cancellation() => {
+            return Response::network_error(NetworkError::LoadCancelled);
+        },
+    };
+
     if log_enabled!(log::Level::Info) {
         info!("{:?} request for {}", request.method, url);
         for header in request.headers.iter() {
@@ -2430,6 +2457,7 @@ async fn http_network_fetch(
                 request,
                 tls_config,
                 dom_action_receiver,
+                space,
             )
             .await
             {
@@ -2454,7 +2482,7 @@ async fn http_network_fetch(
         _ => {
             let response_future = obtain_response(
                 fetch_params,
-                &context.state.client,
+                space,
                 &url,
                 body,
                 Some(&request_id),

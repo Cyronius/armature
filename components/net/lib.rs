@@ -4,6 +4,7 @@
 
 #![deny(unsafe_code)]
 
+mod address_space;
 pub mod async_runtime;
 pub mod connector;
 pub mod cookie;

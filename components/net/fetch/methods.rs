@@ -45,6 +45,7 @@ use servo_url::{Host, ServoUrl};
 use tokio::sync::Mutex as TokioMutex;
 use tokio::sync::mpsc::{UnboundedReceiver as TokioReceiver, UnboundedSender as TokioSender};
 
+use crate::address_space::{asks_for_private_address, set_source_space};
 use crate::connector::CACertificates;
 use crate::devtools::{
     send_early_httprequest_to_devtools, send_response_to_devtools, send_security_info_to_devtools,
@@ -438,6 +439,8 @@ pub async fn main_fetch(
     {
         response = Some(Response::network_error(NetworkError::UnsupportedScheme));
     }
+
+    set_source_space(request, &context.state);
 
     // The request should have a valid policy_container associated with it.
     // Step 4. Run report Content Security Policy violations for request.
@@ -1133,7 +1136,7 @@ async fn scheme_fetch(
         },
 
         "http" | "https" => {
-            http_fetch(
+            let mut response = http_fetch(
                 fetch_params,
                 false,
                 false,
@@ -1142,7 +1145,16 @@ async fn scheme_fetch(
                 done_chan,
                 context,
             )
-            .await
+            .await;
+            let space = response
+                .actual_response()
+                .url()
+                .and_then(|url| context.state.address_spaces.of_response(url));
+            response.ip_address_space = space;
+            if let Some(internal_response) = &mut response.internal_response {
+                internal_response.ip_address_space = space;
+            }
+            response
         },
 
         _ => match context.protocols.get(scheme) {
@@ -1277,6 +1289,12 @@ pub fn should_request_be_blocked_as_mixed_content(
         return false;
     }
 
+    // A private address cannot have a certificate, and the person is asked about it.
+    // <https://wicg.github.io/local-network-access/#mixed-content>
+    if asks_for_private_address(request, &request.current_url()) {
+        return false;
+    }
+
     // 1.3. The user agent has been instructed to allow mixed content.
 
     // 1.4. request’s destination is "document", and request’s target browsing context has
@@ -1309,6 +1327,14 @@ pub fn should_response_be_blocked_as_mixed_content(
         .actual_response()
         .url()
         .is_some_and(|response_url| is_url_potentially_trustworthy(protocol_registry, response_url))
+    {
+        return false;
+    }
+
+    if response
+        .actual_response()
+        .url()
+        .is_some_and(|response_url| asks_for_private_address(request, response_url))
     {
         return false;
     }

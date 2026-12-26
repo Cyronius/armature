@@ -49,6 +49,22 @@ pub struct PolicyContainer {
     pub embedder_policy: EmbedderPolicy,
     /// <https://html.spec.whatwg.org/multipage/#policy-container-referrer-policy>
     pub referrer_policy: ReferrerPolicy,
+    /// Where the document came from. Without a value, its origin decides.
+    /// <https://wicg.github.io/local-network-access/#policy-container-ip-address-space>
+    pub ip_address_space: Option<IpAddressSpace>,
+}
+
+/// How private a place in the network is. The order goes from public to private.
+/// <https://wicg.github.io/local-network-access/#ip-address-space>
+#[derive(
+    Clone, Copy, Debug, Deserialize, Eq, MallocSizeOf, Ord, PartialEq, PartialOrd, Serialize,
+)]
+pub enum IpAddressSpace {
+    Public,
+    /// The network that this computer is in.
+    Local,
+    /// This computer.
+    Loopback,
 }
 
 impl PolicyContainer {

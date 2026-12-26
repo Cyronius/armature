@@ -79,6 +79,7 @@ impl Drop for NavigationRequest {
 pub struct PermissionRequest {
     pub(crate) requested_feature: PermissionFeature,
     pub(crate) origin: String,
+    pub(crate) target: Option<String>,
     pub(crate) allow_deny_request: AllowOrDenyRequest,
 }
 
@@ -91,6 +92,11 @@ impl PermissionRequest {
     /// Return the serialized origin of the document or worker making this request.
     pub fn origin(&self) -> &str {
         &self.origin
+    }
+
+    /// The host and port that the page wants to reach, for a local network permission.
+    pub fn target(&self) -> Option<&str> {
+        self.target.as_deref()
     }
 
     /// Grant permission to the web content to access the requested feature.
@@ -129,6 +135,20 @@ impl AllowOrDenyRequest {
     ) -> Self {
         Self(
             AutomaticResponder::new_same_process(Box::new(callback), default_response),
+            error_sender,
+        )
+    }
+
+    pub(crate) fn new_same_process(
+        sender: Sender<AllowOrDeny>,
+        default_response: AllowOrDeny,
+        error_sender: ServoErrorSender,
+    ) -> Self {
+        Self(
+            AutomaticResponder::new_same_process(
+                Box::new(OneshotSender::from(sender)),
+                default_response,
+            ),
             error_sender,
         )
     }

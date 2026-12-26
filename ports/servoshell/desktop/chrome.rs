@@ -539,6 +539,8 @@ fn permission_wording(feature: PermissionFeature) -> &'static str {
         PermissionFeature::Gamepad => "use your gamepads",
         PermissionFeature::ClipboardRead => "see what you copy",
         PermissionFeature::ClipboardWrite => "change what you copy",
+        PermissionFeature::LocalNetwork => "reach a device in your network",
+        PermissionFeature::LoopbackNetwork => "reach an app on this computer",
     }
 }
 

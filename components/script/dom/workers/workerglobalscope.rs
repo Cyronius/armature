@@ -27,7 +27,7 @@ use js::realm::CurrentRealm;
 use js::rust::{HandleValue, MutableHandleValue, ParentRuntime};
 use mime::Mime;
 use net_traits::blob_url_store::UrlWithBlobClaim;
-use net_traits::policy_container::{EmbedderPolicy, PolicyContainer};
+use net_traits::policy_container::{EmbedderPolicy, IpAddressSpace, PolicyContainer};
 use net_traits::pub_domains::TopLevelPartition;
 use net_traits::request::{
     CacheMode, CredentialsMode, Destination, InsecureRequestsPolicy, ParserMetadata,
@@ -606,6 +606,10 @@ impl WorkerGlobalScope {
         Arc::make_mut(&mut *self.policy_container.borrow_mut()).set_csp_list(csp_list);
     }
 
+    fn set_ip_address_space(&self, space: Option<IpAddressSpace>) {
+        Arc::make_mut(&mut *self.policy_container.borrow_mut()).ip_address_space = space;
+    }
+
     pub(crate) fn set_embedder_policy(&self, embedder_policy: EmbedderPolicy) {
         Arc::make_mut(&mut *self.policy_container.borrow_mut()).embedder_policy = embedder_policy;
     }
@@ -691,6 +695,7 @@ impl WorkerGlobalScope {
             self.set_csp_list(parent_policy_container.csp_list.clone());
             self.set_referrer_policy(parent_policy_container.get_referrer_policy());
             self.set_embedder_policy(parent_policy_container.embedder_policy.clone());
+            self.set_ip_address_space(parent_policy_container.ip_address_space);
             return;
         }
         // Step 3. Set result's CSP list to the result of parsing a response's Content Security Policies given response.
@@ -706,6 +711,7 @@ impl WorkerGlobalScope {
             .and_then(|headers| headers.typed_get::<ReferrerPolicyHeader>())
             .into();
         self.set_referrer_policy(referrer_policy);
+        self.set_ip_address_space(metadata.ip_address_space);
     }
 
     /// onComplete algorithm defined inside <https://html.spec.whatwg.org/multipage/#run-a-worker>

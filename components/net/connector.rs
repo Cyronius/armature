@@ -6,7 +6,8 @@ use std::cell::RefCell;
 use std::collections::hash_map::HashMap;
 use std::convert::TryFrom;
 use std::error::Error;
-use std::sync::{Arc, LazyLock};
+use std::net::{IpAddr, SocketAddr};
+use std::sync::{Arc, LazyLock, OnceLock};
 use std::time::Duration;
 use std::{fmt, io};
 
@@ -17,13 +18,16 @@ use http_body_util::combinators::BoxBody;
 use hyper::body::Bytes;
 use hyper::rt::Executor;
 use hyper_rustls::{HttpsConnector as HyperRustlsHttpsConnector, MaybeHttpsStream};
-use hyper_util::client::legacy::Client;
+use hyper_util::client::legacy::connect::dns::Name;
 use hyper_util::client::legacy::connect::proxy::Tunnel;
 use hyper_util::client::legacy::connect::{
     Connected, Connection, HttpConnector as HyperHttpConnector,
 };
+use hyper_util::client::legacy::{Client, ResponseFuture};
+use hyper_util::client::proxy::matcher::Matcher;
 use hyper_util::rt::{TokioIo, TokioTimer};
 use log::warn;
+use net_traits::policy_container::IpAddressSpace;
 use parking_lot::Mutex;
 use rustls::client::danger::ServerCertVerifier;
 use rustls::client::{ClientConnection, EchStatus};
@@ -31,9 +35,11 @@ use rustls::crypto::{CryptoProvider, aws_lc_rs};
 use rustls::{CipherSuite, ClientConfig, NamedGroup, ProtocolVersion};
 use rustls_pki_types::{CertificateDer, ServerName, UnixTime};
 use servo_config::pref;
-use tokio::net::TcpStream;
+use servo_url::ServoUrl;
+use tokio::net::{TcpStream, lookup_host};
 use tower::Service;
 
+use crate::address_space::space_of_address;
 use crate::async_runtime::spawn_task;
 use crate::hosts::replace_host;
 
@@ -44,16 +50,59 @@ pub const ALPN_H2: &str = "h2";
 
 #[derive(Clone)]
 pub struct ServoHttpConnector {
-    inner: HyperHttpConnector,
+    /// The only address space that it connects to. A proxy can be anywhere.
+    space: Option<IpAddressSpace>,
 }
 
 impl ServoHttpConnector {
-    fn new() -> ServoHttpConnector {
-        let mut inner = HyperHttpConnector::new();
+    /// The resolver decides at the connection, so that a name cannot change its address after the
+    /// check of the request.
+    fn connector(&self, port: u16) -> HyperHttpConnector<SpaceResolver> {
+        let mut inner = HyperHttpConnector::new_with_resolver(SpaceResolver {
+            space: self.space,
+            port,
+        });
         inner.enforce_http(false);
         inner.set_happy_eyeballs_timeout(None);
         inner.set_connect_timeout(Some(Duration::from_secs(pref!(network_connection_timeout))));
-        ServoHttpConnector { inner }
+        inner
+    }
+}
+
+/// Looks up a name and keeps the addresses of one address space.
+#[derive(Clone)]
+struct SpaceResolver {
+    space: Option<IpAddressSpace>,
+    port: u16,
+}
+
+impl SpaceResolver {
+    fn allows(&self, address: SocketAddr) -> bool {
+        self.space
+            .is_none_or(|space| space_of_address(address) == space)
+    }
+}
+
+impl Service<Name> for SpaceResolver {
+    type Response = std::vec::IntoIter<SocketAddr>;
+    type Error = io::Error;
+    type Future = std::pin::Pin<Box<dyn Future<Output = io::Result<Self::Response>> + Send>>;
+
+    fn poll_ready(&mut self, _cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Ok(()).into()
+    }
+
+    fn call(&mut self, name: Name) -> Self::Future {
+        let resolver = self.clone();
+        Box::pin(async move {
+            let mut addresses: Vec<_> =
+                lookup_host((name.as_str(), resolver.port)).await?.collect();
+            addresses.retain(|address| resolver.allows(*address));
+            if addresses.is_empty() {
+                return Err(io::Error::other("The address moved to another network"));
+            }
+            Ok(addresses.into_iter())
+        })
     }
 }
 
@@ -86,8 +135,26 @@ impl Service<Destination> for ServoHttpConnector {
             }
         }
 
+        let port = new_dest.port_u16().unwrap_or(match new_dest.scheme_str() {
+            Some("https") => 443,
+            _ => 80,
+        });
+        // The connector does not ask the resolver about a host that is an address already.
+        let literal = new_dest
+            .host()
+            .and_then(|host| host.trim_matches(['[', ']']).parse::<IpAddr>().ok())
+            .map(|ip| SocketAddr::new(ip, port));
+        let resolver = SpaceResolver {
+            space: self.space,
+            port,
+        };
+        if literal.is_some_and(|address| !resolver.allows(address)) {
+            return Box::pin(std::future::ready(Err(ConnectionError::HttpError(
+                "The address moved to another network".into(),
+            ))));
+        }
         Box::pin(
-            self.inner
+            self.connector(port)
                 .call(new_dest)
                 .map_err(|error| ConnectionError::HttpError(BoxError::from(error))),
         )
@@ -605,20 +672,15 @@ pub struct ProxyConnector {
     /// A client without proxy for `no_proxy` matches.
     client: ServoHttpConnector,
     /// Matcher to see if we should forward to the proxy or not.
-    matcher: std::sync::Arc<hyper_util::client::proxy::matcher::Matcher>,
+    matcher: Arc<Matcher>,
 }
 
-impl ProxyConnector {
-    fn new() -> Self {
-        let matcher_builder = hyper_util::client::proxy::matcher::Matcher::builder()
-            .http(servo_config::pref!(network_http_proxy_uri))
-            .https(servo_config::pref!(network_https_proxy_uri))
-            .no(servo_config::pref!(network_http_no_proxy));
-        ProxyConnector {
-            client: ServoHttpConnector::new(),
-            matcher: std::sync::Arc::new(matcher_builder.build()),
-        }
-    }
+fn proxy_matcher() -> Matcher {
+    Matcher::builder()
+        .http(servo_config::pref!(network_http_proxy_uri))
+        .https(servo_config::pref!(network_https_proxy_uri))
+        .no(servo_config::pref!(network_http_no_proxy))
+        .build()
 }
 
 // Just forward everything to the inner type except that we modify the errors returned.
@@ -637,7 +699,8 @@ impl Service<Destination> for ProxyConnector {
     fn call(&mut self, req: Destination) -> Self::Future {
         match self.matcher.intercept(&req) {
             Some(intercept) => {
-                let mut tunnel = Tunnel::new(intercept.uri().clone(), self.client.clone());
+                let mut tunnel =
+                    Tunnel::new(intercept.uri().clone(), ServoHttpConnector { space: None });
                 let final_tunnel = if let Some(auth) = intercept.basic_auth() {
                     tunnel.with_auth(auth.clone())
                 } else {
@@ -656,15 +719,58 @@ impl Service<Destination> for ProxyConnector {
     }
 }
 
-pub type ServoClient = Client<InstrumentedConnector<ProxyConnector>, BoxedBody>;
+type SpaceClient = Client<InstrumentedConnector<ProxyConnector>, BoxedBody>;
+
+/// One client for each address space, so that a request never gets an open connection to a more
+/// private place than the one it was allowed to reach.
+pub struct ServoClient {
+    tls_config: TlsConfig,
+    matcher: Arc<Matcher>,
+    clients: [OnceLock<SpaceClient>; 3],
+}
+
+impl ServoClient {
+    pub(crate) fn request(
+        &self,
+        space: IpAddressSpace,
+        request: hyper::Request<BoxedBody>,
+    ) -> ResponseFuture {
+        self.clients[space as usize]
+            .get_or_init(|| {
+                create_space_client(self.tls_config.clone(), self.matcher.clone(), space)
+            })
+            .request(request)
+    }
+
+    pub(crate) fn uses_proxy(&self, url: &ServoUrl) -> bool {
+        url.as_str()
+            .parse()
+            .is_ok_and(|uri| self.matcher.intercept(&uri).is_some())
+    }
+}
 
 pub fn create_http_client(tls_config: TlsConfig) -> ServoClient {
+    ServoClient {
+        tls_config,
+        matcher: Arc::new(proxy_matcher()),
+        clients: Default::default(),
+    }
+}
+
+fn create_space_client(
+    tls_config: TlsConfig,
+    matcher: Arc<Matcher>,
+    space: IpAddressSpace,
+) -> SpaceClient {
     let connector = hyper_rustls::HttpsConnectorBuilder::new()
         .with_tls_config(tls_config)
         .https_or_http()
         .enable_http1()
         .enable_http2()
-        .wrap_connector(ProxyConnector::new());
+        .wrap_connector(ProxyConnector {
+            client: ServoHttpConnector { space: Some(space) },
+            matcher,
+        });
 
     Client::builder(TokioExecutor {})
         .http1_title_case_headers(true)
@@ -678,4 +784,25 @@ pub fn create_http_client(tls_config: TlsConfig) -> ServoClient {
         // without bound.
         .pool_max_idle_per_host(6)
         .build(InstrumentedConnector::from(connector))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_cannot_move_to_a_more_private_place() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let resolve = |space| {
+            let mut resolver = SpaceResolver { space, port: 80 };
+            runtime.block_on(resolver.call("localhost".parse().unwrap()))
+        };
+        assert!(resolve(Some(IpAddressSpace::Public)).is_err());
+        assert!(resolve(Some(IpAddressSpace::Local)).is_err());
+        assert!(resolve(Some(IpAddressSpace::Loopback)).is_ok());
+        assert!(resolve(None).is_ok());
+    }
 }

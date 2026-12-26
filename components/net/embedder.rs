@@ -6,10 +6,11 @@ use std::path::PathBuf;
 
 use cookie::Cookie;
 use embedder_traits::{
-    AuthenticationResponse, EmbedderControlId, FilePickerRequest, WebResourceRequest,
+    AllowOrDeny, AuthenticationResponse, EmbedderControlId, FilePickerRequest, WebResourceRequest,
     WebResourceResponseMsg,
 };
 use net_traits::CookieOperationId;
+use net_traits::policy_container::IpAddressSpace;
 use servo_base::id::WebViewId;
 use servo_url::ServoUrl;
 use tokio::sync::mpsc::UnboundedSender as TokioSender;
@@ -34,6 +35,14 @@ pub enum NetToEmbedderMsg {
         ServoUrl,
         bool, /* for proxy */
         TokioOneshotSender<Option<AuthenticationResponse>>,
+    ),
+    /// Ask if an origin may reach a host on this computer or in its network.
+    RequestLocalNetworkAccess(
+        WebViewId,
+        String, /* origin */
+        String, /* host and port */
+        IpAddressSpace,
+        TokioOneshotSender<AllowOrDeny>,
     ),
     /// Response to an asynchronous request from SiteDataManager with cookies result.
     EmbedderCookieOperationResponseWithCookies(CookieOperationId, Vec<Cookie<'static>>),

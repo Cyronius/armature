@@ -20,7 +20,7 @@ use euclid::default::Size2D as UntypedSize2D;
 use fonts_traits::SystemFontServiceProxySender;
 use http::{HeaderMap, Method};
 use malloc_size_of_derive::MallocSizeOf;
-use net_traits::policy_container::PolicyContainer;
+use net_traits::policy_container::{IpAddressSpace, PolicyContainer};
 use net_traits::pub_domains::{StoragePartition, TopLevelPartition};
 use net_traits::request::{
     Destination, InsecureRequestsPolicy, Referrer, RequestBody, RequestBuilder, RequestId,
@@ -239,6 +239,8 @@ pub struct LoadData {
     pub referrer_policy: ReferrerPolicy,
     /// The policy container.
     pub policy_container: Option<Arc<PolicyContainer>>,
+    /// The address space of the document that started the navigation.
+    pub creator_address_space: Option<IpAddressSpace>,
 
     /// The source to use instead of a network response for a srcdoc document.
     pub srcdoc: String,
@@ -295,6 +297,7 @@ impl LoadData {
             referrer,
             referrer_policy,
             policy_container: None,
+            creator_address_space: None,
             srcdoc: String::new(),
             inherited_secure_context,
             crash: None,
@@ -306,6 +309,15 @@ impl LoadData {
             is_initial_about_blank: false,
             container_permissions_policy: None,
         }
+    }
+
+    /// The address space of the document that started the navigation, for a local document that
+    /// has none of its own.
+    pub fn address_space_of_creator(&self) -> Option<IpAddressSpace> {
+        self.policy_container
+            .as_ref()
+            .and_then(|container| container.ip_address_space)
+            .or(self.creator_address_space)
     }
 
     /// Create a new [`LoadData`] for a completely new top-level `WebView` that isn't created

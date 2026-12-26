@@ -53,3 +53,25 @@ Detail behind the Other directories row of the [README](../../README.md) conform
   feature: `WebSocketStream` (and WebSocket over HTTP/2), MathML layout, WebAssembly type reflection (a SpiderMonkey
   build option), the Shadow DOM reference-target feature, and a configurable audio render quantum
   (`renderSizeHint`). XMLHttpRequest also lacks request header case preservation and `.asis` responses without a body.
+
+## Local network access
+
+`components/net/address_space.rs` implements <https://wicg.github.io/local-network-access/>. There are three address
+spaces: public, local (the network of this computer) and loopback (this computer).
+
+- A page gets its space from the address that sent it. The policy container carries it to frames without an address of
+  their own, `data:` and `blob:` documents, and workers. Without a value, the origin of the request decides.
+- A request to a more private space than the one of its page needs permission. The embedder gets a `PermissionRequest`
+  with `LocalNetwork` or `LoopbackNetwork` and the host. Without an answer the request fails.
+- A page without HTTPS, an opaque origin and a request without a webview (a service worker, a beacon) are refused
+  without a question.
+- The address of a tab never asks, as in the specification. Frames ask.
+- The connector looks up the name again and connects only inside the space that was checked. So a name that changes its
+  address after the check gets no connection. Each space has its own pool of open connections. The result of the check
+  holds for one minute, because a computer can move to another network.
+- With a proxy, only an address or `localhost` counts as private, because the proxy looks up the names.
+- The mixed content rule does not stop a public page that names a private IP address, because the check asks about it.
+  In a frame from that address, the parts of the frame are still blocked as mixed content.
+- `network_address_spaces_for_tests` gives an address another space, for example `127.0.0.1:8768=public`.
+- Not done: the `targetAddressSpace` option of `fetch()`, the names in `navigator.permissions`, the Permissions Policy
+  features and WebRTC.

@@ -679,6 +679,10 @@ pub enum PermissionFeature {
     Gamepad,
     ClipboardRead,
     ClipboardWrite,
+    /// Reach a server in the network of this computer.
+    LocalNetwork,
+    /// Reach a server on this computer.
+    LoopbackNetwork,
 }
 
 /// The MIME types and bytes of the representations of one system clipboard item.

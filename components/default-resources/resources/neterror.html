@@ -72,6 +72,10 @@
         heading = `${host} uses a port browsers block`;
         explain = `Port ${location.port || "this port"} is kept for other kinds of traffic, so browsers don’t load web pages from it. Check the address for a stray number after the colon.`;
         retry = unreachable = false;
+      } else if (said.includes("local network")) {
+        heading = "Armature blocked this part of the page";
+        explain = `The page may not reach ${host}, which is on this computer or in its network.`;
+        retry = unreachable = false;
       } else if (said.includes("timed out") || said.includes("timeout")) {
         heading = `${host} took too long to answer`;
         explain = "The site may be busy. Trying again in a moment often works.";

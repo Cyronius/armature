@@ -381,6 +381,7 @@ impl WindowProxy {
             sandboxing_flag_set,
         );
         load_data.is_initial_about_blank = true;
+        load_data.creator_address_space = document.policy_container().ip_address_space;
         let load_info = AuxiliaryWebViewCreationRequest {
             load_data: load_data.clone(),
             opener_webview_id: window.webview_id(),
@@ -640,6 +641,8 @@ impl WindowProxy {
                 has_trustworthy_ancestor_origin,
                 target_document.creation_sandboxing_flag_set_considering_parent_iframe(),
             );
+
+            load_data.creator_address_space = source_document.policy_container().ip_address_space;
 
             // Handle javascript: URLs specially to report CSP violations to the source window
             // https://html.spec.whatwg.org/multipage/#navigate-to-a-javascript:-url

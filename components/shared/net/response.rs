@@ -16,6 +16,7 @@ use servo_url::ServoUrl;
 
 use crate::fetch::headers::extract_mime_type_as_mime;
 use crate::http_status::HttpStatus;
+use crate::policy_container::IpAddressSpace;
 use crate::resource_fetch_timing::{ResourceFetchTimingContainer, ResourceTimingType};
 use crate::{
     FetchMetadata, FilteredMetadata, Metadata, NetworkError, ReferrerPolicy, ResourceFetchTiming,
@@ -111,6 +112,7 @@ pub struct Response {
     pub body: Arc<Mutex<ResponseBody>>,
     pub cache_state: CacheState,
     pub tls_security_info: Option<TlsSecurityInfo>,
+    pub ip_address_space: Option<IpAddressSpace>,
     pub referrer: Option<ServoUrl>,
     /// <https://fetch.spec.whatwg.org/#response-redirect-taint>
     pub redirect_taint: RedirectTaint,
@@ -151,6 +153,7 @@ impl Response {
             body: Arc::new(Mutex::new(ResponseBody::Empty)),
             cache_state: CacheState::None,
             tls_security_info: None,
+            ip_address_space: None,
             referrer: None,
             referrer_policy: ReferrerPolicy::EmptyString,
             cors_exposed_header_name_list: vec![],
@@ -186,6 +189,7 @@ impl Response {
             body: Arc::new(Mutex::new(ResponseBody::Empty)),
             cache_state: CacheState::None,
             tls_security_info: None,
+            ip_address_space: None,
             referrer: None,
             referrer_policy: ReferrerPolicy::EmptyString,
             cors_exposed_header_name_list: vec![],
@@ -355,6 +359,7 @@ impl Response {
             metadata
                 .tls_security_info
                 .clone_from(&response.tls_security_info);
+            metadata.ip_address_space = response.ip_address_space;
             metadata
         }
 
