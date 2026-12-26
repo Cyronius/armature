@@ -1489,6 +1489,8 @@ pub(crate) struct Chrome {
     next_dialog: Cell<u64>,
     /// How many messages the page of each tab has shown, whether the user stopped them, and its site.
     messages_shown: RefCell<HashMap<WebViewId, (usize, bool, Option<String>)>>,
+    /// A message of each document that spoke in a tab, and whether the tab has left the document.
+    speakers: RefCell<HashMap<WebViewId, Vec<(EmbedderControlId, bool)>>>,
     /// The newest menu of the interface's own fields that was handed to it.
     field_menu: Cell<u64>,
 }
@@ -1579,6 +1581,7 @@ impl Chrome {
             dialogs: RefCell::new(Vec::new()),
             next_dialog: Cell::new(1),
             messages_shown: RefCell::default(),
+            speakers: RefCell::default(),
             field_menu: Cell::new(0),
         }
     }
@@ -1729,6 +1732,21 @@ impl Chrome {
     pub(crate) fn show_dialog(&self, webview: WebViewId, dialog: PageDialog) {
         let dialog = match dialog {
             PageDialog::Simple(message) => {
+                let mut speakers = self.speakers.borrow_mut();
+                let speakers = speakers.entry(webview).or_default();
+                let id = message.id();
+                match speakers
+                    .iter()
+                    .find(|(speaker, _)| speaker.pipeline_id == id.pipeline_id)
+                {
+                    // The script of a page that was left still runs, and it would speak for the next page.
+                    Some((_, true)) => {
+                        message.dismiss();
+                        return;
+                    },
+                    Some(_) => {},
+                    None => speakers.push((id, false)),
+                }
                 let mut shown = self.messages_shown.borrow_mut();
                 let (count, stopped, _) = shown.entry(webview).or_default();
                 *count += 1;
@@ -1750,6 +1768,16 @@ impl Chrome {
         self.dialogs
             .borrow_mut()
             .retain(|(_, _, dialog)| dialog.control_id() != Some(control));
+    }
+
+    /// Close the dialogs of a page that the person leaves, and keep it silent from now on.
+    fn leave_page(&self, webview: WebViewId) {
+        if let Some(speakers) = self.speakers.borrow_mut().get_mut(&webview) {
+            for (_, left) in speakers {
+                *left = true;
+            }
+        }
+        self.dismiss_dialogs_for(webview);
     }
 
     pub(crate) fn dismiss_dialogs_for(&self, webview: WebViewId) {
@@ -2194,7 +2222,7 @@ impl Chrome {
     }
 
     pub(crate) fn reload(&self, view: &WebView) {
-        self.dismiss_dialogs_for(view.id());
+        self.leave_page(view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
         self.navigations
             .borrow_mut()
@@ -2215,7 +2243,7 @@ impl Chrome {
         self.returns.borrow_mut().remove(&view.id());
         self.emptied.borrow_mut().remove(&view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
-        self.dismiss_dialogs_for(view.id());
+        self.leave_page(view.id());
         self.skipped_addresses.borrow_mut().remove(&url);
         self.navigations.borrow_mut().insert(
             view.id(),
@@ -2321,6 +2349,7 @@ impl Chrome {
     /// Keep the tab on its page although another one is on its way.
     pub(crate) fn stop(&self, view: &WebView) {
         let navigation = self.navigations.borrow_mut().remove(&view.id());
+        self.speakers.borrow_mut().remove(&view.id());
         view.stop_loading();
         if navigation.is_some_and(|navigation| navigation.from.is_none()) {
             self.emptied.borrow_mut().insert(view.id());
@@ -2343,7 +2372,7 @@ impl Chrome {
         }) {
             return;
         }
-        self.dismiss_dialogs_for(view.id());
+        self.leave_page(view.id());
         let saved = self.tab_history.borrow().get(&view.id()).cloned();
         let target = saved.flatten().and_then(|tab| {
             let entry = if back {
@@ -2462,6 +2491,7 @@ impl Chrome {
         view: &WebView,
         url: &str,
     ) {
+        self.speakers.borrow_mut().remove(&view.id());
         let history = self.tab_history.borrow().get(&view.id()).cloned().flatten();
         let page = history.and_then(|tab| tab.past.last().cloned());
         let saved = self.may_save_file();
