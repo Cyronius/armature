@@ -2466,6 +2466,8 @@ impl DocumentEventHandler {
             .downcast::<Element>()
             .and_then(Element::as_maybe_activatable)
             .is_none() ||
+            // These keys open the list of a select, or do nothing, as `handle_picker_key` decides.
+            node.is::<HTMLSelectElement>() ||
             node.downcast::<HTMLInputElement>()
                 .is_some_and(|input| input.is_textual_or_password())
         {
