@@ -30,6 +30,8 @@ pub(crate) struct History {
     expired_at: u64,
     /// The last write failed, so the pages may be gone after a restart.
     pub(crate) unsaved: bool,
+    /// The file could not be understood, so it is kept under another name.
+    pub(crate) damaged: bool,
 }
 
 impl Default for History {
@@ -84,6 +86,7 @@ impl History {
             shown: None,
             expired_at: 0,
             unsaved: false,
+            damaged: false,
         })
     }
 
@@ -110,19 +113,32 @@ impl History {
                 copy
             },
             Some(path) => {
+                let mut damaged = false;
                 let database = open(path).or_else(|error| {
                     log::error!("Could not open the history: {error}. A new one takes its place");
-                    let kept = path.with_extension("damaged.sqlite");
-                    let _ = std::fs::rename(path, kept);
+                    let name = format!("damaged-{}.sqlite", super::chrome::now_millis());
+                    let kept = path.with_extension(name);
+                    // The log belongs to its database, and a new one must not take it over.
+                    for end in ["", "-wal", "-shm"] {
+                        let with_end = |path: &Path| {
+                            let mut name = path.as_os_str().to_owned();
+                            name.push(end);
+                            name
+                        };
+                        let moved = std::fs::rename(with_end(path), with_end(&kept));
+                        damaged |= end.is_empty() && moved.is_ok();
+                    }
                     open(path)
                 });
-                Self::from_database(database).unwrap_or_else(|error| {
+                let mut history = Self::from_database(database).unwrap_or_else(|error| {
                     log::error!("Could not make a history: {error}");
                     Self {
                         unsaved: true,
                         ..Default::default()
                     }
-                })
+                });
+                history.damaged = damaged;
+                history
             },
             None => Self::default(),
         };
@@ -478,8 +494,10 @@ mod tests {
         let mut history = History::open(Some(&path), &[], false);
         history.visit("https://b.example/", "", 1, None);
         assert_eq!(
-            (history.unsaved, &history.shown()["count"]),
-            (false, &json!(1))
+            (history.damaged, history.unsaved, &history.shown()["count"]),
+            (true, false, &json!(1))
         );
+        drop(history);
+        assert!(!History::open(Some(&path), &[], false).damaged);
     }
 }

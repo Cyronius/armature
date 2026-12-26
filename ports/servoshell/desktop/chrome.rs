@@ -789,6 +789,9 @@ impl BrowserData {
             saved["history"].as_array().map_or(&[], Vec::as_slice),
             super::single::PROFILE_IN_USE.load(Ordering::Relaxed),
         );
+        if history.damaged {
+            *problem.lock().unwrap() = "damaged";
+        }
         let mut previous = SavedWindow::read_session(&saved["session"]);
         let last_run = previous.len();
         for window in SavedWindow::read_session(&saved["previous"]) {
