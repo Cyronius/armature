@@ -380,7 +380,8 @@ impl Gui {
                 window.repaint_webviews();
             }
 
-            if headed_window.interface_awaited() {
+            let awaited = headed_window.interface_awaited();
+            if awaited {
                 let [red, green, blue] = headed_window
                     .chrome()
                     .as_ref()
@@ -393,7 +394,8 @@ impl Gui {
             }
 
             // The web chrome is painted after the page so that its surface lies over it.
-            if chrome_surface_rect.is_positive() &&
+            if !awaited &&
+                chrome_surface_rect.is_positive() &&
                 let Some(chrome) = headed_window.chrome().as_ref()
             {
                 for region in chrome_regions.iter() {

@@ -1582,6 +1582,9 @@ pub(crate) struct Chrome {
     laid_out: Cell<(f32, f32)>,
     /// The last of those sizes that it has taken.
     sized: Cell<(f32, f32)>,
+    sized_frame: Cell<u64>,
+    /// When a new window's interface first had a place.
+    first_place: Cell<Option<std::time::Instant>>,
     messages: Rc<Messages>,
     ready: Cell<bool>,
     /// When a new tab asked for the address field, until the field has the keyboard.
@@ -1712,6 +1715,8 @@ impl Chrome {
             in_front: Cell::new(None),
             laid_out: Cell::default(),
             sized: Cell::default(),
+            sized_frame: Cell::new(0),
+            first_place: Cell::new(None),
             context,
             messages,
             ready: Cell::new(false),
@@ -1846,6 +1851,7 @@ impl Chrome {
         let same = |a: f64, b: f32| (a - f64::from(b)).abs() < 1.5;
         if same(size.0, laid_out.0) && same(size.1, laid_out.1) {
             self.sized.set(laid_out);
+            self.sized_frame.set(frame);
         }
         if let Some((surface, u64::MAX)) = self.next_surface.get() &&
             self.sized.get() == laid_out
@@ -1882,7 +1888,18 @@ impl Chrome {
         let surface = self.surface.get();
         // Its first size can come from before the window had its own.
         let half = surface.inset.0 > 0.0 && surface.width + 1.0 < self.window_size.get().0;
-        let awaited = surface.is_empty() || half;
+        let mut awaited = surface.is_empty() || half;
+        if !awaited && surface.inset.0 > 0.0 {
+            // Its picture can still have the first size, but the window must not wait for ever.
+            let since = self
+                .first_place
+                .get()
+                .unwrap_or_else(std::time::Instant::now);
+            self.first_place.set(Some(since));
+            let drawn = self.sized.get() == self.laid_out.get() &&
+                self.frames.get() > self.sized_frame.get();
+            awaited = !drawn && since.elapsed() < std::time::Duration::from_millis(300);
+        }
         self.placed.set(!awaited);
         awaited
     }
@@ -3219,7 +3236,8 @@ impl Chrome {
             Some("release") => self.capture.set(false),
             Some("surface") => {
                 let surface = Surface::from_request(&request);
-                if surface.is_empty() && !self.placed.replace(true) {
+                if !self.placed.get() {
+                    self.placed.set(surface.is_empty());
                     window.set_needs_repaint();
                 }
                 let current = self.surface.get();
