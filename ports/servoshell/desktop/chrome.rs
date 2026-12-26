@@ -1369,7 +1369,7 @@ pub(super) fn address_without_login(mut url: Url) -> String {
     url.as_str().chars().take(300).collect()
 }
 
-fn now_millis() -> u64 {
+pub(super) fn now_millis() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |time| time.as_millis() as u64)
@@ -1494,7 +1494,8 @@ pub(crate) struct Chrome {
     sized: Cell<(f32, f32)>,
     messages: Rc<Messages>,
     ready: Cell<bool>,
-    pub(crate) address_focus_pending: Cell<bool>,
+    /// When a new tab asked for the address field, until the field has the keyboard.
+    pub(super) address_focus_pending: Cell<Option<u64>>,
     last_state: RefCell<Value>,
     last_browser: RefCell<Value>,
     visits: RefCell<HashMap<String, Visit>>,
@@ -1624,7 +1625,7 @@ impl Chrome {
             context,
             messages,
             ready: Cell::new(false),
-            address_focus_pending: Cell::new(false),
+            address_focus_pending: Cell::new(None),
             last_state: RefCell::new(Value::Null),
             last_browser: RefCell::new(Value::Null),
             visits: RefCell::new(HashMap::new()),
@@ -2202,8 +2203,8 @@ impl Chrome {
             self.deliver("updateChrome", &current);
             self.last_state.replace(current.clone());
         }
-        if self.address_focus_pending.take() {
-            self.focus_address();
+        if let Some(since) = self.address_focus_pending.take() {
+            self.focus_address(since);
         }
         self.update_browser(window, state, &current);
         for reply in self.messages.replies.take() {
@@ -3509,9 +3510,10 @@ impl Chrome {
         Ok(())
     }
 
-    pub(crate) fn focus_address(&self) {
+    /// Only what was typed `since` then belongs in the field.
+    pub(super) fn focus_address(&self, since: u64) {
         self.view
-            .evaluate_javascript("window.focusAddress()", |_| {});
+            .evaluate_javascript(format!("window.focusAddress({since})"), |_| {});
     }
 
     /// Tell the interface that the shell saw something it draws a surface for: `summon` (the

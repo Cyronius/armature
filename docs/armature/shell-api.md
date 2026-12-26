@@ -31,7 +31,7 @@ The chrome WebView is hidden from devtools and WebDriver.
 | `openBrowserPanel(name)` | `otherApp:` and an address | A pressed link needs another app, and Armature does not open that kind of link or the system has no app for it. |
 | `openBrowserPanel(name)` | `privacyReopen` | Ctrl+Shift+T in a privacy window, which keeps no closed tabs. |
 | `openBrowserPanel(name)` | `enter` and `leave` (F6), `downloadStarted` | Take the keyboard, or give it up; and show that a file the page linked to is being downloaded. |
-| `focusAddress()` | — | Ctrl+L. |
+| `focusAddress(since)` | The time of the key press, in milliseconds since 1970 | Ctrl+L, and a new tab. Letters that were typed since that time belong in the field. |
 
 ### Page dialogs
 

@@ -926,19 +926,22 @@
     tag.dataset.plain = String(plain);
     tag.dataset.privacy = String(Boolean(browser.privacy));
     tag.innerHTML = tab?.loading ? SPIN : svg(tab?.failed ? "info" : plain ? "unlocked" : "lock");
-    tag.append(hostTail(hostOf(tab?.url), Math.max(20, Math.floor(windowWidth / 12))) + (tab?.failed ? " (not loaded)" : plain ? " (not encrypted)" : ""));
-    if (browser.privacy) tag.append(" · Privacy mode");
-    if (tagNote) tag.append(" · " + tagNote);
+    const more = (tab?.failed ? " (not loaded)" : plain ? " (not encrypted)" : "") + (browser.privacy ? " · Privacy mode" : "") + (tagNote ? " · " + tagNote : "");
+    tag.append(hostTail(hostOf(tab?.url), Math.max(20, Math.floor(windowWidth / 12))) + more);
     if (hints > 0) tag.append(make("span", "hint", "Alt opens Armature"));
-    tag.setAttribute("aria-label", "Site: " + hostOf(tab?.url) + ". Open the command bar");
+    tag.setAttribute("aria-label", "Site: " + hostOf(tab?.url) + more + ". Open the command bar");
   }
   // A word about what a key did, in the tag for a moment.
   let tagNote = "", footNote = "", footTimer = 0;
-  function showNote() {
-    if (surface === "bar") closeBar();
-    if (home || settingsTab || surface === "dialog") { tagNote = ""; return; }
-    // A pinned drawer covers the tag's place, so its last line says it.
-    if (pinned) {
+  // A page or a shortcut must not take the keyboard from someone who types in the bar.
+  let noteStays = false;
+  function showNote(stays = noteStays) {
+    const typing = stays && barHeld();
+    if (surface === "bar" && !typing) closeBar();
+    if (tagNote && byId("live").textContent !== tagNote) announce(tagNote);
+    if (!typing && (home || settingsTab || surface === "dialog")) { tagNote = ""; return; }
+    // The bar and a pinned drawer cover the tag's place, so their last line says it.
+    if (pinned || typing) {
       footNote = tagNote;
       tagNote = "";
       clearTimeout(footTimer);
@@ -1327,6 +1330,11 @@
   let listTabs = false;   // the tab switcher lists the open tabs before anything is typed
   function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, mark = true, tabs = false} = {}) {
     dismissPopup();
+    if (surface === "bar" && view === "edit" && name !== "edit" && [...byId("editor").querySelectorAll("input")].some(field => field.value !== field.dataset.saved)) {
+      drawError("Save or cancel this first.");
+      if (!byId("editor").contains(document.activeElement)) byId("editor").querySelector("input").focus();
+      return;
+    }
     if (name === "find" && view === "find" && surface === "bar" && input.value) { input.focus(); input.select(); return; }
     if (classic) closeMenu(false);
     nameBack = classic && ["rename", "renameBookmark"].includes(name) ? wayBack(document.activeElement) || menuBack : null;
@@ -1363,6 +1371,7 @@
     if (name === "find" && value && !elsewhere) runFind(false, true);
   }
   function openDrawer() {
+    keepDraft();
     openBar("root", {dock: true, value: takeDraft()});
   }
   let renaming = null, bookmarkRenamed = null, nameBack = null;
@@ -2513,6 +2522,7 @@
       field.autocomplete = "off";
       field.type = type === "secret" ? "password" : type === "number" ? "number" : "text";
       field.value = entry && type !== "secret" ? entry[name] ?? "" : "";
+      field.dataset.saved = field.value;
       const caption = make("label", "", label);
       caption.htmlFor = field.id;
       form.append(caption, field);
@@ -2523,6 +2533,7 @@
           try {
             // The system asks for the user's password first, which can take a while.
             field.value = await request(`profile.${kind}.reveal`, {entry: entry.id}, 120000);
+            field.dataset.saved = field.value;
             field.type = "text";
             show.remove();
           } catch (failure) {
@@ -3105,7 +3116,7 @@
     announce(words);
     setTimeout(() => {
       if (classic) quietMenu([{label: words}, {icon: "close", title: "Close this notice", run: () => {}}], "messagesStopped");
-      else { tagNote = words; showNote(); }
+      else { tagNote = words; showNote(true); }
     }, 300);
   };
   byId("dialog").addEventListener("keydown", event => {
@@ -5095,7 +5106,7 @@
       if (surface === "bar" && docked && (!pinned || document.activeElement === input)) closeBar();
       else openDrawer();
     } else if (type === "dismiss") {
-      if (!pinned) keepDraft();
+      keepDraft();
       closeBar(false);
     } else if (type === "corner") {
       clearTimeout(cornerTimer);
@@ -5112,6 +5123,7 @@
       // The home page and Settings are part of the interface, so the keyboard goes round in here.
       const own = settingsTab ? byId("settings") : home ? byId(classic ? "homepage" : "board") : null, inside = own?.contains(document.activeElement);
       if (!quietShown) closeMenu(false);
+      keepDraft();
       closeBar(false);
       document.activeElement?.blur();
       if (own) { send("focusChrome"); if (inside) openAddress(); else stopsIn(own)[0]?.focus(); }
@@ -5120,46 +5132,47 @@
     else if (name === "downloadStarted") { if (classic) noticeDownload(); else if (!barHeld()) { openBar("downloads", {focus: false}); barAwayLater(); } }
     else if (name === "privacyReopen") {
       if (classic) quietMenu([{label: "A privacy window does not keep closed tabs"}], "removed", 4000);
-      else { tagNote = "A privacy window does not keep closed tabs"; showNote(); }
+      else { tagNote = "A privacy window does not keep closed tabs"; showNote(true); }
     }
     else if (name === "tabsStopped") {
       if (classic) quietMenu([{label: "Armature stopped a page that opened many tabs"}, {icon: "close", title: "Close this notice", run: () => {}}], "tabsStopped");
-      else { tagNote = "Stopped a page that opened many tabs"; showNote(); }
+      else { tagNote = "Stopped a page that opened many tabs"; showNote(true); }
     }
     else if (name === "filesStopped") {
       if (classic) quietMenu([{label: "Armature stopped a page that saves many files"}, {icon: "close", title: "Close this notice", run: () => {}}], "filesStopped");
-      else { tagNote = "Stopped a page that saves many files"; showNote(); }
+      else { tagNote = "Stopped a page that saves many files"; showNote(true); }
     }
     else if (name.startsWith("otherApp:")) {
       const address = seen(name.slice(9)).slice(0, 80), kind = {mailto: "Mail links", tel: "Telephone links", sms: "Message links"}[address.split(":")[0]] || `Links that start with "${address.split(":")[0]}:"`;
       const words = `${kind} do not open here`, target = appTarget(address);
-      announce(`${words}: ${target}`);
       if (classic) quietMenu([{label: `${words}: ${target}`}, {icon: "close", title: "Close this notice", run: () => {}}], "otherApp", 12000);
-      else { tagNote = words; showNote(); }
+      else { tagNote = words; showNote(true); }
+      announce(`${words}: ${target}`);
     }
     else if (name === "pageFills" || name === "pageLeaves") pageFills(name === "pageFills");
     else if (name === "findNext" || name === "findPrevious") findAgain(name === "findPrevious");
     else if (name === "downloads") { openBar("downloads"); send("focusChrome"); }
     else if (name === "bookmarksBar") { if (classic) setSettings({bookmarksBar: !settings.bookmarksBar}); }
     else if (name === "settings") openSettings();
-    else if (name === "bookmark") toggleBookmark();
+    else if (name === "bookmark") { noteStays = true; toggleBookmark(); setTimeout(() => { noteStays = false; }, 0); }
     else if (classic && (name === "history" || name === "bookmarks")) {
       if (sideOpen() && settings.sidebarPanel === name) { closeSide(); if (!home && !settingsTab) send("focusPage"); }
       else openSide(name);
     } else { openBar(VIEWS[name] ? name : "root", {tabs: classic && name === "switcher"}); send("focusChrome"); }
   };
   // What was typed on this tab before comes back as typed text, not as the page's address.
-  let early = "", earlyAt = 0;
+  // Letters can overtake the shell's answer to Ctrl+L or Ctrl+T, so the ones since that key wait here.
+  let early = [];
   document.addEventListener("keydown", event => {
     if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.defaultPrevented || document.activeElement !== document.body || surface !== "") return;
-    if (Date.now() - earlyAt > 2000) early = "";
-    early += event.key;
-    earlyAt = Date.now();
-    if (home) openAddress();
+    const now = Date.now();
+    early = early.filter(letter => now - letter.at < 2000);
+    early.push({at: now, key: event.key});
+    if (home) openAddress(true, now);
   });
-  function openAddress(mark = true) {
-    const ahead = Date.now() - earlyAt < 2000 ? early : "";
-    early = "";
+  function openAddress(mark = true, since = Infinity) {
+    const ahead = early.filter(letter => letter.at >= since).map(letter => letter.key).join("");
+    early = [];
     if (surface === "bar" && view === "root" && !pristine && input.value) {
       input.focus();
       if (mark && !home) input.select();
@@ -5176,7 +5189,7 @@
       render();
     }
   }
-  window.focusAddress = () => openAddress();
+  window.focusAddress = since => openAddress(true, since);
   // ---- the engine shows no title tips, so the interface draws its own
   let tipTimer = 0;
   function hideTip() {

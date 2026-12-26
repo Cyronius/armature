@@ -873,7 +873,8 @@ is reduced to the chip and the bar under each tab.
 
 What happened without being asked for, or could be a slip, is said in a small menu that takes no focus and goes away
 by itself: a finished download, a removed bookmark, tabs of an earlier run. It hangs from the toolbar rows at the
-right and offers the way back. In Chromeless the tag says it. F6 goes to a notice, and a screen reader reads it.
+right and offers the way back, and F6 goes to it. In Chromeless the tag says it, or the last line of the bar while
+someone types there, because a notice never takes the keyboard. A screen reader reads it in both layouts.
 A failed download also stays marked on the downloads button until the downloads are opened. Trouble with the saved
 data (damaged, not writable, used by another copy) is a notice too, and in Chromeless the first line of the bar.
 

@@ -501,7 +501,9 @@ impl HeadedWindow {
         self.leave_page_fullscreen(window);
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             self.focus_chrome(window, true);
-            chrome.address_focus_pending.set(true);
+            chrome
+                .address_focus_pending
+                .set(Some(super::chrome::now_millis()));
         }
     }
 
@@ -996,7 +998,7 @@ impl HeadedWindow {
                 || {
                     self.focus_chrome(window, true);
                     if let Some(chrome) = self.chrome.borrow().as_ref() {
-                        chrome.focus_address();
+                        chrome.focus_address(super::chrome::now_millis());
                     }
                 },
             )
