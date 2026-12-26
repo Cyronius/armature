@@ -1350,6 +1350,8 @@
     // With nothing typed, Enter should do no more than return to the tab you are on.
     const current = input.value ? -1 : rows.findIndex(row => row.current);
     if (current > 0) select(current);
+    // The list shows the current tab also when the address is chosen.
+    else if (name === "root" && pristine) byId("row-" + rows.findIndex(row => row.current))?.scrollIntoView({block: "nearest"});
     syncDialog();
     if (!focus) return;
     input.focus();
@@ -1855,6 +1857,7 @@
   }, true);
   function rowElement(row, position) {
     const element = make("div", "row" + (row.kind ? " " + row.kind : ""));
+    element.same = [row.kind, row.group].concat(row.entry || row.close || [row.title, row.sub, row.address]).join("\u0001");
     if (position === undefined) {
       // A row in a tile is reached with Tab and worked with Enter or Space.
       element.setAttribute("role", "button");
@@ -2103,10 +2106,11 @@
     // The tiles are drawn afresh, and the keyboard keeps its place among them.
     const controls = tile => [...tile.querySelectorAll("button, [tabindex]")];
     const from = document.activeElement?.closest?.("#board .tile");
-    const place = from ? controls(from).indexOf(document.activeElement) : -1;
+    const place = from ? controls(from).indexOf(document.activeElement) : -1, held = from && heldIn(from);
     drawBoard();
     const to = from && byId("board").querySelector(`[data-id="${from.dataset.id}"]`);
-    if (to) controls(to)[place]?.focus();
+    if (to && held) held(controls(to)[place] || to, to);
+    else if (to) controls(to)[place]?.focus();
   }
   const PRIVACY_WORDS = "Privacy window: its tabs, pages and searches are not saved. Files you download stay.";
   function drawBoard() {
@@ -3653,7 +3657,8 @@
     // A privacy window cannot change what is saved.
     ...(browser.privacy ? [] : [null,
     bookmark ? {icon: "pencil", title: "Rename this bookmark", keep: true, run: () => { bookmarkRenamed = entry; openBar("renameBookmark", {value: entry.title || entry.url}); }} : false,
-    bookmark ? {icon: "close", title: "Remove this bookmark", run: () => removeBookmark(entry)} :
+    bookmark ? {icon: "close", title: "Remove this bookmark", run: () => removeBookmark(entry)} : {icon: "close", title: "Remove this page from history", run: () => send("removeHistory", {url: entry.url})},
+    bookmark ? false :
       {icon: "close", title: "Remove this site from history", run: () => removeSite(entry)}]),
   ].filter(row => row !== false);
   // Many pages go at once and cannot come back, so a second menu asks.
@@ -3855,12 +3860,12 @@
   function wayBack(element) {
     if (!element?.closest || element === document.body || element === input || byId("appmenu").contains(element)) return null;
     const tab = element.closest("#tabs .tab")?.dataset.tab, row = element.closest("#sidebar .row");
-    const at = row ? [...byId("sidebar").querySelectorAll(".row")].indexOf(row) : -1;
+    const at = row ? [...byId("sidebar").querySelectorAll(".row")].indexOf(row) : -1, find = row && sameRow(byId("sidebar"), row);
     return () => {
       if (element.isConnected && element.getClientRects().length) return element.closest("#sidebar .row") || element;
       if (tab) return byId("tabs").querySelector(`[data-tab="${tab}"]`) || byId("tabs").querySelector('.tab[aria-selected="true"]');
       const rows = [...byId("sidebar").querySelectorAll(".row")].filter(row => row.getClientRects().length);
-      return at >= 0 && byId("sidebar").getClientRects().length ? rows[Math.min(at, rows.length - 1)] || byId("side-filter") : null;
+      return at >= 0 && byId("sidebar").getClientRects().length ? find() || rows[Math.min(at, rows.length - 1)] || byId("side-filter") : null;
     };
   }
   const openMenuAt = (element, list) => {
@@ -3907,14 +3912,22 @@
     }
     held?.(menu);
   }
+  // Another row can stand at the place of a row now, so the place counts only when the row itself is gone.
+  function sameRow(list, row) {
+    const at = [...list.querySelectorAll(".row")].indexOf(row);
+    return (again = list) => {
+      const all = [...again.querySelectorAll(".row")];
+      return all[at]?.same === row.same ? all[at] : all.find(entry => entry.same === row.same) || all[at];
+    };
+  }
   // A list that is drawn again gives the keyboard back to the same row or button. A button that
   // is gone gives it to the list, because the same key on the row would do something else.
   function heldIn(list) {
     const now = document.activeElement, row = list.contains(now) && now.closest(".row");
     if (!row) return null;
-    const at = [...list.querySelectorAll(".row")].indexOf(row), label = now === row ? "" : now.getAttribute("aria-label");
-    return (rest = list) => {
-      const again = list.querySelectorAll(".row")[at];
+    const find = sameRow(list, row), label = now === row ? "" : now.getAttribute("aria-label");
+    return (rest = list, redrawn = list) => {
+      const again = find(redrawn);
       const button = label && [...(again?.querySelectorAll("button") || [])].find(entry => entry.getAttribute("aria-label") === label);
       // The buttons of a row show only while the row has the pointer or the keyboard.
       if (button) again.focus();
@@ -4184,6 +4197,7 @@
         return;
       }
       if (stepIntoRow(event)) return;
+      if (event.key === "Delete" && row) { event.preventDefault(); if (!event.repeat) target.querySelector('.act[aria-label^="Remove"]')?.click(); return; }
       const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
       if (!step || (target !== field && !row)) return;
       event.preventDefault();
@@ -4449,8 +4463,10 @@
     if (target?.closest?.("input, textarea, select, [contenteditable]")) return;
     if (target !== document.body && !byId("homepage").contains(target)) return;
     event.preventDefault();
+    const draft = takeDraft() || "";
     openBar("root", {address: ""});
-    input.value = event.key;
+    input.value = draft + event.key;
+    input.setSelectionRange(input.value.length, input.value.length);
     input.dispatchEvent(new Event("input", {bubbles: true}));
   });
   // ==== end home page ====
@@ -4745,7 +4761,7 @@
         button.dataset.section = id;
         button.innerHTML = svg(icon);
         button.append(make("span", "", label));
-        button.onclick = () => showSettingsSection(id);
+        button.onclick = () => { showSettingsSection(id); button.focus(); };
         nav.append(button);
       }
       nav.onkeydown = event => {
@@ -5065,13 +5081,14 @@
       if (mark && !home) input.select();
       return;
     }
-    const draft = takeDraft();
+    const draft = takeDraft() || (boardHome() && !pristine && input.value) || "";
     openBar("root", {address: draft || addressOf(active()), mark});
     if (draft) { pristine = false; render(); }
     if (ahead) {
-      input.value = ahead;
+      // A new tab shows the words that were typed before, so more letters go after them.
+      input.value = (home ? draft : "") + ahead;
       pristine = false;
-      input.setSelectionRange(ahead.length, ahead.length);
+      input.setSelectionRange(input.value.length, input.value.length);
       render();
     }
   }
