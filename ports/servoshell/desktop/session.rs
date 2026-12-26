@@ -52,7 +52,7 @@ impl SavedTab {
         Some(Self { url, past, future })
     }
 
-    fn read(value: &Value) -> Option<Self> {
+    pub(super) fn read(value: &Value) -> Option<Self> {
         // Earlier profiles stored only the current URL of each tab.
         let url = session_url(value.as_str().or_else(|| value["url"].as_str())?)?;
         let urls = |key: &str| {

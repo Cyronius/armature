@@ -461,6 +461,10 @@ impl ServoShellWindow {
                     if let Some(saved) = saved {
                         let platform = create_window(saved.tabs[saved.selected].url.clone());
                         saved.open(state, platform);
+                    } else if let Some(headed) = self.platform_window().as_headed_window() &&
+                        let Some(chrome) = headed.chrome().as_ref()
+                    {
+                        chrome.open_panel("nothingClosed");
                     }
                 },
                 UserInterfaceCommand::NewWindow(creation_request) => {

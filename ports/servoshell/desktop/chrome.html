@@ -5189,6 +5189,10 @@
     }
     else if (name === "enter") { if (quietShown && !byId("appmenu").hidden) byId("appmenu").querySelector(".row")?.focus(); else if (surface === "dialog") stopsIn(byId("dialog"))[0]?.focus(); else openAddress(); }
     else if (name === "downloadStarted") { if (classic) noticeDownload(); else if (!barHeld()) { openBar("downloads", {focus: false}); barAwayLater(); } }
+    else if (name === "nothingClosed") {
+      if (classic) quietMenu([{label: "No closed tab to open again"}], "removed", 4000);
+      else { tagNote = "No closed tab to open again"; showNote(true); }
+    }
     else if (name === "privacyReopen") {
       if (classic) quietMenu([{label: "A privacy window does not keep closed tabs"}], "removed", 4000);
       else { tagNote = "A privacy window does not keep closed tabs"; showNote(true); }

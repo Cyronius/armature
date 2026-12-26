@@ -736,6 +736,12 @@ pub(crate) struct BrowserData {
     pub(crate) last_run: usize,
     /// How many of `previous`, from `last_run` on, closed while this run lasts.
     pub(crate) closed_now: usize,
+    /// The closed tabs that can be reopened, the newest last, and those that no window has taken
+    /// since the last run.
+    closed_tabs: Vec<Rc<SavedTab>>,
+    closed_before: Vec<Rc<SavedTab>>,
+    /// The downloads under way, so that one that a crash stops is not forgotten.
+    unfinished: Vec<Value>,
     /// Finished downloads, the newest last.
     pub(crate) downloads: Vec<Value>,
     /// The transfers of all windows that are not private.
@@ -827,6 +833,23 @@ impl BrowserData {
             writer.as_ref().map(|_| sender)
         });
         let mut downloads = saved["downloads"].as_array().cloned().unwrap_or_default();
+        // Another Armature that has the profile may still be at work on these.
+        let unfinished = persist.as_ref().and(saved["unfinished"].as_array());
+        for transfer in unfinished.into_iter().flatten() {
+            remove_part(transfer);
+            let mut stopped = failed_transfer("Failed: Armature closed before the end");
+            for key in ["name", "url"] {
+                stopped[key] = transfer[key].clone();
+            }
+            stopped["old"] = json!(true);
+            downloads.push(stopped);
+        }
+        let closed_tabs: Vec<_> = saved["closedTabs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|tab| SavedTab::read(tab).map(Rc::new))
+            .collect();
         for (index, transfer) in downloads.iter_mut().enumerate() {
             transfer["index"] = json!(index);
         }
@@ -838,6 +861,9 @@ impl BrowserData {
             previous,
             last_run,
             closed_now: 0,
+            closed_before: closed_tabs.clone(),
+            closed_tabs,
+            unfinished: Vec::new(),
             transfers: Transfers::new(downloads.clone()),
             downloads,
             tab_history: HashMap::new(),
@@ -897,6 +923,8 @@ impl BrowserData {
     }
 
     fn keep_download(&mut self, transfer: &Value) {
+        self.unfinished
+            .retain(|other| other["index"] != transfer["index"]);
         let mut kept = transfer.clone();
         kept["old"] = json!(true);
         if let Some(kept) = kept.as_object_mut() {
@@ -905,6 +933,21 @@ impl BrowserData {
         self.downloads.push(kept);
         let extra = self.downloads.len().saturating_sub(MAX_DOWNLOADS);
         self.downloads.drain(..extra);
+        self.save(false);
+    }
+
+    /// Write down a download under way, and again when its name or its file on the disk is known.
+    fn note_unfinished(&mut self, transfer: &Value) {
+        let mut noted = json!({"index": transfer["index"]});
+        for key in ["name", "url", "part"] {
+            noted[key] = transfer[key].clone();
+        }
+        if self.unfinished.contains(&noted) {
+            return;
+        }
+        self.unfinished
+            .retain(|other| other["index"] != noted["index"]);
+        self.unfinished.push(noted);
         self.save(false);
     }
 
@@ -922,7 +965,8 @@ impl BrowserData {
                 json!({"bookmarks":self.bookmarks,"session":self.sessions,
                     "drawer":{"width":self.drawer_width,"pinned":self.drawer_pinned},
                     "previous":self.previous,"downloads":self.downloads,"board":self.board,"settings":self.settings,
-                    "localAccess":self.local_access,
+                    "localAccess":self.local_access, "closedTabs":self.closed_tabs,
+                    "unfinished":self.unfinished,
                     "running":self.running}),
             );
         }
@@ -949,6 +993,16 @@ impl BrowserData {
         let closing_all = windows.iter().all(|window| window.should_close());
         let mut session = Vec::new();
         let mut closed = Vec::new();
+        let mut closed_tabs = self.closed_before.clone();
+        for window in &windows {
+            if let Some(headed) = window.platform_window().as_headed_window() &&
+                let Some(chrome) = headed.chrome().as_ref()
+            {
+                let tabs = chrome.recently_closed.borrow();
+                closed_tabs.extend(tabs.iter().map(|closed| closed.tab.clone()));
+            }
+        }
+        closed_tabs.drain(..closed_tabs.len().saturating_sub(MAX_CLOSED_TABS));
         // The windows that closed before this one opened can be restored, as any closed window.
         if closing_all && !exiting {
             self.sessions_ended = private.iter().any(|window| !window.should_close());
@@ -1052,7 +1106,8 @@ impl BrowserData {
         self.tab_history.retain(|id, _| live.contains(id));
         self.openers.retain(|id, _| live.contains(id));
         self.opening.retain(|id, _| live.contains(id));
-        if self.sessions != session || kept_more {
+        if self.sessions != session || self.closed_tabs != closed_tabs || kept_more {
+            self.closed_tabs = closed_tabs;
             self.sessions = session;
             self.save(false);
         }
@@ -1331,6 +1386,9 @@ struct Visit {
 
 /// How many finished downloads the list keeps.
 const MAX_DOWNLOADS: usize = 50;
+/// How many closed tabs can be reopened.
+const MAX_CLOSED_TABS: usize = 60;
+const PART_PREFIX: &str = "Unfinished download ";
 
 /// How many characters of a page's message are shown.
 const MESSAGE_LIMIT: usize = 10_000;
@@ -1415,6 +1473,20 @@ fn saved_transfer(path: &std::path::Path, bytes: usize) -> Value {
         "status": format!("Saved to {}", path.display()), "active": false, "path": path,
         "bytes": bytes, "finished": now_millis(),
     })
+}
+
+/// Delete the file that a crash left behind, but nothing else that the profile could name.
+fn remove_part(transfer: &Value) {
+    let Some(path) = transfer["part"].as_str().map(std::path::Path::new) else {
+        return;
+    };
+    let ours = path.parent() == dirs::download_dir().as_deref() &&
+        path.extension().is_some_and(|end| end == "part") &&
+        path.file_name()
+            .is_some_and(|name| name.to_string_lossy().starts_with(PART_PREFIX));
+    if ours && let Err(error) = fs::remove_file(path) {
+        log::warn!("Could not remove an unfinished download: {error}");
+    }
 }
 
 const NO_FOLDER: &str = "Failed: this computer has no Downloads folder";
@@ -2211,8 +2283,13 @@ impl Chrome {
                 for (key, value) in patch {
                     transfer[key] = value.clone();
                 }
-                if transfer["active"] == false && !window.is_privacy() {
-                    state.browser_data.borrow_mut().keep_download(transfer);
+                if !window.is_privacy() {
+                    let mut data = state.browser_data.borrow_mut();
+                    if transfer["active"] == false {
+                        data.keep_download(transfer);
+                    } else {
+                        data.note_unfinished(transfer);
+                    }
                 }
             }
         }
@@ -2257,6 +2334,16 @@ impl Chrome {
         let mut data = state.browser_data.borrow_mut();
         let mut visits = self.visits.borrow_mut();
         let privacy = window.is_privacy();
+        if !privacy && !data.closed_before.is_empty() {
+            let before = std::mem::take(&mut data.closed_before);
+            let before = before.into_iter().map(|tab| ClosedTab {
+                tab,
+                id: String::new(),
+                at: usize::MAX,
+                batch: 0,
+            });
+            self.recently_closed.borrow_mut().splice(0..0, before);
+        }
         let tabs = tabs.as_array().map(Vec::as_slice).unwrap_or_default();
         visits.retain(|id, _| tabs.iter().any(|tab| tab["id"].as_str() == Some(id)));
         for tab in tabs {
@@ -2381,7 +2468,7 @@ impl Chrome {
         // A tab that was on its way comes back at the address that was asked for.
         if let Some(url) = asked().or_else(|| shown.clone()) {
             let mut closed = self.recently_closed.borrow_mut();
-            if closed.len() == 60 {
+            if closed.len() >= MAX_CLOSED_TABS {
                 closed.remove(0);
             }
             let saved = self.tab_history.borrow().get(&view.id()).cloned().flatten();
@@ -2426,7 +2513,9 @@ impl Chrome {
                 state.clone(),
                 crate::window::TopLevelWebViewCreationRequest::Restored(closed.tab),
             );
-            self.reopened.borrow_mut().insert(view.id(), closed.id);
+            if !closed.id.is_empty() {
+                self.reopened.borrow_mut().insert(view.id(), closed.id);
+            }
             let before = window.webview_ids().get(closed.at).copied();
             window
                 .webview_collection
@@ -2874,10 +2963,11 @@ impl Chrome {
                 let result = (|| -> Result<PathBuf, String> {
                     // A crash can leave this file behind, so its name says what it is.
                     let mut file = tempfile::Builder::new()
-                        .prefix("Unfinished download ")
+                        .prefix(PART_PREFIX)
                         .suffix(".part")
                         .tempfile_in(&directory)
                         .map_err(|e| e.to_string())?;
+                    notify(json!({ "part": file.path() }));
                     let mut last_update = std::time::Instant::now();
                     loop {
                         if stop.load(Ordering::Relaxed) {
@@ -3299,6 +3389,8 @@ impl Chrome {
                 data.previous.clear();
                 data.last_run = 0;
                 data.closed_now = 0;
+                data.closed_tabs.clear();
+                data.closed_before.clear();
                 data.downloads.clear();
                 data.save(false);
             },
