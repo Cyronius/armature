@@ -1558,13 +1558,20 @@
   // keeps its own answer.
   const pagesFound = new Map();
   let pageAnswers = 0;
+  // One question at a time for each place, so fast typing skips the texts in between.
+  const askedAt = new Map();
+  function askHistory(place, text, most) {
+    if (Date.now() - askedAt.get(place) < 2000) return;
+    askedAt.set(place, Date.now());
+    send("findHistory", {place, text, most});
+  }
   const newestPages = () => browser.history?.pages || [];
   function pagesFor(place, query, most) {
     const {change = 0, count = 0} = browser.history || {}, newest = newestPages();
     if (!query && (most <= newest.length || newest.length >= count)) { pagesFound.delete(place); return {pages: newest, count}; }
     const known = pagesFound.get(place), same = known?.text === query && known.pages;
     if (known?.text !== query || known.change < change || known.most < most) {
-      send("findHistory", {place, text: query, most});
+      askHistory(place, query, most);
       pagesFound.set(place, {text: query, change, most, pages: same || null, count: known?.count, answer: known?.answer});
     }
     const pages = same || newest.filter(entry => matches(query, entry.title, entry.url));
@@ -4298,7 +4305,7 @@
     sideMore = () => {
       // The end of what the shell gave is near, so it is asked for more.
       if (panel === "history" && sideShown + LIST_STEP >= all.length && pagesFor("side", query, sidePages).count > sidePages) {
-        sidePages += 400;
+        sidePages = Math.min(sidePages + 400, 5000);
         pagesFor("side", query, sidePages);
       }
       if (sideShown >= all.length) return;
@@ -4976,7 +4983,9 @@
   }
   window.updateHistory = found => {
     const asked = pagesFound.get(found.place);
-    if (!asked || asked.text !== found.text || asked.most !== found.most) return;
+    askedAt.delete(found.place);
+    if (!asked) return;
+    if (asked.text !== found.text || asked.most !== found.most) { askHistory(found.place, asked.text, asked.most); return; }
     pagesFound.set(found.place, {...found, answer: ++pageAnswers});
     if (found.place === "side") renderSidebar(); else render();
   };

@@ -4,7 +4,8 @@
 
 //! The pages that were visited. Each address has one row, which leaves when it gets too old.
 
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
 use std::path::Path;
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Result, params};
@@ -283,25 +284,54 @@ impl History {
     }
 
     fn find_words(&self, words: &[&str], most: usize) -> Result<(Vec<Value>, usize)> {
+        // The table is read in its own order, because the order of time jumps all over the file.
         let mut statement = self
             .database
-            .prepare_cached("SELECT url, title, time, site FROM page ORDER BY time DESC")?;
+            .prepare_cached("SELECT url, title, time FROM page NOT INDEXED")?;
         let mut rows = statement.query([])?;
-        let (mut pages, mut found, mut sites) = (Vec::new(), 0, HashMap::new());
+        let (mut newest, mut found) = (BinaryHeap::new(), 0);
+        let (mut url, mut title) = (String::new(), String::new());
         while let Some(row) = rows.next()? {
-            let url = row.get_ref(0)?.as_str()?.to_lowercase();
-            let title = row.get_ref(1)?.as_str()?.to_lowercase();
+            lowercase_into(row.get_ref(0)?.as_str()?, &mut url);
+            lowercase_into(row.get_ref(1)?.as_str()?, &mut title);
             if words
                 .iter()
                 .all(|word| title.contains(word) || url.contains(word))
             {
-                if pages.len() < most {
-                    pages.push(page(&self.database, row, &mut sites)?);
-                }
                 found += 1;
+                let time: i64 = row.get(2)?;
+                let full = newest.len() >= most;
+                if full &&
+                    newest
+                        .peek()
+                        .is_none_or(|Reverse((oldest, _))| time <= *oldest)
+                {
+                    continue;
+                }
+                newest.push(Reverse((time, row.get::<_, String>(0)?)));
+                if full {
+                    newest.pop();
+                }
             }
         }
+        let mut statement = self
+            .database
+            .prepare_cached("SELECT url, title, time, site FROM page WHERE url = ?1")?;
+        let (mut pages, mut sites) = (Vec::new(), HashMap::new());
+        for Reverse((_, url)) in newest.into_sorted_vec() {
+            pages.push(statement.query_row([url], |row| page(&self.database, row, &mut sites))?);
+        }
         Ok((pages, found))
+    }
+}
+
+fn lowercase_into(text: &str, lowercase: &mut String) {
+    lowercase.clear();
+    if text.is_ascii() {
+        lowercase.push_str(text);
+        lowercase.make_ascii_lowercase();
+    } else {
+        lowercase.push_str(&text.to_lowercase());
     }
 }
 
