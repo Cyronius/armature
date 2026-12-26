@@ -1992,6 +1992,23 @@ impl DocumentEventHandler {
         cx: &mut JSContext,
         keyboard_event: EmbedderKeyboardEvent,
     ) -> InputEventResult {
+        // As in Chromium, a shortcut does not count.
+        if keyboard_event.event.state == KeyState::Down &&
+            !keyboard_event
+                .event
+                .modifiers
+                .intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::META) &&
+            !matches!(
+                keyboard_event.event.key,
+                Key::Named(NamedKey::Shift | NamedKey::Control | NamedKey::Alt | NamedKey::Meta)
+            )
+        {
+            self.window
+                .Document()
+                .focus_handler()
+                .show_focus_for_keyboard(cx.no_gc());
+        }
+
         let target = &self.target_for_events_following_focus();
         let keyevent = KeyboardEvent::new_with_platform_keyboard_event(
             cx,

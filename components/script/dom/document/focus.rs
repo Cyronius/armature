@@ -233,6 +233,15 @@ impl DocumentFocusHandler {
                 .is_some_and(|html_element| html_element.is_editing_host())
     }
 
+    /// > If the user interacts with the page via the keyboard, the currently focused element should
+    /// > match :focus-visible.
+    pub(crate) fn show_focus_for_keyboard(&self, no_gc: &NoGC) {
+        self.last_non_script_focus_triggered_by_keyboard.set(true);
+        if let Some(element) = self.focused_area.borrow().element() {
+            element.set_focusring_state(no_gc, true);
+        }
+    }
+
     /// Set the element that currently has focus and update the focus state for both the previously
     /// set element (if any) and the new one, as well as the new one. This will not do anything if
     /// the new element is the same as the previous one. Note that this *will not* fire any focus
