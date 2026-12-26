@@ -17,6 +17,7 @@ pub mod geometry;
 mod gui;
 pub(crate) mod headed_window;
 mod headless_window;
+mod history;
 mod keyutils;
 mod passkey_flow;
 mod passkeys;

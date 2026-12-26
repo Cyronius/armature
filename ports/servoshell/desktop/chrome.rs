@@ -27,6 +27,7 @@ use url::Url;
 use winit::event_loop::EventLoopProxy;
 
 use super::event_loop::AppEvent;
+use super::history::History;
 use super::session::{SavedTab, SavedWindow};
 use crate::desktop::passkey_flow::PasskeyFlow;
 use crate::running_app_state::{RunningAppState, UserInterfaceCommand};
@@ -709,7 +710,7 @@ const MAX_OLDER_WINDOWS: usize = 10;
 
 #[derive(Default)]
 pub(crate) struct BrowserData {
-    history: Vec<Value>,
+    history: History,
     bookmarks: Vec<Value>,
     pub(crate) previous: Vec<SavedWindow>,
     /// How many of the previous windows were open in the last run. The others are older, and wait
@@ -759,7 +760,15 @@ impl BrowserData {
             .flatten()
             .map(|dir| dir.join("armature-chrome.json"));
         let problem = Arc::new(Mutex::new(""));
+        let store = path
+            .as_ref()
+            .map(|path| path.with_file_name("history.sqlite"));
         let (saved, path) = read_profile(path, &problem);
+        let history = History::open(
+            store.as_deref(),
+            saved["history"].as_array().map_or(&[], Vec::as_slice),
+            super::single::PROFILE_IN_USE.load(Ordering::Relaxed),
+        );
         let mut previous = SavedWindow::read_session(&saved["session"]);
         let last_run = previous.len();
         for window in SavedWindow::read_session(&saved["previous"]) {
@@ -799,7 +808,7 @@ impl BrowserData {
             transfer["index"] = json!(index);
         }
         let data = Self {
-            history: saved["history"].as_array().cloned().unwrap_or_default(),
+            history,
             bookmarks: saved["bookmarks"].as_array().cloned().unwrap_or_default(),
             sessions: previous[..last_run].to_vec(),
             sessions_ended: false,
@@ -886,7 +895,7 @@ impl BrowserData {
         }
         if let Some(sender) = &self.persist {
             let _ = sender.send(
-                json!({"history":self.history,"bookmarks":self.bookmarks,"session":self.sessions,
+                json!({"bookmarks":self.bookmarks,"session":self.sessions,
                     "drawer":{"width":self.drawer_width,"pinned":self.drawer_pinned},
                     "previous":self.previous,"downloads":self.downloads,"board":self.board,"settings":self.settings,
                     "running":self.running}),
@@ -1260,6 +1269,18 @@ const SAVED_PAGE: &str = r##"(() => {
 /// How long after a visit a new title of the page goes to the history, in milliseconds.
 const TITLE_SETTLES: u64 = 10_000;
 
+/// How many pages of the history the interface can ask for at a time.
+const MOST_FOUND: u64 = 5_000;
+
+/// The last page of a tab that went into the history.
+struct Visit {
+    url: String,
+    title: String,
+    time: u64,
+    /// The page went to this address by itself.
+    by_page: bool,
+}
+
 /// How many finished downloads the list keeps.
 const MAX_DOWNLOADS: usize = 50;
 
@@ -1442,7 +1463,7 @@ pub(crate) struct Chrome {
     pub(crate) address_focus_pending: Cell<bool>,
     last_state: RefCell<Value>,
     last_browser: RefCell<Value>,
-    visits: RefCell<HashMap<String, (String, bool)>>,
+    visits: RefCell<HashMap<String, Visit>>,
     /// Tabs with a new page that the person asked for, by their id.
     asked_pages: RefCell<HashSet<String>>,
     /// Tabs whose first page was stopped, which are new tabs again.
@@ -2083,7 +2104,6 @@ impl Chrome {
 
         let mut data = state.browser_data.borrow_mut();
         let mut visits = self.visits.borrow_mut();
-        let mut changed = false;
         let privacy = window.is_privacy();
         let tabs = tabs.as_array().map(Vec::as_slice).unwrap_or_default();
         visits.retain(|id, _| tabs.iter().any(|tab| tab["id"].as_str() == Some(id)));
@@ -2108,7 +2128,9 @@ impl Chrome {
                 continue;
             }
             let url = url.to_string();
-            if visits.get(id).is_none_or(|(last, _)| *last != url) {
+            let title = tab["title"].as_str().unwrap_or_default();
+            let now = now_millis();
+            if visits.get(id).is_none_or(|last| last.url != url) {
                 let press = self.last_press.get().filter(|press| {
                     press.elapsed() < PRESS_EXPLAINS_A_MOVE && Some(*press) != self.press_used.get()
                 });
@@ -2117,34 +2139,33 @@ impl Chrome {
                     self.press_used.set(press);
                 }
                 let by_page = !asked && press.is_none() && visits.contains_key(id);
-                let before = visits.insert(id.to_owned(), (url.clone(), by_page));
+                let visit = Visit {
+                    url: url.clone(),
+                    title: title.to_owned(),
+                    time: now,
+                    by_page,
+                };
+                let before = visits.insert(id.to_owned(), visit);
                 // An address that a page moved to by itself takes the place of the last such one,
                 // or the page could push everything else out of the history.
-                if let Some((before, _)) = before.filter(|(_, moved)| by_page && *moved) &&
-                    !data.history.iter().any(|entry| entry["url"] == url)
-                {
-                    data.history.retain(|entry| entry["url"] != before);
-                }
-                data.history.retain(|entry| entry["url"] != url);
-                data.history.insert(
-                    0,
-                    json!({"url":url,"title":tab["title"],"time":now_millis()}),
-                );
-                data.history.truncate(100);
-                changed = true;
-            } else if tab["title"].as_str().is_some_and(|title| !title.is_empty()) &&
-                let Some(entry) = data.history.iter_mut().find(|entry| entry["url"] == url) &&
-                entry["title"] != tab["title"] &&
-                entry["time"].as_u64().unwrap_or_default() + TITLE_SETTLES > now_millis() as u64
+                let instead = before
+                    .filter(|last| by_page && last.by_page)
+                    .map(|last| last.url);
+                data.history.visit(&url, title, now, instead.as_deref());
+            } else if !title.is_empty() &&
+                let Some(visit) = visits.get_mut(id) &&
+                visit.title != title &&
+                visit.time + TITLE_SETTLES > now
             {
                 // The title often arrives after the page. A later change is saved with the next visit.
-                changed |= entry["title"].as_str().is_none_or(str::is_empty);
-                entry["title"] = tab["title"].clone();
+                visit.title = title.to_owned();
+                data.history.rename(&url, title);
             }
         }
-        if changed {
-            data.save(privacy);
-        }
+        let range = super::history::range(data.settings["historyRange"].as_str());
+        data.history.expire(range, now_millis());
+        let unsaved = data.history.unsaved;
+        let history = data.history.shown().clone();
         let own = json!(self.view.id().to_string());
         let mut downloads = self.transfers.list.borrow().clone();
         downloads.retain(|transfer| transfer["removed"] != true);
@@ -2156,7 +2177,7 @@ impl Chrome {
         let bookmark = page.as_ref().and_then(|url| bookmark_url(url.as_str()));
         let current = json!({
             "version":env!("CARGO_PKG_VERSION"),
-            "privacy":privacy, "history":data.history, "bookmarks":data.bookmarks,
+            "privacy":privacy, "history":history, "bookmarks":data.bookmarks,
             "origin":url.as_ref().map(|url|url.origin().ascii_serialization()),
             "scheme":url.as_ref().map(Url::scheme),
             "distrusted":url.as_ref().is_some_and(|url| {
@@ -2166,7 +2187,11 @@ impl Chrome {
             "bookmarked":bookmark.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
             "downloads":downloads,
             "profileData":profile_data,
-            "profileProblem":if privacy { "" } else { *data.problem.lock().unwrap() },
+            "profileProblem":match *data.problem.lock().unwrap() {
+                _ if privacy => "",
+                "" if unsaved => "unsaved",
+                problem => problem,
+            },
             // What closed in this run has its own command.
             "canRestore":data.previous.len() > data.closed_now,
             "unclean":data.unclean && !data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty(),
@@ -2177,7 +2202,9 @@ impl Chrome {
             "board":data.board,
             "settings":data.settings,
             "systemTheme":system_theme(window),
-            "closed":self.recently_closed.borrow().iter().rev().map(|closed| closed.tab.url.as_str()).collect::<Vec<_>>(),
+            "closed":self.recently_closed.borrow().iter().rev().map(|closed| {
+                json!({"url":closed.tab.url, "title":data.history.title(closed.tab.url.as_str())})
+            }).collect::<Vec<_>>(),
             "previous":{"windows":data.previous.len(),
                 "tabs":data.previous.iter().map(|window| window.tabs.len()).sum::<usize>()},
         });
@@ -3042,8 +3069,23 @@ impl Chrome {
             },
             Some("removeHistory") if !window.is_privacy() => {
                 let mut data = state.browser_data.borrow_mut();
-                data.history.retain(|entry| entry["url"] != request["url"]);
-                data.save(false);
+                if let Some(url) = request["url"].as_str() {
+                    if request["site"] == true {
+                        data.history.remove_site(url);
+                    } else {
+                        data.history.remove(url);
+                    }
+                    window.set_needs_update();
+                }
+            },
+            Some("findHistory") => {
+                let most = request["most"].as_u64().unwrap_or_default().min(MOST_FOUND) as usize;
+                let text = request["text"].as_str().unwrap_or_default();
+                let mut found = state.browser_data.borrow().history.find(text, most);
+                found["text"] = json!(text);
+                found["most"] = json!(most);
+                found["place"] = request["place"].clone();
+                self.deliver("updateHistory", &found);
             },
             Some("clearHistory") if !window.is_privacy() => {
                 for other in state.windows().iter() {

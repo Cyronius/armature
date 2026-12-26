@@ -11990,6 +11990,7 @@ dependencies = [
  "rand 0.10.3",
  "raw-window-handle",
  "rfd",
+ "rusqlite",
  "rustls",
  "serde",
  "serde_json",

@@ -158,6 +158,7 @@ itertools = { workspace = true }
 p256 = { workspace = true, features = ["getrandom"] }
 rand = { workspace = true }
 rfd = { workspace = true }
+rusqlite = { workspace = true }
 serde = { workspace = true, features = ["derive", "rc"] }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

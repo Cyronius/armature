@@ -1553,6 +1553,22 @@
   const allCommands = () => [...COMMANDS, ...moveCommands()];
   const available = command => !command.when || command.when();
   // Every word must be somewhere, in any order.
+  // The shell sends the newest pages. For a search or a longer list it is asked, and each place that lists pages
+  // keeps its own answer.
+  const pagesFound = new Map();
+  let pageAnswers = 0;
+  const newestPages = () => browser.history?.pages || [];
+  function pagesFor(place, query, most) {
+    const {change = 0, count = 0} = browser.history || {}, newest = newestPages();
+    if (!query && (most <= newest.length || newest.length >= count)) { pagesFound.delete(place); return {pages: newest, count}; }
+    const known = pagesFound.get(place), same = known?.text === query && known.pages;
+    if (known?.text !== query || known.change < change || known.most < most) {
+      send("findHistory", {place, text: query, most});
+      pagesFound.set(place, {text: query, change, most, pages: same || null, count: known?.count, answer: known?.answer});
+    }
+    const pages = same || newest.filter(entry => matches(query, entry.title, entry.url));
+    return {pages, count: same ? known.count : pages.length, waits: !same};
+  }
   const matches = (query, ...fields) => query.split(/\s+/).every(word => fields.some(field => (field || "").toLowerCase().includes(word)));
   const commandRow = command => ({icon: command.icon, title: labelOf(command), key: command.key, more: command.more, run: command.run});
   const tabRow = tab => ({
@@ -1627,12 +1643,12 @@
     if (!clearArmed) document.removeEventListener("keydown", disarm, true);
   }, true);
   const redrawAll = () => { render(); renderBoard(); renderPages(); };
-  const closedRow = url => {
-    const title = seen((browser.history || []).find(entry => entry.url === url)?.title);
+  const closedRow = ({url, title: known}) => {
+    const title = seen(known);
     return title ? pageRow({url, title}) : {...pageRow({url, title: url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}), sub: ""};
   };
   // A file that is still on its way keeps the list of downloads.
-  const canClear = () => !browser.privacy && Boolean((browser.history || []).length || canReopen() || browser.previous?.windows ||
+  const canClear = () => !browser.privacy && Boolean(browser.history?.count || canReopen() || browser.previous?.windows ||
     ((browser.downloads || []).length && !browser.downloads.some(transfer => transfer.active)));
   const CLEARS = "Also clears recently closed tabs, earlier windows and the list of downloads";
   const clearRow = () => ({icon: "trash", title: clearArmed ? "Press again to clear it all" : "Clear history", hint: CLEARS, run: clearHistory});
@@ -1757,10 +1773,10 @@
           {icon: "search", title: `Search the web for “${input.value}”`, run: () => go(input.value, false, true)});
       }
     } else if (view === "history") {
-      const found = (browser.history || []).filter(entry => matches(query, entry.title, entry.url));
-      if (found.length) section("History", found.slice(0, barShown).map(entry => historyRow(entry)));
-      else list.push({empty: query ? "Nothing in history matches. It holds the last 100 pages." : "No pages in history yet."});
-      moreRow(found);
+      const {pages, count, waits} = pagesFor("bar", query, barShown);
+      if (pages.length) section("History", pages.slice(0, barShown).map(entry => historyRow(entry)));
+      else if (!waits) list.push({empty: query ? "Nothing in history matches." : "No pages in history yet."});
+      moreRow({length: count});
       if (canClear() && !query) list.push(clearRow());
     } else if (view === "bookmarks") {
       const found = (browser.bookmarks || []).filter(entry => matches(query, entry.title, entry.url));
@@ -1841,7 +1857,7 @@
       // With many tabs, the matches leave room for bookmarks and history.
       if (!listTabs) section("Open tabs", open.slice(0, 6));
       const seen = new Set(listTabs ? [] : open.slice(0, 6).map(row => row.site));
-      const pages = [...(browser.bookmarks || []).map(entry => [entry, "Bookmark"]), ...(browser.history || []).map(entry => [entry, "History"])]
+      const pages = [...(browser.bookmarks || []).map(entry => [entry, "Bookmark"]), ...(query ? pagesFor("bar", query, 24).pages : newestPages()).map(entry => [entry, "History"])]
         .filter(([entry]) => matches(query, entry.title, entry.url) && !seen.has(entry.url) && seen.add(entry.url)).slice(0, 6);
       section("Bookmarks and history", pages.map(([entry, key]) => ({...pageRow(entry, key), menu: () => pageMenuRows(entry, key === "Bookmark")})));
       section("Commands", allCommands().filter(available).filter(command => matches(query, labelOf(command))).slice(0, 6).map(commandRow));
@@ -2098,7 +2114,7 @@
       if (all.length > 40) list.push({icon: "bookmark", title: `Show all ${all.length} bookmarks`, run: () => openBar("bookmarks")});
       return list;
     }
-    if (id === "history") return (browser.history || []).slice(0, 40).map(entry => historyRow(entry));
+    if (id === "history") return newestPages().map(entry => historyRow(entry));
     if (id === "closed") return (browser.closed || []).map(closedRow);
     if (id === "downloads") return downloadRows();
     if (id === "windows" && browser.canRestore) {
@@ -3156,7 +3172,7 @@
       routes: ["#ed8c85", "#db9d4f", "#79bf7b", "#25c2c9", "#81abf7", "#d290d5"], tints: ["#934951", "#8c541f", "#497032", "#017272", "#39659b", "#79508a"], onTint: "#ffffff"}},
   ];
   /* THEMES-END */
-  const DEFAULTS = {layout: "classic", theme: "auto", bookmarksBar: false, sidebar: false, sidebarPanel: "tabs", sidebarWidth: 280, search: "duckduckgo", homeShortcuts: true, homeRecent: true};
+  const DEFAULTS = {layout: "classic", theme: "auto", historyRange: "quarter", bookmarksBar: false, sidebar: false, sidebarPanel: "tabs", sidebarWidth: 280, search: "duckduckgo", homeShortcuts: true, homeRecent: true};
   const ENGINES = {
     duckduckgo: ["DuckDuckGo", ""], brave: ["Brave Search", "https://search.brave.com/search?q="],
     startpage: ["Startpage", "https://www.startpage.com/sp/search?query="], google: ["Google", "https://www.google.com/search?q="],
@@ -3677,10 +3693,9 @@
   ].filter(row => row !== false);
   // Many pages go at once and cannot come back, so a second menu asks.
   function removeSite(entry) {
-    const pages = (browser.history || []).filter(page => bareHost(page.url) === bareHost(entry.url));
-    const remove = () => { for (const page of pages) send("removeHistory", {url: page.url}); };
-    if (pages.length < 2) { remove(); return; }
-    const list = [{icon: "undo", title: "Keep them", run: () => {}}, {icon: "close", title: `Remove ${pages.length} pages of ${hostTail(hostOf(entry.url), 30)}`, run: remove}];
+    const remove = () => send("removeHistory", {url: entry.url, site: true});
+    if (!(entry.ofSite > 1)) { remove(); return; }
+    const list = [{icon: "undo", title: "Keep them", run: () => {}}, {icon: "close", title: `Remove ${entry.ofSite} pages of ${hostTail(hostOf(entry.url), 30)}`, run: remove}];
     if (classic) openMenu(list, menuAt, byKeyboard); else offerActions({title: "Remove from history", menu: () => list});
   }
   function withMenu(element, list) {
@@ -4083,28 +4098,27 @@
       if (canBookmark() && !query && browser.bookmarked) list.push(mark);
       return list;
     }
-    const closed = (browser.closed || []).filter(url => typeof url === "string" && matches(query, url)).slice(0, 10);
+    const closed = (browser.closed || []).filter(entry => matches(query, entry.title, entry.url)).slice(0, 10);
     if (closed.length || (canReopen() && !query)) {
       list.push({label: "Recently closed"});
       if (canReopen() && !query) list.push({icon: "undo", title: reopenLabel(), key: "Ctrl+Shift+T", run: () => send("reopenTab")});
       list.push(...closed.map(closedRow));
     }
-    const all = browser.history || [];
-    const found = all.filter(entry => entry?.url && matches(query, entry.title, entry.url));
+    const {pages: found, count, waits} = pagesFor("side", query, sidePages);
     if (found.length && found.every(sideTime)) {
       const today = sideDayStart(Date.now());
       let shown = null;
-      for (const [time, entry] of found.map(entry => [sideTime(entry), entry]).sort((a, b) => b[0] - a[0]).slice(0, 200)) {
+      for (const [time, entry] of found.map(entry => [sideTime(entry), entry]).sort((a, b) => b[0] - a[0])) {
         const start = sideDayStart(time);
         if (start !== shown) list.push({label: sideDayLabel(start, today)});
         shown = start;
         list.push(historyRow(entry, sideClock(time)));
       }
     } else if (found.length) {
-      list.push({label: query ? "Matching pages" : "Recent pages"}, ...found.slice(0, 200).map(entry => historyRow(entry)));
+      list.push({label: query ? "Matching pages" : "Recent pages"}, ...found.map(entry => historyRow(entry)));
     } else if (!query) {
       list.push({empty: browser.privacy ? "A privacy window keeps no history." : "No history yet. Pages you visit are listed here."});
-    } else if (!list.length) {
+    } else if (!list.length && !waits) {
       list.push({empty: "Nothing in history matches. Try a shorter word, or part of the address."});
     }
     if (canClear() && !query) list.push(clearRow());
@@ -4115,8 +4129,8 @@
     const head = [panel, query, themeId, browser.origin, canBookmark(), browser.bookmarked, [...iconOf].map(([host, icon]) => host + iconKey(icon)).join()].join("\u0001");
     if (panel === "tabs") return head + JSON.stringify(lineRows(), (name, value) => name === "closeLine" ? undefined : value);
     if (panel === "bookmarks") return head + JSON.stringify(browser.bookmarks || []);
-    const history = browser.history || [];
-    return head + JSON.stringify([history.length, history[0], history[history.length - 1], history.map(entry => entry.title).join("\u0001"), browser.closed, reopenLabel(), canReopen(), canClear(), clearArmed, new Date().toDateString()]);
+    const found = pagesFound.get("side");
+    return head + JSON.stringify([browser.history?.change, found?.answer, found?.text, sidePages, browser.closed, reopenLabel(), canReopen(), canClear(), clearArmed, new Date().toDateString()]);
   }
   function buildSidebar(side) {
     const head = make("div", "side-head"), group = make("div", "side-switch");
@@ -4225,7 +4239,7 @@
   }
   // A row costs time to draw, so a long list grows while it is scrolled.
   const LIST_STEP = 60;
-  let sideShown = 0, sideCurrent = "", sideMore = () => {};
+  let sideShown = 0, sidePages = 200, sideCurrent = "", sideMore = () => {};
   const keptRows = keeper();
   function renderSidebar() {
     if (!classic || !sideOpen() || lineDrag?.active) return;
@@ -4259,8 +4273,9 @@
     const list = sidePart(".side-list");
     list.setAttribute("aria-label", label);
     const held = moved ? null : wayBack(document.activeElement), keep = list.contains(document.activeElement) && heldIn(list);
-    const scroll = moved ? 0 : list.scrollTop;
-    if (moved) sideShown = LIST_STEP;
+    const scroll = moved ? 0 : list.scrollTop, area = list.getBoundingClientRect(), place = document.activeElement.getBoundingClientRect();
+    const scrolledAway = keep && (place.bottom < area.top || place.top > area.bottom);
+    if (moved) { sideShown = LIST_STEP; sidePages = 200; }
     const all = sideRows(panel, query), drawRow = row => {
       if (row.label) return make("div", "label", row.label);
       if (row.empty) return make("div", "empty", row.empty);
@@ -4276,6 +4291,11 @@
     putIn(list, all.slice(0, sideShown).map(row => keptRows.take(keyOf(row), () => drawRow(row))));
     keptRows.done();
     sideMore = () => {
+      // The end of what the shell gave is near, so it is asked for more.
+      if (panel === "history" && sideShown + LIST_STEP >= all.length && pagesFor("side", query, sidePages).count > sidePages) {
+        sidePages += 400;
+        pagesFor("side", query, sidePages);
+      }
       if (sideShown >= all.length) return;
       list.append(...all.slice(sideShown, sideShown + LIST_STEP).map(drawRow));
       sideShown += LIST_STEP;
@@ -4286,6 +4306,7 @@
     if (!filtered && (moved || sideCurrent !== active()?.id)) current?.scrollIntoView({block: "nearest"});
     if (!filtered) sideCurrent = active()?.id;
     if (keep && held) keep(held() || byId("side-filter"));
+    if (scrolledAway) list.scrollTop = scroll;
   }
   // ==== end sidebar ====
 
@@ -4294,9 +4315,7 @@
   const bareHost = url => hostOf(url).replace(/^www\./, "");
   let homeCounted = "", homeCount = [];
   function homeShortcuts() {
-    // History can be long and this runs on every update, so hosts are counted again only when it changes.
-    const history = browser.history || [];
-    const key = JSON.stringify([browser.bookmarks, history.length, history[0]?.url, history[0]?.time]);
+    const key = JSON.stringify([browser.bookmarks, browser.history?.sites, browser.privacy]);
     if (key === homeCounted) return homeCount;
     homeCounted = key;
     return homeCount = homeCountShortcuts();
@@ -4310,15 +4329,7 @@
       list.push({url, label: bookmark && title || siteName(url), tip: title || host, bookmark});
     };
     for (const entry of browser.bookmarks || []) add(entry.url, entry.title, entry);
-    const visits = new Map();
-    for (const entry of browser.privacy ? [] : browser.history || []) {
-      const host = bareHost(entry.url);
-      if (!host) continue;
-      const known = visits.get(host) || {count: 0, url: new URL(entry.url).origin + "/"};
-      known.count += 1;
-      visits.set(host, known);
-    }
-    for (const visit of [...visits.values()].sort((a, b) => b.count - a.count)) add(visit.url, "");
+    for (const url of browser.privacy ? [] : browser.history?.sites || []) add(url, "");
     return list;
   }
   function homeStarters() {
@@ -4374,7 +4385,7 @@
       closed.push({icon: "undo", kind: "home-all", run: () => send("restoreTabs"),
         title: `Restore ${windows} ${windows === 1 ? "window" : "windows"}, ${count} ${count === 1 ? "tab" : "tabs"}`});
     }
-    const history = (browser.history || []).slice(0, 8).map(entry => ({...pageRow(entry), menu: () => pageMenuRows(entry, false)}));
+    const history = newestPages().slice(0, 8).map(entry => ({...pageRow(entry), menu: () => pageMenuRows(entry, false)}));
     if (history.length) history.push({icon: "clock", kind: "home-all", title: "Show all history", run: () => openSide("history")});
     const downloads = downloadRows().slice(0, 4);
     if (downloads.length) downloads.push({icon: "download", kind: "home-all", title: "Show all downloads", run: () => openBar("downloads")});
@@ -4693,9 +4704,16 @@
   function setPrivacy(body) {
     const page = settingsPage;
     const edit = (kind, entry) => () => { page.stale = true; openEditor(kind, entry); };
-    const visited = (browser.history || []).length;
+    const visited = browser.history?.count || 0;
+    const ranges = make("div", "set-seg"), kept = {week: "1 week", month: "1 month", quarter: "3 months", year: "1 year"};
+    for (const [id, label] of Object.entries(kept)) {
+      const choice = setRadio("", "range-" + id, settings.historyRange === id, () => setSettings({historyRange: id}));
+      choice.textContent = label;
+      ranges.append(choice);
+    }
     body.append(make("h2", "", "Browsing history"),
-      setRow(visited >= 100 ? "The last 100 pages are in history, older ones are gone" : visited ? `${visited} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : CLEARS,
+      setRow("Keep a page after its last visit", "A page that you open again stays. Older pages go when Armature starts, or once a day", setRadios(ranges, "Keep a page after its last visit")),
+      setRow(visited ? `${String(visited).replace(/\B(?=(\d{3})+$)/g, ",")} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : CLEARS,
         setButton(clearArmed ? "Press again to clear it all" : "Clear history", "clear-history", clearHistory, canClear())));
     if (!browser.profileData) {
       body.append(make("h2", "", "Saved data"), make("p", "", browser.privacy ? "A privacy window keeps no saved passwords, cards or addresses." :
@@ -4763,7 +4781,7 @@
     const host = byId("settings"), page = settingsPage;
     if (page.section === "privacy" && (page.stale || !page.loadedAt) && !editing) loadSettingsSaved();
     const narrow = (windowWidth || innerWidth) - sideWidth() < 840;
-    const drawn = JSON.stringify([page.section === "appearance" && tabs.slice(0, 3).map(tab => [tab.url, tab.active, Boolean(tab.icon)]), page.section, narrow, themeId, {...settings, sidebarWidth: 0}, classic, browser.canRestore, browser.previous, browser.canReopen, browser.profileData, page.listsKey, page.error, clearArmed, page.section === "privacy" && [(browser.history || []).length, (browser.downloads || []).length]]);
+    const drawn = JSON.stringify([page.section === "appearance" && tabs.slice(0, 3).map(tab => [tab.url, tab.active, Boolean(tab.icon)]), page.section, narrow, themeId, {...settings, sidebarWidth: 0}, classic, browser.canRestore, browser.previous, browser.canReopen, browser.profileData, page.listsKey, page.error, clearArmed, page.section === "privacy" && [browser.history?.count, (browser.downloads || []).length]]);
     if (drawn === page.drawn) return;
     page.drawn = drawn;
     host.classList.toggle("narrow", narrow);
@@ -4934,6 +4952,12 @@
       {icon: "undo", title: `Restore ${count} ${count === 1 ? "tab" : "tabs"}`, run: () => send("restoreTabs")},
       {icon: "close", title: "Not now", run: () => send("dismissUnclean")}], "unclean", 20000);
   }
+  window.updateHistory = found => {
+    const asked = pagesFound.get(found.place);
+    if (!asked || asked.text !== found.text || asked.most !== found.most) return;
+    pagesFound.set(found.place, {...found, answer: ++pageAnswers});
+    if (found.place === "side") renderSidebar(); else render();
+  };
   window.updateBrowser = state => {
     const firstBookmark = bookmarkCount === 0 && (state.bookmarks || []).length > 0;
     bookmarkCount = (state.bookmarks || []).length;
