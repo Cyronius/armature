@@ -2674,8 +2674,12 @@
   function choose(id) {
     if (!shownDialog.multiple) { chosen = [id]; answerDialog(true); return; }
     chosen = chosen.includes(id) ? chosen.filter(other => other !== id) : [...chosen, id];
-    for (const item of menuItems) {
-      const on = chosen.includes(Number(item.dataset.id));
+    markChosen(menuItems.filter(item => Number(item.dataset.id) === id));
+  }
+  function markChosen(items) {
+    const all = new Set(chosen);
+    for (const item of items) {
+      const on = all.has(Number(item.dataset.id));
       item.classList.toggle("chosen", on);
       item.setAttribute("aria-checked", String(on));
       item.setAttribute("aria-selected", String(on));
@@ -2691,6 +2695,7 @@
     byId("dialog").style.minWidth = Math.max(120, Math.ceil(dialog.width)) + "px";
     menuItems = [];
     chosen = [...dialog.selected];
+    const selected = new Set(chosen);
     typed = "";
     typedAt = 0;
     let part = list;
@@ -2711,7 +2716,7 @@
       if (dialog.multiple) item.append(make("span", "check"));
       item.append(document.createTextNode(entry.label));
       if (!entry.label.trim()) item.setAttribute("aria-label", "Empty");
-      item.setAttribute("aria-selected", String(chosen.includes(entry.id)));
+      item.setAttribute("aria-selected", String(selected.has(entry.id)));
       item.disabled = !entry.enabled;
       item.dataset.id = entry.id;
       item.dataset.label = entry.label.trim().toLowerCase();
@@ -2720,13 +2725,8 @@
       (entry.grouped ? part : list).append(item);
       if (entry.enabled) menuItems.push(item);
     }
-    if (dialog.multiple) {
-      const selected = chosen;
-      chosen = [];
-      for (const id of selected) choose(id);
-    } else {
-      for (const item of menuItems) item.classList.toggle("chosen", chosen.includes(Number(item.dataset.id)));
-    }
+    if (dialog.multiple) markChosen(menuItems);
+    else for (const item of menuItems) item.classList.toggle("chosen", selected.has(Number(item.dataset.id)));
   }
   // ---- passkeys
   const STRENGTH = [["Weak", "var(--attention)"], ["Weak", "var(--attention)"], ["Fair", "var(--attention)"], ["Strong", "var(--accent)"], ["Very strong", "var(--accent)"]];
