@@ -2031,7 +2031,10 @@ impl PlatformWindow for HeadedWindow {
 
     fn show_permission_dialog(&self, webview_id: WebViewId, permission_request: PermissionRequest) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
-            chrome.show_dialog(webview_id, PageDialog::Permission(permission_request));
+            chrome.show_dialog(
+                webview_id,
+                PageDialog::Permission(permission_request, vec![]),
+            );
         }
     }
 

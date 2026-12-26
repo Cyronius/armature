@@ -605,6 +605,7 @@
     <div id="dialog-buttons">
       <button type="button" id="dialog-stop" hidden>Stop messages from this page</button>
       <button type="button" id="dialog-cancel">Cancel</button>
+      <button type="button" id="dialog-always" hidden>Always allow</button>
       <button type="button" id="dialog-ok">OK</button>
     </div>
     <div id="dialog-menu" role="menu"></div>
@@ -2604,7 +2605,7 @@
     try { return line(decodeURIComponent(target)); } catch { return line(target); }
   };
   let lastLogin = null;   // who last tried to sign in where, in case the site asks again
-  function answerDialog(accept, index = null) {
+  function answerDialog(accept, index = null, always = false) {
     if (!shownDialog) return;
     // A press that was meant for the page or for the last request must not allow this one.
     if (accept && ["permission", "device", "passkey", "app"].includes(shownDialog.kind) && Date.now() - dialogSince < 700) { dialogSince = Date.now(); return; }
@@ -2623,7 +2624,7 @@
     const login = shownDialog.kind === "login" && accept ?
       {username: byId("dialog-user").value, password: byId("dialog-password").value} : {};
     if (shownDialog.kind === "login") lastLogin = accept ? {tab: active()?.id, origin: shownDialog.origin, user: login.username, at: Date.now()} : null;
-    const answer = {id: shownDialog.id, accept, value, index, selected, ...login, ...color};
+    const answer = {id: shownDialog.id, accept, always, value, index, selected, ...login, ...color};
     // Some permissions fail unless the page has the keyboard when the answer comes.
     if (accept && shownDialog.kind === "permission") { dialogSince = Date.now(); send("focusPage"); setTimeout(() => send("dialogResponse", answer), 80); }
     else send("dialogResponse", answer);
@@ -3013,7 +3014,7 @@
           permission ? site : device || app ? host || "This page" : speaker + " says";
         byId("dialog-message").textContent = login ?
           (dialog.proxy ? "The proxy asks you to sign in." : "This site asks you to sign in.") :
-          permission ? (dialog.origin === "null" ? "This page" : "This site") + " wants to " + dialog.feature + "." :
+          permission ? (dialog.origin === "null" ? "This page" : "This site") + " wants to " + dialog.feature + (dialog.target ? ` (${dialog.target})` : "") + "." :
           device ? (dialog.devices.length ? "Choose a Bluetooth device to pair with this site." : "No Bluetooth devices were found.") :
           app ? `This page wants to open your ${dialog.app} app:\n${appTarget(dialog.address).slice(0, 200)}` :
           dialog.message;
@@ -3044,8 +3045,9 @@
         byId("dialog-user").value = promptText.get(dialog.id) ?? (refused ? lastLogin.user : "");
         byId("dialog-password").value = "";
         byId("dialog-hint").hidden = !permission;
-        byId("dialog-hint").textContent = "F6 brings the keyboard here.";
-        byId("dialog-ok").textContent = login ? "Sign in" : permission ? "Allow" : device ? "Pair" : app ? `Open ${dialog.app} app` : "OK";
+        byId("dialog-hint").textContent = (dialog.target ? "Local apps and devices often trust every page that reaches them. " : "") + "F6 brings the keyboard here.";
+        byId("dialog-always").hidden = !dialog.always;
+        byId("dialog-ok").textContent = login ? "Sign in" : dialog.target ? "Allow this time" : permission ? "Allow" : device ? "Pair" : app ? `Open ${dialog.app} app` : "OK";
         byId("dialog-cancel").textContent = permission ? "Block" : "Cancel";
         byId("dialog-cancel").hidden = dialog.kind === "alert";
         byId("dialog-stop").hidden = !dialog.again;
@@ -3069,6 +3071,7 @@
     else { report(); if ((!home && !settingsTab) || onItsWay(active())) send("focusPage"); updateTag(); }
   }
   byId("dialog-ok").onclick = () => answerDialog(true);
+  byId("dialog-always").onclick = () => answerDialog(true, null, true);
   byId("dialog-cancel").onclick = event => {
     // The same stray key must not refuse them either.
     if (!event.detail && [...STRAY, "passkey"].includes(shownDialog?.kind) && Date.now() - dialogSince < 700) return;
@@ -3128,7 +3131,7 @@
       return;
     }
     if (event.key === "Escape") { event.preventDefault(); answerDialog(false); }
-    else if (event.key === "Enter" && ![byId("dialog-cancel"), byId("dialog-stop")].includes(document.activeElement)) { event.preventDefault(); answerDialog(true); }
+    else if (event.key === "Enter" && ![byId("dialog-cancel"), byId("dialog-stop"), byId("dialog-always")].includes(document.activeElement)) { event.preventDefault(); answerDialog(true); }
   });
 
   // ---- settings kept with the profile: the layout, the theme, and what the classic layout shows
@@ -4717,6 +4720,17 @@
       setRow("Keep a page after its last visit", "A page that you open again stays. Older pages go when Armature starts, or once a day", setRadios(ranges, "Keep a page after its last visit")),
       setRow(visited ? `${String(visited).replace(/\B(?=(\d{3})+$)/g, ",")} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : CLEARS,
         setButton(clearArmed ? "Press again to clear it all" : "Clear history", "clear-history", clearHistory, canClear())));
+    if (!browser.privacy) {
+      body.append(make("h2", "", "Access to this computer and its network"));
+      const sites = [...new Set((browser.localAccess || []).map(entry => entry.origin))];
+      body.append(make("p", "", sites.length ? "These sites reach local apps or devices without a question." : "A site must ask before it reaches an app on this computer or a device in your network. Sites that you always allow are listed here."));
+      for (const origin of sites) {
+        const places = browser.localAccess.filter(entry => entry.origin === origin).map(entry => entry.place === "computer" ? "apps on this computer" : "devices in your network");
+        const remove = setButton("Remove", "access-" + origin, () => send("removeLocalAccess", {origin}));
+        remove.setAttribute("aria-label", `Remove ${origin}`);
+        body.append(setRow(origin, "Can reach " + places.join(" and "), remove));
+      }
+    }
     if (!browser.profileData) {
       body.append(make("h2", "", "Saved data"), make("p", "", browser.privacy ? "A privacy window keeps no saved passwords, cards or addresses." :
         "Armature cannot save passwords, cards or addresses on this system yet."));
@@ -4783,7 +4797,7 @@
     const host = byId("settings"), page = settingsPage;
     if (page.section === "privacy" && (page.stale || !page.loadedAt) && !editing) loadSettingsSaved();
     const narrow = (windowWidth || innerWidth) - sideWidth() < 840;
-    const drawn = JSON.stringify([page.section === "appearance" && tabs.slice(0, 3).map(tab => [tab.url, tab.active, Boolean(tab.icon)]), page.section, narrow, themeId, {...settings, sidebarWidth: 0}, classic, browser.canRestore, browser.previous, browser.canReopen, browser.profileData, page.listsKey, page.error, clearArmed, page.section === "privacy" && [browser.history?.count, (browser.downloads || []).length]]);
+    const drawn = JSON.stringify([page.section === "appearance" && tabs.slice(0, 3).map(tab => [tab.url, tab.active, Boolean(tab.icon)]), page.section, narrow, themeId, {...settings, sidebarWidth: 0}, classic, browser.canRestore, browser.previous, browser.canReopen, browser.localAccess, browser.profileData, page.listsKey, page.error, clearArmed, page.section === "privacy" && [browser.history?.count, (browser.downloads || []).length]]);
     if (drawn === page.drawn) return;
     page.drawn = drawn;
     host.classList.toggle("narrow", narrow);

@@ -1033,6 +1033,10 @@ impl WebViewDelegate for RunningAppState {
 
     fn request_permission(&self, webview: WebView, permission_request: PermissionRequest) {
         let window = self.window_for_webview(&webview);
+        if !window.is_privacy() && self.browser_data.borrow().allows_local(&permission_request) {
+            permission_request.allow();
+            return;
+        }
         window
             .platform_window()
             .show_permission_dialog(webview.id(), permission_request);

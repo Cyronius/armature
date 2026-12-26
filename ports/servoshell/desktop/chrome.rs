@@ -211,8 +211,9 @@ pub(crate) enum PageDialog {
     Color(ColorPicker, euclid::default::Box2D<f32>),
     /// Creating or using a passkey, or setting up the passkey vault.
     Passkey(WebAuthnPrompt, Box<PasskeyFlow>),
-    /// A site asking to use a feature. It waits for an answer without holding the page.
-    Permission(PermissionRequest),
+    /// A site asking to use a feature. It waits for an answer without holding the page. The same
+    /// question can come many times, and one answer is enough.
+    Permission(PermissionRequest, Vec<PermissionRequest>),
     /// Choosing a Bluetooth device for a site.
     Device(BluetoothDeviceSelectionRequest),
     /// Opening a link in another app, with the kind of app.
@@ -228,7 +229,7 @@ impl PageDialog {
             Self::Login(_) => None,
             Self::Color(picker, _) => Some(picker.id()),
             Self::Passkey(prompt, _) => Some(prompt.id()),
-            Self::Permission(_) | Self::Device(_) | Self::App(..) => None,
+            Self::Permission(..) | Self::Device(_) | Self::App(..) => None,
         }
     }
 
@@ -376,8 +377,9 @@ impl PageDialog {
                 })
             },
             Self::Passkey(prompt, flow) => flow.describe(prompt.request()),
-            Self::Permission(request) => json!({
+            Self::Permission(request, _) => json!({
                 "kind": "permission",
+                "target": request.target(),
                 "origin": request.origin(),
                 "feature": permission_wording(request.feature()),
             }),
@@ -481,11 +483,13 @@ impl PageDialog {
                 }
                 picker.submit();
             },
-            Self::Permission(request) => {
-                if response["accept"] == true {
-                    request.allow();
-                } else {
-                    request.deny();
+            Self::Permission(request, same) => {
+                for request in same.into_iter().chain([request]) {
+                    if response["accept"] == true {
+                        request.allow();
+                    } else {
+                        request.deny();
+                    }
                 }
             },
             Self::Device(request) => {
@@ -518,6 +522,15 @@ impl PageDialog {
             },
             other => Some(other),
         }
+    }
+}
+
+/// The place that a local network question is about.
+fn local_place(feature: PermissionFeature) -> Option<&'static str> {
+    match feature {
+        PermissionFeature::LocalNetwork => Some("network"),
+        PermissionFeature::LoopbackNetwork => Some("computer"),
+        _ => None,
     }
 }
 
@@ -740,6 +753,8 @@ pub(crate) struct BrowserData {
     board: Value,
     /// The interface's own settings, as the interface gave them.
     settings: Value,
+    /// The sites that can always reach this computer or its network, as `{origin, place}`.
+    local_access: Vec<Value>,
     /// The last run ended without closing its windows, so the interface offers its tabs back.
     pub(crate) unclean: bool,
     /// Saved with the profile while the browser runs and cleared when it exits normally.
@@ -830,6 +845,7 @@ impl BrowserData {
             drawer_pinned: saved["drawer"]["pinned"] == true,
             board: saved["board"].clone(),
             settings: saved["settings"].clone(),
+            local_access: saved["localAccess"].as_array().cloned().unwrap_or_default(),
             unclean: saved["running"] == true,
             running: true,
             privacy,
@@ -900,9 +916,18 @@ impl BrowserData {
                 json!({"bookmarks":self.bookmarks,"session":self.sessions,
                     "drawer":{"width":self.drawer_width,"pinned":self.drawer_pinned},
                     "previous":self.previous,"downloads":self.downloads,"board":self.board,"settings":self.settings,
+                    "localAccess":self.local_access,
                     "running":self.running}),
             );
         }
+    }
+
+    /// Whether the person always lets this site reach the place that it asks for.
+    pub(crate) fn allows_local(&self, request: &PermissionRequest) -> bool {
+        local_place(request.feature()).is_some_and(|place| {
+            self.local_access
+                .contains(&json!({"origin":request.origin(), "place":place}))
+        })
     }
 
     pub(crate) fn snapshot(&mut self, windows: &[Rc<ServoShellWindow>], exiting: bool) {
@@ -1532,6 +1557,9 @@ pub(crate) struct Chrome {
     next_dialog: Cell<u64>,
     /// How many messages the page of each tab has shown, whether the user stopped them, and its site.
     messages_shown: RefCell<HashMap<WebViewId, (usize, bool, Option<String>)>>,
+    /// The answers about the local network, which hold until the page of the tab leaves: the site of
+    /// the tab, the site that asked, the place and the answer.
+    local_answers: RefCell<HashMap<WebViewId, Vec<(String, String, &'static str, bool)>>>,
     /// A message of each document that spoke in a tab, and whether the tab has left the document.
     speakers: RefCell<HashMap<WebViewId, Vec<(EmbedderControlId, bool)>>>,
     /// The newest menu of the interface's own fields that was handed to it.
@@ -1625,6 +1653,7 @@ impl Chrome {
             dialogs: RefCell::new(Vec::new()),
             next_dialog: Cell::new(1),
             messages_shown: RefCell::default(),
+            local_answers: RefCell::default(),
             speakers: RefCell::default(),
             field_menu: Cell::new(0),
         }
@@ -1800,6 +1829,38 @@ impl Chrome {
                 }
                 PageDialog::Simple(message)
             },
+            PageDialog::Permission(request, same) => {
+                if let Some(place) = local_place(request.feature()) {
+                    let answer = self
+                        .local_answers
+                        .borrow()
+                        .get(&webview)
+                        .and_then(|answers| {
+                            answers
+                                .iter()
+                                .find(|(_, origin, known, _)| {
+                                    origin == request.origin() && *known == place
+                                })
+                                .map(|(.., answer)| *answer)
+                        });
+                    match answer {
+                        Some(true) => return request.allow(),
+                        Some(false) => return request.deny(),
+                        None => {},
+                    }
+                    for (_, view, dialog) in self.dialogs.borrow_mut().iter_mut() {
+                        if let PageDialog::Permission(open, same) = dialog &&
+                            *view == webview &&
+                            local_place(open.feature()) == Some(place) &&
+                            open.origin() == request.origin()
+                        {
+                            same.push(request);
+                            return;
+                        }
+                    }
+                }
+                PageDialog::Permission(request, same)
+            },
             other => other,
         };
         let id = self.next_dialog.get();
@@ -1821,6 +1882,7 @@ impl Chrome {
                 *left = true;
             }
         }
+        self.local_answers.borrow_mut().remove(&webview);
         self.dismiss_dialogs_for(webview);
     }
 
@@ -1850,7 +1912,7 @@ impl Chrome {
     /// permission request does not take it from the page.
     pub(crate) fn has_dialog(&self, webview: WebViewId) -> bool {
         self.dialogs.borrow().iter().any(|(_, view, dialog)| {
-            *view == webview && !matches!(dialog, PageDialog::Permission(_))
+            *view == webview && !matches!(dialog, PageDialog::Permission(..))
         })
     }
 
@@ -1862,7 +1924,7 @@ impl Chrome {
             .any(|(_, view, _)| *view == webview)
     }
 
-    fn answer_dialog(&self, response: &Value) {
+    fn answer_dialog(&self, window: &ServoShellWindow, state: &RunningAppState, response: &Value) {
         let Some(id) = response["id"].as_u64() else {
             return;
         };
@@ -1872,6 +1934,31 @@ impl Chrome {
             drop(dialogs);
             if response["stop"] == true {
                 self.messages_shown.borrow_mut().entry(view).or_default().1 = true;
+            }
+            if let PageDialog::Permission(asked, _) = &dialog &&
+                let Some(place) = local_place(asked.feature())
+            {
+                let site = window
+                    .webview_by_id(view)
+                    .and_then(|view| view.url())
+                    .map(|url| url.origin().ascii_serialization())
+                    .unwrap_or_default();
+                self.local_answers
+                    .borrow_mut()
+                    .entry(view)
+                    .or_default()
+                    .push((
+                        site,
+                        asked.origin().to_owned(),
+                        place,
+                        response["accept"] == true,
+                    ));
+                if response["always"] == true && !window.is_privacy() && asked.origin() != "null" {
+                    let mut data = state.browser_data.borrow_mut();
+                    data.local_access
+                        .push(json!({"origin":asked.origin(), "place":place}));
+                    data.save(false);
+                }
             }
             // A choice in the page's own menu can open a tab, as a press on the page can.
             if matches!(dialog, PageDialog::ContextMenu(..)) &&
@@ -1932,6 +2019,14 @@ impl Chrome {
         self.navigations.borrow_mut().retain(|id, navigation| {
             window.webview_by_id(*id).is_some() && navigation.started.elapsed() < NAVIGATION_LIMIT
         });
+        self.local_answers.borrow_mut().retain(|id, answers| {
+            let site = window
+                .webview_by_id(*id)
+                .and_then(|view| view.url())
+                .map(|url| url.origin().ascii_serialization());
+            answers.retain(|(of, ..)| Some(of) == site.as_ref());
+            !answers.is_empty()
+        });
         // Dropping a dialog whose tab closed gives the page its default answer. A popup closes
         // when its tab stops being the active one.
         let mut pages = self.dialog_pages.borrow_mut();
@@ -1944,7 +2039,7 @@ impl Chrome {
             };
             // A dialog does not outlive its page, or it would speak for the next one.
             let page = view.url().map(|url| match dialog {
-                PageDialog::Permission(_) => url.origin().ascii_serialization(),
+                PageDialog::Permission(..) => url.origin().ascii_serialization(),
                 _ => url[..url::Position::AfterPath].to_owned(),
             });
             *pages.entry(*number).or_insert_with(|| page.clone()) == page &&
@@ -1982,10 +2077,16 @@ impl Chrome {
                         .iter()
                         .filter(|(_, view, _)| *view == id)
                         // A permission request can wait for long, and must not hide what comes after it.
-                        .min_by_key(|(_, _, dialog)| matches!(dialog, PageDialog::Permission(_)))
+                        .min_by_key(|(_, _, dialog)| matches!(dialog, PageDialog::Permission(..)))
                         .map(|(number, _, dialog)| {
                             let mut description = dialog.describe(false);
                             description["id"] = json!(number);
+                            // A privacy window keeps nothing, and a page without an origin has no name.
+                            description["always"] = json!(
+                                !window.is_privacy() &&
+                                    description["target"].is_string() &&
+                                    description["origin"] != "null"
+                            );
                             description["again"] = json!(
                                 matches!(dialog, PageDialog::Simple(_)) &&
                                     self.messages_shown.borrow().get(&id).is_some_and(|shown| shown.0 > 1)
@@ -2188,6 +2289,7 @@ impl Chrome {
             "canBookmark":bookmark.is_some() && !privacy,
             "bookmarked":bookmark.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
             "downloads":downloads,
+            "localAccess":if privacy { json!([]) } else { json!(data.local_access) },
             "profileData":profile_data,
             "profileProblem":match *data.problem.lock().unwrap() {
                 _ if privacy => "",
@@ -3080,6 +3182,13 @@ impl Chrome {
                     window.set_needs_update();
                 }
             },
+            Some("removeLocalAccess") => {
+                let mut data = state.browser_data.borrow_mut();
+                data.local_access
+                    .retain(|site| site["origin"] != request["origin"]);
+                data.save(window.is_privacy());
+                window.set_needs_update();
+            },
             Some("findHistory") => {
                 let most = request["most"].as_u64().unwrap_or_default().min(MOST_FOUND) as usize;
                 let text = request["text"].as_str().unwrap_or_default();
@@ -3152,7 +3261,7 @@ impl Chrome {
             },
             Some("focusPage") => focus_page(window),
             Some("fieldMenu") => super::headed_window::open_page_menu(&self.view),
-            Some("dialogResponse") => self.answer_dialog(&request),
+            Some("dialogResponse") => self.answer_dialog(window, state, &request),
             Some("focusChrome") => {
                 if let Some(headed) = window.platform_window().as_headed_window() {
                     headed.focus_chrome(window, true);
