@@ -162,15 +162,15 @@ input[type="file"]:active::file-selector-button {
   background: gainsboro;
 }
 
-button:focus,
-select:focus,
-input[type="button"]:focus,
-input[type="color"]:focus,
-input[type="range"]:focus,
-input[type="reset"]:focus,
-input[type="submit"]:focus,
-input[type="file"]:focus::file-selector-button,
-input[type="radio"]:focus {
+button:focus:not(:focus-visible),
+select:focus:not(:focus-visible),
+input[type="button"]:focus:not(:focus-visible),
+input[type="color"]:focus:not(:focus-visible),
+input[type="range"]:focus:not(:focus-visible),
+input[type="reset"]:focus:not(:focus-visible),
+input[type="submit"]:focus:not(:focus-visible),
+input[type="file"]:focus:not(:focus-visible)::file-selector-button,
+input[type="radio"]:focus:not(:focus-visible) {
   outline: none;
 }
 
