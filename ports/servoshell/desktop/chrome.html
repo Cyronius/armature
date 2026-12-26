@@ -4432,8 +4432,8 @@
     if (entry.hint) tile.append(make("span", "hint", entry.hint));
     if (entry.tip) tile.title = entry.tip;
     const run = entry.run || (newTab => go(entry.url, newTab));
-    tile.onclick = event => run(event.ctrlKey || event.metaKey);
-    tile.onauxclick = event => { if (event.button === 1 && entry.url) run(true); };
+    tile.onclick = event => run(newTabOf(event));
+    tile.onauxclick = event => { if (event.button === 1 && entry.url) run("behind"); };
     if (entry.url) tile.onkeydown = newTabOnCtrlEnter(() => run(true));
     if (entry.url) withMenu(tile, () => pageMenuRows(entry.bookmark || entry, Boolean(entry.bookmark)));
     return tile;
