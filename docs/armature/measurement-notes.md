@@ -2,6 +2,17 @@
 
 Notes on the table in the [README](../../README.md).
 
+## 25 December 2026 focus ring after a key press
+
+Targeted Windows release runs of `css/selectors`, `css/css-ui`, `css/css-pseudo`, `focus`, `uievents`,
+`html/interaction/focus`, `html/webappapis/user-prompts`, `html/rendering/widgets`, `html/semantics/popovers`,
+`html/semantics/interactive-elements` and the `select`, `input` and `button` parts of `html/semantics/forms`, in headless
+mode. Every file with an unexpected result ran again with this build and with an earlier build of the branch. A key press
+now shows the focus of the current element, so `focus-visible-007`, `-011`, `-022.tentative` and `-028` pass, and so does
+the same-site part of `focus/iframe-activeelement-after-focusing-out-iframes.html`. In the second runs no file got worse.
+Three files crashed once in the first run and not again. The runs cover no whole area of the README, so its scores stay
+at their last values.
+
 ## 19 December 2026 moveBefore children changed steps
 
 A targeted Windows release run of `dom/nodes/moveBefore/Node-moveBefore.html` in headless mode
