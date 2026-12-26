@@ -2969,7 +2969,7 @@
     else if (dialog.kind === "login") byId(byId("dialog-user").value ? "dialog-password" : "dialog-user").focus();
     else byId(byId("dialog-ok").hidden || STRAY.includes(dialog.kind) ? "dialog-cancel" : "dialog-ok").focus();
   }
-  let dialogSince = 0, answeredAt = 0;
+  let dialogSince = 0, answeredAt = 0, strayAt = 0;
   // Say something that appears without the keyboard to a screen reader.
   let announced = 0;
   const announce = text => {
@@ -3132,6 +3132,13 @@
     }, 300);
   };
   byId("dialog").addEventListener("keydown", event => {
+    // Someone who types when a question opens goes on for a moment, and that must not answer it.
+    if (!popup() && shownDialog && !["login", "passkey"].includes(shownDialog.kind) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const now = Date.now(), field = event.target instanceof HTMLInputElement && event.target.type !== "radio";
+      const letter = event.key.length === 1 && event.key !== " ", typing = now - strayAt < 1000;
+      if ((letter && !field) || (event.key.length === 1 && now - dialogSince < 500) || (typing && event.key.length === 1)) strayAt = now;
+      if (!event.repeat && (event.key === "Enter" || (event.key === " " && !field)) && (typing || strayAt === now || now - dialogSince < 500)) { event.preventDefault(); return; }
+    }
     // A key that was already down was meant for the page.
     if (event.repeat && (event.key === "Enter" || (event.key === " " && !(event.target instanceof HTMLInputElement)))) { event.preventDefault(); return; }
     if (event.key === "Tab" && shownDialog?.kind !== "menu" && shownDialog?.kind !== "select") {
