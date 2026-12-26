@@ -185,6 +185,7 @@ impl SavedWindow {
             );
         }
         window.activate_webview_by_index(self.selected);
+        window.webview_collection.borrow_mut().forget_earlier_tabs();
     }
 }
 

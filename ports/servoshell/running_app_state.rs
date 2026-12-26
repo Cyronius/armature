@@ -108,6 +108,13 @@ impl WebViewCollection {
         removed_webview
     }
 
+    /// After a restart no tab was in front before, so a closed tab gives way to its neighbour.
+    #[cfg_attr(any(target_os = "android", target_env = "ohos"), expect(dead_code))]
+    pub(crate) fn forget_earlier_tabs(&mut self) {
+        let active = self.active_webview_id;
+        self.activation_order.retain(|id| Some(*id) == active);
+    }
+
     pub fn get(&self, id: WebViewId) -> Option<&WebView> {
         self.webviews.get(&id)
     }
