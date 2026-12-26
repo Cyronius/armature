@@ -865,7 +865,7 @@ tab's station, and a diagonal when the tab was opened from the one above. The ma
 scrolls, folds and reorders with the list. Dragging a tab onto a group's name or chip moves it there with the tabs
 opened from it; in the strip a tab dropped beside another takes that place, marked by a 2px Accent bar, and
 the tabs opened from it stay where they are. The tab's
-menu and Ctrl+Shift+Left or Right do the same from the keyboard. A tab moved to a new group asks for the group's
+menu and Ctrl+Shift+Page Up or Page Down do the same from the keyboard, and so do Ctrl+Shift+Left or Right on the tab. A tab moved to a new group asks for the group's
 name at once. The map appears in the Classic sidebar's Tabs panel and in the Chromeless drawer; in the Classic strip it
 is reduced to the chip and the bar under each tab.
 

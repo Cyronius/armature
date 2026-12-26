@@ -951,6 +951,18 @@ impl HeadedWindow {
             .shortcut(Modifiers::CONTROL, Key::Named(NamedKey::PageUp), || {
                 self.go_to_tab(window, "tabPrevious", |index, len| (index + len - 1) % len)
             })
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                Modifiers::CONTROL | Modifiers::SHIFT,
+                Key::Named(NamedKey::PageDown),
+                || self.open_chrome_panel("moveTabForward"),
+            )
+            .optional_shortcut(
+                self.visible_chrome_view().is_some(),
+                Modifiers::CONTROL | Modifiers::SHIFT,
+                Key::Named(NamedKey::PageUp),
+                || self.open_chrome_panel("moveTabBack"),
+            )
             .shortcut(Modifiers::CONTROL, Key::Named(NamedKey::Tab), || {
                 self.go_to_tab(window, "tabNext", |index, len| (index + 1) % len)
             })

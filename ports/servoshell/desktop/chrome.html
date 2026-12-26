@@ -3938,7 +3938,7 @@
     return [
       {icon: "reload", title: "Reload tab", run: () => send("reload", {tab: tab.id})},
       ...(classic && group ? [[-1, "back", "left"], [1, "forward", "right"]] : []).filter(([step]) => drawnTabs(group)[drawnTabs(group).findIndex(other => other.id === tab.id) + step])
-        .map(([step, icon, side]) => ({icon, title: `Move tab ${side}`, key: "Ctrl+Shift+" + (step < 0 ? "Left" : "Right"), run: () => shiftTab(tab.id, step)})),
+        .map(([step, icon, side]) => ({icon, title: `Move tab ${side}`, key: "Ctrl+Shift+Pg" + (step < 0 ? "Up" : "Dn"), run: () => shiftTab(tab.id, step)})),
       ...groups.filter(other => other !== group).map(other => ({icon: "right", title: `Move to ${groupName(other)}`, run: () => moveTab(tab.id, other.id)})),
       group && members(group).length > 1 && {icon: "route", title: classic ? "Move to a new group" : "Move to a new line", run: () => moveToNewLine(tab.id)},
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
@@ -5199,6 +5199,7 @@
     else if (name === "downloads") { openBar("downloads"); send("focusChrome"); }
     else if (name === "bookmarksBar") { if (classic) setSettings({bookmarksBar: !settings.bookmarksBar}); }
     else if (name === "settings") openSettings();
+    else if (name === "moveTabBack" || name === "moveTabForward") { if (active()) shiftTab(active().id, name === "moveTabBack" ? -1 : 1); }
     else if (name === "bookmark") { noteStays = true; toggleBookmark(); setTimeout(() => { noteStays = false; }, 0); }
     else if (classic && (name === "history" || name === "bookmarks")) {
       if (sideOpen() && settings.sidebarPanel === name) { closeSide(); if (!home && !settingsTab) send("focusPage"); }

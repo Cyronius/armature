@@ -25,6 +25,7 @@ The chrome WebView is hidden from devtools and WebDriver.
 | `finishChromeRequest(reply)` | `{id, result}` or `{id, error}` | Answer to a request that carried an `id`. |
 | `openBrowserPanel(name)` | `find` (Ctrl+F), `switcher` (Ctrl+Shift+A), `bookmarks` (Ctrl+B), `history` (Ctrl+H), `downloads` (Ctrl+J), `bookmark` (Ctrl+D) or `bookmarksBar` (Ctrl+Shift+B) | A shell shortcut asked for a panel, to bookmark the page, or to show or hide the bookmarks toolbar. All but the first two are sent only when the page did not use the key itself. |
 | `openBrowserPanel(name)` | `tab1`–`tab8` and `tabLast` (Ctrl+1–9), `tabNext` and `tabPrevious` (Ctrl+Tab, Ctrl+Page Down and their opposites) | Switch tabs in the order the interface draws them. |
+| `openBrowserPanel(name)` | `moveTabForward`, `moveTabBack` (Ctrl+Shift+Page Down and Page Up) | Move the tab in front one place, inside its group. |
 | `openBrowserPanel(name)` | `pageFills`, `pageLeaves` | A page starts or stops to fill the screen. Only a `surface` with `fullscreen: true` is drawn until it leaves. |
 | `openBrowserPanel(name)` | `findNext` (F3, Ctrl+G) and `findPrevious` (with Shift) | Repeat the last search in the page, also while the bar is closed. Sent only when the page did not use the key itself. |
 | `openBrowserPanel(name)` | `filesStopped` | A page tried to save more than ten files after one press, or more than one file without a press. The rest is dropped. |
