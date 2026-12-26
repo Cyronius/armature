@@ -1236,8 +1236,9 @@
   function closeTogether(list) {
     const batch = Date.now();
     for (const tab of list) send("closeTab", {tab: tab.id, batch});
-    if (!classic || browser.privacy || list.length < 2 || list.length >= tabs.length) return;
-    setTimeout(() => quietMenu([{label: `${list.length} tabs closed`}, {icon: "undo", title: "Open them again", key: "Ctrl+Shift+T", run: () => send("reopenTab")}], "tabsClosed"), 300);
+    if (browser.privacy || list.length < 2 || list.length >= tabs.length) return;
+    if (!classic) setTimeout(() => { tagNote = `${list.length} tabs closed, Ctrl+Shift+T opens them`; showNote(true); }, 300);
+    else setTimeout(() => quietMenu([{label: `${list.length} tabs closed`}, {icon: "undo", title: "Open them again", key: "Ctrl+Shift+T", run: () => send("reopenTab")}], "tabsClosed"), 300);
   }
   function closeLine(group) {
     closeTogether(members(group).map(({tab}) => tab));

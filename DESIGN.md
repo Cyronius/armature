@@ -835,7 +835,7 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 
 - **Tab:** 32px high, 200px wide down to 40px, 8px corners, 8px between a 16px site icon (or the spinner), a title
   that fades, and a close button. At rest: Frame ground, Dim text, no close button. Hover: Hover, Text, the close
-  button appears. Selected: Toolbar ground, Text, a 1px Edge ring, the close button stays. A grouped tab carries a
+  button appears. Selected: Toolbar ground, Text, a 1px Strong Edge ring, the close button stays. A grouped tab carries a
   2px route-coloured bar along its bottom.
 - **Row:** the unit of every list in both layouts. 30px high, 6px corners, 10px padding and 10px between parts: an
   icon or site icon, a title that takes the room and fades, then Faint trailing text (a host, a count, a shortcut)
