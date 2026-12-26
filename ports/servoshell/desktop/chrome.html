@@ -2145,7 +2145,12 @@
     else if (to) controls(to)[place]?.focus();
   }
   const PRIVACY_WORDS = "Privacy window: its tabs, pages and searches are not saved. Files you download stay.";
+  // A tile draws the rows that it shows, and the rest once someone scrolls or tabs into it.
+  let wholeTiles = new Set(), wholeFor = null;
   function drawBoard() {
+    const other = wholeFor !== homeTab;
+    if (other) { wholeFor = homeTab; wholeTiles = new Set(); }
+    const scrolled = new Map(other ? [] : [...byId("board").children].map(tile => [tile.dataset.id, tile.querySelector(".tile-body")?.scrollTop || 0]));
     byId("board-privacy").hidden = !browser.privacy;
     byId("board-privacy").replaceChildren(iconNode("lock"), make("span", "", PRIVACY_WORDS));
     const element = byId("board");
@@ -2193,7 +2198,15 @@
       // The pointer cannot use the rows while the tiles are arranged, so the keyboard skips them too.
       body.inert = arranging;
       if (!list.length) body.append(make("div", "empty", heldBack(tile.id) ? "Not shown in a privacy window." : (browser.privacy && tile.id === "bookmarks" ? "No bookmarks yet. A privacy window cannot add one." : EMPTY[tile.id]) || ""));
-      for (const row of list) body.append(rowElement(row));
+      const few = wholeTiles.has(tile.id) ? list.length : Math.ceil((44 * height - 52) / 30) + 2;
+      body.append(...list.slice(0, few).map(row => rowElement(row)));
+      const drawRest = () => {
+        if (wholeTiles.has(tile.id) || few >= list.length) return;
+        wholeTiles.add(tile.id);
+        body.append(...list.slice(few).map(row => rowElement(row)));
+      };
+      body.onscroll = () => { if (body.scrollTop > 0) drawRest(); };
+      body.addEventListener("focusin", drawRest);
       const size = make("button", "size");
       size.type = "button";
       size.title = "Drag to resize, or use the arrow keys";
@@ -2211,6 +2224,7 @@
       };
       section.append(head, body, size);
       element.append(section);
+      if (scrolled.get(tile.id)) body.scrollTop = scrolled.get(tile.id);
     }
     const arrange = byId("arrange");
     const doing = arranging ? "Done" : "Arrange tiles";
