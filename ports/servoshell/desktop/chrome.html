@@ -961,7 +961,7 @@
     const wasLoading = tagLoading;
     tagHost = host; tagTab = tab?.id; tagLoading = Boolean(tab?.loading);
     if (settingsTab && !tab?.pending && surface === "tag") show("");
-    if (classic || home || (settingsTab && !tab?.pending) || surface === "bar" || surface === "corner") return;
+    if (classic || home || (settingsTab && !tab?.pending) || ["bar", "corner", "dialog"].includes(surface)) return;
     if (!host) {
       clearTimeout(tagTimer);
       if (surface === "tag") show("");
@@ -3296,6 +3296,8 @@
     refreshHome();
     if (pinned) openBar("root", {dock: true, focus: false});
     else if (!classic) { tagHost = ""; updateTag(); }
+    // The first page can ask before the settings arrive.
+    if (surface) report();
   }
 
   // ---- the classic layout: tab strip, toolbar, bookmarks toolbar, menu
