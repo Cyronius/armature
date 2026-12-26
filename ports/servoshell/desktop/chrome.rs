@@ -2284,7 +2284,7 @@ impl Chrome {
             "origin":url.as_ref().map(|url|url.origin().ascii_serialization()),
             "scheme":url.as_ref().map(Url::scheme),
             "distrusted":url.as_ref().is_some_and(|url| {
-                self.distrusted.borrow().contains(&url.origin().ascii_serialization())
+                url.scheme() == "https" && url.host_str().is_some_and(|host| self.distrusted.borrow().contains(host))
             }),
             "canBookmark":bookmark.is_some() && !privacy,
             "bookmarked":bookmark.is_some_and(|url| data.bookmarks.iter().any(|item|item["url"]==url.as_str())),
@@ -2646,9 +2646,10 @@ impl Chrome {
                         );
                     }
                     if kind == "certificate" {
+                        // The engine accepts a certificate for all ports of a host.
                         distrusted
                             .borrow_mut()
-                            .insert(url.origin().ascii_serialization());
+                            .extend(url.host_str().map(str::to_owned));
                     }
                     // The mark is kept for each address, because Back shows a page without a load.
                     if kind.is_empty() {
