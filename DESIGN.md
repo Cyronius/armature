@@ -912,6 +912,11 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   Block comes first for the keyboard. The answer holds until the page leaves. Settings, Privacy lists the sites that are
   always allowed. No switch allows every site. A privacy window has no "Always allow".
 - **The site tag never covers a question** of the page, also when both come with the first page.
+- **The site tag shows a lock only for a proven site.** It says "(not loaded)", "(not encrypted)" or "(identity not
+  confirmed)" in every other case, comes back when that changes, and turns until the page has said what it is.
+- **The drawer tells of downloads:** its Downloads row says how many are under way, or that one failed. A notice that
+  opens by itself shows no keys that need the keyboard, only the one that reaches it.
+- **Words typed beside the site card** go to the address field, which keeps the page's address while the card is open.
 - **What leaves the history:** a page goes when its last visit is older than the range in Settings (1 week, 1 month,
   3 months or 1 year; 3 months at first). A new visit keeps it. A shorter range removes nothing at once: old pages go
   at the next start or once a day, so a wrong click loses nothing.

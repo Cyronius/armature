@@ -914,7 +914,7 @@
   }
 
   // ---- the site tag: where you are, shown when it changes and while a page loads
-  let tagTimer = 0, tagHost = null, tagTab = null, tagLoading = false;
+  let tagTimer = 0, tagHost = null, tagTab = null, tagLoading = false, tagTrust = "";
   let hints = 2;          // the first tags of a session also say how to call the interface
   function drawTag() {
     const tab = active();
@@ -926,11 +926,12 @@
       tag.setAttribute("aria-label", `Opening ${hostOf(tab.pending)}. Open the command bar`);
       return;
     }
-    const plain = Boolean(tab?.url?.startsWith("http:"));
-    tag.dataset.plain = String(plain);
+    const plain = Boolean(tab?.url?.startsWith("http:")), unsure = Boolean(browser.distrusted) && !plain;
+    tag.dataset.plain = String(!tab?.failed && (plain || unsure));
     tag.dataset.privacy = String(Boolean(browser.privacy));
-    tag.innerHTML = tab?.loading ? SPIN : svg(tab?.failed ? "info" : plain ? "unlocked" : "lock");
-    const more = (tab?.failed ? " (not loaded)" : plain ? " (not encrypted)" : "") + (browser.privacy ? " · Privacy mode" : "") + (tagNote ? " · " + tagNote : "");
+    // Until the page has said what it is, no lock vouches for it.
+    tag.innerHTML = tab?.loading || tab?.checked === false ? SPIN : svg(tab?.failed || unsure ? "info" : plain ? "unlocked" : "lock");
+    const more = (tab?.failed ? " (not loaded)" : plain ? " (not encrypted)" : unsure ? " (identity not confirmed)" : "") + (browser.privacy ? " · Privacy mode" : "") + (tagNote ? " · " + tagNote : "");
     tag.append(hostTail(hostOf(tab?.url), Math.max(20, Math.floor(windowWidth / 12))) + more);
     if (hints > 0) tag.append(make("span", "hint", "Alt opens Armature"));
     tag.setAttribute("aria-label", "Site: " + hostOf(tab?.url) + more + ". Open the command bar");
@@ -966,7 +967,9 @@
     const tab = active();
     const host = hostOf(tab?.url) || hostOf(tab?.pending);
     const moved = host !== tagHost || tab?.id !== tagTab;
-    const wasLoading = tagLoading;
+    const wasLoading = tagLoading, trust = [tab?.failed, tab?.checked === false, Boolean(browser.distrusted)].join();
+    const turned = trust !== tagTrust;
+    tagTrust = trust;
     tagHost = host; tagTab = tab?.id; tagLoading = Boolean(tab?.loading);
     if (settingsTab && !tab?.pending && surface === "tag") show("");
     if (classic || home || (settingsTab && !tab?.pending) || ["bar", "corner", "dialog"].includes(surface)) return;
@@ -975,7 +978,7 @@
       if (surface === "tag") show("");
       return;
     }
-    if (!moved && !tagLoading && !(wasLoading && surface === "tag")) return;
+    if (!moved && !turned && !tagLoading && !(wasLoading && surface === "tag")) return;
     if (moved && surface !== "tag") hints--;
     drawTag();
     if (surface === "tag") report(); else show("tag");
@@ -1623,7 +1626,8 @@
   function connectionRow() {
     const plain = browser.scheme === "http", failed = failedPage();
     return {icon: failed || browser.distrusted ? "info" : plain ? "unlocked" : "lock", title: hostTail(hostOf(active()?.url) || browser.origin, classic ? Math.max(16, Math.min(50, Math.floor((windowWidth - 250) / 8))) : 30), hint: hostOf(active()?.url),
-      sub: failed ? "This page was not loaded" : connectionText()};
+      sub: failed ? "This page was not loaded" : connectionText(),
+      key: !docked ? undefined : failed ? "Not loaded" : browser.distrusted ? "Not confirmed" : plain ? "Not encrypted" : undefined};
   }
   const connectionText = () => browser.scheme === "http" ? "This connection is not encrypted" :
     browser.distrusted ? "Encrypted, identity not confirmed" : "Encrypted connection";
@@ -5141,7 +5145,7 @@
     const field = columns === 4 && !pinned ? Math.min(720, Math.floor((width - 84) / 2) + 12) : Math.min(640, width - 136);
     if (width) document.documentElement.style.setProperty("--home-bar-width", Math.max(200, field) + "px");
     if (applyTheme()) { render(); renderBoard(); }
-    if (surface === "bar" || boardHome()) render(); else report();
+    if (surface === "bar" || boardHome()) render(); else { report(); updateTag(); }
     renderBoard();
     renderClassic();
     renderPages();
