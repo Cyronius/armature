@@ -34,6 +34,7 @@
   :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   /* On a filled button the accent ring has no contrast, so it moves outside and takes the text colour. */
   #dialog-ok:focus-visible, #color-ok:focus-visible, .save:focus-visible, .delete.armed:focus-visible, .primary:focus-visible { outline-color: var(--text); outline-offset: 2px; }
+  .row.armed:focus-visible, .set-button.armed:focus-visible { outline-color: var(--on-danger); }
   ::selection { background: var(--selection); color: var(--text); }
   svg { width: 16px; height: 16px; flex: none; display: block; }
 
@@ -146,6 +147,7 @@
   #fieldmenu { position: fixed; z-index: 10; min-width: 140px; padding: 4px; border: 1px solid var(--line-strong); background: var(--ground); }
   #fieldmenu button { display: block; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; text-align: left; }
   #fieldmenu button:hover, #fieldmenu button.chosen { background: var(--active); }
+  #fieldmenu button.chosen { box-shadow: inset 0 0 0 1px var(--line-strong); }
   #fieldmenu button:disabled { background: transparent; color: var(--disabled); }
   #tip { position: fixed; z-index: 9; max-height: 77px; overflow: hidden; max-width: min(320px, 100vw); padding: 4px 8px; border: 1px solid var(--line-strong); background: var(--ground); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; pointer-events: none; }
   #results:empty, #foot:empty { display: none; }
@@ -302,7 +304,7 @@
   #tabs { display: flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; height: 100%; overflow: hidden; }
   .tab { --row: var(--frame); position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 200px; width: 200px; min-width: 40px; height: 32px; padding: 0 6px 0 10px; border-radius: 8px; background: var(--row); color: var(--dim); cursor: default; }
   .tab:hover { --row: var(--hover); color: var(--text); }
-  .tab[aria-selected="true"] { --row: var(--toolbar); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong); }
+  .tab[aria-selected="true"] { --row: var(--toolbar); color: var(--text); box-shadow: 0 0 0 1px color-mix(in srgb, var(--line-strong) 70%, var(--text)); }
   .tab .close { display: none; margin-left: -4px; }
   .tab:hover .close, .tab[aria-selected="true"] .close { display: grid; }
   .tab .close:hover { background: var(--active); color: var(--text); }
@@ -326,6 +328,7 @@
   .group-chip .chip-name { position: relative; padding-right: 10px; margin-right: -4px; }
   .group-chip .chip-name::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 10px; background: linear-gradient(to right, transparent, var(--frame)); }
   .group-chip:hover .chip-name::after { background: linear-gradient(to right, transparent, var(--hover)); }
+  .group-chip .chip-name[dir="rtl"]::after { right: auto; left: 0; transform: scaleX(-1); }
   .group-chip:hover { background: var(--hover); color: var(--text); }
   .group-chip i { width: 8px; height: 8px; flex: none; border-radius: 2px; }
   #strip .tool { width: 30px; height: 30px; margin-left: 2px; border-radius: 8px; }
@@ -1248,8 +1251,9 @@
   }
   // Tabs closed at once come back at once with "Reopen closed tab".
   function closeTogether(list) {
-    const batch = Date.now();
-    for (const tab of list) send("closeTab", {tab: tab.id, batch});
+    const batch = Date.now(), front = list.filter(tab => tab.active);
+    // The tab in front goes last, so that no other tab of the list comes to the front and loads.
+    for (const tab of [...list.filter(tab => !tab.active), ...front]) send("closeTab", {tab: tab.id, batch});
     if (browser.privacy || list.length < 2 || list.length >= tabs.length) return;
     if (!classic) setTimeout(() => { tagNote = `${list.length} tabs closed, Ctrl+Shift+T opens them`; showNote(true); }, 300);
     else setTimeout(() => quietMenu([{label: `${list.length} tabs closed`}, {icon: "undo", title: "Open them again", key: "Ctrl+Shift+T", run: () => send("reopenTab")}], "tabsClosed"), 300);
@@ -1349,13 +1353,16 @@
   let quietBar = false;   // the bar opened by itself, and the page kept the keyboard
   byId("bar").addEventListener("focusin", () => { if (quietBar) { quietBar = false; render(); } });
   let listTabs = false;   // the tab switcher lists the open tabs before anything is typed
+  // A form that was changed keeps its place until it is saved or cancelled.
+  function heldByForm() {
+    if (surface !== "bar" || view !== "edit" || ![...byId("editor").querySelectorAll("input")].some(field => field.value !== field.dataset.saved)) return false;
+    drawError("Save or cancel this first.");
+    if (!byId("editor").contains(document.activeElement)) byId("editor").querySelector("input").focus();
+    return true;
+  }
   function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, mark = true, tabs = false} = {}) {
     dismissPopup();
-    if (surface === "bar" && view === "edit" && name !== "edit" && [...byId("editor").querySelectorAll("input")].some(field => field.value !== field.dataset.saved)) {
-      drawError("Save or cancel this first.");
-      if (!byId("editor").contains(document.activeElement)) byId("editor").querySelector("input").focus();
-      return;
-    }
+    if (name !== "edit" && heldByForm()) return;
     if (name === "find" && view === "find" && surface === "bar" && input.value) { input.focus(); input.select(); return; }
     if (classic) closeMenu(false);
     nameBack = classic && ["rename", "renameBookmark"].includes(name) ? wayBack(document.activeElement) || menuBack : null;
@@ -1602,6 +1609,7 @@
   function knownSite(query, visited) {
     if (!/^[^\s\/]*[^\d\s\/][^\s\/]*$/.test(query) || query.length < 3) return null;
     const typed = query.replace(/^www\./, "");
+    if (typed.length < 3) return null;
     const sites = (entries, own) => {
       const found = new Map();
       for (const {url} of entries) {
@@ -2709,7 +2717,8 @@
   // A press or a shortcut in the interface closes the page's popup, as a press on the page does.
   function dismissPopup() {
     if (surface !== "dialog" || !popup()) return;
-    answerDialog(shownDialog.kind === "color" || Boolean(shownDialog.multiple));
+    // A color code that is not complete is no answer, and the page must not wait for one.
+    answerDialog(shownDialog.kind === "color" ? Boolean(hsvOf(byId("color-hex").value)) : Boolean(shownDialog.multiple));
     answered = shownDialog.id;
     shownDialog = null;
     show("", true);
@@ -3871,7 +3880,7 @@
     // A privacy window cannot change what is saved.
     ...(browser.privacy ? [] : [null,
     bookmark ? {icon: "pencil", title: "Rename this bookmark", keep: true, run: () => { bookmarkRenamed = entry; openBar("renameBookmark", {value: entry.title || entry.url}); }} : false,
-    bookmark ? {icon: "close", title: "Remove this bookmark", run: () => removeBookmark(entry)} : {icon: "close", title: "Remove this page from history", run: () => send("removeHistory", {url: entry.url})},
+    bookmark ? {icon: "close", title: "Remove this bookmark", run: () => removeBookmark(entry)} : entry.label ? false : {icon: "close", title: "Remove this page from history", run: () => send("removeHistory", {url: entry.url})},
     bookmark ? false :
       {icon: "close", title: "Remove this site from history", run: () => removeSite(entry)}]),
   ].filter(row => row !== false);
@@ -4014,14 +4023,14 @@
     openDownloadsMenu(false, true);
     putAwayLater("downloads", 6000);
   }
-  let noticeWaits = 0;
+  const noticeWaits = new Map(), WAITING = ["tabsStopped", "filesStopped", "messagesStopped", "removed"];
   // A notice under the toolbar with something to press. It goes away by itself.
   function quietMenu(list, id, wait = 6000) {
     // The shell says these only once, and a bookmark comes back only from here, so they wait for their place.
-    const waits = ["tabsStopped", "filesStopped", "messagesStopped", "removed"].includes(id);
-    if (waits) clearTimeout(noticeWaits);
-    if (!menuFree() && !(quietShown && surface === "" && !byId("appmenu").hidden)) {
-      if (waits) noticeWaits = setTimeout(() => quietMenu(list, id, wait), 1000);
+    const waits = WAITING.includes(id), shown = quietShown && surface === "" && !byId("appmenu").hidden;
+    if (waits) clearTimeout(noticeWaits.get(id));
+    if (!menuFree() && !shown || waits && shown && menuAt?.id !== id && WAITING.includes(menuAt?.id)) {
+      if (waits) noticeWaits.set(id, setTimeout(() => quietMenu(list, id, wait), 1000));
       return;
     }
     openMenu(list, {x: windowWidth - 306, y: topHeight() - 1, id}, false, true);
@@ -4095,6 +4104,7 @@
     openMenu(list, {x: Math.round(rect.left), y: Math.round(rect.bottom)}, true);
   };
   function openMenu(list = menuRows(), at = null, keyboard = false, quiet = false) {
+    if (heldByForm()) return;
     menuBack = keyboard ? wayBack(document.activeElement) : null;
     dismissPopup();
     keepDraft();
@@ -4201,6 +4211,7 @@
     return true;
   }
   function openSettings(section) {
+    if (heldByForm()) return;
     if (section) settingsPage.section = section;
     closeBar(false);
     closeMenu(false);
@@ -4320,7 +4331,7 @@
   }
   // Cheap to compute, and it changes whenever what the panel shows would.
   function sideKey(panel, query) {
-    const head = [panel, query, themeId, browser.origin, canBookmark(), browser.bookmarked, [...iconOf].map(([host, icon]) => host + iconKey(icon)).join()].join("\u0001");
+    const head = [panel, query, themeId, sideOver(), browser.origin, canBookmark(), browser.bookmarked, [...iconOf].map(([host, icon]) => host + iconKey(icon)).join()].join("\u0001");
     if (panel === "tabs") return head + JSON.stringify(lineRows(), (name, value) => name === "closeLine" ? undefined : value);
     if (panel === "bookmarks") return head + JSON.stringify(browser.bookmarks || []);
     const found = pagesFound.get("side");
@@ -4419,7 +4430,7 @@
         return;
       }
       if (stepIntoRow(event)) return;
-      if (event.key === "Delete" && row) { event.preventDefault(); if (!event.repeat) target.querySelector('.act[aria-label^="Remove"]')?.click(); return; }
+      if (event.key === "Delete" && row) { event.preventDefault(); if (!event.repeat) (target.querySelector('.act[aria-label^="Remove"]') || target.matches(".station") && target.querySelector(".close:not(.act)"))?.click(); return; }
       const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
       if (!step || (target !== field && !row)) return;
       event.preventDefault();
@@ -4516,14 +4527,14 @@
   }
   function homeCountShortcuts() {
     const seen = new Set(), list = [];
-    const add = (url, title, bookmark = null) => {
+    const add = (url, title, bookmark = null, ofSite = 0) => {
       const host = bareHost(url);
       if (!host || (!bookmark && seen.has(host)) || list.length >= 8) return;
       seen.add(host);
-      list.push({url, label: bookmark && title || siteName(url), tip: title || host, bookmark});
+      list.push({url, label: bookmark && title || siteName(url), tip: title || host, bookmark, ofSite});
     };
     for (const entry of browser.bookmarks || []) add(entry.url, entry.title, entry);
-    for (const url of browser.privacy ? [] : browser.history?.sites || []) add(url, "");
+    for (const {url, ofSite} of browser.privacy ? [] : browser.history?.sites || []) add(url, "", null, ofSite);
     return list;
   }
   function homeStarters() {
@@ -5292,7 +5303,7 @@
     // A menu that stays would cover what the key opens, and show old names.
     if (/^(history|bookmarks|bookmarksBar|bookmark)$/.test(name) && !quietShown) closeMenu(false);
     if (tab) switchTab(tab === "Next" ? 1 : -1, tab === "Last" ? "last" : Number(tab) ? Number(tab) - 1 : null);
-    else if (name === "leave") {
+    else if (name === "leave" && !heldByForm()) {
       // The home page and Settings are part of the interface, so the keyboard goes round in here.
       const own = settingsTab ? byId("settings") : home ? byId(classic ? "homepage" : "board") : null, inside = own?.contains(document.activeElement);
       if (!quietShown) closeMenu(false);

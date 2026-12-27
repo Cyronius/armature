@@ -8,7 +8,7 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 use std::path::Path;
 
-use rusqlite::{Connection, OpenFlags, OptionalExtension, Result, params};
+use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension, Result, params};
 use serde_json::{Value, json};
 use url::Url;
 
@@ -33,6 +33,8 @@ pub(crate) struct History {
     expired_at: u64,
     /// The last write failed, so the pages may be gone after a restart.
     pub(crate) unsaved: bool,
+    /// The file could not be opened, so nothing of this run is kept.
+    lost: bool,
     /// The file could not be understood, so it is kept under another name.
     pub(crate) damaged: bool,
 }
@@ -104,6 +106,7 @@ impl History {
             shown: None,
             expired_at: 0,
             unsaved: false,
+            lost: false,
             damaged: false,
         })
     }
@@ -133,6 +136,13 @@ impl History {
             Some(path) => {
                 let mut damaged = false;
                 let database = open(path).or_else(|error| {
+                    // A full disk or a file in use is no damage, so the history stays where it is.
+                    if !matches!(
+                        error.sqlite_error_code(),
+                        Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase)
+                    ) {
+                        return Err(error);
+                    }
                     log::error!("Could not open the history: {error}. A new one takes its place");
                     let name = format!("damaged-{}.sqlite", super::chrome::now_millis());
                     let kept = path.with_extension(name);
@@ -152,6 +162,7 @@ impl History {
                     log::error!("Could not make a history: {error}");
                     Self {
                         unsaved: true,
+                        lost: true,
                         ..Default::default()
                     }
                 });
@@ -189,7 +200,7 @@ impl History {
             action(&writes)?;
             writes.commit()
         });
-        self.unsaved = result.is_err();
+        self.unsaved = self.lost || result.is_err();
         if let Err(error) = result {
             log::warn!("Could not save the history: {error}");
         }
@@ -438,15 +449,20 @@ fn page(
     }))
 }
 
-fn most_visited(database: &Connection) -> Result<Vec<String>> {
+fn most_visited(database: &Connection) -> Result<Vec<Value>> {
     let mut statement = database.prepare_cached(
-        "SELECT (SELECT url FROM page AS one WHERE one.site = page.site LIMIT 1) FROM page
+        "SELECT (SELECT url FROM page AS one WHERE one.site = page.site LIMIT 1), count(*) FROM page
          WHERE site <> '' GROUP BY site ORDER BY sum(visits) DESC, max(time) DESC LIMIT ?1",
     )?;
-    let sites = statement.query_map([SHOWN_SITES as i64], |row| row.get::<_, String>(0))?;
+    let sites = statement.query_map([SHOWN_SITES as i64], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, usize>(1)?))
+    })?;
     Ok(sites
-        .filter_map(|url| Url::parse(&url.ok()?).ok())
-        .map(|url| format!("{}/", url.origin().ascii_serialization()))
+        .filter_map(|site| {
+            let (url, of_site) = site.ok()?;
+            let origin = Url::parse(&url).ok()?.origin().ascii_serialization();
+            Some(json!({"url": format!("{origin}/"), "ofSite": of_site}))
+        })
         .collect())
 }
 
@@ -494,6 +510,17 @@ mod tests {
     }
 
     #[test]
+    fn a_history_that_cannot_open_stays_in_place_and_is_reported() {
+        let folder = tempfile::tempdir().unwrap();
+        // A folder in the place of the file is an error, but it is no damage.
+        let path = folder.path().join("history.sqlite");
+        std::fs::create_dir(&path).unwrap();
+        let mut history = History::open(Some(&path), &[], false);
+        history.visit("https://a.example/", "", 1, None);
+        assert!(history.unsaved && !history.damaged && path.is_dir());
+    }
+
+    #[test]
     fn a_site_counts_and_leaves_as_one() {
         let mut history = History::default();
         for (time, path) in ["1", "2", "3"].into_iter().enumerate() {
@@ -508,7 +535,10 @@ mod tests {
         assert_eq!(history.shown()["pages"][1]["ofSite"], 3);
         assert_eq!(
             history.shown()["sites"],
-            json!(["https://www.a.example/", "https://b.example/"])
+            json!([
+                {"url": "https://www.a.example/", "ofSite": 3},
+                {"url": "https://b.example/", "ofSite": 1},
+            ])
         );
         history.remove_site("https://a.example/other");
         assert_eq!(urls(history.shown()), ["https://b.example/"]);
