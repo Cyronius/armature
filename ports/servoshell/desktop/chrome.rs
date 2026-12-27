@@ -1590,6 +1590,8 @@ pub(crate) struct Chrome {
     /// When a new tab asked for the address field, until the field has the keyboard.
     pub(super) address_focus_pending: Cell<Option<u64>>,
     last_state: RefCell<Value>,
+    /// How many states the interface has not answered yet. The next one waits, so that a burst of changes makes no queue.
+    unanswered: Rc<Cell<u32>>,
     last_browser: RefCell<Value>,
     visits: RefCell<HashMap<String, Visit>>,
     /// Tabs with a new page that the person asked for, by their id.
@@ -1722,6 +1724,7 @@ impl Chrome {
             ready: Cell::new(false),
             address_focus_pending: Cell::new(None),
             last_state: RefCell::new(Value::Null),
+            unanswered: Rc::default(),
             last_browser: RefCell::new(Value::Null),
             visits: RefCell::new(HashMap::new()),
             asked_pages: RefCell::default(),
@@ -2323,20 +2326,36 @@ impl Chrome {
         self.icons
             .borrow_mut()
             .retain(|id, _| window.webview_by_id(*id).is_some());
-        if *self.last_state.borrow() != current {
-            self.deliver("updateChrome", &current);
+        let free = self.unanswered.get() == 0;
+        if free && *self.last_state.borrow() != current {
+            self.deliver_state("updateChrome", &current);
             self.last_state.replace(current.clone());
         }
-        if let Some(since) = self.address_focus_pending.take() {
+        if free && let Some(since) = self.address_focus_pending.take() {
             self.focus_address(since);
         }
-        self.update_browser(window, state, &current);
+        self.update_browser(window, state, &current, free);
         for reply in self.messages.replies.take() {
             self.deliver("finishChromeRequest", &reply);
         }
         for reply in self.profile_replies.try_iter() {
             self.deliver("finishChromeRequest", &reply);
         }
+    }
+
+    fn deliver_state(&self, receiver: &'static str, state: &Value) {
+        let encoded = json!(state.to_string());
+        let unanswered = self.unanswered.clone();
+        unanswered.set(unanswered.get() + 1);
+        self.view.evaluate_javascript(
+            format!("window.{receiver}(JSON.parse({encoded}))"),
+            move |result| {
+                unanswered.set(unanswered.get().saturating_sub(1));
+                if let Err(error) = result {
+                    log::warn!("Could not deliver {receiver} to web chrome: {error:?}");
+                }
+            },
+        );
     }
 
     fn deliver(&self, receiver: &'static str, message: &Value) {
@@ -2351,7 +2370,13 @@ impl Chrome {
         );
     }
 
-    fn update_browser(&self, window: &ServoShellWindow, state: &RunningAppState, tabs: &Value) {
+    fn update_browser(
+        &self,
+        window: &ServoShellWindow,
+        state: &RunningAppState,
+        tabs: &Value,
+        free: bool,
+    ) {
         #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
         let profile_data = super::profile::available();
         #[cfg(not(all(target_os = "linux", not(target_env = "ohos"))))]
@@ -2474,8 +2499,8 @@ impl Chrome {
             "previous":{"windows":data.previous.len(),
                 "tabs":data.previous.iter().map(|window| window.tabs.len()).sum::<usize>()},
         });
-        if *self.last_browser.borrow() != current {
-            self.deliver("updateBrowser", &current);
+        if free && *self.last_browser.borrow() != current {
+            self.deliver_state("updateBrowser", &current);
             self.last_browser.replace(current);
         }
     }
@@ -3163,7 +3188,10 @@ impl Chrome {
         request: Value,
     ) {
         match request["op"].as_str() {
-            Some("ready") => self.ready.set(true),
+            Some("ready") => {
+                self.ready.set(true);
+                self.unanswered.set(0);
+            },
             #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
             Some(op) if op.starts_with("profile.") => {
                 let id = request["id"].clone();

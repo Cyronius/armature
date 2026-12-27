@@ -16,6 +16,9 @@ The chrome WebView is hidden from devtools and WebDriver.
 
 ## Shell → interface
 
+`updateChrome` and `updateBrowser` carry the whole state. The shell sends the next one only when the last call has
+returned, and leaves out the states in between.
+
 | Function | Argument | When |
 |---|---|---|
 | `updateChrome(tabs)` | Array of tabs, in window order: `{id, active, url, title, loading, waiting, pending, failed, checked, zoom, bound, back, forward, opener, was, icon, dialog}` | A tab changed. `loading` is true from the moment an address is asked for, and `pending` is that address until its page arrives. An address that a page asked for is not in `pending`, so that it cannot stand over that page. `failed` says that the tab shows an error page in place of `url`; `checked` that the shell knows. `zoom` is in percent. `bound` is where a tab that a page opened is going, as a name for the tab only. `was` is the id a reopened tab had before it was closed. `icon` is a data URL or null. `dialog` is the tab's oldest open page dialog or null (see below). |
