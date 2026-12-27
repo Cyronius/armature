@@ -115,6 +115,8 @@
   .row:hover { --row: var(--hover); }
   .row[aria-selected="true"] { --row: var(--active); box-shadow: inset 0 0 0 1px var(--line-strong); }
   .row > svg { color: var(--dim); }
+  .row.armed, .row.armed:hover, .row.armed[aria-selected="true"], .set-button.armed, .set-button.armed:hover { --row: var(--danger-fill); background: var(--danger-fill); color: var(--on-danger); }
+  .row.armed > svg { color: inherit; }
   .row.head { margin-top: 6px; }
   .row.head .title { font-weight: 600; }
   .rail { margin: 0 -4px 0 -6px; }
@@ -1312,7 +1314,7 @@
     root: "Search, type an address, or pick a tab", history: "Search history", bookmarks: "Search bookmarks",
     downloads: "Paste a file address to download it", settings: "Search settings", find: "Find in this page",
     rename: "Name this line", commands: "Search commands",
-    saved: "Search passwords, cards and addresses", edit: "", site: "",
+    saved: "Search passwords, cards and addresses", edit: "", site: "Search or enter address",
     renameBookmark: "Name this bookmark", closing: "", actions: "Search these actions",
   };
   for (const id of ["back", "forward", "reload"]) {
@@ -1353,6 +1355,7 @@
     // A list that opens again starts at the row that is chosen in it.
     if (surface !== "bar") rowsDrawn = "";
     view = name;
+    if (name === "site") address = addressOf(active());
     listTabs = tabs;
     quietBar = !classic && !dock && !focus;
     pristine = Boolean(address);
@@ -1372,7 +1375,7 @@
     render();
     // With nothing typed, Enter should do no more than return to the tab you are on.
     const current = input.value ? -1 : rows.findIndex(row => row.current);
-    if (current > 0) select(current);
+    if (current > 0) { select(current); byId("row-" + current)?.scrollIntoView({block: "nearest"}); }
     // The list shows the current tab also when the address is chosen.
     else if (name === "root" && pristine) byId("row-" + rows.findIndex(row => row.current))?.scrollIntoView({block: "nearest"});
     syncDialog();
@@ -1704,7 +1707,7 @@
   const canClear = () => !browser.privacy && Boolean(browser.history?.count || canReopen() || browser.previous?.windows ||
     ((browser.downloads || []).length && !browser.downloads.some(transfer => transfer.active)));
   const CLEARS = "Also clears recently closed tabs, earlier windows and the list of downloads";
-  const clearRow = () => ({icon: "trash", title: clearArmed ? "Press again to clear it all" : "Clear history", hint: CLEARS, run: clearHistory});
+  const clearRow = () => ({icon: "trash", armed: clearArmed, title: clearArmed ? "Press again to clear it all" : "Clear history", hint: CLEARS, run: clearHistory});
 
   // Every line with its tabs, as rows: the list the drawer and the Tabs tile both show.
   function lineRows() {
@@ -1972,6 +1975,7 @@
     }
     if (row.kind === "station") element.addEventListener("mouseup", event => { if (event.button === 1) send("closeTab", {tab: row.close}); });
     if (row.hint) element.title = row.hint;
+    element.classList.toggle("armed", Boolean(row.armed));
     if (row.group) element.dataset.group = row.group;
     if (row.open !== undefined && position === undefined) element.setAttribute("aria-expanded", String(row.open));
     if (row.kind === "station") {
@@ -2249,18 +2253,32 @@
       remove.type = "button";
       remove.innerHTML = svg("close");
       remove.setAttribute("aria-label", "Remove " + widget.title);
-      remove.onclick = () => { board = board.filter(other => other !== tile); saveBoard(); renderBoard(); };
+      remove.onclick = () => {
+        const at = board.indexOf(tile);
+        board = board.filter(other => other !== tile);
+        saveBoard();
+        renderBoard();
+        const removes = byId("board").querySelectorAll(".remove");
+        if (byKeyboard) (removes[Math.min(at, removes.length - 1)] || byId("arrange")).focus();
+      };
       head.append(remove);
       const body = make("div", "tile-body");
-      // The pointer cannot use the rows while the tiles are arranged, so the keyboard skips them too.
-      body.inert = arranging;
       if (!list.length) body.append(make("div", "empty", heldBack(tile.id) ? "Not shown in a privacy window." : (browser.privacy && tile.id === "bookmarks" ? "No bookmarks yet. A privacy window cannot add one." : EMPTY[tile.id]) || ""));
       const few = wholeTiles.has(tile.id) ? list.length : Math.ceil((44 * height - 52) / 30) + 2;
       body.append(...list.slice(0, few).map(row => rowElement(row)));
+      // The pointer cannot use the rows while the tiles are arranged, so the keyboard skips them too.
+      // The engine's Tab key stops for good at an inert element.
+      const still = () => {
+        if (!arranging) return;
+        body.setAttribute("aria-hidden", "true");
+        for (const control of body.querySelectorAll("button, [tabindex]")) control.tabIndex = -1;
+      };
+      still();
       const drawRest = () => {
         if (wholeTiles.has(tile.id) || few >= list.length) return;
         wholeTiles.add(tile.id);
         body.append(...list.slice(few).map(row => rowElement(row)));
+        still();
       };
       body.onscroll = () => { if (body.scrollTop > 0) drawRest(); };
       body.addEventListener("focusin", drawRest);
@@ -2304,9 +2322,11 @@
       choice.innerHTML = svg(on ? "check" : "plus");
       choice.append(widget.title);
       choice.onclick = () => {
+        const at = [...tray.children].indexOf(choice);
         board = on ? board.filter(tile => tile.id !== id) : [...board, {id, w: widget.w, h: widget.h}];
         saveBoard();
         renderBoard();
+        if (byKeyboard) tray.children[at]?.focus();
       };
       tray.append(choice);
     }
@@ -2405,6 +2425,8 @@
   input.oninput = () => {
     // The engine reports an input when the field is pressed, with nothing changed.
     if (pristine && input.value === opened) return;
+    // Whoever types beside the card of a site wants to go somewhere.
+    if (view === "site") view = "root";
     rowPicked = false; pristine = false; selected = (view === "downloads" && !fileAddress(input.value.trim())) || (view === "bookmarks" && !input.value) || (view === "root" && badAddress(input.value.trim())) ? -1 : 0;
     byId("ghost").hidden = Boolean(input.value);
     // Fast typing draws the list once a frame, and a key that uses the list draws it first.
@@ -2811,7 +2833,8 @@
     byId("pk-pass").hidden = byId("pk-pass-label").hidden = !typing;
     byId("pk-confirm").hidden = byId("pk-confirm-label").hidden = stage !== "setup";
     byId("pk-meter").hidden = stage !== "setup";
-    const strength = dialog.strength;
+    // The shell keeps the last answer after the fields were emptied.
+    const strength = byId("pk-pass").value ? dialog.strength : null;
     const [label, colour] = strength === null ? ["Passphrase strength", "transparent"] : STRENGTH[strength];
     byId("pk-fill").style.width = strength === null ? "0" : Math.max(1, strength) * 25 + "%";
     byId("pk-fill").style.background = colour;
@@ -3565,6 +3588,11 @@
     if (event.button === 0 && field instanceof HTMLInputElement && field.selectionStart !== field.selectionEnd) field.setSelectionRange(field.selectionEnd, field.selectionEnd);
   }, true);
   document.addEventListener("mouseup", () => { pressed = false; }, true);
+  input.addEventListener("mousedown", () => {
+    if (surface !== "bar" || view !== "site") return;
+    selectOnRelease = true;
+    openAddress(false);
+  });
   input.addEventListener("focus", () => {
     if (!(classic || boardHome()) || surface === "bar") return;
     selectOnRelease = true;
@@ -3954,8 +3982,8 @@
   let noticeWaits = 0;
   // A notice under the toolbar with something to press. It goes away by itself.
   function quietMenu(list, id, wait = 6000) {
-    // The shell says these only once, so they wait for their place.
-    const waits = ["tabsStopped", "filesStopped", "messagesStopped"].includes(id);
+    // The shell says these only once, and a bookmark comes back only from here, so they wait for their place.
+    const waits = ["tabsStopped", "filesStopped", "messagesStopped", "removed"].includes(id);
     if (waits) clearTimeout(noticeWaits);
     if (!menuFree() && !(quietShown && surface === "" && !byId("appmenu").hidden)) {
       if (waits) noticeWaits = setTimeout(() => quietMenu(list, id, wait), 1000);
@@ -4639,6 +4667,11 @@
     button.onclick = run;
     return button;
   }
+  function clearButton() {
+    const button = setButton(clearArmed ? "Press again to clear it all" : "Clear history", "clear-history", clearHistory, canClear());
+    button.classList.toggle("armed", clearArmed);
+    return button;
+  }
   function setRow(title, hint, control) {
     const row = make("div", "set-row");
     const text = make("span", "set-row-text");
@@ -4847,7 +4880,7 @@
     body.append(make("h2", "", "Browsing history"),
       setRow("Keep a page after its last visit", "A page that you open again stays. Older pages go when Armature starts, or once a day", setRadios(ranges, "Keep a page after its last visit")),
       setRow(visited ? `${String(visited).replace(/\B(?=(\d{3})+$)/g, ",")} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : CLEARS,
-        setButton(clearArmed ? "Press again to clear it all" : "Clear history", "clear-history", clearHistory, canClear())));
+        clearButton()));
     if (!browser.privacy) {
       body.append(make("h2", "", "Access to this computer and its network"));
       const sites = [...new Set((browser.localAccess || []).map(entry => entry.origin))];
@@ -5071,6 +5104,7 @@
     }
     if (surface === "bar" || boardHome() || beside()) render(); else updateTag();
     if (fresh && !input.value) select(rows.findIndex(row => row.current));
+    if (moved && pinned && view === "root" && !input.value) byId("row-" + rows.findIndex(row => row.current))?.scrollIntoView({block: "nearest"});
     renderBoard();
     renderClassic();
     renderPages();

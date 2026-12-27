@@ -498,7 +498,7 @@ between: the plain keys are Slate, the `daylight-` keys are Daylight.
 
 - **Attention** (`attention`): attention only. The open padlock when the page is plain HTTP, and the text of a
   warning or an error in a dialog, the editor and Settings.
-- **Danger Fill** (`danger-fill`) with **On Danger** (`on-danger`): a Delete button once it is armed.
+- **Danger Fill** (`danger-fill`) with **On Danger** (`on-danger`): a Delete button once it is armed, and "Clear history".
 
 ### Tertiary
 
