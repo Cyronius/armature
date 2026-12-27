@@ -993,6 +993,18 @@ impl BrowserData {
         let closing_all = windows.iter().all(|window| window.should_close());
         let mut session = Vec::new();
         let mut closed = Vec::new();
+        // What was closed in a window that goes can be opened again from any other one.
+        for window in windows.iter().filter(|window| window.should_close()) {
+            if let Some(headed) = window.platform_window().as_headed_window() &&
+                let Some(chrome) = headed.chrome().as_ref()
+            {
+                let tabs = chrome.recently_closed.take();
+                self.closed_before
+                    .extend(tabs.into_iter().map(|closed| closed.tab));
+            }
+        }
+        let extra = self.closed_before.len().saturating_sub(MAX_CLOSED_TABS);
+        self.closed_before.drain(..extra);
         let mut closed_tabs = self.closed_before.clone();
         for window in &windows {
             if let Some(headed) = window.platform_window().as_headed_window() &&
@@ -2385,16 +2397,6 @@ impl Chrome {
         let mut data = state.browser_data.borrow_mut();
         let mut visits = self.visits.borrow_mut();
         let privacy = window.is_privacy();
-        if !privacy && !data.closed_before.is_empty() {
-            let before = std::mem::take(&mut data.closed_before);
-            let before = before.into_iter().map(|tab| ClosedTab {
-                tab,
-                id: String::new(),
-                at: usize::MAX,
-                batch: 0,
-            });
-            self.recently_closed.borrow_mut().splice(0..0, before);
-        }
         let tabs = tabs.as_array().map(Vec::as_slice).unwrap_or_default();
         visits.retain(|id, _| tabs.iter().any(|tab| tab["id"].as_str() == Some(id)));
         for tab in tabs {
@@ -2485,7 +2487,10 @@ impl Chrome {
             },
             // What closed in this run has its own command.
             "canRestore":data.previous.len() > data.closed_now,
-            "unclean":data.unclean && !data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty(),
+            "unclean":data.unclean && !data.previous.is_empty(), "canReopen":!self.recently_closed.borrow().is_empty() ||
+                !privacy && !data.closed_before.is_empty(),
+            "reopensWindow":!window.is_privacy() && data.closed_now > 0 &&
+                self.recently_closed.borrow().is_empty(),
             "canReopenWindow":!window.is_privacy() && data.closed_now > 0,
             "window":[self.window_size.get().0.round(), self.window_size.get().1.round()],
             "drawer":{"width":data.drawer_width, "pinned":data.drawer_pinned},
@@ -2493,9 +2498,10 @@ impl Chrome {
             "board":data.board,
             "settings":data.settings,
             "systemTheme":system_theme(window),
-            "closed":self.recently_closed.borrow().iter().rev().map(|closed| {
-                json!({"url":closed.tab.url, "title":data.history.title(closed.tab.url.as_str())})
-            }).collect::<Vec<_>>(),
+            "closed":self.recently_closed.borrow().iter().rev().map(|closed| &closed.tab)
+                .chain(data.closed_before.iter().rev().filter(|_| !privacy))
+                .map(|tab| json!({"url":tab.url, "title":data.history.title(tab.url.as_str())}))
+                .collect::<Vec<_>>(),
             "previous":{"windows":data.previous.len(),
                 "tabs":data.previous.iter().map(|window| window.tabs.len()).sum::<usize>()},
         });
@@ -2547,6 +2553,24 @@ impl Chrome {
             self.open_panel("privacyReopen");
             return;
         }
+        if self.recently_closed.borrow().is_empty() {
+            // A window that closed in this run is newer than the tabs of an earlier run.
+            let mut data = state.browser_data.borrow_mut();
+            let before = (data.closed_now == 0)
+                .then(|| data.closed_before.pop())
+                .flatten();
+            drop(data);
+            if let Some(tab) = before {
+                window.create_and_activate_toplevel_webview(
+                    state.clone(),
+                    crate::window::TopLevelWebViewCreationRequest::Restored(tab),
+                );
+                window.set_needs_update();
+            } else {
+                window.queue_user_interface_command(UserInterfaceCommand::RestoreClosedWindow);
+            }
+            return;
+        }
         let mut batch = None;
         loop {
             let closed = self
@@ -2554,9 +2578,6 @@ impl Chrome {
                 .borrow_mut()
                 .pop_if(|closed| batch.is_none_or(|batch| batch != 0 && closed.batch == batch));
             let Some(closed) = closed else {
-                if batch.is_none() {
-                    window.queue_user_interface_command(UserInterfaceCommand::RestoreClosedWindow);
-                }
                 return;
             };
             batch = Some(closed.batch);
@@ -2564,9 +2585,7 @@ impl Chrome {
                 state.clone(),
                 crate::window::TopLevelWebViewCreationRequest::Restored(closed.tab),
             );
-            if !closed.id.is_empty() {
-                self.reopened.borrow_mut().insert(view.id(), closed.id);
-            }
+            self.reopened.borrow_mut().insert(view.id(), closed.id);
             let before = window.webview_ids().get(closed.at).copied();
             window
                 .webview_collection

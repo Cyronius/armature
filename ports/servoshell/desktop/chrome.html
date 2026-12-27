@@ -1525,7 +1525,7 @@
   const onPage = () => Boolean(active()) && !home && !settingsTab;
   PATHS.minus = '<path d="M3.5 8h9"/>';
   const canReopen = () => browser.canReopen || browser.canReopenWindow;
-  const reopenLabel = () => browser.canReopenWindow && !browser.canReopen ? "Reopen closed window" : "Reopen closed tab";
+  const reopenLabel = () => browser.reopensWindow ? "Reopen closed window" : "Reopen closed tab";
   const COMMANDS = [
     {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => send("newTab")},
     {label: "New window", key: "Ctrl+N", icon: "page", run: () => { closeBar(); send("newWindow"); }},
