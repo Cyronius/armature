@@ -169,25 +169,38 @@ impl SavedWindow {
 
     pub(crate) fn open(self, state: &Rc<RunningAppState>, platform: Rc<dyn PlatformWindow>) {
         let lines = self.lines;
-        let mut tabs = self.tabs.into_iter();
-        let Some(first) = tabs.next() else { return };
+        let at = self.selected.min(self.tabs.len().saturating_sub(1));
+        let Some(selected) = self.tabs.get(at).cloned() else {
+            return;
+        };
+        // The first tab of a window is shown at once, and only a tab that is shown loads its page.
         let window = state.open_window(
             platform,
-            TopLevelWebViewCreationRequest::Restored(first),
+            TopLevelWebViewCreationRequest::Restored(selected),
             false,
         );
+        let selected = window.active_webview().map(|view| view.id());
         if let Some(headed) = window.platform_window().as_headed_window() &&
             let Some(chrome) = headed.chrome().as_ref()
         {
             chrome.lines.replace(lines);
         }
-        for tab in tabs {
-            window.create_toplevel_webview(
+        for (index, tab) in self.tabs.into_iter().enumerate() {
+            if index == at {
+                continue;
+            }
+            let view = window.create_toplevel_webview(
                 state.clone(),
                 TopLevelWebViewCreationRequest::Restored(tab),
             );
+            if index < at {
+                window
+                    .webview_collection
+                    .borrow_mut()
+                    .move_before(view.id(), selected);
+            }
         }
-        window.activate_webview_by_index(self.selected);
+        window.activate_webview_by_index(at);
         window.webview_collection.borrow_mut().forget_earlier_tabs();
     }
 }

@@ -381,14 +381,22 @@ impl Gui {
             }
 
             let awaited = headed_window.interface_awaited();
-            if awaited {
+            let empty = !keeps_last_page &&
+                window.active_webview().is_some_and(|view| {
+                    let chrome = headed_window.chrome();
+                    chrome
+                        .as_ref()
+                        .is_some_and(|chrome| chrome.waits_for_first_page(&view))
+                });
+            if awaited || empty {
                 let [red, green, blue] = headed_window
                     .chrome()
                     .as_ref()
-                    .map_or([0xff; 3], |chrome| chrome.ground);
+                    .map_or([0xff; 3], |chrome| chrome.ground.get());
                 let ground = egui::Color32::from_rgb(red, green, blue);
+                let area = if awaited { window_rect } else { available_rect };
                 ctx.layer_painter(LayerId::background())
-                    .rect_filled(window_rect, 0.0, ground);
+                    .rect_filled(area, 0.0, ground);
             } else {
                 paint_webview(ctx, available_rect, rendering_context);
             }

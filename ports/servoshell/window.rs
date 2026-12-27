@@ -129,7 +129,8 @@ impl ServoShellWindow {
                 let builder =
                     WebViewBuilder::new(state.servo(), self.platform_window.rendering_context())
                         .url(tab.url.clone())
-                        .restored_history(tab.past.clone(), tab.future.clone());
+                        .restored_history(tab.past.clone(), tab.future.clone())
+                        .load_when_shown(true);
                 restored = Some(tab);
                 builder
             },

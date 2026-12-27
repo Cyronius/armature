@@ -21,6 +21,9 @@ const MOST_PAGES: usize = 50_000;
 const SHOWN_PAGES: usize = 40;
 const SHOWN_SITES: usize = 16;
 
+/// An icon of 32 pixels is far smaller, so a longer one is not worth its place.
+const LARGEST_ICON: usize = 16 * 1024;
+
 pub(crate) struct History {
     database: Connection,
     /// Goes up when a row changes, so the interface knows that an answer is old.
@@ -61,7 +64,10 @@ fn prepare(database: Connection) -> Result<Connection> {
              time INTEGER NOT NULL, visits INTEGER NOT NULL
          ) WITHOUT ROWID;
          CREATE INDEX IF NOT EXISTS page_time ON page (time);
-         CREATE INDEX IF NOT EXISTS page_site ON page (site, visits, time);",
+         CREATE INDEX IF NOT EXISTS page_site ON page (site, visits, time);
+         CREATE TABLE IF NOT EXISTS icon (
+             place TEXT PRIMARY KEY, site TEXT NOT NULL, picture TEXT NOT NULL, time INTEGER NOT NULL
+         ) WITHOUT ROWID;",
     )?;
     Ok(database)
 }
@@ -76,6 +82,18 @@ fn site_of(url: &str) -> String {
             Some(host.strip_prefix("www.").unwrap_or(host).to_owned())
         })
         .unwrap_or_default()
+}
+
+/// The host and port of a web page, which share one icon.
+fn place_of(url: &str) -> Option<String> {
+    let url = Url::parse(url)
+        .ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https"))?;
+    let port = url
+        .port()
+        .map(|port| format!(":{port}"))
+        .unwrap_or_default();
+    Some(format!("{}{port}", url.host_str()?))
 }
 
 impl History {
@@ -225,14 +243,39 @@ impl History {
     pub(crate) fn remove_site(&mut self, url: &str) {
         let site = site_of(url);
         self.write(|database| {
+            database.execute("DELETE FROM page WHERE site = ?1", [&site])?;
             database
-                .execute("DELETE FROM page WHERE site = ?1", [site])
+                .execute("DELETE FROM icon WHERE site = ?1", [&site])
                 .map(|_| ())
         });
     }
 
+    /// Keep the icon of a site, for tabs that come back before their page loads.
+    pub(crate) fn keep_icon(&mut self, url: &str, picture: &str, now: u64) {
+        let Some(place) = place_of(url) else { return };
+        if picture.len() > LARGEST_ICON || self.icon(url).is_some_and(|known| known == picture) {
+            return;
+        }
+        let change = self.change;
+        self.write(|database| {
+            database
+                .prepare_cached("INSERT OR REPLACE INTO icon VALUES (?1, ?2, ?3, ?4)")?
+                .execute(params![place, site_of(url), picture, now as i64])
+                .map(|_| ())
+        });
+        self.change = change;
+    }
+
+    pub(crate) fn icon(&self, url: &str) -> Option<String> {
+        let place = place_of(url)?;
+        self.database
+            .prepare_cached("SELECT picture FROM icon WHERE place = ?1")
+            .and_then(|mut icons| icons.query_row([place], |row| row.get(0)).optional())
+            .unwrap_or_default()
+    }
+
     pub(crate) fn clear(&mut self) {
-        self.write(|database| database.execute("DELETE FROM page", []).map(|_| ()));
+        self.write(|database| database.execute_batch("DELETE FROM page; DELETE FROM icon;"));
         // The log beside the file holds the removed pages until it is cut.
         if let Err(error) = self
             .database
@@ -250,8 +293,12 @@ impl History {
         self.expired_at = now;
         let oldest = now.saturating_sub(range) as i64;
         self.write(|database| {
+            database.execute("DELETE FROM page WHERE time < ?1", [oldest])?;
             database
-                .execute("DELETE FROM page WHERE time < ?1", [oldest])
+                .execute(
+                    "DELETE FROM icon WHERE time < ?1 AND site NOT IN (SELECT site FROM page)",
+                    [oldest],
+                )
                 .map(|_| ())
         });
     }
@@ -465,6 +512,30 @@ mod tests {
         );
         history.remove_site("https://a.example/other");
         assert_eq!(urls(history.shown()), ["https://b.example/"]);
+    }
+
+    #[test]
+    fn an_icon_leaves_with_its_pages() {
+        let mut history = History::default();
+        history.visit("https://a.example/", "A", 0, None);
+        history.keep_icon("https://a.example/", "data:a", 0);
+        history.keep_icon("https://a.example:81/", "data:b", 0);
+        assert_eq!(
+            history.icon("https://a.example/x").as_deref(),
+            Some("data:a")
+        );
+        history.expire(range(Some("week")), 2 * DAY);
+        assert_eq!(
+            history.icon("https://a.example:81/").as_deref(),
+            Some("data:b")
+        );
+        history.remove_site("https://a.example/");
+        assert!(history.icon("https://a.example/").is_none());
+        history.keep_icon("https://b.example/", &"x".repeat(LARGEST_ICON + 1), 0);
+        assert!(history.icon("https://b.example/").is_none());
+        history.keep_icon("https://b.example/", "data:b", 0);
+        history.clear();
+        assert!(history.icon("https://b.example/").is_none());
     }
 
     #[test]

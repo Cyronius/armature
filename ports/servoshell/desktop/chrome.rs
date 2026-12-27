@@ -1593,7 +1593,9 @@ pub(crate) struct Chrome {
     /// Whether the interface has taken its place in this window, or has said that it shows nothing.
     placed: Cell<bool>,
     /// The colour of the window until then.
-    pub(crate) ground: [u8; 3],
+    pub(crate) ground: Cell<[u8; 3]>,
+    /// The theme that `ground` belongs to.
+    ground_theme: RefCell<(Value, &'static str)>,
     empty_since: Cell<Option<(WebViewId, std::time::Instant)>>,
     /// The tab that the interface says it shows, and the frame after which it does.
     shows: Cell<Option<(WebViewId, u64)>>,
@@ -1669,6 +1671,8 @@ pub(crate) struct Chrome {
     /// Each tab's site, and its icon as the interface is given it. An entry is dropped when the icon
     /// changes, and made again the next time the tabs are described.
     icons: RefCell<HashMap<servo::WebViewId, (Option<String>, Option<String>)>>,
+    /// The last title of each tab that came back and has not loaded its page yet.
+    asleep: RefCell<HashMap<servo::WebViewId, Option<String>>>,
     transfers: Rc<Transfers>,
     /// When the interface last asked whether to close with a download under way, and whether the
     /// whole browser was to close.
@@ -1732,7 +1736,8 @@ impl Chrome {
             frames,
             next_surface: Cell::new(None),
             placed: Cell::new(false),
-            ground: first_ground(state, window),
+            ground: Cell::new(first_ground(state, window)),
+            ground_theme: RefCell::default(),
             empty_since: Cell::new(None),
             shows: Cell::new(None),
             in_front: Cell::new(None),
@@ -1775,6 +1780,7 @@ impl Chrome {
             lines: RefCell::new(Value::Null),
             capture: Cell::new(false),
             icons: RefCell::new(HashMap::new()),
+            asleep: RefCell::default(),
             transfers,
             profile_replies,
             profile_sender,
@@ -1867,6 +1873,12 @@ impl Chrome {
             .url()
             .is_some_and(|url| url.as_str().starts_with("servo:newtab"));
         since.elapsed() < std::time::Duration::from_millis(if leaves || home { 3000 } else { 400 })
+    }
+
+    /// Whether the tab waits for its first page, which has nothing to draw until it answers.
+    pub(crate) fn waits_for_first_page(&self, view: &WebView) -> bool {
+        view.load_status() != LoadStatus::Complete &&
+            view.url().is_none_or(|url| url.as_str() == "about:blank")
     }
 
     /// The interface has its new size, so its next frame can be shown.
@@ -2224,18 +2236,54 @@ impl Chrome {
             .filter_map(|(number, view, dialog)| Some((number, view, dialog.poll()?)))
             .collect();
         self.dialogs.borrow_mut().splice(0..0, open);
+        let theme = (
+            state.browser_data.borrow().settings["theme"].clone(),
+            system_theme(window),
+        );
+        if *self.ground_theme.borrow() != theme {
+            self.ground.set(first_ground(state, window));
+            self.ground_theme.replace(theme);
+        }
         let dialogs = self.dialogs.borrow();
         let tabs: Vec<_> = window
             .webviews()
             .into_iter()
             .map(|(id, view)| {
-                let host = view.url().and_then(|url| url.host_str().map(str::to_owned));
+                let host = view
+                    .url()
+                    .and_then(|url| Some(format!("{}:{:?}", url.host_str()?, url.port())));
                 let mut icons = self.icons.borrow_mut();
+                let mut asleep = self.asleep.borrow_mut();
+                let kept_title = if window.is_privacy() {
+                    None
+                } else if view.is_dormant() {
+                    let title = asleep.entry(id).or_insert_with(|| {
+                        let data = state.browser_data.borrow();
+                        let url = view.url().map(String::from).unwrap_or_default();
+                        icons.insert(id, (host.clone(), data.history.icon(&url)));
+                        data.history.title(&url).filter(|title| !title.is_empty())
+                    });
+                    title.clone()
+                } else if view.load_status() == LoadStatus::Started {
+                    asleep.get(&id).cloned().flatten()
+                } else {
+                    asleep.remove(&id);
+                    None
+                };
+                drop(asleep);
                 let icon = icons.entry(id).or_insert_with(|| {
-                    (
-                        host.clone(),
-                        view.favicon().and_then(|icon| icon_data_url(&icon)),
-                    )
+                    let picture = view.favicon().and_then(|icon| icon_data_url(&icon));
+                    if let Some(picture) = &picture &&
+                        !window.is_privacy() &&
+                        let Some(url) = view.url()
+                    {
+                        state.browser_data.borrow_mut().history.keep_icon(
+                            url.as_str(),
+                            picture,
+                            now_millis(),
+                        );
+                    }
+                    (host.clone(), picture)
                 });
                 // The engine keeps the last site's icon after a move to a site without one.
                 if icon.0 != host {
@@ -2279,7 +2327,8 @@ impl Chrome {
                         .filter(|url| !(emptied && url.as_str() == "about:blank"))
                         .map(|url| shown_address(&url).to_owned())
                         .or_else(|| emptied.then(|| "servo:newtab".to_owned()))),
-                    "title": short_title(&view),
+                    "title": short_title(&view).or(kept_title),
+                    "asleep": view.is_dormant(),
                     "waiting": self.is_waiting(id),
                     "pending": self.navigations.borrow().get(&id)
                         .filter(|navigation| !navigation.by_page)
@@ -2351,6 +2400,9 @@ impl Chrome {
         self.icons
             .borrow_mut()
             .retain(|id, _| window.webview_by_id(*id).is_some());
+        self.asleep
+            .borrow_mut()
+            .retain(|id, _| window.webview_by_id(*id).is_some());
         let free = self.unanswered.get() == 0;
         if free && *self.last_state.borrow() != current {
             self.deliver_state("updateChrome", &current);
@@ -2412,7 +2464,8 @@ impl Chrome {
         let privacy = window.is_privacy();
         let tabs = tabs.as_array().map(Vec::as_slice).unwrap_or_default();
         visits.retain(|id, _| tabs.iter().any(|tab| tab["id"].as_str() == Some(id)));
-        for tab in tabs {
+        // A tab that came back but was not shown yet is no visit.
+        for tab in tabs.iter().filter(|tab| tab["asleep"] != true) {
             let (Some(id), Some(url)) = (tab["id"].as_str(), tab["url"].as_str().and_then(web_url))
             else {
                 continue;

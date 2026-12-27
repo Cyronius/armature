@@ -977,6 +977,8 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   file, and not on the same place.
 - **Delete on a row:** it removes a page from the history and a bookmark, as it closes a tab.
 - **Sidebar over the page (narrow window):** it closes when a page or a new tab opens.
+- **Tabs that come back:** after a restart only the tab in front loads its page. Each other tab keeps its title and icon,
+  and loads when it is selected. Until a first page answers, its area shows Ground.
 - **Only the page in view speaks:** a page that was left, or that another page replaced, can show no message, list or
   picker.
 - **Repeated messages:** from a page's second message on, its dialog offers "Stop messages from this page", until the
