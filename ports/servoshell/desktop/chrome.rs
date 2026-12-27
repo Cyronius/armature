@@ -925,6 +925,8 @@ impl BrowserData {
     fn keep_download(&mut self, transfer: &Value) {
         self.unfinished
             .retain(|other| other["index"] != transfer["index"]);
+        self.downloads
+            .retain(|other| other["index"] != transfer["index"]);
         let mut kept = transfer.clone();
         kept["old"] = json!(true);
         if let Some(kept) = kept.as_object_mut() {
@@ -2328,6 +2330,10 @@ impl Chrome {
                 self.transfers.list.borrow_mut().get_mut(index),
                 patch.as_object(),
             ) {
+                // A cancelled transfer can still say how far it came.
+                if transfer["active"] != true && patch["active"] != false {
+                    continue;
+                }
                 for (key, value) in patch {
                     transfer[key] = value.clone();
                 }
@@ -3108,7 +3114,7 @@ impl Chrome {
                 })();
                 notify(match result {
                     Ok(path) => saved_transfer(&path, bytes),
-                    Err(error) if error.is_empty() => json!({"status": "Cancelled", "active": false}),
+                    Err(error) if error.is_empty() => return,
                     Err(error) => failed_transfer(&format!("Failed: {error}")),
                 });
             });
@@ -3499,6 +3505,11 @@ impl Chrome {
                 {
                     stop.store(true, Ordering::Relaxed);
                     download.cancel();
+                    // The worker can need seconds to put its file away.
+                    let _ = self.transfers.sender.send((
+                        index as usize,
+                        json!({"status": "Cancelled", "active": false}),
+                    ));
                 }
             },
             Some("newWindow") => {
