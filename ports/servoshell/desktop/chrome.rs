@@ -1410,6 +1410,13 @@ const LABEL_LIMIT: usize = 1_000;
 const PAGE_TABS: u32 = 3;
 /// How many files a page can save after a press.
 const PAGE_FILES: u32 = 10;
+/// A page can give itself an address of many megabytes, which would hold up the interface.
+pub(super) const ADDRESS_LIMIT: usize = 65_536;
+
+fn shown_address(url: &Url) -> &str {
+    // The text of a parsed address is ASCII, so it can be cut anywhere.
+    &url.as_str()[..url.as_str().len().min(ADDRESS_LIMIT)]
+}
 
 /// The engine shows this page in place of a file it cannot display.
 const PAGE_KIND: &str = r#"(function() {
@@ -2262,13 +2269,13 @@ impl Chrome {
                     "id": id.to_string(),
                     "active": Some(id) == active,
                     // A new tab is one from the start, not only once the engine has loaded it.
-                    "url": back_to.as_ref().map(Url::to_string).or_else(|| opening.get(&id).filter(|url| {
+                    "url": back_to.as_ref().map(|url| shown_address(url).to_owned()).or_else(|| opening.get(&id).filter(|url| {
                         url.scheme() == "servo" &&
                             view.load_status() != LoadStatus::Complete &&
                             view.url().is_none_or(|url| url.as_str() == "about:blank")
                     }).cloned().or_else(|| view.url())
                         .filter(|url| !(emptied && url.as_str() == "about:blank"))
-                        .map(|url| url.to_string())
+                        .map(|url| shown_address(&url).to_owned())
                         .or_else(|| emptied.then(|| "servo:newtab".to_owned()))),
                     "title": short_title(&view),
                     "waiting": self.is_waiting(id),
@@ -2281,12 +2288,12 @@ impl Chrome {
                                 view.load_status() != LoadStatus::Complete &&
                                 view.url().is_none_or(|url| url.as_str() == "about:blank")
                         }))
-                        .map(Url::as_str),
+                        .map(shown_address),
                     // Where a new tab that a page opened is going, which names the tab until it is there.
                     "bound": self.navigations.borrow().get(&id)
                         .filter(|navigation| navigation.by_page)
                         .and_then(|navigation| navigation.link.as_ref())
-                        .map(Url::as_str),
+                        .map(shown_address),
                     "loading": self.navigations.borrow().contains_key(&id) ||
                         (!self.left_unfinished.borrow().contains(&id) &&
                             matches!(view.load_status(), LoadStatus::Started | LoadStatus::HeadParsed)),
@@ -2404,7 +2411,11 @@ impl Chrome {
             else {
                 continue;
             };
-            if privacy {
+            if privacy ||
+                tab["url"]
+                    .as_str()
+                    .is_some_and(|url| url.len() >= ADDRESS_LIMIT)
+            {
                 continue;
             }
             // An error page is complete at once, so a page that still loads after a second is real.
@@ -2517,7 +2528,7 @@ impl Chrome {
         }
         let asked = || {
             let navigations = self.navigations.borrow();
-            navigations.get(&view.id())?.asked.clone()
+            super::session::reopenable_url(navigations.get(&view.id())?.asked.as_ref()?.as_str())
         };
         let shown = view
             .url()

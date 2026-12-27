@@ -22,6 +22,9 @@ pub(crate) struct SavedTab {
 }
 
 fn session_url(input: &str) -> Option<Url> {
+    if input.len() > super::chrome::ADDRESS_LIMIT {
+        return None;
+    }
     match input {
         "servo:newtab" | "servo:newtab#settings" | "about:blank" => Url::parse(input).ok(),
         _ => web_url(input).or_else(|| {
@@ -207,6 +210,21 @@ mod tests {
         assert_eq!(kept["groups"], lines["groups"]);
         assert_eq!(lines_of_kept_tabs(lines.clone(), &[true]), lines);
         assert_eq!(lines_of_kept_tabs(Value::Null, &[]), Value::Null);
+    }
+
+    #[test]
+    fn an_endless_address_is_not_kept() {
+        let long = format!("https://example.org/?{}", "a".repeat(70_000));
+        assert!(session_url(&long).is_none());
+        let entries = [
+            Url::parse(&long).unwrap(),
+            Url::parse("https://example.org/").unwrap(),
+        ];
+        let tab = SavedTab::from_history(&entries, 1).unwrap();
+        assert_eq!(
+            (tab.url.as_str(), tab.past.len()),
+            ("https://example.org/", 0)
+        );
     }
 
     #[test]
