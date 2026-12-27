@@ -417,6 +417,8 @@ class PackageCommands(CommandBase):
             # Generate bundle with Armature installer.
             print("Creating bundle")
             shutil.copy(path.join(dir_to_root, "support", "windows", "Armature.wxs"), dir_to_msi)
+            for picture in ["armature.ico", "armature_64.png"]:
+                shutil.copy(path.join(dir_to_root, "resources", picture), dir_to_msi)
             bundle_wxs_path = path.join(dir_to_msi, "Armature.wxs")
             try:
                 with cd(dir_to_msi):

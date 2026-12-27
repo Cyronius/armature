@@ -59,6 +59,7 @@
       </Feature>
 
       <Icon Id="servoshell.exe" SourceFile="${windowize(exe_path)}\servoshell.exe"/>
+      <Property Id="ARPPRODUCTICON" Value="servoshell.exe"/>
     </Package>
 </Wix>
 <%!
