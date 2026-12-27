@@ -851,7 +851,7 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
   of the six tints, with 10px corners.
 - **Settings nav:** a 200px column that stays in place while the body scrolls. Items 32px, 6px corners, icon and
   label in Dim. Hover: Hover and Text. Current: Active, Text on Active, 600.
-- **Section label:** 12px Faint, sentence case, above a group of rows.
+- **Section label:** 12px Faint, sentence case, above a group of rows. It also names that group for a screen reader.
 - **Foot:** one 30px line of key hints in 12px Faint, above a 1px Edge.
 - **Site icon:** the site's own icon at 16px when the shell supplies one, otherwise a 16px tint with the first
   letter of the site's name in On Tint.
@@ -977,8 +977,11 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   file, and not on the same place.
 - **Delete on a row:** it removes a page from the history and a bookmark, as it closes a tab.
 - **Sidebar over the page (narrow window):** it closes when a page or a new tab opens.
+- **The bar in a narrow window:** a row keeps its title and its close button, and leaves out its site and its hints.
 - **Tabs that come back:** after a restart only the tab in front loads its page. Each other tab keeps its title and icon,
   and loads when it is selected. Until a first page answers, its area shows Ground.
+- **A group that comes back:** a reopened tab puts its closed group back where it stood.
+- **Color picker:** the field takes a code of three or six digits. For another text it says "Use #rrggbb" and stays open.
 - **Only the page in view speaks:** a page that was left, or that another page replaced, can show no message, list or
   picker.
 - **Repeated messages:** from a page's second message on, its dialog offers "Stop messages from this page", until the

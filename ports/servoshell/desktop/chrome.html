@@ -263,6 +263,8 @@
   #color-swatch { width: 30px; height: 30px; flex: none; border: 1px solid var(--dim); border-radius: 6px; }
   #color-hex { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); outline: none; font-variant-numeric: tabular-nums; }
   #color-hex:focus { border-color: var(--accent); }
+  #color-hex[aria-invalid="true"] { border-color: var(--attention); }
+  #color-hint { flex: 1; align-self: center; color: var(--attention); }
   #color-presets { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
   #color-presets button { height: 18px; border-radius: 4px; border: 1px solid var(--dim); }
   #color-presets button:focus-visible { outline-offset: 1px; }
@@ -370,7 +372,9 @@
   #homepage, #settings { position: fixed; z-index: 2; top: var(--top); right: 0; bottom: 0; left: var(--side-inset); overflow-y: auto; background: var(--ground); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   @media (max-width: 480px) {
     #bar:not(.docked) #entry kbd, #bar.writing:not(.docked) :is(#back, #forward, #reload) { display: none; }
-    #bar.writing:not(.docked) .row:not(.websearch) > .sub { display: none; }
+    #bar.writing:not(.docked) .row:not(.websearch) > .sub, #bar:not(.docked) .websearch :is(.lead, .enter), #bar:not(.docked) .station > .key { display: none; }
+    #bar:not(.docked) .row > .title { min-width: 40%; }
+    #bar:not(.docked) .row > .sub { min-width: 0; }
     #toolbar { gap: 4px; }
     #toolbar #sidebar-button, body.viewing #nav { display: none; }
     #nav, #actions { flex: 0 0 auto; }
@@ -619,10 +623,11 @@
       <canvas id="color-hue" width="232" height="14" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="360" aria-label="Hue, arrow keys change it"></canvas>
       <div id="color-row">
         <span id="color-swatch"></span>
-        <input id="color-hex" autocomplete="off" spellcheck="false" maxlength="7" aria-label="Hex colour">
+        <input id="color-hex" autocomplete="off" spellcheck="false" maxlength="7" aria-label="Hex colour" aria-describedby="color-hint">
       </div>
       <div id="color-presets"></div>
       <div id="color-buttons">
+        <span id="color-hint" role="alert"></span>
         <button type="button" id="color-cancel">Cancel</button>
         <button type="button" id="color-ok">OK</button>
       </div>
@@ -764,7 +769,8 @@
   // A site shows its own icon when one of its pages is open, since the shell passes icons with
   // the tabs. Otherwise it is a letter on a colour derived from its name.
   // Amber is kept for what needs attention, so no site and no line is given it.
-  const iconOf = new Map();   // host -> data: URL
+  const iconOf = new Map();   // host and port -> data: URL
+  const iconPlace = url => hostOf(url) && new URL(url).host;
   // An IP address is kept whole; it has no name a person would say.
   const isAddress = host => /^[\d.]+$|^\[/.test(host);
   // The name a person would say: "wikipedia" for en.wikipedia.org.
@@ -778,7 +784,7 @@
     return labels.length > 1 ? labels[labels.length - (national ? 3 : 2)] : labels[0];
   };
   function siteIcon(url) {
-    const known = iconOf.get(hostOf(url));
+    const known = iconOf.get(iconPlace(url));
     if (known) {
       const picture = make("img", "icon");
       picture.src = known;
@@ -1053,8 +1059,8 @@
     const live = new Set(tabs.map(tab => tab.id));
     for (const [id, entry] of placed) {
       if (live.has(id)) continue;
-      const own = groups.find(group => group.id === entry.group);
-      if (own) closedPlaces.set(id, {group: {...own, folded: false}, parent: entry.parent});
+      const at = groups.findIndex(group => group.id === entry.group);
+      if (at >= 0) closedPlaces.set(id, {group: {...groups[at], folded: false}, parent: entry.parent, behind: groups.slice(at + 1).map(group => group.id)});
       if (closedPlaces.size > 60) closedPlaces.delete(closedPlaces.keys().next().value);
       // A closed tab hands its branch to the tab it came from.
       for (const other of placed.values()) if (other.parent === id) other.parent = entry.parent;
@@ -1066,7 +1072,10 @@
       const before = !placed.has(tab.id) && closedPlaces.get(tab.was);
       if (before) {
         // A reopened tab goes back to its group, which comes back too if it is gone.
-        if (!groups.some(group => group.id === before.group.id)) groups.push({...before.group});
+        if (!groups.some(group => group.id === before.group.id)) {
+          const next = groups.findIndex(group => before.behind.includes(group.id));
+          groups.splice(next < 0 ? groups.length : next, 0, {...before.group});
+        }
         placed.set(tab.id, {group: before.group.id, parent: live.has(before.parent) ? before.parent : again.get(before.parent) ?? null});
       }
       if (!placed.has(tab.id)) {
@@ -1916,9 +1925,9 @@
       const known = !address && !listTabs && !badAddress(text) && knownSite(query, [...visited, ...newestPages()]);
       if (known) list.push({icon: "globe", kind: "known", title: known.replace(/^https?:\/\/(www\.)?/, ""), sub: "Open this site", key: "Enter", run: newTab => go(known, newTab, false)});
       if (badAddress(text)) list.push({empty: "This address has a mistake. Check the number after the colon."});
-      list.push({icon: address ? "globe" : "search", kind: address ? undefined : "websearch", title: address ? text : asked, sub: address ? "Open this address" : `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, key: known ? undefined : "Enter", run: newTab => go(text, newTab)});
+      list.push({icon: address ? "globe" : "search", kind: address ? undefined : "websearch", title: address ? text : asked, lead: address ? "" : "Search with ", sub: address ? "Open this address" : (ENGINES[settings.search] || ENGINES.duckduckgo)[0], key: known ? undefined : "Enter", run: newTab => go(text, newTab)});
       // "node.js" and "todo:5" look like addresses and can be words.
-      if (address && (!/[\/:\\]/.test(text) || /^(?!localhost:)[a-z][\w-]*:\d+$/i.test(text))) list.push({icon: "search", kind: "websearch", title: asked, sub: `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, run: newTab => go(text, newTab, true)});
+      if (address && (!/[\/:\\]/.test(text) || /^(?!localhost:)[a-z][\w-]*:\d+$/i.test(text))) list.push({icon: "search", kind: "websearch", title: asked, lead: "Search with ", sub: (ENGINES[settings.search] || ENGINES.duckduckgo)[0], run: newTab => go(text, newTab, true)});
       // With many tabs, the matches leave room for bookmarks and history.
       if (!listTabs) section("Open tabs", open.slice(0, 6));
       const seen = new Set(listTabs ? [] : open.slice(0, 6).map(row => row.site));
@@ -1995,7 +2004,11 @@
     else if (row.site !== undefined) element.append(siteIcon(row.site));
     else if (row.icon) element.insertAdjacentHTML("beforeend", svg(row.icon));
     element.append(make("span", "title", row.title));
-    if (row.sub) element.append(make("span", "sub", row.sub));
+    if (row.sub) {
+      const sub = make("span", "sub", row.sub);
+      if (row.lead) sub.prepend(make("span", "lead", row.lead));
+      element.append(sub);
+    }
     if (row.count) element.append(make("span", "count", String(row.count)));
     if (row.more && row.now) element.append(make("span", "key", row.now));
     if (row.more) element.insertAdjacentHTML("beforeend", svg(row.more === true ? "right" : row.more));
@@ -2046,7 +2059,7 @@
     const labels = [...element.querySelectorAll("button")].map(button => button.getAttribute("aria-label"));
     if (labels.length) {
       // A row's own name must not contain the names of its buttons.
-      element.setAttribute("aria-label", [row.waits && "Waits for your answer", row.title, row.sub, row.count, row.reveal !== undefined && !/^Saved/.test(row.key) && "Saved", row.key !== "Enter" && row.key].filter(Boolean).join(", "));
+      element.setAttribute("aria-label", [row.waits && "Waits for your answer", row.title, (row.lead || "") + (row.sub || ""), row.count, row.reveal !== undefined && !/^Saved/.test(row.key) && "Saved", row.key !== "Enter" && row.key].filter(Boolean).join(", "));
       const state = row.open === undefined || position === undefined ? "" : row.open ? "Expanded. " : "Collapsed. ";
       element.setAttribute("aria-description", state + "Buttons: " + labels.join(", "));
     }
@@ -2095,10 +2108,19 @@
     const fixed = byId("fixed"), held = heldIn(results);
     results.replaceChildren();
     fixed.replaceChildren();
-    let index = 0;
+    let index = 0, part = null;
     for (const row of list) {
-      const into = row.fixed ? fixed : results;
-      if (row.label) { into.append(make("div", "label", row.label)); continue; }
+      const place = row.fixed ? fixed : results, into = part?.parentNode === place ? part : place;
+      if (row.label) {
+        const name = make("div", "label", row.label);
+        name.setAttribute("aria-hidden", "true");
+        part = make("div");
+        part.setAttribute("role", "group");
+        part.setAttribute("aria-label", row.label);
+        part.append(name);
+        place.append(part);
+        continue;
+      }
       if (row.empty) { into.append(make("div", "empty", row.empty)); continue; }
       into.append(rowElement(row, index++));
     }
@@ -2711,6 +2733,13 @@
   let lastLogin = null;   // who last tried to sign in where, in case the site asks again
   function answerDialog(accept, index = null, always = false) {
     if (!shownDialog) return;
+    if (accept && shownDialog.kind === "color" && !hsvOf(byId("color-hex").value)) {
+      byId("color-hint").textContent = "Use #rrggbb";
+      byId("color-hex").setAttribute("aria-invalid", "true");
+      byId("color-hex").focus();
+      byId("color-hex").select();
+      return;
+    }
     // A press that was meant for the page or for the last request must not allow this one.
     if (accept && ["permission", "device", "passkey", "app", "login"].includes(shownDialog.kind) && Date.now() - dialogSince < 700) { dialogSince = Date.now(); return; }
     // A double press answers one question of the page, not the next one too.
@@ -2824,7 +2853,7 @@
       unavailable: dialog.message ? "" : "Passkeys need a browser profile that is kept between runs.",
       working: "Opening the passkey vault…",
       ready: "Passkeys are set up for this profile.",
-      setup: "Choose a passphrase for the passkey vault. Fair or better is accepted; strong or very strong is recommended.",
+      setup: "Armature locks your passkeys in a file of this profile, the vault. Choose the passphrase that opens it, and keep it safe: nobody can reset it. Fair or better is accepted.",
       unlock: "Enter your passkey vault passphrase.",
       create: "Save a passkey for " + (dialog.userName || "this account") + "?",
       choose: "Choose an account.",
@@ -2877,17 +2906,20 @@
 
   // ---- colour picker
   let hsv = [0, 0, 0];
-  const PRESETS = ["#000000", "#434343", "#666666", "#999999", "#b7b7b7", "#cccccc", "#d9d9d9", "#efefef", "#f3f3f3", "#ffffff",
-    "#980000", "#ff0000", "#ff9900", "#ffff00", "#00ff00", "#00ffff", "#4a86e8", "#0000ff", "#9900ff", "#ff00ff"];
+  const PRESETS = {"#000000": "Black", "#434343": "Darkest grey", "#666666": "Dark grey", "#999999": "Grey", "#b7b7b7": "Medium grey",
+    "#cccccc": "Light grey", "#d9d9d9": "Lighter grey", "#efefef": "Very light grey", "#f3f3f3": "Lightest grey", "#ffffff": "White",
+    "#980000": "Dark red", "#ff0000": "Red", "#ff9900": "Orange", "#ffff00": "Yellow", "#00ff00": "Green",
+    "#00ffff": "Cyan", "#4a86e8": "Light blue", "#0000ff": "Blue", "#9900ff": "Purple", "#ff00ff": "Magenta"};
   function rgbOf([h, s, v]) {
     const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
     return [f(5), f(3), f(1)].map(c => Math.round(c * 255));
   }
   const hexOf = value => "#" + rgbOf(value).map(c => c.toString(16).padStart(2, "0")).join("");
   function hsvOf(hex) {
-    const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-    if (!match) return null;
-    const [r, g, b] = [0, 2, 4].map(at => parseInt(match[1].slice(at, at + 2), 16) / 255);
+    let code = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim())?.[1];
+    if (!code) return null;
+    if (code.length === 3) code = code.replace(/./g, "$&$&");
+    const [r, g, b] = [0, 2, 4].map(at => parseInt(code.slice(at, at + 2), 16) / 255);
     const max = Math.max(r, g, b), range = max - Math.min(r, g, b);
     const h = !range ? 0 : max === r ? ((g - b) / range + 6) % 6 : max === g ? (b - r) / range + 2 : (r - g) / range + 4;
     return [h * 60, max ? range / max : 0, max];
@@ -2911,7 +2943,8 @@
     gradient.addColorStop(1, "#000");
     context.fillStyle = gradient;
     context.fillRect(0, 0, width, height);
-    const [x, y] = [hsv[1] * width, (1 - hsv[2]) * height];
+    // The ring stays whole at the edges.
+    const [x, y] = [clamp(hsv[1] * width, 7, width - 7), clamp((1 - hsv[2]) * height, 7, height - 7)];
     context.lineWidth = 2;
     context.strokeStyle = hsv[2] > .5 ? "#000" : "#fff";
     context.beginPath();
@@ -2927,6 +2960,8 @@
     context.fillRect(Math.max(0, Math.min(strip.width - 3, hueX - 1.5)), 0, 3, strip.height);
     byId("color-swatch").style.background = hexOf(hsv);
     if (!fromField) byId("color-hex").value = hexOf(hsv);
+    byId("color-hex").removeAttribute("aria-invalid");
+    byId("color-hint").textContent = "";
   }
   function dragOn(canvas, apply) {
     const move = event => {
@@ -2960,12 +2995,12 @@
     const next = hsvOf(byId("color-hex").value);
     if (next) { hsv = next; paintColor(true); }
   };
-  for (const preset of PRESETS) {
+  for (const [preset, name] of Object.entries(PRESETS)) {
     const swatch = make("button");
     swatch.type = "button";
     swatch.style.background = preset;
-    swatch.title = preset;
-    swatch.setAttribute("aria-label", preset);
+    swatch.title = `${name}, ${preset}`;
+    swatch.setAttribute("aria-label", name);
     swatch.onclick = () => { hsv = hsvOf(preset); paintColor(); };
     byId("color-presets").append(swatch);
   }
@@ -4503,7 +4538,7 @@
   function homeTile(entry) {
     const tile = make("button", "home-tile");
     const glyph = make("span", "home-glyph");
-    const known = entry.url && iconOf.get(hostOf(entry.url));
+    const known = entry.url && iconOf.get(iconPlace(entry.url));
     tile.type = "button";
     glyph.setAttribute("aria-hidden", "true");
     if (entry.icon) {
@@ -4626,7 +4661,7 @@
     // Three columns hold six tiles, so the last row is never left with two.
     const fit = shown.slice(0, shortcuts.length && columns === 3 ? 6 : 8);
     tiles.hidden = settings.homeShortcuts === false;
-    homeFill(tiles, JSON.stringify(fit.map(entry => [entry.url, entry.label, entry.tip, entry.icon, entry.url && iconOf.get(hostOf(entry.url))?.length])) + themeId,
+    homeFill(tiles, JSON.stringify(fit.map(entry => [entry.url, entry.label, entry.tip, entry.icon, entry.url && iconOf.get(iconPlace(entry.url))?.length])) + themeId,
       () => fit.map(homeTile));
     let groupsShown = 0;
     homeGroups().forEach(([name, list], at) => {
@@ -4734,7 +4769,7 @@
     if (!shown.some(tab => tab.active) && shown.length) shown[0] = {...shown[0], active: true};
     for (const [at, tab] of (shown.length ? shown : [{active: true}, {}]).entries()) {
       const holder = part("set-pre-tab", tab.active ? colors.toolbar : "", frame);
-      const icon = tab.icon || iconOf.get(hostOf(tab.url));
+      const icon = tab.icon || iconOf.get(iconPlace(tab.url));
       if (icon) {
         const image = make("img", "set-pre-icon");
         image.src = icon;
@@ -5075,7 +5110,7 @@
     if (moved || shownUrl !== active()?.url) findState = {text: "", at: 0, count: 0};
     shownUrl = active()?.url;
     iconOf.clear();
-    for (const tab of tabs) if (tab.icon && hostOf(tab.url)) iconOf.set(hostOf(tab.url), tab.icon);
+    for (const tab of tabs) if (tab.icon && hostOf(tab.url)) iconOf.set(iconPlace(tab.url), tab.icon);
     syncLines();
     if (view === "rename" && surface === "bar" && renaming && !groups.includes(renaming)) closeBar(false);
     tryAdopt();

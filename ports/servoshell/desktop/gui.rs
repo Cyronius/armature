@@ -222,6 +222,7 @@ impl Gui {
                 }
                 if left > 0.0 {
                     Panel::left("web-chrome-shelf")
+                        .resizable(false)
                         .exact_size(left)
                         .frame(egui::Frame::NONE)
                         .show_inside(ctx, |_| {});
