@@ -1078,3 +1078,15 @@ Targeted run on a Windows release build after requests to more private address s
   with `network_address_spaces_for_tests`.
 
 The README conformance scores are unchanged: this was a targeted run, not a full-suite run.
+
+## 27-december-2026-hidden-svg-animations
+
+Targeted run on a Windows release build after animations inside a hidden SVG element began to stop.
+
+- 358 test pages with 2,852 subtests ran: `css/css-animations`, `css/css-transitions` and `_mozilla/mozilla/svg`.
+- No test failed that was expected to pass. Six results in four `css/css-animations` pages passed that were recorded as
+  failures. Two repeated runs gave the same results, so the old records are gone. It is not known which change
+  corrected them.
+- Another program used port 9000, so the HTTP/2 test server ran on port 9002 for these runs.
+
+The README conformance scores are unchanged: this was a targeted run, not a full-suite run.
