@@ -1580,13 +1580,22 @@
     send("findHistory", {place, text, most});
   }
   // The site whose name starts with these letters, so that a short form of it is not sent to a search engine.
-  function knownSite(query) {
+  // A visited page can only imitate a name, so its site must carry the name itself, and a bookmark wins.
+  function knownSite(query, visited) {
     if (!/^[^\s\/]*[^\d\s\/][^\s\/]*$/.test(query) || query.length < 3) return null;
-    for (const {url} of [...tabs, ...(browser.bookmarks || []), ...newestPages()]) {
-      const origin = /^https?:\/\/[^\/?#]+/i.exec(url || "")?.[0];
-      if (origin && origin.replace(/^https?:\/\/(www\.)?/i, "").startsWith(query.replace(/^www\./, ""))) return origin;
-    }
-    return null;
+    const typed = query.replace(/^www\./, "");
+    const sites = (entries, own) => {
+      const found = new Map();
+      for (const {url} of entries) {
+        const origin = /^https?:\/\/[^\/?#]+/i.exec(url || "")?.[0], bare = origin?.replace(/^https?:\/\/(www\.)?/i, "").toLowerCase();
+        if (!bare?.startsWith(typed) || found.has(bare)) continue;
+        if (!own || (siteName(url).startsWith(typed) && bare[typed.length] !== "-")) found.set(bare, origin);
+      }
+      return [...found.values()];
+    };
+    const kept = sites(browser.bookmarks || [], false), known = kept.length ? kept : sites(visited, true);
+    const exact = known.filter(origin => siteName(origin) === typed);
+    return known.length === 1 ? known[0] : exact.length === 1 ? exact[0] : null;
   }
   const newestPages = () => browser.history?.pages || [];
   function pagesFor(place, query, most) {
@@ -1887,7 +1896,8 @@
       const address = looksLikeAddress(text);
       // The drawer is too narrow for a second column, so the row itself says that Enter goes to the web.
       const asked = docked ? `Search the web for ${text}` : text;
-      const known = !address && !listTabs && !badAddress(text) && knownSite(query);
+      const visited = pagesFor("bar", query, 24).pages;
+      const known = !address && !listTabs && !badAddress(text) && knownSite(query, [...visited, ...newestPages()]);
       if (known) list.push({icon: "globe", kind: "known", title: known.replace(/^https?:\/\/(www\.)?/, ""), sub: "Open this site", key: "Enter", run: newTab => go(known, newTab, false)});
       if (badAddress(text)) list.push({empty: "This address has a mistake. Check the number after the colon."});
       list.push({icon: address ? "globe" : "search", kind: address ? undefined : "websearch", title: address ? text : asked, sub: address ? "Open this address" : `Search with ${(ENGINES[settings.search] || ENGINES.duckduckgo)[0]}`, key: known ? undefined : "Enter", run: newTab => go(text, newTab)});
@@ -1896,7 +1906,7 @@
       // With many tabs, the matches leave room for bookmarks and history.
       if (!listTabs) section("Open tabs", open.slice(0, 6));
       const seen = new Set(listTabs ? [] : open.slice(0, 6).map(row => row.site));
-      const pages = [...(browser.bookmarks || []).map(entry => [entry, "Bookmark"]), ...(query ? pagesFor("bar", query, 24).pages : newestPages()).map(entry => [entry, "History"])]
+      const pages = [...(browser.bookmarks || []).map(entry => [entry, "Bookmark"]), ...visited.map(entry => [entry, "History"])]
         .filter(([entry]) => matches(query, entry.title, entry.url) && !seen.has(entry.url) && seen.add(entry.url)).slice(0, 6);
       section("Bookmarks and history", pages.map(([entry, key]) => ({...pageRow(entry, key), menu: () => pageMenuRows(entry, key === "Bookmark")})));
       section("Commands", allCommands().filter(available).filter(command => matches(query, labelOf(command))).slice(0, 6).map(commandRow));

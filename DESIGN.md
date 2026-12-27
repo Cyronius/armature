@@ -900,8 +900,9 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 - **Drafts:** words that were typed on a new tab and not sent come back with the tab, and more letters go after them.
 - **Closed tabs outlive a restart:** the last 60 can be opened again, until the history is cleared. With nothing left,
   Ctrl+Shift+T says so.
-- **A known site comes first:** three or more letters that start the name of a site in the open tabs, the bookmarks or
-  the newest pages choose that site, and the search is the second row. A number alone stays a search.
+- **A known site comes first:** three or more letters that start the name of a bookmarked or visited site choose that
+  site, and the search is the second row. A bookmark wins. A visited site counts only by its own name, so
+  `paypal.com.other.example` never answers for "paypal". When two sites fit, Enter searches. A number alone stays a search.
 - **A tab from the page's menu opens behind,** as one from the middle button does.
 - **Another tab puts the bar away:** a key that changes the tab closes the bar and the drawer. A pinned drawer stays
   and gives up the keyboard.
