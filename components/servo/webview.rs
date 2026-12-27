@@ -141,13 +141,28 @@ pub(crate) struct WebViewInner {
 
     /// The current index in the back / forward list.
     back_forward_list_index: usize,
+
+    /// The color scheme that the embedder gave last.
+    theme: Option<Theme>,
+
+    /// The first load of this WebView, while it waits until the WebView is shown.
+    dormant: Option<DormantLoad>,
+}
+
+struct DormantLoad {
+    url: Url,
+    history: servo_constellation_traits::RestoredHistory,
+    is_private: bool,
 }
 
 impl Drop for WebViewInner {
     fn drop(&mut self) {
-        self.servo
-            .constellation_proxy()
-            .send(EmbedderToConstellationMessage::CloseWebView(self.id));
+        // The constellation never heard of a WebView that is still dormant.
+        if self.dormant.is_none() {
+            self.servo
+                .constellation_proxy()
+                .send(EmbedderToConstellationMessage::CloseWebView(self.id));
+        }
         self.servo.paint_mut().remove_webview(self.id);
     }
 }
@@ -193,6 +208,8 @@ impl WebView {
             cursor: Cursor::Pointer,
             back_forward_list: Default::default(),
             back_forward_list_index: 0,
+            theme: None,
+            dormant: None,
             user_content_manager: builder.user_content_manager.clone(),
         })));
 
@@ -208,6 +225,30 @@ impl WebView {
         servo
             .webviews_mut()
             .insert(webview.id(), webview.weak_handle());
+
+        if builder.load_when_shown &&
+            builder.create_new_webview_responder.is_none() &&
+            let Some(url) = builder.url.take()
+        {
+            let history = std::mem::take(&mut builder.restored_history);
+            let mut inner = webview.inner_mut();
+            inner.back_forward_list = history
+                .past
+                .iter()
+                .map(|url| url.clone().into_url())
+                .chain([url.clone()])
+                .chain(history.future.iter().map(|url| url.clone().into_url()))
+                .collect();
+            inner.back_forward_list_index = history.past.len();
+            inner.load_status = LoadStatus::Complete;
+            inner.dormant = Some(DormantLoad {
+                url,
+                history,
+                is_private: builder.is_private,
+            });
+            drop(inner);
+            return webview;
+        }
 
         let user_content_manager_id = builder
             .user_content_manager
@@ -247,6 +288,62 @@ impl WebView {
         }
 
         webview
+    }
+
+    /// Whether this [`WebView`] still waits to be shown before it loads its first page.
+    /// See [`WebViewBuilder::load_when_shown`].
+    pub fn is_dormant(&self) -> bool {
+        self.inner().dormant.is_some()
+    }
+
+    /// Start the first load of a dormant [`WebView`]. This does not call into the delegate, because
+    /// the embedder can hold borrows of its own while it shows a [`WebView`].
+    fn wake(&self) {
+        let Some(DormantLoad {
+            url,
+            history,
+            is_private,
+        }) = self.inner_mut().dormant.take()
+        else {
+            return;
+        };
+        let page_zoom = self.page_zoom();
+        let mut viewport_details = self.viewport_details();
+        viewport_details.size = viewport_details.size / page_zoom;
+        viewport_details.hidpi_scale_factor =
+            Scale::new(viewport_details.hidpi_scale_factor.get() * page_zoom);
+
+        let mut inner = self.inner_mut();
+        inner.load_status = LoadStatus::Started;
+        inner.back_forward_list.clear();
+        inner.back_forward_list_index = 0;
+        let constellation = inner.servo.constellation_proxy();
+        constellation.send(EmbedderToConstellationMessage::NewWebView(
+            url.into(),
+            NewWebViewDetails {
+                webview_id: inner.id,
+                viewport_details,
+                user_content_manager_id: inner
+                    .user_content_manager
+                    .as_ref()
+                    .map(|user_content_manager| user_content_manager.id()),
+                is_private,
+            },
+            history,
+        ));
+        // The constellation dropped what it was told about this WebView before now.
+        if let Some(theme) = inner.theme {
+            constellation.send(EmbedderToConstellationMessage::ThemeChange(inner.id, theme));
+        }
+        constellation.send(EmbedderToConstellationMessage::SetWebViewHasSystemFocus(
+            inner.id,
+            inner.focused,
+        ));
+        if inner.accesskit_tree_id.is_some() {
+            constellation.send(EmbedderToConstellationMessage::SetAccessibilityActive(
+                inner.id, true,
+            ));
+        }
     }
 
     fn inner(&self) -> Ref<'_, WebViewInner> {
@@ -503,6 +600,7 @@ impl WebView {
 
     /// Make this [`WebView`] visible within its [`RenderingContext`].
     pub fn show(&self) {
+        self.wake();
         self.servo()
             .paint()
             .show_webview(self.id())
@@ -519,6 +617,7 @@ impl WebView {
 
     /// Notify this [`WebView`] of a change to the system theme (e.g. light or dark mode).
     pub fn notify_theme_change(&self, theme: Theme) {
+        self.inner_mut().theme = Some(theme);
         self.servo()
             .constellation_proxy()
             .send(EmbedderToConstellationMessage::ThemeChange(
@@ -532,6 +631,7 @@ impl WebView {
     /// This pushes a new entry onto the navigation history, so the user can navigate
     /// back to the previous page.
     pub fn load(&self, url: Url) {
+        self.wake();
         self.servo()
             .constellation_proxy()
             .send(EmbedderToConstellationMessage::LoadUrl(
@@ -545,6 +645,7 @@ impl WebView {
     /// This pushes a new entry onto the navigation history, so the user can navigate
     /// back to the previous page.
     pub fn load_request(&self, url_request: UrlRequest) {
+        self.wake();
         self.servo()
             .constellation_proxy()
             .send(EmbedderToConstellationMessage::LoadUrl(
@@ -555,6 +656,10 @@ impl WebView {
 
     /// Reload the currently loaded page in this [`WebView`].
     pub fn reload(&self) {
+        if self.is_dormant() {
+            self.wake();
+            return;
+        }
         self.inner_mut().load_status = LoadStatus::Started;
         self.servo()
             .constellation_proxy()
@@ -575,6 +680,7 @@ impl WebView {
     /// [`WebViewDelegate::notify_traversal_complete`] callback to determine when the
     /// traversal is complete.
     pub fn go_back(&self, amount: usize) -> TraversalId {
+        self.wake();
         let request = SessionHistoryTraversalRequest::new(
             self.id(),
             TraversalDirection::Back(amount),
@@ -602,6 +708,7 @@ impl WebView {
     /// [`WebViewDelegate::notify_traversal_complete`] callback to determine when the
     /// traversal is complete.
     pub fn go_forward(&self, amount: usize) -> TraversalId {
+        self.wake();
         let request = SessionHistoryTraversalRequest::new(
             self.id(),
             TraversalDirection::Forward(amount),
@@ -718,6 +825,9 @@ impl WebView {
     /// Drop the page that is on its way to this [`WebView`], if there is one, and end the load of
     /// the page that it shows. The session history stays as it was before that load started.
     pub fn stop_loading(&self) {
+        if self.is_dormant() {
+            return;
+        }
         self.servo()
             .constellation_proxy()
             .send(EmbedderToConstellationMessage::StopLoading(self.id()));
@@ -758,6 +868,7 @@ impl WebView {
         script: T,
         callback: impl FnOnce(Result<JSValue, JavaScriptEvaluationError>) + 'static,
     ) {
+        self.wake();
         self.servo().javascript_evaluator_mut().evaluate(
             self.id(),
             script.to_string(),
@@ -775,6 +886,7 @@ impl WebView {
         script: String,
         callback: impl FnOnce(Result<JSValue, JavaScriptEvaluationError>) + 'static,
     ) {
+        self.wake();
         self.servo().javascript_evaluator_mut().evaluate(
             self.id(),
             script,
@@ -1169,6 +1281,7 @@ pub struct WebViewBuilder {
     gamepad_delegate: Option<Rc<dyn GamepadDelegate>>,
     geolocation_delegate: Option<Rc<dyn GeolocationDelegate>>,
     hidden_from_devtools: bool,
+    load_when_shown: bool,
 }
 
 impl WebViewBuilder {
@@ -1192,6 +1305,7 @@ impl WebViewBuilder {
             gamepad_delegate: None,
             geolocation_delegate: None,
             hidden_from_devtools: false,
+            load_when_shown: false,
         }
     }
 
@@ -1225,6 +1339,14 @@ impl WebViewBuilder {
             past: past.into_iter().map(Into::into).collect(),
             future: future.into_iter().map(Into::into).collect(),
         };
+        self
+    }
+
+    /// Load the initial URL only when the [`WebView`] is shown, or when the embedder asks it to
+    /// load, traverse or run something. Until then it costs no page and no thread, and
+    /// [`WebView::url`] and the history methods answer from the restored entries.
+    pub fn load_when_shown(mut self, load_when_shown: bool) -> Self {
+        self.load_when_shown = load_when_shown;
         self
     }
 
