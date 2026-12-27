@@ -980,7 +980,8 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 - **The bar in a narrow window:** a row keeps its title and its close button, and leaves out its site and its hints.
 - **Tabs that come back:** after a restart only the tab in front loads its page. Each other tab keeps its title and icon,
   and loads when it is selected. Until a first page answers, its area shows Ground. Stop keeps the address, and Reload
-  tries it again.
+  tries it again. A new tab whose
+  first page is stopped is a New tab again, and the address waits in its field.
 - **A group that comes back:** a reopened tab puts its closed group back where it stood.
 - **Color picker:** the field takes a code of three or six digits. For another text it says "Use #rrggbb" and stays open.
 - **Only the page in view speaks:** a page that was left, or that another page replaced, can show no message, list or

@@ -774,6 +774,32 @@
   // Amber is kept for what needs attention, so no site and no line is given it.
   const iconOf = new Map();   // host and port -> data: URL
   const iconPlace = url => hostOf(url) && new URL(url).host;
+  const keptIcons = new Map();   // the same for sites that have no tab, or "" if the shell knows none
+  const MOST_ICONS = 200;
+  let wantedIcons = new Set();
+  function fillIcons() {
+    while (keptIcons.size > MOST_ICONS) keptIcons.delete(keptIcons.keys().next().value);
+    iconOf.clear();
+    for (const [place, icon] of keptIcons) if (icon) iconOf.set(place, icon);
+  }
+  // The icons of all sites in a list are asked for together.
+  function askIcon(url) {
+    if (browser.privacy || !/^https?:/.test(url) || keptIcons.has(iconPlace(url))) return;
+    if (!wantedIcons.size) setTimeout(() => {
+      send("siteIcons", {urls: [...wantedIcons].slice(0, MOST_ICONS)});
+      wantedIcons = new Set();
+    });
+    keptIcons.set(iconPlace(url), "");
+    wantedIcons.add(url);
+  }
+  window.updateIcons = found => {
+    let news = false;
+    for (const [url, icon] of Object.entries(found)) if (icon && !keptIcons.get(iconPlace(url))) { keptIcons.set(iconPlace(url), icon); news = true; }
+    if (!news) return;
+    fillIcons();
+    redrawAll();
+    renderClassic();
+  };
   // An IP address is kept whole; it has no name a person would say.
   const isAddress = host => /^[\d.]+$|^\[/.test(host);
   // The name a person would say: "wikipedia" for en.wikipedia.org.
@@ -788,6 +814,7 @@
   };
   function siteIcon(url) {
     const known = iconOf.get(iconPlace(url));
+    if (!known) askIcon(url);
     if (known) {
       const picture = make("img", "icon");
       picture.src = known;
@@ -817,7 +844,7 @@
   // What was just sent off shows until the shell names it as the address on its way.
   let going = null, goingTimer = 0;
   const onItsWay = tab => tab?.pending || (tab && going?.id === tab.id ? going.url : "");
-  const addressOf = tab => onItsWay(tab) ? withoutLogin(onItsWay(tab)) : !tab?.url || tab.url === "servo:newtab" || tab.url === SETTINGS_URL ? "" : withoutLogin(tab.url);
+  const addressOf = tab => onItsWay(tab) ? withoutLogin(onItsWay(tab)) : !tab?.url || tab.url === "servo:newtab" || tab.url === SETTINGS_URL || tab.loading && tab.bound && tab.url === "about:blank" ? "" : withoutLogin(tab.url);
   const withoutLogin = url => url.replace(/^(https?:\/\/)[^\/?#]*@/, "$1");
   const titleOf = tab => tab.url === SETTINGS_URL ? "Settings" : tab.url === "servo:newtab" ? "New tab" : tab.loading && tab.url === "about:blank" ? (tab.pending || tab.bound || "").replace(/^https?:\/\/([^\/?#]*@)?/, "") || "Loading" : seen(tab.title) || addressOf(tab) || "New tab";
   // A title of invisible characters would leave the tab blank.
@@ -1263,7 +1290,6 @@
   }
   // The route map is drawn a row at a time: each row holds its own station and the pieces of
   // line that pass through it, so the map scrolls and folds with the list.
-  const column = depth => 14 + 16 * depth;
   // A route's colour is 3:1 on the ground. On a hovered or chosen row it moves towards the text until it is there too.
   const parts = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
   const light = rgb => rgb.map(part => part / 255).map(part => part <= .04045 ? part / 12.92 : ((part + .055) / 1.055) ** 2.4)
@@ -1284,6 +1310,8 @@
     `<svg class="rail" aria-hidden="true" width="${width}" height="30" viewBox="0 0 ${width} 30" style="width:${width}px;height:30px;--route:${colour};--route-on:${onRow(colour)}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${shapes}</svg>`;
   function stationRail(list, at, colour, current) {
     const depth = list[at].depth;
+    // A deep line gets narrow steps, so that its names keep their room.
+    const step = Math.min(16, 96 / Math.max(1, ...list.map(entry => entry.depth))), column = depth => Math.round(14 + step * depth);
     // Whether the line in a column carries on below this row: a later tab opened from the tab
     // in that column, or, for the trunk, a later tab on the trunk.
     const carriesOn = level => {
@@ -1408,7 +1436,13 @@
   const openRename = group => { renaming = group; openBar("rename", {value: group.name || suggestedName(members(group))}); };
   // In Classic a finished task gives the field back to the page's address.
   const doneNaming = () => classic ? closeBar() : openBar("root");
-  const backToRoot = () => classic ? openAddress() : openBar("root", {value: takeDraft()});
+  function backToRoot() {
+    if (classic) { openAddress(); return; }
+    const from = view === "actions" ? actionsRow : null;
+    openBar("root", {value: takeDraft()});
+    const at = from ? rows.findIndex(row => row.kind === from.kind && row.title === from.title && row.close === from.close && row.group === from.group) : -1;
+    if (at >= 0) { rowPicked = true; select(at); }
+  }
   function takeDraft() {
     const text = drafts.get(active()?.id)?.text;
     drafts.delete(active()?.id);
@@ -1752,7 +1786,7 @@
   const failure = status => {
     const code = /^Failed: HTTP ([45]\d\d)$/.exec(status)?.[1];
     return /reading a body|incomplete|decompress/i.test(status) ? "the file did not arrive complete" :
-      /Armature closed/.test(status) ? "Armature closed before the end" :
+      /Armature closed/.test(status) ? "Armature closed" :
       /os error (3|5|13|19|21|32|33)\)/.test(status) ? "the folder cannot be used" : code ? `the site answered ${code}` :
       /ssl|certificate/i.test(status) ? "the connection is not secure" : /time[d]? ?out/i.test(status) ? "the site took too long" :
       /no space|not enough space|disk full|os error (28|39|112)\)/i.test(status) ? "the disk is full" : /denied|permission|unused filename|folder/i.test(status) ? "the folder cannot be used" :
@@ -1809,12 +1843,13 @@
   }
 
   // What a right click on a row offers. Classic has a menu for it, and Chromeless lists it in the bar.
-  let actionRows = [], actionsOf = "";
+  let actionRows = [], actionsOf = "", actionsRow = null;
   function offerActions(row, element, at) {
     const list = row.menu();
     if (classic) { if (at) openMenu(list, at); else openMenuAt(element, list); return; }
     actionRows = list;
     actionsOf = row.title;
+    actionsRow = row;
     openBar("actions");
     send("focusChrome");
   }
@@ -1953,7 +1988,7 @@
     if (event.defaultPrevented || !menuKey(event) || !event.target.matches?.("input:not([type=radio]):not([type=checkbox])")) return;
     event.preventDefault();
     if (event.repeat) return;
-    const row = event.target === input && rowPicked && rows[selected];
+    const row = event.target === input && (rowPicked || !classic && !input.value) && rows[selected];
     if (row?.menu) offerActions(row, byId("row-" + selected)); else send("fieldMenu");
   }, true);
   function rowElement(row, position) {
@@ -2862,7 +2897,7 @@
       unavailable: dialog.message ? "" : "Passkeys need a browser profile that is kept between runs.",
       working: "Opening the passkey vault…",
       ready: "Passkeys are set up for this profile.",
-      setup: "Armature locks your passkeys in a file of this profile, the vault. Choose the passphrase that opens it, and keep it safe: nobody can reset it. Fair or better is accepted.",
+      setup: "Armature keeps your passkeys in a locked file, the vault. Choose the passphrase that opens it, and keep it safe: nobody can reset it. Fair or better is accepted.",
       unlock: "Enter your passkey vault passphrase.",
       create: "Save a passkey for " + (dialog.userName || "this account") + "?",
       choose: "Choose an account.",
@@ -4018,8 +4053,12 @@
       if (bar.matches(":hover")) noticeTimer = setTimeout(put, 1500); else closeBar(false);
     }, 6000);
   }
-  function noticeDownload() {
-    if (!menuFree()) return;
+  let noticeSoon = 0;
+  // The notice waits for the list that has the new file in it.
+  function noticeDownload(drawn = false) {
+    clearTimeout(noticeSoon);
+    noticeSoon = drawn ? 0 : setTimeout(noticeDownload, 400, true);
+    if (!drawn || !menuFree()) return;
     openDownloadsMenu(false, true);
     putAwayLater("downloads", 6000);
   }
@@ -4550,6 +4589,7 @@
     const tile = make("button", "home-tile");
     const glyph = make("span", "home-glyph");
     const known = entry.url && iconOf.get(iconPlace(entry.url));
+    if (entry.url && !known) askIcon(entry.url);
     tile.type = "button";
     glyph.setAttribute("aria-hidden", "true");
     if (entry.icon) {
@@ -5068,6 +5108,7 @@
   let shownTab = null;
   let shownUrl = null;
   const drafts = new Map();   // tab -> what was typed in its address field and not sent
+  const givenBack = new Map();   // tab -> the address of a stopped page, which was put back once
   // Escape drops the typed text. To look elsewhere keeps it.
   function keepDraft() {
     const tab = active();
@@ -5088,6 +5129,10 @@
     // A page can change the end of its own address at any time, and that is no reason to lose text.
     const place = url => hostOf(url) || (url || "").split(/[?#]/)[0];
     for (const [id, draft] of drafts) if (place(tabs.find(tab => tab.id === id)?.url) !== place(draft.url)) drafts.delete(id);
+    for (const {id, url, unsent} of tabs) {
+      if (unsent && givenBack.get(id) !== unsent && !drafts.has(id)) drafts.set(id, {url, text: withoutLogin(unsent)});
+      if (unsent) givenBack.set(id, unsent); else givenBack.delete(id);
+    }
     if (moved && classic) {
       if (view === "edit") send("focusChrome");
       else {
@@ -5120,8 +5165,8 @@
     // A count belongs to the page it was made on.
     if (moved || shownUrl !== active()?.url) findState = {text: "", at: 0, count: 0};
     shownUrl = active()?.url;
-    iconOf.clear();
-    for (const tab of tabs) if (tab.icon && hostOf(tab.url)) iconOf.set(iconPlace(tab.url), tab.icon);
+    for (const tab of tabs) if (tab.icon && hostOf(tab.url)) keptIcons.set(iconPlace(tab.url), tab.icon);
+    fillIcons();
     syncLines();
     if (view === "rename" && surface === "bar" && renaming && !groups.includes(renaming)) closeBar(false);
     tryAdopt();
@@ -5141,7 +5186,7 @@
       input.value = opened = addressOf(active());
       input.select();
     }
-    const fresh = moved && !classic && view === "root" && (boardHome() || (pinned && surface === "bar"));
+    const fresh = !classic && view === "root" && (moved && (boardHome() || (pinned && surface === "bar")) || !moved && boardHome() && !input.value && drafts.has(active()?.id));
     if (fresh) {
       input.value = drafts.get(active()?.id)?.text || "";
       drafts.delete(active()?.id);
@@ -5203,6 +5248,7 @@
     document.body.classList.toggle("privacy", Boolean(state.privacy));
     const [width, height] = state.window || [];
     windowWidth = width || windowWidth;
+    if (noticeSoon && state.downloads?.some(transfer => transfer.active)) setTimeout(noticeDownload, 0, true);
     if (!ownSide()) sideShut = !settings.sidebar;
     windowHeight = height || windowHeight;
     if (width) document.documentElement.style.setProperty("--bar-width", Math.min(640, width) + "px");

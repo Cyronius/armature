@@ -1404,6 +1404,7 @@ const TITLE_SETTLES: u64 = 10_000;
 
 /// How many pages of the history the interface can ask for at a time.
 const MOST_FOUND: u64 = 5_000;
+const MOST_ICONS: usize = 200;
 
 /// The last page of a tab that went into the history.
 struct Visit {
@@ -1641,6 +1642,8 @@ pub(crate) struct Chrome {
     left_unfinished: RefCell<HashSet<WebViewId>>,
     /// Tabs that came back and whose first page was stopped. They keep the address and the history.
     stopped: RefCell<HashMap<WebViewId, Rc<SavedTab>>>,
+    /// The address of a new tab's first page that was stopped, which goes back to its address field.
+    unsent: RefCell<HashMap<WebViewId, Url>>,
     /// Addresses that were files, so a step forward to them has no page to show.
     skipped_addresses: RefCell<HashSet<Url>>,
     /// Tabs that go back from a page for a file: its address and the one they return to.
@@ -1777,6 +1780,7 @@ impl Chrome {
             emptied: RefCell::default(),
             left_unfinished: RefCell::default(),
             stopped: RefCell::default(),
+            unsent: RefCell::default(),
             press_used: Cell::new(None),
             skipped_addresses: RefCell::default(),
             returns: RefCell::default(),
@@ -2381,6 +2385,7 @@ impl Chrome {
                         .or_else(|| emptied.then(|| "servo:newtab".to_owned()))),
                     "title": short_title(&view).or(kept_title),
                     "asleep": view.is_dormant() || stopped.is_some(),
+                    "unsent": self.unsent.borrow().get(&id).filter(|_| stopped.is_none()).map(shown_address),
                     "waiting": self.is_waiting(id),
                     "pending": self.navigations.borrow().get(&id)
                         .filter(|navigation| !navigation.by_page)
@@ -2457,6 +2462,9 @@ impl Chrome {
             .borrow_mut()
             .retain(|id, _| window.webview_by_id(*id).is_some());
         self.stopped
+            .borrow_mut()
+            .retain(|id, _| window.webview_by_id(*id).is_some());
+        self.unsent
             .borrow_mut()
             .retain(|id, _| window.webview_by_id(*id).is_some());
         for counts in [&self.page_tabs, &self.page_files] {
@@ -2764,6 +2772,7 @@ impl Chrome {
     pub(crate) fn navigate(&self, view: &WebView, url: Url) {
         self.page_files.borrow_mut().remove(&view.id());
         self.returns.borrow_mut().remove(&view.id());
+        self.unsent.borrow_mut().remove(&view.id());
         self.emptied.borrow_mut().remove(&view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
         self.leave_page(view.id());
@@ -2816,8 +2825,16 @@ impl Chrome {
     }
 
     /// A page starts a navigation of its tab. Returns whether it may go on.
-    pub(crate) fn page_navigates(&self, view: &WebView, url: &Url) -> bool {
-        let pressed = self.pressed_page.get() == Some(view.id()) &&
+    pub(crate) fn page_navigates(
+        &self,
+        view: &WebView,
+        opener: Option<WebViewId>,
+        url: &Url,
+    ) -> bool {
+        // The press that opened a new tab was made in the page that opened it.
+        let blank = view.url().is_none_or(|url| url.as_str() == "about:blank");
+        let of = self.pressed_page.get();
+        let pressed = (of == Some(view.id()) || blank && of.is_some() && of == opener) &&
             self.last_press
                 .get()
                 .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS);
@@ -2875,7 +2892,17 @@ impl Chrome {
     pub(crate) fn stop(&self, view: &WebView) {
         let navigation = self.navigations.borrow_mut().remove(&view.id());
         self.speakers.borrow_mut().remove(&view.id());
-        let first = navigation.is_some_and(|navigation| navigation.from.is_none());
+        // What the page that opened the tab wrote there must not stand under the stopped address.
+        let blank = view.url().is_some_and(|url| url.as_str() == "about:blank");
+        let first = navigation.as_ref().is_some_and(|navigation| {
+            navigation.from.is_none() || blank && navigation.link.is_some()
+        });
+        let empty = view
+            .url()
+            .is_none_or(|url| matches!(url.scheme(), "about" | "servo"));
+        if empty && let Some(url) = navigation.and_then(|tab| tab.asked.or(tab.link)) {
+            self.unsent.borrow_mut().insert(view.id(), url);
+        }
         let came_back = view.url().is_none() && !view.is_dormant();
         let stopped_before = self.stopped.borrow().contains_key(&view.id());
         let saved = self.tab_history.borrow().get(&view.id()).cloned().flatten();
@@ -3591,6 +3618,19 @@ impl Chrome {
                 found["most"] = json!(most);
                 found["place"] = request["place"].clone();
                 self.deliver("updateHistory", &found);
+            },
+            Some("siteIcons") if !window.is_privacy() => {
+                let data = state.browser_data.borrow();
+                let icons: serde_json::Map<_, _> = request["urls"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .take(MOST_ICONS)
+                    .filter_map(|url| url.as_str())
+                    .map(|url| (url.to_owned(), json!(data.history.icon(url))))
+                    .collect();
+                drop(data);
+                self.deliver("updateIcons", &Value::Object(icons));
             },
             Some("clearHistory") if !window.is_privacy() => {
                 for other in state.windows().iter() {

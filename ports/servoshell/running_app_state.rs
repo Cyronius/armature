@@ -828,7 +828,10 @@ impl WebViewDelegate for RunningAppState {
     }
 
     fn notify_status_text_changed(&self, webview: WebView, _status: Option<String>) {
-        self.window_for_webview(&webview).set_needs_update();
+        // A page can still speak while its window goes away.
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window.set_needs_update();
+        }
     }
 
     fn notify_history_changed(&self, webview: WebView, _entries: Vec<Url>, _current: usize) {
@@ -840,11 +843,17 @@ impl WebViewDelegate for RunningAppState {
                 .tab_history
                 .insert(webview.id(), history.map(Rc::new));
         }
-        self.window_for_webview(&webview).set_needs_update();
+        // A page can still speak while its window goes away.
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window.set_needs_update();
+        }
     }
 
     fn notify_page_title_changed(&self, webview: WebView, _: Option<String>) {
-        self.window_for_webview(&webview).set_needs_update();
+        // A page can still speak while its window goes away.
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window.set_needs_update();
+        }
     }
 
     fn notify_traversal_complete(&self, _webview: WebView, traversal_id: TraversalId) {
@@ -993,7 +1002,13 @@ impl WebViewDelegate for RunningAppState {
                 window.set_needs_update();
                 return;
             }
-            if request.is_top_level && !chrome.page_navigates(&webview, &request.url) {
+            let opener = self
+                .browser_data
+                .borrow()
+                .openers
+                .get(&webview.id())
+                .copied();
+            if request.is_top_level && !chrome.page_navigates(&webview, opener, &request.url) {
                 request.deny();
                 return;
             }
@@ -1044,7 +1059,9 @@ impl WebViewDelegate for RunningAppState {
     }
 
     fn notify_new_frame_ready(&self, webview: WebView) {
-        self.window_for_webview(&webview).set_needs_repaint();
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window.set_needs_repaint();
+        }
     }
 
     fn show_embedder_control(&self, webview: WebView, embedder_control: EmbedderControl) {
