@@ -1452,7 +1452,9 @@
     byId("bar").classList.toggle("docked", docked);
     for (const id of ["mark", "pin", "edge"]) byId(id).hidden = !docked || (id === "pin" && !roomy());
     byId("pin").setAttribute("aria-pressed", String(pinned));
-    byId("mark").setAttribute("aria-label", pinned ? "Unpin the drawer" : "Close the drawer");
+    const does = pinned ? "Unpin the drawer" : roomy() ? "Keep the drawer open" : "Close the drawer";
+    byId("mark").setAttribute("aria-label", does);
+    byId("mark").title = does;
     document.body.classList.toggle("pinned", pinned);
   }
   function closeBar(returnFocus = true) {
@@ -1511,7 +1513,8 @@
     report();
   }
   byId("mark").innerHTML = MARK;
-  byId("mark").onclick = () => pinned ? setPinned(false) : closeBar();
+  // Without room for the page beside it, the drawer cannot stay.
+  byId("mark").onclick = () => pinned || roomy() ? setPinned(!pinned) : closeBar();
   byId("pin").innerHTML = svg("drawer");
   byId("pin").onclick = () => setPinned(!pinned);
   byId("edge").onmousedown = event => {

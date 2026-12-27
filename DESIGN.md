@@ -679,7 +679,9 @@ rectangle of exactly that size.
   strip (44px), results (30px rows, scrolling), and a foot of key hints (30px).
 - **Drawer:** the same bar against the left edge, as tall as the window, 280px wide at first. The user drags its
   right edge (a 6px handle) between 220px and two thirds of the window, and it keeps that width. Its entry strip
-  wraps to two rows: the mark, back, forward, reload and the pin, then the site crumb and the field. What it
+  wraps to two rows: the mark, back, forward, reload and the pin, then the site crumb and the field. A press on
+  the mark or on the pin keeps the drawer open beside the page, and a second press frees it. Where the page has no
+  room beside it, there is no pin, and the mark closes the drawer. What it
   always offers (New tab, History, Bookmarks, Downloads, Settings, All commands) stays fixed above the foot. Below 620px of
   height only New tab, Settings and All commands do. A search row says "Search the web for", as it has no second column.
 - **Board:** covers the window. 24px at the sides and 84px above and below, 12px between tiles. Four columns when
@@ -980,8 +982,7 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 - **The bar in a narrow window:** a row keeps its title and its close button, and leaves out its site and its hints.
 - **Tabs that come back:** after a restart only the tab in front loads its page. Each other tab keeps its title and icon,
   and loads when it is selected. Until a first page answers, its area shows Ground. Stop keeps the address, and Reload
-  tries it again. A new tab whose
-  first page is stopped is a New tab again, and the address waits in its field.
+  tries it again. A new tab whose first page is stopped is a New tab again, and the address waits in its field.
 - **A group that comes back:** a reopened tab puts its closed group back where it stood.
 - **Color picker:** the field takes a code of three or six digits. For another text it says "Use #rrggbb" and stays open.
 - **Only the page in view speaks:** a page that was left, or that another page replaced, can show no message, list or
