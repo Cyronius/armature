@@ -1335,6 +1335,8 @@
 
   // `address` opens the bar on the page's address, selected. `dock` opens it as the drawer; left
   // out, the bar stays where it is, and a pinned drawer always stays docked.
+  let quietBar = false;   // the bar opened by itself, and the page kept the keyboard
+  byId("bar").addEventListener("focusin", () => { if (quietBar) { quietBar = false; render(); } });
   let listTabs = false;   // the tab switcher lists the open tabs before anything is typed
   function openBar(name, {address = "", value = "", dock = docked && surface === "bar", focus = true, mark = true, tabs = false} = {}) {
     dismissPopup();
@@ -1352,6 +1354,7 @@
     if (surface !== "bar") rowsDrawn = "";
     view = name;
     listTabs = tabs;
+    quietBar = !classic && !dock && !focus;
     pristine = Boolean(address);
     // Nothing is chosen in the list of downloads, where Enter could open or save a file.
     rowPicked = false;
@@ -1404,7 +1407,7 @@
     if (view === "closing") send("keepOpen");
     const back = nameBack;
     nameBack = null;
-    orphan = false;
+    orphan = quietBar = false;
     input.blur();
     forgetEditor();
     if (!classic && (pinned || home)) {
@@ -1544,7 +1547,7 @@
     {label: () => browser.bookmarked ? "Remove this bookmark" : "Bookmark this page", key: "Ctrl+D", icon: "star", when: () => canBookmark(), run: () => toggleBookmark()},
     {label: "History", icon: "clock", more: true, run: () => openBar("history")},
     {label: "Bookmarks", icon: "bookmark", more: true, run: () => openBar("bookmarks")},
-    {label: "Downloads", key: "Ctrl+J", icon: "download", more: true, run: () => openBar("downloads")},
+    {label: "Downloads", key: "Ctrl+J", icon: "download", more: true, now: downloadsNow, run: () => openBar("downloads")},
     {label: "Settings", icon: "settings", more: true, run: () => openSettings()},
     {label: "Change the theme", icon: "settings", run: () => openSettings("appearance")},
     {label: "Clear history", icon: "trash", when: () => canClear(), run: () => openSettings("privacy")},
@@ -1613,7 +1616,12 @@
     return {pages, count: same ? known.count : pages.length, waits: !same};
   }
   const matches = (query, ...fields) => query.split(/\s+/).every(word => fields.some(field => (field || "").toLowerCase().includes(word)));
-  const commandRow = command => ({icon: command.icon, title: labelOf(command), key: command.key, more: command.more, run: command.run});
+  const commandRow = command => ({icon: command.icon, title: labelOf(command), key: command.key, more: command.more, now: command.now?.(), run: command.run});
+  function downloadsNow() {
+    const mine = (browser.downloads || []).filter(transfer => !transfer.old), busy = mine.filter(transfer => transfer.active).length;
+    const fresh = mine.filter(transfer => transfer.finished > downloadsSeen);
+    return busy ? `${busy} under way` : fresh.some(transfer => !transfer.path) ? "Failed" : fresh.length ? `${fresh.length} finished` : "";
+  }
   const tabRow = tab => ({
     site: tab.url === SETTINGS_URL ? undefined : tab.url || "", icon: tab.url === SETTINGS_URL ? "settings" : undefined, loading: tab.loading, title: titleOf(tab), sub: hostOf(tab.url),
     key: tab.active && !dialogHeld ? "You are here" : tab.dialog ? "Waits for your answer" : "Switch to tab", close: tab.id, current: tab.active, kind: "station", waits: Boolean(tab.dialog) && (!tab.active || dialogHeld), menu: () => tabMenuRows(tab),
@@ -1722,12 +1730,13 @@
   let downloadsSeen = Date.now(), endedSeen = Date.now();
   // The tip keeps the exact words of the error.
   const failure = status => {
-    const code = /\b([45]\d\d)\b/.exec(status)?.[1];
+    const code = /^Failed: HTTP ([45]\d\d)$/.exec(status)?.[1];
     return /reading a body|incomplete|decompress/i.test(status) ? "the file did not arrive complete" :
+      /Armature closed/.test(status) ? "Armature closed before the end" :
       /os error (3|5|13|19|21|32|33)\)/.test(status) ? "the folder cannot be used" : code ? `the site answered ${code}` :
       /ssl|certificate/i.test(status) ? "the connection is not secure" : /time[d]? ?out/i.test(status) ? "the site took too long" :
       /no space|not enough space|disk full|os error (28|39|112)\)/i.test(status) ? "the disk is full" : /denied|permission|unused filename|folder/i.test(status) ? "the folder cannot be used" :
-      /dns|resolve|refused|unreachable|connecti/i.test(status) ? "no connection to the site" : "the file did not arrive complete";
+      /dns|resolve|refused|unreachable|connect/i.test(status) ? "no connection to the site" : "the file did not arrive complete";
   };
   const downloadRows = most => (browser.downloads || []).map(transfer => {
     const index = transfer.index;
@@ -2107,6 +2116,8 @@
       ["rename", "renameBookmark"].includes(view) ? ["Enter to save", "Esc to close"] :
       view === "closing" ? ["Arrows to move", "Enter to choose"] : docked ? [leave, "Arrows to move"] : ["Arrows to move", view === "downloads" ? "Enter to open or try again" : "Enter to open", ...view === "downloads" ? [] : ["Ctrl+Enter for a new tab"], leave];
     if (dialogHeld && !classic) keys.splice(0, keys.length, "This page waits for your answer", "Esc shows it");
+    if (quietBar) keys.splice(0, keys.length, "Ctrl+J to use this list");
+    byId("bar").querySelector("kbd").hidden = quietBar;
     if (browser.privacy) keys.unshift("Privacy window: only downloads are saved");
     byId("foot").replaceChildren(...(footNote ? [footNote] : list.length || view === "edit" ? keys : []).map(hint => make("span", "", hint)));
     byId("bar").classList.toggle("blank", classic && !list.length && view !== "edit");
@@ -5158,7 +5169,7 @@
       endedSeen = Math.max(...ended.map(transfer => transfer.finished));
       announce(ended.some(transfer => !transfer.path) ? "A download failed" : "Download finished");
       if (!classic && !barHeld()) {
-        tagNote = ended.some(transfer => !transfer.path) ? "A download failed, Ctrl+J shows it" : "Download finished";
+        tagNote = ended.some(transfer => !transfer.path) ? "A download failed, Ctrl+J shows it" : ended.length > 1 ? `${ended.length} downloads finished` : "Download finished: " + shortName(String(ended[0].name));
         showNote();
       }
     }
