@@ -19,6 +19,8 @@ pub(crate) struct SavedTab {
     pub(crate) url: Url,
     pub(crate) past: Vec<Url>,
     pub(crate) future: Vec<Url>,
+    /// The last title of the page, which names the tab until it loads again.
+    pub(crate) title: Option<String>,
 }
 
 fn session_url(input: &str) -> Option<Url> {
@@ -52,7 +54,12 @@ impl SavedTab {
             .take(MAX_HISTORY_EACH_WAY)
             .filter_map(|url| session_url(url.as_str()))
             .collect();
-        Some(Self { url, past, future })
+        Some(Self {
+            url,
+            past,
+            future,
+            title: None,
+        })
     }
 
     pub(super) fn read(value: &Value) -> Option<Self> {
@@ -79,6 +86,9 @@ impl SavedTab {
             url,
             past: urls("past"),
             future: urls("future"),
+            title: value["title"]
+                .as_str()
+                .map(|title| title.chars().take(300).collect()),
         })
     }
 }

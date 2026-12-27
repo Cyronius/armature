@@ -424,12 +424,10 @@ impl HeadedWindow {
     }
 
     /// `background` tells that a tab this press opens stays behind the page.
-    fn note_page_press(&self, background: bool) {
+    fn note_page_press(&self, page: WebViewId, background: bool) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             chrome.press_opens_behind.set(background);
-            chrome.page_tabs.set((0, false));
-            chrome.page_files.set((0, false));
-            chrome.last_press.set(Some(std::time::Instant::now()));
+            chrome.note_press(page);
         }
     }
 
@@ -441,7 +439,7 @@ impl HeadedWindow {
             let now = std::time::Instant::now();
             chrome.last_use.set(Some((webview.id(), now)));
         }
-        self.note_page_press(background);
+        self.note_page_press(webview.id(), background);
     }
 
     /// Switch tabs in the order the interface draws them, or in the window's own order without it.
@@ -662,7 +660,7 @@ impl HeadedWindow {
                 (keyboard_event.event.key == Key::Character(" ".into()) &&
                     !keyboard_event.event.repeat)
             {
-                self.note_page_press(false);
+                self.note_page_press(webview.id(), false);
             }
             self.pending_keyboard_events
                 .borrow_mut()
@@ -1571,6 +1569,11 @@ impl HeadedWindow {
                             )
                         {
                             let page = window.webview_by_id(view);
+                            // A question holds back this press as it holds back the pointer.
+                            if page.is_some() && self.page_held(window) {
+                                self.focus_chrome(window, true);
+                                return;
+                            }
                             if let Some(page) = &page &&
                                 req.action == accesskit::Action::Click
                             {

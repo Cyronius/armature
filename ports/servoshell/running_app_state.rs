@@ -898,7 +898,7 @@ impl WebViewDelegate for RunningAppState {
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
         if let Some(headed) = platform_window.as_headed_window() &&
             let Some(chrome) = headed.chrome().as_ref() &&
-            !chrome.may_open_tab()
+            !chrome.may_open_tab(parent_webview.id())
         {
             return;
         }
@@ -1009,7 +1009,7 @@ impl WebViewDelegate for RunningAppState {
             if let Some(headed) = window.platform_window().as_headed_window() &&
                 let Some(chrome) = headed.chrome().as_ref()
             {
-                chrome.page_downloads(self, request);
+                chrome.page_downloads(self, webview.id(), request);
                 window.set_needs_update();
                 return;
             }

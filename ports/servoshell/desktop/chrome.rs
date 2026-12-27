@@ -817,6 +817,8 @@ impl BrowserData {
                             let mut file =
                                 tempfile::NamedTempFile::new_in(path.parent().unwrap_or(&path))?;
                             serde_json::to_writer(&mut file, &value)?;
+                            // A power cut must not leave an empty file in its place.
+                            file.as_file().sync_all()?;
                             file.persist(&path)?;
                             Ok(())
                         })();
@@ -1034,9 +1036,12 @@ impl BrowserData {
             for id in window.webview_ids() {
                 live.insert(id);
                 // A tab whose first page has not answered is saved with the address it waits for.
-                let entry = self.tab_history.get(&id).cloned().unwrap_or_else(|| {
-                    let url = self.opening.get(&id)?;
-                    SavedTab::from_history(std::slice::from_ref(url), 0).map(Rc::new)
+                let stopped = headed.and_then(|headed| headed.chrome().as_ref()?.stopped_tab(id));
+                let entry = stopped.or_else(|| {
+                    self.tab_history.get(&id).cloned().unwrap_or_else(|| {
+                        let url = self.opening.get(&id)?;
+                        SavedTab::from_history(std::slice::from_ref(url), 0).map(Rc::new)
+                    })
                 });
                 // An address that is on its way is not lost either.
                 let awaited = headed.and_then(|headed| headed.chrome().as_ref()?.awaits(id));
@@ -1051,9 +1056,21 @@ impl BrowserData {
                             url,
                             past: past.unwrap_or_default(),
                             future: Vec::new(),
+                            title: None,
                         }))
                     },
-                    _ => entry,
+                    _ => {
+                        let title = window.webview_by_id(id).and_then(|view| short_title(&view));
+                        entry.map(|tab| match title {
+                            Some(title) if tab.title.as_ref() != Some(&title) => {
+                                Rc::new(SavedTab {
+                                    title: Some(title),
+                                    ..(*tab).clone()
+                                })
+                            },
+                            _ => tab,
+                        })
+                    },
                 };
                 kept.push(entry.is_some());
                 if let Some(tab) = entry {
@@ -1068,9 +1085,8 @@ impl BrowserData {
                     });
                     tabs.push(if file_is_next {
                         Rc::new(SavedTab {
-                            url: tab.url.clone(),
-                            past: tab.past.clone(),
                             future: Vec::new(),
+                            ..(*tab).clone()
                         })
                     } else {
                         tab.clone()
@@ -1623,6 +1639,8 @@ pub(crate) struct Chrome {
     emptied: RefCell<HashSet<WebViewId>>,
     /// Tabs whose page was stopped or left before it was complete.
     left_unfinished: RefCell<HashSet<WebViewId>>,
+    /// Tabs that came back and whose first page was stopped. They keep the address and the history.
+    stopped: RefCell<HashMap<WebViewId, Rc<SavedTab>>>,
     /// Addresses that were files, so a step forward to them has no page to show.
     skipped_addresses: RefCell<HashSet<Url>>,
     /// Tabs that go back from a page for a file: its address and the one they return to.
@@ -1652,12 +1670,14 @@ pub(crate) struct Chrome {
     /// The last press was a middle click or Ctrl+click, which opens a tab behind the page.
     pub(crate) press_opens_behind: Cell<bool>,
     pub(crate) last_press: Cell<Option<std::time::Instant>>,
+    /// The page of that press, as a press in one page gives nothing to another one.
+    pub(crate) pressed_page: Cell<Option<WebViewId>>,
     /// When the person last pressed a key or a button in a page, and in which one.
     pub(crate) last_use: Cell<Option<(WebViewId, std::time::Instant)>>,
     /// How many tabs pages opened since that press, and whether a notice said that they stopped.
-    pub(crate) page_tabs: Cell<(u32, bool)>,
+    pub(crate) page_tabs: RefCell<HashMap<WebViewId, (u32, bool)>>,
     /// How many files pages saved since the last press, and whether a notice said that they stopped.
-    pub(crate) page_files: Cell<(u32, bool)>,
+    pub(crate) page_files: RefCell<HashMap<WebViewId, (u32, bool)>>,
     /// Where the interface asked to be drawn.
     pub(crate) surface: Cell<Surface>,
     /// The size of the window's content area, which the interface needs to size its surfaces.
@@ -1756,6 +1776,7 @@ impl Chrome {
             asked_pages: RefCell::default(),
             emptied: RefCell::default(),
             left_unfinished: RefCell::default(),
+            stopped: RefCell::default(),
             press_used: Cell::new(None),
             skipped_addresses: RefCell::default(),
             returns: RefCell::default(),
@@ -1772,9 +1793,10 @@ impl Chrome {
             distrusted: state.browser_data.borrow().distrusted.clone(),
             dialog_pages: RefCell::new(HashMap::new()),
             last_press: Cell::new(None),
+            pressed_page: Cell::new(None),
             last_use: Cell::new(None),
-            page_tabs: Cell::new((0, false)),
-            page_files: Cell::default(),
+            page_tabs: RefCell::default(),
+            page_files: RefCell::default(),
             surface: Cell::default(),
             window_size: Cell::default(),
             lines: RefCell::new(Value::Null),
@@ -1877,8 +1899,13 @@ impl Chrome {
 
     /// Whether the tab waits for its first page, which has nothing to draw until it answers.
     pub(crate) fn waits_for_first_page(&self, view: &WebView) -> bool {
-        view.load_status() != LoadStatus::Complete &&
-            view.url().is_none_or(|url| url.as_str() == "about:blank")
+        self.stopped.borrow().contains_key(&view.id()) ||
+            view.load_status() != LoadStatus::Complete &&
+                view.url().is_none_or(|url| url.as_str() == "about:blank")
+    }
+
+    fn stopped_tab(&self, id: WebViewId) -> Option<Rc<SavedTab>> {
+        self.stopped.borrow().get(&id).cloned()
     }
 
     /// The interface has its new size, so its next frame can be shown.
@@ -1966,23 +1993,41 @@ impl Chrome {
             .is_some_and(|(id, at)| id == page && at.elapsed() < std::time::Duration::from_secs(5))
     }
 
-    /// Whether a page can open one more tab. A press starts the count again.
-    pub(crate) fn may_open_tab(&self) -> bool {
-        let limit = if self.pressed_lately() { PAGE_TABS } else { 1 };
-        let (count, told) = self.page_tabs.get();
-        let stopped = count >= limit;
-        self.page_tabs
-            .set((count.saturating_add(1), told || stopped));
-        if stopped && !told {
-            self.open_panel("tabsStopped");
-        }
-        !stopped
+    /// The person pressed something in this page, which can open tabs and save files again.
+    pub(crate) fn note_press(&self, page: WebViewId) {
+        self.last_press.set(Some(std::time::Instant::now()));
+        self.pressed_page.set(Some(page));
+        self.page_tabs.borrow_mut().remove(&page);
+        self.page_files.borrow_mut().remove(&page);
     }
 
-    fn pressed_lately(&self) -> bool {
-        self.last_press
-            .get()
-            .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS_A_MOVE)
+    /// Whether a page can open one more tab. A press starts the count again.
+    pub(crate) fn may_open_tab(&self, page: WebViewId) -> bool {
+        self.count_for_page(&self.page_tabs, page, PAGE_TABS, "tabsStopped")
+    }
+
+    /// Whether a page can do one more thing that it can do only once without a press.
+    fn count_for_page(
+        &self,
+        counts: &RefCell<HashMap<WebViewId, (u32, bool)>>,
+        page: WebViewId,
+        most: u32,
+        notice: &str,
+    ) -> bool {
+        let pressed = self.pressed_page.get() == Some(page) &&
+            self.last_press
+                .get()
+                .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS_A_MOVE);
+        let limit = if pressed { most } else { 1 };
+        let mut counts = counts.borrow_mut();
+        let (count, told) = counts.entry(page).or_default();
+        let stopped = *count >= limit;
+        *count = count.saturating_add(1);
+        let tell = stopped && !std::mem::replace(told, *told || stopped);
+        if tell {
+            self.open_panel(notice);
+        }
+        !stopped
     }
 
     pub(crate) fn show_dialog(&self, webview: WebViewId, dialog: PageDialog) {
@@ -2148,8 +2193,7 @@ impl Chrome {
                 response["accept"] == true &&
                 view != self.view.id()
             {
-                self.last_press.set(Some(std::time::Instant::now()));
-                self.page_tabs.set((0, false));
+                self.note_press(view);
                 self.press_opens_behind.set(true);
             }
             if let PageDialog::App(url, _) = &dialog &&
@@ -2183,7 +2227,7 @@ impl Chrome {
                 view.load_status() != LoadStatus::Complete &&
                     view.url().is_none_or(|url| url.as_str() == "about:blank")
             });
-            if blank && web_url(url.as_str()).is_some() {
+            if blank && web_url(url.as_str()).is_some() && !self.stopped.borrow().contains_key(id) {
                 self.navigations
                     .borrow_mut()
                     .entry(*id)
@@ -2254,14 +2298,21 @@ impl Chrome {
                     .and_then(|url| Some(format!("{}:{:?}", url.host_str()?, url.port())));
                 let mut icons = self.icons.borrow_mut();
                 let mut asleep = self.asleep.borrow_mut();
+                let saved = self.tab_history.borrow().get(&id).cloned().flatten();
+                let waits = view.load_status() != LoadStatus::Complete && view.url().is_none() ||
+                    self.stopped.borrow().contains_key(&id);
                 let kept_title = if window.is_privacy() {
                     None
-                } else if view.is_dormant() {
+                } else if let Some(saved) = saved.filter(|_| view.is_dormant() || waits) {
                     let title = asleep.entry(id).or_insert_with(|| {
                         let data = state.browser_data.borrow();
-                        let url = view.url().map(String::from).unwrap_or_default();
-                        icons.insert(id, (host.clone(), data.history.icon(&url)));
-                        data.history.title(&url).filter(|title| !title.is_empty())
+                        let url = saved.url.as_str();
+                        icons.insert(id, (host.clone(), data.history.icon(url)));
+                        saved
+                            .title
+                            .clone()
+                            .or_else(|| data.history.title(url))
+                            .filter(|title| !title.is_empty())
                     });
                     title.clone()
                 } else if view.load_status() == LoadStatus::Started {
@@ -2313,6 +2364,7 @@ impl Chrome {
                             description
                         });
                 let emptied = self.emptied.borrow().contains(&id);
+                let stopped = self.stopped_tab(id);
                 let back_to = self.returns_to(&view);
                 json!({
                     "dialog": dialog,
@@ -2323,12 +2375,12 @@ impl Chrome {
                         url.scheme() == "servo" &&
                             view.load_status() != LoadStatus::Complete &&
                             view.url().is_none_or(|url| url.as_str() == "about:blank")
-                    }).cloned().or_else(|| view.url())
+                    }).cloned().or_else(|| stopped.as_ref().map(|tab| tab.url.clone())).or_else(|| view.url())
                         .filter(|url| !(emptied && url.as_str() == "about:blank"))
                         .map(|url| shown_address(&url).to_owned())
                         .or_else(|| emptied.then(|| "servo:newtab".to_owned()))),
                     "title": short_title(&view).or(kept_title),
-                    "asleep": view.is_dormant(),
+                    "asleep": view.is_dormant() || stopped.is_some(),
                     "waiting": self.is_waiting(id),
                     "pending": self.navigations.borrow().get(&id)
                         .filter(|navigation| !navigation.by_page)
@@ -2336,6 +2388,7 @@ impl Chrome {
                         .or_else(|| opening.get(&id).filter(|url| {
                             url.scheme() != "servo" &&
                                 !emptied &&
+                                stopped.is_none() &&
                                 view.load_status() != LoadStatus::Complete &&
                                 view.url().is_none_or(|url| url.as_str() == "about:blank")
                         }))
@@ -2403,6 +2456,14 @@ impl Chrome {
         self.asleep
             .borrow_mut()
             .retain(|id, _| window.webview_by_id(*id).is_some());
+        self.stopped
+            .borrow_mut()
+            .retain(|id, _| window.webview_by_id(*id).is_some());
+        for counts in [&self.page_tabs, &self.page_files] {
+            counts
+                .borrow_mut()
+                .retain(|id, _| window.webview_by_id(*id).is_some());
+        }
         let free = self.unanswered.get() == 0;
         if free && *self.last_state.borrow() != current {
             self.deliver_state("updateChrome", &current);
@@ -2494,7 +2555,11 @@ impl Chrome {
             let now = now_millis();
             if visits.get(id).is_none_or(|last| last.url != url) {
                 let press = self.last_press.get().filter(|press| {
-                    press.elapsed() < PRESS_EXPLAINS_A_MOVE && Some(*press) != self.press_used.get()
+                    press.elapsed() < PRESS_EXPLAINS_A_MOVE &&
+                        Some(*press) != self.press_used.get() &&
+                        self.pressed_page
+                            .get()
+                            .is_some_and(|page| page.to_string() == *id)
                 });
                 let asked = self.asked_pages.borrow_mut().remove(id);
                 if !asked && press.is_some() {
@@ -2589,8 +2654,11 @@ impl Chrome {
             let navigations = self.navigations.borrow();
             super::session::reopenable_url(navigations.get(&view.id())?.asked.as_ref()?.as_str())
         };
-        let shown = view
-            .url()
+        let stopped = self.stopped_tab(view.id());
+        let shown = stopped
+            .as_ref()
+            .map(|tab| tab.url.clone())
+            .or_else(|| view.url())
             .and_then(|url| super::session::reopenable_url(url.as_str()));
         // A tab that was on its way comes back at the address that was asked for.
         if let Some(url) = asked().or_else(|| shown.clone()) {
@@ -2598,7 +2666,8 @@ impl Chrome {
             if closed.len() >= MAX_CLOSED_TABS {
                 closed.remove(0);
             }
-            let saved = self.tab_history.borrow().get(&view.id()).cloned().flatten();
+            let saved =
+                stopped.or_else(|| self.tab_history.borrow().get(&view.id()).cloned().flatten());
             let past = saved.as_ref().map(|tab| tab.past.clone());
             let tab = saved.filter(|tab| tab.url == url).unwrap_or_else(|| {
                 let mut past = past.unwrap_or_default();
@@ -2607,6 +2676,7 @@ impl Chrome {
                     url,
                     past,
                     future: Vec::new(),
+                    title: None,
                 })
             });
             closed.push(ClosedTab {
@@ -2641,20 +2711,22 @@ impl Chrome {
             }
             return;
         }
-        let mut batch = None;
+        let (mut batch, mut front) = (None, None);
         loop {
             let closed = self
                 .recently_closed
                 .borrow_mut()
                 .pop_if(|closed| batch.is_none_or(|batch| batch != 0 && closed.batch == batch));
             let Some(closed) = closed else {
-                return;
+                break;
             };
             batch = Some(closed.batch);
-            let view = window.create_and_activate_toplevel_webview(
+            // Only the tab that was in front loads its page, and it closed last.
+            let view = window.create_toplevel_webview(
                 state.clone(),
                 crate::window::TopLevelWebViewCreationRequest::Restored(closed.tab),
             );
+            front.get_or_insert(view.id());
             self.reopened.borrow_mut().insert(view.id(), closed.id);
             let before = window.webview_ids().get(closed.at).copied();
             window
@@ -2662,9 +2734,16 @@ impl Chrome {
                 .borrow_mut()
                 .move_before(view.id(), before);
         }
+        if let Some(front) = front {
+            window.activate_webview(front);
+        }
     }
 
     pub(crate) fn reload(&self, view: &WebView) {
+        if let Some(tab) = self.stopped_tab(view.id()) {
+            self.navigate(view, tab.url.clone());
+            return;
+        }
         self.leave_page(view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
         self.navigations
@@ -2683,7 +2762,7 @@ impl Chrome {
 
     /// Load an address in a tab, in place of one that is still on its way.
     pub(crate) fn navigate(&self, view: &WebView, url: Url) {
-        self.page_files.set((0, false));
+        self.page_files.borrow_mut().remove(&view.id());
         self.returns.borrow_mut().remove(&view.id());
         self.emptied.borrow_mut().remove(&view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
@@ -2738,10 +2817,10 @@ impl Chrome {
 
     /// A page starts a navigation of its tab. Returns whether it may go on.
     pub(crate) fn page_navigates(&self, view: &WebView, url: &Url) -> bool {
-        let pressed = self
-            .last_press
-            .get()
-            .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS);
+        let pressed = self.pressed_page.get() == Some(view.id()) &&
+            self.last_press
+                .get()
+                .is_some_and(|press| press.elapsed() < PRESS_EXPLAINS);
         let mut navigations = self.navigations.borrow_mut();
         if !pressed {
             // A page that moves by itself must not get in the way of the address that was asked for.
@@ -2796,8 +2875,17 @@ impl Chrome {
     pub(crate) fn stop(&self, view: &WebView) {
         let navigation = self.navigations.borrow_mut().remove(&view.id());
         self.speakers.borrow_mut().remove(&view.id());
+        let first = navigation.is_some_and(|navigation| navigation.from.is_none());
+        let came_back = view.url().is_none() && !view.is_dormant();
+        let stopped_before = self.stopped.borrow().contains_key(&view.id());
+        let saved = self.tab_history.borrow().get(&view.id()).cloned().flatten();
         view.stop_loading();
-        if navigation.is_some_and(|navigation| navigation.from.is_none()) {
+        if stopped_before {
+            self.left_unfinished.borrow_mut().insert(view.id());
+        } else if came_back && let Some(tab) = saved {
+            self.stopped.borrow_mut().insert(view.id(), tab);
+            self.left_unfinished.borrow_mut().insert(view.id());
+        } else if first {
             self.emptied.borrow_mut().insert(view.id());
             view.load(Url::parse("servo:newtab").expect("valid new tab URL"));
         } else {
@@ -2856,10 +2944,13 @@ impl Chrome {
         let first = navigation.get(&view.id()).is_some_and(|n| n.from.is_none());
         drop(navigation);
         // Every new tab starts with an empty page, which is not the one it waits for.
-        if first && blank {
+        if blank && (first || self.stopped.borrow().contains_key(&view.id())) {
             return;
         }
         self.messages_from(view, view.url().as_ref());
+        if !blank {
+            self.stopped.borrow_mut().remove(&view.id());
+        }
         self.left_unfinished.borrow_mut().remove(&view.id());
         self.emptied.borrow_mut().remove(&view.id());
         // The page for a file that cannot be shown never reports that it started.
@@ -2956,7 +3047,7 @@ impl Chrome {
         self.speakers.borrow_mut().remove(&view.id());
         let history = self.tab_history.borrow().get(&view.id()).cloned().flatten();
         let page = history.and_then(|tab| tab.past.last().cloned());
-        let saved = self.may_save_file();
+        let saved = self.may_save_file(view.id());
         if saved {
             self.download(window, state, page, url, None);
         }
@@ -3034,24 +3125,21 @@ impl Chrome {
 
     /// Save the file of a link with a `download` attribute. A page can start one by itself, and
     /// some more after each press.
-    pub(crate) fn page_downloads(&self, state: &RunningAppState, request: servo::DownloadRequest) {
-        if self.may_save_file() {
+    pub(crate) fn page_downloads(
+        &self,
+        state: &RunningAppState,
+        page: WebViewId,
+        request: servo::DownloadRequest,
+    ) {
+        if self.may_save_file(page) {
             self.start_download(state, request, None);
             self.open_panel("downloadStarted");
         }
     }
 
     /// Whether a page can save one more file. A notice says once that the rest were stopped.
-    fn may_save_file(&self) -> bool {
-        let limit = if self.pressed_lately() { PAGE_FILES } else { 1 };
-        let (count, told) = self.page_files.get();
-        let stopped = count >= limit;
-        self.page_files
-            .set((count.saturating_add(1), told || stopped));
-        if stopped && !told {
-            self.open_panel("filesStopped");
-        }
-        !stopped
+    fn may_save_file(&self, page: WebViewId) -> bool {
+        self.count_for_page(&self.page_files, page, PAGE_FILES, "filesStopped")
     }
 
     /// `again` is the place of a transfer that failed, which this one takes.
@@ -3407,7 +3495,6 @@ impl Chrome {
             },
             Some("openTab") => {
                 if let Some(url) = requested_url(&request, state) {
-                    self.page_files.set((0, false));
                     if request["behind"] == true {
                         let url = url.into_url();
                         let creation = crate::window::TopLevelWebViewCreationRequest::WithUrl(url);
