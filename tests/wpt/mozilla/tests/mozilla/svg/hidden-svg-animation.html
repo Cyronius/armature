@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>An animation inside an SVG element stops when the SVG element is not rendered</title>
+<link rel="help" href="https://drafts.csswg.org/css-animations-1/#animations">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+@keyframes move { from { stroke-dashoffset: 100; } to { stroke-dashoffset: -100; } }
+path { animation: move 1s infinite; }
+</style>
+<div id="holder"><svg><g><path d="M2 2H9"/></g></svg></div>
+<script>
+const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+const count = () => document.getAnimations().length;
+
+promise_test(async () => {
+  await frames();
+  assert_equals(count(), 1, "shown");
+  holder.style.display = "none";
+  await frames();
+  assert_equals(count(), 0, "hidden");
+  holder.style.display = "";
+  await frames();
+  assert_equals(count(), 1, "shown again");
+}, "Hiding the parent of an SVG element stops the animations inside it");
+</script>

@@ -62,7 +62,7 @@ use crate::dom::element::Element;
 use crate::dom::event::Event;
 use crate::dom::node::{Node, NodeDamage, NodeTraits, from_untrusted_node_address};
 use crate::dom::transitionevent::TransitionEvent;
-use crate::dom::types::Animation as DomAnimation;
+use crate::dom::types::{Animation as DomAnimation, SVGSVGElement};
 use crate::dom::window::Window;
 use crate::event_loop::script_thread::with_script_thread;
 
@@ -782,14 +782,9 @@ impl AnimationManager {
         {
             let rooted_nodes = self.rooted_animation_nodes.borrow();
             for (key, set) in sets.iter_mut() {
-                // Elements inside an SVG element have no box, but they are rendered by it.
                 if rooted_nodes.get(&NoTrace(key.node)).is_some_and(|node| {
                     !node.is_being_rendered_or_delegates_rendering(key.pseudo_element) &&
-                        !node.downcast::<Element>().is_some_and(|element| {
-                            *element.namespace() == ns!(svg) &&
-                                node.GetParentElement()
-                                    .is_some_and(|parent| *parent.namespace() == ns!(svg))
-                        })
+                        !is_rendered_by_svg_ancestor(node)
                 }) {
                     set.cancel_all_animations();
                 }
@@ -1511,6 +1506,27 @@ pub(crate) struct TransitionOrAnimationEvent {
     pub(crate) property_or_animation_name: String,
     /// The elapsed time property to send with this transition event.
     pub(crate) elapsed_time: f64,
+}
+
+/// Elements inside an SVG element have no box, but they are rendered by the outermost one.
+fn is_rendered_by_svg_ancestor(node: &Node) -> bool {
+    let is_svg = |element: &DomRoot<Element>| *element.namespace() == ns!(svg);
+    if !node
+        .downcast::<Element>()
+        .is_some_and(|element| *element.namespace() == ns!(svg))
+    {
+        return false;
+    }
+    std::iter::successors(node.GetParentElement().filter(is_svg), |parent| {
+        parent.upcast::<Node>().GetParentElement().filter(is_svg)
+    })
+    .last()
+    .is_some_and(|outermost| {
+        !outermost.is::<SVGSVGElement>() ||
+            outermost
+                .upcast::<Node>()
+                .is_being_rendered_or_delegates_rendering(None)
+    })
 }
 
 /// Inserts [opaque_node] into [rooted_nodes], if it isn't already present. This should be
