@@ -806,7 +806,7 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
   bookmark star at its end, as 26px buttons, each shown only when it applies. Focus: the border turns Accent and
   gains a 1px Accent ring. The site button turns into the spinner while the page loads. A sign-in written into an
   address is never shown. Text that was typed and not sent stays with its tab when another tab is shown or the
-  person looks elsewhere; Escape drops it. While it stands there the search icon takes the place of the site's lock
+  person looks elsewhere; Escape or a new page drops it. While it stands there the search icon takes the place of the site's lock
   and the star is away, since both speak of the page. A long host is cut at its start, so its end, which says whose site it is,
   stays in view. While the page is zoomed, its level stands before the star as a pill that zooms back. A site whose
   certificate was refused and then accepted by hand gets the information icon in Attention, never the lock.

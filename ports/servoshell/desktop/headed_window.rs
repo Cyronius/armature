@@ -373,6 +373,14 @@ impl HeadedWindow {
         })
     }
 
+    fn can_step(&self, view: &WebView, back: bool) -> bool {
+        match self.chrome.borrow().as_ref() {
+            Some(chrome) => chrome.can_step(view, back),
+            None if back => view.can_go_back(),
+            None => view.can_go_forward(),
+        }
+    }
+
     /// Whether the interface shows something for the active tab that needs the keyboard.
     fn page_has_dialog(&self, window: &ServoShellWindow) -> bool {
         window.active_webview().is_some_and(|view| {
@@ -868,7 +876,7 @@ impl HeadedWindow {
                 active_webview.toggle_webrender_debugging(WebRenderDebugOption::Profiler);
             })
             .shortcut(CMD_OR_ALT, Key::Named(NamedKey::ArrowRight), || {
-                if !active_webview.can_go_forward() {
+                if !self.can_step(&active_webview, false) {
                     return;
                 }
                 self.dismiss_embedder_controls_for_webview(active_webview.id());
@@ -883,7 +891,7 @@ impl HeadedWindow {
                 },
             )
             .shortcut(CMD_OR_ALT, Key::Named(NamedKey::ArrowLeft), || {
-                if !active_webview.can_go_back() {
+                if !self.can_step(&active_webview, true) {
                     return;
                 }
                 self.dismiss_embedder_controls_for_webview(active_webview.id());

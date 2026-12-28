@@ -1644,6 +1644,10 @@ pub(crate) struct Chrome {
     stopped: RefCell<HashMap<WebViewId, Rc<SavedTab>>>,
     /// The address of a new tab's first page that was stopped, which goes back to its address field.
     unsent: RefCell<HashMap<WebViewId, Url>>,
+    /// How many documents each tab loaded, which tells a new page from one that renames itself.
+    loads: RefCell<HashMap<WebViewId, u32>>,
+    /// Tabs that go back (or forward) as soon as the engine knows their restored history.
+    late_steps: RefCell<HashMap<WebViewId, bool>>,
     /// Addresses that were files, so a step forward to them has no page to show.
     skipped_addresses: RefCell<HashSet<Url>>,
     /// Tabs that go back from a page for a file: its address and the one they return to.
@@ -1781,6 +1785,8 @@ impl Chrome {
             left_unfinished: RefCell::default(),
             stopped: RefCell::default(),
             unsent: RefCell::default(),
+            loads: RefCell::default(),
+            late_steps: RefCell::default(),
             press_used: Cell::new(None),
             skipped_addresses: RefCell::default(),
             returns: RefCell::default(),
@@ -2247,6 +2253,17 @@ impl Chrome {
         }
         self.tab_history
             .replace(state.browser_data.borrow().tab_history.clone());
+        let late = std::mem::take(&mut *self.late_steps.borrow_mut());
+        for (id, back) in late {
+            let Some(view) = window.webview_by_id(id) else {
+                continue;
+            };
+            if view.url().is_some() && self.can_step(&view, back) {
+                self.step(&view, back);
+            } else if self.stopped.borrow().contains_key(&id) {
+                self.late_steps.borrow_mut().insert(id, back);
+            }
+        }
         self.navigations.borrow_mut().retain(|id, navigation| {
             window.webview_by_id(*id).is_some() && navigation.started.elapsed() < NAVIGATION_LIMIT
         });
@@ -2410,8 +2427,9 @@ impl Chrome {
                         view.url().is_some_and(|url| self.failed.borrow().get(&id).is_some_and(|failed| failed.contains(&url))),
                     "checked": !self.unchecked.borrow().contains(&id),
                     "zoom": (view.page_zoom() * 100.0).round(),
-                    "back": view.can_go_back(),
-                    "forward": view.can_go_forward() && !self.file_is_next(id),
+                    "loads": self.loads.borrow().get(&id).copied().unwrap_or_default(),
+                    "back": self.can_step(&view, true),
+                    "forward": self.can_step(&view, false) && !self.file_is_next(id),
                     "opener": openers.get(&id).map(|opener| opener.to_string()),
                     "was": self.reopened.borrow().get(&id),
                     "icon": icon,
@@ -2465,6 +2483,9 @@ impl Chrome {
             .borrow_mut()
             .retain(|id, _| window.webview_by_id(*id).is_some());
         self.unsent
+            .borrow_mut()
+            .retain(|id, _| window.webview_by_id(*id).is_some());
+        self.loads
             .borrow_mut()
             .retain(|id, _| window.webview_by_id(*id).is_some());
         for counts in [&self.page_tabs, &self.page_files] {
@@ -2773,6 +2794,7 @@ impl Chrome {
         self.page_files.borrow_mut().remove(&view.id());
         self.returns.borrow_mut().remove(&view.id());
         self.unsent.borrow_mut().remove(&view.id());
+        self.late_steps.borrow_mut().remove(&view.id());
         self.emptied.borrow_mut().remove(&view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
         self.leave_page(view.id());
@@ -2900,12 +2922,17 @@ impl Chrome {
         let empty = view
             .url()
             .is_none_or(|url| matches!(url.scheme(), "about" | "servo"));
-        if empty && let Some(url) = navigation.and_then(|tab| tab.asked.or(tab.link)) {
-            self.unsent.borrow_mut().insert(view.id(), url);
-        }
         let came_back = view.url().is_none() && !view.is_dormant();
         let stopped_before = self.stopped.borrow().contains_key(&view.id());
         let saved = self.tab_history.borrow().get(&view.id()).cloned().flatten();
+        // A restored tab keeps its address by itself.
+        if empty &&
+            !stopped_before &&
+            !(came_back && saved.is_some()) &&
+            let Some(url) = navigation.and_then(|tab| tab.asked.or(tab.link))
+        {
+            self.unsent.borrow_mut().insert(view.id(), url);
+        }
         view.stop_loading();
         if stopped_before {
             self.left_unfinished.borrow_mut().insert(view.id());
@@ -2920,17 +2947,38 @@ impl Chrome {
         }
     }
 
+    /// The engine knows the history of a restored tab only after its first page answered.
+    pub(crate) fn can_step(&self, view: &WebView, back: bool) -> bool {
+        if view.url().is_none() &&
+            let Some(Some(saved)) = self.tab_history.borrow().get(&view.id())
+        {
+            return !(if back { &saved.past } else { &saved.future }).is_empty();
+        }
+        if back {
+            view.can_go_back()
+        } else {
+            view.can_go_forward()
+        }
+    }
+
+    fn count_load(&self, id: WebViewId) {
+        let mut loads = self.loads.borrow_mut();
+        let count = loads.entry(id).or_default();
+        *count = count.wrapping_add(1);
+    }
+
     /// Go one step back or forward in a tab's history, which also stops a page on its way.
     pub(crate) fn step(&self, view: &WebView, back: bool) {
         if back && self.returns_to(view).is_some() {
             return;
         }
         // A key does no more than its button, which is off when there is nowhere to go.
-        if !(if back {
-            view.can_go_back()
-        } else {
-            view.can_go_forward()
-        }) {
+        if !self.can_step(view, back) {
+            return;
+        }
+        if view.url().is_none() && !view.is_dormant() {
+            self.stop(view);
+            self.late_steps.borrow_mut().insert(view.id(), back);
             return;
         }
         self.leave_page(view.id());
@@ -2951,6 +2999,8 @@ impl Chrome {
         }
         self.messages_from(view, target.as_ref());
         self.leave_unfinished(view);
+        self.unsent.borrow_mut().remove(&view.id());
+        self.count_load(view.id());
         if back {
             view.go_back(1);
         } else {
@@ -2975,6 +3025,9 @@ impl Chrome {
             return;
         }
         self.messages_from(view, view.url().as_ref());
+        if status == LoadStatus::Started {
+            self.count_load(view.id());
+        }
         if !blank {
             self.stopped.borrow_mut().remove(&view.id());
         }

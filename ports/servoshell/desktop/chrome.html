@@ -2314,6 +2314,8 @@
         renderBoard();
       };
       head.append(grip, make("b", "", tile.id === "windows" && browser.unclean && !browser.privacy ? "Armature closed unexpectedly" : widget.title));
+      head.lastChild.setAttribute("role", "heading");
+      head.lastChild.setAttribute("aria-level", "2");
       if (tile.id === "tabs" && tabs.length > 1) {
         head.append(make("span", "note", tabs.length + " in " + groups.length + (groups.length === 1 ? " line" : " lines")));
       }
@@ -2479,7 +2481,7 @@
   }
 
   // Nothing here but the field holds text worth selecting, so a drag never starts a selection.
-  document.addEventListener("mousedown", event => { if (!(event.target instanceof HTMLInputElement)) event.preventDefault(); });
+  document.addEventListener("mousedown", event => { if (!(event.target instanceof HTMLInputElement)) event.preventDefault(); if (event.button === 0) event.target.closest?.("#settings button")?.focus(); });
 
   // Only an address may be under Enter in Downloads, where the other rows open or save files.
   const fileAddress = text => /^https?:\/\/\S+$/i.test(text) ? text : /^(localhost|[^\s:\/]+(\.[^\s:\/]+)+)(:\d+)?\/\S+$/i.test(text) ? (/^(localhost|\d+(\.\d+){3})[:\/]/i.test(text) ? "http://" : "https://") + text : "";
@@ -3871,9 +3873,10 @@
   let bookbarDrawn = "";
   function renderBookbar() {
     const bar = byId("bookbar");
+    if (bar.hidden) return;
     const list = browser.bookmarks || [];
     const signature = themeId + JSON.stringify(list) + [...iconOf].map(([host, icon]) => host + iconKey(icon)).join() + "/" + windowWidth + "/" + innerWidth;
-    if (bar.hidden || signature === bookbarDrawn) return;
+    if (signature === bookbarDrawn) return;
     bookbarDrawn = signature;
     const held = bar.contains(document.activeElement) && document.activeElement, address = held?.title;
     bar.replaceChildren();
@@ -5115,7 +5118,7 @@
   // Escape drops the typed text. To look elsewhere keeps it.
   function keepDraft() {
     const tab = active();
-    if (tab && surface === "bar" && view === "root" && !pristine && input.value.trim()) drafts.set(tab.id, {url: tab.url, text: input.value});
+    if (tab && surface === "bar" && view === "root" && !pristine && input.value.trim()) drafts.set(tab.id, {url: tab.url, loads: tab.loads, text: input.value});
   }
   let tabCount = 0;
   let drawnCount = 0, waitingCount = 0;
@@ -5131,21 +5134,26 @@
     shownTab = active()?.id ?? null;
     // A page can change the end of its own address at any time, and that is no reason to lose text.
     const place = url => hostOf(url) || (url || "").split(/[?#]/)[0];
-    for (const [id, draft] of drafts) if (place(tabs.find(tab => tab.id === id)?.url) !== place(draft.url)) drafts.delete(id);
-    for (const {id, url, unsent} of tabs) {
-      if (unsent && givenBack.get(id) !== unsent && !drafts.has(id)) drafts.set(id, {url, text: withoutLogin(unsent)});
+    const bare = url => (url || "").split("#")[0];
+    for (const [id, draft] of drafts) {
+      const tab = tabs.find(tab => tab.id === id);
+      // Another document has an address of its own, also on the same site.
+      if (place(tab?.url) !== place(draft.url) || tab.loads !== draft.loads && bare(tab.url) !== bare(draft.url)) drafts.delete(id);
+    }
+    for (const {id, url, loads, unsent} of tabs) {
+      if (unsent && givenBack.get(id) !== unsent && !drafts.has(id)) drafts.set(id, {url, loads, text: withoutLogin(unsent)});
       if (unsent) givenBack.set(id, unsent); else givenBack.delete(id);
     }
     if (moved && classic) {
       if (view === "edit") send("focusChrome");
       else {
-        if (surface === "bar" && view === "root" && !pristine && input.value.trim() && left) drafts.set(left.id, {url: left.url, text: input.value});
+        if (surface === "bar" && view === "root" && !pristine && input.value.trim() && left) drafts.set(left.id, {url: left.url, loads: left.loads, text: input.value});
         closeBar(false);
         closeMenu(false);
       }
     }
     if (moved && !classic && (surface === "bar" || boardHome()) && view === "root" && !pristine && input.value.trim() && left) {
-      drafts.set(left.id, {url: left.url, text: input.value});
+      drafts.set(left.id, {url: left.url, loads: left.loads, text: input.value});
       input.value = "";
       if (pinned && surface === "bar") openBar("root", {dock: true, focus: document.activeElement === input}); else closeBar(false);
     } else if (moved && !classic && surface === "bar" && !pinned && (left || home)) {
