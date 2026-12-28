@@ -155,23 +155,38 @@ pub fn content_process_sandbox_profile() {
 pub fn spawn_multiprocess(
     content: UnprivilegedContent,
 ) -> Result<crate::process_manager::Process, ipc_channel::IpcError> {
+    use ipc_channel::IpcError;
     use ipc_channel::ipc::{IpcOneShotServer, IpcSender};
-    // Note that this function can panic, due to process creation,
-    // avoiding this panic would require a mechanism for dealing
-    // with low-resource scenarios.
-    let (server, token) = IpcOneShotServer::<IpcSender<UnprivilegedContent>>::new()
-        .expect("Failed to create IPC one-shot server.");
 
-    let path_to_self = env::current_exe().expect("Failed to get current executor.");
+    let (server, token) = IpcOneShotServer::<IpcSender<UnprivilegedContent>>::new()?;
+
+    let path_to_self = env::current_exe().map_err(IpcError::Io)?;
     let mut child_process = process::Command::new(path_to_self);
     setup_common(&mut child_process, token);
 
-    #[allow(clippy::zombie_processes)]
-    let child = child_process
-        .spawn()
-        .expect("Failed to start unsandboxed child process!");
+    let mut child = child_process.spawn().map_err(IpcError::Io)?;
+    #[cfg(target_os = "windows")]
+    job::end_with_this_process(&child);
 
-    let (_receiver, sender) = server.accept().expect("Server failed to accept.");
+    // A child that ends before it answers would keep the server waiting for ever.
+    let (answer_sender, answer) = crossbeam_channel::bounded(1);
+    std::thread::Builder::new()
+        .name("ProcessStart".to_owned())
+        .spawn(move || {
+            let _ = answer_sender.send(server.accept());
+        })
+        .map_err(IpcError::Io)?;
+    let (_receiver, sender) = loop {
+        match answer.recv_timeout(std::time::Duration::from_millis(100)) {
+            Ok(accepted) => break accepted?,
+            Err(_) => {
+                if let Some(status) = child.try_wait().map_err(IpcError::Io)? {
+                    let what = format!("The new process ended at once ({status})");
+                    return Err(IpcError::Io(std::io::Error::other(what)));
+                }
+            },
+        }
+    };
     sender.send(content)?;
 
     Ok(crate::process_manager::Process::Unsandboxed(child))
@@ -296,5 +311,51 @@ impl CommandMethods for process::Command {
         U: AsRef<OsStr>,
     {
         self.env(key, val);
+    }
+}
+
+#[cfg(target_os = "windows")]
+#[expect(unsafe_code)]
+mod job {
+    use std::os::windows::io::AsRawHandle;
+    use std::process::Child;
+    use std::sync::OnceLock;
+
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+        SetInformationJobObject,
+    };
+
+    /// Windows closes the handle when this process ends in any way, and then ends the processes in the job.
+    static JOB: OnceLock<Option<usize>> = OnceLock::new();
+
+    fn create() -> Option<usize> {
+        // SAFETY: the structure is plain data for which zero is valid, and its size is the one given.
+        unsafe {
+            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            if job.is_null() {
+                return None;
+            }
+            let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            let set = SetInformationJobObject(
+                job,
+                JobObjectExtendedLimitInformation,
+                (&raw const limits).cast(),
+                size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            );
+            (set != 0).then_some(job as usize)
+        }
+    }
+
+    pub(super) fn end_with_this_process(child: &Child) {
+        let assigned = JOB.get_or_init(create).is_some_and(|job| {
+            // SAFETY: both handles are open.
+            unsafe { AssignProcessToJobObject(job as _, child.as_raw_handle()) != 0 }
+        });
+        if !assigned {
+            log::warn!("A page process can outlive the browser");
+        }
     }
 }

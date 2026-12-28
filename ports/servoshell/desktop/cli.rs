@@ -28,6 +28,7 @@ pub fn main() {
         },
         #[cfg(feature = "multiprocess")]
         ArgumentParsingResult::ContentProcess(token) => {
+            crate::crash_log::keep_with_parent();
             return servo::run_content_process(token);
         },
         ArgumentParsingResult::ChromeProcess(opts, preferences, servoshell_preferences) => {

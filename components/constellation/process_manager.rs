@@ -6,8 +6,10 @@ use std::process::Child;
 
 use crossbeam_channel::{Receiver, Select};
 use log::{debug, warn};
+use net_traits::pub_domains::StoragePartition;
 use profile_traits::mem::{ProfilerChan, ProfilerMsg};
 use servo_base::generic_channel::SendError;
+use servo_base::id::ScriptEventLoopId;
 
 pub enum Process {
     Unsandboxed(Child),
@@ -22,23 +24,29 @@ impl Process {
         }
     }
 
-    fn wait(&mut self) {
+    /// Wait for the end of the process, and say how it ended if the system tells.
+    fn wait(&mut self) -> Option<String> {
         match self {
-            Self::Unsandboxed(child) => {
-                let _ = child.wait();
-            },
+            Self::Unsandboxed(child) => child.wait().ok().map(|status| status.to_string()),
             Self::Sandboxed(_pid) => {
                 // TODO: use nix::waitpid() on supported platforms.
                 warn!("wait() is not yet implemented for sandboxed processes.");
+                None
             },
         }
     }
 }
 
+/// What stops working when a process ends.
+pub(crate) enum ProcessOwner {
+    EventLoop(ScriptEventLoopId),
+    ServiceWorkers(StoragePartition, bool),
+}
+
 type ProcessReceiver = Receiver<Result<(), SendError>>;
 
 pub(crate) struct ProcessManager {
-    processes: Vec<(Process, ProcessReceiver)>,
+    processes: Vec<(Process, ProcessReceiver, ProcessOwner)>,
     mem_profiler_chan: ProfilerChan,
 }
 
@@ -50,25 +58,25 @@ impl ProcessManager {
         }
     }
 
-    pub fn add(&mut self, receiver: ProcessReceiver, process: Process) {
+    pub fn add(&mut self, receiver: ProcessReceiver, process: Process, owner: ProcessOwner) {
         debug!("Adding process pid={}", process.pid());
-        self.processes.push((process, receiver));
+        self.processes.push((process, receiver, owner));
     }
 
     pub fn register<'a>(&'a self, select: &mut Select<'a>) {
-        for (_, receiver) in &self.processes {
+        for (_, receiver, _) in &self.processes {
             select.recv(receiver);
         }
     }
 
     pub fn receiver_at(&self, index: usize) -> &ProcessReceiver {
-        let (_, receiver) = &self.processes[index];
+        let (_, receiver, _) = &self.processes[index];
         receiver
     }
 
     #[servo_tracing::instrument(skip_all)]
-    pub fn remove(&mut self, index: usize) {
-        let (mut process, _) = self.processes.swap_remove(index);
+    pub fn remove(&mut self, index: usize) -> (ProcessOwner, Option<String>) {
+        let (mut process, _, owner) = self.processes.swap_remove(index);
         debug!("Removing process pid={}", process.pid());
         // Unregister this process system memory profiler
         self.mem_profiler_chan
@@ -76,6 +84,6 @@ impl ProcessManager {
                 "system-content-{}",
                 process.pid()
             )));
-        process.wait();
+        (owner, process.wait())
     }
 }

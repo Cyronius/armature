@@ -622,6 +622,16 @@ struct ChromeDelegate {
 }
 
 impl WebViewDelegate for ChromeDelegate {
+    fn notify_crashed(&self, _: WebView, reason: String, _: Option<String>) {
+        log::error!("The interface crashed: {reason}");
+        if let Some(window) = self.window.upgrade() &&
+            let Some(headed) = window.platform_window().as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref()
+        {
+            chrome.restart();
+        }
+    }
+
     fn request_navigation(&self, _: WebView, request: NavigationRequest) {
         request.deny();
     }
@@ -1719,6 +1729,17 @@ pub(crate) struct Chrome {
     speakers: RefCell<HashMap<WebViewId, Vec<(EmbedderControlId, bool)>>>,
     /// The newest menu of the interface's own fields that was handed to it.
     field_menu: Cell<u64>,
+    restarts: RefCell<Vec<std::time::Instant>>,
+}
+
+fn interface_address() -> Url {
+    // Percent encode the bundled document without form encoding's special handling of spaces.
+    use std::fmt::Write;
+    let mut data = String::from("data:text/html;charset=utf-8,");
+    for byte in INTERFACE.bytes() {
+        write!(data, "%{byte:02X}").expect("writing to a String");
+    }
+    Url::parse(&data).expect("valid chrome data URL")
 }
 
 impl Chrome {
@@ -1728,12 +1749,6 @@ impl Chrome {
         context: Rc<OffscreenRenderingContext>,
         proxy: EventLoopProxy<AppEvent>,
     ) -> Self {
-        // Percent encode the bundled document without form encoding's special handling of spaces.
-        use std::fmt::Write;
-        let mut data = String::from("data:text/html;charset=utf-8,");
-        for byte in INTERFACE.bytes() {
-            write!(data, "%{byte:02X}").expect("writing to a String");
-        }
         let messages = Rc::new(Messages::default());
         let frame_ready = Rc::new(Cell::new(true));
         let transfers = if window.is_privacy() {
@@ -1743,7 +1758,7 @@ impl Chrome {
         };
         let frames = Rc::new(Cell::new(0));
         let view = WebViewBuilder::new(state.servo(), context.clone())
-            .url(Url::parse(&data).expect("valid chrome data URL"))
+            .url(interface_address())
             .hidpi_scale_factor(window.platform_window().hidpi_scale_factor())
             .hidden_from_devtools(true)
             .delegate(Rc::new(ChromeDelegate {
@@ -1811,6 +1826,7 @@ impl Chrome {
             window_size: Cell::default(),
             lines: RefCell::new(Value::Null),
             capture: Cell::new(false),
+            restarts: RefCell::default(),
             icons: RefCell::new(HashMap::new()),
             asleep: RefCell::default(),
             transfers,
@@ -1824,6 +1840,23 @@ impl Chrome {
             speakers: RefCell::default(),
             field_menu: Cell::new(0),
         }
+    }
+
+    /// Start the interface again after its page crashed. One that crashes at once each time is left alone.
+    fn restart(&self) {
+        let mut restarts = self.restarts.borrow_mut();
+        restarts.retain(|at| at.elapsed() < std::time::Duration::from_secs(60));
+        if restarts.len() >= 3 {
+            log::error!("The interface crashed 3 times in a minute");
+            return;
+        }
+        restarts.push(std::time::Instant::now());
+        self.ready.set(false);
+        self.capture.set(false);
+        self.unanswered.set(0);
+        self.last_state.replace(Value::Null);
+        self.last_browser.replace(Value::Null);
+        self.view.load(interface_address());
     }
 
     /// Ask before a close that would lose a download. A second try soon after closes anyway.

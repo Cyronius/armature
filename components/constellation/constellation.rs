@@ -194,6 +194,8 @@ use crate::browsingcontext::{
 use crate::constellation_webview::{ConstellationWebView, OngoingHistoryTraversalRequest};
 use crate::event_loop::EventLoop;
 use crate::pipeline::Pipeline;
+#[cfg(feature = "multiprocess")]
+use crate::process_manager::ProcessOwner;
 use crate::serviceworker::ServiceWorkerUnprivilegedContent;
 use crate::session_history::{NeedsToReload, SessionHistoryChange, SessionHistoryDiff};
 
@@ -1340,9 +1342,30 @@ where
                 self.handle_request_from_background_hang_monitor(message);
             },
             #[cfg(feature = "multiprocess")]
-            Request::RemoveProcess(index) => self.process_manager.remove(index),
+            Request::RemoveProcess(index) => self.handle_process_ended(index),
             #[cfg(not(feature = "multiprocess"))]
             Request::RemoveProcess(_) => {},
+        }
+    }
+
+    /// A process that ends while it still has documents has crashed, also when it could not say so.
+    #[cfg(feature = "multiprocess")]
+    fn handle_process_ended(&mut self, index: usize) {
+        match self.process_manager.remove(index) {
+            (ProcessOwner::EventLoop(id), status) => {
+                if !self.shutting_down &&
+                    self.pipelines
+                        .values()
+                        .any(|pipeline| pipeline.event_loop.id() == id)
+                {
+                    let status = status.unwrap_or_else(|| "unknown status".to_owned());
+                    let reason = format!("The process of this page ended ({status})");
+                    self.handle_panic(Some(id), reason, None);
+                }
+            },
+            (ProcessOwner::ServiceWorkers(partition, private), _) => {
+                self.sw_managers.remove(&(partition, private));
+            },
         }
     }
 
@@ -1682,9 +1705,11 @@ where
                 }
 
                 let ctx_id = BrowsingContextId::from(webview_id);
-                let pipeline_id = match self.browsing_contexts.get(&ctx_id) {
-                    Some(ctx) => ctx.pipeline_id,
-                    None => {
+                let current = self.browsing_contexts.get(&ctx_id);
+                let pipeline_id = match current.map(|context| context.pipeline_id) {
+                    Some(pipeline_id) if self.pipelines.contains_key(&pipeline_id) => pipeline_id,
+                    // There is no document yet, or it crashed and its crash page is on the way.
+                    _ => {
                         if self.replace_first_load(webview_id, load_data) {
                             return;
                         }
@@ -3224,9 +3249,11 @@ where
                 Some(lifeline),
             );
             match content.spawn_multiprocess() {
-                Ok(process) => self
-                    .process_manager
-                    .add(receiver.route_preserving_errors(), process),
+                Ok(process) => self.process_manager.add(
+                    receiver.route_preserving_errors(),
+                    process,
+                    ProcessOwner::ServiceWorkers(partition.clone(), private),
+                ),
                 Err(error) => {
                     warn!("Failed to spawn Service Worker manager: {error}");
                     return None;
@@ -3730,6 +3757,12 @@ where
             return;
         };
 
+        // The other documents of a process that ended are gone too.
+        if opts::get().multiprocess && !self.hard_fail {
+            let id = pipeline.event_loop.id();
+            return self.handle_panic(Some(id), format!("Send failed ({error})"), None);
+        }
+
         // Treat send error the same as receiving a panic message
         self.handle_panic_in_webview(
             pipeline.webview_id,
@@ -3803,6 +3836,7 @@ where
         };
         let viewport_details = browsing_context.viewport_details;
         let pipeline_id = browsing_context.pipeline_id;
+        let is_private = browsing_context.is_private;
 
         let Some(pipeline) = self.pipelines.get(&pipeline_id) else {
             return warn!("failed pipeline is missing");
@@ -3839,7 +3873,6 @@ where
             ..old_load_data.clone()
         };
 
-        let is_private = false;
         self.new_pipeline(
             new_pipeline_id,
             browsing_context_id,
@@ -5144,10 +5177,15 @@ where
     /// Load something else in a `WebView` whose first page is still on its way, which takes that
     /// page's place in the session history. Returns `false` when there is no such page.
     fn replace_first_load(&mut self, webview_id: WebViewId, load_data: LoadData) -> bool {
+        let context = self
+            .browsing_contexts
+            .get(&BrowsingContextId::from(webview_id));
+        let crashed = context.is_some_and(|it| !self.pipelines.contains_key(&it.pipeline_id));
+        let private_context = context.is_some_and(|context| context.is_private);
         let first_load = self.webviews.get(&webview_id).and_then(|webview| {
             webview.pending_changes.iter().find(|change| {
                 change.browsing_context_id == webview_id &&
-                    change.new_browsing_context_info.is_some()
+                    (crashed || change.new_browsing_context_info.is_some())
             })
         });
         let Some(mut change) = first_load.cloned() else {
@@ -5157,7 +5195,7 @@ where
         let is_private = change
             .new_browsing_context_info
             .as_ref()
-            .is_some_and(|info| info.is_private);
+            .map_or(private_context, |info| info.is_private);
         let opener = self
             .pipelines
             .get(&old_pipeline_id)

@@ -19,8 +19,20 @@ const MOST_FRAMES: usize = 100;
 static FILE: OnceLock<PathBuf> = OnceLock::new();
 static ENTRIES: AtomicUsize = AtomicUsize::new(0);
 
+/// Tells the page processes where the profile is.
+const PROFILE: &str = "ARMATURE_CRASH_PROFILE";
+
+/// Write the crashes of a page process where the browser that started it writes its own.
+pub(crate) fn keep_with_parent() {
+    if let Some(profile) = std::env::var_os(PROFILE) {
+        keep_in(Path::new(&profile));
+    }
+}
+
 /// Write the crashes of this run to the `crashes` folder of a profile.
 pub(crate) fn keep_in(profile: &Path) {
+    // SAFETY: this runs at the start, before there are other threads.
+    unsafe { std::env::set_var(PROFILE, profile) };
     let folder = profile.join("crashes");
     forget_old(&folder, MOST_FILES - 1);
     let _ = FILE.set(folder.join(format!("crash-{}-{}.txt", seconds(), std::process::id())));

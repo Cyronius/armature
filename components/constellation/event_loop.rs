@@ -26,6 +26,8 @@ use servo_config::prefs::{self, Preferences};
 use servo_constellation_traits::ServiceWorkerManagerFactory;
 
 use crate::Constellation;
+#[cfg(feature = "multiprocess")]
+use crate::process_manager::ProcessOwner;
 
 /// <https://html.spec.whatwg.org/multipage/#event-loop>
 pub struct EventLoop {
@@ -184,7 +186,7 @@ impl EventLoop {
         let crossbeam_receiver = lifeline_receiver.route_preserving_errors();
         constellation
             .process_manager
-            .add(crossbeam_receiver, process);
+            .add(crossbeam_receiver, process, ProcessOwner::EventLoop(id));
 
         Ok(Self {
             script_chan,

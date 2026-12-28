@@ -10384,6 +10384,7 @@ dependencies = [
  "stylo_traits",
  "tracing",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
