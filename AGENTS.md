@@ -112,7 +112,8 @@ Everything goes through `./mach` (Python, run via `uv`).
   `accesskit_consumer` (AK). Each
   has a change log, `third_party/<name>.md`, whose rules tidy checks:
   - A commit touching a copy touches only that copy and its `.md` file.
-  - The subject starts with `stylo:` (or the copy's name) and the commit has a `Stylo-Change: AS-NNN`-style trailer.
+  - The scope of the subject is the copy's name (`fix(stylo): ...`) and the commit has a `Stylo-Change: AS-NNN`-style
+    trailer.
   - The `.md` entry lists every changed file.
   - Each changed spot carries a `// Armature (AS-NNN): ...` comment.
   - Servo-side follow-ups go in separate commits, and every commit must build. When a Stylo API changes, land a Servo
@@ -121,5 +122,11 @@ Everything goes through `./mach` (Python, run via `uv`).
   HTMLDialogElement::ShowModal in Gecko` or `// Ported from Ladybird LibWeb/Editing/Commands.cpp (BSD-2-Clause,
   see LICENSE_LADYBIRD)`. Ladybird's license requires its notice to be kept, so never drop that comment. Record
   ported behaviour in the per-area notes under `docs/armature/`.
-- **Commit subjects:** use `component: Imperative summary` (`script:`, `layout:`, `tests:`, `stylo:`, `README:`). Put
-  expectation updates in their own `tests:` commit.
+- **Commit messages:** use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+  `type(scope): summary`, for example `fix(script): keep a pending frame navigation`.
+  - Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `revert`.
+  - The scope is the component (`script`, `layout`, `net`, `servoshell`, `stylo`). Leave it out when none fits.
+  - The summary is an imperative phrase in lower case, without a full stop.
+  - A change that breaks an API has `!` before the colon and a `BREAKING CHANGE:` footer.
+  - Expectation updates go in their own `test(wpt):` commit.
+  - Commits before 28 December 2026 use the older `component: Summary` form. Don't rewrite them.
