@@ -1,0 +1,26 @@
+[package]
+name = "servo-webextensions"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Reads browser extensions: the manifest, the messages and the permissions."
+
+[lib]
+name = "webextensions"
+path = "lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+embedder_traits = { workspace = true }
+serde_json = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

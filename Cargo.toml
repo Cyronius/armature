@@ -6,6 +6,7 @@ members = [
     "components/media/examples",
     "components/profile_data",
     "components/svg",
+    "components/webextensions",
     "components/xpath",
     "ffi/capi",
     "ports/servoshell",
@@ -418,6 +419,7 @@ storage = { package = "servo-storage", version = "=0.7.0", path = "components/st
 storage_traits = { package = "servo-storage-traits", version = "=0.7.0", path = "components/shared/storage" }
 timers = { package = "servo-timers", version = "=0.7.0", path = "components/timers" }
 webdriver_server = { package = "servo-webdriver-server", version = "=0.7.0", path = "components/webdriver_server" }
+webextensions = { package = "servo-webextensions", version = "=0.7.0", path = "components/webextensions" }
 webgl = { package = "servo-webgl", version = "=0.7.0", path = "components/webgl", default-features = false }
 webgpu = { package = "servo-webgpu", version = "=0.7.0", path = "components/webgpu" }
 webgpu_traits = { package = "servo-webgpu-traits", version = "=0.7.0", path = "components/shared/webgpu" }

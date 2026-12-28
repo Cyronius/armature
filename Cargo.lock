@@ -11821,6 +11821,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "servo-webextensions"
+version = "0.7.0"
+dependencies = [
+ "serde_json",
+ "servo-embedder-traits",
+ "tempfile",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "servo-webgl"
 version = "0.7.0"
 dependencies = [
