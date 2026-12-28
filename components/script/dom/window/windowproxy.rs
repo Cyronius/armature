@@ -138,6 +138,9 @@ pub(crate) struct WindowProxy {
     /// <https://html.spec.whatwg.org/multipage/#is-closing>
     is_closing: Cell<bool>,
 
+    /// <https://html.spec.whatwg.org/multipage/#is-created-by-web-content>
+    is_created_by_web_content: Cell<bool>,
+
     /// If the containing `<iframe>` of this [`WindowProxy`] is from a same-origin page,
     /// this will be the [`Element`] of the `<iframe>` element in the realm of the
     /// parent page. Otherwise, it is `None`.
@@ -184,6 +187,7 @@ impl WindowProxy {
             discarded: Cell::new(false),
             disowned: Cell::new(false),
             is_closing: Cell::new(false),
+            is_created_by_web_content: Cell::new(false),
             frame_element: frame_element.map(Dom::from_ref),
             parent: parent.map(Dom::from_ref),
             delaying_load_events_mode: Cell::new(false),
@@ -386,6 +390,7 @@ impl WindowProxy {
             load_data: load_data.clone(),
             opener_webview_id: window.webview_id(),
             opener_pipeline_id: self.currently_active.get().unwrap(),
+            noopener,
             response_sender,
         };
         let constellation_msg = ScriptToConstellationMessage::CreateAuxiliaryWebView(load_info);
@@ -405,7 +410,7 @@ impl WindowProxy {
             parent_info: None,
             new_pipeline_id: response.new_pipeline_id,
             browsing_context_id: new_browsing_context_id,
-            opener: Some(self.browsing_context_id),
+            opener: (!noopener).then_some(self.browsing_context_id),
             load_data,
             viewport_details: window.viewport_details(),
             user_content_manager_id: response.user_content_manager_id,
@@ -414,6 +419,7 @@ impl WindowProxy {
                 iframe_element_referrer_policy: ReferrerPolicy::EmptyString,
             },
             frame_name: None,
+            is_created_by_web_content: true,
         };
 
         with_script_thread(|script_thread| {
@@ -425,9 +431,7 @@ impl WindowProxy {
         if !name.eq_ignore_ascii_case("_blank") && !coop_noopener {
             new_window_proxy.set_name(name);
         }
-        if noopener {
-            new_window_proxy.disown();
-        } else {
+        if !noopener {
             // After creating a new auxiliary browsing context and document,
             // the session storage is copied over.
             // See https://html.spec.whatwg.org/multipage/#the-sessionstorage-attribute
@@ -459,6 +463,16 @@ impl WindowProxy {
     /// <https://html.spec.whatwg.org/multipage/#disowned-its-opener>
     pub(crate) fn disown(&self) {
         self.disowned.set(true);
+        // The next document can load in another process, which knows only what the constellation knows.
+        if let Some(document) = self
+            .currently_active
+            .get()
+            .and_then(ScriptThread::find_document)
+        {
+            document
+                .window()
+                .send_to_constellation(ScriptToConstellationMessage::DisownOpener);
+        }
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-window-close>
@@ -892,8 +906,12 @@ impl WindowProxy {
         self.opener
     }
 
-    pub(crate) fn is_auxiliary(&self) -> bool {
-        self.opener.is_some()
+    pub(crate) fn set_created_by_web_content(&self) {
+        self.is_created_by_web_content.set(true);
+    }
+
+    pub(crate) fn is_created_by_web_content(&self) -> bool {
+        self.is_created_by_web_content.get()
     }
 
     pub(crate) fn discard_browsing_context(&self) {

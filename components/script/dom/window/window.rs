@@ -1664,11 +1664,9 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
         // Note: check the length of the "session history", as opposed to the joint session history?
         // see https://github.com/whatwg/html/issues/3734
         if let Ok(history_length) = self.History(cx).GetLength() {
-            let is_auxiliary = window_proxy.is_auxiliary();
-
             // https://html.spec.whatwg.org/multipage/#script-closable
             let is_script_closable = (self.is_top_level() && history_length == 1) ||
-                is_auxiliary ||
+                window_proxy.is_created_by_web_content() ||
                 pref!(dom_allow_scripts_to_close_windows);
 
             // TODO: rest of Step 3:
@@ -2374,7 +2372,7 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
 
         // If target is not an auxiliary browsing context that was created by a script
         // (as opposed to by an action of the user), then return.
-        if !window_proxy.is_auxiliary() {
+        if !window_proxy.is_created_by_web_content() {
             return;
         }
 

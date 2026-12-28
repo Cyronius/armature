@@ -2,6 +2,15 @@
 
 Notes on the table in the [README](../../README.md).
 
+## 28 December 2026 tabs without an opener
+
+Targeted Windows release runs of `html/browsers/the-window-object`, `html/browsers/windows`,
+`html/browsers/browsing-the-web`, `html/cross-origin-opener-policy` and `html/semantics/links`, in headless mode, with and
+without page processes, against an earlier build of the branch. `window-open-popup-behavior.html` gains 26 subtests and
+`named-lookup-scoped-to-browsing-context-group.html` passes. In `html/cross-origin-opener-policy` about 25 subtests that
+failed on Windows pass now. `coop-popup-opener-navigates.https.html` is worse: it passed only because a popup always lost
+its opener. The full-suite total is unchanged.
+
 ## 25 December 2026 focus ring after a key press
 
 Targeted Windows release runs of `css/selectors`, `css/css-ui`, `css/css-pseudo`, `focus`, `uievents`,

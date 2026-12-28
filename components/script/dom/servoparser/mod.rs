@@ -1522,8 +1522,10 @@ impl ParserContext {
                     metadata
                         .as_ref()
                         .and_then(|metadata| metadata.headers.as_deref()),
+                    &document.url(),
                 ),
                 document.origin().immutable().clone(),
+                document.is_initial_about_blank(),
             );
         }
 

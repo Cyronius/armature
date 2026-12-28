@@ -3945,6 +3945,9 @@ impl ScriptThread {
             iframe,
             incomplete.opener,
         );
+        if incomplete.is_created_by_web_content {
+            window_proxy.set_created_by_web_content();
+        }
         if let Some(name) = incomplete.frame_name {
             window_proxy.set_name(DOMString::from(name));
         }

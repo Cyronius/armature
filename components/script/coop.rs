@@ -16,8 +16,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 
 use http::HeaderMap;
+use net_traits::policy_container::{EmbedderPolicy, EmbedderPolicyValue};
 use servo_base::id::BrowsingContextId;
-use servo_url::ImmutableOrigin;
+use servo_url::{ImmutableOrigin, ServoUrl};
 
 use crate::dom::windowproxy::WindowProxy;
 
@@ -28,11 +29,15 @@ pub(crate) enum CoopValue {
     UnsafeNone,
     SameOrigin,
     SameOriginAllowPopups,
+    SameOriginPlusCoep,
 }
 
 impl CoopValue {
     /// <https://html.spec.whatwg.org/multipage/#obtain-coop>
-    pub(crate) fn from_headers(headers: Option<&HeaderMap>) -> CoopValue {
+    pub(crate) fn from_headers(headers: Option<&HeaderMap>, url: &ServoUrl) -> CoopValue {
+        if !url.is_potentially_trustworthy() {
+            return CoopValue::UnsafeNone;
+        }
         let Some(value) = headers
             .and_then(|headers| headers.get("Cross-Origin-Opener-Policy"))
             .and_then(|value| value.to_str().ok())
@@ -41,7 +46,10 @@ impl CoopValue {
         };
         // The header is a structured field token with parameters.
         match net_traits::policy_container::structured_field_token(value) {
-            Some("same-origin") => CoopValue::SameOrigin,
+            Some("same-origin") => match EmbedderPolicy::from_headers(headers).value {
+                EmbedderPolicyValue::UnsafeNone => CoopValue::SameOrigin,
+                _ => CoopValue::SameOriginPlusCoep,
+            },
             Some("same-origin-allow-popups") => CoopValue::SameOriginAllowPopups,
             _ => CoopValue::UnsafeNone,
         }
@@ -68,7 +76,9 @@ fn should_sever(
     let same_origin = opener_origin.is_some_and(|origin| origin == new_origin);
     let keeps_opener = match (opener_value, new_value) {
         (UnsafeNone, UnsafeNone) => true,
-        (SameOrigin, SameOrigin) | (SameOriginAllowPopups, SameOriginAllowPopups) => same_origin,
+        (SameOrigin, SameOrigin) |
+        (SameOriginPlusCoep, SameOriginPlusCoep) |
+        (SameOriginAllowPopups, SameOriginAllowPopups) => same_origin,
         (SameOriginAllowPopups, UnsafeNone) => true,
         _ => false,
     };
@@ -80,6 +90,7 @@ pub(crate) fn document_created(
     window_proxy: &WindowProxy,
     value: CoopValue,
     origin: ImmutableOrigin,
+    is_initial_about_blank: bool,
 ) {
     let browsing_context_id = window_proxy.browsing_context_id();
     // The policy of a frame is the one of its top-level document, which a popup that the frame
@@ -92,6 +103,17 @@ pub(crate) fn document_created(
             .cloned();
         if let Some(policy) = top_policy {
             POLICIES.lock().unwrap().insert(browsing_context_id, policy);
+        }
+        return;
+    }
+    if is_initial_about_blank {
+        // The initial document of a popup has the policy of its creator and never loses the opener.
+        let mut policies = POLICIES.lock().unwrap();
+        let opener_policy = window_proxy
+            .opener_browsing_context_id()
+            .and_then(|opener_id| policies.get(&opener_id).cloned());
+        if let Some(policy) = opener_policy {
+            policies.insert(browsing_context_id, policy);
         }
         return;
     }
@@ -130,7 +152,9 @@ pub(crate) fn forces_noopener(opener: &WindowProxy, opener_origin: &ImmutableOri
     }
     let top_id = opener.top().browsing_context_id();
     match POLICIES.lock().unwrap().get(&top_id) {
-        Some((CoopValue::SameOrigin, top_origin)) => top_origin != opener_origin,
+        Some((CoopValue::SameOrigin | CoopValue::SameOriginPlusCoep, top_origin)) => {
+            top_origin != opener_origin
+        },
         _ => false,
     }
 }

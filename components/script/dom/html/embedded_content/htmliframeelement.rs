@@ -327,6 +327,7 @@ impl HTMLIFrameElement {
                     user_content_manager_id: None,
                     target_snapshot_params,
                     frame_name: self.frozen_name.borrow().clone(),
+                    is_created_by_web_content: false,
                 };
 
                 self.pipeline_id.set(Some(new_pipeline_id));

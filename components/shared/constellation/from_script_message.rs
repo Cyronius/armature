@@ -681,6 +681,8 @@ pub struct AuxiliaryWebViewCreationRequest {
     pub opener_webview_id: WebViewId,
     /// The pipeline opener browsing context.
     pub opener_pipeline_id: PipelineId,
+    /// Whether the new page gets no opener, and with that a browsing context group of its own.
+    pub noopener: bool,
     /// Sender for the constellation’s response to our request.
     pub response_sender: GenericSender<Option<AuxiliaryWebViewCreationResponse>>,
 }
@@ -986,6 +988,8 @@ pub enum ScriptToConstellationMessage {
     /// The name of the sender's browsing context changed, which the constellation keeps for the
     /// documents that are loaded in it later.
     SetBrowsingContextName(String),
+    /// The sender's browsing context lost its opener, also for the documents that are loaded in it later.
+    DisownOpener,
     /// Abort loading after sending a LoadUrl message.
     AbortLoadUrl,
     /// <https://html.spec.whatwg.org/multipage/#downloading-hyperlinks>, with the name that the

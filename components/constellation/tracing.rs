@@ -175,6 +175,7 @@ mod from_script {
                 Self::LoadUrl(..) => target!("LoadUrl"),
                 Self::LoadUrlInBrowsingContext(..) => target!("LoadUrlInBrowsingContext"),
                 Self::SetBrowsingContextName(..) => target!("SetBrowsingContextName"),
+                Self::DisownOpener => target!("DisownOpener"),
                 Self::AbortLoadUrl => target!("AbortLoadUrl"),
                 Self::DownloadHyperlink(..) => target!("DownloadHyperlink"),
                 Self::PostMessage { .. } => target!("PostMessage"),

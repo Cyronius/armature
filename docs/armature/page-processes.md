@@ -12,6 +12,10 @@ The aim is to contain crashes, not attacks: on Windows a page process has no san
 - **A process that ends:** each process holds one end of a channel, its lifeline. When the channel closes while the event
   loop still has documents, `Constellation::handle_process_ended` gives their tabs the crash page
   (`components/default-resources/resources/crash.html`). A cross-site frame that crashes takes its whole tab with it.
+- **Tabs that links open:** a tab without an opener (`target=_blank`, a middle click, `noopener`) starts a browsing context
+  group of its own, and with it a process. A window that keeps its opener shares the process of the same site.
+- **The crash page** has the address and the sandbox flags of the page that stopped, so that its Reload works and the next
+  page can run scripts. It never gets the event loop that stopped.
 - **A load right after a crash** takes the place of the crash page (`replace_first_load`).
 - **A process that cannot start** is an error for that load only. The browser goes on.
 - **A service must outlive its pages:** the page that asked can be gone before it gets the answer. So a service in the main
@@ -36,6 +40,10 @@ The aim is to contain crashes, not attacks: on Windows a page process has no san
 - A second message to a page can come later than with one process. Tests that depend on this order:
   `navigating-across-documents/refresh/same-document-refresh.html` and
   `pagereveal/order-in-new-document-navigation-iframe.html`.
+- A page that leaves with an open request loses the request, but stays in memory for "Back". It then waits forever.
+  This is not new, but the start of a process makes it more frequent:
+  `links-created-by-a-and-area-elements/rel-opener-prevents-browsing-context-group-change.tentative.html`.
+- `cross-origin-opener-policy/resource-popup.https.html` changes from run to run.
 - `ServiceWorkerGlobalScope/unregister.https.html`: a page still finds a registration right after the worker removed it.
   Service workers are off by default.
 - Not tested in this mode: video, WebNN, speech and WebRTC (the Windows build has no media support), passkeys, the file

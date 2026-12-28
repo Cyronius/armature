@@ -102,6 +102,8 @@ pub struct NewPipelineInfo {
     pub target_snapshot_params: TargetSnapshotParams,
     /// Name of this iframe, if any
     pub frame_name: Option<String>,
+    /// <https://html.spec.whatwg.org/multipage/#is-created-by-web-content>
+    pub is_created_by_web_content: bool,
 }
 
 /// When a pipeline is closed, should its browsing context be discarded too?

@@ -187,6 +187,7 @@ pub(crate) struct InProgressLoad {
     pub(crate) target_snapshot_params: TargetSnapshotParams,
     /// Name of this iframe, if any
     pub(crate) frame_name: Option<String>,
+    pub(crate) is_created_by_web_content: bool,
 }
 
 impl InProgressLoad {
@@ -213,6 +214,7 @@ impl InProgressLoad {
             user_content_manager_id: new_pipeline_info.user_content_manager_id,
             target_snapshot_params: new_pipeline_info.target_snapshot_params,
             frame_name: new_pipeline_info.frame_name,
+            is_created_by_web_content: new_pipeline_info.is_created_by_web_content,
         }
     }
 

@@ -1071,12 +1071,16 @@ where
                 .get(&browsing_context_id)
                 .cloned()
         });
-        let (webview_hidden, webview_state) = {
+        let (webview_hidden, webview_state, is_created_by_web_content) = {
             let Some(webview) = self.webviews.get(&webview_id) else {
                 warn!("Tried to create Pipeline for unknown WebViewId: {webview_id:?}");
                 return;
             };
-            (webview.hidden(), webview.state())
+            (
+                webview.hidden(),
+                webview.state(),
+                parent_pipeline_id.is_none() && webview.is_created_by_web_content,
+            )
         };
 
         let event_loop = match self.get_or_create_event_loop_for_new_pipeline(
@@ -1105,6 +1109,7 @@ where
             user_content_manager_id,
             target_snapshot_params,
             frame_name: name,
+            is_created_by_web_content,
         };
         let pipeline = match Pipeline::spawn(new_pipeline_info, event_loop, self, webview_hidden) {
             Ok(pipeline) => pipeline,
@@ -2225,6 +2230,11 @@ where
                 if let Some(pipeline) = self.pipelines.get(&source_pipeline_id) {
                     self.browsing_context_names
                         .insert(pipeline.browsing_context_id, name);
+                }
+            },
+            ScriptToConstellationMessage::DisownOpener => {
+                if let Some(pipeline) = self.pipelines.get_mut(&source_pipeline_id) {
+                    pipeline.opener = None;
                 }
             },
             ScriptToConstellationMessage::AbortLoadUrl => {
@@ -4481,6 +4491,7 @@ where
             load_data,
             opener_webview_id,
             opener_pipeline_id,
+            noopener,
             response_sender,
         } = load_info;
 
@@ -4490,6 +4501,13 @@ where
             warn!("Opener WebView ({opener_webview_id:?}) not found for new auxiliary WebView");
             let _ = response_sender.send(None);
             return;
+        };
+        // <https://html.spec.whatwg.org/multipage/#the-rules-for-choosing-a-navigable>
+        // > If noopener is true, then set chosen to the result of creating a fresh top-level traversable.
+        let browsing_context_group = if noopener {
+            Rc::default()
+        } else {
+            browsing_context_group
         };
 
         let Some((webview_id_sender, webview_id_receiver)) = generic_channel::channel() else {
@@ -4541,7 +4559,7 @@ where
             new_pipeline_id,
             new_browsing_context_id,
             new_webview_id,
-            Some(opener_browsing_context_id),
+            (!noopener).then_some(opener_browsing_context_id),
             script_sender,
             self.paint_proxy.clone(),
             // New auxiliary WebViews start out as visible. The embedder can still
@@ -4573,6 +4591,7 @@ where
             .get(&opener_webview_id)
             .map_or(Theme::Light, |webview| webview.theme());
         new_webview.set_theme(opener_theme);
+        new_webview.is_created_by_web_content = true;
 
         new_webview.add_pending_change(SessionHistoryChange {
             webview_id: new_webview_id,
