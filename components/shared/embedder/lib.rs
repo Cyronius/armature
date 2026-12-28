@@ -55,7 +55,7 @@ use webrender_api::units::{
 pub use crate::embedder_controls::*;
 pub use crate::geolocation::*;
 pub use crate::input_events::*;
-use crate::user_contents::UserContentManagerId;
+use crate::user_contents::{UserContentManagerId, UserScriptDocument, UserScriptSource};
 pub use crate::webauthn::{WebAuthnError, WebAuthnOperation, WebAuthnRequest, WebAuthnResponse};
 pub use crate::webdriver::*;
 
@@ -582,6 +582,10 @@ pub enum EmbedderMsg {
     /// Let the embedder process a DOM Console API message.
     /// <https://developer.mozilla.org/en-US/docs/Web/API/Console_API>
     ShowConsoleApiMessage(Option<WebViewId>, ConsoleLogLevel, String),
+    /// A message that a user script sent through its port.
+    UserScriptMessage(WebViewId, UserScriptSource, String),
+    /// A document whose user scripts had a port is gone.
+    UserScriptDocumentClosed(WebViewId, UserScriptDocument),
     /// Request to the embedder to display a user interace control.
     ShowEmbedderControl(EmbedderControlId, DeviceIntRect, EmbedderControlRequest),
     /// Request to the embedder to hide a user interface control.

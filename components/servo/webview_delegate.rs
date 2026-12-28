@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use embedder_traits::user_contents::{UserScriptDocument, UserScriptSource};
 use embedder_traits::{
     AlertResponse, AllowOrDeny, AuthenticationResponse, BluetoothDeviceDescription,
     ConfirmResponse, ConsoleLogLevel, ContextMenuAction, ContextMenuElementInformation,
@@ -1173,6 +1174,13 @@ pub trait WebViewDelegate {
     /// A console message was logged by content in this [`WebView`].
     /// <https://developer.mozilla.org/en-US/docs/Web/API/Console_API>
     fn show_console_message(&self, _webview: WebView, _level: ConsoleLogLevel, _message: String) {}
+
+    /// A [`UserScript`](crate::UserScript) with a port sent a message. Answer with
+    /// [`UserContentManager::post_message`](crate::UserContentManager::post_message).
+    fn user_script_message(&self, _webview: WebView, _source: UserScriptSource, _message: String) {}
+
+    /// A document whose user scripts had a port is gone. This is not called for a [`WebView`] that is closed.
+    fn user_script_document_closed(&self, _webview: WebView, _document: UserScriptDocument) {}
 
     /// There is a new accessibility tree update from this [`WebView`].
     ///

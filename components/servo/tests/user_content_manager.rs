@@ -9,7 +9,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use net::test_util::{make_body, make_server};
-use servo::user_contents::{DocumentFilter, RunAt, UserStyleSheet};
+use servo::user_contents::{
+    DocumentFilter, RunAt, UserScriptDocument, UserScriptSource, UserStyleSheet,
+};
 use servo::{
     CreateNewWebViewRequest, JSValue, LoadStatus, RenderingContext, Servo, UserContentManager,
     UserScript, WebView, WebViewBuilder, WebViewDelegate,
@@ -346,4 +348,79 @@ fn test_user_contents_for_chosen_documents() {
     );
     assert_eq!(read("ran[0]"), text("start loading false"));
     assert_eq!(read("p.offsetWidth + ' ' + p.offsetHeight"), text("30 20"));
+}
+
+#[derive(Default)]
+struct PortDelegate {
+    messages: RefCell<Vec<(UserScriptSource, String)>>,
+    closed: RefCell<Vec<UserScriptDocument>>,
+}
+
+impl WebViewDelegate for PortDelegate {
+    fn user_script_message(&self, _: WebView, source: UserScriptSource, message: String) {
+        self.messages.borrow_mut().push((source, message));
+    }
+
+    fn user_script_document_closed(&self, _: WebView, document: UserScriptDocument) {
+        self.closed.borrow_mut().push(document);
+    }
+}
+
+#[test]
+fn test_user_script_port() {
+    let servo_test = ServoTest::new();
+    let user_content_manager = Rc::new(UserContentManager::new(servo_test.servo()));
+    let with_port = r#"{
+        const port = armaturePort;
+        port.onmessage = e => port.postMessage(e.data + " " + (e instanceof MessageEvent));
+        port.postMessage("ready");
+    }"#;
+    let without_port = "document.documentElement.dataset.port = typeof armaturePort;";
+    for script in [with_port, without_port] {
+        let script = UserScript::from(script).in_isolated_world("extension".into());
+        let script = if script.script().contains("onmessage") {
+            script.with_port()
+        } else {
+            script
+        };
+        user_content_manager.add_script(Rc::new(script));
+    }
+
+    let delegate = Rc::new(PortDelegate::default());
+    let page = "data:text/html,<!DOCTYPE html><script>
+        document.documentElement.dataset.page = typeof armaturePort + typeof UserScriptPort;</script>";
+    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
+        .user_content_manager(user_content_manager.clone())
+        .delegate(delegate.clone())
+        .url(Url::parse(page).unwrap())
+        .build();
+
+    let messages = delegate.clone();
+    servo_test.spin(move || messages.messages.borrow().is_empty());
+    let source = delegate.messages.borrow()[0].0.clone();
+    assert_eq!(source.world.as_deref(), Some("extension"));
+    assert_eq!(source.origin, "null");
+    assert!(source.is_top_level && source.url.as_str().starts_with("data:"));
+
+    // A message for another world does not arrive.
+    user_content_manager.post_message(source.document, None, "wrong".into());
+    user_content_manager.post_message(source.document, source.world, "hello".into());
+    let messages = delegate.clone();
+    servo_test.spin(move || messages.messages.borrow().len() < 2);
+    assert_eq!(delegate.messages.borrow()[1].1, "hello true");
+
+    assert_eq!(
+        evaluate_javascript(
+            &servo_test,
+            webview.clone(),
+            "document.documentElement.dataset.port + document.documentElement.dataset.page"
+        ),
+        Ok(JSValue::String("undefinedundefinedundefined".into()))
+    );
+
+    assert!(delegate.closed.borrow().is_empty());
+    webview.reload();
+    let closed = delegate.clone();
+    servo_test.spin(move || closed.closed.borrow().is_empty());
+    assert_eq!(delegate.closed.borrow()[0], source.document);
 }

@@ -161,6 +161,8 @@ pub enum UserContentManagerAction {
     RemoveUserScript(UserScriptId),
     AddUserStyleSheet(UserStyleSheet),
     RemoveUserStyleSheet(UserStyleSheetId),
+    /// Send a text to the user scripts of one world in one document.
+    PostMessage(PipelineId, Option<String>, String),
 }
 
 /// A description of a paint metric that is sent from the Servo renderer to the

@@ -1055,6 +1055,20 @@ impl ServoInner {
                     None => self.delegate.borrow().show_console_message(level, message),
                 }
             },
+            EmbedderMsg::UserScriptMessage(webview_id, source, message) => {
+                if let Some(webview) = self.get_webview_handle(webview_id) {
+                    webview
+                        .delegate()
+                        .user_script_message(webview, source, message);
+                }
+            },
+            EmbedderMsg::UserScriptDocumentClosed(webview_id, document) => {
+                if let Some(webview) = self.get_webview_handle(webview_id) {
+                    webview
+                        .delegate()
+                        .user_script_document_closed(webview, document);
+                }
+            },
             EmbedderMsg::ShowEmbedderControl(control_id, position, embedder_control_request) => {
                 if let Some(webview) = self.get_webview_handle(control_id.webview_id) {
                     if self

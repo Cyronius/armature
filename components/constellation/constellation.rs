@@ -1968,6 +1968,17 @@ where
                     },
                 );
             },
+            UserContentManagerAction::PostMessage(pipeline_id, world, message) => {
+                if let Some(pipeline) = self.pipelines.get(&pipeline_id) {
+                    let _ = pipeline
+                        .event_loop
+                        .send(ScriptThreadMessage::UserScriptMessage(
+                            pipeline_id,
+                            world,
+                            message,
+                        ));
+                }
+            },
             UserContentManagerAction::DestroyUserContentManager => {
                 self.user_contents_for_manager_id
                     .remove(&user_content_manager_id);

@@ -2077,6 +2077,14 @@ impl ScriptThread {
                     scoped,
                 );
             },
+            ScriptThreadMessage::UserScriptMessage(pipeline_id, world, message) => {
+                let window = self.documents.borrow().find_window(pipeline_id);
+                if let Some(window) = window.filter(|window| window.Document().is_fully_active()) &&
+                    let Some(port) = window.user_script_port(world.as_deref())
+                {
+                    port.receive(cx, message);
+                }
+            },
             ScriptThreadMessage::SendImageKeysBatch(pipeline_id, image_keys) => {
                 if let Some(window) = self.documents.borrow().find_window(pipeline_id) {
                     window

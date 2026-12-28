@@ -339,6 +339,7 @@ pub(crate) mod trustedtypes;
 pub(crate) use self::trustedtypes::*;
 pub(crate) mod url;
 pub(crate) use self::url::*;
+pub(crate) mod userscriptport;
 pub(crate) mod userscripts;
 pub(crate) mod values;
 pub(crate) mod visualviewport;

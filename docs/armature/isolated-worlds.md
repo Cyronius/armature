@@ -41,6 +41,16 @@ world. `UserScript::at` chooses the moment:
 Each script runs once for each document. `UserStyleSheet::as_author` ranks a style sheet as the first of the page's own.
 Without it, every rule of the page wins, as the sheet then belongs to the user origin.
 
+## Reach the embedder
+
+`UserScript::with_port` gives a script a `UserScriptPort`. While the script runs, the global variable `armaturePort` holds
+it. The engine removes the variable before another script runs, so the script must keep the object in a local variable.
+
+- `postMessage(text)` calls `WebViewDelegate::user_script_message` with the text and its source, which the engine writes.
+- `UserContentManager::post_message` sends a text to the scripts of one world in one document, as a `message` event. A
+  document that is only in the history of the tab does not get it.
+- `WebViewDelegate::user_script_document_closed` reports that a document with a port is gone.
+
 ## Rules for engine code
 
 - Do not store a raw object from the current realm in an object that a page can read without `to_jsval`.

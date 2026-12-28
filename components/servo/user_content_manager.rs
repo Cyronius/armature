@@ -4,7 +4,9 @@
 
 use std::rc::Rc;
 
-use embedder_traits::user_contents::{UserContentManagerId, UserScript, UserStyleSheet};
+use embedder_traits::user_contents::{
+    UserContentManagerId, UserScript, UserScriptDocument, UserStyleSheet,
+};
 use servo_constellation_traits::{EmbedderToConstellationMessage, UserContentManagerAction};
 
 use crate::Servo;
@@ -45,6 +47,22 @@ impl UserContentManager {
             EmbedderToConstellationMessage::UserContentManagerAction(
                 self.id,
                 UserContentManagerAction::RemoveUserScript(user_script.id()),
+            ),
+        );
+    }
+
+    /// Send a text to the port of the scripts in one world of one document. Nothing happens when
+    /// the document is gone or is not shown at this time.
+    pub fn post_message(
+        &self,
+        document: UserScriptDocument,
+        world: Option<String>,
+        message: String,
+    ) {
+        self.servo.constellation_proxy().send(
+            EmbedderToConstellationMessage::UserContentManagerAction(
+                self.id,
+                UserContentManagerAction::PostMessage(document.0, world, message),
             ),
         );
     }

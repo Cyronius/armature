@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use malloc_size_of::MallocSizeOfOps;
 use malloc_size_of_derive::MallocSizeOf;
 use serde::{Deserialize, Serialize};
+use servo_base::id::PipelineId;
 use url::Url;
 
 use crate::match_pattern::{MatchPattern, matches_glob};
@@ -193,6 +194,23 @@ pub struct UserScript {
     world: Option<String>,
     run_at: RunAt,
     filter: Option<DocumentFilter>,
+    has_port: bool,
+}
+
+/// Names one document with user scripts, until the document is gone.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+pub struct UserScriptDocument(#[doc(hidden)] pub PipelineId);
+
+/// Where a message of a [`UserScript`] comes from. The engine writes this and not the script.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct UserScriptSource {
+    pub document: UserScriptDocument,
+    /// The isolated world of the script, or `None` for the page's own world.
+    pub world: Option<String>,
+    pub url: Url,
+    /// The serialized origin of the document.
+    pub origin: String,
+    pub is_top_level: bool,
 }
 
 impl UserScript {
@@ -206,6 +224,7 @@ impl UserScript {
             world: None,
             run_at: RunAt::default(),
             filter: None,
+            has_port: false,
         }
     }
 
@@ -224,6 +243,18 @@ impl UserScript {
     #[doc(hidden)]
     pub fn filter(&self) -> Option<&DocumentFilter> {
         self.filter.as_ref()
+    }
+
+    /// Give this script a way to reach the embedder. While it runs, the global variable
+    /// `armaturePort` holds an object with `postMessage(text)` and `onmessage`.
+    pub fn with_port(mut self) -> Self {
+        self.has_port = true;
+        self
+    }
+
+    #[doc(hidden)]
+    pub fn has_port(&self) -> bool {
+        self.has_port
     }
 
     /// Returns when this `UserScript` runs.

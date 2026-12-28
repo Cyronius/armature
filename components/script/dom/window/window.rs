@@ -23,7 +23,7 @@ use content_security_policy::sandboxing_directive::SandboxingFlagSet;
 use crossbeam_channel::{Sender, unbounded};
 use cssparser::SourceLocation;
 use dom_struct::dom_struct;
-use embedder_traits::user_contents::UserScript;
+use embedder_traits::user_contents::{UserScript, UserScriptDocument};
 use embedder_traits::{
     AlertResponse, ConfirmResponse, EmbedderMsg, PromptResponse, ScriptToEmbedderChan,
     SimpleDialogRequest, Theme, UntrustedNodeAddress, ViewportDetails, WebDriverLoadStatus,
@@ -203,6 +203,7 @@ use crate::dom::svg::svggeometry;
 use crate::dom::testrunner::TestRunner;
 use crate::dom::trustedtypes::trustedtypepolicyfactory::TrustedTypePolicyFactory;
 use crate::dom::types::{FontFace, ImageBitmap, SVGSVGElement, UIEvent};
+use crate::dom::userscriptport::UserScriptPort;
 use crate::dom::visualviewport::{VisualViewport, VisualViewportChanges};
 #[cfg(feature = "webgpu")]
 use crate::dom::webgpu::identityhub::IdentityHub;
@@ -480,6 +481,8 @@ pub(crate) struct Window {
     /// The isolated worlds of this window, by name.
     isolated_worlds: RefCell<Vec<(String, WorldKey)>>,
 
+    user_script_ports: DomRefCell<Vec<Dom<UserScriptPort>>>,
+
     /// Window's GL context from application
     #[no_trace]
     player_context: WindowGLContext,
@@ -608,6 +611,13 @@ impl Window {
         #[cfg(feature = "webspeech")]
         self.stop_speech();
         self.stop_geolocation_watches();
+        if !self.user_script_ports.borrow().is_empty() {
+            self.user_script_ports.borrow_mut().clear();
+            self.send_to_embedder(EmbedderMsg::UserScriptDocumentClosed(
+                self.webview_id(),
+                UserScriptDocument(self.pipeline_id()),
+            ));
+        }
         self.as_global_scope()
             .remove_web_messaging_and_dedicated_workers_infra();
         self.current_state.set(WindowState::Zombie);
@@ -959,6 +969,20 @@ impl Window {
             key,
         ))
         .expect("A window keeps its worlds")
+    }
+
+    pub(crate) fn user_script_port(&self, world: Option<&str>) -> Option<DomRoot<UserScriptPort>> {
+        self.user_script_ports
+            .borrow()
+            .iter()
+            .find(|port| port.world() == world)
+            .map(|port| port.as_rooted())
+    }
+
+    pub(crate) fn add_user_script_port(&self, port: &UserScriptPort) {
+        self.user_script_ports
+            .borrow_mut()
+            .push(Dom::from_ref(port));
     }
 
     pub(crate) fn userscripts(&self) -> &[Rc<UserScript>] {
@@ -4549,6 +4573,7 @@ impl Window {
             paint_api,
             user_scripts,
             isolated_worlds: Default::default(),
+            user_script_ports: Default::default(),
             player_context,
             throttled: Cell::new(false),
             layout_marker: DomRefCell::new(Rc::new(Cell::new(true))),

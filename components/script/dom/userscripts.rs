@@ -2,11 +2,15 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::ffi::CStr;
 use std::rc::Rc;
 
 use embedder_traits::user_contents::{RunAt, UserScript};
 use js::context::JSContext;
-use js::realm::AutoRealm;
+use js::conversions::ToJSValConvertible;
+use js::jsval::UndefinedValue;
+use js::realm::{AutoRealm, CurrentRealm};
+use js::rust::wrappers2::{CurrentGlobalOrNull, JS_DefineProperty, JS_DeleteProperty1};
 use script_bindings::root::DomRoot;
 
 use crate::dom::bindings::inheritance::Castable;
@@ -15,6 +19,7 @@ use crate::dom::document::Document;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::html::htmlheadelement::HTMLHeadElement;
 use crate::dom::node::NodeTraits;
+use crate::dom::userscriptport::UserScriptPort;
 use crate::dom::window::Window;
 use crate::realms::enter_auto_realm;
 
@@ -44,6 +49,9 @@ fn run_scripts(cx: &mut JSContext, window: &Window, scripts: Vec<Rc<UserScript>>
             None => enter_auto_realm(cx, global_scope),
         };
         let cx = &mut realm.current_realm();
+        if user_script.has_port() {
+            set_port(cx, window, user_script.world());
+        }
         _ = global_scope.evaluate_js_on_global(
             cx,
             user_script.script().into(),
@@ -54,6 +62,35 @@ fn run_scripts(cx: &mut JSContext, window: &Window, scripts: Vec<Rc<UserScript>>
             None,
             None,
         );
+        if user_script.has_port() {
+            remove_port(cx);
+        }
+    }
+}
+
+const PORT_NAME: &CStr = c"armaturePort";
+
+/// Let the next script find its port. The name is gone before any other script runs.
+#[expect(unsafe_code)]
+fn set_port(cx: &mut CurrentRealm, window: &Window, world: Option<&str>) {
+    let port = window.user_script_port(world).unwrap_or_else(|| {
+        let port = UserScriptPort::new(cx, window, world);
+        window.add_user_script_port(&port);
+        port
+    });
+    rooted!(&in(cx) let mut value = UndefinedValue());
+    port.to_jsval(cx, value.handle_mut());
+    unsafe {
+        rooted!(&in(cx) let global = CurrentGlobalOrNull(cx));
+        JS_DefineProperty(cx, global.handle(), PORT_NAME.as_ptr(), value.handle(), 0);
+    }
+}
+
+#[expect(unsafe_code)]
+fn remove_port(cx: &mut CurrentRealm) {
+    unsafe {
+        rooted!(&in(cx) let global = CurrentGlobalOrNull(cx));
+        JS_DeleteProperty1(cx, global.handle(), PORT_NAME.as_ptr());
     }
 }
 
