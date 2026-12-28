@@ -438,6 +438,19 @@ class PackageCommands(CommandBase):
                 return e.returncode
             print("Packaged Armature into " + path.join(dir_to_msi, "Armature.exe"))
 
+            # A crash log names places in the program, and only this file can say what stands there.
+            symbols = path.join(target_dir, "servoshell.pdb")
+            if path.exists(symbols):
+                with open(binary_path, "rb") as program:
+                    headers = program.read(4096)
+                start = int.from_bytes(headers[0x3C:0x40], "little")
+                stamp = int.from_bytes(headers[start + 8 : start + 12], "little")
+                dir_to_symbols = path.join(path.dirname(target_dir), "symbols", f"{stamp:08x}")
+                os.makedirs(dir_to_symbols, exist_ok=True)
+                shutil.copy(symbols, dir_to_symbols)
+                shutil.copy(binary_path, dir_to_symbols)
+                print("Kept the symbols in " + dir_to_symbols)
+
             print("Creating ZIP")
             zip_path = path.join(dir_to_msi, "Armature.zip")
             archive_deterministically(dir_to_temp, zip_path, prepend_path="armature/")

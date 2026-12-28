@@ -40,6 +40,11 @@ pub(crate) fn panic_hook(info: &PanicHookInfo) {
         let _ = crate::backtrace::print(&mut stderr);
     }
     drop(stderr);
+    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+    crate::crash_log::note(&match info.location() {
+        Some(place) => format!("{msg}\nat {}:{}", place.file(), place.line()),
+        None => msg.to_owned(),
+    });
 
     // TODO: This shouldn't be using internal Servo options here. Perhaps this functionality should
     // move into libservo itself.

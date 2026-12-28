@@ -20,3 +20,14 @@ the main tree.
   event loop drains. The keyring is read on that thread, and the reveal check runs on a thread of its own.
 - **NSS:** application-services encrypts with NSS. On Linux the build links the system `libnss3` through `pkg-config`
   (vendored change AA-002), so the system's `nss` package is a runtime dependency.
+
+## Crash logs
+
+`ports/servoshell/crash_log.rs` writes a text file to `crashes/` in the config directory when Rust panics or, on
+Windows, when the program faults. Only the newest 20 files stay, and nothing is sent anywhere. Web addresses in the
+error are replaced with `[address]`. An error that the engine survives, such as one of a single page, is written too.
+
+Each file names the build, the thread, the error, its place in the source and the calls that led to it, as places in
+the program. `mach package` keeps the program and its symbols in `target/symbols/<build>/`. To read a log:
+
+    powershell -File support/windows/read-crash.ps1 crash-1.txt target\symbols\<build>\servoshell.exe

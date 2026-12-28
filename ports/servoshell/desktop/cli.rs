@@ -42,6 +42,9 @@ pub fn main() {
     };
 
     crate::init_tracing(servoshell_preferences.tracing_filter.as_deref());
+    if let Some(folder) = &opts.config_dir {
+        crate::crash_log::keep_in(folder);
+    }
 
     let mut owner = None;
     if servoshell_preferences.web_chrome &&
