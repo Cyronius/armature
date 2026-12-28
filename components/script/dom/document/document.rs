@@ -25,6 +25,7 @@ use data_url::mime::Mime;
 #[cfg(feature = "devtools")]
 use devtools_traits::ScriptToDevtoolsControlMsg;
 use dom_struct::dom_struct;
+use embedder_traits::user_contents::RunAt;
 use embedder_traits::{
     AllowOrDeny, AnimationState, ClipboardAction, CustomHandlersAutomationMode, EmbedderMsg, Image,
     LoadStatus, Theme,
@@ -237,6 +238,7 @@ use crate::dom::touchlist::TouchList;
 use crate::dom::trustedtypes::trustedhtml::TrustedHTML;
 use crate::dom::types::{HTMLCanvasElement, VisibilityStateEntry};
 use crate::dom::uievent::UIEvent;
+use crate::dom::userscripts::run_scripts_after_parsing;
 use crate::dom::window::Window;
 use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollingBox};
 use crate::dom::windowproxy::WindowProxy;
@@ -535,6 +537,9 @@ pub(crate) struct Document {
     asap_in_order_scripts_list: PendingInOrderScriptVec,
     /// <https://html.spec.whatwg.org/multipage/#set-of-scripts-that-will-execute-as-soon-as-possible>
     asap_scripts_set: DomRefCell<Vec<Dom<Element>>>,
+    /// The last group of user scripts that ran in this document.
+    #[no_trace]
+    user_scripts_run: Cell<Option<RunAt>>,
     /// <https://html.spec.whatwg.org/multipage/#animation-frame-callback-identifier>
     /// Current identifier of animation frame callback
     animation_frame_ident: Cell<u32>,
@@ -3103,6 +3108,7 @@ impl Document {
                 // Step 6.4. Enable the client message queue of the ServiceWorkerContainer object
                 // whose associated service worker client is the Document object's relevant settings object.
                 document.window().enable_service_worker_messages();
+                run_scripts_after_parsing(cx, &document);
 
                 // Step 6.5. Invoke WebDriver BiDi DOM content loaded with the Document's browsing context,
                 // and a new WebDriver BiDi navigation status whose id is the Document object's during-loading
@@ -3116,6 +3122,13 @@ impl Document {
             .maybe_set_tti(InteractiveFlag::DOMContentLoaded);
 
         self.wait_until_asap_scripts_have_executed();
+    }
+
+    /// Note that the user scripts for this moment run, and return the last moment before it.
+    pub(crate) fn replace_user_scripts_run(&self, run_at: RunAt) -> Option<RunAt> {
+        let last = self.user_scripts_run.get();
+        self.user_scripts_run.set(last.max(Some(run_at)));
+        last
     }
 
     fn has_finished_all_asap_scripts(&self) -> bool {
@@ -4634,6 +4647,7 @@ impl Document {
             deferred_scripts: Default::default(),
             asap_in_order_scripts_list: Default::default(),
             asap_scripts_set: Default::default(),
+            user_scripts_run: Default::default(),
             animation_frame_ident: Cell::new(0),
             animation_frame_list: DomRefCell::new(VecDeque::new()),
             running_animation_callbacks: Cell::new(false),

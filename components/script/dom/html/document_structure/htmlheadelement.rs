@@ -13,7 +13,7 @@ use crate::dom::document::Document;
 use crate::dom::html::htmlelement::HTMLElement;
 use crate::dom::node::virtualmethods::VirtualMethods;
 use crate::dom::node::{BindContext, Node};
-use crate::dom::userscripts::load_script;
+use crate::dom::userscripts::run_scripts_at_start;
 
 #[dom_struct]
 pub(crate) struct HTMLHeadElement {
@@ -58,6 +58,6 @@ impl VirtualMethods for HTMLHeadElement {
         if let Some(s) = self.super_type() {
             s.bind_to_tree(cx, context);
         }
-        load_script(self);
+        run_scripts_at_start(self);
     }
 }

@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use net::test_util::{make_body, make_server};
-use servo::user_contents::UserStyleSheet;
+use servo::user_contents::{DocumentFilter, RunAt, UserStyleSheet};
 use servo::{
     CreateNewWebViewRequest, JSValue, LoadStatus, RenderingContext, Servo, UserContentManager,
     UserScript, WebView, WebViewBuilder, WebViewDelegate,
@@ -295,4 +295,55 @@ fn test_user_script_in_isolated_world_shares_only_the_dom() {
     assert_eq!(read("box.secret"), Ok(JSValue::Undefined));
     assert_eq!(read("window.detail"), text("TypeError"));
     assert_eq!(read("read(() => box.onclick())"), text("TypeError"));
+}
+
+#[test]
+fn test_user_contents_for_chosen_documents() {
+    let servo_test = ServoTest::new();
+    let user_content_manager = Rc::new(UserContentManager::new(servo_test.servo()));
+    let filter = |pattern: &str| DocumentFilter {
+        matches: vec![pattern.parse().unwrap()],
+        ..Default::default()
+    };
+    let script = |name: &str, run_at| {
+        let script = format!(
+            "(window.ran ??= []).push('{name} ' + document.readyState + ' ' + !!document.body)"
+        );
+        UserScript::from(script).at(run_at)
+    };
+    for script in [
+        script("idle", RunAt::DocumentIdle).for_documents(filter("<all_urls>")),
+        script("end", RunAt::DocumentEnd).for_documents(filter("<all_urls>")),
+        script("start", RunAt::DocumentStart),
+        script("other", RunAt::DocumentStart).for_documents(filter("https://*/*")),
+    ] {
+        user_content_manager.add_script(Rc::new(script));
+    }
+    let url = Url::parse("https://extension.test/style.css").unwrap();
+    let sheet = |rules: &str| UserStyleSheet::new(rules.into(), url.clone()).as_author();
+    for sheet in [
+        // The type selector has the same weight in both sheets, so the later one wins.
+        sheet("p { width: 10px } p.strong { height: 20px }").for_documents(filter("<all_urls>")),
+        sheet("p { height: 99px !important }").for_documents(filter("https://*/*")),
+    ] {
+        user_content_manager.add_stylesheet(Rc::new(sheet));
+    }
+
+    let page = r#"data:text/html,<!DOCTYPE html><body><style>p { width: 30px; height: 40px }</style>
+        <p class=strong id=p></p><script>
+        new DOMParser().parseFromString("<head></head>", "text/html");
+        document.head.replaceWith(document.createElement("head"));
+        </script>"#;
+    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
+        .user_content_manager(user_content_manager)
+        .url(Url::parse(page).unwrap())
+        .build();
+    let mut read = |script: &str| evaluate_javascript(&servo_test, webview.clone(), script);
+    let text = |text: &str| Ok(JSValue::String(text.into()));
+    assert_eq!(
+        read("ran.map(entry => entry.split(' ')[0]).join()"),
+        text("start,end,idle")
+    );
+    assert_eq!(read("ran[0]"), text("start loading false"));
+    assert_eq!(read("p.offsetWidth + ' ' + p.offsetHeight"), text("30 20"));
 }

@@ -965,6 +965,12 @@ impl LayoutThread {
                 .send(ScriptThreadMessage::WebFontLoadFinished(pipeline_id, event));
         };
 
+        let mut stylist = Stylist::new(device, QuirksMode::NoQuirks);
+        for stylesheet in config.first_author_stylesheets {
+            let lock = stylesheet.0.shared_lock.clone();
+            stylist.append_stylesheet(stylesheet, &lock.read());
+        }
+
         LayoutThread {
             id: config.id,
             webview_id: config.webview_id,
@@ -987,7 +993,7 @@ impl LayoutThread {
             stacking_context_tree: Default::default(),
             top_layer: Default::default(),
             paint_api: config.paint_api,
-            stylist: Stylist::new(device, QuirksMode::NoQuirks),
+            stylist,
             resolved_images_cache: Default::default(),
             svg_subtree_cache: Default::default(),
             debug: opts::get().debug.clone(),

@@ -41,7 +41,9 @@ use devtools_traits::{
     CSSError, DevtoolScriptControlMsg, DevtoolsPageInfo, NavigationState,
     ScriptToDevtoolsControlMsg,
 };
-use embedder_traits::user_contents::{UserContentManagerId, UserContents, UserScript};
+use embedder_traits::user_contents::{
+    DocumentFilter, UserContentManagerId, UserContents, UserScript, UserStyleSheet,
+};
 use embedder_traits::{
     EmbedderControlId, EmbedderControlResponse, EmbedderMsg, FocusSequenceNumber,
     InputEventOutcome, JavaScriptEvaluationError, JavaScriptEvaluationId, MediaSessionActionType,
@@ -224,33 +226,79 @@ impl Drop for ScriptUserInteractingGuard {
 /// This is the `ScriptThread`'s version of [`UserContents`] with the difference that user
 /// stylesheets are represented as parsed `DocumentStyleSheet`s instead of simple source strings.
 struct ScriptThreadUserContents {
-    user_scripts: Rc<Vec<UserScript>>,
-    user_stylesheets: Rc<Vec<DocumentStyleSheet>>,
+    user_scripts: Vec<Rc<UserScript>>,
+    user_stylesheets: Vec<(UserStyleSheet, DocumentStyleSheet)>,
+}
+
+/// The user scripts and style sheets for one document.
+#[derive(Default)]
+struct DocumentUserContents {
+    scripts: Vec<Rc<UserScript>>,
+    stylesheets: Vec<DocumentStyleSheet>,
+    author_stylesheets: Vec<DocumentStyleSheet>,
 }
 
 impl ScriptThreadUserContents {
     fn new(user_contents: UserContents, shared_locks: &SharedRwLocks) -> Self {
         let user_stylesheets = user_contents
             .stylesheets
-            .iter()
+            .into_iter()
             .map(|user_stylesheet| {
-                DocumentStyleSheet(ServoArc::new(Stylesheet::from_str(
+                let (origin, lock) = if user_stylesheet.is_author() {
+                    (Origin::Author, &shared_locks.author)
+                } else {
+                    (Origin::User, &shared_locks.ua_or_user)
+                };
+                let parsed = DocumentStyleSheet(ServoArc::new(Stylesheet::from_str(
                     user_stylesheet.source(),
                     user_stylesheet.url().into(),
-                    Origin::User,
-                    ServoArc::new(shared_locks.ua_or_user.wrap(MediaList::empty())),
-                    shared_locks.ua_or_user.clone(),
+                    origin,
+                    ServoArc::new(lock.wrap(MediaList::empty())),
+                    lock.clone(),
                     None,
                     Some(&RustLogReporter),
                     QuirksMode::NoQuirks,
                     AllowImportRules::Yes,
-                )))
+                )));
+                (user_stylesheet, parsed)
             })
             .collect();
         Self {
-            user_scripts: Rc::new(user_contents.scripts),
-            user_stylesheets: Rc::new(user_stylesheets),
+            user_scripts: user_contents.scripts.into_iter().map(Rc::new).collect(),
+            user_stylesheets,
         }
+    }
+
+    fn for_document(
+        &self,
+        url: &ServoUrl,
+        origin: &MutableOrigin,
+        is_top_level: bool,
+    ) -> DocumentUserContents {
+        let origin = origin.immutable().ascii_serialization();
+        let applies = |filter: Option<&DocumentFilter>| {
+            filter.is_none_or(|filter| filter.applies_to(url.as_url(), &origin, is_top_level))
+        };
+        let mut contents = DocumentUserContents {
+            scripts: self
+                .user_scripts
+                .iter()
+                .filter(|script| applies(script.filter()))
+                .cloned()
+                .collect(),
+            ..Default::default()
+        };
+        for (user_stylesheet, parsed) in &self.user_stylesheets {
+            if applies(user_stylesheet.filter()) {
+                let list = if user_stylesheet.is_author() {
+                    &mut contents.author_stylesheets
+                } else {
+                    &mut contents.stylesheets
+                };
+                list.push(parsed.clone());
+            }
+        }
+        contents
     }
 }
 
@@ -3637,16 +3685,17 @@ impl ScriptThread {
             font_resolver,
         );
 
-        let (user_contents, user_stylesheets) = incomplete
+        let user_contents = incomplete
             .user_content_manager_id
             .and_then(|user_content_manager_id| {
                 self.user_contents_for_manager_id
                     .borrow()
                     .get(&user_content_manager_id)
-                    .map(|script_thread_user_contents| {
-                        (
-                            script_thread_user_contents.user_scripts.clone(),
-                            script_thread_user_contents.user_stylesheets.clone(),
+                    .map(|user_contents| {
+                        user_contents.for_document(
+                            &final_url,
+                            &origin,
+                            incomplete.parent_info.is_none(),
                         )
                     })
             })
@@ -3663,7 +3712,8 @@ impl ScriptThread {
             time_profiler_chan: self.senders.time_profiler_sender.clone(),
             paint_api: self.paint_api.clone(),
             viewport_details: incomplete.viewport_details,
-            user_stylesheets,
+            user_stylesheets: Rc::new(user_contents.stylesheets),
+            first_author_stylesheets: user_contents.author_stylesheets,
             theme: incomplete.webview_state.theme.get(),
             embedder_chan: self.senders.pipeline_to_embedder_sender.clone(),
         };
@@ -3727,7 +3777,7 @@ impl ScriptThread {
                     self.unminify_js,
                     self.unminify_css,
                     self.local_script_source.clone(),
-                    user_contents,
+                    user_contents.scripts,
                     self.player_context.clone(),
                     #[cfg(feature = "webgpu")]
                     self.gpu_id_hub.clone(),

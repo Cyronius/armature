@@ -299,6 +299,8 @@ pub struct LayoutConfig {
     pub paint_api: CrossProcessPaintApi,
     pub viewport_details: ViewportDetails,
     pub user_stylesheets: Rc<Vec<DocumentStyleSheet>>,
+    /// Style sheets of extensions, which come before those of the page.
+    pub first_author_stylesheets: Vec<DocumentStyleSheet>,
     pub theme: Theme,
     pub embedder_chan: ScriptToEmbedderChan,
 }

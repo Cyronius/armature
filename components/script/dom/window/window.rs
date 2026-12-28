@@ -475,7 +475,7 @@ pub(crate) struct Window {
     /// `WebView`s in this `ScriptThread`.
     #[no_trace]
     #[conditional_malloc_size_of]
-    user_scripts: Rc<Vec<UserScript>>,
+    user_scripts: Vec<Rc<UserScript>>,
 
     /// The isolated worlds of this window, by name.
     isolated_worlds: RefCell<Vec<(String, WorldKey)>>,
@@ -961,7 +961,7 @@ impl Window {
         .expect("A window keeps its worlds")
     }
 
-    pub(crate) fn userscripts(&self) -> &[UserScript] {
+    pub(crate) fn userscripts(&self) -> &[Rc<UserScript>] {
         &self.user_scripts
     }
 
@@ -4455,7 +4455,7 @@ impl Window {
         unminify_js: bool,
         unminify_css: bool,
         local_script_source: Option<String>,
-        user_scripts: Rc<Vec<UserScript>>,
+        user_scripts: Vec<Rc<UserScript>>,
         player_context: WindowGLContext,
         #[cfg(feature = "webgpu")] gpu_id_hub: Arc<IdentityHub>,
         inherited_secure_context: Option<bool>,

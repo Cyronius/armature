@@ -27,6 +27,20 @@ file. In the embedding API: `UserScript::in_isolated_world(name)`.
   reported yet, and never reaches `onunhandledrejection` of the page.
 - **Stack traces** of the page do not name the scripts of a world (`subsumes` in `principals.rs`).
 
+## Choose the documents
+
+`UserScript::for_documents` and `UserStyleSheet::for_documents` take a `DocumentFilter`: match patterns, exceptions,
+globs, frames, and `about:` documents. The page process checks it for each document, so a page without a match makes no
+world. `UserScript::at` chooses the moment:
+
+- `DocumentStart`: when the document gets its first `<head>`, before any script of the page. A document without a
+  `<head>` element, such as SVG, runs these scripts at `DocumentEnd`.
+- `DocumentEnd`: after `DOMContentLoaded`.
+- `DocumentIdle`: in a task of its own after that. It does not wait for images.
+
+Each script runs once for each document. `UserStyleSheet::as_author` ranks a style sheet as the first of the page's own.
+Without it, every rule of the page wins, as the sheet then belongs to the user origin.
+
 ## Rules for engine code
 
 - Do not store a raw object from the current realm in an object that a page can read without `to_jsval`.
