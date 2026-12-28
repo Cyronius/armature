@@ -3,7 +3,6 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 pub(crate) mod base {
-    pub(crate) use std::ptr;
     pub(crate) use std::rc::Rc;
 
     pub(crate) use js::context::JSContext;

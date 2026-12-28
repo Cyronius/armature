@@ -13,7 +13,7 @@ use js::glue::UncheckedUnwrapObject;
 use js::jsapi::JS::CompartmentIterResult;
 use js::jsapi::{
     CallArgs, CheckedUnwrapStatic, Compartment, CompartmentSpecifier, GetNonCCWObjectGlobal,
-    GetRealmGlobalOrNull, HandleObject as RawHandleObject, IsSharableCompartment,
+    GetObjectZone, GetRealmGlobalOrNull, HandleObject as RawHandleObject, IsSharableCompartment,
     IsSystemCompartment, JS_GetFunctionObject, JS_NewStringCopyN, JS_SetReservedSlot, JSClass,
     JSClassOps, JSContext, JSFUN_CONSTRUCTOR, JSFunctionSpec, JSObject, JSPROP_PERMANENT,
     JSPROP_READONLY, JSPROP_RESOLVING, JSPropertySpec, JSString, JSTracer, ObjectOps,
@@ -44,6 +44,7 @@ use crate::principals::ServoJSPrincipals;
 use crate::utils::{
     DOM_PROTOTYPE_SLOT, DOMJSClass, JSCLASS_DOM_GLOBAL, ProtoOrIfaceArray, get_proto_or_iface_array,
 };
+use crate::worlds::{PAGE_WORLD, WorldKey, is_world_compartment, mark_world};
 
 /// The class of a non-callback interface object.
 #[derive(Clone, Copy)]
@@ -133,6 +134,16 @@ impl InterfaceConstructorBehavior {
 /// A trace hook.
 pub(crate) type TraceHook = unsafe extern "C" fn(trc: *mut JSTracer, obj: *mut JSObject);
 
+/// Where the realm of a new global object goes.
+pub(crate) enum GlobalCompartment {
+    /// With the other pages of this thread.
+    Shared,
+    /// A compartment for the engine's own globals.
+    System,
+    /// A compartment for an isolated world, in the zone of this object.
+    World(*mut JSObject, WorldKey),
+}
+
 /// Create a global object with the given class.
 pub(crate) unsafe fn create_global_object<D: DomTypes>(
     cx: &mut js::context::JSContext,
@@ -141,7 +152,7 @@ pub(crate) unsafe fn create_global_object<D: DomTypes>(
     trace: TraceHook,
     mut rval: MutableHandleObject,
     origin: &MutableOrigin,
-    use_system_compartment: bool,
+    compartment: GlobalCompartment,
 ) {
     assert!(rval.is_null());
 
@@ -151,19 +162,29 @@ pub(crate) unsafe fn create_global_object<D: DomTypes>(
     // not define the global SharedArrayBuffer constructor, which requires cross-origin isolation.
     options.creationOptions_.sharedMemoryAndAtomics_ = true;
     options.creationOptions_.defineSharedArrayBufferConstructor_ = false;
-    if use_system_compartment {
-        options.creationOptions_.compSpec_ = CompartmentSpecifier::NewCompartmentAndZone;
-        options.creationOptions_.__bindgen_anon_1.comp_ = std::ptr::null_mut();
-    } else {
-        select_compartment(cx, &mut options);
+    match compartment {
+        GlobalCompartment::System => {
+            options.creationOptions_.compSpec_ = CompartmentSpecifier::NewCompartmentAndZone;
+            options.creationOptions_.__bindgen_anon_1.comp_ = std::ptr::null_mut();
+        },
+        GlobalCompartment::Shared => select_compartment(cx, &mut options),
+        GlobalCompartment::World(page, _) => {
+            // DOM objects hold objects of all worlds, and the collector only allows that in one zone.
+            options.creationOptions_.compSpec_ = CompartmentSpecifier::NewCompartmentInExistingZone;
+            options.creationOptions_.__bindgen_anon_1.zone_ = unsafe { GetObjectZone(page) };
+        },
     }
+    let world = match compartment {
+        GlobalCompartment::World(_, key) => key,
+        _ => PAGE_WORLD,
+    };
 
     // “System or addon” principals control JIT policy (IsBaselineJitEnabled, IsIonEnabled) and WASM policy
     // (IsSimdPrivilegedContext, HasSupport). This is unrelated to the concept of “system” compartments, though WASM
     // HasSupport describes checking this flag as “check trusted principals”, which seems to be a mistake.
     // Servo currently creates all principals as non-system-or-addon principals.
-    let principal = ServoJSPrincipals::new::<D>(origin);
-    if use_system_compartment {
+    let principal = ServoJSPrincipals::new::<D>(origin, world);
+    if matches!(compartment, GlobalCompartment::System) {
         // “System” compartments are those that have all “system” realms, which in turn are those that were
         // created with the runtime’s global “trusted” principals. This influences the IsSystemCompartment() check
         // in select_compartment() below [1], preventing compartment reuse in either direction between this global
@@ -182,6 +203,9 @@ pub(crate) unsafe fn create_global_object<D: DomTypes>(
         )
     });
     assert!(!rval.is_null());
+    if world != PAGE_WORLD {
+        unsafe { mark_world(rval.get(), world) };
+    }
 
     // Initialize the reserved slots before doing anything that can GC, to
     // avoid getting trace hooks called on a partially initialized object.
@@ -209,7 +233,10 @@ fn select_compartment(cx: &mut js::context::JSContext, options: &mut RealmOption
         let data = data as *mut Data;
 
         unsafe {
-            if !IsSharableCompartment(compartment) || IsSystemCompartment(compartment) {
+            if !IsSharableCompartment(compartment) ||
+                IsSystemCompartment(compartment) ||
+                is_world_compartment(compartment)
+            {
                 return CompartmentIterResult::KeepGoing;
             }
 

@@ -6,11 +6,13 @@
 
 use std::default::Default;
 use std::ffi::CStr;
+use std::ptr::NonNull;
 use std::rc::Rc;
 
 use js::context::JSContext;
 use js::jsapi::{Heap, IsCallable, JSObject};
 use js::jsval::{JSVal, NullValue, ObjectValue, UndefinedValue};
+use js::realm::AutoRealm;
 use js::rust::wrappers2::{EnterRealm, JS_WrapObject, LeaveRealm};
 use js::rust::{HandleObject, MutableHandleValue};
 
@@ -19,7 +21,6 @@ use crate::error::{Error, Fallible};
 use crate::interfaces::{DocumentHelpers, DomHelpers, GlobalScopeHelpers};
 use crate::js::JS_GetProperty;
 use crate::permanent_root::PermanentRoot;
-use crate::realms::enter_auto_realm;
 use crate::reflector::DomObject;
 use crate::root::Dom;
 use crate::settings_stack::{run_a_callback, run_a_script};
@@ -374,7 +375,8 @@ pub(crate) fn call_setup<D: DomTypes, T: HasCallbackHolder<D = D>, R>(
                 LeaveRealm(cx, old_realm);
             }
             if handling == ExceptionHandling::Report {
-                let mut realm = enter_auto_realm::<D>(cx, &**global);
+                // Not the realm of `global`, which is the page's when an isolated world made the callback.
+                let mut realm = AutoRealm::new(cx, NonNull::new(callback.callback()).unwrap());
                 let cx = &mut realm.current_realm();
                 <D as DomHelpers<D>>::report_pending_exception(cx);
             }

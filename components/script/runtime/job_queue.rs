@@ -20,14 +20,16 @@ use js::jsval::{JSVal, PrivateValue};
 use js::panic::wrap_panic;
 use js::realm::AutoRealm;
 use js::rust::wrappers2::{
-    EnqueueMicroTask, GetJobQueue, HasAnyMicroTasks, JS_DequeueNextMicroTask, JobQueueIsEmpty,
-    JobQueueMayNotBeEmpty, MaybeGetHostDefinedDataFromJSMicroTask, RunJSMicroTask, SetJobQueue,
+    CurrentGlobalOrNull, EnqueueMicroTask, GetJobQueue, HasAnyMicroTasks, JS_DequeueNextMicroTask,
+    JobQueueIsEmpty, JobQueueMayNotBeEmpty, MaybeGetHostDefinedDataFromJSMicroTask, RunJSMicroTask,
+    SetJobQueue,
 };
 use malloc_size_of::MallocSizeOf;
 use script_bindings::callback::TracedCallback;
 use script_bindings::reflector::DomObject as _;
 use script_bindings::root::Dom;
 use script_bindings::settings_stack::{run_a_callback, run_a_script};
+use script_bindings::worlds::in_isolated_world;
 
 use crate::dom::bindings::callback::ExceptionHandling;
 use crate::dom::bindings::codegen::Bindings::VoidFunctionBinding::VoidFunction;
@@ -107,10 +109,17 @@ unsafe extern "C" fn get_host_defined_data(
 #[allow(unsafe_code)]
 /// <https://searchfox.org/firefox-main/rev/446c6e609dbd7c355c2fb27209dfe4833211991f/xpcom/base/CycleCollectedJSContext.cpp#199>
 unsafe extern "C" fn get_host_defined_global(
-    _cx: *mut RawJSContext,
+    cx: *mut RawJSContext,
     out: MutableHandleObject,
 ) -> bool {
     wrap_panic(&mut || {
+        // SAFETY: We are in SM hook
+        let cx = unsafe { JSContext::from_ptr(NonNull::new(cx).unwrap()) };
+        if in_isolated_world(&cx) {
+            // The engine drops a job whose global scope is in another world.
+            out.set(unsafe { CurrentGlobalOrNull(&cx) });
+            return;
+        }
         let Some(incumbent_global) = GlobalScope::incumbent() else {
             return;
         };

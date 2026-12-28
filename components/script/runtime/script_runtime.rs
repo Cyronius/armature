@@ -60,6 +60,7 @@ use profile_traits::time::ProfilerCategory;
 use script_bindings::reflector::DomObject;
 use script_bindings::script_runtime::{mark_runtime_dead, runtime_is_alive, temp_cx};
 use script_bindings::settings_stack::run_a_script;
+use script_bindings::worlds::{in_isolated_world, init_wrap_callbacks};
 use servo_config::opts::{self, DiagnosticsLoggingOption};
 use servo_config::pref;
 use servo_url::ServoUrl;
@@ -259,6 +260,11 @@ unsafe extern "C" fn promise_rejection_tracker(
     // SAFETY: it is safe to construct a JSContext from engine hook.
     let mut cx = unsafe { JSContext::from_ptr(NonNull::new(cx).unwrap()) };
     let mut realm = CurrentRealm::assert(&mut cx);
+
+    // The page must not learn of a rejection in an isolated world.
+    if in_isolated_world(&realm) {
+        return;
+    }
 
     let global = GlobalScope::from_current_realm(&mut realm);
     let cx = &mut realm;
@@ -618,6 +624,7 @@ impl Runtime {
             );
 
             JS_SetSecurityCallbacks(cx, &SECURITY_CALLBACKS);
+            init_wrap_callbacks(cx);
 
             JS_InitDestroyPrincipalsCallback(cx, Some(principals::destroy_servo_jsprincipal));
             JS_InitReadPrincipalsCallback(cx, Some(principals::read_jsprincipal));

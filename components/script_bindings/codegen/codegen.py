@@ -96,6 +96,7 @@ ALLOWED_WARNING_LIST = [
 ALLOWED_WARNINGS = f"#![allow({','.join(ALLOWED_WARNING_LIST)})]\n\n"
 
 FINALIZE_HOOK_NAME = '_finalize'
+WORLD_FINALIZE_HOOK_NAME = '_finalize_in_world'
 TRACE_HOOK_NAME = '_trace'
 CONSTRUCT_HOOK_NAME = '_constructor'
 HASINSTANCE_HOOK_NAME = '_hasInstance'
@@ -2718,6 +2719,7 @@ DOMClass {{
     type_id: {DOMClassTypeId(descriptor)},
     malloc_size_of: {mallocSizeOf} as unsafe fn(&mut _, _) -> _,
     global: Globals::{globals_},
+    wrap_in_world: {'None' if descriptor.isGlobal() else 'Some(WrapInWorld::<D>)'},
 }}"""
 
 
@@ -3474,13 +3476,12 @@ class CGWrapMethod(CGAbstractMethod):
                                   extra_decorators=['#[cfg_attr(crown, allow(crown::unrooted_must_root))]'],
                                   templateArgs=['D: DomTypes'])
 
-    def definition_body(self) -> CGThing:
+    def config(self) -> str:
         def python_bool_to_rust(b: bool) -> str:
             if b:
                 return "true"
             else:
                 return "false"
-
 
         is_proxy = python_bool_to_rust(self.descriptor.proxy)
         cross_origin = python_bool_to_rust(self.descriptor.proxy and self.descriptor.isMaybeCrossOriginObject())
@@ -3495,8 +3496,7 @@ class CGWrapMethod(CGAbstractMethod):
         else:
             c = "Some(&Class.get().base)"
 
-        return CGGeneric(f"""
-                let init = crate::wrap::WrapConfig {{
+        return f"""crate::wrap::WrapConfig {{
                     is_maybe_cross_origin_object: {cross_origin},
                     is_proxy: {is_proxy},
                     proxy_handler: {proxy_handler},
@@ -3504,9 +3504,40 @@ class CGWrapMethod(CGAbstractMethod):
                     class: {c},
                     proto_object_fn: {proto_object_fn},
                     has_legacy_unforgeable_members: {python_bool_to_rust(self.descriptor.hasLegacyUnforgeableMembers)},
-                }};
+                }}"""
 
+    def definition_body(self) -> CGThing:
+        return CGGeneric(f"""
+                let init = {self.config()};
                 crate::wrap::wrap::<_, D>(cx, scope, given_proto, Root::new(MaybeUnreflectedDom::from_{"rc" if self.descriptor.weakReferenceable else "box"}(object)), init)
+        """)
+
+
+class CGWrapInWorldMethod(CGWrapMethod):
+    """
+    Class that generates the function that makes another object for the same native object,
+    for an isolated world.
+    """
+    def __init__(self, descriptor: Descriptor) -> None:
+        args = [Argument('&mut JSContext', 'cx'),
+                Argument('HandleObject', 'global'),
+                Argument('*const libc::c_void', 'raw'),
+                Argument('MutableHandleObject', 'rval')]
+        CGAbstractMethod.__init__(self, descriptor, 'WrapInWorld', 'void', args,
+                                  unsafe=True, templateArgs=['D: DomTypes'])
+
+    def definition_body(self) -> CGThing:
+        hook = f"{WORLD_FINALIZE_HOOK_NAME}::<D>"
+        if self.descriptor.proxy:
+            replacement = ("init.proxy_handler = Some(crate::worlds::world_proxy_handler("
+                           "Class.get() as *const _ as *const libc::c_void, "
+                           f"|| unsafe {{ DefineProxyHandler::<D>(Some({hook})) }}));")
+        else:
+            replacement = f"init.class = Some(crate::worlds::world_class(Class.get(), {hook}));"
+        return CGGeneric(f"""
+                let mut init = {self.config()};
+                {replacement}
+                crate::wrap::wrap_object(cx, &global, None, raw, &init, rval);
         """)
 
 
@@ -3528,14 +3559,6 @@ class CGWrapGlobalMethod(CGAbstractMethod):
         self.properties = properties
 
     def definition_body(self) -> CGThing:
-        pairs = [
-            ("define_guarded_properties", self.properties.attrs),
-            ("define_guarded_methods", self.properties.methods),
-            ("define_guarded_constants", self.properties.consts)
-        ]
-        members = [f"{function}::<D>(cx, obj.handle(), unsafe {{ {array.variableName()}.get() }}, obj.handle());"
-                   for (function, array) in pairs if array.length() > 0]
-        membersStr = "\n".join(members)
         name = self.descriptor.name
 
         return CGGeneric(f"""
@@ -3550,15 +3573,42 @@ class CGWrapGlobalMethod(CGAbstractMethod):
         {TRACE_HOOK_NAME}::<D>,
         obj.handle_mut(),
         origin,
-        {"true" if self.descriptor.useSystemCompartment else "false"});
+        GlobalCompartment::{"System" if self.descriptor.useSystemCompartment else "Shared"});
     }}
     assert!(!obj.is_null());
 
     let root = unsafe {{ raw.reflect_with(obj.get()) }};
     root.reflector().set_proto_id(PrototypeList::ID::{name} as u16);
 
-    let mut cx = AutoRealm::new_from_handle(cx, obj.handle());
+    SetUpGlobal::<D>(cx, obj.handle());
+    DomRoot::from_ref(&*root)
+""")
+
+
+class CGSetUpGlobalMethod(CGAbstractMethod):
+    """
+    Class that generates the part of Wrap that does not depend on the native object.
+    """
+    def __init__(self, descriptor: Descriptor, properties: PropertyArrays) -> None:
+        args = [Argument('&mut JSContext', 'cx'), Argument('HandleObject', 'global')]
+        CGAbstractMethod.__init__(self, descriptor, 'SetUpGlobal', 'void', args,
+                                  templateArgs=['D: DomTypes'])
+        self.properties = properties
+
+    def definition_body(self) -> CGThing:
+        pairs = [
+            ("define_guarded_properties", self.properties.attrs),
+            ("define_guarded_methods", self.properties.methods),
+            ("define_guarded_constants", self.properties.consts)
+        ]
+        members = [f"{function}::<D>(cx, obj.handle(), unsafe {{ {array.variableName()}.get() }}, obj.handle());"
+                   for (function, array) in pairs if array.length() > 0]
+        membersStr = "\n".join(members)
+
+        return CGGeneric(f"""
+    let mut cx = AutoRealm::new_from_handle(cx, global);
     let cx = &mut cx;
+    rooted!(&in(cx) let obj = global.get());
 
     rooted!(&in(cx) let mut canonical_proto = ptr::null_mut::<JSObject>());
     GetProtoObject::<D>(cx, obj.handle(), canonical_proto.handle_mut());
@@ -3570,8 +3620,39 @@ class CGWrapGlobalMethod(CGAbstractMethod):
     {membersStr}
 
     {InitLegacyUnforgeablePropertiesOnHolder(self.descriptor, self.properties, 'obj', 'obj.handle()').define()}
+""")
 
-    DomRoot::from_ref(&*root)
+
+class CGWrapGlobalInWorldMethod(CGAbstractMethod):
+    """
+    Class that generates the function that makes the global object of an isolated world.
+    """
+    def __init__(self, descriptor: Descriptor) -> None:
+        args = [Argument('&mut JSContext', 'cx'),
+                Argument('&servo_url::MutableOrigin', 'origin'),
+                Argument(f"&{descriptor.concreteType}", 'object')]
+        CGAbstractMethod.__init__(self, descriptor, 'WrapInWorld', 'crate::worlds::WorldKey', args,
+                                  pub=True, templateArgs=['D: DomTypes'])
+
+    def definition_body(self) -> CGThing:
+        return CGGeneric(f"""
+    let raw = object as *const {self.descriptor.concreteType} as *const libc::c_void;
+    let key = crate::worlds::next_key();
+    rooted!(&in(cx) let page = object.reflector().get_jsobject().get());
+    rooted!(&in(cx) let mut obj = ptr::null_mut::<JSObject>());
+    unsafe {{
+        create_global_object::<D>(
+        cx,
+        crate::worlds::world_class(Class.get(), {WORLD_FINALIZE_HOOK_NAME}::<D>),
+        raw,
+        {TRACE_HOOK_NAME}::<D>,
+        obj.handle_mut(),
+        origin,
+        GlobalCompartment::World(page.get(), key));
+    }}
+    crate::worlds::remember(raw, page.get(), key, obj.get());
+    SetUpGlobal::<D>(cx, obj.handle());
+    key
 """)
 
 
@@ -3593,15 +3674,8 @@ class CGIDLInterface(CGThing):
     def define(self) -> str:
         interface = self.descriptor.interface
         name = interface.identifier.name
-        bindingModule = f"crate::dom::bindings::codegen::GenericBindings::{toBindingPath(self.descriptor)}"
-        if (interface.getUserData("hasConcreteDescendant", False)
-                or interface.getUserData("hasProxyDescendant", False)):
-            depth = self.descriptor.prototypeDepth
-            check = f"class.interface_chain[{depth}] == PrototypeList::ID::{name}"
-        elif self.descriptor.proxy:
-            check = f"ptr::eq(class, unsafe {{ {bindingModule}::Class.get() }})"
-        else:
-            check = f"ptr::eq(class, unsafe {{ &{bindingModule}::Class.get().dom_class }})"
+        # Not the address of the class: an isolated world uses a copy of it.
+        check = f"class.interface_chain[{self.descriptor.prototypeDepth}] == PrototypeList::ID::{name}"
         # Get DFS-ordered ID range for this interface (set by PrototypeList generation).
         proto_first, proto_last = _proto_ranges.get(name, (0, 65535))
 
@@ -3648,15 +3722,11 @@ class CGIteratorDerives(CGThing):
         assert iterableInterface is not None
         name = iterableInterface.identifier.name
         (generics, suffix) = ("<D: DomTypes>", "<D>") if self.generic else ("", "")
-        if self.generic:
-            bindingModule = f"crate::codegen::Bindings::{toBindingNamespace(self.descriptor.interface.identifier.name)}"
-        else:
-            bindingModule = f"crate::dom::bindings::codegen::Bindings::{toBindingPath(self.descriptor)}"
         return f"""
     impl{generics} crate::dom::bindings::iterable::IteratorDerives for {name}{suffix} {{
         #[inline]
         fn derives(class: &'static DOMClass) -> bool {{
-            unsafe {{ ptr::eq(class, &{bindingModule}::Class.get().dom_class) }}
+            class.interface_chain[{self.descriptor.prototypeDepth}] == PrototypeList::ID::{self.descriptor.interface.identifier.name}
         }}
     }}
     """
@@ -4140,7 +4210,7 @@ assert!((*cache)[PrototypeList::Constructor::{properties['id']} as usize].is_nul
                 holderClass = "ptr::null()"
                 holderProto = "HandleObject::null()"
             else:
-                holderClass = "&Class.get().base as *const JSClass"
+                holderClass = f"crate::worlds::class_for(global, Class.get(), {WORLD_FINALIZE_HOOK_NAME}::<D>)"
                 holderProto = "prototype.handle()"
             code.append(CGGeneric(f"""
 rooted!(&in(cx) let mut unforgeable_holder = ptr::null_mut::<JSObject>());
@@ -4221,6 +4291,7 @@ class CGDefineProxyHandler(CGAbstractMethod):
         CGAbstractMethod.__init__(self, descriptor, 'DefineProxyHandler',
                                   '*const libc::c_void', [],
                                   pub=True, unsafe=True, templateArgs=["D: DomTypes"])
+        self.args = [Argument('Option<unsafe extern "C" fn(*mut GCContext, *mut JSObject)>', 'finalize')]
 
     def define(self) -> str:
         return CGAbstractMethod.define(self)
@@ -4259,8 +4330,6 @@ class CGDefineProxyHandler(CGAbstractMethod):
             getOwnEnumerablePropertyKeys = "getOwnEnumerablePropertyKeys::<D>"
 
         return CGGeneric(f"""
-init_proxy_handler_dom_class::<D>();
-
 let traps = ProxyTraps {{
     enter: None,
     getOwnPropertyDescriptor: Some(getOwnPropertyDescriptor::<D>),
@@ -4288,7 +4357,7 @@ let traps = ProxyTraps {{
     boxedValue_unbox: None,
     defaultValue: None,
     trace: Some({TRACE_HOOK_NAME}::<D>),
-    finalize: Some({FINALIZE_HOOK_NAME}::<D>),
+    finalize: Some(finalize.unwrap_or({FINALIZE_HOOK_NAME}::<D>)),
     objectMoved: None,
     isCallable: None,
     isConstructor: None,
@@ -7425,6 +7494,12 @@ def finalizeHook(descriptor: Descriptor, hookName: str, context: str) -> str:
                 slotIndex=memberReservedSlot(m, descriptor),
             ))
 
+    if hookName == WORLD_FINALIZE_HOOK_NAME:
+        # The page's object owns the DOM object and frees it.
+        release = "crate::worlds::finalize_world_global(obj);" if descriptor.isGlobal() else ""
+        return "\n".join(cleanup + [release])
+
+    cleanup.append("crate::worlds::forget_reflectors(this as *const libc::c_void);")
     if descriptor.isGlobal():
         release = "finalize_global(obj, this);"
     elif descriptor.weakReferenceable:
@@ -7446,7 +7521,8 @@ class CGClassTraceHook(CGAbstractClassHook):
 
     def generate_code(self) -> CGThing:
         body = [CGGeneric("if this.is_null() { return; } // GC during obj creation\n"
-                          f"(*this).trace({self.args[0].name});")]
+                          f"(*this).trace({self.args[0].name});\n"
+                          f"crate::worlds::trace_reflectors({self.args[0].name}, this as *const libc::c_void);")]
         if self.traceGlobal:
             body += [CGGeneric("trace_global(trc, obj);")]
         return CGList(body, "\n")
@@ -7530,6 +7606,19 @@ class CGClassFinalizeHook(CGAbstractClassHook):
 
     def generate_code(self) -> CGThing:
         return CGGeneric(finalizeHook(self.descriptor, self.name, self.args[0].name))
+
+
+class CGWorldFinalizeHook(CGAbstractExternMethod):
+    """
+    A hook for finalize, for the objects of isolated worlds. They do not own the native object.
+    """
+    def __init__(self, descriptor: Descriptor) -> None:
+        args = [Argument('*mut GCContext', '_cx'), Argument('*mut JSObject', 'obj')]
+        CGAbstractExternMethod.__init__(self, descriptor, WORLD_FINALIZE_HOOK_NAME,
+                                        'void', args, templateArgs=['D: DomTypes'])
+
+    def definition_body(self) -> CGThing:
+        return CGGeneric(finalizeHook(self.descriptor, self.name, self.args[1].name))
 
 
 class CGDOMJSProxyHandlerDOMClass(CGThing):
@@ -7963,6 +8052,7 @@ class CGDescriptor(CGThing):
 
         if descriptor.concrete:
             cgThings.append(CGClassFinalizeHook(descriptor))
+            cgThings.append(CGWorldFinalizeHook(descriptor))
             cgThings.append(CGClassTraceHook(descriptor))
 
         # If there are no constant members, don't make a module for constants
@@ -8019,8 +8109,13 @@ class CGDescriptor(CGThing):
 
             if descriptor.isGlobal():
                 cgThings.append(CGWrapGlobalMethod(descriptor, properties))
+                cgThings.append(CGSetUpGlobalMethod(descriptor, properties))
+                if descriptor.name == "Window":
+                    cgThings.append(CGWrapGlobalInWorldMethod(descriptor))
+                    reexports.append('WrapInWorld')
             else:
                 cgThings.append(CGWrapMethod(descriptor))
+                cgThings.append(CGWrapInWorldMethod(descriptor))
             reexports.append('Wrap')
 
         haveUnscopables = False
@@ -8508,9 +8603,11 @@ class CGRegisterProxyHandlersMethod(CGAbstractMethod):
     def definition_body(self) -> CGThing:
         body = [CGGeneric("unsafe {")]
         body += [
-            CGGeneric(f"proxy_handlers::{desc.name}.store(\n"
+            CGGeneric(f"GenericBindings::{toBindingModuleFile(desc.name)}::{toBindingNamespace(desc.name)}"
+                      "::init_proxy_handler_dom_class::<D>();\n"
+                      f"proxy_handlers::{desc.name}.store(\n"
                       f"    GenericBindings::{toBindingModuleFile(desc.name)}::{toBindingNamespace(desc.name)}"
-                      "::DefineProxyHandler::<D>() as *mut _,\n"
+                      "::DefineProxyHandler::<D>(None) as *mut _,\n"
                       "    std::sync::atomic::Ordering::Release,\n"
                       ");")
             for desc in self.descriptors

@@ -253,3 +253,46 @@ fn test_user_content_manager_for_user_stylesheets() {
 
     assert_eq!(result, Ok(JSValue::Number(0.0)));
 }
+
+#[test]
+fn test_user_script_in_isolated_world_shares_only_the_dom() {
+    let servo_test = ServoTest::new();
+    let user_content_manager = Rc::new(UserContentManager::new(servo_test.servo()));
+    let script = r#"
+        window.secret = "extension";
+        addEventListener("load", () => {
+            const box = document.getElementById("box");
+            box.secret = "extension";
+            box.dataset.seen = [typeof pageSecret, typeof box.pageSecret, box === document.body.firstChild,
+                box instanceof HTMLDivElement, [1].map(x => x)[0]].join();
+            box.onclick = () => "extension";
+            document.dispatchEvent(new CustomEvent("hello", {detail: {secret: "extension"}}));
+            Promise.resolve().then(() => { box.dataset.promise = "ran"; });
+        });
+    "#;
+    user_content_manager.add_script(Rc::new(
+        UserScript::from(script).in_isolated_world("extension".into()),
+    ));
+
+    let page = r#"data:text/html,<!DOCTYPE html><body><div id="box"></div><script>
+        var pageSecret = 1; box.pageSecret = 1; Array.prototype.map = () => ["page"];
+        const read = f => { try { return String(f()); } catch (e) { return e.name; } };
+        document.addEventListener("hello", e => { window.detail = read(() => e.detail.secret); });
+        </script>"#;
+    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
+        .user_content_manager(user_content_manager)
+        .url(Url::parse(page).unwrap())
+        .build();
+
+    let mut read = |script: &str| evaluate_javascript(&servo_test, webview.clone(), script);
+    let text = |text: &str| Ok(JSValue::String(text.into()));
+    assert_eq!(
+        read("box.dataset.seen"),
+        text("undefined,undefined,true,true,1")
+    );
+    assert_eq!(read("box.dataset.promise"), text("ran"));
+    assert_eq!(read("window.secret"), Ok(JSValue::Undefined));
+    assert_eq!(read("box.secret"), Ok(JSValue::Undefined));
+    assert_eq!(read("window.detail"), text("TypeError"));
+    assert_eq!(read("read(() => box.onclick())"), text("TypeError"));
+}

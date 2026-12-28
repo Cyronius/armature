@@ -39,6 +39,7 @@ use script_bindings::interfaces::{
 use script_bindings::permanent_root::PermanentRoot;
 use script_bindings::reflector::{DomObject, MutDomObject, Reflector};
 use script_bindings::settings_stack::run_a_script;
+use script_bindings::worlds::{in_isolated_world, is_in_current_compartment};
 
 use crate::DomTypeHolder;
 use crate::dom::bindings::conversions::root_from_object;
@@ -95,6 +96,7 @@ impl From<&'_ RootedPromise> for TrustedPromise {
 impl FromJSValConvertible for RootedPromise {
     type Config = ();
 
+    #[expect(unsafe_code)]
     fn from_jsval(
         cx: &mut JSContext,
         value: HandleValue,
@@ -102,6 +104,14 @@ impl FromJSValConvertible for RootedPromise {
     ) -> Result<ConversionResult<Self>, ()> {
         if value.get().is_null() {
             return Ok(ConversionResult::Failure(c"null not allowed".into()));
+        }
+
+        if in_isolated_world(cx) {
+            // The global scope is the page's, which cannot hold a promise of this world.
+            rooted!(&in(cx) let promise = unsafe { CallOriginalPromiseResolve(cx, value) });
+            assert!(!promise.is_null());
+            let promise = Promise::new_with_js_promise(cx, promise.handle());
+            return Ok(ConversionResult::Success(promise));
         }
 
         let mut realm = CurrentRealm::assert(cx);
@@ -113,8 +123,51 @@ impl FromJSValConvertible for RootedPromise {
 }
 
 impl ToJSValConvertible for RootedPromise {
+    #[expect(unsafe_code)]
     fn to_jsval(&self, cx: &mut JSContext, rval: MutableHandleValue<'_>) {
-        self.0.0.to_jsval(cx, rval)
+        let object = self.reflector().get_jsobject().get();
+        if !in_isolated_world(cx) || unsafe { is_in_current_compartment(cx, object) } {
+            return self.0.0.to_jsval(cx, rval);
+        }
+        // A world cannot hold a promise of the page, so it gets its own, which follows that one.
+        let follower = Promise::new_in_realm(&mut CurrentRealm::assert(cx));
+        {
+            let mut realm = enter_auto_realm(cx, &**self);
+            let cx = &mut realm.current_realm();
+            let global = GlobalScope::from_current_realm(cx);
+            let handler = PromiseNativeHandler::new(
+                cx,
+                &global,
+                Some(Box::new(FollowPromise {
+                    follower: follower.to_traced(),
+                    fulfill: true,
+                })),
+                Some(Box::new(FollowPromise {
+                    follower: follower.to_traced(),
+                    fulfill: false,
+                })),
+            );
+            self.append_native_handler(cx, &handler);
+        }
+        follower.0.0.to_jsval(cx, rval)
+    }
+}
+
+/// Settles the promise of an isolated world in the same way as a promise of the page.
+#[derive(JSTraceable, MallocSizeOf)]
+#[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
+struct FollowPromise {
+    follower: TracedPromise,
+    fulfill: bool,
+}
+
+impl Callback for FollowPromise {
+    fn callback(&self, cx: &mut CurrentRealm, value: HandleValue) {
+        if self.fulfill {
+            self.follower.resolve_native(cx, &value);
+        } else {
+            self.follower.reject_native(cx, &value);
+        }
     }
 }
 

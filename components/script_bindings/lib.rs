@@ -59,6 +59,7 @@ pub mod trace;
 pub mod traits;
 pub mod utils;
 pub mod weakref;
+pub mod worlds;
 pub mod wrap;
 
 #[allow(non_snake_case, unsafe_op_in_unsafe_fn)]

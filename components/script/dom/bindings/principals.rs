@@ -8,8 +8,8 @@ use js::glue::{DestroyRustJSPrincipals, GetRustJSPrincipalsPrivate, JSPrincipals
 use js::jsapi::{
     JS_ReadUint32Pair, JSContext, JSPrincipals, JSStructuredCloneReader, JSStructuredCloneWriter,
 };
-use script_bindings::principals::{ServoJSPrincipals, ServoJSPrincipalsRef};
-use servo_url::MutableOrigin;
+use script_bindings::principals::{PrincipalsPrivate, ServoJSPrincipals, ServoJSPrincipalsRef};
+use script_bindings::worlds::PAGE_WORLD;
 
 use super::structuredclone::StructuredCloneTags;
 use crate::DomTypeHolder;
@@ -17,7 +17,7 @@ use crate::DomTypeHolder;
 #[expect(unused)]
 pub(crate) unsafe extern "C" fn destroy_servo_jsprincipal(principals: *mut JSPrincipals) {
     unsafe {
-        Box::from_raw(GetRustJSPrincipalsPrivate(principals) as *mut MutableOrigin);
+        Box::from_raw(GetRustJSPrincipalsPrivate(principals) as *mut PrincipalsPrivate);
         DestroyRustJSPrincipals(principals);
     }
 }
@@ -83,7 +83,7 @@ pub(crate) unsafe extern "C" fn read_jsprincipal(
     let Ok(origin) = postcard::from_bytes(&bytes[..]) else {
         return false;
     };
-    let principal = ServoJSPrincipals::new::<DomTypeHolder>(&origin);
+    let principal = ServoJSPrincipals::new::<DomTypeHolder>(&origin, PAGE_WORLD);
     unsafe { *principals = principal.as_raw() };
     // we transferred ownership of principal to the caller
     std::mem::forget(principal);
@@ -110,6 +110,10 @@ pub(crate) unsafe extern "C" fn subsumes(obj: *mut JSPrincipals, other: *mut JSP
         (Some(obj), Some(other)) => {
             let obj = unsafe { ServoJSPrincipalsRef::from_raw_nonnull(obj) };
             let other = unsafe { ServoJSPrincipalsRef::from_raw_nonnull(other) };
+            // A page must not find the scripts of an isolated world in its stack traces.
+            if other.world() != PAGE_WORLD && other.world() != obj.world() {
+                return false;
+            }
             let obj_origin = obj.origin();
             let other_origin = other.origin();
             obj_origin.same_origin_domain(&other_origin)

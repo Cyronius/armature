@@ -69,6 +69,7 @@ use profile_traits::mem::ProfilerChan as MemProfilerChan;
 use profile_traits::time::ProfilerChan as TimeProfilerChan;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use script_bindings::cell::{DomRefCell, Ref};
+use script_bindings::codegen::GenericBindings::WindowBinding::WrapInWorld;
 use script_bindings::dom::UnrootedDom;
 use script_bindings::domstring::TracedDOMString;
 use script_bindings::interfaces::{HasOrigin, WindowHelpers};
@@ -77,6 +78,7 @@ use script_bindings::like::Setlike;
 use script_bindings::principals::ServoJSPrincipals;
 use script_bindings::reflector::DomObject;
 use script_bindings::root::Root;
+use script_bindings::worlds::{PAGE_WORLD, WorldKey, reflector_in_world};
 use script_traits::{ConstellationInputEvent, ScriptThreadMessage, WebViewState};
 use selectors::attr::CaseSensitivity;
 use servo_arc::Arc as ServoArc;
@@ -474,6 +476,9 @@ pub(crate) struct Window {
     #[no_trace]
     #[conditional_malloc_size_of]
     user_scripts: Rc<Vec<UserScript>>,
+
+    /// The isolated worlds of this window, by name.
+    isolated_worlds: RefCell<Vec<(String, WorldKey)>>,
 
     /// Window's GL context from application
     #[no_trace]
@@ -931,6 +936,29 @@ impl Window {
 
     pub(crate) fn paint_api(&self) -> &CrossProcessPaintApi {
         &self.paint_api
+    }
+
+    /// The global object of the isolated world with this name, which is made at the first use.
+    pub(crate) fn isolated_world(&self, cx: &mut JSContext, name: &str) -> NonNull<JSObject> {
+        let known = self
+            .isolated_worlds
+            .borrow()
+            .iter()
+            .find(|(known, _)| known == name)
+            .map(|(_, key)| *key);
+        let key = known.unwrap_or_else(|| {
+            let origin = self.Document().origin().clone();
+            let key = WrapInWorld::<crate::DomTypeHolder>(cx, &origin, self);
+            self.isolated_worlds
+                .borrow_mut()
+                .push((name.to_owned(), key));
+            key
+        });
+        NonNull::new(reflector_in_world(
+            self as *const Self as *const c_void,
+            key,
+        ))
+        .expect("A window keeps its worlds")
     }
 
     pub(crate) fn userscripts(&self) -> &[UserScript] {
@@ -3731,7 +3759,8 @@ impl Window {
     #[expect(unsafe_code)]
     pub(crate) fn update_jsprincipals_from_document(&self, document: &Document) {
         let realm = unsafe { GetObjectRealmOrNull(self.reflector().get_jsobject().get()) };
-        let new_principals = ServoJSPrincipals::new::<crate::DomTypeHolder>(&document.origin());
+        let new_principals =
+            ServoJSPrincipals::new::<crate::DomTypeHolder>(&document.origin(), PAGE_WORLD);
         unsafe { SetRealmPrincipals(realm, new_principals.as_raw()) };
     }
 
@@ -4519,6 +4548,7 @@ impl Window {
             exists_mut_observer: Cell::new(false),
             paint_api,
             user_scripts,
+            isolated_worlds: Default::default(),
             player_context,
             throttled: Cell::new(false),
             layout_marker: DomRefCell::new(Rc::new(Cell::new(true))),

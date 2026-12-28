@@ -10,5 +10,6 @@ Supporting detail for the [README](../../README.md), split by conformance area.
 - [WebNN](webnn.md)
 - [Accessibility](accessibility.md)
 - [Editing](editing.md)
+- [Isolated worlds](isolated-worlds.md), the base for extensions
 - [Other directories](other.md)
 - [How the numbers were measured](measurement-notes.md)

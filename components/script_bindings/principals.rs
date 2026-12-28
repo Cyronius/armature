@@ -14,18 +14,28 @@ use servo_url::MutableOrigin;
 
 use crate::DomTypes;
 use crate::interfaces::DomHelpers;
+use crate::worlds::WorldKey;
 
 /// An owned reference to Servo's `JSPrincipals` instance.
 #[repr(transparent)]
 pub struct ServoJSPrincipals(NonNull<JSPrincipals>);
 
+/// What the engine keeps for each principal.
+pub struct PrincipalsPrivate {
+    origin: MutableOrigin,
+    world: WorldKey,
+}
+
 impl ServoJSPrincipals {
     /// Crate a new [`ServoJSPrincipals`] with the given [`MutableOrigin`]. Note that the
     /// resulting value will hold a **shared** mutable reference to `origin`, so any changes to
     /// `origin`'s `host` will be reflected in the return value's internal state.
-    pub fn new<D: DomTypes>(origin: &MutableOrigin) -> Self {
+    pub fn new<D: DomTypes>(origin: &MutableOrigin, world: WorldKey) -> Self {
         unsafe {
-            let private: Box<MutableOrigin> = Box::new(origin.clone());
+            let private = Box::new(PrincipalsPrivate {
+                origin: origin.clone(),
+                world,
+            });
             let raw = CreateRustJSPrincipals(
                 <D as DomHelpers<D>>::principals_callbacks(),
                 Box::into_raw(private) as _,
@@ -50,9 +60,14 @@ impl ServoJSPrincipals {
     #[inline]
     pub fn origin(&self) -> MutableOrigin {
         unsafe {
-            let origin = GetRustJSPrincipalsPrivate(self.0.as_ptr()) as *mut MutableOrigin;
-            (*origin).clone()
+            let private = GetRustJSPrincipalsPrivate(self.0.as_ptr()) as *mut PrincipalsPrivate;
+            (*private).origin.clone()
         }
+    }
+
+    #[inline]
+    pub fn world(&self) -> WorldKey {
+        unsafe { (*(GetRustJSPrincipalsPrivate(self.0.as_ptr()) as *mut PrincipalsPrivate)).world }
     }
 
     #[inline]

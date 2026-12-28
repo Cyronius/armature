@@ -17,7 +17,7 @@ use crate::utils::{ProtoOrIfaceArray, get_proto_or_iface_array};
 use crate::weakref::WeakReferenceable;
 
 /// Drop the resources held by reserved slots of a global object
-unsafe fn do_finalize_global(obj: *mut JSObject) {
+pub(crate) unsafe fn do_finalize_global(obj: *mut JSObject) {
     unsafe {
         let protolist = get_proto_or_iface_array(obj);
         let list = (*protolist).as_mut_ptr();

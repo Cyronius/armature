@@ -95,6 +95,7 @@ pub struct UserScript {
     id: UserScriptId,
     script: String,
     source_file: Option<PathBuf>,
+    world: Option<String>,
 }
 
 impl UserScript {
@@ -105,7 +106,20 @@ impl UserScript {
             id: UserScriptId::next(),
             script,
             source_file,
+            world: None,
         }
+    }
+
+    /// Run this script apart from the scripts of the page, in the isolated world with this name.
+    /// It shares the elements of the page, but neither side reaches a JavaScript object of the other.
+    pub fn in_isolated_world(mut self, name: String) -> Self {
+        self.world = Some(name);
+        self
+    }
+
+    /// Returns the name of the isolated world this `UserScript` runs in, if any.
+    pub fn world(&self) -> Option<&str> {
+        self.world.as_deref()
     }
 
     #[doc(hidden)]
@@ -130,6 +144,7 @@ impl malloc_size_of::MallocSizeOf for UserScript {
         let mut sum = 0;
         sum += self.id.0.size_of(ops);
         sum += self.script.size_of(ops);
+        sum += self.world.size_of(ops);
         if let Some(path) = &self.source_file {
             sum += unsafe { ops.malloc_size_of(path.as_path()) };
         }

@@ -12,7 +12,7 @@ use js::rooted;
 use js::rust::HandleObject;
 use js::rust::wrappers2::{
     GetRealmAsyncIteratorPrototype, GetRealmErrorPrototype, GetRealmIteratorPrototype,
-    GetRealmObjectPrototype, JS_NewPlainObject,
+    GetRealmObjectPrototype, JS_NewPlainObject, JS_SetPrototype,
 };
 
 use crate::DomTypes;
@@ -25,6 +25,7 @@ use crate::interface::{
 };
 use crate::namespace::{NamespaceObjectClass, create_namespace_object};
 use crate::utils::ProtoOrIfaceArray;
+use crate::worlds::in_isolated_world;
 
 pub(crate) unsafe fn call_default_constructor<D: crate::DomTypes>(
     cx: &mut js::context::JSContext,
@@ -51,7 +52,15 @@ pub(crate) unsafe fn call_default_constructor<D: crate::DomTypes>(
         return false;
     }
 
-    constructor(cx, args, global, desired_proto.handle())
+    if !constructor(cx, args, global, desired_proto.handle()) {
+        return false;
+    }
+    if !in_isolated_world(cx) || desired_proto.is_null() || !args.rval().is_object() {
+        return true;
+    }
+    // The prototype went to the page's object, which ignored it.
+    rooted!(&in(cx) let object = args.rval().to_object());
+    unsafe { JS_SetPrototype(cx, object.handle(), desired_proto.handle()) }
 }
 
 /// SAFETY: cache is a non-null pointer to a valid ProtoOrIfaceArray object.

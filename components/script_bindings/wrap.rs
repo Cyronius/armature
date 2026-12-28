@@ -22,6 +22,7 @@ use crate::js::JS_NewObjectWithGivenProto;
 use crate::proxyhandler::ensure_expando_object;
 use crate::root::{DomRoot, MaybeUnreflectedDom, Root};
 use crate::utils::DOM_PROTO_UNFORGEABLE_HOLDER_SLOT;
+use crate::worlds::world_of_object;
 use crate::{DomObject, DomTypes, MutDomObject};
 
 type ProtoObjectFn = fn(&mut js::context::JSContext, HandleObject, MutableHandleObject);
@@ -63,7 +64,7 @@ pub(crate) unsafe fn wrap<T: MutDomObject, D: DomTypes>(
 }
 
 // `wrap` is instantiated many times, so we move most of the code into this non-generic helper.
-unsafe fn wrap_object(
+pub(crate) unsafe fn wrap_object(
     cx: &mut JSContext,
     scope: &HandleObject,
     given_proto: Option<js::rust::Handle<*mut JSObject>>,
@@ -107,6 +108,9 @@ unsafe fn wrap_object(
             SetProxyReservedSlot(rval.get(), 0, &PrivateValue(raw));
         } else {
             rooted!(&in(cx) let mut proto = ptr::null_mut::<JSObject>());
+            // A prototype of an isolated world stays there.
+            let given_proto = given_proto
+                .filter(|given| world_of_object(given.get()) == world_of_object(scope.get()));
             if let Some(given) = given_proto {
                 proto.set(*given);
                 if get_context_realm(cx.raw_cx()) != get_object_realm(*given) {

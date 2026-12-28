@@ -70,6 +70,9 @@ pub struct DOMClass {
 
     /// The `Globals` flag for this global interface, if any.
     pub global: Globals,
+
+    /// Makes the object that stands for the same DOM object in an isolated world.
+    pub(crate) wrap_in_world: Option<crate::worlds::WrapInWorld>,
 }
 unsafe impl Sync for DOMClass {}
 

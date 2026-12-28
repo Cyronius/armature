@@ -56,6 +56,7 @@ use script_bindings::domstring::TracedDOMString;
 use script_bindings::interfaces::GlobalScopeHelpers;
 use script_bindings::reflector::DomObject;
 use script_bindings::settings_stack::run_a_script;
+use script_bindings::worlds::in_isolated_world;
 use servo_base::generic_channel;
 use servo_base::generic_channel::{GenericCallback, GenericSend};
 use servo_base::id::{
@@ -2714,6 +2715,11 @@ impl GlobalScope {
                 error!("Rust backtrace:\n{}", rust_backtrace);
             }
         });
+
+        // The page must not learn of an error in an isolated world.
+        if in_isolated_world(cx) {
+            return;
+        }
 
         // Step 1. Let notHandled be true.
         let mut not_handled = true;

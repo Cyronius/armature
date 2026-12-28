@@ -111,10 +111,11 @@ pub(crate) mod module {
     pub(crate) use crate::guard::{Condition, Guard};
     pub(crate) use crate::inheritance::Castable;
     pub(crate) use crate::interface::{
-        ConstructorClassHook, InterfaceConstructorBehavior, NonCallbackInterfaceObjectClass,
-        ProtoOrIfaceIndex, create_global_object, create_named_constructors,
-        create_noncallback_interface_object, define_dom_interface, define_guarded_methods,
-        define_guarded_properties, get_per_interface_object_handle, is_exposed_in,
+        ConstructorClassHook, GlobalCompartment, InterfaceConstructorBehavior,
+        NonCallbackInterfaceObjectClass, ProtoOrIfaceIndex, create_global_object,
+        create_named_constructors, create_noncallback_interface_object, define_dom_interface,
+        define_guarded_methods, define_guarded_properties, get_per_interface_object_handle,
+        is_exposed_in,
     };
     pub(crate) use crate::iterable::{Iterable, IterableIterator, IteratorType};
     pub(crate) use crate::js::{JS_DefineProperty, JS_GetProperty, PropertyFlags};
