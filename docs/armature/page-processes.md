@@ -1,7 +1,11 @@
 # Page processes
 
-With `-M`, each event loop runs in a process of its own, so roughly one for each site in each tab. The network, storage,
-paint and the shell stay in the main process. Without `-M`, which is the default, everything is in one process.
+Each event loop runs in a process of its own, so roughly one for each site in each tab. The network, storage, paint and
+the shell stay in the main process. This is the default for a browser window on Windows. Elsewhere, and in headless runs,
+`-M` turns it on.
+
+To go back to one process, turn off "Keep a crash inside its tab" in Settings (the setting `pageProcesses`), and start
+Armature again. `--single-process` does the same for one run, for example when page processes cannot start.
 
 The aim is to contain crashes, not attacks: on Windows a page process has no sandbox and has all rights of the user.
 
@@ -18,3 +22,21 @@ The aim is to contain crashes, not attacks: on Windows a page process has no san
   any way.
 - **Crash logs:** a page process writes its own file to the `crashes` folder (see `profile-data.md`). It gets the
   place of the profile in the environment variable `ARMATURE_CRASH_PROFILE`.
+
+## Measured (Windows, 2026-12-27)
+
+| | One process | Page processes |
+|---|---|---|
+| 50 loaded tabs, private memory (1 run) | 892 MB | 1,510 MB |
+| Start to loaded page, median of 8 | 235 ms | 261 ms |
+| One change of site, median of 8 | 51 ms | 20 ms |
+
+## Known differences
+
+- A second message to a page can come later than with one process. Tests that depend on this order:
+  `navigating-across-documents/refresh/same-document-refresh.html` and
+  `pagereveal/order-in-new-document-navigation-iframe.html`.
+- `ServiceWorkerGlobalScope/unregister.https.html`: a page still finds a registration right after the worker removed it.
+  Service workers are off by default.
+- Not tested in this mode: video, WebNN, speech and WebRTC (the Windows build has no media support), passkeys, the file
+  chooser and screen readers.

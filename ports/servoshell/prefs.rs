@@ -599,6 +599,10 @@ struct CmdArgs {
     #[bpaf(short('M'), long)]
     multiprocess: bool,
 
+    /// Run everything in one process, whatever the settings say.
+    #[bpaf(long)]
+    single_process: bool,
+
     /// Do not use native titlebar.
     #[bpaf(short('b'), long)]
     no_native_titlebar: bool,
@@ -911,7 +915,8 @@ fn parse_arguments_helper(args_without_binary: Args) -> ArgumentParsingResult {
             .profiler_trace_path
             .map(|p| p.to_string_lossy().into_owned()),
         hard_fail: cmd_args.hard_fail,
-        multiprocess: cmd_args.multiprocess,
+        multiprocess: !cmd_args.single_process &&
+            (cmd_args.multiprocess || (web_chrome && page_processes(config_dir.as_deref()))),
         background_hang_monitor: cmd_args.background_hang_monitor,
         sandbox: cmd_args.sandbox,
         random_pipeline_closure_probability: cmd_args.random_pipeline_closure_probability,
@@ -933,6 +938,16 @@ fn parse_arguments_helper(args_without_binary: Args) -> ArgumentParsingResult {
     };
 
     ArgumentParsingResult::ChromeProcess(opts, preferences, servoshell_preferences)
+}
+
+/// Whether the settings of this profile let each site in a tab run in its own process.
+fn page_processes(config_dir: Option<&Path>) -> bool {
+    // Only the Windows build is tested in this mode.
+    cfg!(all(windows, feature = "multiprocess")) &&
+        config_dir
+            .and_then(|folder| fs::read(folder.join("armature-chrome.json")).ok())
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            .is_none_or(|saved| saved["settings"]["pageProcesses"] != false)
 }
 
 /// Parse the '-Z' command-line flags.

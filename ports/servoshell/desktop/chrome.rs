@@ -2694,6 +2694,7 @@ impl Chrome {
             "lines":*self.lines.borrow(),
             "board":data.board,
             "settings":data.settings,
+            "pageProcesses":cfg!(windows).then(|| servo::opts::get().multiprocess),
             "systemTheme":system_theme(window),
             "closed":self.recently_closed.borrow().iter().rev().map(|closed| &closed.tab)
                 .chain(data.closed_before.iter().rev().filter(|_| !privacy))

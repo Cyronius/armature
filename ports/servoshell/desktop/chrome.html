@@ -3430,7 +3430,7 @@
       routes: ["#ed8c85", "#db9d4f", "#79bf7b", "#25c2c9", "#81abf7", "#d290d5"], tints: ["#934951", "#8c541f", "#497032", "#017272", "#39659b", "#79508a"], onTint: "#ffffff"}},
   ];
   /* THEMES-END */
-  const DEFAULTS = {layout: "classic", theme: "auto", historyRange: "quarter", bookmarksBar: false, sidebar: false, sidebarPanel: "tabs", sidebarWidth: 280, search: "duckduckgo", homeShortcuts: true, homeRecent: true};
+  const DEFAULTS = {layout: "classic", theme: "auto", historyRange: "quarter", bookmarksBar: false, sidebar: false, sidebarPanel: "tabs", sidebarWidth: 280, search: "duckduckgo", homeShortcuts: true, homeRecent: true, pageProcesses: true};
   const ENGINES = {
     duckduckgo: ["DuckDuckGo", ""], brave: ["Brave Search", "https://search.brave.com/search?q="],
     startpage: ["Startpage", "https://www.startpage.com/sp/search?query="], google: ["Google", "https://www.google.com/search?q="],
@@ -4989,6 +4989,8 @@
       make("h2", "", "Downloads"),
       setRow("Files are saved to your Downloads folder", "", setButton("Show downloads", "downloads", () => openBar("downloads"))),
       make("h2", "", "Advanced"),
+      ...typeof browser.pageProcesses === "boolean" ? [setSwitch("Keep a crash inside its tab", "Each site in a tab runs in its own process." +
+        (browser.pageProcesses === !!settings.pageProcesses ? "" : " This changes the next time Armature starts."), "pageProcesses", true)] : [],
       setRow("Armature’s engine switches, for testing", "Opens in a new tab", setButton("Engine preferences", "engine", () => go("servo:preferences", true))));
   }
   function setAbout(body) {

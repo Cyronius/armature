@@ -374,6 +374,34 @@ mod web_chrome {
     }
 
     #[test]
+    fn pages_get_their_own_processes_unless_the_profile_says_no() {
+        let folder = tempfile::tempdir().unwrap();
+        let config = format!("--config-dir={}", folder.path().display());
+        let runs = |argument: &[&str]| {
+            let arguments = [&[config.as_str()], argument].concat();
+            let ArgumentParsingResult::ChromeProcess(opts, ..) =
+                parse_command_line_arguments(&*arguments)
+            else {
+                panic!("the arguments should parse");
+            };
+            opts.multiprocess
+        };
+        let save = |text| std::fs::write(folder.path().join("armature-chrome.json"), text);
+        let default = cfg!(all(windows, feature = "multiprocess"));
+        assert_eq!(runs(&[]), default);
+        assert!(!runs(&["--headless"]));
+        assert!(!runs(&["--single-process"]));
+        assert!(runs(&["--headless", "-M"]));
+        save(r#"{"settings":{"theme":"slate"}}"#).unwrap();
+        assert_eq!(runs(&[]), default);
+        save(r#"{"settings":{"pageProcesses":false}}"#).unwrap();
+        assert!(!runs(&[]));
+        assert!(runs(&["-M"]));
+        save("not JSON").unwrap();
+        assert_eq!(runs(&[]), default);
+    }
+
+    #[test]
     fn headless_runs_skip_web_chrome() {
         assert_eq!(
             chrome_and_web_features(&["--headless"]),
