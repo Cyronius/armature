@@ -118,6 +118,17 @@ impl App {
         {
             user_content_manager.add_script(Rc::new(script));
         }
+        let directory = self
+            .servoshell_preferences
+            .content_scripts_directory
+            .as_deref();
+        for script in load_userscripts(directory).expect("Loading content scripts failed") {
+            let name = script
+                .source_file()
+                .and_then(|file| Some(file.file_name()?.to_string_lossy().into_owned()))
+                .unwrap_or_default();
+            user_content_manager.add_script(Rc::new(script.in_isolated_world(name)));
+        }
 
         for user_stylesheet in &self.servoshell_preferences.user_stylesheets {
             user_content_manager.add_stylesheet(user_stylesheet.clone());
