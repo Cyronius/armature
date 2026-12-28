@@ -323,14 +323,15 @@
   .home-privacy svg { width: 14px; height: 14px; flex: none; }
   #privacy-badge { display: flex; align-items: center; gap: 6px; flex: none; height: 24px; margin-left: auto; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 12px; color: var(--text); }
   #privacy-badge svg { width: 12px; height: 12px; }
-  .group-chip { display: flex; align-items: center; gap: 6px; flex: none; max-width: 140px; height: 24px; margin: 0 2px 0 4px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: var(--dim); overflow: hidden; white-space: nowrap; }
+  .group-chip { display: flex; align-items: center; gap: 5px; flex: none; max-width: 150px; height: 24px; margin: 0 2px 0 6px; padding: 0 8px 0 5px; border: 1px solid; border-radius: 6px; font-size: 12px; color: var(--dim); overflow: hidden; white-space: nowrap; }
   #tabs.tight .group-chip { max-width: 72px; }
   .group-chip .chip-name { position: relative; padding-right: 10px; margin-right: -4px; }
   .group-chip .chip-name::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 10px; background: linear-gradient(to right, transparent, var(--frame)); }
   .group-chip:hover .chip-name::after { background: linear-gradient(to right, transparent, var(--hover)); }
   .group-chip .chip-name[dir="rtl"]::after { right: auto; left: 0; transform: scaleX(-1); }
   .group-chip:hover { background: var(--hover); color: var(--text); }
-  .group-chip i { width: 8px; height: 8px; flex: none; border-radius: 2px; }
+  .group-chip svg { width: 12px; height: 12px; flex: none; }
+  .group-chip .chip-count { flex: none; }
   #strip .tool { width: 30px; height: 30px; margin-left: 2px; border-radius: 8px; }
   #toolbar { position: absolute; top: 40px; right: 0; left: 0; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 6px; border-bottom: 1px solid var(--line); background: var(--toolbar); }
   body.bookbar #toolbar { border-bottom-color: transparent; }
@@ -1026,16 +1027,34 @@
 
   // ---- lines: tabs are grouped into named lines, and each tab remembers the tab that opened it
   const COLOURS = ["#6ea8ff", "#6fcf97", "#f29a8f", "#c7a8f5", "#7fd0dc", "#f0a6ca"];
-  let groups = [];                // {id, name, colour, folded}
+  let groups = [];                // {id, name, colour, folded, plain}
   const placed = new Map();       // tab id -> {group, parent}
-  let nextGroup = 1, pendingGroup = 0, lastActive = null, browserSeen = false, savedLines = "";
+  let nextGroup = 1, pendingGroup = 0, unnamedGroup = 0, lastActive = null, browserSeen = false, savedLines = "";
   let adopting = "waiting";       // "waiting" for the first state, then "trying", then "done"
   let adoptBy = 0;
   function newGroup() {
     const used = new Set(groups.map(group => group.colour));
     const colour = COLOURS.find(candidate => !used.has(candidate)) || COLOURS[groups.length % COLOURS.length];
-    groups.push({id: nextGroup++, name: "", colour, folded: false});
+    groups.push({id: nextGroup++, name: "", colour, folded: false, plain: false});
     return groups[groups.length - 1].id;
+  }
+  // The tabs that nobody put in a group. Classic draws them without a group, and first.
+  const isPlain = group => classic && group.plain;
+  const hasGroups = () => !classic || groups.some(group => !isPlain(group));
+  function plainGroup() {
+    if (!groups.some(group => group.plain)) {
+      newGroup();
+      groups.unshift({...groups.pop(), plain: true});
+    }
+    return groups.find(group => group.plain).id;
+  }
+  // In Chromeless the plain line can get a name or be folded.
+  function settlePlain() {
+    const at = groups.findIndex(isPlain);
+    if (at < 0) return;
+    if (groups[at].name) { groups[at].plain = false; return; }
+    groups[at].folded = false;
+    if (at) groups.unshift(...groups.splice(at, 1));
   }
   // A saved arrangement lists tabs in the order the session restores them.
   function adopt(saved) {
@@ -1047,9 +1066,13 @@
       const group = groups[groups.length - 1];
       group.name = cut(String(entry?.name || ""), 60);
       group.folded = Boolean(entry?.folded);
+      group.plain = Boolean(entry?.plain);
       if (COLOURS.includes(entry?.colour)) group.colour = entry.colour;
       return id;
     });
+    // A session from before plain tabs does not say which tabs nobody grouped.
+    const first = saved.groups.some(entry => entry && "plain" in entry) ? null : groups.find(group => !group.name && !group.folded);
+    if (first) first.plain = true;
     saved.tabs.forEach((entry, index) => {
       const parent = Number.isInteger(entry?.p) && entry.p >= 0 && entry.p < index ? tabs[entry.p].id : null;
       placed.set(tabs[index].id, {group: ids[entry?.g] ?? ids[0] ?? newGroup(), parent});
@@ -1072,7 +1095,7 @@
     const position = new Map(tabs.map((tab, index) => [tab.id, index]));
     const order = new Map(groups.map((group, index) => [group.id, index]));
     const data = {
-      groups: groups.map(({name, colour, folded}) => ({name, colour, folded})),
+      groups: groups.map(({name, colour, folded, plain}) => ({name, colour, folded, plain})),
       tabs: tabs.map(tab => {
         const entry = placed.get(tab.id);
         return {g: order.get(entry?.group) ?? 0, p: position.get(entry?.parent) ?? -1};
@@ -1102,7 +1125,8 @@
       const before = !placed.has(tab.id) && closedPlaces.get(tab.was);
       if (before) {
         // A reopened tab goes back to its group, which comes back too if it is gone.
-        if (!groups.some(group => group.id === before.group.id)) {
+        if (isPlain(before.group)) before.group.id = plainGroup();
+        else if (!groups.some(group => group.id === before.group.id)) {
           const next = groups.findIndex(group => before.behind.includes(group.id));
           groups.splice(next < 0 ? groups.length : next, 0, {...before.group});
         }
@@ -1113,12 +1137,14 @@
         let group, parent = null;
         if (pendingGroup) { group = pendingGroup; pendingGroup = 0; }
         else if (opener) { group = opener.group; parent = tab.opener; }
-        else group = placed.get(lastActive)?.group ?? placed.get(previous)?.group ?? newGroup();
+        else if (classic) group = plainGroup();
+        else group = placed.get(lastActive)?.group ?? placed.get(previous)?.group ?? plainGroup();
         placed.set(tab.id, {group, parent});
       }
       previous = tab.id;
     }
     groups = groups.filter(group => group.id === pendingGroup || [...placed.values()].some(entry => entry.group === group.id));
+    settlePlain();
     lastActive = active()?.id ?? lastActive;
     saveLines();
   }
@@ -1147,7 +1173,7 @@
   // Two unnamed groups on the same site are told apart by a number.
   function groupName(group, list) {
     const name = plainName(group, list);
-    const same = groups.filter(other => plainName(other) === name);
+    const same = groups.filter(other => !isPlain(other) && plainName(other) === name);
     return group.name || same[0] === group ? name : `${name} (${same.indexOf(group) + 1})`;
   }
   // A folded group still shows the tab you are on.
@@ -1200,18 +1226,25 @@
     if (at + step < 0 || at + step >= line.length) return;
     placeTab(tabId, group.id, (step < 0 ? line[at - 1] : line[at + 2])?.id || null);
   }
-  const currentGroup = () => groups.find(group => group.id === placed.get(active()?.id)?.group);
+  const groupOf = tabId => groups.find(group => group.id === placed.get(tabId)?.group);
+  const currentGroup = () => groupOf(active()?.id);
+  // The group that the user made and the current tab is in.
+  const madeGroup = () => { const group = currentGroup(); return group && !isPlain(group) ? group : null; };
+  const canSplit = tabId => { const group = groupOf(tabId); return Boolean(group && (isPlain(group) || members(group).length > 1)); };
   function newLine() {
     pendingGroup = newGroup();
+    if (classic) unnamedGroup = pendingGroup;
     send("newTab");
   }
-  // Move a tab to another line, or to a new one when no line is given. The tabs opened from it
-  // follow.
+  // Move a tab to another line, or to a new one when no line is given. In Chromeless the tabs opened
+  // from it follow.
   function moveTab(tabId, groupId) {
     const entry = placed.get(tabId);
     if (entry && entry.group !== groupId) {
+      const above = entry.parent;
       entry.group = groupId || newGroup();
       entry.parent = null;
+      if (classic) for (const other of placed.values()) if (other.parent === tabId) other.parent = above;
       const follow = parent => {
         for (const [id, other] of placed) if (other.parent === parent) { other.group = entry.group; follow(id); }
       };
@@ -1220,6 +1253,14 @@
     }
     render();
     renderBoard();
+    renderClassic();
+  }
+  function ungroup(group) {
+    const plain = plainGroup();
+    for (const entry of placed.values()) if (entry.group === group.id) entry.group = plain;
+    syncLines();
+    render();
+    renderClassic();
   }
   // The name is asked for at once, since what is typed next is most often that name.
   function moveToNewLine(tabId) {
@@ -1233,7 +1274,7 @@
     if (!lineDrag.active && Math.hypot(event.clientX - lineDrag.x, event.clientY - lineDrag.y) < 6) return;
     lineDrag.active = true;
     lineDrag.element.classList.add("dragging");
-    const target = [...document.querySelectorAll(".row.head, .row.newline, .group-chip, #tabs .tab")].find(row => {
+    const target = [...document.querySelectorAll(".row.head, .row.newline, .row.station[data-group], .group-chip, #tabs .tab")].find(row => {
       if (row === lineDrag.element) return false;
       const rect = row.getBoundingClientRect();
       return rect.width && event.clientX >= rect.left && event.clientX <= rect.right &&
@@ -1273,7 +1314,8 @@
       const group = groups.find(entry => entry.id === placed.get(over)?.group);
       const line = drawnTabs(group).filter(entry => entry.id !== tab);
       placeTab(tab, group.id, after ? line[line.findIndex(entry => entry.id === over) + 1]?.id || null : over);
-    } else if (target) moveTab(tab, Number(target.dataset.group) || 0);
+    } else if (classic && target?.matches(".newline")) moveToNewLine(tab);
+    else if (target) moveTab(tab, Number(target.dataset.group) || 0);
     drawHeld();
   }
   // Tabs closed at once come back at once with "Reopen closed tab".
@@ -1615,9 +1657,11 @@
     {label: "Engine preferences for AI", icon: "settings", run: () => go("servo:preferences#ai", true)},
     {label: "Passwords, cards and addresses", icon: "key", when: () => browser.profileData, run: () => { openBar("saved"); loadSaved(); }},
     {get label() { return classic ? "New tab group" : "New line"; }, icon: "plus", run: newLine},
-    {get label() { return classic ? "Rename this tab group" : "Rename this line"; }, icon: "pencil", when: currentGroup, run: () => openRename(currentGroup())},
-    {get label() { return classic ? "Move this tab to a new group" : "Move this tab to a new line"; }, icon: "right", when: () => currentGroup() && members(currentGroup()).length > 1, run: () => moveToNewLine(active().id)},
-    {get label() { return classic ? "Close this tab group" : "Close this line"; }, icon: "close", when: currentGroup, run: () => { const group = currentGroup(); closeBar(); closeLine(group); }},
+    {get label() { return classic ? "Rename this tab group" : "Rename this line"; }, icon: "pencil", when: madeGroup, run: () => openRename(madeGroup())},
+    {label: "Remove this tab from its group", icon: "undo", when: () => classic && madeGroup(), run: () => { closeBar(); moveTab(active().id, plainGroup()); }},
+    {label: "Ungroup the tabs of this group", icon: "undo", when: () => classic && madeGroup(), run: () => { const group = madeGroup(); closeBar(); ungroup(group); }},
+    {get label() { return classic ? "Move this tab to a new group" : "Move this tab to a new line"; }, icon: "right", when: () => canSplit(active()?.id), run: () => moveToNewLine(active().id)},
+    {get label() { return classic ? "Close this tab group" : "Close this line"; }, icon: "close", when: madeGroup, run: () => { const group = madeGroup(); closeBar(); closeLine(group); }},
     {label: () => pinned ? "Unpin the drawer" : "Keep the drawer open", icon: "drawer", when: () => !classic && roomy(), run: () => setPinned(!pinned)},
     {label: () => settings.bookmarksBar ? "Hide the bookmarks toolbar" : "Show the bookmarks toolbar", key: "Ctrl+Shift+B", icon: "bookmark", when: () => classic, run: () => { closeBar(); setSettings({bookmarksBar: !settings.bookmarksBar}); }},
     {label: () => sideOpen() ? "Hide the sidebar" : "Show the sidebar", icon: "drawer", when: () => classic, run: () => { closeBar(); toggleSide(); }},
@@ -1625,7 +1669,7 @@
     {label: () => arranging ? "Finish arranging tiles" : "Arrange tiles", icon: "grip", when: () => boardHome(), run: () => { closeBar(); toggleArranging(); }},
   ];
   const labelOf = command => typeof command.label === "function" ? command.label() : command.label;
-  const moveCommands = () => active() ? groups.filter(group => group !== currentGroup()).map(group =>
+  const moveCommands = () => active() ? groups.filter(group => group !== currentGroup() && !isPlain(group)).map(group =>
     ({label: `Move this tab to ${groupName(group)}`, icon: "right", run: () => { moveTab(active().id, group.id); doneNaming(); }})) : [];
   const allCommands = () => [...COMMANDS, ...moveCommands()];
   const available = command => !command.when || command.when();
@@ -1766,11 +1810,15 @@
   // Every line with its tabs, as rows: the list the drawer and the Tabs tile both show.
   function lineRows() {
     const list = [];
-    const lone = classic && groups.length === 1 && !groups[0].name;
     for (const group of groups) {
       const line = members(group);
-      list.push({kind: "head", group: group.id, rail: plateRail(routeOf(group), !group.folded && line.length), title: lone ? "All tabs" : groupName(group, line), count: line.length,
-        more: group.folded ? "right" : "down", open: !group.folded, closeLine: lone ? null : group, current: group.folded && line.some(({tab}) => tab.active), menu: () => groupMenuRows(group),
+      if (isPlain(group)) {
+        const step = Math.min(16, 96 / Math.max(1, ...line.map(entry => entry.depth)));
+        for (const {tab, depth} of line) list.push({...tabRow(tab), group: group.id, rail: depth ? railSvg(Math.round(step * depth), theme.colors.dim, "") : undefined});
+        continue;
+      }
+      list.push({kind: "head", group: group.id, rail: plateRail(routeOf(group), !group.folded && line.length), title: groupName(group, line), count: line.length,
+        more: group.folded ? "right" : "down", open: !group.folded, closeLine: group, current: group.folded && line.some(({tab}) => tab.active), menu: () => groupMenuRows(group),
         run: () => { group.folded = !group.folded; saveLines(); render(); renderBoard(); }});
       if (group.folded) continue;
       line.forEach(({tab}, at) => list.push({...tabRow(tab), rail: stationRail(line, at, routeOf(group), tab.active)}));
@@ -1953,7 +2001,7 @@
         list.push({...connectionRow(), star: canBookmark() ? Boolean(browser.bookmarked) : undefined, run: () => openBar("root", {address: addressOf(tab)})});
       }
       list.push(...lineRows());
-      list.push({icon: "plus", title: classic ? "New tab group" : "New line", kind: "newline", run: newLine});
+      if (hasGroups()) list.push({icon: "plus", title: classic ? "New tab group" : "New line", kind: "newline", run: newLine});
       // In the drawer these stay in place under the lines. A short window keeps only the way to the rest.
       const always = [commandRow(COMMANDS[0]), {label: "Armature"}, ...COMMANDS.filter(command => command.more).map(commandRow),
         {icon: "search", title: "All commands", more: true, run: () => openBar("commands")}];
@@ -3476,6 +3524,7 @@
     if (next !== classic || !layoutApplied) {
       classic = next;
       layoutApplied = true;
+      settlePlain();
       applyLayout();
     }
     const style = document.documentElement.style;
@@ -3804,8 +3853,7 @@
   const numberOf = group => { if (!groupNumbers.has(group)) groupNumbers.set(group, ++groupsMet); return groupNumbers.get(group); };
   const keptTabs = keeper(), keptChips = keeper();
   function renderStrip() {
-    const named = groups.length > 1 || groups.some(group => group.name || group.folded);
-    const signature = JSON.stringify([themeId, dialogHeld, named, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.pending, tab.bound, tab.title, tab.loading, iconKey(tab.icon), tab.dialog?.id, placed.get(tab.id)?.group])]);
+    const signature = JSON.stringify([themeId, dialogHeld, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.pending, tab.bound, tab.title, tab.loading, iconKey(tab.icon), tab.dialog?.id, placed.get(tab.id)?.group])]);
     if (signature === stripDrawn) return;
     stripDrawn = signature;
     const focused = document.activeElement?.closest?.("#tabs .tab, #tabs .group-chip");
@@ -3813,15 +3861,16 @@
     const strip = byId("tabs"), scrolled = strip.scrollLeft;
     const nodes = [];
     for (const group of groups) {
-      const line = members(group);
+      const line = members(group), named = !isPlain(group);
       if (named) {
         const name = groupName(group, line), colour = routeOf(group), id = group.id;
         const chip = keptChips.take(JSON.stringify([id, name, colour, group.folded, group.folded && line.length]), () => {
           const chip = make("button", "group-chip"), ownGroup = () => groups.find(group => group.id === id);
           chip.type = "button";
-          chip.append(make("i"), make("span", "chip-name", name), ...(group.folded ? [make("span", "chip-count", String(line.length))] : []));
-          chip.firstChild.style.background = colour;
-          chip.title = (group.folded ? "Show " : "Fold ") + name;
+          chip.innerHTML = svg(group.folded ? "right" : "down");
+          chip.append(make("span", "chip-name", name), ...(group.folded ? [make("span", "chip-count", String(line.length))] : []));
+          chip.style.borderColor = colour;
+          chip.title = group.folded ? `Show the ${line.length === 1 ? "tab" : line.length + " tabs"} of ${name}` : `Fold ${name}`;
           chip.setAttribute("aria-expanded", String(!group.folded));
           chip.dataset.group = group.id;
           chip.onclick = () => { if (!suppressClick) foldGroup(ownGroup()); };
@@ -4109,8 +4158,9 @@
       {icon: "reload", title: "Reload tab", run: () => send("reload", {tab: tab.id})},
       ...(classic && group ? [[-1, "back", "left"], [1, "forward", "right"]] : []).filter(([step]) => drawnTabs(group)[drawnTabs(group).findIndex(other => other.id === tab.id) + step])
         .map(([step, icon, side]) => ({icon, title: `Move tab ${side}`, key: "Ctrl+Shift+Pg" + (step < 0 ? "Up" : "Dn"), run: () => shiftTab(tab.id, step)})),
-      ...groups.filter(other => other !== group).map(other => ({icon: "right", title: `Move to ${groupName(other)}`, run: () => moveTab(tab.id, other.id)})),
-      group && members(group).length > 1 && {icon: "route", title: classic ? "Move to a new group" : "Move to a new line", run: () => moveToNewLine(tab.id)},
+      ...groups.filter(other => other !== group && !isPlain(other)).map(other => ({icon: "right", title: `Move to ${groupName(other)}`, run: () => moveTab(tab.id, other.id)})),
+      canSplit(tab.id) && {icon: "route", title: classic ? "Move to a new group" : "Move to a new line", run: () => moveToNewLine(tab.id)},
+      classic && group && !isPlain(group) && {icon: "undo", title: "Remove from group", run: () => moveTab(tab.id, plainGroup())},
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
       {icon: "close", title: "Close tab", key: "Ctrl+W", run: () => send("closeTab", {tab: tab.id})},
       others.length > 0 && {icon: "close", title: "Close other tabs", run: () => closeTogether(others)},
@@ -4121,9 +4171,10 @@
     return [
       {icon: group.folded ? "right" : "down", title: group.folded ? "Show the tabs" : "Fold the tabs", run: () => foldGroup(group)},
       {icon: "pencil", title: classic ? "Rename this group" : "Rename this line", run: () => openRename(group)},
-      {icon: "plus", title: classic ? "New tab in this group" : "New tab in this line", run: () => { pendingGroup = group.id; send("newTab"); }}, null,
+      {icon: "plus", title: classic ? "New tab in this group" : "New tab in this line", run: () => { pendingGroup = group.id; send("newTab"); }},
+      classic && {icon: "undo", title: "Ungroup these tabs", run: () => ungroup(group)}, null,
       {icon: "close", title: classic ? "Close this group" : "Close this line", run: () => closeLine(group)},
-    ];
+    ].filter(row => row !== false);
   }
   // Put the sidebar on a panel with the keyboard in it.
   function openSide(panel) {
@@ -4480,7 +4531,7 @@
       if (!step || (target !== field && !row)) return;
       event.preventDefault();
       if (step > 0 && row && !target.nextElementSibling) sideMore();
-      const stops = [...(filter.hidden ? [] : [field]), ...side.querySelectorAll(".side-list .row, .side-foot:not([hidden]) .row")];
+      const stops = [...(filter.hidden ? [] : [field]), ...side.querySelectorAll(".side-list .row, .side-foot:not([hidden]) .row:not([hidden])")];
       const next = stops[stops.indexOf(target) + step];
       if (!next) return;
       next.focus();
@@ -4520,6 +4571,7 @@
       filter.querySelector("label").textContent = prompt;
     }
     sidePart(".side-foot").hidden = filtered;
+    sidePart(".side-foot .newline").hidden = !hasGroups();
     const list = sidePart(".side-list");
     list.setAttribute("aria-label", label);
     const held = moved ? null : wayBack(document.activeElement), keep = list.contains(document.activeElement) && heldIn(list);
@@ -5212,6 +5264,10 @@
     renderPages();
     if (wasSettings !== settingsTab || classic) report();
     syncDialog();
+    if (unnamedGroup && unnamedGroup === currentGroup()?.id) {
+      unnamedGroup = 0;
+      openRename(currentGroup());
+    }
     if (moved && shownTab) {
       // The shell keeps the last page until this tab is drawn here too.
       const tab = shownTab, tell = () => { if (shownTab === tab) send("shows", {tab}); };

@@ -37,7 +37,8 @@ chosen in Settings: Classic (a standing tab strip and toolbar, the default) and 
 Functions the frontend has (all must survive a redesign):
 
 - Tabs: open, close, select, reopen the last closed tab, searchable tab switcher, session restore of previous
-  windows. Tabs are grouped into lines that can be named, folded, closed whole and rearranged by dragging.
+  windows. Tabs are grouped into lines that can be named, folded, closed whole and rearranged by dragging. In
+  Classic tabs are plain, and a group exists only when the user makes one.
 - Navigation: back, forward, reload, one field for addresses and searches (DuckDuckGo by default).
 - Bookmark the current page; lists for bookmarks, history and downloads; download a URL; save the page as HTML.
 - Find in page, browser fullscreen (F11), site information (origin and HTTP/HTTPS).

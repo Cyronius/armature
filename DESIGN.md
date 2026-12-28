@@ -172,7 +172,7 @@ components:
     typography: "{typography.label}"
     rounded: "{rounded.control}"
     height: "24px"
-    padding: "0 8px"
+    padding: "0 8px 0 5px"
   tab-group-chip-hover:
     backgroundColor: "{colors.hover}"
     textColor: "{colors.text}"
@@ -504,7 +504,7 @@ between: the plain keys are Slate, the `daylight-` keys are Daylight.
 
 - **Routes** (`route-1` to `route-6`): one per tab group, taken in order by the first group that does not already
   have it. They colour the group's stroke, plate and station rings in the route map, the 2px mark under a grouped
-  tab in the strip, and the 8px square on a tab-group chip. Nothing else.
+  tab in the strip, and the 1px edge of a tab-group chip. Nothing else.
 - **Tints** (`tint-1` to `tint-6`) with **On Tint** (`on-tint`): the grounds a site's letter sits on when the
   shell has no icon for it, at 16px in rows and tabs and at 40px on the home page. The tint is picked from the
   site's name, so a site keeps its place in the set.
@@ -769,8 +769,9 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 ### Chips
 
 - **Tab-group chip:** stands in the strip before its group's tabs. 24px, 6px corners, 12px type in Dim, at most
-  140px wide, led by an 8px square (2px corners) in the group's route colour. Hover: Hover and Text. A right
-  click, or the menu key, folds, renames or closes the group. A lone unnamed group gets a chip only while folded.
+  150px wide, with a 1px edge in the group's route colour. A 12px arrow leads it: down while the tabs show, right
+  while they are folded, and then the number of tabs ends it. Hover: Hover and Text. A press folds the group or shows it. A right
+  click, or the menu key, folds, renames, ungroups or closes it. Tabs that nobody grouped have no chip.
 - **Bookmarks toolbar chip:** 24px, 6px corners, 12px type in Dim on Toolbar, at most 170px wide: a site icon and
   a title that fades over 10px. Hover: Hover and Text.
 - **Crumb:** the current view or site inside a field. 26px (24px in the address field), Active, 6px corners.
@@ -860,14 +861,20 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 
 ### Tab groups and lines (signature)
 
+In Classic a group exists only when the user makes one: with "New tab group", with "Move to a new group", or by a drop on
+"New tab group" in the sidebar, which shows that row only while a group exists. All other tabs are plain: first in the
+strip and in the sidebar, with no chip, head row, stroke or colour. In the sidebar a plain tab steps in under the tab it
+was opened from. A new tab is plain, and a tab that a link opens joins the group of its page. "Remove from group" and
+"Ungroup these tabs" make tabs plain again. In Chromeless every tab is on a line.
+
 A group of tabs is drawn as a route. Classic's labels call it a tab group and Chromeless's call it a line; the
 drawing is the same. Its head row carries the plate, the group's name in Title weight, a count, a fold control and
 a close button. Each tab below is a row whose first element is a slice of the map: the stroke passing through, the
 tab's station, and a diagonal when the tab was opened from the one above. The map is drawn a row at a time, so it
-scrolls, folds and reorders with the list. Dragging a tab onto a group's name or chip moves it there with the tabs
-opened from it; in the strip a tab dropped beside another takes that place, marked by a 2px Accent bar, and
+scrolls, folds and reorders with the list. Dragging a tab onto a group's name or chip moves it there. In Chromeless the
+tabs opened from it go with it; in Classic only that tab goes. In the strip a tab dropped beside another takes that place, marked by a 2px Accent bar, and
 the tabs opened from it stay where they are. The tab's
-menu and Ctrl+Shift+Page Up or Page Down do the same from the keyboard, and so do Ctrl+Shift+Left or Right on the tab. A tab moved to a new group asks for the group's
+menu and Ctrl+Shift+Page Up or Page Down do the same from the keyboard, and so do Ctrl+Shift+Left or Right on the tab. A new group asks for its
 name at once. The map appears in the Classic sidebar's Tabs panel and in the Chromeless drawer; in the Classic strip it
 is reduced to the chip and the bar under each tab.
 
