@@ -5,6 +5,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
+use std::time::Instant;
 
 use embedder_traits::user_contents::UserContentManagerId;
 use embedder_traits::{InputEvent, MouseLeftViewportEvent, Theme, ViewportDetails};
@@ -83,6 +84,9 @@ pub(crate) struct ConstellationWebView {
     /// it is `None` otherwise.
     pub user_content_manager_id: Option<UserContentManagerId>,
 
+    /// When this `WebView` got its last crash page.
+    pub last_crash: Option<Instant>,
+
     /// <https://html.spec.whatwg.org/multipage/#is-created-by-web-content>
     pub is_created_by_web_content: bool,
 
@@ -134,6 +138,7 @@ impl ConstellationWebView {
             session_history_traversal_request_queue: Default::default(),
             ongoing_history_traversal_request: None,
             pending_viewport_details: Default::default(),
+            last_crash: None,
             is_created_by_web_content: false,
             theme: Theme::Light,
             hidden: false,

@@ -93,6 +93,7 @@ use std::mem::replace;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 use std::{process, thread};
 
 use accesskit::{ActionRequest, TreeId};
@@ -650,6 +651,9 @@ enum ExitPipelineMode {
 
 /// The number of warnings to include in each crash report.
 const WARNINGS_BUFFER_SIZE: usize = 32;
+
+/// A crash page that stops sooner than this is not started again.
+const CRASH_PAGE_MINIMUM: Duration = Duration::from_secs(1);
 
 impl<STF, SWF> Constellation<STF, SWF>
 where
@@ -3858,7 +3862,7 @@ where
         let opener = pipeline.opener;
 
         let old_pipeline_id = pipeline_id;
-        let Some(old_load_data) = self.refresh_load_data(pipeline_id) else {
+        let Some(mut old_load_data) = self.refresh_load_data(pipeline_id) else {
             return warn!("failed pipeline is missing");
         };
 
@@ -3869,8 +3873,18 @@ where
             ExitPipelineMode::Force,
         );
 
-        if old_load_data.crash.is_some() {
-            return error!("crash page crashed");
+        if old_load_data.crash.take().is_some() {
+            // A crash page that stops at once would do so again.
+            let last = self
+                .webviews
+                .get(&webview_id)
+                .and_then(|webview| webview.last_crash);
+            if last.is_some_and(|last| last.elapsed() < CRASH_PAGE_MINIMUM) {
+                return error!("crash page crashed");
+            }
+        }
+        if let Some(webview) = self.webviews.get_mut(&webview_id) {
+            webview.last_crash = Some(Instant::now());
         }
 
         warn!("creating replacement pipeline for crash page");
