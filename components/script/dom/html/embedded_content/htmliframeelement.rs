@@ -723,7 +723,8 @@ impl HTMLIFrameElement {
         // we need to set the flag back to false because the navigation is complete,
         // because the goal is to, when a navigation is pending, to skip the async load
         // steps of the initial blank document.
-        if !self.is_initial_blank_document() {
+        // A second update for the same document can come after that document started a navigation.
+        if !self.is_initial_blank_document() && self.pipeline_id.get() != Some(new_pipeline_id) {
             self.pending_navigation.set(false);
         }
         if self.pending_pipeline_id.get() != Some(new_pipeline_id) &&
