@@ -113,6 +113,7 @@ in-flight responses.
 | [High Resolution Time](docs/armature/measurement-notes.md#8-december-2026-navigation-and-resource-timing) | 18 | 93.73% | 87.78% |
 | [Navigation Timing](docs/armature/measurement-notes.md#8-december-2026-navigation-and-resource-timing) | 58 | 89.19% | 59.19% |
 | [Resource Timing](docs/armature/measurement-notes.md#8-december-2026-navigation-and-resource-timing) | 170 | 61.05% | 34.66% |
+| [Browser extensions: runtime, storage and alarms](docs/armature/measurement-notes.md#28-december-2026-browser-extensions) | 3 | 73.89% | 100.00% |
 
 In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
 89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)
@@ -854,6 +855,13 @@ use the engine's private resource and storage threads. Cookies, the HTTP cache, 
 localStorage, IndexedDB and Cache Storage are isolated from ordinary windows and are not written to the
 profile. A privacy window also leaves no history, bookmarks, session or board state behind; its title and
 site tag are marked "Privacy mode". `--privacy-mode` starts the whole browser in that state.
+
+### Browser extensions (first stage)
+
+`--load-extension=DIR` runs an extension in the WebExtensions format of Firefox and Chrome from a folder. This stage has
+the manifest (versions 2 and 3), scripts and styles for chosen sites, messages, storage, alarms and a background page
+that sleeps without work. Tabs, buttons, menus and an interface to install extensions do not exist yet. Extensions do
+not work in privacy windows. [What is supported](docs/armature/webextensions.md)
 
 ### Media Source Extensions on Linux
 

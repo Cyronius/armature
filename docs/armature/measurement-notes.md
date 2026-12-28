@@ -1099,3 +1099,19 @@ Targeted run on a Windows release build after animations inside a hidden SVG ele
 - Another program used port 9000, so the HTTP/2 test server ran on port 9002 for these runs.
 
 The README conformance scores are unchanged: this was a targeted run, not a full-suite run.
+
+## 28-december-2026-browser-extensions
+
+Targeted run on a Windows release build after the first stage of browser extensions.
+
+- Three files of `web-extensions` are now enabled: `browser.runtime`, `browser.storage` and `browser.alarms`. All their
+  subtests pass, so Armature scores 100.00%.
+- In the Firefox 161.0 report, the same files pass 4 of 6, 8 of 10 and 6 of 8 subtests. The mean is 73.89%.
+- `browser.bookmarks`, `browser.browsingData` and `browser.idle` are not enabled, because Armature does not have these
+  functions. They are not part of the score.
+- WebDriver installs the extension of each test, and `browser.test` exists only while WebDriver controls the browser.
+- For regressions, 3,357 files ran: `dom`, `webmessaging`, `url`, `FileAPI`, `custom-elements`, `shadow-dom`, `css/cssom`,
+  `css/css-cascade`, `secure-contexts` and parts of `html`, `fetch` and `content-security-policy`. The files with
+  unexpected results ran again on a build from before the change. No file had a new failure that repeated.
+
+The README conformance table is unchanged: this was a targeted run, not a full-suite run.
