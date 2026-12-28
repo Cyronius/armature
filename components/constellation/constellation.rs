@@ -3649,8 +3649,11 @@ where
             warn!("Exit private web storage thread failed ({:?})", e);
         }
 
-        debug!("Shutting-down IPC router thread in constellation.");
-        ROUTER.shutdown();
+        // On Windows ipc-channel can panic here on a read that ended just before.
+        if !opts::get().multiprocess || !cfg!(windows) {
+            debug!("Shutting-down IPC router thread in constellation.");
+            ROUTER.shutdown();
+        }
 
         debug!("Shutting-down the async runtime in constellation.");
         self.async_runtime.shutdown();

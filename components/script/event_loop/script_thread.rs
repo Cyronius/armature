@@ -3488,7 +3488,8 @@ impl ScriptThread {
 
         // If we're in multiprocess mode, shut-down the IPC router for this process.
         // If we are in single process but IPC mode there is only one ROUTER, so we should not shut it down.
-        if opts::get().multiprocess {
+        // On Windows ipc-channel can panic here on a read that ended just before, and the process ends soon anyway.
+        if opts::get().multiprocess && !cfg!(windows) {
             debug!("Exiting IPC router thread in script thread.");
             ipc_channel::router::ROUTER.shutdown();
         }
