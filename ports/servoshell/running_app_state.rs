@@ -1150,6 +1150,10 @@ impl WebViewDelegate for RunningAppState {
 
     fn notify_crashed(&self, webview: WebView, reason: String, backtrace: Option<String>) {
         if let Some(window) = self.maybe_window_for_webview(&webview) {
+            // The page that asked is gone.
+            window
+                .platform_window()
+                .dismiss_embedder_controls_for_webview(webview.id());
             window
                 .platform_window()
                 .notify_crashed(webview, reason, backtrace);

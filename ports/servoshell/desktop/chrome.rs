@@ -817,12 +817,17 @@ impl BrowserData {
         }
         let mut writer = None;
         let persist = path.and_then(|path| {
+            if !super::single::PROFILE_IN_USE.load(Ordering::Relaxed) {
+                remove_unfinished_saves(path.parent().unwrap_or(&path));
+            }
             let (sender, receiver) = mpsc::channel::<Value>();
             let problem = problem.clone();
             writer = std::thread::Builder::new()
                 .name("Armature profile".into())
                 .spawn(move || {
-                    for value in receiver {
+                    while let Ok(value) = receiver.recv() {
+                        // Only the newest state counts, and an older one would be out of date for longer.
+                        let value = receiver.try_iter().last().unwrap_or(value);
                         let result = (|| -> std::io::Result<()> {
                             let mut file =
                                 tempfile::NamedTempFile::new_in(path.parent().unwrap_or(&path))?;
@@ -1039,12 +1044,14 @@ impl BrowserData {
             let closes = window.should_close() && !exiting && !closing_all;
             let mut tabs = Vec::new();
             let mut kept = Vec::new();
+            let mut ids = Vec::new();
             let mut selected = 0;
             let active = window.active_webview().map(|view| view.id());
             let platform_window = window.platform_window();
             let headed = platform_window.as_headed_window();
             for id in window.webview_ids() {
                 live.insert(id);
+                ids.push(id.to_string());
                 // A tab whose first page has not answered is saved with the address it waits for.
                 let stopped = headed.and_then(|headed| headed.chrome().as_ref()?.stopped_tab(id));
                 let entry = stopped.or_else(|| {
@@ -1067,6 +1074,7 @@ impl BrowserData {
                             past: past.unwrap_or_default(),
                             future: Vec::new(),
                             title: None,
+                            closed: None,
                         }))
                     },
                     _ => {
@@ -1116,7 +1124,7 @@ impl BrowserData {
                 let saved = SavedWindow {
                     tabs,
                     selected,
-                    lines: super::session::lines_of_kept_tabs(lines, &kept),
+                    lines: super::session::lines_of_tabs(lines, &ids, &kept),
                 };
                 // A window that closes while others stay can be restored later.
                 if closes {
@@ -1604,12 +1612,28 @@ fn open_in_app(url: &Url) -> bool {
     }
 }
 
+/// A crash in the middle of a save leaves a copy of the profile behind.
+fn remove_unfinished_saves(dir: &std::path::Path) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        // The names that `tempfile` makes.
+        if name.to_str().is_some_and(|name| {
+            name.len() == 10 &&
+                name.strip_prefix(".tmp")
+                    .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_alphanumeric()))
+        }) && entry.metadata().is_ok_and(|about| {
+            // A file that is young can belong to another program that starts now.
+            let age = about.modified().ok().and_then(|time| time.elapsed().ok());
+            about.is_file() && age.is_some_and(|age| age.as_secs() > 60)
+        }) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 struct ClosedTab {
     tab: Rc<SavedTab>,
     id: String,
-    /// Its place in the window.
-    at: usize,
-    batch: u64,
 }
 
 pub(crate) struct Chrome {
@@ -1677,6 +1701,8 @@ pub(crate) struct Chrome {
     closing_batch: Cell<u64>,
     /// Reopened tabs, with the id each one had before.
     reopened: RefCell<HashMap<WebViewId, String>>,
+    /// The group that each reopened tab had when it closed.
+    regrouped: RefCell<HashMap<WebViewId, Value>>,
     /// Each tab's history as of the last update, for a tab that is closed and then reopened.
     tab_history: RefCell<HashMap<WebViewId, Option<Rc<SavedTab>>>>,
     /// Tabs that show an engine page in place of the address they asked for, with that address.
@@ -1815,6 +1841,7 @@ impl Chrome {
             recently_closed: RefCell::new(Vec::new()),
             closing_batch: Cell::new(0),
             reopened: RefCell::new(HashMap::new()),
+            regrouped: RefCell::new(HashMap::new()),
             tab_history: RefCell::new(HashMap::new()),
             navigations: RefCell::new(HashMap::new()),
             failed: Rc::default(),
@@ -2469,6 +2496,7 @@ impl Chrome {
                     "forward": self.can_step(&view, false) && !self.file_is_next(id),
                     "opener": openers.get(&id).map(|opener| opener.to_string()),
                     "was": self.reopened.borrow().get(&id),
+                    "group": self.regrouped.borrow().get(&id),
                     "icon": icon,
                 })
             })
@@ -2713,7 +2741,7 @@ impl Chrome {
         }
     }
 
-    pub(crate) fn record_closed(&self, view: &WebView, at: usize, privacy: bool) {
+    pub(crate) fn record_closed(&self, view: &WebView, at: usize, front: bool, privacy: bool) {
         if privacy {
             return;
         }
@@ -2732,7 +2760,8 @@ impl Chrome {
             let mut closed = self.recently_closed.borrow_mut();
             // Tabs that close together come back together, however many they are.
             let batch = self.closing_batch.get();
-            if closed.len() >= MAX_CLOSED_TABS && (batch == 0 || closed[0].batch != batch) {
+            let oldest = |closed: &[ClosedTab]| closed[0].tab.closed.as_ref().map(|how| how.batch);
+            if closed.len() >= MAX_CLOSED_TABS && (batch == 0 || oldest(&closed) != Some(batch)) {
                 closed.remove(0);
             }
             let saved =
@@ -2746,13 +2775,22 @@ impl Chrome {
                     past,
                     future: Vec::new(),
                     title: None,
+                    closed: None,
                 })
             });
-            closed.push(ClosedTab {
-                tab,
-                id: view.id().to_string(),
+            let id = view.id().to_string();
+            let how = super::session::ClosedAs {
                 at,
-                batch: self.closing_batch.get(),
+                batch,
+                front,
+                group: super::session::group_of(&self.lines.borrow(), &id),
+            };
+            closed.push(ClosedTab {
+                tab: Rc::new(SavedTab {
+                    closed: Some(how),
+                    ..(*tab).clone()
+                }),
+                id,
             });
         }
     }
@@ -2762,50 +2800,75 @@ impl Chrome {
             self.open_panel("privacyReopen");
             return;
         }
-        if self.recently_closed.borrow().is_empty() {
-            // A window that closed in this run is newer than the tabs of an earlier run.
-            let mut data = state.browser_data.borrow_mut();
-            let before = (data.closed_now == 0)
-                .then(|| data.closed_before.pop())
-                .flatten();
-            drop(data);
-            if let Some(tab) = before {
-                window.create_and_activate_toplevel_webview(
-                    state.clone(),
-                    crate::window::TopLevelWebViewCreationRequest::Restored(tab),
-                );
-                window.set_needs_update();
+        let mut data = state.browser_data.borrow_mut();
+        let mut recent = self.recently_closed.borrow_mut();
+        let mut again: Vec<(Rc<SavedTab>, Option<String>)> = Vec::new();
+        let here = !recent.is_empty();
+        // A window that closed in this run is newer than the tabs of an earlier run.
+        while here || data.closed_now == 0 {
+            let batch = again
+                .first()
+                .map(|(tab, _)| tab.closed.as_ref().map_or(0, |how| how.batch));
+            let belongs = |tab: &SavedTab| {
+                batch.is_none_or(|batch| {
+                    batch != 0 && tab.closed.as_ref().is_some_and(|how| how.batch == batch)
+                })
+            };
+            let next = if here {
+                recent
+                    .pop_if(|closed| belongs(&closed.tab))
+                    .map(|closed| (closed.tab, Some(closed.id)))
             } else {
-                window.queue_user_interface_command(UserInterfaceCommand::RestoreClosedWindow);
-            }
-            return;
-        }
-        let (mut batch, mut front) = (None, None);
-        loop {
-            let closed = self
-                .recently_closed
-                .borrow_mut()
-                .pop_if(|closed| batch.is_none_or(|batch| batch != 0 && closed.batch == batch));
-            let Some(closed) = closed else {
+                data.closed_before
+                    .pop_if(|tab| belongs(tab))
+                    .map(|tab| (tab, None))
+            };
+            let Some(next) = next else {
                 break;
             };
-            batch = Some(closed.batch);
-            // Only the tab that was in front loads its page, and it closed last.
+            again.push(next);
+        }
+        drop(recent);
+        drop(data);
+        if again.is_empty() {
+            window.queue_user_interface_command(UserInterfaceCommand::RestoreClosedWindow);
+            return;
+        }
+        let many = again.len() > 1;
+        let mut front = None;
+        for (tab, was) in again {
+            let how = tab.closed.clone();
+            // Only the tab that comes to the front loads its page.
             let view = window.create_toplevel_webview(
                 state.clone(),
-                crate::window::TopLevelWebViewCreationRequest::Restored(closed.tab),
+                crate::window::TopLevelWebViewCreationRequest::Restored(Rc::new(SavedTab {
+                    closed: None,
+                    ..(*tab).clone()
+                })),
             );
-            front.get_or_insert(view.id());
-            self.reopened.borrow_mut().insert(view.id(), closed.id);
-            let before = window.webview_ids().get(closed.at).copied();
+            if !many || how.as_ref().is_some_and(|how| how.front) {
+                front.get_or_insert(view.id());
+            }
+            if let Some(was) = was {
+                self.reopened.borrow_mut().insert(view.id(), was);
+            }
+            let Some(how) = how else {
+                continue;
+            };
+            if let Some(group) = how.group {
+                self.regrouped.borrow_mut().insert(view.id(), group);
+            }
+            let before = window.webview_ids().get(how.at).copied();
             window
                 .webview_collection
                 .borrow_mut()
                 .move_before(view.id(), before);
         }
+        // Tabs that closed behind another tab come back behind it.
         if let Some(front) = front {
             window.activate_webview(front);
         }
+        window.set_needs_update();
     }
 
     pub(crate) fn reload(&self, view: &WebView) {

@@ -1060,7 +1060,9 @@
   }
   // A saved arrangement lists tabs in the order the session restores them.
   function adopt(saved) {
-    if (!Array.isArray(saved?.groups) || !Array.isArray(saved?.tabs) || saved.tabs.length !== tabs.length) return;
+    if (!Array.isArray(saved?.groups) || !Array.isArray(saved?.tabs)) return;
+    // An interface that starts again finds the ids of its tabs in the arrangement.
+    const tabAt = place => saved.tabs[place]?.id ? tabs.find(tab => tab.id === saved.tabs[place].id) : tabs[place];
     groups = [];
     placed.clear();
     const ids = saved.groups.map(entry => {
@@ -1076,18 +1078,18 @@
     const first = saved.groups.some(entry => entry && "plain" in entry) ? null : groups.find(group => !group.name && !group.folded);
     if (first) first.plain = true;
     saved.tabs.forEach((entry, index) => {
-      const parent = Number.isInteger(entry?.p) && entry.p >= 0 && entry.p < index ? tabs[entry.p].id : null;
-      placed.set(tabs[index].id, {group: ids[entry?.g] ?? ids[0] ?? newGroup(), parent});
+      const tab = tabAt(index), parent = Number.isInteger(entry?.p) && entry.p >= 0 && entry.p < index ? tabAt(entry.p)?.id ?? null : null;
+      if (tab) placed.set(tab.id, {group: ids[entry?.g] ?? ids[0] ?? newGroup(), parent});
     });
   }
   // A restored session brings its tabs back one at a time, so the saved arrangement is taken up
-  // once as many tabs are back as it describes, and dropped if that does not happen soon.
+  // once as many tabs are back as it describes, or after a moment for those that are back.
   function tryAdopt() {
     if (adopting === "done" || adopting === "waiting" || !tabs.length) return;
     const saved = browser.lines;
     const known = Array.isArray(saved?.tabs) ? saved.tabs.length : 0;
-    if (known === tabs.length) adopt(saved);
-    else if (known > tabs.length && Date.now() < adoptBy) return;
+    if (known > tabs.length && Date.now() < adoptBy) return;
+    if (known) adopt(saved);
     adopting = "done";
     browserSeen = true;
     syncLines();
@@ -1100,7 +1102,7 @@
       groups: groups.map(({name, colour, folded, plain}) => ({name, colour, folded, plain})),
       tabs: tabs.map(tab => {
         const entry = placed.get(tab.id);
-        return {g: order.get(entry?.group) ?? 0, p: position.get(entry?.parent) ?? -1};
+        return {id: tab.id, g: order.get(entry?.group) ?? 0, p: position.get(entry?.parent) ?? -1};
       }),
     };
     const encoded = JSON.stringify(data);
@@ -1133,6 +1135,19 @@
           groups.splice(next < 0 ? groups.length : next, 0, {...before.group});
         }
         placed.set(tab.id, {group: before.group.id, parent: live.has(before.parent) ? before.parent : again.get(before.parent) ?? null});
+      }
+      // The group of a tab that closed in an earlier run or in another window is known by its name and colour.
+      if (!placed.has(tab.id) && tab.group) {
+        const {name, colour} = tab.group;
+        let group = groups.find(entry => !isPlain(entry) && entry.name === name && entry.colour === colour);
+        if (!group) {
+          newGroup();
+          group = groups.pop();
+          groups.splice(groups.findIndex(entry => entry.id === placed.get(previous)?.group) + 1, 0, group);
+          group.name = name;
+          if (COLOURS.includes(colour)) group.colour = colour;
+        }
+        placed.set(tab.id, {group: group.id, parent: null});
       }
       if (!placed.has(tab.id)) {
         const opener = placed.get(tab.opener);
@@ -1769,10 +1784,18 @@
     {icon: "pencil", label: "Rename this bookmark", run: () => openBookmarkRename(entry)},
     {icon: "close", label: "Remove this bookmark", run: () => removeBookmark(entry)}]});
   // A bookmark that goes says so and can come back, since one key press is enough to lose it.
+  let goneBookmarks = [], goneAt = 0;     // the newest first
+  const putBackRows = most => goneBookmarks.slice(0, most).map(gone => ({icon: "undo", title: `Put back “${seen(gone.entry.title) || hostOf(gone.entry.url) || gone.entry.url}”`, run: () => {
+    goneBookmarks = goneBookmarks.filter(other => other !== gone);
+    send("restoreBookmark", {url: gone.entry.url, title: gone.entry.title, at: gone.at});
+  }}));
   function bookmarkGone(entry, at) {
-    if (!classic) { tagNote = "Bookmark removed"; showNote(); return; }
-    quietMenu([{label: "Bookmark removed"},
-      {icon: "undo", title: `Put back “${seen(entry.title) || hostOf(entry.url) || entry.url}”`, run: () => send("restoreBookmark", {url: entry.url, title: entry.title, at})}], "removed");
+    // The notice of Classic offers what went while it was there.
+    if (classic && Date.now() - goneAt > 6000) goneBookmarks = [];
+    goneAt = Date.now();
+    goneBookmarks = [{entry, at}, ...goneBookmarks.filter(gone => gone.entry.url !== entry.url)].slice(0, 5);
+    if (!classic) { tagNote = "Bookmark removed, Ctrl+B can put it back"; showNote(); return; }
+    quietMenu([{label: goneBookmarks.length > 1 ? `${goneBookmarks.length} bookmarks removed` : "Bookmark removed"}, ...putBackRows(5)], "removed");
   }
   function removeBookmark(entry) {
     const at = (browser.bookmarks || []).findIndex(other => other.url === entry.url);
@@ -1948,7 +1971,7 @@
         run: () => { nameGroup(group, text); doneNaming(); }});
     } else if (view === "renameBookmark") {
       list.push({icon: "pencil", title: text ? `Name this bookmark ${text}` : "Type a name for this bookmark", key: "Enter",
-        run: () => { if (!input.value.trim()) return; send("renameBookmark", {url: bookmarkRenamed.url, title: cut(input.value.trim(), 200)}); doneNaming(); }});
+        run: () => { if (!input.value.trim()) return; send("renameBookmark", {url: bookmarkRenamed.url, title: cut(input.value.trim(), 200)}); if (classic) closeBar(); else openBar("bookmarks"); }});
     } else if (view === "find") {
       const counted = findState.text === input.value && input.value;
       if (home || settingsTab) list.push({empty: "Find looks in web pages, and this page is part of Armature."});
@@ -1970,6 +1993,7 @@
       else list.push({empty: query ? "No bookmark matches." : "No bookmarks yet."});
       moreRow(found);
       if (mark && browser.bookmarked) list.push(mark);
+      if (!classic && !query && !browser.privacy) section("Removed", putBackRows(5));
     } else if (view === "downloads") {
       seeDownloads();
       const file = fileAddress(text);
@@ -2029,9 +2053,9 @@
       const stays = row => docked && (height >= 620 || (height >= 360 && kept.includes(row.title)));
       list.push(...always.filter(row => !stays(row)), ...always.filter(stays).map(row => ({...row, fixed: true})));
     } else {
-      const open = tabs.filter(tab => matches(query, tab.title, tab.url)).map(tabRow);
+      const found = tabs.filter(tab => matches(query, tab.title, tab.url)), open = found.slice(0, listTabs ? barShown : 6).map(tabRow);
       // Whoever asked for the tab list wants a tab first, and a search only failing that.
-      if (listTabs) section("Open tabs", open);
+      if (listTabs) { section("Open tabs", open); moreRow(found); }
       const address = looksLikeAddress(text);
       // The drawer is too narrow for a second column, so the row itself says that Enter goes to the web.
       const asked = docked ? `Search the web for ${text}` : text;
@@ -2043,10 +2067,13 @@
       // "node.js" and "todo:5" look like addresses and can be words.
       if (address && (!/[\/:\\]/.test(text) || /^(?!localhost:)[a-z][\w-]*:\d+$/i.test(text))) list.push({icon: "search", kind: "websearch", title: asked, lead: "Search with ", sub: (ENGINES[settings.search] || ENGINES.duckduckgo)[0], run: newTab => go(text, newTab, true)});
       // With many tabs, the matches leave room for bookmarks and history.
-      if (!listTabs) section("Open tabs", open.slice(0, 6));
-      const seen = new Set(listTabs ? [] : open.slice(0, 6).map(row => row.site));
-      const pages = [...(browser.bookmarks || []).map(entry => [entry, "Bookmark"]), ...visited.map(entry => [entry, "History"])]
-        .filter(([entry]) => matches(query, entry.title, entry.url) && !seen.has(entry.url) && seen.add(entry.url)).slice(0, 6);
+      if (!listTabs) section("Open tabs", open);
+      const seen = new Set(listTabs ? [] : open.map(row => row.site)), often = new Set(visited.map(entry => entry.url));
+      const fits = entry => matches(query, entry.title, entry.url) && !seen.has(entry.url) && seen.add(entry.url);
+      const marked = (browser.bookmarks || []).filter(fits), others = visited.filter(fits);
+      marked.sort((one, other) => often.has(other.url) - often.has(one.url));
+      // Bookmarks come first, but leave half of the rows for pages of the history.
+      const pages = [...marked.slice(0, Math.max(3, 6 - others.length)).map(entry => [entry, "Bookmark"]), ...others.map(entry => [entry, "History"])].slice(0, 6);
       section("Bookmarks and history", pages.map(([entry, key]) => ({...pageRow(entry, key), menu: () => pageMenuRows(entry, key === "Bookmark")})));
       section("Commands", allCommands().filter(available).filter(command => matches(query, labelOf(command))).slice(0, 6).map(commandRow));
     }
@@ -2204,11 +2231,11 @@
     byId("find-count").textContent = !counted ? "" : findState.count ? `${findState.at} of ${findState.count}${findState.count >= 1000 ? "+" : ""}` : "0 of 0";
     for (const id of ["find-previous", "find-next"]) byId(id).disabled = !counted || !findState.count;
     byId("ghost").textContent = boardHome() && tab?.pending && surface !== "bar" ? "Loading " + withoutLogin(tab.pending) :
-      classic && view === "root" ? "Search or enter address" : classic && view === "rename" ? "Name this group" :
+      view === "root" && listTabs ? "Search your tabs" : classic && view === "root" ? "Search or enter address" : classic && view === "rename" ? "Name this group" :
         view === "root" && !docked && windowWidth < 680 ? "Search" : PLACEHOLDER[view];
     byId("ghost").hidden = Boolean(input.value);
     const list = build();
-    input.setAttribute("aria-label", classic && view === "root" ? "Search or enter address" : view === "closing" ? list[0].empty : PLACEHOLDER[view]);
+    input.setAttribute("aria-label", view === "root" && listTabs ? "Search your tabs" : classic && view === "root" ? "Search or enter address" : view === "closing" ? list[0].empty : PLACEHOLDER[view]);
     // A row that appears above must not put another one under Enter.
     const asked = [view, input.value, listTabs].join("\u0001"), chosenRow = asked === rowsFor ? rows[selected] : null;
     rows = list.filter(row => row.run);
@@ -2254,7 +2281,7 @@
     const keys = view === "find" && rows.length ? ["Arrows to choose the web search", "Esc to close"] : view === "find" ? ["Enter or F3 for the next match", "Shift for the previous", "Esc to close"] :
       view === "edit" ? ["Enter to save", "Esc to go back"] :
       ["rename", "renameBookmark"].includes(view) ? ["Enter to save", "Esc to close"] :
-      view === "closing" ? ["Arrows to move", "Enter to choose"] : docked ? [leave, "Arrows to move"] : ["Arrows to move", view === "downloads" ? "Enter to open or try again" : "Enter to open", ...view === "downloads" ? [] : ["Ctrl+Enter for a new tab"], leave];
+      view === "closing" ? ["Arrows to move", "Enter to choose"] : docked ? [leave, "Arrows to move"] : ["Arrows to move", view === "downloads" ? "Enter to open or try again" : "Enter to open", ...["downloads", "actions"].includes(view) ? [] : ["Ctrl+Enter for a new tab"], leave];
     if (dialogHeld && !classic) keys.splice(0, keys.length, "This page waits for your answer", "Esc shows it");
     if (quietBar) keys.splice(0, keys.length, "Ctrl+J to use this list");
     byId("bar").querySelector("kbd").hidden = quietBar;
@@ -2625,6 +2652,9 @@
     } else if (event.key === "Backspace" && !event.repeat && !input.value && !["root", "find", "rename", "renameBookmark"].includes(view)) {
       event.preventDefault();
       backToRoot();
+    } else if (event.key === "Delete" && !input.value && rowPicked) {
+      const remove = rows[selected]?.actions?.find(action => action.label?.startsWith("Remove"));
+      if (remove) { event.preventDefault(); if (!event.repeat) remove.run(); }
     }
   });
   // ---- the keyboard's way round: every control in turn, then out to the page

@@ -2,10 +2,11 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use url::Url;
 
 use super::chrome::web_url;
@@ -14,6 +15,51 @@ use crate::window::{PlatformWindow, TopLevelWebViewCreationRequest};
 
 const MAX_HISTORY_EACH_WAY: usize = 50;
 
+/// How a tab closed, so that it can go back to its place.
+#[derive(Clone, Default, PartialEq, Serialize)]
+pub(crate) struct ClosedAs {
+    /// Its place in the window.
+    pub(crate) at: usize,
+    /// The number that the tabs which closed together share, or 0.
+    pub(crate) batch: u64,
+    /// Whether it was the tab in front.
+    pub(crate) front: bool,
+    /// The name and colour of its group.
+    pub(crate) group: Option<Value>,
+}
+
+impl ClosedAs {
+    fn read(value: &Value) -> Option<Self> {
+        let at = value["at"].as_u64()?;
+        Some(Self {
+            at: at.try_into().ok()?,
+            batch: value["batch"].as_u64().unwrap_or(0),
+            front: value["front"] == true,
+            group: value["group"]
+                .is_object()
+                .then(|| short_group(&value["group"])),
+        })
+    }
+}
+
+fn short_group(group: &Value) -> Value {
+    let short = |key: &str| -> String {
+        let text = group[key].as_str().unwrap_or_default();
+        text.chars().take(60).collect()
+    };
+    json!({"name": short("name"), "colour": short("colour")})
+}
+
+/// The group of a tab in an arrangement, unless nobody put the tab in one.
+pub(crate) fn group_of(lines: &Value, tab: &str) -> Option<Value> {
+    let entry = lines["tabs"]
+        .as_array()?
+        .iter()
+        .find(|entry| entry["id"] == tab)?;
+    let group = lines["groups"].get(entry["g"].as_u64()? as usize)?;
+    (group["plain"] != true).then(|| short_group(group))
+}
+
 #[derive(Clone, PartialEq, Serialize)]
 pub(crate) struct SavedTab {
     pub(crate) url: Url,
@@ -21,6 +67,8 @@ pub(crate) struct SavedTab {
     pub(crate) future: Vec<Url>,
     /// The last title of the page, which names the tab until it loads again.
     pub(crate) title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) closed: Option<ClosedAs>,
 }
 
 fn session_url(input: &str) -> Option<Url> {
@@ -59,6 +107,7 @@ impl SavedTab {
             past,
             future,
             title: None,
+            closed: None,
         })
     }
 
@@ -89,13 +138,70 @@ impl SavedTab {
             title: value["title"]
                 .as_str()
                 .map(|title| title.chars().take(300).collect()),
+            closed: ClosedAs::read(&value["closed"]),
         })
     }
 }
 
-/// The arrangement of a window's tabs without the tabs that are not saved. It counts tabs by
-/// their place, and the interface drops one that does not match the tabs that come back.
-pub(crate) fn lines_of_kept_tabs(mut lines: Value, kept: &[bool]) -> Value {
+/// The arrangement of the tabs that a window has now, which can be other tabs than the ones that
+/// the interface arranged last. `kept` says which of them are saved. The result counts by place.
+pub(crate) fn lines_of_tabs(lines: Value, ids: &[String], kept: &[bool]) -> Value {
+    let Some(entries) = lines["tabs"].as_array() else {
+        return lines;
+    };
+    let places: HashMap<&str, usize> = entries
+        .iter()
+        .enumerate()
+        .filter_map(|(place, entry)| Some((entry["id"].as_str()?, place)))
+        .collect();
+    // An arrangement that came from the profile has no tab ids until the interface takes it up.
+    if places.len() != entries.len() {
+        return lines_of_kept_tabs(lines, kept);
+    }
+    let now: HashMap<&str, usize> = ids
+        .iter()
+        .zip(kept)
+        .filter(|(_, kept)| **kept)
+        .enumerate()
+        .map(|(place, (id, _))| (id.as_str(), place))
+        .collect();
+    let parent = |entry: &Value| {
+        let mut above = entry["p"].as_i64();
+        for _ in 0..entries.len() {
+            let Some(entry) = above
+                .and_then(|above| usize::try_from(above).ok())
+                .and_then(|above| entries.get(above))
+            else {
+                break;
+            };
+            if let Some(place) = entry["id"].as_str().and_then(|id| now.get(id)) {
+                return *place as i64;
+            }
+            above = entry["p"].as_i64();
+        }
+        -1
+    };
+    let plain = lines["groups"]
+        .as_array()
+        .and_then(|groups| groups.iter().position(|group| group["plain"] == true));
+    let mut last = json!(0);
+    let mut tabs = Vec::with_capacity(now.len());
+    for (id, _) in ids.iter().zip(kept).filter(|(_, kept)| **kept) {
+        let entry = places.get(id.as_str()).map(|place| &entries[*place]);
+        let group = match (entry, plain) {
+            (Some(entry), _) => entry["g"].clone(),
+            (None, Some(plain)) => json!(plain),
+            (None, None) => last,
+        };
+        tabs.push(json!({"g": group, "p": entry.map_or(-1, parent)}));
+        last = group;
+    }
+    let mut lines = lines;
+    lines["tabs"] = tabs.into();
+    lines
+}
+
+fn lines_of_kept_tabs(mut lines: Value, kept: &[bool]) -> Value {
     let Some(tabs) = lines["tabs"].as_array().cloned() else {
         return lines;
     };
@@ -139,11 +245,14 @@ pub(crate) struct SavedWindow {
 }
 
 impl SavedWindow {
-    fn read(items: &[Value], selected: usize) -> Option<Self> {
+    fn read(items: &[Value], selected: usize, lines: Value) -> Option<Self> {
         let mut tabs = Vec::new();
+        let mut kept = Vec::new();
         let mut active = 0;
         for (index, item) in items.iter().enumerate() {
-            if let Some(tab) = SavedTab::read(item) {
+            let tab = SavedTab::read(item);
+            kept.push(tab.is_some());
+            if let Some(tab) = tab {
                 if index <= selected {
                     active = tabs.len();
                 }
@@ -153,7 +262,7 @@ impl SavedWindow {
         (!tabs.is_empty()).then_some(Self {
             tabs,
             selected: active,
-            lines: Value::Null,
+            lines: lines_of_kept_tabs(lines, &kept),
         })
     }
 
@@ -162,17 +271,16 @@ impl SavedWindow {
             return Vec::new();
         };
         if items.iter().any(Value::is_string) {
-            return Self::read(items, 0).into_iter().collect();
+            return Self::read(items, 0, Value::Null).into_iter().collect();
         }
         items
             .iter()
             .filter_map(|window| {
-                let mut saved = Self::read(
+                Self::read(
                     window["tabs"].as_array()?,
                     window["selected"].as_u64().unwrap_or(0) as usize,
-                )?;
-                saved.lines = window["lines"].clone();
-                Some(saved)
+                    window["lines"].clone(),
+                )
             })
             .collect()
     }
@@ -233,6 +341,34 @@ mod tests {
         assert_eq!(kept["groups"], lines["groups"]);
         assert_eq!(lines_of_kept_tabs(lines.clone(), &[true]), lines);
         assert_eq!(lines_of_kept_tabs(Value::Null, &[]), Value::Null);
+    }
+
+    #[test]
+    fn arrangement_is_right_when_the_tabs_changed_first() {
+        let ids = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+        let lines = json!({"groups":[{"name":"","plain":true},{"name":"Trip","colour":"#fff"}],
+            "tabs":[{"id":"a","g":0,"p":-1},{"id":"b","g":1,"p":-1},{"id":"c","g":1,"p":1}]});
+        // A new tab came in front, and the opener of the last one closed.
+        let now = lines_of_tabs(lines.clone(), &ids(&["new", "a", "c"]), &[true; 3]);
+        assert_eq!(
+            now["tabs"],
+            json!([{"g":0,"p":-1},{"g":0,"p":-1},{"g":1,"p":-1}])
+        );
+        let now = lines_of_tabs(lines.clone(), &ids(&["a", "b", "c"]), &[false, true, true]);
+        assert_eq!(now["tabs"], json!([{"g":1,"p":-1},{"g":1,"p":0}]));
+        assert_eq!(
+            group_of(&lines, "c"),
+            Some(json!({"name":"Trip","colour":"#fff"}))
+        );
+        assert_eq!(group_of(&lines, "a"), None);
+    }
+
+    #[test]
+    fn a_closed_tab_keeps_its_place_and_group() {
+        let saved = json!({"url":"https://example.org/","past":[],"future":[],"title":null,
+            "closed":{"at":3,"batch":7,"front":true,"group":{"name":"Trip","colour":"#fff"}}});
+        let tab = SavedTab::read(&saved).unwrap();
+        assert_eq!(serde_json::to_value(&tab).unwrap(), saved);
     }
 
     #[test]

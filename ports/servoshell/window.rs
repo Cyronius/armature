@@ -295,6 +295,8 @@ impl ServoShellWindow {
             .iter()
             .position(|id| *id == webview_id)
             .unwrap_or_default();
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        let front = webview_collection.active_id() == Some(webview_id);
         let Some(view) = webview_collection.remove(webview_id) else {
             return;
         };
@@ -302,7 +304,7 @@ impl ServoShellWindow {
         if let Some(headed) = self.platform_window.as_headed_window() &&
             let Some(chrome) = headed.chrome().as_ref()
         {
-            chrome.record_closed(&view, at, self.is_privacy());
+            chrome.record_closed(&view, at, front, self.is_privacy());
         }
         drop(view);
         self.platform_window
