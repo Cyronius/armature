@@ -18,8 +18,9 @@ use std::rc::Rc;
 
 use js::context::JSContext;
 use js::jsapi::{Heap, IsCallable, JSObject, SymbolCode};
+use js::jsid::SymbolId;
 use js::jsval::{JSVal, ObjectValue, UndefinedValue};
-use js::rust::wrappers2::{Call, GetWellKnownSymbolKey};
+use js::rust::wrappers2::{Call, GetWellKnownSymbol};
 use js::rust::{HandleObject, HandleValue, MutableHandleValue};
 use script_bindings::js::{JS_GetProperty, JS_GetPropertyById};
 
@@ -118,7 +119,8 @@ pub(crate) fn get_method_of_symbol(
     mut rval: MutableHandleValue,
 ) -> Fallible<bool> {
     #[expect(unsafe_code)]
-    let key = unsafe { GetWellKnownSymbolKey(cx, symbol) };
+    // Not `GetWellKnownSymbolKey`, which returns a C++ class in a way that Rust does not follow on Windows.
+    let key = SymbolId(unsafe { GetWellKnownSymbol(cx, symbol) });
     rooted!(&in(cx) let key = key);
     if !JS_GetPropertyById(cx, object, key.handle(), rval.reborrow()) {
         return Err(Error::JSFailed);
