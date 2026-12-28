@@ -142,9 +142,18 @@ impl ServoShellWindow {
                 request.builder(self.platform_window.rendering_context())
             },
         };
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        let user_content_manager = if self.privacy {
+            // Extensions do not work in privacy windows.
+            state.user_content_manager.clone()
+        } else {
+            state.extensions.user_content_manager()
+        };
+        #[cfg(any(target_os = "android", target_env = "ohos"))]
+        let user_content_manager = state.user_content_manager.clone();
         webview_builder = webview_builder
             .hidpi_scale_factor(self.platform_window.hidpi_scale_factor())
-            .user_content_manager(state.user_content_manager.clone())
+            .user_content_manager(user_content_manager)
             .privacy(self.privacy)
             .delegate(state.clone());
 

@@ -39,6 +39,8 @@ use servo::{
 };
 use url::Url;
 
+#[cfg(not(any(target_os = "android", target_env = "ohos")))]
+use crate::desktop::extensions::{ExtensionHost, Incoming};
 #[cfg(all(
     feature = "gamepad",
     not(any(target_os = "android", target_env = "ohos"))
@@ -272,6 +274,10 @@ pub(crate) struct RunningAppState {
     /// The [`UserContentManager`] for all `WebView`s created.
     pub(crate) user_content_manager: Rc<UserContentManager>,
 
+    /// The host of the browser extensions.
+    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+    pub(crate) extensions: Rc<ExtensionHost>,
+
     /// Whether or not program exit has been triggered. This means that all windows
     /// will be destroyed and shutdown will start at the end of the current event loop.
     exit_scheduled: Cell<bool>,
@@ -298,6 +304,7 @@ impl RunningAppState {
         servoshell_preferences: ServoShellPreferences,
         event_loop_waker: Box<dyn EventLoopWaker>,
         user_content_manager: Rc<UserContentManager>,
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))] extensions: Rc<ExtensionHost>,
         default_preferences: Preferences,
         #[cfg(all(
             feature = "gamepad",
@@ -344,6 +351,8 @@ impl RunningAppState {
             achieved_stable_image: Default::default(),
             exit_scheduled: Default::default(),
             user_content_manager,
+            #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+            extensions,
             experimental_preferences_enabled,
         }
     }
@@ -495,6 +504,12 @@ impl RunningAppState {
     /// Close any [`ServoShellWindow`] that doesn't have an open [`WebView`].
     fn close_empty_windows(&self) {
         let mut move_focus = false;
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        for window in self.windows.borrow().iter() {
+            if self.exit_scheduled.get() || window.should_close() {
+                self.extensions.release_window(window);
+            }
+        }
         self.windows.borrow_mut().retain(|window| {
             if !self.exit_scheduled.get() && !window.should_close() {
                 return true;
@@ -537,6 +552,9 @@ impl RunningAppState {
         self.handle_webdriver_messages(create_platform_window);
 
         self.servo.spin_event_loop();
+
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        self.extensions.tick(self);
 
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
         let mut snapshot_needed = false;
@@ -961,6 +979,8 @@ impl WebViewDelegate for RunningAppState {
         if let Some(window) = self.maybe_window_for_webview(&webview) {
             window.close_webview(webview_id);
         }
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        self.extensions.queue(Incoming::WebViewClosed(webview_id));
     }
 
     fn notify_input_event_handled(
@@ -1166,6 +1186,26 @@ impl WebViewDelegate for RunningAppState {
                 .platform_window()
                 .show_console_message(level, &message);
         }
+    }
+
+    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+    fn user_script_message(
+        &self,
+        webview: WebView,
+        source: servo::user_contents::UserScriptSource,
+        message: String,
+    ) {
+        self.extensions
+            .queue(Incoming::Message(webview.id(), source, message));
+    }
+
+    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+    fn user_script_document_closed(
+        &self,
+        _webview: WebView,
+        document: servo::user_contents::UserScriptDocument,
+    ) {
+        self.extensions.queue(Incoming::DocumentClosed(document));
     }
 
     fn notify_accessibility_tree_update(

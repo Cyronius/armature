@@ -11,7 +11,8 @@ use std::{env, fs};
 
 use servo::protocol_handler::ProtocolRegistry;
 use servo::{
-    EventLoopWaker, Opts, Preferences, ServoBuilder, ServoUrl, UserContentManager, UserScript,
+    EventLoopWaker, Opts, Preferences, Servo, ServoBuilder, ServoUrl, UserContentManager,
+    UserScript,
 };
 use url::Url;
 use winit::application::ApplicationHandler;
@@ -21,6 +22,7 @@ use winit::window::WindowId;
 
 use super::event_loop::AppEvent;
 use crate::desktop::event_loop::ServoShellEventLoop;
+use crate::desktop::extensions::ExtensionFiles;
 use crate::desktop::headed_window::HeadedWindow;
 use crate::desktop::headless_window::HeadlessWindow;
 use crate::desktop::protocols;
@@ -78,6 +80,31 @@ impl App {
         }
     }
 
+    fn create_user_content_manager(&self, servo: &Servo) -> Rc<UserContentManager> {
+        let user_content_manager = Rc::new(UserContentManager::new(servo));
+        for script in load_userscripts(self.servoshell_preferences.userscripts_directory.as_deref())
+            .expect("Loading userscripts failed")
+        {
+            user_content_manager.add_script(Rc::new(script));
+        }
+        let directory = self
+            .servoshell_preferences
+            .content_scripts_directory
+            .as_deref();
+        for script in load_userscripts(directory).expect("Loading content scripts failed") {
+            let name = script
+                .source_file()
+                .and_then(|file| Some(file.file_name()?.to_string_lossy().into_owned()))
+                .unwrap_or_default();
+            user_content_manager.add_script(Rc::new(script.in_isolated_world(name)));
+        }
+
+        for user_stylesheet in &self.servoshell_preferences.user_stylesheets {
+            user_content_manager.add_stylesheet(user_stylesheet.clone());
+        }
+        user_content_manager
+    }
+
     /// Initialize Application once event loop start running.
     pub fn init(&mut self, active_event_loop: Option<&ActiveEventLoop>) {
         let mut protocol_registry = ProtocolRegistry::default();
@@ -91,6 +118,9 @@ impl App {
             "resource",
             protocols::resource::ResourceProtocolHandler::default(),
         );
+
+        let extensions = ExtensionFiles::default();
+        extensions.register(&mut protocol_registry);
 
         let servo_builder = ServoBuilder::default()
             .opts(self.opts.clone())
@@ -112,33 +142,23 @@ impl App {
 
         servo.setup_logging();
 
-        let user_content_manager = Rc::new(UserContentManager::new(&servo));
-        for script in load_userscripts(self.servoshell_preferences.userscripts_directory.as_deref())
-            .expect("Loading userscripts failed")
-        {
-            user_content_manager.add_script(Rc::new(script));
-        }
-        let directory = self
-            .servoshell_preferences
-            .content_scripts_directory
-            .as_deref();
-        for script in load_userscripts(directory).expect("Loading content scripts failed") {
-            let name = script
-                .source_file()
-                .and_then(|file| Some(file.file_name()?.to_string_lossy().into_owned()))
-                .unwrap_or_default();
-            user_content_manager.add_script(Rc::new(script.in_isolated_world(name)));
-        }
-
-        for user_stylesheet in &self.servoshell_preferences.user_stylesheets {
-            user_content_manager.add_stylesheet(user_stylesheet.clone());
-        }
+        let user_content_manager = self.create_user_content_manager(&servo);
+        let config_dir = (!self.servoshell_preferences.privacy_mode)
+            .then(|| servo::opts::get().config_dir.clone())
+            .flatten();
+        let extensions = extensions.host(
+            self.create_user_content_manager(&servo),
+            self.waker.clone(),
+            config_dir,
+            self.servoshell_preferences.webdriver_port.get().is_some(),
+        );
 
         let running_state = Rc::new(RunningAppState::new(
             servo,
             self.servoshell_preferences.clone(),
             self.waker.clone(),
             user_content_manager,
+            extensions,
             self.preferences.clone(),
             #[cfg(feature = "gamepad")]
             self.event_loop_proxy
@@ -146,6 +166,12 @@ impl App {
                 .map(ServoshellGamepadDelegate::new)
                 .map(Rc::new),
         ));
+        for folder in &self.servoshell_preferences.extension_directories {
+            if let Err(error) = running_state.extensions.install(&running_state, folder) {
+                let folder = folder.display();
+                log::error!("The extension in {folder} is not loaded: {error}");
+            }
+        }
         let initial_url = self.initial_url.as_url().clone();
         let previous = if self.servoshell_preferences.web_chrome &&
             self.servoshell_preferences.url.is_none() &&

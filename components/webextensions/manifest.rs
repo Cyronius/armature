@@ -52,6 +52,8 @@ pub struct Manifest {
     pub description: String,
     pub id: Option<String>,
     pub background: Option<Background>,
+    /// Whether the background page must stay open, also when it has nothing to do.
+    pub is_persistent: bool,
     pub content_scripts: Vec<ContentScript>,
     pub permissions: BTreeSet<String>,
     pub hosts: Vec<MatchPattern>,
@@ -121,7 +123,8 @@ impl Manifest {
             if KNOWN_PERMISSIONS.contains(&permission.as_str()) {
                 permissions.insert(permission);
             } else if let Ok(pattern) = permission.parse() &&
-                version == 2
+                version == 2 &&
+                is_for_extensions(&permission)
             {
                 hosts.push(pattern);
             } else {
@@ -139,6 +142,9 @@ impl Manifest {
             description: text("description").to_owned(),
             id: reader.id(root),
             background: reader.background(root),
+            is_persistent: version == 2 &&
+                root.get("background")
+                    .is_some_and(|background| background["persistent"] != false),
             content_scripts: reader.content_scripts(root),
             permissions,
             hosts,
@@ -146,6 +152,13 @@ impl Manifest {
             json,
         })
     }
+}
+
+fn is_for_extensions(pattern: &str) -> bool {
+    pattern == "<all_urls>" ||
+        pattern.split_once("://").is_some_and(|(scheme, _)| {
+            ["*", "http", "https", "ws", "wss", "ftp", "file"].contains(&scheme)
+        })
 }
 
 fn is_version(version: &str) -> bool {
@@ -204,8 +217,9 @@ impl Reader<'_> {
         let mut patterns = Vec::new();
         for pattern in self.strings(object, key) {
             match pattern.parse() {
-                Ok(pattern) => patterns.push(pattern),
-                Err(_) => self.warn(format!("{key}: {pattern} is not a valid match pattern")),
+                // The pages of the browser and of other extensions are not for extensions.
+                Ok(parsed) if is_for_extensions(&pattern) => patterns.push(parsed),
+                _ => self.warn(format!("{key}: {pattern} is not a valid match pattern")),
             }
         }
         patterns
@@ -271,10 +285,7 @@ impl Reader<'_> {
             return None;
         };
         // Such a script would run without the protection of its own world.
-        if entry
-            .get("world")
-            .is_some_and(|world| world != "ISOLATED")
-        {
+        if entry.get("world").is_some_and(|world| world != "ISOLATED") {
             self.warn("content_scripts: only the world ISOLATED is supported".into());
             return None;
         }

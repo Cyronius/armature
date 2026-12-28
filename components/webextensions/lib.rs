@@ -62,9 +62,8 @@ impl Extension {
         let manifest = Manifest::parse(json, &mut warnings)?;
         let id = manifest.id.clone().unwrap_or_else(|| {
             let path = folder.to_string_lossy();
-            Uuid::new_v5(&Uuid::NAMESPACE_URL, path.as_bytes())
-                .braced()
-                .to_string()
+            let name = Uuid::new_v5(&Uuid::NAMESPACE_URL, path.as_bytes());
+            format!("{name}@temporary-addon")
         });
         Ok(Self {
             id,

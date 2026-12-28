@@ -190,6 +190,8 @@ pub(crate) struct ServoShellPreferences {
 
     /// Where to load scripts from that run apart from the scripts of the page, if any.
     pub content_scripts_directory: Option<PathBuf>,
+    /// The folders of browser extensions to load.
+    pub extension_directories: Vec<PathBuf>,
     /// A set of [`UserStylesheets`] to load for content.
     pub user_stylesheets: Vec<Rc<UserStyleSheet>>,
     /// `None` to disable WebDriver or `Some` with a port number to start a server to listen to
@@ -232,6 +234,7 @@ impl Default for ServoShellPreferences {
             exit_after_stable_image: false,
             userscripts_directory: None,
             content_scripts_directory: None,
+            extension_directories: Vec::new(),
             user_stylesheets: Default::default(),
             webdriver_port: Cell::new(None),
             #[cfg(target_env = "ohos")]
@@ -697,6 +700,11 @@ struct CmdArgs {
     content_scripts: Option<PathBuf>,
 
     ///
+    ///  Loads the browser extension in a directory. Repeat the option for more than one.
+    #[bpaf(argument::<PathBuf>("your/extension"), many)]
+    load_extension: Vec<PathBuf>,
+
+    ///
     /// Add each of the given UTF-8 encoded CSS files in the space or comma-separated
     /// list as user stylesheet to apply to every page loaded.
     #[bpaf(argument::<String>("file.css"), parse(parse_user_stylesheets),
@@ -897,6 +905,7 @@ fn parse_arguments_helper(args_without_binary: Args) -> ArgumentParsingResult {
         exit_after_stable_image: cmd_args.exit,
         userscripts_directory: cmd_args.userscripts,
         content_scripts_directory: cmd_args.content_scripts,
+        extension_directories: cmd_args.load_extension,
         user_stylesheets: cmd_args.user_stylesheet,
         experimental_preferences_enabled: cmd_args.enable_experimental_web_platform_features,
         #[cfg(target_env = "ohos")]

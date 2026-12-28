@@ -58,6 +58,7 @@ fn version_2() {
     let page = Url::parse("https://b.test/").unwrap();
     assert!(manifest.web_accessible[0].allows("/img/a.png", &page));
     assert!(!manifest.web_accessible[0].allows("/a.js", &page));
+    assert!(!manifest.is_persistent);
     assert_eq!(extension.warnings.len(), 2, "{:?}", extension.warnings);
 }
 
@@ -72,6 +73,7 @@ fn version_3() {
             {"matches": ["https://a.test/*"], "css": ["a.css"], "all_frames": true},
             {"matches": ["https://a.test/*"], "js": ["a.js"], "world": "MAIN"},
             {"matches": ["https://a.test/*"], "js": ["a.js"], "exclude_matches": ["wrong"]},
+            {"matches": ["servo://*/*"], "js": ["a.js"]},
             {"matches": ["wrong"], "js": ["a.js"]}]}"#,
     )
     .unwrap();
@@ -84,7 +86,7 @@ fn version_3() {
     let [a, b] = ["https://a.test/", "https://b.test/"].map(|url| Url::parse(url).unwrap());
     assert!(manifest.web_accessible[0].allows("x.js", &a));
     assert!(!manifest.web_accessible[0].allows("x.js", &b));
-    assert!(extension.id.starts_with('{') && extension.id.len() == 38);
+    assert!(extension.id.ends_with("@temporary-addon"));
 }
 
 #[test]
@@ -93,10 +95,19 @@ fn mistakes() {
         ("[]", "object"),
         ("{", "JSON"),
         (r#"{"name": "a", "version": "1"}"#, "manifest_version"),
-        (r#"{"manifest_version": 4, "name": "a", "version": "1"}"#, "2 and 3"),
+        (
+            r#"{"manifest_version": 4, "name": "a", "version": "1"}"#,
+            "2 and 3",
+        ),
         (r#"{"manifest_version": 3, "version": "1"}"#, "name"),
-        (r#"{"manifest_version": 3, "name": "a", "version": "1.x"}"#, "version"),
-        (r#"{"manifest_version": 3, "name": "a", "version": "1.2.3.4.5"}"#, "version"),
+        (
+            r#"{"manifest_version": 3, "name": "a", "version": "1.x"}"#,
+            "version",
+        ),
+        (
+            r#"{"manifest_version": 3, "name": "a", "version": "1.2.3.4.5"}"#,
+            "version",
+        ),
     ] {
         let error = load_manifest(manifest).err().unwrap();
         assert!(error.contains(message), "{error}");
@@ -108,7 +119,7 @@ fn mistakes() {
     )
     .unwrap();
     assert!(odd.manifest.permissions.is_empty() && odd.manifest.content_scripts.is_empty());
-    assert!(odd.id.starts_with('{'));
+    assert!(odd.id.ends_with("@temporary-addon"));
 }
 
 #[test]
@@ -127,7 +138,10 @@ fn messages() {
     ])
     .unwrap();
     assert_eq!(extension.manifest.name, "Naam __MSG_none__");
-    assert_eq!(extension.messages.texts()["price"], "[$2] costs $$$1,  $5 $");
+    assert_eq!(
+        extension.messages.texts()["price"],
+        "[$2] costs $$$1,  $5 $"
+    );
     assert_eq!(extension.messages.get("PRICE").unwrap(), "[] costs $,   $");
     assert_eq!(extension.messages.localize_text("__MSG_"), "__MSG_");
 }

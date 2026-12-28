@@ -10,6 +10,7 @@ mod certificate;
 pub(crate) mod chrome;
 pub(crate) mod cli;
 pub(crate) mod event_loop;
+pub(crate) mod extensions;
 mod file_chooser;
 #[cfg(feature = "gamepad")]
 pub(crate) mod gamepad;

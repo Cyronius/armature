@@ -154,8 +154,10 @@ egui_glow = { workspace = true, features = ["winit"] }
 gilrs = { workspace = true }
 glow = { workspace = true }
 headers = { workspace = true }
+http = { workspace = true }
 itertools = { workspace = true }
 p256 = { workspace = true, features = ["getrandom"] }
+percent-encoding = { workspace = true }
 rand = { workspace = true }
 rfd = { workspace = true }
 rusqlite = { workspace = true }
@@ -166,6 +168,9 @@ tempfile = { workspace = true }
 # For optional feature servo-allocator/use-jemalloc and servo-allocator/allocation-tracking
 servo-allocator = { workspace = true }
 surfman = { workspace = true, features = ["sm-x11"] }
+sys-locale = { workspace = true }
+uuid = { workspace = true }
+webextensions = { workspace = true }
 winit = { workspace = true }
 zeroize = { workspace = true }
 zxcvbn = { version = "3.1.2", default-features = false }

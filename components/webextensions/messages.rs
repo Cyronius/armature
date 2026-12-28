@@ -33,7 +33,11 @@ impl Messages {
         // The better the language fits, the later it is read.
         let locales = [default_locale.unwrap_or_default(), language, &locale];
         if default_locale.is_some() {
-            for locale in locales.iter().filter(|name| !name.is_empty()).filter(|name| is_name(name)) {
+            for locale in locales
+                .iter()
+                .filter(|name| !name.is_empty())
+                .filter(|name| is_name(name))
+            {
                 if let Some(text) = read(&format!("_locales/{locale}/messages.json")) &&
                     let Ok(json) = serde_json::from_str(&text)
                 {
@@ -59,6 +63,11 @@ impl Messages {
             });
             self.texts.insert(name.to_lowercase(), text);
         }
+    }
+
+    /// Add a text that the browser defines, such as `@@extension_id`.
+    pub fn add_predefined(&mut self, name: &str, text: &str) {
+        self.texts.insert(name.to_owned(), text.replace('$', "$$"));
     }
 
     /// All texts by their names in lower case, for `i18n.getMessage`.
