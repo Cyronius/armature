@@ -608,9 +608,13 @@ impl RunningAppState {
     fn has_tabs(&self, _webview: &WebView) -> bool {
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
         return self
-            .platform_window_for_webview(_webview)
-            .as_headed_window()
-            .is_some_and(|headed| headed.chrome().is_some());
+            .maybe_window_for_webview(_webview)
+            .is_some_and(|window| {
+                window
+                    .platform_window()
+                    .as_headed_window()
+                    .is_some_and(|headed| headed.chrome().is_some())
+            });
         #[cfg(any(target_os = "android", target_env = "ohos"))]
         false
     }
@@ -822,13 +826,14 @@ impl RunningAppState {
     }
 }
 
+// A page can still speak while its window goes away, so none of these may count on a window.
 impl WebViewDelegate for RunningAppState {
     fn screen_geometry(&self, webview: WebView) -> Option<servo::ScreenGeometry> {
-        Some(self.platform_window_for_webview(&webview).screen_geometry())
+        let window = self.maybe_window_for_webview(&webview)?;
+        Some(window.platform_window().screen_geometry())
     }
 
     fn notify_status_text_changed(&self, webview: WebView, _status: Option<String>) {
-        // A page can still speak while its window goes away.
         if let Some(window) = self.maybe_window_for_webview(&webview) {
             window.set_needs_update();
         }
@@ -843,14 +848,12 @@ impl WebViewDelegate for RunningAppState {
                 .tab_history
                 .insert(webview.id(), history.map(Rc::new));
         }
-        // A page can still speak while its window goes away.
         if let Some(window) = self.maybe_window_for_webview(&webview) {
             window.set_needs_update();
         }
     }
 
     fn notify_page_title_changed(&self, webview: WebView, _: Option<String>) {
-        // A page can still speak while its window goes away.
         if let Some(window) = self.maybe_window_for_webview(&webview) {
             window.set_needs_update();
         }
@@ -869,16 +872,20 @@ impl WebViewDelegate for RunningAppState {
         if self.has_tabs(&webview) {
             return;
         }
-        self.platform_window_for_webview(&webview)
-            .set_position(new_position);
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window.platform_window().set_position(new_position);
+        }
     }
 
     fn request_resize_to(&self, webview: WebView, requested_outer_size: DeviceIntSize) {
         if self.has_tabs(&webview) {
             return;
         }
-        self.platform_window_for_webview(&webview)
-            .request_resize(&webview, requested_outer_size);
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window
+                .platform_window()
+                .request_resize(&webview, requested_outer_size);
+        }
     }
 
     fn request_authentication(
@@ -886,12 +893,17 @@ impl WebViewDelegate for RunningAppState {
         webview: WebView,
         authentication_request: AuthenticationRequest,
     ) {
-        self.platform_window_for_webview(&webview)
-            .show_http_authentication_dialog(webview.id(), authentication_request);
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window
+                .platform_window()
+                .show_http_authentication_dialog(webview.id(), authentication_request);
+        }
     }
 
     fn request_create_new(&self, parent_webview: WebView, request: CreateNewWebViewRequest) {
-        let window = self.window_for_webview(&parent_webview);
+        let Some(window) = self.maybe_window_for_webview(&parent_webview) else {
+            return;
+        };
 
         // When WebDriver wants to open a new WebView, do this in a new window. Normally, servoshell
         // throttles WebViews that are hidden, but WebDriver expects all opened WebViews to stay
@@ -946,7 +958,9 @@ impl WebViewDelegate for RunningAppState {
         self.pending_webdriver_events
             .borrow_mut()
             .retain(|_, (pending_webview_id, _)| *pending_webview_id != webview_id);
-        self.window_for_webview(&webview).close_webview(webview_id)
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window.close_webview(webview_id);
+        }
     }
 
     fn notify_input_event_handled(
@@ -955,19 +969,25 @@ impl WebViewDelegate for RunningAppState {
         id: InputEventId,
         result: InputEventResult,
     ) {
-        self.platform_window_for_webview(&webview)
-            .notify_input_event_handled(&webview, id, result);
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window
+                .platform_window()
+                .notify_input_event_handled(&webview, id, result);
+        }
 
         self.pending_webdriver_events.borrow_mut().remove(&id);
     }
 
     fn notify_cursor_changed(&self, webview: WebView, cursor: servo::Cursor) {
-        self.platform_window_for_webview(&webview)
-            .set_cursor(cursor);
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window.platform_window().set_cursor(cursor);
+        }
     }
 
     fn notify_load_status_changed(&self, webview: WebView, status: LoadStatus) {
-        let window = self.window_for_webview(&webview);
+        let Some(window) = self.maybe_window_for_webview(&webview) else {
+            return;
+        };
         window.set_needs_update();
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
         if let Some(headed) = window.platform_window().as_headed_window() &&
@@ -990,7 +1010,9 @@ impl WebViewDelegate for RunningAppState {
     }
 
     fn request_navigation(&self, webview: WebView, request: NavigationRequest) {
-        let window = self.window_for_webview(&webview);
+        let Some(window) = self.maybe_window_for_webview(&webview) else {
+            return;
+        };
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
         if let Some(headed) = window.platform_window().as_headed_window() &&
             let Some(chrome) = headed.chrome().as_ref()
@@ -1020,7 +1042,9 @@ impl WebViewDelegate for RunningAppState {
     fn request_download(&self, webview: WebView, request: servo::DownloadRequest) {
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
         {
-            let window = self.window_for_webview(&webview);
+            let Some(window) = self.maybe_window_for_webview(&webview) else {
+                return;
+            };
             if let Some(headed) = window.platform_window().as_headed_window() &&
                 let Some(chrome) = headed.chrome().as_ref()
             {
@@ -1033,8 +1057,11 @@ impl WebViewDelegate for RunningAppState {
     }
 
     fn notify_fullscreen_state_changed(&self, webview: WebView, fullscreen_state: bool) {
-        self.platform_window_for_webview(&webview)
-            .set_fullscreen(webview.id(), fullscreen_state);
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window
+                .platform_window()
+                .set_fullscreen(webview.id(), fullscreen_state);
+        }
     }
 
     fn show_bluetooth_device_dialog(
@@ -1042,12 +1069,17 @@ impl WebViewDelegate for RunningAppState {
         webview: WebView,
         request: BluetoothDeviceSelectionRequest,
     ) {
-        self.platform_window_for_webview(&webview)
-            .show_bluetooth_device_dialog(webview.id(), request);
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window
+                .platform_window()
+                .show_bluetooth_device_dialog(webview.id(), request);
+        }
     }
 
     fn request_permission(&self, webview: WebView, permission_request: PermissionRequest) {
-        let window = self.window_for_webview(&webview);
+        let Some(window) = self.maybe_window_for_webview(&webview) else {
+            return;
+        };
         if !window.is_privacy() && self.browser_data.borrow().allows_local(&permission_request) {
             permission_request.allow();
             return;
@@ -1087,8 +1119,9 @@ impl WebViewDelegate for RunningAppState {
             return;
         }
 
-        self.window_for_webview(&webview)
-            .show_embedder_control(webview, embedder_control);
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window.show_embedder_control(webview, embedder_control);
+        }
     }
 
     fn hide_embedder_control(&self, webview: WebView, embedder_control_id: EmbedderControlId) {
@@ -1097,31 +1130,38 @@ impl WebViewDelegate for RunningAppState {
                 .hide_embedder_control(webview.id(), embedder_control_id);
         }
 
-        self.window_for_webview(&webview)
-            .hide_embedder_control(webview, embedder_control_id);
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window.hide_embedder_control(webview, embedder_control_id);
+        }
     }
 
     fn notify_favicon_changed(&self, webview: WebView) {
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]
-        if let Some(headed) = self
-            .platform_window_for_webview(&webview)
-            .as_headed_window() &&
+        if let Some(window) = self.maybe_window_for_webview(&webview) &&
+            let Some(headed) = window.platform_window().as_headed_window() &&
             let Some(chrome) = headed.chrome().as_ref()
         {
             chrome.forget_icon(webview.id());
         }
-        self.window_for_webview(&webview)
-            .notify_favicon_changed(webview);
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window.notify_favicon_changed(webview);
+        }
     }
 
     fn notify_crashed(&self, webview: WebView, reason: String, backtrace: Option<String>) {
-        self.platform_window_for_webview(&webview)
-            .notify_crashed(webview, reason, backtrace);
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window
+                .platform_window()
+                .notify_crashed(webview, reason, backtrace);
+        }
     }
 
     fn show_console_message(&self, webview: WebView, level: ConsoleLogLevel, message: String) {
-        self.platform_window_for_webview(&webview)
-            .show_console_message(level, &message);
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window
+                .platform_window()
+                .show_console_message(level, &message);
+        }
     }
 
     fn notify_accessibility_tree_update(
@@ -1129,8 +1169,11 @@ impl WebViewDelegate for RunningAppState {
         webview: WebView,
         tree_update: accesskit::TreeUpdate,
     ) {
-        self.platform_window_for_webview(&webview)
-            .notify_accessibility_tree_update(webview, tree_update);
+        if let Some(window) = self.maybe_window_for_webview(&webview) {
+            window
+                .platform_window()
+                .notify_accessibility_tree_update(webview, tree_update);
+        }
     }
 }
 
