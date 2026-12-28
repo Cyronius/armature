@@ -249,6 +249,7 @@
   #pk-message { color: var(--attention); }
   #dialog-ok:disabled { opacity: .5; cursor: default; }
   #dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+  #dialog-stop { order: -1; }
   #dialog-buttons button { height: 28px; padding: 0 14px; border-radius: 6px; background: var(--active); }
   #dialog-buttons button:hover { background: var(--hover); }
   #dialog-ok { background: var(--accent-fill) !important; color: var(--on-accent); }
@@ -617,10 +618,10 @@
     <div id="dialog-warning" hidden>The connection is not secure, so the password can be read on the way.</div>
     <div id="dialog-hint" hidden></div>
     <div id="dialog-buttons">
-      <button type="button" id="dialog-stop" hidden>Stop messages from this page</button>
       <button type="button" id="dialog-cancel">Cancel</button>
       <button type="button" id="dialog-always" hidden>Always allow</button>
       <button type="button" id="dialog-ok">OK</button>
+      <button type="button" id="dialog-stop" hidden>Stop messages from this page</button>
     </div>
     <div id="dialog-menu" role="menu"></div>
     <div id="dialog-color">
@@ -1268,7 +1269,7 @@
   function moveToNewLine(tabId) {
     moveTab(tabId, 0);
     const group = groups.find(entry => entry.id === placed.get(tabId)?.group);
-    if (group) { openRename(group); send("focusChrome"); }
+    if (group) openRename(group);
   }
   // Dragging a tab's row onto a line's name, or onto New line, moves it there.
   let lineDrag = null, suppressClick = false;
@@ -1489,7 +1490,9 @@
   }
   let renaming = null, bookmarkRenamed = null, nameBack = null;
   let nameAsked = 0;
-  const openRename = group => { renaming = group; openBar("rename", {value: group.name || suggestedName(members(group))}); };
+  // A menu that closes gives the keyboard to the page, so a name field asks for it.
+  const openRename = group => { renaming = group; openBar("rename", {value: group.name || suggestedName(members(group))}); send("focusChrome"); };
+  const openBookmarkRename = entry => { bookmarkRenamed = entry; openBar("renameBookmark", {value: entry.title || entry.url}); send("focusChrome"); };
   // In Classic a finished task gives the field back to the page's address.
   const doneNaming = () => classic ? closeBar() : openBar("root");
   function backToRoot() {
@@ -1731,7 +1734,10 @@
     return {pages, count: same ? known.count : pages.length, waits: !same};
   }
   const matches = (query, ...fields) => query.split(/\s+/).every(word => fields.some(field => (field || "").toLowerCase().includes(word)));
-  const commandRow = command => ({icon: command.icon, title: labelOf(command), key: command.key, more: command.more, now: command.now?.(), run: command.run});
+  // The words that named a command are used up, so they do not wait as a draft.
+  let commandRuns = false;
+  const runs = command => () => { commandRuns = true; try { return command.run(); } finally { commandRuns = false; } };
+  const commandRow = command => ({icon: command.icon, title: labelOf(command), key: command.key, more: command.more, now: command.now?.(), run: runs(command)});
   function downloadsNow() {
     const mine = (browser.downloads || []).filter(transfer => !transfer.old), busy = mine.filter(transfer => transfer.active).length;
     const fresh = mine.filter(transfer => transfer.finished > downloadsSeen);
@@ -1760,7 +1766,7 @@
   const historyRow = (entry, key) => ({...pageRow(entry, key), ofSite: entry.ofSite, menu: () => pageMenuRows(entry, false), actions: browser.privacy ? [] : [
     {icon: "close", label: "Remove from history", run: () => send("removeHistory", {url: entry.url})}]});
   const bookmarkRow = (entry, key) => ({...pageRow(entry, key), menu: () => pageMenuRows(entry, true), actions: browser.privacy ? [] : [
-    {icon: "pencil", label: "Rename this bookmark", run: () => { bookmarkRenamed = entry; openBar("renameBookmark", {value: entry.title || entry.url}); }},
+    {icon: "pencil", label: "Rename this bookmark", run: () => openBookmarkRename(entry)},
     {icon: "close", label: "Remove this bookmark", run: () => removeBookmark(entry)}]});
   // A bookmark that goes says so and can come back, since one key press is enough to lose it.
   function bookmarkGone(entry, at) {
@@ -3991,7 +3997,7 @@
     {icon: "plus", title: "Open in a new tab", run: () => go(entry.url, true)},
     // A privacy window cannot change what is saved.
     ...(browser.privacy ? [] : [null,
-    bookmark ? {icon: "pencil", title: "Rename this bookmark", keep: true, run: () => { bookmarkRenamed = entry; openBar("renameBookmark", {value: entry.title || entry.url}); }} : false,
+    bookmark ? {icon: "pencil", title: "Rename this bookmark", keep: true, run: () => openBookmarkRename(entry)} : false,
     bookmark ? {icon: "close", title: "Remove this bookmark", run: () => removeBookmark(entry)} : entry.label ? false : {icon: "close", title: "Remove this page from history", run: () => send("removeHistory", {url: entry.url})},
     bookmark ? false :
       {icon: "close", title: "Remove this site from history", run: () => removeSite(entry)}]),
@@ -5188,7 +5194,7 @@
 
   // ---- messages from the shell
   let shownTab = null;
-  let shownUrl = null;
+  let shownUrl = null, shownLoads = false;
   const drafts = new Map();   // tab -> what was typed in its address field and not sent
   const givenBack = new Map();   // tab -> the address of a stopped page, which was put back once
   function nameGroup(group, name) {
@@ -5201,7 +5207,7 @@
     const tab = active(), name = input.value.trim();
     if (surface === "bar" && view === "rename" && !pristine && name && groups.includes(renaming)) nameGroup(renaming, name);
     if (surface === "bar" && view === "renameBookmark" && !pristine && name && name !== bookmarkRenamed.title) send("renameBookmark", {url: bookmarkRenamed.url, title: cut(name, 200)});
-    if (tab && surface === "bar" && view === "root" && !pristine && input.value.trim()) drafts.set(tab.id, {url: tab.url, loads: tab.loads, text: input.value});
+    if (tab && surface === "bar" && view === "root" && !pristine && !commandRuns && input.value.trim()) drafts.set(tab.id, {url: tab.url, loads: tab.loads, text: input.value});
   }
   let tabCount = 0;
   let drawnCount = 0, waitingCount = 0;
@@ -5258,6 +5264,10 @@
     shownZoom = zoom;
     // A count belongs to the page it was made on.
     if (moved || shownUrl !== active()?.url) findState = {text: "", at: 0, count: 0};
+    // Find that began while the page loaded saw only a part of it.
+    const loads = Boolean(active()?.loading);
+    if (!moved && shownLoads && !loads && surface === "bar" && view === "find" && input.value) runFind(false, true);
+    shownLoads = loads;
     shownUrl = active()?.url;
     for (const tab of tabs) if (tab.icon && hostOf(tab.url)) keptIcons.set(iconPlace(tab.url), tab.icon);
     fillIcons();
