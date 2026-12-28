@@ -5,6 +5,7 @@
 #![allow(missing_docs)]
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use cookie::Cookie;
 use crossbeam_channel::Sender;
@@ -156,6 +157,10 @@ pub enum WebDriverCommandMsg {
     SendAlertText(WebViewId, String),
     Shutdown,
     ResetAllCookies(Sender<()>),
+    /// Install the browser extension in a folder and return its id, or an error.
+    InstallExtension(PathBuf, Sender<Result<String, String>>),
+    /// Remove a browser extension. The answer says whether it was there.
+    UninstallExtension(String, Sender<bool>),
 }
 
 #[derive(Debug, Deserialize, Serialize)]

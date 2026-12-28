@@ -144,6 +144,19 @@ impl RunningAppState {
                     self.servo().site_data_manager().clear_cookies(None);
                     let _ = sender.send(());
                 },
+                #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+                WebDriverCommandMsg::InstallExtension(folder, sender) => {
+                    let result = self.extensions.install(self, &folder);
+                    let _ = sender.send(result.map_err(|error| error.to_string()));
+                },
+                #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+                WebDriverCommandMsg::UninstallExtension(id, sender) => {
+                    let _ = sender.send(self.extensions.uninstall(&id));
+                },
+                // Without extensions, the lost sender gives the error.
+                #[cfg(any(target_os = "android", target_env = "ohos"))]
+                WebDriverCommandMsg::InstallExtension(..) |
+                WebDriverCommandMsg::UninstallExtension(..) => {},
                 WebDriverCommandMsg::Shutdown => {
                     self.schedule_exit();
                 },

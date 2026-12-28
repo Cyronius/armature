@@ -19,6 +19,7 @@ use std::cell::LazyCell;
 use std::collections::{BTreeMap, HashMap};
 use std::io::Cursor;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::path::PathBuf;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 use std::{env, fmt, process, thread};
@@ -117,6 +118,17 @@ fn extension_routes() -> Vec<(Method, &'static str, ServoExtensionRoute)> {
             "/session/{sessionId}/servo/cookies/reset",
             ServoExtensionRoute::ResetAllCookies,
         ),
+        // <https://w3c.github.io/webextensions/specification/webdriver-classic.html>
+        (
+            Method::POST,
+            "/session/{sessionId}/webextension",
+            ServoExtensionRoute::InstallWebExtension,
+        ),
+        (
+            Method::DELETE,
+            "/session/{sessionId}/webextension/{extensionId}",
+            ServoExtensionRoute::UninstallWebExtension,
+        ),
     ]
 }
 
@@ -209,6 +221,8 @@ enum ServoExtensionRoute {
     Shutdown,
     CustomHandlersSetMode,
     ResetAllCookies,
+    InstallWebExtension,
+    UninstallWebExtension,
 }
 
 impl WebDriverExtensionRoute for ServoExtensionRoute {
@@ -216,7 +230,7 @@ impl WebDriverExtensionRoute for ServoExtensionRoute {
 
     fn command(
         &self,
-        _parameters: &Parameters,
+        url_parameters: &Parameters,
         body_data: &Value,
     ) -> WebDriverResult<WebDriverCommand<ServoExtensionCommand>> {
         let command = match *self {
@@ -239,6 +253,15 @@ impl WebDriverExtensionRoute for ServoExtensionRoute {
             },
             ServoExtensionRoute::Shutdown => ServoExtensionCommand::Shutdown,
             ServoExtensionRoute::ResetAllCookies => ServoExtensionCommand::ResetAllCookies,
+            ServoExtensionRoute::InstallWebExtension => {
+                let parameters = serde_json::from_value(body_data.clone())?;
+                ServoExtensionCommand::InstallWebExtension(parameters)
+            },
+            ServoExtensionRoute::UninstallWebExtension => {
+                let id = url_parameters.get("extensionId").map(|id| id.as_str());
+                let id = percent_encoding::percent_decode_str(id.unwrap_or_default());
+                ServoExtensionCommand::UninstallWebExtension(id.decode_utf8_lossy().into_owned())
+            },
         };
         Ok(WebDriverCommand::Extension(command))
     }
@@ -252,6 +275,8 @@ enum ServoExtensionCommand {
     CustomHandlersSetMode(CustomHandlersSetModeParameters),
     Shutdown,
     ResetAllCookies,
+    InstallWebExtension(InstallWebExtensionParameters),
+    UninstallWebExtension(String),
 }
 
 impl WebDriverExtensionCommand for ServoExtensionCommand {
@@ -261,7 +286,10 @@ impl WebDriverExtensionCommand for ServoExtensionCommand {
             ServoExtensionCommand::SetPrefs(ref x) => serde_json::to_value(x).ok(),
             ServoExtensionCommand::ResetPrefs(ref x) => serde_json::to_value(x).ok(),
             ServoExtensionCommand::CustomHandlersSetMode(ref x) => serde_json::to_value(x).ok(),
-            ServoExtensionCommand::Shutdown | ServoExtensionCommand::ResetAllCookies => None,
+            ServoExtensionCommand::InstallWebExtension(ref x) => serde_json::to_value(x).ok(),
+            ServoExtensionCommand::Shutdown |
+            ServoExtensionCommand::ResetAllCookies |
+            ServoExtensionCommand::UninstallWebExtension(_) => None,
         }
     }
 }
@@ -394,6 +422,12 @@ struct SetPrefsParameters {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 struct CustomHandlersSetModeParameters {
     mode: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+struct InstallWebExtensionParameters {
+    r#type: String,
+    path: Option<PathBuf>,
 }
 
 fn map_to_vec<'de, D>(de: D) -> Result<Vec<(String, WebDriverPrefValue)>, D::Error>
@@ -2612,6 +2646,56 @@ impl Handler {
         Ok(WebDriverResponse::Void)
     }
 
+    /// <https://w3c.github.io/webextensions/specification/webdriver-classic.html>
+    fn handle_install_web_extension(
+        &self,
+        parameters: &InstallWebExtensionParameters,
+    ) -> WebDriverResult<WebDriverResponse> {
+        let path = match (parameters.r#type.as_str(), &parameters.path) {
+            ("path", Some(path)) => path.clone(),
+            ("path", None) => {
+                return Err(WebDriverError::new(
+                    ErrorStatus::InvalidArgument,
+                    "The path is missing",
+                ));
+            },
+            _ => {
+                return Err(WebDriverError::new(
+                    ErrorStatus::UnsupportedOperation,
+                    "Only an extension in a folder can be installed",
+                ));
+            },
+        };
+        let (sender, receiver) = unbounded();
+        self.send_message_to_embedder(WebDriverCommandMsg::InstallExtension(path, sender))?;
+        match receiver.recv() {
+            Ok(Ok(id)) => Ok(WebDriverResponse::Generic(ValueResponse(
+                serde_json::json!({ "extension": id }),
+            ))),
+            Ok(Err(error)) => Err(WebDriverError::new(ErrorStatus::UnknownError, error)),
+            Err(_) => Err(WebDriverError::new(
+                ErrorStatus::UnsupportedOperation,
+                "This browser has no extensions",
+            )),
+        }
+    }
+
+    fn handle_uninstall_web_extension(&self, id: &str) -> WebDriverResult<WebDriverResponse> {
+        let (sender, receiver) = unbounded();
+        self.send_message_to_embedder(WebDriverCommandMsg::UninstallExtension(
+            id.to_owned(),
+            sender,
+        ))?;
+        if receiver.recv().unwrap_or(false) {
+            Ok(WebDriverResponse::Void)
+        } else {
+            Err(WebDriverError::new(
+                ErrorStatus::InvalidArgument,
+                "This extension is not installed",
+            ))
+        }
+    }
+
     fn verify_top_level_browsing_context_is_open(
         &self,
         webview_id: WebViewId,
@@ -2835,6 +2919,12 @@ impl WebDriverHandler<ServoExtensionRoute> for Handler {
                 },
                 ServoExtensionCommand::Shutdown => self.handle_shutdown(),
                 ServoExtensionCommand::ResetAllCookies => self.handle_reset_all_cookies(),
+                ServoExtensionCommand::InstallWebExtension(ref parameters) => {
+                    self.handle_install_web_extension(parameters)
+                },
+                ServoExtensionCommand::UninstallWebExtension(ref id) => {
+                    self.handle_uninstall_web_extension(id)
+                },
             },
             _ => Err(WebDriverError::new(
                 ErrorStatus::UnsupportedOperation,
