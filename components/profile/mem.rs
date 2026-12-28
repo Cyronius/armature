@@ -84,21 +84,20 @@ impl Profiler {
         match msg {
             ProfilerMsg::RegisterReporter(name, reporter) => {
                 debug!("Registering memory reporter: {}", name);
-                // Panic if it has already been registered.
-                let name_clone = name.clone();
-                match self.reporters.insert(name, reporter) {
-                    None => true,
-                    Some(_) => panic!("RegisterReporter: '{}' name is already in use", name_clone),
+                // The system can give a new process the id of one that ended before it registered.
+                if self.reporters.insert(name.clone(), reporter).is_some() {
+                    log::warn!("RegisterReporter: '{name}' name was already in use");
                 }
+                true
             },
 
             ProfilerMsg::UnregisterReporter(name) => {
                 debug!("Unregistering memory reporter: {}", name);
-                // Panic if it hasn't previously been registered.
-                match self.reporters.remove(&name) {
-                    Some(_) => true,
-                    None => panic!("UnregisterReporter: '{}' name is unknown", name),
+                // A process can end before it registers.
+                if self.reporters.remove(&name).is_none() {
+                    debug!("UnregisterReporter: '{name}' name is unknown");
                 }
+                true
             },
 
             ProfilerMsg::Report(sender) => {

@@ -580,7 +580,7 @@ impl crate::WGPU {
                 warn!("Failure obtaining available staging buffer");
                 sender
                     .send(SharedSnapshot::cleared(configuration.size))
-                    .unwrap();
+                    .unwrap_or_default();
                 return;
             };
 
@@ -605,7 +605,7 @@ impl crate::WGPU {
                                 .map(Snapshot::to_shared)
                                 .unwrap_or_else(|| SharedSnapshot::cleared(configuration.size)),
                         )
-                        .unwrap();
+                        .unwrap_or_default();
                     if staging_buffer.is_mapped() {
                         context_data.replace_presentation(PresentationStagingBuffer::new(
                             epoch,
@@ -629,7 +629,7 @@ impl crate::WGPU {
                         .unwrap_or_else(Snapshot::empty)
                         .into_shared(),
                 )
-                .unwrap();
+                .unwrap_or_default();
         }
     }
 

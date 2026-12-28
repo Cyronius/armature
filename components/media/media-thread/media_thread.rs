@@ -63,7 +63,9 @@ impl GLPlayerThread {
                     .external_image_id_manager
                     .next_id(WebRenderImageHandlerType::Media);
                 self.players.insert(id.0, sender.clone());
-                sender.send(GLPlayerMsgForward::PlayerId(id.0)).unwrap();
+                sender
+                    .send(GLPlayerMsgForward::PlayerId(id.0))
+                    .unwrap_or_default();
             },
             GLPlayerMsg::UnregisterPlayer(id) => {
                 self.external_image_id_manager.remove(&ExternalImageId(id));

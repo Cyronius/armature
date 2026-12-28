@@ -488,7 +488,7 @@ impl WebStorageManager {
         let data = self.select_data(storage_type, webview_id, origin);
         sender
             .send(data.map_or(0, |entry| entry.inner().len()))
-            .unwrap();
+            .unwrap_or_default();
     }
 
     fn key(
@@ -503,7 +503,7 @@ impl WebStorageManager {
         let key = data
             .and_then(|entry| entry.inner().keys().nth(index as usize))
             .cloned();
-        sender.send(key).unwrap();
+        sender.send(key).unwrap_or_default();
     }
 
     fn keys(
@@ -516,7 +516,7 @@ impl WebStorageManager {
         let data = self.select_data(storage_type, webview_id, origin);
         let keys = data.map_or(vec![], |entry| entry.inner().keys().cloned().collect());
 
-        sender.send(keys).unwrap();
+        sender.send(keys).unwrap_or_default();
     }
 
     /// Sends Ok(changed, Some(old_value)) in case there was a previous
@@ -533,7 +533,7 @@ impl WebStorageManager {
         value: String,
     ) {
         let Some(entry) = self.ensure_data_mut(storage_type, webview_id, origin.clone()) else {
-            sender.send(Err(())).unwrap();
+            sender.send(Err(())).unwrap_or_default();
             return;
         };
         let total_size = entry.size();
@@ -541,7 +541,7 @@ impl WebStorageManager {
         let mut new_total_size = total_size + value.len();
         if let Some(old_value) = entry.inner().get(&name) {
             if old_value == &value {
-                sender.send(Ok((false, None))).unwrap();
+                sender.send(Ok((false, None))).unwrap_or_default();
                 return;
             }
             new_total_size -= old_value.len();
@@ -560,7 +560,7 @@ impl WebStorageManager {
         } else {
             Ok((true, entry.insert(name, value)))
         };
-        sender.send(message).unwrap();
+        sender.send(message).unwrap_or_default();
     }
 
     fn request_item(
@@ -574,7 +574,7 @@ impl WebStorageManager {
         let data = self.select_data(storage_type, webview_id, origin);
         sender
             .send(data.and_then(|entry| entry.inner().get(&name)).cloned())
-            .unwrap();
+            .unwrap_or_default();
     }
 
     /// Sends Some(old_value) in case there was a previous value with the key name, otherwise sends None
@@ -588,7 +588,7 @@ impl WebStorageManager {
     ) {
         let data = self.select_data_mut(storage_type, webview_id, origin.clone());
         let old_value = data.and_then(|entry| entry.remove(&name));
-        sender.send(old_value).unwrap();
+        sender.send(old_value).unwrap_or_default();
         if storage_type == WebStorageType::Local &&
             let Ok(env) = self.get_environment_mut(&origin)
         {
@@ -613,7 +613,7 @@ impl WebStorageManager {
                     false
                 }
             }))
-            .unwrap();
+            .unwrap_or_default();
         if storage_type == WebStorageType::Local &&
             let Ok(env) = self.get_environment_mut(&origin)
         {
