@@ -943,6 +943,14 @@ where
         }
     }
 
+    /// A sandboxed origin never shares, and a crash page must not get the event loop that stopped.
+    fn needs_own_event_loop(load_data: &LoadData) -> bool {
+        load_data.crash.is_some() ||
+            load_data
+                .creation_sandboxing_flag_set
+                .contains(SandboxingFlagSet::SANDBOXED_ORIGIN_BROWSING_CONTEXT_FLAG)
+    }
+
     fn get_event_loop_for_new_pipeline(
         &self,
         load_data: &LoadData,
@@ -950,11 +958,7 @@ where
         parent_pipeline_id: Option<PipelineId>,
         registered_domain_name: &Option<Host>,
     ) -> Option<Rc<EventLoop>> {
-        // Never reuse an existing EventLoop when requesting a sandboxed origin.
-        if load_data
-            .creation_sandboxing_flag_set
-            .contains(SandboxingFlagSet::SANDBOXED_ORIGIN_BROWSING_CONTEXT_FLAG)
-        {
+        if Self::needs_own_event_loop(load_data) {
             return None;
         }
 
@@ -1003,10 +1007,7 @@ where
             return EventLoop::spawn(self, is_private);
         }
 
-        let registered_domain_name = if load_data
-            .creation_sandboxing_flag_set
-            .contains(SandboxingFlagSet::SANDBOXED_ORIGIN_BROWSING_CONTEXT_FLAG)
-        {
+        let registered_domain_name = if Self::needs_own_event_loop(load_data) {
             None
         } else {
             registered_domain_name(&load_data.url)
@@ -3872,7 +3873,7 @@ where
                     .map(|backtrace| format!("{reason}\n{backtrace}"))
                     .unwrap_or_else(|| reason.clone()),
             ),
-            creation_sandboxing_flag_set: SandboxingFlagSet::all(),
+            // The page that a reload brings back inherits the sandbox flags of this one.
             ..old_load_data.clone()
         };
 
