@@ -1479,7 +1479,11 @@ fn bookmark_url(input: &str) -> Option<Url> {
 
 /// The page's title, cut so that a page cannot slow the interface or fill the profile with it.
 pub(super) fn short_title(view: &WebView) -> Option<String> {
-    let title = view.page_title()?;
+    // Direction marks would let a page turn round the text that follows its title.
+    let title = view.page_title()?.replace(
+        |mark| matches!(mark, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'),
+        "",
+    );
     match title.char_indices().nth(300) {
         Some((end, _)) => Some(title[..end].to_owned()),
         None => Some(title),
@@ -2698,7 +2702,7 @@ impl Chrome {
             "systemTheme":system_theme(window),
             "closed":self.recently_closed.borrow().iter().rev().map(|closed| &closed.tab)
                 .chain(data.closed_before.iter().rev().filter(|_| !privacy))
-                .map(|tab| json!({"url":tab.url, "title":data.history.title(tab.url.as_str())}))
+                .map(|tab| json!({"url":tab.url, "title":data.history.title(tab.url.as_str()).or_else(|| tab.title.clone())}))
                 .collect::<Vec<_>>(),
             "previous":{"windows":data.previous.len(),
                 "tabs":data.previous.iter().map(|window| window.tabs.len()).sum::<usize>()},
@@ -2726,7 +2730,9 @@ impl Chrome {
         // A tab that was on its way comes back at the address that was asked for.
         if let Some(url) = asked().or_else(|| shown.clone()) {
             let mut closed = self.recently_closed.borrow_mut();
-            if closed.len() >= MAX_CLOSED_TABS {
+            // Tabs that close together come back together, however many they are.
+            let batch = self.closing_batch.get();
+            if closed.len() >= MAX_CLOSED_TABS && (batch == 0 || closed[0].batch != batch) {
                 closed.remove(0);
             }
             let saved =

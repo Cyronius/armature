@@ -308,7 +308,8 @@
   .tab .close { display: none; margin-left: -4px; }
   .tab:hover .close, .tab[aria-selected="true"] .close { display: grid; }
   .tab .close:hover { background: var(--active); color: var(--text); }
-  .tab .route { position: absolute; right: 10px; bottom: 2px; left: 10px; height: 2px; border-radius: 1px; }
+  .tab .route { position: absolute; right: 10px; bottom: 2px; left: 10px; height: 2px; border-radius: 1px; background: var(--route); }
+  .tab:hover .route { background: var(--route-on); }
   .waits { display: grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 50%; background: var(--accent-fill); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 1; }
   .tab.narrow { padding: 0 6px; justify-content: center; }
   .tab.narrow:not([aria-selected="true"]) .close, .tab.narrow .title { display: none; }
@@ -323,13 +324,13 @@
   .home-privacy svg { width: 14px; height: 14px; flex: none; }
   #privacy-badge { display: flex; align-items: center; gap: 6px; flex: none; height: 24px; margin-left: auto; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 12px; color: var(--text); }
   #privacy-badge svg { width: 12px; height: 12px; }
-  .group-chip { display: flex; align-items: center; gap: 5px; flex: none; max-width: 150px; height: 24px; margin: 0 2px 0 6px; padding: 0 8px 0 5px; border: 1px solid; border-radius: 6px; font-size: 12px; color: var(--dim); overflow: hidden; white-space: nowrap; }
+  .group-chip { display: flex; align-items: center; gap: 5px; flex: none; max-width: 150px; height: 24px; margin: 0 2px 0 6px; padding: 0 8px 0 5px; border: 1px solid var(--route); border-radius: 6px; font-size: 12px; color: var(--dim); overflow: hidden; white-space: nowrap; }
   #tabs.tight .group-chip { max-width: 72px; }
   .group-chip .chip-name { position: relative; padding-right: 10px; margin-right: -4px; }
   .group-chip .chip-name::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 10px; background: linear-gradient(to right, transparent, var(--frame)); }
   .group-chip:hover .chip-name::after { background: linear-gradient(to right, transparent, var(--hover)); }
   .group-chip .chip-name[dir="rtl"]::after { right: auto; left: 0; transform: scaleX(-1); }
-  .group-chip:hover { background: var(--hover); color: var(--text); }
+  .group-chip:hover { background: var(--hover); border-color: var(--route-on); color: var(--text); }
   .group-chip svg { width: 12px; height: 12px; flex: none; }
   .group-chip .chip-count { flex: none; }
   #strip .tool { width: 30px; height: 30px; margin-left: 2px; border-radius: 8px; }
@@ -1114,7 +1115,7 @@
       if (live.has(id)) continue;
       const at = groups.findIndex(group => group.id === entry.group);
       if (at >= 0) closedPlaces.set(id, {group: {...groups[at], folded: false}, parent: entry.parent, behind: groups.slice(at + 1).map(group => group.id)});
-      if (closedPlaces.size > 60) closedPlaces.delete(closedPlaces.keys().next().value);
+      if (closedPlaces.size > 1000) closedPlaces.delete(closedPlaces.keys().next().value);
       // A closed tab hands its branch to the tab it came from.
       for (const other of placed.values()) if (other.parent === id) other.parent = entry.parent;
       placed.delete(id);
@@ -1135,7 +1136,7 @@
       if (!placed.has(tab.id)) {
         const opener = placed.get(tab.opener);
         let group, parent = null;
-        if (pendingGroup) { group = pendingGroup; pendingGroup = 0; }
+        if (pendingGroup && !opener) { group = groups.some(entry => entry.id === pendingGroup) ? pendingGroup : plainGroup(); pendingGroup = 0; }
         else if (opener) { group = opener.group; parent = tab.opener; }
         else if (classic) group = plainGroup();
         else group = placed.get(lastActive)?.group ?? placed.get(previous)?.group ?? plainGroup();
@@ -1242,7 +1243,8 @@
     const entry = placed.get(tabId);
     if (entry && entry.group !== groupId) {
       const above = entry.parent;
-      entry.group = groupId || newGroup();
+      // The group can have gone while its name stood in a menu.
+      entry.group = !groupId ? newGroup() : groups.some(group => group.id === groupId) ? groupId : plainGroup();
       entry.parent = null;
       if (classic) for (const other of placed.values()) if (other.parent === tabId) other.parent = above;
       const follow = parent => {
@@ -1312,6 +1314,7 @@
     if (target?.dataset.tab) {
       const over = target.dataset.tab;
       const group = groups.find(entry => entry.id === placed.get(over)?.group);
+      if (!group) { drawHeld(); return; }
       const line = drawnTabs(group).filter(entry => entry.id !== tab);
       placeTab(tab, group.id, after ? line[line.findIndex(entry => entry.id === over) + 1]?.id || null : over);
     } else if (classic && target?.matches(".newline")) moveToNewLine(tab);
@@ -1319,16 +1322,26 @@
     drawHeld();
   }
   // Tabs closed at once come back at once with "Reopen closed tab".
-  function closeTogether(list) {
-    const batch = Date.now(), front = list.filter(tab => tab.active);
+  function closeTogether(list, last = active()?.id) {
+    const batch = Date.now(), front = list.filter(tab => tab.id === last);
     // The tab in front goes last, so that no other tab of the list comes to the front and loads.
-    for (const tab of [...list.filter(tab => !tab.active), ...front]) send("closeTab", {tab: tab.id, batch});
+    for (const tab of [...list.filter(tab => tab.id !== last), ...front]) send("closeTab", {tab: tab.id, batch});
     if (browser.privacy || list.length < 2 || list.length >= tabs.length) return;
     if (!classic) setTimeout(() => { tagNote = `${list.length} tabs closed, Ctrl+Shift+T opens them`; showNote(true); }, 300);
-    else setTimeout(() => quietMenu([{label: `${list.length} tabs closed`}, {icon: "undo", title: "Open them again", key: "Ctrl+Shift+T", run: () => send("reopenTab")}], "tabsClosed"), 300);
+    else setTimeout(() => {
+      // The empty address field of a new tab would hold the notice back, and letters open the field again.
+      if (home && surface === "bar" && view === "root" && !input.value) closeBar(false);
+      quietMenu([{label: `${list.length} tabs closed`}, {icon: "undo", title: "Open them again", key: "Ctrl+Shift+T", run: () => send("reopenTab")}], "tabsClosed");
+    }, 300);
   }
+  let closesNext = null;
   function closeLine(group) {
-    closeTogether(members(group).map(({tab}) => tab));
+    const list = members(group).map(({tab}) => tab);
+    if (list.length < 2 || list.length < tabs.length) { closeTogether(list); return; }
+    // Without a new tab the window would close, and the offer to open the tabs again with it.
+    closesNext = {ids: new Set(list.map(tab => tab.id)), front: active()?.id};
+    if (!classic) pendingGroup = newGroup();
+    send("newTab");
   }
   // The route map is drawn a row at a time: each row holds its own station and the pieces of
   // line that pass through it, so the map scrolls and folds with the list.
@@ -1475,6 +1488,7 @@
     openBar("root", {dock: true, value: takeDraft()});
   }
   let renaming = null, bookmarkRenamed = null, nameBack = null;
+  let nameAsked = 0;
   const openRename = group => { renaming = group; openBar("rename", {value: group.name || suggestedName(members(group))}); };
   // In Classic a finished task gives the field back to the page's address.
   const doneNaming = () => classic ? closeBar() : openBar("root");
@@ -1752,7 +1766,7 @@
   function bookmarkGone(entry, at) {
     if (!classic) { tagNote = "Bookmark removed"; showNote(); return; }
     quietMenu([{label: "Bookmark removed"},
-      {icon: "undo", title: `Put back “${entry.title || hostOf(entry.url) || entry.url}”`, run: () => send("restoreBookmark", {url: entry.url, title: entry.title, at})}], "removed");
+      {icon: "undo", title: `Put back “${seen(entry.title) || hostOf(entry.url) || entry.url}”`, run: () => send("restoreBookmark", {url: entry.url, title: entry.title, at})}], "removed");
   }
   function removeBookmark(entry) {
     const at = (browser.bookmarks || []).findIndex(other => other.url === entry.url);
@@ -1925,7 +1939,7 @@
     if (view === "rename") {
       const group = groups.includes(renaming) ? renaming : currentGroup();
       if (group) list.push({icon: "pencil", title: text ? `Name this ${classic ? "tab group" : "line"} ${text}` : `Type a name for this ${classic ? "tab group" : "line"}`, key: "Enter",
-        run: () => { group.name = cut(text, 60); saveLines(); doneNaming(); renderClassic(); }});
+        run: () => { nameGroup(group, text); doneNaming(); }});
     } else if (view === "renameBookmark") {
       list.push({icon: "pencil", title: text ? `Name this bookmark ${text}` : "Type a name for this bookmark", key: "Enter",
         run: () => { if (!input.value.trim()) return; send("renameBookmark", {url: bookmarkRenamed.url, title: cut(input.value.trim(), 200)}); doneNaming(); }});
@@ -3780,13 +3794,21 @@
     clearTimeout(letGo);
     letGo = setTimeout(freeWidth, 1500);
   });
-  function tabElement(tab, colour) {
+  function stripStep(element, step) {
+    const all = [...byId("tabs").querySelectorAll(".tab, .group-chip")];
+    all[(all.indexOf(element) + step + all.length) % all.length]?.focus();
+  }
+  function routeColours(element, colour) {
+    element.style.setProperty("--route", colour);
+    element.style.setProperty("--route-on", onRow(colour));
+  }
+  function tabElement(tab, colour, group) {
     const element = make("div", "tab");
     const title = titleOf(tab);
     element.setAttribute("role", "tab");
     element.setAttribute("aria-selected", String(Boolean(tab.active)));
     const waits = Boolean(tab.dialog) && (!tab.active || dialogHeld);
-    element.setAttribute("aria-label", title + (waits ? ", waits for your answer" : tab.loading ? ", loading" : ""));
+    element.setAttribute("aria-label", title + (group ? ", in group " + group : "") + (waits ? ", waits for your answer" : tab.loading ? ", loading" : ""));
     element.tabIndex = tab.active ? 0 : -1;
     element.title = title;
     element.dataset.tab = tab.id;
@@ -3804,9 +3826,8 @@
     };
     element.append(close);
     if (colour) {
-      const route = make("i", "route");
-      route.style.background = colour;
-      element.append(route);
+      element.append(make("i", "route"));
+      routeColours(element, colour);
     }
     element.onclick = () => { if (!suppressClick) send("selectTab", {tab: tab.id}); };
     element.onauxclick = event => { if (event.button === 1) send("closeTab", {tab: tab.id}); };
@@ -3820,8 +3841,7 @@
       if (step && event.ctrlKey && event.shiftKey) shiftTab(tab.id, step);
       else if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) openMenuAt(element, tabMenuRows(tab));
       else if (step) {
-        const all = [...byId("tabs").querySelectorAll(".tab")];
-        all[(all.indexOf(element) + step + all.length) % all.length]?.focus();
+        stripStep(element, step);
       } else if (event.key === "Enter" || event.key === " ") send("selectTab", {tab: tab.id});
       else if (event.key === "Delete") { if (!event.repeat) send("closeTab", {tab: tab.id}); }
       else return;
@@ -3853,7 +3873,7 @@
   const numberOf = group => { if (!groupNumbers.has(group)) groupNumbers.set(group, ++groupsMet); return groupNumbers.get(group); };
   const keptTabs = keeper(), keptChips = keeper();
   function renderStrip() {
-    const signature = JSON.stringify([themeId, dialogHeld, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.pending, tab.bound, tab.title, tab.loading, iconKey(tab.icon), tab.dialog?.id, placed.get(tab.id)?.group])]);
+    const signature = JSON.stringify([themeId, dialogHeld, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.pending, tab.bound, tab.title, tab.loading, iconKey(tab.icon), tab.dialog?.id, placed.get(tab.id)?.group, placed.get(tab.id)?.parent])]);
     if (signature === stripDrawn) return;
     stripDrawn = signature;
     const focused = document.activeElement?.closest?.("#tabs .tab, #tabs .group-chip");
@@ -3869,7 +3889,7 @@
           chip.type = "button";
           chip.innerHTML = svg(group.folded ? "right" : "down");
           chip.append(make("span", "chip-name", name), ...(group.folded ? [make("span", "chip-count", String(line.length))] : []));
-          chip.style.borderColor = colour;
+          routeColours(chip, colour);
           chip.title = group.folded ? `Show the ${line.length === 1 ? "tab" : line.length + " tabs"} of ${name}` : `Fold ${name}`;
           chip.setAttribute("aria-expanded", String(!group.folded));
           chip.dataset.group = group.id;
@@ -3877,6 +3897,8 @@
           chip.oncontextmenu = event => event.preventDefault();
           chip.onmousedown = event => { if (event.button === 2) openMenu(groupMenuRows(ownGroup()), {x: event.clientX, y: event.clientY}); };
           chip.onkeydown = event => {
+            const step = {ArrowLeft: -1, ArrowRight: 1}[event.key];
+            if (step) { event.preventDefault(); stripStep(chip, step); return; }
             if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
             event.preventDefault();
             openMenuAt(chip, groupMenuRows(ownGroup()));
@@ -3886,9 +3908,9 @@
         nodes.push(chip);
       }
       for (const tab of drawnTabs(group, line)) {
-        const colour = named && routeOf(group);
-        const key = JSON.stringify([tab.id, tab.active, tab.url, tab.pending, tab.bound, tab.title, tab.loading, iconKey(tab.icon), tab.dialog?.id, tab.active && dialogHeld, colour]);
-        const element = keptTabs.take(key, () => tabElement(tab, colour));
+        const colour = named && routeOf(group), inGroup = named && groupName(group, line);
+        const key = JSON.stringify([tab.id, tab.active, tab.url, tab.pending, tab.bound, tab.title, tab.loading, iconKey(tab.icon), tab.dialog?.id, tab.active && dialogHeld, colour, inGroup]);
+        const element = keptTabs.take(key, () => tabElement(tab, colour, inGroup));
         element.classList.remove("narrow");
         element.style.flex = "";
         nodes.push(element);
@@ -4770,7 +4792,7 @@
     // Three columns hold six tiles, so the last row is never left with two.
     const fit = shown.slice(0, shortcuts.length && columns === 3 ? 6 : 8);
     tiles.hidden = settings.homeShortcuts === false;
-    homeFill(tiles, JSON.stringify(fit.map(entry => [entry.url, entry.label, entry.tip, entry.icon, entry.url && iconOf.get(iconPlace(entry.url))?.length])) + themeId,
+    homeFill(tiles, JSON.stringify(fit.map(entry => [entry.url, entry.label, entry.tip, entry.ofSite, entry.icon, entry.url && iconOf.get(iconPlace(entry.url))?.length])) + themeId,
       () => fit.map(homeTile));
     let groupsShown = 0;
     homeGroups().forEach(([name, list], at) => {
@@ -5169,9 +5191,16 @@
   let shownUrl = null;
   const drafts = new Map();   // tab -> what was typed in its address field and not sent
   const givenBack = new Map();   // tab -> the address of a stopped page, which was put back once
-  // Escape drops the typed text. To look elsewhere keeps it.
+  function nameGroup(group, name) {
+    group.name = cut(name, 60);
+    saveLines();
+    renderClassic();
+  }
+  // Escape drops the typed text. To look elsewhere keeps it, and gives a group the typed name.
   function keepDraft() {
-    const tab = active();
+    const tab = active(), name = input.value.trim();
+    if (surface === "bar" && view === "rename" && !pristine && name && groups.includes(renaming)) nameGroup(renaming, name);
+    if (surface === "bar" && view === "renameBookmark" && !pristine && name && name !== bookmarkRenamed.title) send("renameBookmark", {url: bookmarkRenamed.url, title: cut(name, 200)});
     if (tab && surface === "bar" && view === "root" && !pristine && input.value.trim()) drafts.set(tab.id, {url: tab.url, loads: tab.loads, text: input.value});
   }
   let tabCount = 0;
@@ -5266,8 +5295,14 @@
     renderPages();
     if (wasSettings !== settingsTab || classic) report();
     syncDialog();
+    if (closesNext && tabs.some(tab => !closesNext.ids.has(tab.id))) {
+      const {ids, front} = closesNext;
+      closesNext = null;
+      closeTogether(tabs.filter(tab => ids.has(tab.id)), front);
+    }
     if (unnamedGroup && unnamedGroup === currentGroup()?.id) {
       unnamedGroup = 0;
+      nameAsked = Date.now();
       openRename(currentGroup());
     }
     if (moved && shownTab) {
@@ -5477,6 +5512,13 @@
   function openAddress(mark = true, since = Infinity) {
     const ahead = early.filter(letter => letter.at >= since).map(letter => letter.key).join("");
     early = [];
+    // Every new tab asks for the address field, but a new group asks for its name first.
+    if (surface === "bar" && view === "rename" && Date.now() - nameAsked < 500) {
+      nameAsked = 0;
+      input.focus();
+      if (ahead) { input.value = ahead; pristine = false; render(); }
+      return;
+    }
     if (surface === "bar" && view === "root" && !pristine && input.value) {
       input.focus();
       if (mark && !home) input.select();

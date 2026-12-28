@@ -770,7 +770,8 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 
 - **Tab-group chip:** stands in the strip before its group's tabs. 24px, 6px corners, 12px type in Dim, at most
   150px wide, with a 1px edge in the group's route colour. A 12px arrow leads it: down while the tabs show, right
-  while they are folded, and then the number of tabs ends it. Hover: Hover and Text. A press folds the group or shows it. A right
+  while they are folded, and then the number of tabs ends it. Hover: Hover and Text. On hover the route colour of a chip or a
+  grouped tab moves towards Text until it is 3:1 there too. A press folds the group or shows it. A right
   click, or the menu key, folds, renames, ungroups or closes it. Tabs that nobody grouped have no chip.
 - **Bookmarks toolbar chip:** 24px, 6px corners, 12px type in Dim on Toolbar, at most 170px wide: a site icon and
   a title that fades over 10px. Hover: Hover and Text.
@@ -865,7 +866,9 @@ In Classic a group exists only when the user makes one: with "New tab group", wi
 "New tab group" in the sidebar, which shows that row only while a group exists. All other tabs are plain: first in the
 strip and in the sidebar, with no chip, head row, stroke or colour. In the sidebar a plain tab steps in under the tab it
 was opened from. A new tab is plain, and a tab that a link opens joins the group of its page. "Remove from group" and
-"Ungroup these tabs" make tabs plain again. In Chromeless every tab is on a line.
+"Ungroup these tabs" make tabs plain again. A new group asks for its name at once, and a click elsewhere keeps the
+typed name. To close a group that holds every tab first opens a new tab, so that the window and the offer to open the
+tabs again stay. In Chromeless every tab is on a line.
 
 A group of tabs is drawn as a route. Classic's labels call it a tab group and Chromeless's call it a line; the
 drawing is the same. Its head row carries the plate, the group's name in Title weight, a count, a fold control and
