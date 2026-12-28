@@ -483,11 +483,11 @@ impl HTMLDialogElement {
             .upcast::<Element>()
             .state()
             .contains(ElementState::MODAL);
-        match control.take() {
+        match &*control {
             Some(control) if !control.dom_anchor(&document).is_inert() => {
                 document
                     .focus_handler()
-                    .focus(cx, &control, FocusTrigger::Script);
+                    .focus(cx, control, FocusTrigger::Script);
             },
             _ if is_modal => {
                 document

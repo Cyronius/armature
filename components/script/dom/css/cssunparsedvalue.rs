@@ -94,6 +94,7 @@ impl CSSUnparsedValue {
         result
     }
 
+    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
     fn new_inherited(segments: Vec<Segment>) -> Self {
         Self {
             css_style_value: CSSStyleValue::new_inherited(String::new()),

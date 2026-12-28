@@ -187,7 +187,7 @@ pub(crate) struct GlobalScope {
 
     /// The blobs managed by this global, if any.
     blob_state: DomRefCell<HashMapTracedValues<BlobId, BlobInfo, FxBuildHasher>>,
-    media_source_urls: DomRefCell<HashMapTracedValues<String, Dom<MediaSource>, FxBuildHasher>>,
+    media_source_urls: DomRefCell<HashMap<String, Dom<MediaSource>>>,
 
     /// <https://w3c.github.io/ServiceWorker/#service-worker-container-ready-attribute>
     service_worker_ready: DomRefCell<Option<TracedPromise>>,

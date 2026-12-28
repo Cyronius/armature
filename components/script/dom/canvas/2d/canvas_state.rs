@@ -1674,6 +1674,7 @@ impl CanvasState {
         Ok(())
     }
 
+    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
     /// Makes `state` the current state, telling the canvas about its filter if that changed.
     fn restore_state(&self, state: CanvasContextState) {
         let mut current = self.state.borrow_mut();
@@ -1722,6 +1723,7 @@ impl CanvasState {
         self.send_canvas_command(CanvasCommand::BeginLayer(options));
     }
 
+    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-endlayer>
     pub(super) fn end_layer(&self) -> ErrorResult {
         let mut saved_states = self.saved_states.borrow_mut();

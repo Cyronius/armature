@@ -347,9 +347,14 @@ impl SVGImageElement {
 
     /// Settles the promises of `decode()` calls once the current request has finished.
     fn settle_decode_promises(&self, cx: &mut JSContext, outcome: ImageLoadOutcome) {
-        let promises = std::mem::take(&mut *self.decode_promises.safe_borrow_mut(cx.no_gc()));
+        // Script can run when a promise settles, so all of them are rooted first.
+        let promises: Vec<RootedPromise> = self
+            .decode_promises
+            .safe_borrow_mut(cx.no_gc())
+            .drain(..)
+            .map(|promise| promise.root(cx))
+            .collect();
         for promise in promises {
-            let promise = promise.root(cx);
             match outcome {
                 ImageLoadOutcome::Loaded => promise.resolve_native(cx, &()),
                 ImageLoadOutcome::Failed => promise.reject_error(

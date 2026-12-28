@@ -50,16 +50,15 @@ impl ClipboardChangeEvent {
         // before the next JS operation.
         let bigint = unsafe { ToBigInt(cx, id_string.handle()).as_ref() }?;
         rooted!(&in(cx) let change_id = BigIntValue(bigint));
-        let init = ClipboardChangeEventInit {
-            types,
-            ..Default::default()
-        };
         let event = Self::new(
             cx,
             window,
             None,
             "clipboardchange".into(),
-            &init,
+            &ClipboardChangeEventInit {
+                types,
+                ..Default::default()
+            },
             change_id.handle(),
         );
         event.upcast::<Event>().set_trusted(true);

@@ -5877,13 +5877,9 @@ impl Document {
         self.invalidate_continuous_smil_rasters(cx);
     }
 
-    /// Armature: part of the steps run when an element with the `autofocus` attribute is
-    /// inserted into a document.
-    /// <https://html.spec.whatwg.org/multipage/#the-autofocus-attribute>
     /// Mark `elements` as matching `:focus-within`, clearing the elements marked before.
     pub(crate) fn set_focus_within_elements(&self, no_gc: &NoGC, elements: Vec<DomRoot<Element>>) {
-        let previous = std::mem::take(&mut *self.focus_within_elements.borrow_mut());
-        for element in previous {
+        for element in self.focus_within_elements.borrow().iter() {
             element.set_state(no_gc, stylo_dom::ElementState::FOCUS_WITHIN, false);
         }
         for element in &elements {
@@ -5895,6 +5891,9 @@ impl Document {
             .collect();
     }
 
+    /// Armature: part of the steps run when an element with the `autofocus` attribute is
+    /// inserted into a document.
+    /// <https://html.spec.whatwg.org/multipage/#the-autofocus-attribute>
     pub(crate) fn add_autofocus_candidate(&self, element: &Element) {
         if self.autofocus_processed.get() {
             return;

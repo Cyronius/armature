@@ -115,9 +115,9 @@ impl Document {
             return;
         };
 
-        let mut markers = vec![Dom::from_ref(&*start)];
+        let mut markers = vec![start.clone()];
         let before = if instruction_target(&start).is_some_and(|target| target == "marker") {
-            Some(Dom::from_ref(&*start))
+            Some(start.clone())
         } else {
             // The end is the next end among the siblings that is not for a range inside it.
             let mut depth = 0;
@@ -136,39 +136,40 @@ impl Document {
                 sibling = node.GetNextSibling();
             }
             if let Some(end) = end.as_ref() {
-                markers.push(Dom::from_ref(&**end));
+                markers.push(end.clone());
             }
-            end.as_deref().map(Dom::from_ref)
+            end
         };
 
-        let patch = TemplatePatch {
+        if !buffered {
+            Self::clear_patch_range(cx, &container, &start, before.as_deref());
+        }
+        self.template_patches().borrow_mut().push(TemplatePatch {
             template: Dom::from_ref(template),
             container: Dom::from_ref(&container),
-            before,
-            markers,
+            before: before.as_deref().map(Dom::from_ref),
+            markers: markers.iter().map(|marker| marker.as_traced()).collect(),
             buffered,
             sanitize,
-        };
-        if !buffered {
-            Self::clear_patch_range(cx, &patch);
-        }
-        self.template_patches().borrow_mut().push(patch);
+        });
     }
 
     /// Removes what is in a range, which is after its start and before its end.
-    fn clear_patch_range(cx: &mut JSContext, patch: &TemplatePatch) {
-        if patch.markers.first().is_none_or(|marker| {
-            instruction_target(marker).is_some_and(|target| target == "marker")
-        }) {
+    fn clear_patch_range(
+        cx: &mut JSContext,
+        container: &Node,
+        start: &Node,
+        before: Option<&Node>,
+    ) {
+        if instruction_target(start).is_some_and(|target| target == "marker") {
             return;
         }
         // Only what is in the range now is removed: removing a node can run script, which can add
         // other nodes to the range.
-        let start = &patch.markers[0];
         let mut in_range = Vec::new();
         let mut sibling = start.GetNextSibling();
         while let Some(node) = sibling {
-            if patch.before.as_ref().is_some_and(|end| **end == *node) {
+            if before.is_some_and(|end| *end == *node) {
                 break;
             }
             sibling = node.GetNextSibling();
@@ -177,7 +178,7 @@ impl Document {
         for node in in_range {
             if node
                 .GetParentNode()
-                .is_some_and(|parent| *parent == *patch.container)
+                .is_some_and(|parent| *parent == *container)
             {
                 node.remove_self(cx);
             }
@@ -213,7 +214,8 @@ impl Document {
         let Some(template) = element.downcast::<HTMLTemplateElement>() else {
             return;
         };
-        let patch = {
+        // Script can run below, so everything that the patch holds is rooted.
+        let (container, before, markers, buffered, sanitize) = {
             let mut patches = self.template_patches().borrow_mut();
             let Some(index) = patches
                 .iter()
@@ -221,12 +223,27 @@ impl Document {
             else {
                 return;
             };
-            patches.remove(index)
+            let patch = &patches[index];
+            let rooted = (
+                patch.container.as_rooted(),
+                patch.before.as_ref().map(|before| before.as_rooted()),
+                patch
+                    .markers
+                    .iter()
+                    .map(|marker| marker.as_rooted())
+                    .collect::<Vec<_>>(),
+                patch.buffered,
+                patch.sanitize,
+            );
+            patches.remove(index);
+            rooted
         };
 
         // A buffered template puts its content in the range when it is done.
-        if patch.buffered {
-            Self::clear_patch_range(cx, &patch);
+        if buffered {
+            if let Some(start) = markers.first() {
+                Self::clear_patch_range(cx, &container, start, before.as_deref());
+            }
             let mut children = Vec::new();
             if let Some(contents) = template.existing_contents() {
                 let node = contents.upcast::<Node>();
@@ -238,7 +255,7 @@ impl Document {
             // The content goes in the range at once, so that its scripts see all of it.
             let fragment = DocumentFragment::new(cx, self);
             for child in children {
-                if patch.sanitize {
+                if sanitize {
                     // Sanitized content has no scripts.
                     if child
                         .downcast::<Element>()
@@ -260,13 +277,11 @@ impl Document {
                 }
                 let _ = fragment.upcast::<Node>().AppendChild(cx, &child);
             }
-            let _ = patch
-                .container
-                .InsertBefore(cx, fragment.upcast(), patch.before.as_deref());
+            let _ = container.InsertBefore(cx, fragment.upcast(), before.as_deref());
         }
 
         // The markers of the range and the template are only there until the template ends.
-        for marker in patch.markers.iter() {
+        for marker in markers.iter() {
             marker.remove_self(cx);
         }
         element.upcast::<Node>().remove_self(cx);

@@ -338,10 +338,7 @@ impl AnimationManager {
         scheduled_event_time: Option<f64>,
         css_order: Option<(DomRoot<Element>, CssEventOrder)>,
     ) {
-        let (target, order) = match css_order {
-            Some((target, order)) => (Some(Dom::from_ref(&*target)), Some(order)),
-            None => (None, None),
-        };
+        let (target, order) = css_order.unzip();
         self.pending_playback_events
             .borrow_mut()
             .push(PendingPlaybackEvent {
@@ -350,7 +347,7 @@ impl AnimationManager {
                 current_time,
                 timeline_time,
                 scheduled_event_time,
-                target,
+                target: target.as_deref().map(Dom::from_ref),
                 order,
             });
     }

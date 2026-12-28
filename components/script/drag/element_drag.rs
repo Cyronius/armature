@@ -50,6 +50,8 @@ pub(crate) enum ElementDrag {
     Active(ActiveDrag),
 }
 
+impl js::gc::Rootable for ElementDrag {}
+
 #[derive(JSTraceable, MallocSizeOf)]
 #[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
 pub(crate) struct ActiveDrag {
@@ -61,6 +63,30 @@ pub(crate) struct ActiveDrag {
     target_accepts: bool,
     /// <https://html.spec.whatwg.org/multipage/#current-drag-operation>
     operation: &'static str,
+}
+
+/// An [`ActiveDrag`] whose objects stay alive while its events run script.
+struct RootedDrag {
+    source: DomRoot<Element>,
+    data_transfer: DomRoot<DataTransfer>,
+    current_target: Option<DomRoot<Element>>,
+    target_accepts: bool,
+    operation: &'static str,
+}
+
+impl ActiveDrag {
+    fn root(&self) -> RootedDrag {
+        RootedDrag {
+            source: self.source.as_rooted(),
+            data_transfer: self.data_transfer.as_rooted(),
+            current_target: self
+                .current_target
+                .as_ref()
+                .map(|target| target.as_rooted()),
+            target_accepts: self.target_accepts,
+            operation: self.operation,
+        }
+    }
 }
 
 /// The element that would be dragged when the pointer goes down on `node`.
@@ -190,20 +216,20 @@ pub(crate) fn handle_move(
     hit_test_result: &HitTestResult,
     input_event: &ConstellationInputEvent,
 ) -> bool {
-    let current = state.borrow_mut().take();
-    let mut active = match current {
+    rooted!(&in(cx) let current = state.borrow_mut().take());
+    let mut active = match &*current {
         None => return false,
         Some(ElementDrag::Pending { source, start }) => {
             if !input_event.primary_button_is_pressed() {
                 return false;
             }
-            let distance = hit_test_result.point_in_frame - start;
+            let distance = hit_test_result.point_in_frame - *start;
             if distance.x.abs() < DRAG_THRESHOLD && distance.y.abs() < DRAG_THRESHOLD {
-                *state.borrow_mut() = Some(ElementDrag::Pending { source, start });
+                start_pending(state, source, *start);
                 return false;
             }
             // Step 1. Fire a DND event named dragstart at the source node.
-            let source = DomRoot::from_ref(&*source);
+            let source = source.as_rooted();
             let data_transfer = DataTransfer::new_for_drag(cx, window);
             // The default data of the drag: the address of an image or of a link.
             let default_url = if source.is::<HTMLImageElement>() {
@@ -233,15 +259,15 @@ pub(crate) fn handle_move(
                 return false;
             }
             data_transfer.set_store_mode(cx, Mode::Protected);
-            ActiveDrag {
-                source: Dom::from_ref(&source),
-                data_transfer: Dom::from_ref(&data_transfer),
+            RootedDrag {
+                source,
+                data_transfer,
                 current_target: None,
                 target_accepts: false,
                 operation: "none",
             }
         },
-        Some(ElementDrag::Active(active)) => active,
+        Some(ElementDrag::Active(active)) => active.root(),
     };
 
     if !input_event.primary_button_is_pressed() {
@@ -250,8 +276,8 @@ pub(crate) fn handle_move(
         return true;
     }
 
-    let data_transfer = DomRoot::from_ref(&*active.data_transfer);
-    let source = DomRoot::from_ref(&*active.source);
+    let data_transfer = active.data_transfer.clone();
+    let source = active.source.clone();
 
     // Step 2. Fire a DND event named drag at the source node.
     fire(
@@ -267,10 +293,7 @@ pub(crate) fn handle_move(
 
     // Step 3. Fire dragenter and dragover at the element under the pointer.
     if let Some(new_target) = target_element_of(hit_test_result) {
-        let previous_target = active
-            .current_target
-            .as_ref()
-            .map(|t| DomRoot::from_ref(&**t));
+        let previous_target = active.current_target.clone();
         let target_changed = previous_target
             .as_ref()
             .is_none_or(|previous| *previous != new_target);
@@ -306,7 +329,7 @@ pub(crate) fn handle_move(
                     Some(new_target.upcast()),
                 );
             }
-            active.current_target = Some(Dom::from_ref(&new_target));
+            active.current_target = Some(new_target.clone());
         }
 
         data_transfer.set_drop_effect_value(default_drop_effect(&effect_allowed));
@@ -328,7 +351,13 @@ pub(crate) fn handle_move(
         };
     }
 
-    *state.borrow_mut() = Some(ElementDrag::Active(active));
+    *state.borrow_mut() = Some(ElementDrag::Active(ActiveDrag {
+        source: source.as_traced(),
+        data_transfer: data_transfer.as_traced(),
+        current_target: active.current_target.as_deref().map(Dom::from_ref),
+        target_accepts: active.target_accepts,
+        operation: active.operation,
+    }));
     true
 }
 
@@ -341,9 +370,10 @@ pub(crate) fn handle_release(
     hit_test_result: &HitTestResult,
     input_event: &ConstellationInputEvent,
 ) -> bool {
-    match state.borrow_mut().take() {
+    rooted!(&in(cx) let current = state.borrow_mut().take());
+    match &*current {
         Some(ElementDrag::Active(active)) => {
-            finish(cx, window, active, hit_test_result, input_event);
+            finish(cx, window, active.root(), hit_test_result, input_event);
             true
         },
         _ => false,
@@ -355,16 +385,13 @@ pub(crate) fn handle_release(
 fn finish(
     cx: &mut JSContext,
     window: &Window,
-    mut active: ActiveDrag,
+    mut active: RootedDrag,
     hit_test_result: &HitTestResult,
     input_event: &ConstellationInputEvent,
 ) {
-    let data_transfer = DomRoot::from_ref(&*active.data_transfer);
-    let source = DomRoot::from_ref(&*active.source);
-    let target = active
-        .current_target
-        .as_ref()
-        .map(|t| DomRoot::from_ref(&**t));
+    let data_transfer = active.data_transfer.clone();
+    let source = active.source.clone();
+    let target = active.current_target.clone();
 
     match target {
         // Step 1. If the current target element is a DOM element that accepts the drop and the
