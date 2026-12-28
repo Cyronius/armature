@@ -13,6 +13,9 @@ use serde::{Deserialize, Serialize};
 use url::{Host, Origin, Url};
 use uuid::Uuid;
 
+/// The scheme of the pages and files of browser extensions.
+pub const EXTENSION_SCHEME: &str = "moz-extension";
+
 /// The origin of an URL
 #[derive(Clone, Debug, Deserialize, Eq, Hash, MallocSizeOf, PartialEq, Serialize)]
 pub enum ImmutableOrigin {
@@ -59,6 +62,18 @@ impl ImmutableOrigin {
     pub fn new(url: &Url) -> ImmutableOrigin {
         if url.scheme() == "file" {
             return Self::new_opaque_for_file();
+        }
+        // All pages of one browser extension share an origin, as in Firefox.
+        if url.scheme() == EXTENSION_SCHEME &&
+            let Some(host) = url.host()
+        {
+            return Self::Tuple(EXTENSION_SCHEME.to_owned(), host.to_owned(), 0);
+        }
+        if url.scheme() == "blob" &&
+            let Ok(creator) = Url::parse(url.path()) &&
+            creator.scheme() == EXTENSION_SCHEME
+        {
+            return Self::new(&creator);
         }
 
         match url.origin() {
@@ -173,7 +188,7 @@ impl ImmutableOrigin {
 
         if let ImmutableOrigin::Tuple(scheme, host, _) = self {
             // 3. If origin’s scheme is either "https" or "wss", return "Potentially Trustworthy"
-            if scheme == "https" || scheme == "wss" {
+            if scheme == "https" || scheme == "wss" || scheme == EXTENSION_SCHEME {
                 return true;
             }
 
@@ -206,6 +221,9 @@ impl ImmutableOrigin {
     pub fn ascii_serialization(&self) -> Cow<'_, str> {
         match self {
             ImmutableOrigin::Opaque(_) => Cow::Borrowed("null"),
+            ImmutableOrigin::Tuple(scheme, host, _) if scheme == EXTENSION_SCHEME => {
+                Cow::Owned(format!("{scheme}://{host}"))
+            },
             ImmutableOrigin::Tuple(..) => {
                 Cow::Owned(self.clone().into_url_origin().ascii_serialization())
             },
