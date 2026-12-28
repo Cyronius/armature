@@ -21,10 +21,18 @@ use js::jsapi::{
     JSObject, JSTracer, JSWrapObjectCallbacks, MutableHandleObject as RawMutableHandleObject,
     ToWindowIfWindowProxy,
 };
+use js::jsval::{ObjectValue, UndefinedValue};
 use js::panic::wrap_panic;
+use js::realm::AutoRealm;
 use js::rooted;
-use js::rust::wrappers2::{JS_NewDeadWrapper, JS_SetWrapObjectCallbacks};
-use js::rust::{get_context_realm, get_object_realm, try_to_outerize_object};
+use js::rust::wrappers2::{
+    GetArrayLength, IsArrayObject, JS_ClearPendingException, JS_GetElement, JS_IsExceptionPending,
+    JS_NewDeadWrapper, JS_SetElement, JS_SetWrapObjectCallbacks, JS_StructuredClone, JS_WrapValue,
+    NewArrayObject1,
+};
+use js::rust::{
+    HandleValue, MutableHandleValue, get_context_realm, get_object_realm, try_to_outerize_object,
+};
 
 use crate::codegen::PrototypeList;
 use crate::conversions::{get_dom_class, private_from_object};
@@ -260,7 +268,11 @@ unsafe extern "C" fn pre_wrap(
             result.set(object.get());
             return;
         }
-        if !translate(cx, scope, object, target, result.reborrow()) {
+        if translate(cx, scope, object, target, result.reborrow()) {
+            return;
+        }
+        // A page gets no data of a world, except through functions such as postMessage.
+        if source != PAGE_WORLD || !clone_data(cx, object, result.reborrow()) {
             result.set(JS_NewDeadWrapper(cx, ptr::null_mut()));
         }
     })
@@ -315,6 +327,94 @@ unsafe fn translate(
             reflector_in_world(raw, PAGE_WORLD)
         };
         remember(raw, primary, target, result.get());
+        true
+    }
+}
+
+unsafe fn stands_for_dom_object(object: *mut JSObject) -> bool {
+    unsafe { IsWindowProxy(object) || get_dom_class(object).is_ok() }
+}
+
+/// Copy plain data of the page, such as `event.data`, to the current realm. Functions and other
+/// objects that only work in their own world make this fail.
+unsafe fn clone_data(
+    cx: &mut JSContext,
+    object: HandleObject,
+    mut result: MutableHandleObject,
+) -> bool {
+    unsafe {
+        if stands_for_dom_object(object.get()) || JS_IsExceptionPending(cx) {
+            return false;
+        }
+        rooted!(&in(cx) let value = ObjectValue(object.get()));
+        rooted!(&in(cx) let mut copy = UndefinedValue());
+        if structured_clone(cx, value.handle(), copy.handle_mut()) {
+            result.set(copy.to_object());
+            return true;
+        }
+        copy_array(cx, value.handle(), result)
+    }
+}
+
+unsafe fn structured_clone(
+    cx: &mut JSContext,
+    value: HandleValue,
+    copy: MutableHandleValue,
+) -> bool {
+    unsafe {
+        let cloned = JS_StructuredClone(cx, value, copy, ptr::null(), ptr::null_mut());
+        if !cloned {
+            JS_ClearPendingException(cx);
+        }
+        cloned
+    }
+}
+
+/// Copy an array whose items are not all plain data, such as the DOM objects of `event.ports`.
+unsafe fn copy_array(
+    cx: &mut JSContext,
+    value: HandleValue,
+    mut result: MutableHandleObject,
+) -> bool {
+    const MOST_ITEMS: u32 = 10_000;
+    unsafe {
+        rooted!(&in(cx) let array = value.to_object());
+        let (mut is_array, mut length) = (false, 0);
+        {
+            let mut realm = AutoRealm::new_from_handle(cx, array.handle());
+            if !IsArrayObject(&mut realm, value, &mut is_array) ||
+                !is_array ||
+                !GetArrayLength(&mut realm, array.handle(), &mut length) ||
+                length > MOST_ITEMS
+            {
+                JS_ClearPendingException(&realm);
+                return false;
+            }
+        }
+        rooted!(&in(cx) let copy = NewArrayObject1(cx, length as usize));
+        if copy.is_null() {
+            return false;
+        }
+        rooted!(&in(cx) let mut item = UndefinedValue());
+        for index in 0..length {
+            let read = {
+                let mut realm = AutoRealm::new_from_handle(cx, array.handle());
+                JS_GetElement(&mut realm, array.handle(), index, item.handle_mut())
+            };
+            // Only one level is taken apart, as nested arrays could cost exponential time.
+            rooted!(&in(cx) let mut new_item = item.get());
+            let copied = read &&
+                if item.is_object() && !stands_for_dom_object(item.to_object()) {
+                    structured_clone(cx, item.handle(), new_item.handle_mut())
+                } else {
+                    JS_WrapValue(cx, new_item.handle_mut())
+                };
+            if !copied || !JS_SetElement(cx, copy.handle(), index, new_item.handle()) {
+                JS_ClearPendingException(cx);
+                return false;
+            }
+        }
+        result.set(copy.get());
         true
     }
 }

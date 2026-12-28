@@ -16,7 +16,12 @@ file. In the embedding API: `UserScript::in_isolated_world(name)`.
   object. While one of the objects is alive, all are alive.
 - **Each crossing goes through one function.** SpiderMonkey calls `pre_wrap` before it wraps an object for another
   compartment. A DOM object becomes the target's own object for it, and the `WindowProxy` becomes the global object.
-  Everything else becomes a dead object, which throws at each access. So no wrapper ever joins two worlds.
+  Plain data that goes from the page to a world becomes a copy. Everything else becomes a dead object, which throws at
+  each access. So no wrapper ever joins two worlds.
+- **Plain data** is what `structuredClone` can copy, such as `event.data`, `event.detail`, `history.state` and the result
+  of `response.json()`. An array may also contain DOM objects (`event.ports`). Getters run in the page, before the world
+  sees anything. Each access makes a new copy, so `event.detail !== event.detail`. A script that needs the data twice
+  keeps it. From a world to the page nothing is copied: a script shares data with `postMessage`, which copies on purpose.
 - **Promises:** a promise that the engine makes for a world follows the page's promise (`RootedPromise::to_jsval`).
 - **Errors** of a world go to the console, and not to `onerror` of the page. A rejected promise of a world is not
   reported yet, and never reaches `onunhandledrejection` of the page.
@@ -34,10 +39,6 @@ file. In the embedding API: `UserScript::in_isolated_world(name)`.
 
 ## Known limits
 
-Content scripts of real extensions need the first two.
-
-- Plain data of the page does not arrive. `event.data`, `event.detail`, `history.state`, `structuredClone()` and
-  `response.json()` or `.arrayBuffer()` give a dead object or an error. They need a clone in the realm of the world.
 - A script cannot reach other windows. `contentWindow`, `parent` and `opener` are dead, but `contentDocument` works.
 - `setTimeout` with a string runs the string in the page's world.
 - An error that the engine makes in the page's realm arrives as a dead object.
