@@ -228,6 +228,23 @@ impl SiteDataManager {
         }
     }
 
+    /// Delete everything that sites stored outside private browsing: cookies, HTTP logins, the
+    /// cache, web storage, databases, cache storage and service workers. Open pages lose it too.
+    ///
+    /// The work runs on a thread of its own, which calls `callback` at the end with false when a
+    /// file could not be deleted.
+    pub fn clear_all_public_data(&self, callback: impl FnOnce(bool) + Send + 'static) {
+        let resource_threads = self.public_resource_threads.clone();
+        let storage_threads = self.public_storage_threads.clone();
+        std::thread::Builder::new()
+            .name("ClearSiteData".to_owned())
+            .spawn(move || {
+                resource_threads.clear_site_data();
+                callback(storage_threads.clear_all());
+            })
+            .expect("Thread spawning failed");
+    }
+
     /// Clears all cookies from both the public and private cookie jars.
     ///
     /// An optional callback is provided for async operation.
