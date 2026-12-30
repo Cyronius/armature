@@ -24,7 +24,7 @@ pub(crate) struct ClosedAs {
     pub(crate) batch: u64,
     /// Whether it was the tab in front.
     pub(crate) front: bool,
-    /// The name and colour of its group.
+    /// The name, the colour and the key of its group.
     pub(crate) group: Option<Value>,
 }
 
@@ -47,7 +47,11 @@ fn short_group(group: &Value) -> Value {
         let text = group[key].as_str().unwrap_or_default();
         text.chars().take(60).collect()
     };
-    json!({"name": short("name"), "colour": short("colour")})
+    let mut kept = json!({"name": short("name"), "colour": short("colour")});
+    if group["key"].is_string() {
+        kept["key"] = short("key").into();
+    }
+    kept
 }
 
 /// The group of a tab in an arrangement, unless nobody put the tab in one.
@@ -366,7 +370,7 @@ mod tests {
     #[test]
     fn a_closed_tab_keeps_its_place_and_group() {
         let saved = json!({"url":"https://example.org/","past":[],"future":[],"title":null,
-            "closed":{"at":3,"batch":7,"front":true,"group":{"name":"Trip","colour":"#fff"}}});
+            "closed":{"at":3,"batch":7,"front":true,"group":{"name":"","colour":"#fff","key":"k1"}}});
         let tab = SavedTab::read(&saved).unwrap();
         assert_eq!(serde_json::to_value(&tab).unwrap(), saved);
     }

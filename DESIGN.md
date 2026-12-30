@@ -866,8 +866,8 @@ In Classic a group exists only when the user makes one: with "New tab group", wi
 "New tab group" in the sidebar, which shows that row only while a group exists. All other tabs are plain: first in the
 strip and in the sidebar, with no chip, head row, stroke or colour. In the sidebar a plain tab steps in under the tab it
 was opened from. A new tab is plain, and a tab that a link opens joins the group of its page. "Remove from group" and
-"Ungroup these tabs" make tabs plain again. A new group asks for its name at once, and a click elsewhere keeps the
-typed name. To close a group that holds every tab first opens a new tab, so that the window and the offer to open the
+"Ungroup these tabs" make tabs plain again. A new group asks for its name at once, and a click or a key that leads elsewhere keeps the
+typed name. Only Escape drops it. To close a group that holds every tab first opens a new tab, so that the window and the offer to open the
 tabs again stay. In Chromeless every tab is on a line.
 
 A group of tabs is drawn as a route. Classic's labels call it a tab group and Chromeless's call it a line; the
@@ -983,11 +983,14 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   mark too, in the strip and in every list of tabs. In Chromeless the foot of the drawer also says it.
 - **Pinned drawer in a narrow window:** with less than 200px left for the page, the drawer goes over the page and closes
   as an unpinned one does. It is pinned again when the window has room.
+- **Search in the tabs (Ctrl+Shift+A):** the open tabs come before the web, in both layouts. A tab with exactly that title
+  comes first, and a tab that only its address names comes last.
 - **Keyboard after a change:** when a row is removed, renamed or its menu closes, the keyboard goes back to that row or
   to the one that took its place.
 - **The keyboard stays with its item:** when a list changes under the keyboard, the focus stays on the same tab, page or
   file, and not on the same place.
-- **Delete on a row:** it removes a page from the history and a bookmark, as it closes a tab.
+- **Delete on a row:** it removes a page from the history and a bookmark, as it closes a tab. The list stays
+  open for the next one.
 - **Sidebar over the page (narrow window):** it closes when a page or a new tab opens.
 - **The bar in a narrow window:** a row keeps its title and its close button, and leaves out its site and its hints.
 - **Tabs that come back:** after a restart only the tab in front loads its page. Each other tab keeps its title and icon,

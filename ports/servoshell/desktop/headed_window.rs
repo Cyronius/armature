@@ -1696,7 +1696,7 @@ impl PlatformWindow for HeadedWindow {
             })
             .unwrap_or_else(|| INITIAL_WINDOW_TITLE.to_string());
         let title = if window.is_privacy() {
-            format!("{title} — Privacy mode")
+            format!("{title} — Privacy window")
         } else {
             title
         };

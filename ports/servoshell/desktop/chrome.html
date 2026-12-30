@@ -149,7 +149,7 @@
   #fieldmenu button:hover, #fieldmenu button.chosen { background: var(--active); }
   #fieldmenu button.chosen { box-shadow: inset 0 0 0 1px var(--line-strong); }
   #fieldmenu button:disabled { background: transparent; color: var(--disabled); }
-  #tip { position: fixed; z-index: 9; max-height: 77px; overflow: hidden; max-width: min(320px, 100vw); padding: 4px 8px; border: 1px solid var(--line-strong); background: var(--ground); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; pointer-events: none; }
+  #tip { position: fixed; z-index: 9; width: max-content; max-height: 77px; overflow: hidden; max-width: min(320px, 100vw); padding: 4px 8px; border: 1px solid var(--line-strong); background: var(--ground); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; pointer-events: none; }
   #results:empty, #foot:empty { display: none; }
   .hint { margin-left: 6px; color: var(--faint); }
 
@@ -972,7 +972,7 @@
     tag.dataset.privacy = String(Boolean(browser.privacy));
     // Until the page has said what it is, no lock vouches for it.
     tag.innerHTML = tab?.loading || tab?.checked === false ? SPIN : svg(tab?.failed || unsure ? "info" : plain ? "unlocked" : "lock");
-    const more = (tab?.failed ? " (not loaded)" : plain ? " (not encrypted)" : unsure ? " (identity not confirmed)" : "") + (browser.privacy ? " · Privacy mode" : "") + (tagNote ? " · " + tagNote : "");
+    const more = (tab?.failed ? " (not loaded)" : plain ? " (not encrypted)" : unsure ? " (identity not confirmed)" : "") + (browser.privacy ? " · Privacy window" : "") + (tagNote ? " · " + tagNote : "");
     tag.append(hostTail(hostOf(tab?.url), Math.max(20, Math.floor(windowWidth / 12))) + more);
     if (hints > 0) tag.append(make("span", "hint", "Alt opens Armature"));
     tag.setAttribute("aria-label", "Site: " + hostOf(tab?.url) + more + ". Open the command bar");
@@ -1037,7 +1037,7 @@
   function newGroup() {
     const used = new Set(groups.map(group => group.colour));
     const colour = COLOURS.find(candidate => !used.has(candidate)) || COLOURS[groups.length % COLOURS.length];
-    groups.push({id: nextGroup++, name: "", colour, folded: false, plain: false});
+    groups.push({id: nextGroup++, key: Math.random().toString(36).slice(2, 12), name: "", colour, folded: false, plain: false});
     return groups[groups.length - 1].id;
   }
   // The tabs that nobody put in a group. Classic draws them without a group, and first.
@@ -1072,6 +1072,7 @@
       group.folded = Boolean(entry?.folded);
       group.plain = Boolean(entry?.plain);
       if (COLOURS.includes(entry?.colour)) group.colour = entry.colour;
+      if (typeof entry?.key === "string") group.key = entry.key;
       return id;
     });
     // A session from before plain tabs does not say which tabs nobody grouped.
@@ -1099,7 +1100,7 @@
     const position = new Map(tabs.map((tab, index) => [tab.id, index]));
     const order = new Map(groups.map((group, index) => [group.id, index]));
     const data = {
-      groups: groups.map(({name, colour, folded, plain}) => ({name, colour, folded, plain})),
+      groups: groups.map(({key, name, colour, folded, plain}) => ({key, name, colour, folded, plain})),
       tabs: tabs.map(tab => {
         const entry = placed.get(tab.id);
         return {id: tab.id, g: order.get(entry?.group) ?? 0, p: position.get(entry?.parent) ?? -1};
@@ -1136,16 +1137,17 @@
         }
         placed.set(tab.id, {group: before.group.id, parent: live.has(before.parent) ? before.parent : again.get(before.parent) ?? null});
       }
-      // The group of a tab that closed in an earlier run or in another window is known by its name and colour.
+      // The group of a tab that closed in an earlier run or in another window is known by its key, or by its name and colour.
       if (!placed.has(tab.id) && tab.group) {
-        const {name, colour} = tab.group;
-        let group = groups.find(entry => !isPlain(entry) && entry.name === name && entry.colour === colour);
+        const {key, name, colour} = tab.group;
+        let group = groups.find(entry => !isPlain(entry) && (key && entry.key === key || name && entry.name === name && entry.colour === colour));
         if (!group) {
           newGroup();
           group = groups.pop();
           groups.splice(groups.findIndex(entry => entry.id === placed.get(previous)?.group) + 1, 0, group);
           group.name = name;
           if (COLOURS.includes(colour)) group.colour = colour;
+          if (key) group.key = key;
         }
         placed.set(tab.id, {group: group.id, parent: null});
       }
@@ -1274,8 +1276,10 @@
     renderClassic();
   }
   function ungroup(group) {
-    const plain = plainGroup();
+    const plain = plainGroup(), line = members(group).map(({tab}) => tab.id);
     for (const entry of placed.values()) if (entry.group === group.id) entry.group = plain;
+    // The tabs stay where the strip shows them, which is behind the others.
+    for (const id of line) send("moveTab", {tab: id, before: null});
     syncLines();
     render();
     renderClassic();
@@ -1353,7 +1357,7 @@
   let closesNext = null;
   function closeLine(group) {
     const list = members(group).map(({tab}) => tab);
-    if (list.length < 2 || list.length < tabs.length) { closeTogether(list); return; }
+    if (list.length < tabs.length) { closeTogether(list); return; }
     // Without a new tab the window would close, and the offer to open the tabs again with it.
     closesNext = {ids: new Set(list.map(tab => tab.id)), front: active()?.id};
     if (!classic) pendingGroup = newGroup();
@@ -1465,7 +1469,7 @@
     if (name === "find" && view === "find" && surface === "bar" && input.value) { input.focus(); input.select(); return; }
     if (classic) closeMenu(false);
     nameBack = classic && ["rename", "renameBookmark"].includes(name) ? wayBack(document.activeElement) || menuBack : null;
-    if (name !== "root") keepDraft();
+    if (name !== "root") keepDraft(); else keepName();
     if (surface === "bar" && view === "closing" && name !== "closing") send("keepOpen");
     // A list that opens again starts at the row that is chosen in it.
     if (surface !== "bar") rowsDrawn = "";
@@ -1536,6 +1540,7 @@
     if (view === "closing") send("keepOpen");
     const back = nameBack;
     nameBack = null;
+    listTabs = false;
     orphan = quietBar = false;
     input.blur();
     forgetEditor();
@@ -1749,6 +1754,8 @@
     return {pages, count: same ? known.count : pages.length, waits: !same};
   }
   const matches = (query, ...fields) => query.split(/\s+/).every(word => fields.some(field => (field || "").toLowerCase().includes(word)));
+  // The tab with exactly this title comes first, and one that only its address names comes last.
+  const tabFit = (query, tab) => { const title = titleOf(tab).toLowerCase(); return title === query ? 0 : title.startsWith(query) ? 1 : matches(query, title) ? 2 : 3; };
   // The words that named a command are used up, so they do not wait as a draft.
   let commandRuns = false;
   const runs = command => () => { commandRuns = true; try { return command.run(); } finally { commandRuns = false; } };
@@ -1794,6 +1801,8 @@
     if (classic && Date.now() - goneAt > 6000) goneBookmarks = [];
     goneAt = Date.now();
     goneBookmarks = [{entry, at}, ...goneBookmarks.filter(gone => gone.entry.url !== entry.url)].slice(0, 5);
+    // The open list offers it again, so it stays for the next one.
+    if (!classic && surface === "bar" && view === "bookmarks") { announce("Bookmark removed"); render(); return; }
     if (!classic) { tagNote = "Bookmark removed, Ctrl+B can put it back"; showNote(); return; }
     quietMenu([{label: goneBookmarks.length > 1 ? `${goneBookmarks.length} bookmarks removed` : "Bookmark removed"}, ...putBackRows(5)], "removed");
   }
@@ -1812,7 +1821,7 @@
     }
     if (browser.privacy) {
       if (classic) quietMenu([{label: "A privacy window keeps no bookmarks"}], "removed", 4000);
-      else { tagNote = "No bookmarks in privacy mode"; showNote(); }
+      else { tagNote = "A privacy window keeps no bookmarks"; showNote(); }
     }
     if (!canBookmark()) return;
     const url = withoutLogin(active()?.url || ""), at = (browser.bookmarks || []).findIndex(entry => entry.url === url);
@@ -1879,12 +1888,12 @@
   // The tip keeps the exact words of the error.
   const failure = status => {
     const code = /^Failed: HTTP ([45]\d\d)$/.exec(status)?.[1];
-    return /reading a body|incomplete|decompress/i.test(status) ? "the file did not arrive complete" :
+    return /reading a body|incomplete|decompress/i.test(status) ? "the file is incomplete" :
       /Armature closed/.test(status) ? "Armature closed" :
       /os error (3|5|13|19|21|32|33)\)/.test(status) ? "the folder cannot be used" : code ? `the site answered ${code}` :
       /ssl|certificate/i.test(status) ? "the connection is not secure" : /time[d]? ?out/i.test(status) ? "the site took too long" :
       /no space|not enough space|disk full|os error (28|39|112)\)/i.test(status) ? "the disk is full" : /denied|permission|unused filename|folder/i.test(status) ? "the folder cannot be used" :
-      /dns|resolve|refused|unreachable|connect/i.test(status) ? "no connection to the site" : "the file did not arrive complete";
+      /dns|resolve|refused|unreachable|connect/i.test(status) ? "no connection to the site" : "the file is incomplete";
   };
   const downloadRows = most => (browser.downloads || []).map(transfer => {
     const index = transfer.index;
@@ -1894,7 +1903,7 @@
     // Where a file went is too long for a row, so the row says it is saved and its tip says where.
     const saved = status.startsWith("Saved to ");
     const opens = saved && transfer.path;
-    return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most < 24 ? (transfer.active ? 24 : failed ? 16 : most) : most),
+    return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most < 24 ? (transfer.active ? 24 : failed ? 19 : most) : most),
       actions: transfer.active && transfer.url ? [{icon: "close", label: "Cancel " + transfer.name, shown: true, run: () => send("cancelDownload", {index})}] :
         transfer.active ? [] : [{icon: "close", label: "Remove " + transfer.name + " from this list", run: () => send("removeDownload", {index})}],
       key: failed ? (cancelled ? "Cancelled · Retry" : "Failed" + (most > 40 ? ", " + failure(status) : "") + " · Retry") : saved ? (most < 28 && transfer.bytes ? "" : "Saved") + (transfer.bytes ? (most < 28 ? "" : " · ") + fileSize(transfer.bytes) : "") : most > 40 ? status : status.replace(" received", ""), hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
@@ -2053,7 +2062,7 @@
       const stays = row => docked && (height >= 620 || (height >= 360 && kept.includes(row.title)));
       list.push(...always.filter(row => !stays(row)), ...always.filter(stays).map(row => ({...row, fixed: true})));
     } else {
-      const found = tabs.filter(tab => matches(query, tab.title, tab.url)), open = found.slice(0, listTabs ? barShown : 6).map(tabRow);
+      const found = tabs.filter(tab => matches(query, tab.title, tab.url)).sort((one, other) => tabFit(query, one) - tabFit(query, other)), open = found.slice(0, listTabs ? barShown : 6).map(tabRow);
       // Whoever asked for the tab list wants a tab first, and a search only failing that.
       if (listTabs) { section("Open tabs", open); moreRow(found); }
       const address = looksLikeAddress(text);
@@ -2660,6 +2669,7 @@
   // ---- the keyboard's way round: every control in turn, then out to the page
   const stopsIn = root => [...root.querySelectorAll("button, input, canvas, [tabindex]")].filter(element =>
     !element.disabled && element.tabIndex >= 0 && element.getClientRects().length && getComputedStyle(element).visibility !== "hidden");
+  const sectionNow = () => settingsTab ? byId("settings").querySelector(".set-nav button[aria-current]") : null;
   function moveFocus(list, back, leave) {
     const now = document.activeElement, at = list.indexOf(now);
     let next = at < 0 ? (back ? list.length - 1 : 0) : at + (back ? -1 : 1);
@@ -2695,6 +2705,8 @@
       if (to || event.shiftKey) return;
     }
     const page = !home && !settingsTab;
+    // Settings are the page here, so the first Tab goes into them.
+    if (sectionNow() && document.activeElement === document.body && !event.shiftKey) { sectionNow().focus(); return; }
     const roots = docked && surface === "bar" && !pinned ? ["bar"] : classic ? ["classic", ...(view === "edit" ? ["bar"] : []), "homepage", "settings"] : ["home-mark", "bar", "board", "arrange", "tray", "settings"];
     const list = roots.flatMap(id => byId(id).matches("button") ? [byId(id)].filter(element => element.getClientRects().length) : stopsIn(byId(id)));
     moveFocus(list, event.shiftKey, page && (classic || pinned));
@@ -3507,8 +3519,8 @@
   const routeOf = group => theme.colors.routes[COLOURS.indexOf(group.colour)] || group.colour;
   const systemDark = () => browser.systemTheme ? browser.systemTheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   // "site:example.com cats" and "todo: milk" are words, as they are for the shell.
-  // So are "12:30" and "$19.99", which cannot be the name of a computer.
-  const looksLikeAddress = text => !(/^https?:\/\//i.test(text) && !canParse(text)) && !/^\d+:\d+$/.test(text) &&
+  // So are "12:30", "3.14/2" and "$19.99", which cannot be the name of a computer.
+  const looksLikeAddress = text => !(/^https?:\/\//i.test(text) && !canParse(text)) && !/^\d+:\d+$/.test(text) && !/^\d+(\.\d+)?\/\d+(\.\d+)?$/.test(text) &&
     !(/^[^\s\/:@]+(:\d+)?([\/?#]|$)/.test(text) && !canParse("https://" + text)) &&
     /^\/|^https?:\/[^\s\/]|^[a-z]:[\\/]|^\\\\[^\\]|^[a-z][a-z0-9+.-]*:\/\/|^[\w.-]+:\d{1,5}(?=[\/?#]|$)|^(about|blob|data|file|javascript|resource|servo):\S|^\[[0-9a-f:.]+\](:\d+)?(\/|$)|^\S+:\S*@|^localhost(\/|$)|^(?=.*[a-z])[\w-]+\/$|^(?!v?\d+(\.\d+){1,2}$)(?!\w\.\w\.$)(?!\S*\.\.)[^\s:\/]+\.[^\s:\/]+(:\d+|$|\/\S*$)/i.test(text) &&
     // "me@example.com", "example.com," and "10.50€" are words too, because no computer has such a name.
@@ -4301,10 +4313,12 @@
   }
   // Another row can stand at the place of a row now, so the place counts only when the row itself is gone.
   function sameRow(list, row) {
-    const at = [...list.querySelectorAll(".row")].indexOf(row);
+    // The row that bookmarks the page again must not take the place of the bookmark that went.
+    const others = list => [...list.querySelectorAll(".row:not(.addmark)")];
+    const at = [...list.querySelectorAll(".row")].indexOf(row), place = others(list).indexOf(row);
     return (again = list) => {
       const all = [...again.querySelectorAll(".row")];
-      return all[at]?.same === row.same ? all[at] : all.find(entry => entry.same === row.same) || all[at];
+      return all[at]?.same === row.same ? all[at] : all.find(entry => entry.same === row.same) || (place < 0 ? all[at] : others(again)[place]);
     };
   }
   // A list that is drawn again gives the keyboard back to the same row or button. A button that
@@ -4446,7 +4460,7 @@
     if (panel === "bookmarks") {
       const all = browser.bookmarks || [];
       const found = all.filter(entry => entry?.url && matches(query, entry.title, entry.url));
-      const mark = {icon: "star", title: browser.bookmarked ? "Remove this bookmark" : "Bookmark this page", key: "Ctrl+D", run: () => toggleBookmark()};
+      const mark = {icon: "star", kind: "addmark", title: browser.bookmarked ? "Remove this bookmark" : "Bookmark this page", key: "Ctrl+D", run: () => toggleBookmark()};
       if (canBookmark() && !query && !browser.bookmarked) list.push(mark);
       if (found.length) {
         list.push({label: query ? `${found.length} of ${all.length} match` : all.length === 1 ? "1 bookmark" : all.length + " bookmarks"});
@@ -5232,11 +5246,16 @@
     saveLines();
     renderClassic();
   }
+  function keepName() {
+    const name = input.value.trim();
+    if (surface !== "bar" || pristine || !name) return;
+    if (view === "rename" && groups.includes(renaming)) nameGroup(renaming, name);
+    if (view === "renameBookmark" && name !== bookmarkRenamed.title) send("renameBookmark", {url: bookmarkRenamed.url, title: cut(name, 200)});
+  }
   // Escape drops the typed text. To look elsewhere keeps it, and gives a group the typed name.
   function keepDraft() {
-    const tab = active(), name = input.value.trim();
-    if (surface === "bar" && view === "rename" && !pristine && name && groups.includes(renaming)) nameGroup(renaming, name);
-    if (surface === "bar" && view === "renameBookmark" && !pristine && name && name !== bookmarkRenamed.title) send("renameBookmark", {url: bookmarkRenamed.url, title: cut(name, 200)});
+    const tab = active();
+    keepName();
     if (tab && surface === "bar" && view === "root" && !pristine && !commandRuns && input.value.trim()) drafts.set(tab.id, {url: tab.url, loads: tab.loads, text: input.value});
   }
   let tabCount = 0;
@@ -5247,6 +5266,7 @@
     if (going && (!sent || sent.pending || sent.url !== going.from)) going = null;
     // An untouched address field belongs to the tab it was opened on.
     if (tabs.length > tabCount && tabCount) showPage();
+    if (quietShown && menuAt?.id === "tabsClosed" && tabs.some(tab => tab.was && !placed.has(tab.id))) closeMenu(false);
     if (tabs.length > tabCount) heldWidth = 0;
     tabCount = tabs.length;
     const moved = shownTab !== (active()?.id ?? null), left = tabs.find(tab => tab.id === shownTab);
@@ -5267,6 +5287,7 @@
       if (view === "edit") send("focusChrome");
       else {
         if (surface === "bar" && view === "root" && !pristine && input.value.trim() && left) drafts.set(left.id, {url: left.url, loads: left.loads, text: input.value});
+        keepName();
         closeBar(false);
         closeMenu(false);
       }
@@ -5276,7 +5297,7 @@
       input.value = "";
       if (pinned && surface === "bar") openBar("root", {dock: true, focus: document.activeElement === input}); else closeBar(false);
     } else if (moved && !classic && surface === "bar" && !pinned && (left || home)) {
-      if (view === "edit") send("focusChrome"); else closeBar(false);
+      if (view === "edit") send("focusChrome"); else { keepName(); closeBar(false); }
     }
     // A list stays open while tabs are closed from it, so it keeps the keyboard.
     if (moved && !classic && !left && surface === "bar" && byId("bar").contains(document.activeElement)) send("focusChrome");
@@ -5312,7 +5333,7 @@
     // On a new tab this view is the page, so the keyboard belongs here.
     const shown = home || settingsTab ? active().id : null;
     if (shown && shown !== homeTab) { send("focusChrome"); byId("board").scrollTop = 0; }
-    if (settingsTab && !wasSettings && byKeyboard) setTimeout(() => byId("settings").querySelector(".set-nav button[aria-current]")?.focus(), 0);
+    if (settingsTab && !wasSettings && byKeyboard) setTimeout(() => sectionNow()?.focus(), 0);
     if (wasSettings && !settingsTab && !home && idle()) send("focusPage");
     homeTab = shown;
     // A focused, untouched address field follows the page when it navigates.
@@ -5500,7 +5521,7 @@
       keepDraft();
       closeBar(false);
       document.activeElement?.blur();
-      if (own) { send("focusChrome"); if (inside) openAddress(); else stopsIn(own)[0]?.focus(); }
+      if (own) { send("focusChrome"); if (inside) openAddress(); else (sectionNow() || stopsIn(own)[0])?.focus(); }
     }
     else if (name === "enter") { if (quietShown && !byId("appmenu").hidden) byId("appmenu").querySelector(".row")?.focus(); else if (surface === "dialog") stopsIn(byId("dialog"))[0]?.focus(); else openAddress(); }
     else if (name === "downloadStarted") { if (classic) noticeDownload(); else if (!barHeld()) { openBar("downloads", {focus: false}); barAwayLater(); } }
@@ -5537,7 +5558,7 @@
     else if (classic && (name === "history" || name === "bookmarks")) {
       if (sideOpen() && settings.sidebarPanel === name) { closeSide(); if (!home && !settingsTab) send("focusPage"); }
       else openSide(name);
-    } else { openBar(VIEWS[name] ? name : "root", {tabs: classic && name === "switcher"}); send("focusChrome"); }
+    } else { openBar(VIEWS[name] ? name : "root", {tabs: name === "switcher"}); send("focusChrome"); }
   };
   // What was typed on this tab before comes back as typed text, not as the page's address.
   // Letters can overtake the shell's answer to Ctrl+L or Ctrl+T, so the ones since that key wait here.
