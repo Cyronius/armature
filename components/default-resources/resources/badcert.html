@@ -59,6 +59,10 @@
   <script>
     const host = location.hostname || "This site";
     document.getElementById("explain").textContent = `${host} sent a certificate Armature can’t trust, so someone could be reading or changing what you send. Unless you expected this, go back.`;
+    // The details come after this script.
+    document.addEventListener("DOMContentLoaded", () => {
+      if (/expired/i.test(document.querySelector("plaintext")?.textContent || "")) document.getElementById("explain").textContent = `The certificate of ${host} is out of date. Its owner may have forgotten to renew it, but Armature can’t tell who answers now. If the clock of this computer is wrong, correct it first.`;
+    });
     const leave = document.getElementById("leave");
     if (history.length > 1) leave.onclick = () => history.back();
     else { leave.textContent = "Leave this site"; leave.onclick = () => location.assign("servo:newtab"); }
