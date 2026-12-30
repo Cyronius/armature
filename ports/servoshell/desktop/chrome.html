@@ -326,14 +326,14 @@
   #privacy-badge { display: flex; align-items: center; gap: 6px; flex: none; height: 24px; margin-left: auto; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 12px; color: var(--text); }
   #privacy-badge svg { width: 12px; height: 12px; }
   .group-chip { display: flex; align-items: center; gap: 5px; flex: none; max-width: 150px; height: 24px; margin: 0 2px 0 6px; padding: 0 8px 0 5px; border: 1px solid var(--route); border-radius: 6px; font-size: 12px; color: var(--dim); overflow: hidden; white-space: nowrap; }
-  #tabs.tight .group-chip { max-width: 72px; }
+  #tabs.tight .group-chip { max-width: 88px; }
   .group-chip .chip-name { position: relative; padding-right: 10px; margin-right: -4px; }
   .group-chip .chip-name::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 10px; background: linear-gradient(to right, transparent, var(--frame)); }
   .group-chip:hover .chip-name::after { background: linear-gradient(to right, transparent, var(--hover)); }
   .group-chip .chip-name[dir="rtl"]::after { right: auto; left: 0; transform: scaleX(-1); }
   .group-chip:hover { background: var(--hover); border-color: var(--route-on); color: var(--text); }
   .group-chip svg { width: 12px; height: 12px; flex: none; }
-  .group-chip .chip-count { flex: none; }
+  .group-chip .chip-count { flex: none; min-width: 16px; padding: 0 4px; border-radius: 4px; background: var(--active); color: var(--text-on-active); text-align: center; }
   #strip .tool { width: 30px; height: 30px; margin-left: 2px; border-radius: 8px; }
   #toolbar { position: absolute; top: 40px; right: 0; left: 0; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 6px; border-bottom: 1px solid var(--line); background: var(--toolbar); }
   body.bookbar #toolbar { border-bottom-color: transparent; }
@@ -1476,6 +1476,7 @@
     view = name;
     if (name === "site") address = addressOf(active());
     listTabs = tabs;
+    barFor = "";
     quietBar = !classic && !dock && !focus;
     pristine = Boolean(address);
     // Nothing is chosen in the list of downloads, where Enter could open or save a file.
@@ -1791,20 +1792,21 @@
     {icon: "pencil", label: "Rename this bookmark", run: () => openBookmarkRename(entry)},
     {icon: "close", label: "Remove this bookmark", run: () => removeBookmark(entry)}]});
   // A bookmark that goes says so and can come back, since one key press is enough to lose it.
-  let goneBookmarks = [], goneAt = 0;     // the newest first
+  let goneBookmarks = [], goneAt = 0, goneNow = 0;     // the newest first
   const putBackRows = most => goneBookmarks.slice(0, most).map(gone => ({icon: "undo", title: `Put back “${seen(gone.entry.title) || hostOf(gone.entry.url) || gone.entry.url}”`, run: () => {
     goneBookmarks = goneBookmarks.filter(other => other !== gone);
     send("restoreBookmark", {url: gone.entry.url, title: gone.entry.title, at: gone.at});
   }}));
   function bookmarkGone(entry, at) {
     // The notice of Classic offers what went while it was there.
-    if (classic && Date.now() - goneAt > 6000) goneBookmarks = [];
+    goneNow = Date.now() - goneAt > 6000 ? 1 : Math.min(5, goneNow + 1);
     goneAt = Date.now();
     goneBookmarks = [{entry, at}, ...goneBookmarks.filter(gone => gone.entry.url !== entry.url)].slice(0, 5);
     // The open list offers it again, so it stays for the next one.
     if (!classic && surface === "bar" && view === "bookmarks") { announce("Bookmark removed"); render(); return; }
     if (!classic) { tagNote = "Bookmark removed, Ctrl+B can put it back"; showNote(); return; }
-    quietMenu([{label: goneBookmarks.length > 1 ? `${goneBookmarks.length} bookmarks removed` : "Bookmark removed"}, ...putBackRows(5)], "removed");
+    renderSidebar();
+    quietMenu([{label: goneNow > 1 ? `${goneNow} bookmarks removed` : "Bookmark removed"}, ...putBackRows(goneNow)], "removed");
   }
   function removeBookmark(entry) {
     const at = (browser.bookmarks || []).findIndex(other => other.url === entry.url);
@@ -1956,14 +1958,22 @@
     openBar("actions");
     send("focusChrome");
   }
-  let barShown = 0, barFor = "";
+  const LIST_STEP = 60;
+  // Every row costs time, so a long list of tabs starts with those around the current one.
+  const around = (at, count) => {
+    if (count <= LIST_STEP) return [0, LIST_STEP];
+    const from = Math.max(0, Math.min(at - 12, count - 40));
+    return [from, from + 40];
+  };
+  let barShown = 0, barFrom = 0, barFor = "";
   function build() {
     const text = pristine ? "" : input.value.trim();
     const query = text.toLowerCase();
     const list = [];
     const section = (label, items) => { if (items.length) list.push({label}, ...items); };
     const asked = [view, input.value].join("\u0001");
-    if (asked !== barFor) { barFor = asked; barShown = LIST_STEP; }
+    const again = asked !== barFor;
+    if (again) { barFor = asked; barShown = LIST_STEP; barFrom = 0; }
     const moreRow = found => {
       if (found.length > barShown) list.push({icon: "down", title: `Show more (${found.length - barShown} left)`, kind: "more", run: () => {
         barShown += LIST_STEP;
@@ -2002,7 +2012,7 @@
       else list.push({empty: query ? "No bookmark matches." : "No bookmarks yet."});
       moreRow(found);
       if (mark && browser.bookmarked) list.push(mark);
-      if (!classic && !query && !browser.privacy) section("Removed", putBackRows(5));
+      if (!query && !browser.privacy) section("Removed", putBackRows(5));
     } else if (view === "downloads") {
       seeDownloads();
       const file = fileAddress(text);
@@ -2053,7 +2063,19 @@
       if (browser.origin) {
         list.push({...connectionRow(), star: canBookmark() ? Boolean(browser.bookmarked) : undefined, run: () => openBar("root", {address: addressOf(tab)})});
       }
-      list.push(...lineRows());
+      const lines = lineRows();
+      const at = lines.findIndex(row => row.current);
+      if (again || at >= barShown || (at >= 0 && at < barFrom)) [barFrom, barShown] = around(at, lines.length);
+      if (barFrom) list.push({icon: "up", title: `Show more (${barFrom} before)`, kind: "more", run: () => {
+        const more = Math.min(LIST_STEP, barFrom);
+        barFrom -= more;
+        rowsFor = "";
+        selected = barFrom ? more : more - 1;
+        render();
+        byId("row-" + selected)?.scrollIntoView({block: "nearest"});
+      }});
+      list.push(...lines.slice(barFrom, barShown));
+      moreRow(lines);
       if (hasGroups()) list.push({icon: "plus", title: classic ? "New tab group" : "New line", kind: "newline", run: newLine});
       // In the drawer these stay in place under the lines. A short window keeps only the way to the rest.
       const always = [commandRow(COMMANDS[0]), {label: "Armature"}, ...COMMANDS.filter(command => command.more).map(commandRow),
@@ -3932,13 +3954,14 @@
       const line = members(group), named = !isPlain(group);
       if (named) {
         const name = groupName(group, line), colour = routeOf(group), id = group.id;
-        const chip = keptChips.take(JSON.stringify([id, name, colour, group.folded, group.folded && line.length]), () => {
+        const chip = keptChips.take(JSON.stringify([id, name, colour, group.folded, line.length]), () => {
           const chip = make("button", "group-chip"), ownGroup = () => groups.find(group => group.id === id);
           chip.type = "button";
           chip.innerHTML = svg(group.folded ? "right" : "down");
           chip.append(make("span", "chip-name", name), ...(group.folded ? [make("span", "chip-count", String(line.length))] : []));
           routeColours(chip, colour);
           chip.title = group.folded ? `Show the ${line.length === 1 ? "tab" : line.length + " tabs"} of ${name}` : `Fold ${name}`;
+          chip.setAttribute("aria-label", `Tab group ${name}, ${line.length === 1 ? "1 tab" : line.length + " tabs"}`);
           chip.setAttribute("aria-expanded", String(!group.folded));
           chip.dataset.group = group.id;
           chip.onclick = () => { if (!suppressClick) foldGroup(ownGroup()); };
@@ -4469,6 +4492,7 @@
         list.push({empty: query ? "No bookmark matches. Try a shorter word, or part of the address." : browser.privacy ? "No bookmarks yet. A privacy window cannot add one." : "No bookmarks yet. Use the star in the address bar to keep a page."});
       }
       if (canBookmark() && !query && browser.bookmarked) list.push(mark);
+      if (!query && !browser.privacy && goneBookmarks.length) list.push({label: "Removed"}, ...putBackRows(5));
       return list;
     }
     const closed = (browser.closed || []).filter(entry => matches(query, entry.title, entry.url)).slice(0, 10);
@@ -4501,7 +4525,7 @@
   function sideKey(panel, query) {
     const head = [panel, query, themeId, sideOver(), browser.origin, canBookmark(), browser.bookmarked, [...iconOf].map(([host, icon]) => host + iconKey(icon)).join()].join("\u0001");
     if (panel === "tabs") return head + JSON.stringify(lineRows(), (name, value) => name === "closeLine" ? undefined : value);
-    if (panel === "bookmarks") return head + JSON.stringify(browser.bookmarks || []);
+    if (panel === "bookmarks") return head + JSON.stringify([browser.bookmarks || [], goneBookmarks]);
     const found = pagesFound.get("side");
     return head + JSON.stringify([browser.history?.change, found?.answer, found?.text, sidePages, browser.closed, reopenLabel(), canReopen(), canClear(), clearArmed, new Date().toDateString()]);
   }
@@ -4603,6 +4627,7 @@
       if (!step || (target !== field && !row)) return;
       event.preventDefault();
       if (step > 0 && row && !target.nextElementSibling) sideMore();
+      if (step < 0 && row && !target.previousElementSibling) sideEarlier();
       const stops = [...(filter.hidden ? [] : [field]), ...side.querySelectorAll(".side-list .row, .side-foot:not([hidden]) .row:not([hidden])")];
       const next = stops[stops.indexOf(target) + step];
       if (!next) return;
@@ -4611,8 +4636,7 @@
     };
   }
   // A row costs time to draw, so a long list grows while it is scrolled.
-  const LIST_STEP = 60;
-  let sideShown = 0, sidePages = 200, sideCurrent = "", sideMore = () => {};
+  let sideShown = 0, sideFrom = 0, sidePages = 200, sideCurrent = "", sideMore = () => {}, sideEarlier = () => {};
   const keptRows = keeper();
   function renderSidebar() {
     if (!classic || !sideOpen() || lineDrag?.active) return;
@@ -4649,7 +4673,7 @@
     const held = moved ? null : wayBack(document.activeElement), keep = list.contains(document.activeElement) && heldIn(list);
     const scroll = moved ? 0 : list.scrollTop, area = list.getBoundingClientRect(), place = document.activeElement.getBoundingClientRect();
     const scrolledAway = keep && (place.bottom < area.top || place.top > area.bottom);
-    if (moved) { sideShown = LIST_STEP; sidePages = 200; }
+    if (moved) { sideShown = LIST_STEP; sideFrom = 0; sidePages = 200; }
     const all = sideRows(panel, query), drawRow = row => {
       if (row.label) return make("div", "label", row.label);
       if (row.empty) return make("div", "empty", row.empty);
@@ -4659,10 +4683,11 @@
       if (row.current) element.setAttribute("aria-current", "true");
       return element;
     };
-    if (!filtered) sideShown = all.length;
+    const at = filtered ? -1 : all.findIndex(row => row.current);
+    if (!filtered && (moved || at >= sideShown || (at >= 0 && at < sideFrom))) [sideFrom, sideShown] = around(at, all.length);
     const icons = themeId + [...iconOf].map(([host, icon]) => host + iconKey(icon)).join();
     const keyOf = row => JSON.stringify([row, icons, sideOver(), row.closeLine && numberOf(row.closeLine), row.group && numberOf(groups.find(group => group.id === row.group) || row)], (name, value) => name === "closeLine" ? undefined : value);
-    putIn(list, all.slice(0, sideShown).map(row => keptRows.take(keyOf(row), () => drawRow(row))));
+    putIn(list, all.slice(sideFrom, sideShown).map(row => keptRows.take(keyOf(row), () => drawRow(row))));
     keptRows.done();
     sideMore = () => {
       // The end of what the shell gave is near, so it is asked for more.
@@ -4674,7 +4699,17 @@
       list.append(...all.slice(sideShown, sideShown + LIST_STEP).map(drawRow));
       sideShown += LIST_STEP;
     };
-    list.onscroll = () => { if (list.scrollTop + list.clientHeight > list.scrollHeight - 300) sideMore(); };
+    sideEarlier = () => {
+      if (!sideFrom) return;
+      const from = Math.max(0, sideFrom - LIST_STEP), tall = list.scrollHeight, top = list.scrollTop;
+      list.prepend(...all.slice(from, sideFrom).map(drawRow));
+      sideFrom = from;
+      list.scrollTop = top + list.scrollHeight - tall;
+    };
+    list.onscroll = () => {
+      if (list.scrollTop + list.clientHeight > list.scrollHeight - 300) sideMore();
+      if (list.scrollTop < 100) sideEarlier();
+    };
     list.scrollTop = scroll;
     const current = list.querySelector("[aria-current]");
     if (!filtered && (moved || sideCurrent !== active()?.id)) current?.scrollIntoView({block: "nearest"});
@@ -5298,6 +5333,9 @@
       if (pinned && surface === "bar") openBar("root", {dock: true, focus: document.activeElement === input}); else closeBar(false);
     } else if (moved && !classic && surface === "bar" && !pinned && (left || home)) {
       if (view === "edit") send("focusChrome"); else { keepName(); closeBar(false); }
+    } else if (moved && !classic && surface === "bar" && ["rename", "renameBookmark"].includes(view)) {
+      keepName();
+      closeBar(false);
     }
     // A list stays open while tabs are closed from it, so it keeps the keyboard.
     if (moved && !classic && !left && surface === "bar" && byId("bar").contains(document.activeElement)) send("focusChrome");
@@ -5518,6 +5556,8 @@
       // The home page and Settings are part of the interface, so the keyboard goes round in here.
       const own = settingsTab ? byId("settings") : home ? byId(classic ? "homepage" : "board") : null, inside = own?.contains(document.activeElement);
       if (!quietShown) closeMenu(false);
+      // A notice says that F6 leads to it, so it comes before the page.
+      else if (!byId("appmenu").hidden && !byId("appmenu").contains(document.activeElement)) { send("focusChrome"); byId("appmenu").querySelector(".row")?.focus(); return; }
       keepDraft();
       closeBar(false);
       document.activeElement?.blur();

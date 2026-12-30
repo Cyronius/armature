@@ -625,7 +625,8 @@ regions, each opaque, so the page shows everywhere else.
 
 - **Tab strip:** 40px high on Frame, 6px at the sides, 2px between tabs. A tab is 200px wide, 32px high, and
   shrinks to 40px, where it drops its title and shows only its icon; the selected tab then keeps 64px so its close
-  button stays. When groups take the room, their names give way first, down to 72px. A new-tab button (30px)
+  button stays. When groups take the room, their names give way first, down to a chip of 88px. The count of a folded
+  group stands on its own ground, so that it does not read as a part of the name. A new-tab button (30px)
   follows the tabs, then a button that lists them all once they do not fit.
   A folded group still shows its active tab. A privacy window says so in a badge at the right end. In Chromeless a
   line at the foot of the board says it, and the foot of the drawer says it first.
@@ -976,7 +977,8 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 - **Allow waits:** Allow does nothing in the first 0.7s, so a press meant for something else never allows a request.
 - **Typing does not answer:** a question of the page takes no Enter or Space in its first half second, or within a
   second of a letter that was typed at it.
-- **Long lists:** draw at most 60 bookmarks at a time. The sidebar adds more while it is scrolled, and the bar has a
+- **Long lists:** draw at most 60 bookmarks at a time. A list of more than 60 tabs starts with the 40 around the current
+  one, and grows at both ends. The sidebar adds more while it is scrolled, and the bar has a
   "Show more" row.
 - **Route colours on a chosen or hovered row:** the marks move towards Text until they reach 3:1 on Active and Hover.
 - **A question that waits:** when the bar or a menu holds back a question of the page in front, its tab shows the question
@@ -989,6 +991,9 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   to the one that took its place.
 - **The keyboard stays with its item:** when a list changes under the keyboard, the focus stays on the same tab, page or
   file, and not on the same place.
+- **A bookmark that went:** the list of bookmarks offers the last five again under "Removed", in both layouts, until
+  Armature closes. The notice in Classic offers only what went just now.
+- **F6 with a notice open:** the key goes to the notice first, and then to the page.
 - **Back to a page that must load again:** it shows as a load, with its address and Stop. The page that is left stays
   silent until the other one is there.
 - **Delete on a row:** it removes a page from the history and a bookmark, as it closes a tab. The list stays
