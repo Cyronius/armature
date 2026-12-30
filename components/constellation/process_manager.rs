@@ -24,6 +24,17 @@ impl Process {
         }
     }
 
+    fn end(&mut self) {
+        match self {
+            Self::Unsandboxed(child) => {
+                if let Err(error) = child.kill() {
+                    warn!("Could not end a page process: {error}");
+                }
+            },
+            Self::Sandboxed(_pid) => warn!("Cannot end a sandboxed process yet."),
+        }
+    }
+
     /// Wait for the end of the process, and say how it ended if the system tells.
     fn wait(&mut self) -> Option<String> {
         match self {
@@ -39,7 +50,8 @@ impl Process {
 
 /// What stops working when a process ends.
 pub(crate) enum ProcessOwner {
-    EventLoop(ScriptEventLoopId),
+    /// The event loop, and whether it is of a privacy window.
+    EventLoop(ScriptEventLoopId, bool),
     ServiceWorkers(StoragePartition, bool),
 }
 
@@ -61,6 +73,15 @@ impl ProcessManager {
     pub fn add(&mut self, receiver: ProcessReceiver, process: Process, owner: ProcessOwner) {
         debug!("Adding process pid={}", process.pid());
         self.processes.push((process, receiver, owner));
+    }
+
+    /// End the process of an event loop. It is removed when its lifeline closes.
+    pub fn end(&mut self, id: ScriptEventLoopId) {
+        for (process, _, owner) in &mut self.processes {
+            if matches!(owner, ProcessOwner::EventLoop(owner, _) if *owner == id) {
+                process.end();
+            }
+        }
     }
 
     pub fn register<'a>(&'a self, select: &mut Select<'a>) {

@@ -662,6 +662,14 @@ impl WebView {
             ))
     }
 
+    /// End the process of a page that does not answer. Every [`WebView`] with a document in that
+    /// process then shows a crash page. This does nothing when pages run in the process of Servo.
+    pub fn stop_page(&self) {
+        self.servo()
+            .constellation_proxy()
+            .send(EmbedderToConstellationMessage::StopPage(self.id()))
+    }
+
     /// Reload the currently loaded page in this [`WebView`].
     pub fn reload(&self) {
         if self.is_dormant() {

@@ -53,6 +53,12 @@
     <button type="button" class="primary" onclick="location.reload()">Reload</button>
   </div>
   <script>
+    // The details come after this script.
+    document.addEventListener("DOMContentLoaded", () => {
+      if (!document.querySelector("plaintext")?.textContent.includes("The page did not answer and was stopped")) return;
+      document.title = document.querySelector("h1").textContent = "This page was stopped";
+      document.getElementById("explain").textContent = `${location.hostname || "The page"} did not answer, so you stopped it. The rest of the browser is fine. A reload starts the page again.`;
+    });
     if (location.hostname) document.getElementById("explain").textContent = `Armature’s engine hit a problem while showing ${location.hostname}. The rest of the browser is fine, and reloading usually brings the page back.`;
   </script>
   <details>

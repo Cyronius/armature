@@ -270,6 +270,10 @@ struct WebRenderWGPU {
     wgpu_image_map: WebGpuExternalImageMap,
 }
 
+/// How long a page that closes has for its last scripts.
+#[cfg(feature = "multiprocess")]
+const TIME_TO_CLOSE: Duration = Duration::from_secs(10);
+
 /// A browsing context group.
 ///
 /// <https://html.spec.whatwg.org/multipage/#browsing-context-group>
@@ -547,6 +551,17 @@ pub struct Constellation<STF, SWF> {
     #[cfg(feature = "multiprocess")]
     pub(crate) process_manager: crate::process_manager::ProcessManager,
 
+    /// Documents that were asked to close, and when their process must have answered.
+    #[cfg(feature = "multiprocess")]
+    closing_pipelines: FxHashMap<PipelineId, Instant>,
+
+    /// Event loops that the user stopped because they did not answer.
+    #[cfg(feature = "multiprocess")]
+    stopped_event_loops: HashSet<ScriptEventLoopId>,
+
+    /// Whether a privacy window was open since private data was last forgotten.
+    private_session_used: bool,
+
     /// The async runtime.
     async_runtime: Box<dyn AsyncRuntime>,
 
@@ -806,6 +821,11 @@ where
                     broken_image_icon_data: broken_image_icon_data.clone(),
                     #[cfg(feature = "multiprocess")]
                     process_manager: crate::process_manager::ProcessManager::new(state.mem_profiler_chan),
+                    #[cfg(feature = "multiprocess")]
+                    closing_pipelines: Default::default(),
+                    #[cfg(feature = "multiprocess")]
+                    stopped_event_loops: Default::default(),
+                    private_session_used: false,
                     async_runtime: state.async_runtime,
                     event_loop_join_handles: Default::default(),
                     privileged_urls: state.privileged_urls,
@@ -856,6 +876,8 @@ where
             // This is for testing the hardening of the constellation.
             self.maybe_close_random_pipeline();
             self.handle_request();
+            #[cfg(feature = "multiprocess")]
+            self.end_processes_that_do_not_close();
             self.finish_completed_session_history_traversal_requests();
             self.clean_up_finished_script_event_loops();
         }
@@ -1275,10 +1297,21 @@ where
         #[cfg(feature = "multiprocess")]
         self.process_manager.register(&mut sel);
 
+        #[cfg(feature = "multiprocess")]
+        let deadline = self.closing_pipelines.values().min().copied();
+        #[cfg(not(feature = "multiprocess"))]
+        let deadline = None::<Instant>;
+
         let request = {
             let oper = {
                 let _span = profile_traits::trace_span!("handle_request::select").entered();
-                sel.select()
+                match deadline {
+                    None => sel.select(),
+                    Some(deadline) => match sel.select_deadline(deadline) {
+                        Ok(oper) => oper,
+                        Err(_) => return,
+                    },
+                }
             };
             let index = oper.index();
 
@@ -1362,20 +1395,113 @@ where
     #[cfg(feature = "multiprocess")]
     fn handle_process_ended(&mut self, index: usize) {
         match self.process_manager.remove(index) {
-            (ProcessOwner::EventLoop(id), status) => {
+            (ProcessOwner::EventLoop(id, is_private), status) => {
+                let stopped = self.stopped_event_loops.remove(&id);
                 if !self.shutting_down &&
                     self.pipelines
                         .values()
                         .any(|pipeline| pipeline.event_loop.id() == id)
                 {
-                    let status = status.unwrap_or_else(|| "unknown status".to_owned());
-                    let reason = format!("The process of this page ended ({status})");
+                    let reason = if stopped {
+                        "The page did not answer and was stopped".to_owned()
+                    } else {
+                        let status = status.unwrap_or_else(|| "unknown status".to_owned());
+                        format!("The process of this page ended ({status})")
+                    };
                     self.handle_panic(Some(id), reason, None);
                 }
+                // A worker of the page could store something until its process ended.
+                self.private_session_used |= is_private;
             },
             (ProcessOwner::ServiceWorkers(partition, private), _) => {
                 self.sw_managers.remove(&(partition, private));
+                self.private_session_used |= private;
             },
+        }
+        self.forget_private_session_when_over();
+    }
+
+    /// A page with an endless script never answers that it closed, and would use a processor for ever.
+    #[cfg(feature = "multiprocess")]
+    fn end_processes_that_do_not_close(&mut self) {
+        let now = Instant::now();
+        let overdue: Vec<_> = self
+            .closing_pipelines
+            .iter()
+            .filter(|(_, deadline)| **deadline <= now)
+            .map(|(id, _)| *id)
+            .collect();
+        for pipeline_id in overdue {
+            let Some(event_loop_id) = self
+                .pipelines
+                .get(&pipeline_id)
+                .map(|pipeline| pipeline.event_loop.id())
+            else {
+                self.closing_pipelines.remove(&pipeline_id);
+                continue;
+            };
+            let documents: Vec<_> = self
+                .pipelines
+                .values()
+                .filter(|pipeline| pipeline.event_loop.id() == event_loop_id)
+                .map(|pipeline| pipeline.id)
+                .collect();
+            // Another tab still shows a document of this process, and has its own way to stop it.
+            if documents
+                .iter()
+                .any(|id| !self.closing_pipelines.contains_key(id))
+            {
+                self.closing_pipelines
+                    .insert(pipeline_id, now + TIME_TO_CLOSE);
+                continue;
+            }
+            warn!("A page did not close in time, so its process is ended");
+            self.process_manager.end(event_loop_id);
+            for id in documents {
+                self.handle_pipeline_exited(id, PipelineExitSource::all());
+            }
+        }
+    }
+
+    /// Stop a page that does not answer. Its tab then shows the crash page.
+    fn handle_stop_page(&mut self, webview_id: WebViewId) {
+        #[cfg(feature = "multiprocess")]
+        if let Some(event_loop_id) = self
+            .browsing_contexts
+            .get(&BrowsingContextId::from(webview_id))
+            .and_then(|context| self.pipelines.get(&context.pipeline_id))
+            .map(|pipeline| pipeline.event_loop.id())
+        {
+            self.stopped_event_loops.insert(event_loop_id);
+            self.process_manager.end(event_loop_id);
+        }
+        #[cfg(not(feature = "multiprocess"))]
+        let _ = webview_id;
+    }
+
+    /// Nothing of a privacy window may stay after the last one closed.
+    fn forget_private_session_when_over(&mut self) {
+        let open = self
+            .browsing_contexts
+            .values()
+            .any(|context| context.is_private) ||
+            self.pipelines
+                .values()
+                .any(|pipeline| pipeline.event_loop.is_private());
+        if open || !std::mem::take(&mut self.private_session_used) {
+            return;
+        }
+        let _ = self
+            .private_resource_threads
+            .send(CoreResourceMsg::ForgetPrivateSession);
+        let storage = self.private_storage_threads.clone();
+        // At exit the storage threads end right after this.
+        if self.shutting_down {
+            storage.clear_all();
+        } else {
+            let _ = thread::Builder::new()
+                .name("ForgetPrivateData".to_owned())
+                .spawn(move || storage.clear_all());
         }
     }
 
@@ -1797,6 +1923,9 @@ where
             },
             EmbedderToConstellationMessage::Reload(webview_id) => {
                 self.handle_reload_msg(webview_id);
+            },
+            EmbedderToConstellationMessage::StopPage(webview_id) => {
+                self.handle_stop_page(webview_id)
             },
             EmbedderToConstellationMessage::LogEntry(event_loop_id, thread_name, entry) => {
                 self.handle_log_entry(event_loop_id, thread_name, entry);
@@ -3756,6 +3885,10 @@ where
             return;
         };
         self.stop_unused_service_worker_managers();
+        #[cfg(feature = "multiprocess")]
+        self.closing_pipelines.remove(&pipeline_id);
+        self.private_session_used |= pipeline.event_loop.is_private();
+        self.forget_private_session_when_over();
 
         // Let the embedding layer release resources it is holding on this pipeline's behalf.
         self.constellation_to_embedder_proxy
@@ -7048,6 +7181,12 @@ where
             // that `Paint` cleans up the pipeline display immediately without waiting for
             // confirmation from the event loop.
             self.handle_pipeline_exited(pipeline_id, PipelineExitSource::all());
+        } else {
+            #[cfg(feature = "multiprocess")]
+            if opts::get().multiprocess {
+                self.closing_pipelines
+                    .insert(pipeline_id, Instant::now() + TIME_TO_CLOSE);
+            }
         }
 
         // Remove this pipeline from pending changes if it hasn't loaded yet.
