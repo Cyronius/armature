@@ -5787,6 +5787,9 @@ where
                 load_data.history_navigation = true;
                 load_data.reload_navigation = false;
 
+                // A form must never be sent a second time without a question.
+                load_data.remove_form();
+
                 let (webview_id, old_pipeline_id, parent_pipeline_id, viewport_details, is_private) =
                     match self.browsing_contexts.get(&browsing_context_id) {
                         Some(ctx) => (

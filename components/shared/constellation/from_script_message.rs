@@ -18,7 +18,7 @@ use embedder_traits::{
 use encoding_rs::Encoding;
 use euclid::default::Size2D as UntypedSize2D;
 use fonts_traits::SystemFontServiceProxySender;
-use http::{HeaderMap, Method};
+use http::{HeaderMap, Method, header};
 use malloc_size_of_derive::MallocSizeOf;
 use net_traits::policy_container::{IpAddressSpace, PolicyContainer};
 use net_traits::pub_domains::{StoragePartition, TopLevelPartition};
@@ -268,6 +268,14 @@ pub struct LoadData {
 }
 
 impl LoadData {
+    /// Ask for the address alone, without the form that was sent to it.
+    pub fn remove_form(&mut self) {
+        if self.data.take().is_some() || self.method == Method::POST {
+            self.method = Method::GET;
+            self.headers.remove(header::CONTENT_TYPE);
+        }
+    }
+
     /// Create a new `LoadData` object.
     #[expect(clippy::too_many_arguments)]
     pub fn new(
