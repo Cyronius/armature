@@ -674,6 +674,21 @@ impl HeadedWindow {
                 .borrow_mut()
                 .insert(id, keyboard_event);
         }
+        self.expect_answer(&webview, id);
+    }
+
+    fn zoom(&self, webview: &WebView, step: Option<f32>) {
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.change_zoom(webview.id(), step);
+        } else {
+            webview.set_page_zoom(step.map_or(1.0, |step| webview.page_zoom() + step));
+        }
+    }
+
+    fn expect_answer(&self, webview: &WebView, id: InputEventId) {
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.expect_answer(webview, Some(id));
+        }
     }
 
     /// Helper function to handle a click
@@ -715,11 +730,12 @@ impl HeadedWindow {
             ElementState::Released => MouseButtonAction::Up,
         };
 
-        webview.notify_input_event(InputEvent::MouseButton(MouseButtonEvent::new(
+        let id = webview.notify_input_event(InputEvent::MouseButton(MouseButtonEvent::new(
             action,
             mouse_button,
             point.into(),
         )));
+        self.expect_answer(webview, id);
     }
 
     /// Helper function to handle mouse move events.
@@ -1046,20 +1062,20 @@ impl HeadedWindow {
             )
             // The page is asked first about these keys, but only while it has the keyboard.
             .optional_shortcut(zooms, CMD_OR_CONTROL, '=', || {
-                active_webview.set_page_zoom(active_webview.page_zoom() + 0.1);
+                self.zoom(&active_webview, Some(0.1));
             })
             .optional_shortcut(zooms, CMD_OR_CONTROL, '+', || {
-                active_webview.set_page_zoom(active_webview.page_zoom() + 0.1);
+                self.zoom(&active_webview, Some(0.1));
             })
             // Many keyboards have the plus sign on a key that needs Shift.
             .optional_shortcut(zooms, CMD_OR_CONTROL | Modifiers::SHIFT, '+', || {
-                active_webview.set_page_zoom(active_webview.page_zoom() + 0.1);
+                self.zoom(&active_webview, Some(0.1));
             })
             .optional_shortcut(zooms, CMD_OR_CONTROL, '-', || {
-                active_webview.set_page_zoom(active_webview.page_zoom() - 0.1);
+                self.zoom(&active_webview, Some(-0.1));
             })
             .optional_shortcut(zooms, CMD_OR_CONTROL, '0', || {
-                active_webview.set_page_zoom(1.0);
+                self.zoom(&active_webview, None);
             })
             .optional_shortcut(
                 self.chrome_has_focus() && !key_event.event.repeat,
@@ -1899,6 +1915,9 @@ impl PlatformWindow for HeadedWindow {
         id: InputEventId,
         result: InputEventResult,
     ) {
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.note_answer(webview.id(), id);
+        }
         let Some(keyboard_event) = self.pending_keyboard_events.borrow_mut().remove(&id) else {
             return;
         };
@@ -1911,19 +1930,19 @@ impl PlatformWindow for HeadedWindow {
         let event = keyboard_event.event;
         ShortcutMatcher::new(event.state, shortcut_key(&event), event.modifiers)
             .shortcut(CMD_OR_CONTROL, '=', || {
-                webview.set_page_zoom(webview.page_zoom() + 0.1);
+                self.zoom(&webview, Some(0.1));
             })
             .shortcut(CMD_OR_CONTROL, '+', || {
-                webview.set_page_zoom(webview.page_zoom() + 0.1);
+                self.zoom(&webview, Some(0.1));
             })
             .shortcut(CMD_OR_CONTROL | Modifiers::SHIFT, '+', || {
-                webview.set_page_zoom(webview.page_zoom() + 0.1);
+                self.zoom(&webview, Some(0.1));
             })
             .shortcut(CMD_OR_CONTROL, '-', || {
-                webview.set_page_zoom(webview.page_zoom() - 0.1);
+                self.zoom(&webview, Some(-0.1));
             })
             .shortcut(CMD_OR_CONTROL, '0', || {
-                webview.set_page_zoom(1.0);
+                self.zoom(&webview, None);
             })
             .shortcut(CMD_OR_CONTROL, 'R', || self.reload(webview))
             .shortcut(

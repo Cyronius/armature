@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
 use std::mem;
@@ -19,9 +19,10 @@ use serde_json::{Value, json};
 use servo::{
     AuthenticationRequest, BluetoothDeviceSelectionRequest, ColorPicker, ConsoleLogLevel,
     ContextMenu, ContextMenuAction, ContextMenuItem, Cursor, EmbedderControl, EmbedderControlId,
-    JSValue, LoadStatus, NavigationRequest, OffscreenRenderingContext, PermissionFeature,
-    PermissionRequest, RgbColor, SelectElement, SelectElementOption, SelectElementOptionOrOptgroup,
-    SimpleDialog, WebAuthnPrompt, WebView, WebViewBuilder, WebViewDelegate, WebViewId,
+    InputEventId, JSValue, LoadStatus, NavigationRequest, OffscreenRenderingContext,
+    PermissionFeature, PermissionRequest, RgbColor, SelectElement, SelectElementOption,
+    SelectElementOptionOrOptgroup, SimpleDialog, WebAuthnPrompt, WebView, WebViewBuilder,
+    WebViewDelegate, WebViewId,
 };
 use url::Url;
 use winit::event_loop::EventLoopProxy;
@@ -218,6 +219,8 @@ pub(crate) enum PageDialog {
     Device(BluetoothDeviceSelectionRequest),
     /// Opening a link in another app, with the kind of app.
     App(Url, &'static str),
+    /// The page does not answer, and the user can stop it.
+    Silent,
 }
 
 impl PageDialog {
@@ -229,7 +232,7 @@ impl PageDialog {
             Self::Login(_) => None,
             Self::Color(picker, _) => Some(picker.id()),
             Self::Passkey(prompt, _) => Some(prompt.id()),
-            Self::Permission(..) | Self::Device(_) | Self::App(..) => None,
+            Self::Permission(..) | Self::Device(_) | Self::App(..) | Self::Silent => None,
         }
     }
 
@@ -237,7 +240,12 @@ impl PageDialog {
     fn is_modal(&self) -> bool {
         matches!(
             self,
-            Self::Simple(_) | Self::Login(_) | Self::Passkey(..) | Self::Device(_) | Self::App(..)
+            Self::Simple(_) |
+                Self::Login(_) |
+                Self::Passkey(..) |
+                Self::Device(_) |
+                Self::App(..) |
+                Self::Silent
         )
     }
 
@@ -395,6 +403,7 @@ impl PageDialog {
                 let address: String = url.as_str().chars().take(LABEL_LIMIT).collect();
                 json!({ "kind": "app", "app": app, "address": address })
             },
+            Self::Silent => json!({ "kind": "silent" }),
         }
     }
 
@@ -503,8 +512,8 @@ impl PageDialog {
                     None => request.cancel(),
                 };
             },
-            // `Chrome` opens the link, because it can say that there is no app for it.
-            Self::App(..) => {},
+            // `Chrome` opens the link, because it can say that there is no app for it. It also stops the page.
+            Self::App(..) | Self::Silent => {},
         }
         None
     }
@@ -524,6 +533,42 @@ impl PageDialog {
         }
     }
 }
+
+/// The site that keeps a zoom. Files and pages of the browser keep the zoom of their tab.
+fn zoom_site(url: &Url) -> Option<String> {
+    matches!(url.scheme(), "http" | "https")
+        .then(|| url.host_str().map(str::to_owned))
+        .flatten()
+}
+
+/// A page that did not answer an input event or a reload yet.
+struct Silence {
+    since: std::time::Instant,
+    event: Option<InputEventId>,
+    /// The newest event for the page, which can be the one that it hangs on.
+    latest: Option<InputEventId>,
+    asked: bool,
+    told: bool,
+    /// Set when the page answers the question whether it still runs.
+    answered: Rc<Cell<bool>>,
+}
+
+impl Silence {
+    fn new(event: Option<InputEventId>) -> Self {
+        Self {
+            since: std::time::Instant::now(),
+            event,
+            latest: event,
+            asked: false,
+            told: false,
+            answered: Rc::default(),
+        }
+    }
+}
+
+/// An event can lose its answer, so a silent page is asked once before the user is.
+const ASK_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
+const SILENT_AFTER: std::time::Duration = std::time::Duration::from_secs(8);
 
 /// The place that a local network question is about.
 fn local_place(feature: PermissionFeature) -> Option<&'static str> {
@@ -774,6 +819,8 @@ pub(crate) struct BrowserData {
     settings: Value,
     /// The sites that can always reach this computer or its network, as `{origin, place}`.
     local_access: Vec<Value>,
+    /// The zoom of the sites that are not at their actual size.
+    zooms: BTreeMap<String, f32>,
     /// The last run ended without closing its windows, so the interface offers its tabs back.
     pub(crate) unclean: bool,
     /// Saved with the profile while the browser runs and cleared when it exits normally.
@@ -894,6 +941,12 @@ impl BrowserData {
             drawer_pinned: saved["drawer"]["pinned"] == true,
             board: saved["board"].clone(),
             settings: saved["settings"].clone(),
+            zooms: saved["zooms"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(|(site, zoom)| Some((site.clone(), zoom.as_f64()? as f32)))
+                .collect(),
             local_access: saved["localAccess"].as_array().cloned().unwrap_or_default(),
             // Another copy that still uses the profile did not close at all.
             unclean: saved["running"] == true &&
@@ -986,7 +1039,7 @@ impl BrowserData {
                 json!({"bookmarks":self.bookmarks,"session":self.sessions,
                     "drawer":{"width":self.drawer_width,"pinned":self.drawer_pinned},
                     "previous":self.previous,"downloads":self.downloads,"board":self.board,"settings":self.settings,
-                    "localAccess":self.local_access, "closedTabs":self.closed_tabs,
+                    "localAccess":self.local_access, "zooms":self.zooms, "closedTabs":self.closed_tabs,
                     "unfinished":self.unfinished,
                     "running":self.running}),
             );
@@ -1786,6 +1839,15 @@ pub(crate) struct Chrome {
     speakers: RefCell<HashMap<WebViewId, Vec<(EmbedderControlId, Option<std::time::Instant>)>>>,
     /// The newest menu of the interface's own fields that was handed to it.
     field_menu: Cell<u64>,
+    /// The zoom steps that wait for the next update. No step means the actual size.
+    zoom_steps: RefCell<Vec<(WebViewId, Option<f32>)>>,
+    /// The site that the zoom of each tab belongs to.
+    zoom_sites: RefCell<HashMap<WebViewId, Option<String>>>,
+    /// The zoom of the sites in a privacy window, which is not saved.
+    private_zooms: RefCell<BTreeMap<String, f32>>,
+    /// The pages that must still answer, and whether a timer looks at them soon.
+    silences: RefCell<HashMap<WebViewId, Silence>>,
+    silence_timer: Arc<AtomicBool>,
     restarts: RefCell<Vec<std::time::Instant>>,
 }
 
@@ -1899,6 +1961,11 @@ impl Chrome {
             local_answers: RefCell::default(),
             speakers: RefCell::default(),
             field_menu: Cell::new(0),
+            zoom_steps: RefCell::default(),
+            zoom_sites: RefCell::default(),
+            private_zooms: RefCell::default(),
+            silences: RefCell::default(),
+            silence_timer: Arc::default(),
         }
     }
 
@@ -2277,7 +2344,185 @@ impl Chrome {
             view.shows_source_of(control)
     }
 
+    pub(crate) fn change_zoom(&self, view: WebViewId, step: Option<f32>) {
+        self.zoom_steps.borrow_mut().push((view, step));
+    }
+
+    /// A site has one zoom, in every tab and after a restart.
+    fn update_zooms(&self, window: &ServoShellWindow, state: &RunningAppState) {
+        let privacy = window.is_privacy();
+        let with_zooms = |work: &mut dyn FnMut(&mut BTreeMap<String, f32>)| {
+            if privacy {
+                work(&mut self.private_zooms.borrow_mut());
+            } else {
+                work(&mut state.browser_data.borrow_mut().zooms);
+            }
+        };
+        for (id, step) in self.zoom_steps.take() {
+            let Some(view) = window.webview_by_id(id) else {
+                continue;
+            };
+            view.set_page_zoom(step.map_or(1.0, |step| view.page_zoom() + step));
+            let zoom = view.page_zoom();
+            window.set_needs_update();
+            let Some(site) = view.url().as_ref().and_then(zoom_site) else {
+                continue;
+            };
+            with_zooms(&mut |zooms| {
+                if (zoom - 1.0).abs() < 0.01 {
+                    zooms.remove(&site);
+                } else {
+                    zooms.insert(site.clone(), zoom);
+                }
+            });
+            if !privacy {
+                state.browser_data.borrow_mut().save(false);
+            }
+            for other in state.windows().iter() {
+                if other.is_privacy() != privacy || privacy && other.id() != window.id() {
+                    continue;
+                }
+                for (_, other_view) in other.webviews() {
+                    if !other_view.is_dormant() &&
+                        other_view.url().as_ref().and_then(zoom_site).as_ref() == Some(&site)
+                    {
+                        other_view.set_page_zoom(zoom);
+                        other.set_needs_update();
+                    }
+                }
+            }
+        }
+        let views = window.webviews();
+        let mut sites = self.zoom_sites.borrow_mut();
+        sites.retain(|id, _| views.iter().any(|(view, _)| view == id));
+        for (id, view) in views {
+            let Some(url) = view.url().filter(|_| !view.is_dormant()) else {
+                continue;
+            };
+            let site = zoom_site(&url);
+            if sites.get(&id) == Some(&site) {
+                continue;
+            }
+            let mut zoom = 1.0;
+            if let Some(site) = &site {
+                with_zooms(&mut |zooms| zoom = zooms.get(site).copied().unwrap_or(1.0));
+            }
+            if (view.page_zoom() - zoom).abs() > 0.01 {
+                view.set_page_zoom(zoom);
+            }
+            sites.insert(id, site);
+        }
+    }
+
+    /// A page got an event, or must load again, and has to answer.
+    pub(crate) fn expect_answer(&self, view: &WebView, event: Option<InputEventId>) {
+        if !servo::opts::get().multiprocess || view.is_dormant() || view.id() == self.view.id() {
+            return;
+        }
+        self.silences
+            .borrow_mut()
+            .entry(view.id())
+            .and_modify(|silence| silence.latest = event.or(silence.latest))
+            .or_insert_with(|| Silence::new(event));
+        self.look_at_silences_in(ASK_AFTER);
+    }
+
+    pub(crate) fn note_answer(&self, view: WebViewId, event: InputEventId) {
+        let mut silences = self.silences.borrow_mut();
+        let Some(silence) = silences.get_mut(&view) else {
+            return;
+        };
+        if silence.latest == Some(event) {
+            silences.remove(&view);
+        } else if silence.event == Some(event) {
+            *silence = Silence::new(silence.latest);
+        } else {
+            return;
+        }
+        drop(silences);
+        self.close_silence_question(view);
+    }
+
+    fn close_silence_question(&self, view: WebViewId) {
+        self.dialogs
+            .borrow_mut()
+            .retain(|(_, id, dialog)| *id != view || !matches!(dialog, PageDialog::Silent));
+    }
+
+    fn look_at_silences_in(&self, wait: std::time::Duration) {
+        if self.silence_timer.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let (running, proxy) = (self.silence_timer.clone(), self.proxy.clone());
+        let started = std::thread::Builder::new()
+            .name("Armature page watch".into())
+            .spawn(move || {
+                std::thread::sleep(wait);
+                running.store(false, Ordering::Release);
+                let _ = proxy.send_event(AppEvent::Waker(None));
+            });
+        if started.is_err() {
+            self.silence_timer.store(false, Ordering::Release);
+        }
+    }
+
+    /// Ask the pages that stay silent whether they run, and tell the user about those that do not.
+    fn watch_silences(&self, window: &ServoShellWindow) {
+        if self.silences.borrow().is_empty() {
+            return;
+        }
+        let now = std::time::Instant::now();
+        let (mut ask, mut tell, mut fine, mut next) = (vec![], vec![], vec![], None);
+        self.silences.borrow_mut().retain(|id, silence| {
+            let Some(view) = window.webview_by_id(*id).filter(|view| !view.is_dormant()) else {
+                return false;
+            };
+            if silence.answered.get() {
+                fine.push(*id);
+                return false;
+            }
+            // A message of the page holds it until the user answers.
+            if self.dialogs.borrow().iter().any(|(_, view, dialog)| {
+                view == id && dialog.is_modal() && !matches!(dialog, PageDialog::Silent)
+            }) {
+                silence.since = now;
+            }
+            let quiet = now.saturating_duration_since(silence.since);
+            if !silence.asked && quiet >= ASK_AFTER {
+                silence.asked = true;
+                ask.push((view, silence.answered.clone()));
+            } else if silence.asked && !silence.told && quiet >= SILENT_AFTER {
+                silence.told = true;
+                tell.push(*id);
+            }
+            if !silence.told {
+                let limit = if silence.asked {
+                    SILENT_AFTER
+                } else {
+                    ASK_AFTER
+                };
+                let wait = (silence.since + limit).saturating_duration_since(now);
+                next = Some(next.map_or(wait, |next: std::time::Duration| next.min(wait)));
+            }
+            true
+        });
+        for (view, answered) in ask {
+            // An error is an answer too.
+            view.evaluate_javascript("0", move |_| answered.set(true));
+        }
+        for id in fine {
+            self.close_silence_question(id);
+        }
+        for id in tell {
+            self.show_dialog(id, PageDialog::Silent);
+        }
+        if let Some(wait) = next {
+            self.look_at_silences_in(wait.max(std::time::Duration::from_millis(100)));
+        }
+    }
+
     pub(crate) fn dismiss_dialogs_for(&self, webview: WebViewId) {
+        self.silences.borrow_mut().remove(&webview);
         self.dialogs
             .borrow_mut()
             .retain(|(_, view, _)| *view != webview);
@@ -2359,6 +2604,20 @@ impl Chrome {
                 self.note_press(view);
                 self.press_opens_behind.set(true);
             }
+            if matches!(dialog, PageDialog::Silent) {
+                if response["accept"] == true {
+                    self.silences.borrow_mut().remove(&view);
+                    if let Some(view) = window.webview_by_id(view) {
+                        self.stop(&view);
+                        view.stop_page();
+                    }
+                } else if let Some(silence) = self.silences.borrow_mut().get_mut(&view) {
+                    // The user waits, so the next question comes later than the first one.
+                    silence.told = false;
+                    silence.since = std::time::Instant::now() + SILENT_AFTER;
+                    self.look_at_silences_in(SILENT_AFTER * 2);
+                }
+            }
             if let PageDialog::App(url, _) = &dialog &&
                 response["accept"] == true
             {
@@ -2376,6 +2635,7 @@ impl Chrome {
         for request in self.messages.requests.take() {
             self.handle_request(window, state, request);
         }
+        self.watch_silences(window);
         for refusal in std::mem::take(&mut *self.refused.lock().unwrap()) {
             self.open_panel(&refusal);
         }
@@ -2384,6 +2644,7 @@ impl Chrome {
         if !self.ready.get() || self.view.load_status() != LoadStatus::Complete {
             return;
         }
+        self.update_zooms(window, state);
         let active = window.active_webview().map(|view| view.id());
         let openers = state.browser_data.borrow().openers.clone();
         let opening = state.browser_data.borrow().opening.clone();
@@ -3012,6 +3273,7 @@ impl Chrome {
                 unfinished: view.load_status() != LoadStatus::Complete,
             });
         view.reload();
+        self.expect_answer(view, None);
     }
 
     /// Load an address in a tab, in place of one that is still on its way.
@@ -4017,7 +4279,24 @@ impl Chrome {
                 data.closed_tabs.clear();
                 data.closed_before.clear();
                 data.downloads.clear();
+                data.zooms.clear();
                 data.save(false);
+            },
+            Some("clearSiteData") if !window.is_privacy() => {
+                let id = request["id"].clone();
+                let sender = self.profile_sender.clone();
+                let proxy = self.proxy.clone();
+                state
+                    .servo()
+                    .site_data_manager()
+                    .clear_all_public_data(move |all_gone| {
+                        let _ = sender.send(if all_gone {
+                            json!({ "id": id, "result": true })
+                        } else {
+                            json!({ "id": id, "error": "Some files are in use. Close the open tabs and try again" })
+                        });
+                        let _ = proxy.send_event(AppEvent::Waker(None));
+                    });
             },
             Some("moveTab") => {
                 if let Some(view) = target_view(window, &request["tab"]) {
@@ -4185,10 +4464,8 @@ impl Chrome {
             },
             Some("zoom") => {
                 if let Some(view) = window.active_webview() {
-                    view.set_page_zoom(match request["step"].as_i64() {
-                        Some(step) if step != 0 => view.page_zoom() + 0.1 * step.signum() as f32,
-                        _ => 1.0,
-                    });
+                    let step = request["step"].as_i64().filter(|step| *step != 0);
+                    self.change_zoom(view.id(), step.map(|step| 0.1 * step.signum() as f32));
                     window.set_needs_update();
                 }
             },

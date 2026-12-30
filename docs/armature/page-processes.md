@@ -17,6 +17,11 @@ The aim is to contain crashes, not attacks: on Windows a page process has no san
 - **The crash page** has the address and the sandbox flags of the page that stopped, so that its Reload works and the next
   page can run scripts. It never gets the event loop that stopped.
 - **A load right after a crash** takes the place of the crash page (`replace_first_load`).
+- **A page that closes** has 10 seconds to answer (`TIME_TO_CLOSE`). When every document of a process was asked to close and
+  one does not answer, the constellation ends the process. An endless script would otherwise run for ever.
+- **A page that does not answer:** the shell asks a page that leaves an event or a reload without an answer for 3 seconds
+  whether it still runs (`Chrome::watch_silences`). After 5 more seconds the user can stop it: `WebView::stop_page` ends the
+  process, and its tabs get the crash page. Without page processes there is no such question.
 - **A process that cannot start** is an error for that load only. The browser goes on.
 - **A service must outlive its pages:** the page that asked can be gone before it gets the answer. So a service in the main
   process does not `unwrap` a send to a page or a receive from one.

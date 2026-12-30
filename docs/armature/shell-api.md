@@ -102,6 +102,9 @@ For `app` (a pressed link for another app, such as a mail or telephone link) it 
 of app (`mail`, `phone` or `meeting`) and the link. Answer with `accept` to give the link to the app the system has for
 it. The address is text from the page. Do not accept a press that comes at once after the dialog appears.
 
+For `silent` it is `{id, kind}`: the page has not answered for 8 seconds. Answer with `accept` to stop the page, or without
+it to wait. The dialog goes by itself when the page answers.
+
 An alert, confirm, prompt, login, passkey prompt, device chooser or app question belongs to its tab. The shell holds pointer input to that tab's page until the dialog is answered, and
 keeps the interface focused while that tab is active. Other tabs and shell shortcuts keep working. Answer with
 `dialogResponse`. If the tab closes first, the page gets its default answer.
@@ -130,7 +133,7 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `reopenTab`, `restoreTabs` | — | Reopen the last closed tab, or the last tabs closed together, with their history and in their old places, or restore the previous session. Without such a tab, `reopenTab` opens the window that closed last in this run. |
 | `closeAnyway`, `keepOpen` | — | The answer to `openBrowserPanel("closing")`, which asks before a close that stops a download. |
 | `fullscreen` | — | Toggle browser fullscreen. |
-| `zoom` | `{step}` | Zoom the active page in (`1`) or out (`-1`) by a tenth, or back to its actual size (`0`). |
+| `zoom` | `{step}` | Zoom the active page in (`1`) or out (`-1`) by a tenth, or back to its actual size (`0`). The zoom belongs to the site: its other tabs follow, and the profile keeps it. |
 | `pageScheme` | `{scheme: "light" \| "dark" \| "system"}` | The colour scheme pages see as `prefers-color-scheme`. `"system"` (or any other value) goes back to the system's. |
 | `bookmark` | — | Toggle a bookmark for the active tab. It applies to `http`, `https` and `file` pages; `updateBrowser`'s `canBookmark` says whether the active tab is one (never in a privacy window), and `bookmarked` whether it is already bookmarked. |
 | `renameBookmark`, `removeBookmark` | `{url, title}`, `{url}` | Change or remove a bookmark. |
@@ -139,7 +142,8 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `removeHistory` | `{url, site}` | Forget one page, or with `site: true` every page of its site. |
 | `findHistory` | `{place, text, most}` | Ask for the newest `most` pages (5,000 at the most) that hold every word of `text` in the title or the address. An empty `text` finds all. The answer is `updateHistory`, and it names the same `place`. |
 | `siteIcons` | `{urls}` | Ask for the saved icons of these pages, which `updateIcons` brings. Not in a privacy window. |
-| `clearHistory` | — | Forget every page, the recently closed tabs of every window, the earlier windows that `restoreTabs` would open, and the list of downloads. The files stay. |
+| `clearSiteData` | `{id}` | Delete the cookies, HTTP logins, cache, web storage, databases and service workers of every site, except in privacy windows. The answer comes when it is done, and is an error when a file could not be deleted. |
+| `clearHistory` | — | Forget every page, the zoom of the sites, the recently closed tabs of every window, the earlier windows that `restoreTabs` would open, and the list of downloads. The files stay. |
 | `drawer` | `{width, pinned}` | Remember the drawer's width and whether it stays open. |
 | `lines` | `{data}` | How the tabs are arranged: `{groups, tabs}`. A group is `{key, name, colour, folded, plain}`, where `key` tells it from every other group and `plain` marks the tabs that nobody put in a group. A tab is `{id, g, p}`: its id, the place of its group in `groups`, and the place of the tab that opened it, or -1. The shell saves it with the session and brings it up to date with the tabs that are open. |
 | `board` | `{data}` | Opaque layout state the shell keeps with the profile. |

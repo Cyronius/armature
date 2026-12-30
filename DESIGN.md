@@ -996,6 +996,16 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   Armature closes. The notice in Classic offers only what went just now.
 - **A file that is dropped on a page** opens in a new tab, so that a form on the page is not lost. On a new tab it opens there.
 - **Shortcuts on other keyboards:** with Russian, Greek or French keys the place of the key on the keyboard counts.
+- **A page that does not answer:** 8s after a key, a press or a reload without an answer, the tab asks "Wait" or "Stop page",
+  and starts on Wait. The question goes when the page answers. A stopped page shows the page for a crash, with words of
+  its own. A page that closes gets 10s for its last scripts, and then its process ends.
+- **The end of a privacy session:** when the last privacy window closes, Armature forgets its cookies, storage, cache,
+  sign-ins and accepted certificates at once.
+- **Cookies and site data** have a button of their own in Settings, Privacy. It asks for two presses, and says afterwards
+  what open pages can keep. "Clear history" says that the person stays signed in.
+- **Zoom belongs to the site:** each tab of the site has it, and it stays after a restart. "Clear history" forgets it. A
+  privacy window keeps its own until it closes. Files and pages of the browser keep the zoom of their tab.
+- **A group that is folded with the mouse** keeps its place under the pointer until the pointer leaves the strip.
 - **Enter on the address of the page that is shown:** it loads the page again and adds no step to the history.
 - **A menu that does not fit:** a double line at its lower edge says that more rows are below.
 - **F6 with a notice open:** the key goes to the notice first, and then to the page.

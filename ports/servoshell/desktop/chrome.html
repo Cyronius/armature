@@ -1703,6 +1703,7 @@
     {label: "Settings", icon: "settings", more: true, run: () => openSettings()},
     {label: "Change the theme", icon: "settings", run: () => openSettings("appearance")},
     {label: "Clear history", icon: "trash", when: () => canClear(), run: () => openSettings("privacy")},
+    {label: "Clear cookies and site data", icon: "trash", when: () => !browser.privacy, run: () => openSettings("privacy")},
     {label: "Fullscreen", key: "F11", icon: "fullscreen", run: () => { closeBar(); send("fullscreen"); }},
     {get label() { return reopenLabel(); }, key: "Ctrl+Shift+T", icon: "undo", when: canReopen, run: () => { closeBar(); send("reopenTab"); }},
     {label: "Restore previous windows", icon: "undo", when: () => browser.canRestore, run: () => { closeBar(); send("restoreTabs"); }},
@@ -1867,6 +1868,31 @@
     if (clearArmed) clearTimer = setTimeout(() => { clearArmed = false; redrawAll(); }, 5000);
     redrawAll();
   }
+  // Deleting the data of the sites signs the person out, so it takes two presses too.
+  let dataArmed = false, dataTimer = 0, dataArmedAt = 0, dataState = "";
+  async function clearSiteData() {
+    const since = Date.now() - dataArmedAt;
+    dataArmedAt = Date.now();
+    if (dataState === "busy" || dataArmed && since < 600) return;
+    clearTimeout(dataTimer);
+    dataArmed = !dataArmed;
+    if (dataArmed) {
+      dataState = "";
+      dataTimer = setTimeout(() => { dataArmed = false; redrawAll(); }, 5000);
+      document.addEventListener("keydown", function disarm(event) {
+        if (dataArmed && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); dataArmed = false; clearTimeout(dataTimer); redrawAll(); }
+        if (!dataArmed) document.removeEventListener("keydown", disarm, true);
+      }, true);
+      redrawAll();
+      return;
+    }
+    dataState = "busy";
+    redrawAll();
+    try { await request("clearSiteData", {}, 60000); dataState = "Cleared. Pages that are open can keep some data until you close them"; }
+    catch (error) { dataState = `Not all data is cleared: ${error.message}`; }
+    announce(dataState);
+    redrawAll();
+  }
   const disarmOnEscape = () => document.addEventListener("keydown", function disarm(event) {
     if (clearArmed && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); clearArmed = false; clearTimeout(clearTimer); redrawAll(); }
     if (!clearArmed) document.removeEventListener("keydown", disarm, true);
@@ -1879,7 +1905,7 @@
   // A file that is still on its way keeps the list of downloads.
   const canClear = () => !browser.privacy && Boolean(browser.history?.count || canReopen() || browser.previous?.windows ||
     ((browser.downloads || []).length && !browser.downloads.some(transfer => transfer.active)));
-  const CLEARS = "Also clears recently closed tabs, earlier windows and the list of downloads";
+  const CLEARS = "Also clears recently closed tabs, earlier windows and the list of downloads. You stay signed in to sites";
   const clearRow = () => ({icon: "trash", armed: clearArmed, title: clearArmed ? "Press again to clear it all" : "Clear history", hint: CLEARS, run: clearHistory});
 
   // Every line with its tabs, as rows: the list the drawer and the Tabs tile both show.
@@ -1893,10 +1919,10 @@
         continue;
       }
       list.push({kind: "head", group: group.id, rail: plateRail(routeOf(group), !group.folded && line.length), title: groupName(group, line), count: line.length,
-        more: group.folded ? "right" : "down", open: !group.folded, closeLine: group, current: group.folded && line.some(({tab}) => tab.active), menu: () => groupMenuRows(group),
+        more: group.folded ? "right" : "down", open: !group.folded, closeLine: group, menu: () => groupMenuRows(group),
         run: () => { group.folded = !group.folded; saveLines(); render(); renderBoard(); }});
-      if (group.folded) continue;
-      line.forEach(({tab}, at) => list.push({...tabRow(tab), rail: stationRail(line, at, routeOf(group), tab.active)}));
+      // A folded line still shows the tab in front, as the strip does.
+      line.forEach(({tab}, at) => (!group.folded || tab.active) && list.push({...tabRow(tab), rail: stationRail(line, at, routeOf(group), tab.active)}));
     }
     return list;
   }
@@ -1942,7 +1968,7 @@
     request("certificate", {}, 8000).then(({issuer, expires}) => {
       if (certificate.origin !== origin) return;
       const until = new Date(expires + "T00:00:00").toLocaleDateString(undefined, {day: "numeric", month: "long", year: "numeric"});
-      certificate = {origin, issuer, until};
+      certificate = {origin, issuer, until, past: expires < new Date().toISOString().slice(0, 10)};
       if (surface === "bar" && view === "site") render();
     }).catch(() => {});
   }
@@ -2069,8 +2095,10 @@
         list.push({...connectionRow(), run: () => closeBar()});
         if (!plain && !tab?.failed) {
           if (certificate.origin !== browser.origin) loadCertificate();
-          else if (certificate.issuer) list.push({icon: "info", title: `Certificate from ${certificate.issuer}`, sub: `Valid until ${certificate.until}`, run: () => closeBar()});
+          else if (certificate.issuer) list.push({icon: "info", title: `Certificate from ${certificate.issuer}`, sub: `${certificate.past ? "Expired on" : "Valid until"} ${certificate.until}`, run: () => closeBar()});
         }
+        const reach = (browser.localAccess || []).filter(entry => entry.origin === browser.origin).map(entry => entry.place === "computer" ? "apps on this computer" : "devices in your network");
+        if (reach.length) list.push({icon: "place", more: true, title: `Can always reach ${reach.join(" and ")}`, sub: "Change it in Settings", run: () => openSettings("privacy")});
         if (canBookmark()) list.push(commandRow(COMMANDS.find(command => command.icon === "star")));
       }
       else list.push({empty: onFile() ? "This page is a file on this computer." : ownPage() ? "This page is part of Armature." : "This page has no site, so Armature cannot say who made it."});
@@ -2948,7 +2976,7 @@
       return;
     }
     // A press that was meant for the page or for the last request must not allow this one.
-    if (accept && ["permission", "device", "passkey", "app", "login"].includes(shownDialog.kind) && Date.now() - dialogSince < 700) { dialogSince = Date.now(); return; }
+    if (accept && ["permission", "device", "passkey", "app", "login", "silent"].includes(shownDialog.kind) && Date.now() - dialogSince < 700) { dialogSince = Date.now(); return; }
     // A double press answers one question of the page, not the next one too.
     if (["alert", "confirm", "prompt"].includes(shownDialog.kind) && dialogSince - answeredAt < 1000 && Date.now() - dialogSince < 400) return;
     answeredAt = Date.now();
@@ -3102,7 +3130,8 @@
     ok.disabled = (stage === "setup" && !(strength !== null && strength >= dialog.minStrength)) ||
       (stage === "choose" && !accounts.querySelector("input:checked"));
     byId("dialog-cancel").hidden = stage === "ready";
-    if (fresh || (typing && document.activeElement === document.body)) {
+    const refused = typing && dialog.message && document.activeElement === byId("pk-confirm") && !byId("pk-pass").value;
+    if (fresh || refused || (typing && document.activeElement === document.body)) {
       if (typing) byId("pk-pass").focus();
       else if (stage === "choose" && ok.disabled) accounts.querySelector("input")?.focus();
       else if (!ok.hidden && stage !== "create" && stage !== "choose") ok.focus();
@@ -3261,7 +3290,7 @@
     });
   }
   // A page can ask these while the person types in it, so no key accepts them by accident.
-  const STRAY = ["device", "app"];
+  const STRAY = ["device", "app", "silent"];
   // A dialog takes the keyboard when it opens, unless the person types elsewhere in the interface.
   function focusDialog() {
     const dialog = shownDialog;
@@ -3351,18 +3380,19 @@
           return;
         }
         // The origin comes from the shell, so the page cannot pretend to be someone else.
-        const login = dialog.kind === "login", permission = dialog.kind === "permission", device = dialog.kind === "device", app = dialog.kind === "app";
+        const login = dialog.kind === "login", permission = dialog.kind === "permission", device = dialog.kind === "device", app = dialog.kind === "app", silent = dialog.kind === "silent";
         const site = dialog.origin === "null" ? "This page" : dialog.origin;
         const host = hostOf(tab.url) && new URL(tab.url).host;
         // A frame can belong to another site than the page around it.
         const from = hostOf(dialog.origin) && new URL(dialog.origin).host;
         const speaker = from && from !== host ? host ? `${from}, inside ${host},` : from : host ? dialog.origin === "null" ? `Part of ${host}` : host : "This page";
         byId("dialog-origin").textContent = login ? (dialog.proxy ? "Proxy " : "") + dialog.origin :
-          permission ? site : device || app ? host || "This page" : speaker + " says";
+          permission ? site : device || app ? host || "This page" : silent ? `${host || "This page"} does not answer` : speaker + " says";
         byId("dialog-message").textContent = login ?
           (dialog.proxy ? "The proxy asks you to sign in." : "This site asks you to sign in.") :
           permission ? (dialog.origin === "null" ? "This page" : "This site") + " wants to " + dialog.feature + (dialog.target ? ` (${dialog.target})` : "") + "." :
           device ? (dialog.devices.length ? "Choose a Bluetooth device to pair with this site." : "No Bluetooth devices were found.") :
+          silent ? "Something on this page runs for a long time. You can wait, or stop the page. When you stop it, what you typed there can be lost." :
           app ? `This page wants to open your ${dialog.app} app:\n${appTarget(dialog.address).slice(0, 200)}` :
           dialog.message;
         const devices = byId("dialog-devices");
@@ -3394,8 +3424,8 @@
         byId("dialog-hint").hidden = !permission;
         byId("dialog-hint").textContent = (dialog.target ? "Local apps and devices often trust every page that reaches them. " : "") + "F6 brings the keyboard here.";
         byId("dialog-always").hidden = !dialog.always;
-        byId("dialog-ok").textContent = login ? "Sign in" : dialog.target ? "Allow this time" : permission ? "Allow" : device ? "Pair" : app ? `Open ${dialog.app} app` : "OK";
-        byId("dialog-cancel").textContent = permission ? "Block" : "Cancel";
+        byId("dialog-ok").textContent = login ? "Sign in" : dialog.target ? "Allow this time" : permission ? "Allow" : device ? "Pair" : app ? `Open ${dialog.app} app` : silent ? "Stop page" : "OK";
+        byId("dialog-cancel").textContent = permission ? "Block" : silent ? "Wait" : "Cancel";
         byId("dialog-cancel").hidden = dialog.kind === "alert";
         byId("dialog-stop").hidden = !dialog.again;
         // A pinned drawer's keyboard stays put; the request does not take it from the page.
@@ -3871,7 +3901,7 @@
     if (classic && surface === "bar" && view !== "edit" && !byId("urlbar").contains(event.target) && !byId("bar").contains(event.target)) { keepDraft(); closeBar(false); }
   });
   let stripDrawn = "", stripFor = "";
-  // After a press on a close button the tabs keep their width, so that the next one is under the pointer.
+  // After a press on a close button or a group the tabs keep their width, so that the next one is under the pointer.
   let heldWidth = 0, letGo = 0;
   function freeWidth() {
     clearTimeout(letGo);
@@ -3990,7 +4020,13 @@
           chip.setAttribute("aria-label", `Tab group ${name}, ${line.length === 1 ? "1 tab" : line.length + " tabs"}${group.folded ? ", folded" : ""}`);
           chip.setAttribute("aria-expanded", String(!group.folded));
           chip.dataset.group = group.id;
-          chip.onclick = () => { if (!suppressClick) foldGroup(ownGroup()); };
+          chip.onclick = event => {
+            if (suppressClick) return;
+            // The next press must meet this chip again, and not a tab.
+            const tab = strip.querySelector(".tab:not(.narrow)");
+            if (event.detail && tab) heldWidth = tab.getBoundingClientRect().width;
+            foldGroup(ownGroup());
+          };
           chip.oncontextmenu = event => event.preventDefault();
           chip.onmousedown = event => { if (event.button === 2) openMenu(groupMenuRows(ownGroup()), {x: event.clientX, y: event.clientY}); };
           chip.onkeydown = event => {
@@ -5185,6 +5221,10 @@
       setRow(visited ? `${String(visited).replace(/\B(?=(\d{3})+$)/g, ",")} ${visited === 1 ? "page" : "pages"} in history` : "No pages in history", browser.privacy ? "Clear it from an ordinary window" : CLEARS,
         clearButton()));
     if (!browser.privacy) {
+      const wipe = setButton(dataState === "busy" ? "Clearing" : dataArmed ? "Press again to clear it all" : "Clear cookies and site data", "clear-data", clearSiteData, dataState !== "busy");
+      wipe.classList.toggle("armed", dataArmed);
+      body.append(make("h2", "", "Cookies and site data"),
+        setRow("What sites store on this device", dataState && dataState !== "busy" ? dataState : "Signs you out of every site and clears the cache. History and saved passwords stay", wipe));
       body.append(make("h2", "", "Access to this computer and its network"));
       const sites = [...new Set((browser.localAccess || []).map(entry => entry.origin))];
       body.append(make("p", "", sites.length ? "These sites reach local apps or devices without a question." : "A site must ask before it reaches an app on this computer or a device in your network. Sites that you always allow are listed here."));
@@ -5261,7 +5301,7 @@
     const host = byId("settings"), page = settingsPage;
     if (page.section === "privacy" && (page.stale || !page.loadedAt) && !editing) loadSettingsSaved();
     const narrow = (windowWidth || innerWidth) - sideWidth() < 840;
-    const drawn = JSON.stringify([page.section === "appearance" && tabs.slice(0, 3).map(tab => [tab.url, tab.active, Boolean(tab.icon)]), page.section, narrow, themeId, {...settings, sidebarWidth: 0}, classic, browser.canRestore, browser.previous, browser.canReopen, browser.localAccess, browser.profileData, page.listsKey, page.error, clearArmed, page.section === "privacy" && [browser.history?.count, (browser.downloads || []).length, canClear()]]);
+    const drawn = JSON.stringify([page.section === "appearance" && tabs.slice(0, 3).map(tab => [tab.url, tab.active, Boolean(tab.icon)]), page.section, narrow, themeId, {...settings, sidebarWidth: 0}, classic, browser.canRestore, browser.previous, browser.canReopen, browser.localAccess, browser.profileData, page.listsKey, page.error, clearArmed, dataArmed, dataState, page.section === "privacy" && [browser.history?.count, (browser.downloads || []).length, canClear()]]);
     if (drawn === page.drawn) return;
     page.drawn = drawn;
     host.classList.toggle("narrow", narrow);
@@ -5622,7 +5662,7 @@
       document.activeElement?.blur();
       if (own) { send("focusChrome"); if (inside) openAddress(); else (sectionNow() || stopsIn(own)[0])?.focus(); }
     }
-    else if (name === "enter") { if (quietShown && !byId("appmenu").hidden) byId("appmenu").querySelector(".row")?.focus(); else if (surface === "dialog") stopsIn(byId("dialog"))[0]?.focus(); else openAddress(); }
+    else if (name === "enter") { if (surface === "bar" && view === "downloads" && !byId("bar").contains(document.activeElement)) openBar("downloads"); else if (quietShown && !byId("appmenu").hidden) byId("appmenu").querySelector(".row")?.focus(); else if (surface === "dialog") stopsIn(byId("dialog"))[0]?.focus(); else openAddress(); }
     else if (name === "downloadStarted") { if (classic) noticeDownload(); else if (!barHeld()) { openBar("downloads", {focus: false}); barAwayLater(); } }
     else if (name === "nothingClosed") {
       if (classic) quietMenu([{label: "No closed tab to open again"}], "removed", 4000);
