@@ -21,11 +21,11 @@ pub mod threadboost;
 pub mod threadpool;
 mod unicode_block;
 
-use std::fs::File;
-use std::io::{BufReader, BufWriter};
+use std::fs::{self, File};
+use std::io::{self, BufReader, BufWriter, Write};
 use std::path::Path;
 
-use log::{trace, warn};
+use log::{error, trace, warn};
 use malloc_size_of_derive::MallocSizeOf;
 pub use rope::{Rope, RopeChars, RopeIndex, RopeMovement, RopeSlice};
 use serde::{Deserialize, Serialize};
@@ -59,14 +59,20 @@ where
 {
     let path = config_dir.join(filename);
     let display = path.display();
-
-    let mut file = match File::create(&path) {
-        Err(why) => panic!("couldn't create {}: {}", display, why),
-        Ok(file) => file,
+    // A crash while the file is written must leave the old file whole.
+    let new_path = config_dir.join(format!("{filename}.new"));
+    let write = || -> io::Result<()> {
+        let mut writer = BufWriter::new(File::create(&new_path)?);
+        serde_json::to_writer_pretty(&mut writer, data)?;
+        writer.flush()?;
+        writer.get_ref().sync_all()?;
+        drop(writer);
+        fs::rename(&new_path, &path)
     };
-    let mut writer = BufWriter::new(&mut file);
-    serde_json::to_writer_pretty(&mut writer, data).expect("Could not serialize to file");
-    trace!("successfully wrote to {display}");
+    match write() {
+        Ok(()) => trace!("successfully wrote to {display}"),
+        Err(why) => error!("couldn't write {display}: {why}"),
+    }
 }
 
 /// A struct for denoting the age of messages; prevents race conditions.

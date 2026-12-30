@@ -152,6 +152,7 @@ fn process_ws_response(
                 ServoCookie::from_cookie_string(s, resource_url, CookieSource::HTTP)
         {
             jar.push(cookie, resource_url, CookieSource::HTTP);
+            http_state.login_saver.note_change();
         }
     }
 

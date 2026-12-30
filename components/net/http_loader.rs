@@ -125,7 +125,24 @@ pub enum HttpCacheEntryState {
     PendingStore(usize),
 }
 
+/// Asks a thread to write the cookies and logins to the disk soon after they change.
+#[derive(Default)]
+pub struct LoginSaver {
+    pub changed: Option<crossbeam_channel::Sender<()>>,
+    /// Held while the files are written, so that an older copy never replaces a newer one.
+    pub writing: Mutex<()>,
+}
+
+impl LoginSaver {
+    pub fn note_change(&self) {
+        if let Some(changed) = &self.changed {
+            let _ = changed.try_send(());
+        }
+    }
+}
+
 pub struct HttpState {
+    pub login_saver: LoginSaver,
     pub hsts_list: RwLock<HstsList>,
     pub cookie_jar: RwLock<CookieStorage>,
     /// Cookie change listeners, one per `CookieStore` DOM object, keyed by store id.
@@ -371,6 +388,7 @@ fn set_cookie_for_url(state: &HttpState, request: &ServoUrl, cookie_val: &str) {
     } else {
         Default::default()
     };
+    state.login_saver.note_change();
     if !outcome.is_empty() {
         broadcast_cookie_change(&state.cookie_listeners.read(), &outcome);
     }
@@ -2149,6 +2167,7 @@ async fn http_network_or_cache_fetch(
                 .into_owned();
             auth_cache.entries.insert(key, entry);
         }
+        context.state.login_saver.note_change();
 
         // Make sure this is set to None,
         // since we're about to start a new `http_network_or_cache_fetch`.

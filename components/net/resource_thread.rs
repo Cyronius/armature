@@ -11,8 +11,10 @@ use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 use std::thread;
+use std::time::Duration;
 
 use cookie::Cookie;
+use crossbeam_channel::{Receiver, bounded};
 use embedder_traits::GenericEmbedderProxy;
 use hyper_serde::Serde;
 use log::{debug, trace, warn};
@@ -67,7 +69,7 @@ use crate::fetch::methods::{
 use crate::filemanager_thread::FileManager;
 use crate::hsts::{self, HstsList};
 use crate::http_cache::{HttpCache, HttpCacheAssignment};
-use crate::http_loader::{HttpState, http_redirect_fetch};
+use crate::http_loader::{HttpState, LoginSaver, http_redirect_fetch};
 use crate::protocols::ProtocolRegistry;
 use crate::request_interceptor::RequestInterceptor;
 use crate::websocket_loader::create_handshake_request;
@@ -223,8 +225,19 @@ fn create_http_states(
         servo_base::read_json_from_file(&mut cookie_jar, config_dir, "cookie_jar.json");
     }
 
+    let (changed_logins, logins_changed) = match config_dir {
+        Some(_) => {
+            let (sender, receiver) = bounded(1);
+            (Some(sender), Some(receiver))
+        },
+        None => (None, None),
+    };
     let override_manager = CertificateErrorOverrideManager::new();
     let http_state = HttpState {
+        login_saver: LoginSaver {
+            changed: changed_logins,
+            writing: Mutex::default(),
+        },
         hsts_list: RwLock::new(hsts_list),
         cookie_jar: RwLock::new(cookie_jar),
         cookie_listeners: RwLock::new(FxHashMap::default()),
@@ -246,7 +259,46 @@ fn create_http_states(
 
     let private_http_state =
         create_private_http_state(ca_certificates, ignore_certificate_errors, embedder_proxy);
-    (Arc::new(http_state), private_http_state)
+    let http_state = Arc::new(http_state);
+    if let (Some(config_dir), Some(logins_changed)) = (config_dir, logins_changed) {
+        save_logins_after_changes(config_dir.to_owned(), &http_state, logins_changed);
+    }
+    (http_state, private_http_state)
+}
+
+/// Changes come in groups, and a crash loses at most those of this time.
+const TIME_UNTIL_LOGINS_ARE_SAVED: Duration = Duration::from_secs(10);
+
+/// The thread sleeps until something changes, and ends when the state goes away.
+fn save_logins_after_changes(
+    config_dir: PathBuf,
+    http_state: &Arc<HttpState>,
+    logins_changed: Receiver<()>,
+) {
+    let http_state = Arc::downgrade(http_state);
+    let spawned = thread::Builder::new()
+        .name("SaveLogins".to_owned())
+        .spawn(move || {
+            while logins_changed.recv().is_ok() {
+                thread::sleep(TIME_UNTIL_LOGINS_ARE_SAVED);
+                let _ = logins_changed.try_recv();
+                let Some(http_state) = http_state.upgrade() else {
+                    return;
+                };
+                save_logins(&config_dir, &http_state);
+            }
+        });
+    if let Err(error) = spawned {
+        warn!("Cookies are saved only at exit: {error}");
+    }
+}
+
+fn save_logins(config_dir: &Path, http_state: &HttpState) {
+    let _writing = http_state.login_saver.writing.lock();
+    let auth_cache = http_state.auth_cache.read().clone();
+    servo_base::write_json_to_file(&auth_cache, config_dir, "auth_cache.json");
+    let jar = http_state.cookie_jar.read().clone();
+    servo_base::write_json_to_file(&jar, config_dir, "cookie_jar.json");
 }
 
 fn create_private_http_state(
@@ -256,6 +308,7 @@ fn create_private_http_state(
 ) -> Arc<HttpState> {
     let override_manager = CertificateErrorOverrideManager::new();
     Arc::new(HttpState {
+        login_saver: LoginSaver::default(),
         hsts_list: RwLock::new(HstsList::default()),
         cookie_jar: RwLock::new(CookieStorage::new(150)),
         cookie_listeners: RwLock::new(FxHashMap::default()),
@@ -377,10 +430,7 @@ impl ResourceChannelManager {
 
     fn save_logins(&self, http_state: &HttpState) {
         if let Some(ref config_dir) = self.config_dir {
-            let auth_cache = http_state.auth_cache.read();
-            servo_base::write_json_to_file(&*auth_cache, config_dir, "auth_cache.json");
-            let jar = http_state.cookie_jar.read();
-            servo_base::write_json_to_file(&*jar, config_dir, "cookie_jar.json");
+            save_logins(config_dir, http_state);
         }
     }
 
@@ -516,10 +566,12 @@ impl ResourceChannelManager {
                     .cookie_jar
                     .write()
                     .delete_cookies_for_sites(&sites);
+                http_state.login_saver.note_change();
                 let _ = sender.send(());
             },
             CoreResourceMsg::DeleteSessionCookies(sender) => {
                 http_state.cookie_jar.write().clear_session_cookies();
+                http_state.login_saver.note_change();
                 let _ = sender.send(());
             },
             CoreResourceMsg::DeleteCookies(request, sender) => {
@@ -527,6 +579,7 @@ impl ResourceChannelManager {
                     .cookie_jar
                     .write()
                     .clear_storage(request.as_ref());
+                http_state.login_saver.note_change();
                 if let Some(sender) = sender {
                     let _ = sender.send(());
                 }
@@ -537,6 +590,7 @@ impl ResourceChannelManager {
                     .cookie_jar
                     .write()
                     .delete_cookie_with_name(&request, name, false);
+                http_state.login_saver.note_change();
                 if let Some(cookie) = deleted {
                     broadcast_cookie_change(
                         &http_state.cookie_listeners.read(),
@@ -553,6 +607,7 @@ impl ResourceChannelManager {
                     .cookie_jar
                     .write()
                     .delete_cookie_with_name(&url, name, true);
+                http_state.login_saver.note_change();
                 if let Some(cookie) = deleted {
                     broadcast_cookie_change(
                         &http_state.cookie_listeners.read(),
@@ -667,6 +722,7 @@ impl ResourceChannelManager {
             },
             CoreResourceMsg::EmbedderClearCookies(operation_id) => {
                 http_state.cookie_jar.write().clear_storage(None);
+                http_state.login_saver.note_change();
                 http_state
                     .embedder_proxy
                     .send(NetToEmbedderMsg::EmbedderCookieOperationResponse(
@@ -675,6 +731,7 @@ impl ResourceChannelManager {
             },
             CoreResourceMsg::EmbedderClearSessionCookies(operation_id) => {
                 http_state.cookie_jar.write().clear_session_cookies();
+                http_state.login_saver.note_change();
                 http_state
                     .embedder_proxy
                     .send(NetToEmbedderMsg::EmbedderCookieOperationResponse(
@@ -863,6 +920,7 @@ impl CoreResourceManager {
     ) {
         if let Some(cookie) = ServoCookie::new_wrapped(cookie, request, source) {
             let outcome = http_state.cookie_jar.write().push(cookie, request, source);
+            http_state.login_saver.note_change();
             if !outcome.is_empty() {
                 broadcast_cookie_change(&http_state.cookie_listeners.read(), &outcome);
             }
