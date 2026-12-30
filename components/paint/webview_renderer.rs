@@ -378,6 +378,11 @@ impl WebViewRenderer {
             .pipelines
             .get(&pipeline_id)
             .is_some_and(|details| details.pipeline.is_some());
+        was_shown && !self.is_showing(pipeline_id)
+    }
+
+    /// Whether the document is in the view now, also as a frame.
+    pub(crate) fn is_showing(&self, pipeline_id: PipelineId) -> bool {
         let mut is_shown = false;
         self.for_each_connected_pipeline(&mut |details| {
             is_shown |= details
@@ -385,7 +390,7 @@ impl WebViewRenderer {
                 .as_ref()
                 .is_some_and(|pipeline| pipeline.id == pipeline_id);
         });
-        was_shown && !is_shown
+        is_shown
     }
 
     pub(crate) fn for_each_connected_pipeline(&self, callback: &mut impl FnMut(&PipelineDetails)) {

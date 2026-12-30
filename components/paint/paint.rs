@@ -751,6 +751,13 @@ impl Paint {
             .is_some_and(|renderer| renderer.has_replaced(pipeline_id))
     }
 
+    /// Whether the document is in the view now, also as a frame.
+    pub fn is_showing(&self, webview_id: WebViewId, pipeline_id: PipelineId) -> bool {
+        self.painter(webview_id.into())
+            .webview_renderer(webview_id)
+            .is_some_and(|renderer| renderer.is_showing(pipeline_id))
+    }
+
     pub fn page_zoom(&self, webview_id: WebViewId) -> f32 {
         self.painter(webview_id.into()).page_zoom(webview_id)
     }

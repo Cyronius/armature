@@ -452,6 +452,14 @@ impl WebView {
             .cloned()
     }
 
+    /// Whether the document that asks for this control is in the [`WebView`] now, also as a frame.
+    /// The script of a new document can ask before the first frame of that document is shown.
+    pub fn shows_source_of(&self, control: EmbedderControlId) -> bool {
+        self.servo()
+            .paint()
+            .is_showing(self.id(), control.pipeline_id)
+    }
+
     /// Get the current status text for this [`WebView`]. Returns `None` if there is no status text.
     ///
     /// The status text changes as the user interacts with the page, for example, by hovering over
