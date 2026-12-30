@@ -989,6 +989,8 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   to the one that took its place.
 - **The keyboard stays with its item:** when a list changes under the keyboard, the focus stays on the same tab, page or
   file, and not on the same place.
+- **Back to a page that must load again:** it shows as a load, with its address and Stop. The page that is left stays
+  silent until the other one is there.
 - **Delete on a row:** it removes a page from the history and a bookmark, as it closes a tab. The list stays
   open for the next one.
 - **Sidebar over the page (narrow window):** it closes when a page or a new tab opens.

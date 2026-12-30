@@ -871,7 +871,7 @@ impl WebViewDelegate for RunningAppState {
             if let Some(headed) = window.platform_window().as_headed_window() &&
                 let Some(chrome) = headed.chrome().as_ref()
             {
-                chrome.history_changed(webview.id());
+                chrome.history_changed(&webview);
             }
             window.set_needs_update();
         }

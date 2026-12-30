@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
 use std::mem;
@@ -1399,6 +1399,8 @@ struct Navigation {
     asked: Option<Url>,
     /// Whether the page asked for it. Such an address stays out of the field until it answers.
     by_page: bool,
+    /// Whether it is a step in the history, to a page that must load again.
+    by_step: bool,
     /// The link that started it.
     link: Option<Url>,
     /// Whether the page the tab was on still loaded.
@@ -1690,6 +1692,8 @@ pub(crate) struct Chrome {
     loads: RefCell<HashMap<WebViewId, u32>>,
     /// Tabs that go back (or forward) as soon as the engine knows their restored history.
     late_steps: RefCell<HashMap<WebViewId, bool>>,
+    /// Steps in the history that the engine has not begun: whether back, and where from and to.
+    steps: RefCell<HashMap<WebViewId, VecDeque<(bool, Option<Url>, Option<Url>)>>>,
     /// Addresses that were files, so a step forward to them has no page to show.
     skipped_addresses: RefCell<HashSet<Url>>,
     /// Tabs that go back from a page for a file: its address and the one they return to.
@@ -1836,6 +1840,7 @@ impl Chrome {
             unsent: RefCell::default(),
             loads: RefCell::default(),
             late_steps: RefCell::default(),
+            steps: RefCell::default(),
             press_used: Cell::new(None),
             skipped_addresses: RefCell::default(),
             returns: RefCell::default(),
@@ -2199,9 +2204,31 @@ impl Chrome {
         self.speakers.borrow_mut().remove(&webview);
     }
 
-    pub(crate) fn history_changed(&self, webview: WebViewId) {
-        if !self.is_waiting(webview) {
-            self.arrive(webview);
+    /// The engine moved in the history of a tab, whose page comes later when it must load again.
+    pub(crate) fn history_changed(&self, view: &WebView) {
+        let step = self
+            .steps
+            .borrow_mut()
+            .get_mut(&view.id())
+            .and_then(VecDeque::pop_front);
+        if let Some((_, from, Some(target))) = step &&
+            from == view.url() &&
+            from.as_ref() != Some(&target)
+        {
+            self.navigations.borrow_mut().insert(
+                view.id(),
+                Navigation {
+                    started: std::time::Instant::now(),
+                    from,
+                    asked: Some(target),
+                    by_page: false,
+                    by_step: true,
+                    link: None,
+                    unfinished: view.load_status() != LoadStatus::Complete,
+                },
+            );
+        } else if !self.is_waiting(view.id()) {
+            self.arrive(view.id());
         }
     }
 
@@ -2327,6 +2354,7 @@ impl Chrome {
                         from: None,
                         asked: Some(url.clone()),
                         by_page: false,
+                        by_step: false,
                         link: None,
                         unfinished: false,
                     });
@@ -2348,6 +2376,9 @@ impl Chrome {
         self.navigations.borrow_mut().retain(|id, navigation| {
             window.webview_by_id(*id).is_some() && navigation.started.elapsed() < NAVIGATION_LIMIT
         });
+        self.steps
+            .borrow_mut()
+            .retain(|id, steps| !steps.is_empty() && window.webview_by_id(*id).is_some());
         self.local_answers.borrow_mut().retain(|id, answers| {
             let site = window
                 .webview_by_id(*id)
@@ -2903,6 +2934,7 @@ impl Chrome {
                 from: view.url(),
                 asked: view.url(),
                 by_page: false,
+                by_step: false,
                 link: None,
                 unfinished: view.load_status() != LoadStatus::Complete,
             });
@@ -2915,6 +2947,7 @@ impl Chrome {
         self.returns.borrow_mut().remove(&view.id());
         self.unsent.borrow_mut().remove(&view.id());
         self.late_steps.borrow_mut().remove(&view.id());
+        self.steps.borrow_mut().remove(&view.id());
         self.emptied.borrow_mut().remove(&view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
         self.leave_page(view.id());
@@ -2926,6 +2959,7 @@ impl Chrome {
                 from: view.url(),
                 asked: Some(url.clone()),
                 by_page: false,
+                by_step: false,
                 link: None,
                 unfinished: view.load_status() != LoadStatus::Complete,
             },
@@ -3003,6 +3037,7 @@ impl Chrome {
                 from: view.url(),
                 asked: None,
                 by_page: true,
+                by_step: false,
                 link: Some(url.clone()),
                 unfinished: view.load_status() != LoadStatus::Complete,
             },
@@ -3033,6 +3068,7 @@ impl Chrome {
     /// Keep the tab on its page although another one is on its way.
     pub(crate) fn stop(&self, view: &WebView) {
         let navigation = self.navigations.borrow_mut().remove(&view.id());
+        self.steps.borrow_mut().remove(&view.id());
         self.speakers.borrow_mut().remove(&view.id());
         // What the page that opened the tab wrote there must not stand under the stopped address.
         let blank = view.url().is_some_and(|url| url.as_str() == "about:blank");
@@ -3103,21 +3139,41 @@ impl Chrome {
         }
         self.leave_page(view.id());
         let saved = self.tab_history.borrow().get(&view.id()).cloned();
+        // The engine takes one step after the other, so a second press goes two pages back.
+        let queued = self.steps.borrow().get(&view.id()).cloned();
+        let queued = queued.unwrap_or_default();
         let target = saved.flatten().and_then(|tab| {
-            let entry = if back {
-                tab.past.last()
+            let entry = if queued.iter().any(|(way, ..)| *way != back) {
+                None
+            } else if back {
+                tab.past.iter().nth_back(queued.len())
             } else {
-                tab.future.first()
+                tab.future.get(queued.len())
             };
             entry.cloned()
         });
         if !back && self.file_is_next(view.id()) {
             return;
         }
-        if self.is_waiting(view.id()) {
+        let by_step = self
+            .navigations
+            .borrow()
+            .get(&view.id())
+            .filter(|navigation| navigation.by_step)
+            .map(|navigation| navigation.asked.clone());
+        if self.is_waiting(view.id()) && by_step.is_none() {
             self.stop(view);
         }
         self.messages_from(view, target.as_ref());
+        let from = match queued.back() {
+            Some((_, _, to)) => to.clone(),
+            None => by_step.unwrap_or_else(|| view.url()),
+        };
+        self.steps
+            .borrow_mut()
+            .entry(view.id())
+            .or_default()
+            .push_back((back, from, target.clone()));
         self.leave_unfinished(view);
         self.unsent.borrow_mut().remove(&view.id());
         self.count_load(view.id());
@@ -3160,15 +3216,23 @@ impl Chrome {
             .get(&view.id())
             .is_some_and(|navigation| {
                 navigation.from != view.url() &&
-                    (!navigation.unfinished || navigation.asked == view.url())
+                    (navigation.by_step ||
+                        !navigation.unfinished ||
+                        navigation.asked == view.url())
             });
+        // The page between two quick steps still reports its start when the second one is on its way.
+        let between = !moved &&
+            self.navigations
+                .borrow()
+                .get(&view.id())
+                .is_some_and(|navigation| navigation.by_step);
         // The engine does not report that a reload started, so its next report ends the wait.
         let reloaded = status != LoadStatus::Started &&
             self.navigations
                 .borrow()
                 .get(&view.id())
                 .is_some_and(|n| n.from.is_some() && n.from == n.asked);
-        if moved || reloaded || status == LoadStatus::Started {
+        if moved || reloaded || (status == LoadStatus::Started && !between) {
             self.arrive(view.id());
             if self.navigations.borrow_mut().remove(&view.id()).is_some() {
                 self.asked_pages.borrow_mut().insert(view.id().to_string());
