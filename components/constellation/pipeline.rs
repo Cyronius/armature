@@ -91,6 +91,14 @@ pub struct Pipeline {
 }
 
 impl Pipeline {
+    /// Set the address that the page gave itself. The form was sent to another address.
+    pub(crate) fn set_url(&mut self, url: ServoUrl) {
+        if !self.url.is_equal_excluding_fragments(&url) {
+            self.load_data.remove_form();
+        }
+        self.url = url;
+    }
+
     /// Possibly starts a script thread, in a new process if requested.
     pub(crate) fn spawn<STF: ScriptThreadFactory, SWF: ServiceWorkerManagerFactory>(
         new_pipeline_info: NewPipelineInfo,

@@ -164,7 +164,7 @@ use crate::messaging::{
     ScriptThreadReceivers, ScriptThreadSenders,
 };
 use crate::mime::{APPLICATION, CHARSET, MimeExt, TEXT, XML};
-use crate::navigation::{InProgressLoad, NavigationListener};
+use crate::navigation::{InProgressLoad, NavigationListener, navigate};
 use crate::realms::enter_auto_realm;
 use crate::runtime::job_queue::{MicrotaskRunnable, job_queue_microtask_checkpoint};
 use crate::runtime::script_runtime::{
@@ -2008,7 +2008,9 @@ impl ScriptThread {
                 }
                 .send(ScriptToConstellationMessage::EventLoopAnswered);
             },
-            ScriptThreadMessage::Reload(pipeline_id) => self.handle_reload(cx, pipeline_id),
+            ScriptThreadMessage::Reload(pipeline_id, form) => {
+                self.handle_reload(cx, pipeline_id, form)
+            },
             ScriptThreadMessage::Resize(id, size, size_type) => {
                 self.handle_resize_message(id, size, size_type);
             },
@@ -2399,7 +2401,7 @@ impl ScriptThread {
             DevtoolScriptControlMsg::GoForward(pipeline_id) => {
                 self.handle_traverse_history(pipeline_id, TraversalDirection::Forward(1))
             },
-            DevtoolScriptControlMsg::Reload(id) => self.handle_reload(cx, id),
+            DevtoolScriptControlMsg::Reload(id) => self.handle_reload(cx, id, None),
             DevtoolScriptControlMsg::GetCssDatabase(reply) => {
                 devtools::handle_get_css_database(reply)
             },
@@ -3678,8 +3680,10 @@ impl ScriptThread {
         };
 
         let final_url = metadata.final_url.clone();
-        let _ = script_to_constellation_chan
-            .send(ScriptToConstellationMessage::SetFinalUrl(final_url.clone()));
+        let _ = script_to_constellation_chan.send(ScriptToConstellationMessage::SetFinalUrl(
+            final_url.clone(),
+            incomplete.load_data.has_form(),
+        ));
 
         debug!(
             "ScriptThread: loading {} on pipeline {:?}",
@@ -4629,6 +4633,12 @@ impl ScriptThread {
             false,
             self.resource_threads.core_thread.clone(),
         );
+        // The fetch above drops the form for these answers, so a later redirect must not have it.
+        let status = response_init.as_ref().map(|response| response.status_code);
+        if matches!(status, Some(301..=303)) {
+            incomplete_load.load_data.remove_form();
+        }
+
         NavigationListener::new(request_builder, self.senders.self_sender.clone())
             .initiate_fetch(&self.resource_threads.core_thread, response_init);
     }
@@ -4792,10 +4802,24 @@ impl ScriptThread {
         }
     }
 
-    fn handle_reload(&self, cx: &mut JSContext, pipeline_id: PipelineId) {
+    fn handle_reload(
+        &self,
+        cx: &mut JSContext,
+        pipeline_id: PipelineId,
+        form: Option<Box<LoadData>>,
+    ) {
         let window = self.documents.borrow().find_window(pipeline_id);
         if let Some(window) = window {
-            window.Location(cx).reload_without_origin_check(cx, &window);
+            match form {
+                Some(load_data) => navigate(
+                    cx,
+                    &window,
+                    NavigationHistoryBehavior::Replace,
+                    true,
+                    *load_data,
+                ),
+                None => window.Location(cx).reload_without_origin_check(cx, &window),
+            }
         }
     }
 

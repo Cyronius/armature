@@ -320,8 +320,8 @@ pub enum ScriptThreadMessage {
     ReportCSSError(PipelineId, String, u32, u32, String),
     /// Say that this event loop still runs.
     AnswerConstellation(WebViewId, PipelineId),
-    /// Reload the given page.
-    Reload(PipelineId),
+    /// Reload the given page, with the load to repeat when that load sent a form.
+    Reload(PipelineId, Option<Box<LoadData>>),
     /// Notifies the script thread about a new recorded paint metric.
     PaintMetric(PipelineId, PaintMetricEvent),
     /// Notifies the media session about a user requested media session action.

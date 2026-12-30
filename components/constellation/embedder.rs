@@ -44,6 +44,8 @@ pub enum ConstellationToEmbedderMsg {
         ServoUrl,
         bool, /* is_top_level */
     ),
+    /// Whether to send a form again, because the page that answered it must load again.
+    RequestFormResend(WebViewId, PipelineId),
     /// A page asks to save a file, with the name it gives that file and whether it is private.
     DownloadHyperlink(WebViewId, Box<RequestBuilder>, Option<String>, bool),
     /// The history state has changed.

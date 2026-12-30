@@ -19,10 +19,10 @@ use serde_json::{Value, json};
 use servo::{
     AuthenticationRequest, BluetoothDeviceSelectionRequest, ColorPicker, ConsoleLogLevel,
     ContextMenu, ContextMenuAction, ContextMenuItem, Cursor, EmbedderControl, EmbedderControlId,
-    InputEventId, JSValue, LoadStatus, NavigationRequest, OffscreenRenderingContext,
-    PermissionFeature, PermissionRequest, RgbColor, SelectElement, SelectElementOption,
-    SelectElementOptionOrOptgroup, SimpleDialog, WebAuthnPrompt, WebView, WebViewBuilder,
-    WebViewDelegate, WebViewId,
+    FormResendRequest, InputEventId, JSValue, LoadStatus, NavigationRequest,
+    OffscreenRenderingContext, PermissionFeature, PermissionRequest, RgbColor, SelectElement,
+    SelectElementOption, SelectElementOptionOrOptgroup, SimpleDialog, WebAuthnPrompt, WebView,
+    WebViewBuilder, WebViewDelegate, WebViewId,
 };
 use url::Url;
 use winit::event_loop::EventLoopProxy;
@@ -221,6 +221,8 @@ pub(crate) enum PageDialog {
     App(Url, &'static str),
     /// The page does not answer, and the user can stop it.
     Silent,
+    /// A reload would send a form again.
+    Resend(FormResendRequest),
 }
 
 impl PageDialog {
@@ -232,7 +234,11 @@ impl PageDialog {
             Self::Login(_) => None,
             Self::Color(picker, _) => Some(picker.id()),
             Self::Passkey(prompt, _) => Some(prompt.id()),
-            Self::Permission(..) | Self::Device(_) | Self::App(..) | Self::Silent => None,
+            Self::Permission(..) |
+            Self::Device(_) |
+            Self::App(..) |
+            Self::Silent |
+            Self::Resend(_) => None,
         }
     }
 
@@ -245,7 +251,8 @@ impl PageDialog {
                 Self::Passkey(..) |
                 Self::Device(_) |
                 Self::App(..) |
-                Self::Silent
+                Self::Silent |
+                Self::Resend(_)
         )
     }
 
@@ -404,6 +411,7 @@ impl PageDialog {
                 json!({ "kind": "app", "app": app, "address": address })
             },
             Self::Silent => json!({ "kind": "silent" }),
+            Self::Resend(_) => json!({ "kind": "resend" }),
         }
     }
 
@@ -514,6 +522,11 @@ impl PageDialog {
             },
             // `Chrome` opens the link, because it can say that there is no app for it. It also stops the page.
             Self::App(..) | Self::Silent => {},
+            Self::Resend(request) => {
+                if response["accept"] == true {
+                    request.send_again();
+                }
+            },
         }
         None
     }
@@ -2621,6 +2634,13 @@ impl Chrome {
                     self.look_at_silences_in(SILENT_AFTER * 2);
                 }
             }
+            if matches!(dialog, PageDialog::Resend(_)) &&
+                response["accept"] == true &&
+                let Some(view) = window.webview_by_id(view)
+            {
+                self.note_reload(&view);
+                self.expect_answer(&view, None);
+            }
             if let PageDialog::App(url, _) = &dialog &&
                 response["accept"] == true
             {
@@ -3235,7 +3255,23 @@ impl Chrome {
         window.set_needs_update();
     }
 
+    /// The page stays until the user has answered.
+    pub(crate) fn offer_form_resend(&self, view: &WebView, request: FormResendRequest) {
+        self.navigations.borrow_mut().remove(&view.id());
+        self.silences.borrow_mut().remove(&view.id());
+        self.arrive(view.id());
+        self.show_dialog(view.id(), PageDialog::Resend(request));
+    }
+
     pub(crate) fn reload(&self, view: &WebView) {
+        if self
+            .dialogs
+            .borrow()
+            .iter()
+            .any(|(_, id, dialog)| *id == view.id() && matches!(dialog, PageDialog::Resend(_)))
+        {
+            return;
+        }
         if let Some(tab) = self.stopped_tab(view.id()) {
             self.navigate(view, tab.url.clone());
             return;
@@ -3261,6 +3297,12 @@ impl Chrome {
             }
             self.stop(view);
         }
+        self.note_reload(view);
+        view.reload();
+        self.expect_answer(view, None);
+    }
+
+    fn note_reload(&self, view: &WebView) {
         self.leave_page(view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
         self.navigations
@@ -3275,8 +3317,6 @@ impl Chrome {
                 link: None,
                 unfinished: view.load_status() != LoadStatus::Complete,
             });
-        view.reload();
-        self.expect_answer(view, None);
     }
 
     /// Load an address in a tab, in place of one that is still on its way.

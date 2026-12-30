@@ -694,6 +694,11 @@ impl WebView {
             .send(EmbedderToConstellationMessage::Reload(self.id()))
     }
 
+    /// The reload has not started, so the page that is shown is not on its way out.
+    pub(crate) fn reload_waits_for_an_answer(&self) {
+        self.inner_mut().load_status = LoadStatus::Complete;
+    }
+
     /// Whether or not this [`WebView`] can go backward in its navigation history.
     ///
     /// This is `false` if the currently active page is the oldest entry in the

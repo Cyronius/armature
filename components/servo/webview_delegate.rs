@@ -18,7 +18,7 @@ use embedder_traits::{
 };
 use paint_api::rendering_context::RenderingContext;
 use servo_base::generic_channel::{GenericCallback, GenericSender, SendError};
-use servo_base::id::PipelineId;
+use servo_base::id::{PipelineId, WebViewId};
 use servo_constellation_traits::EmbedderToConstellationMessage;
 use tokio::sync::mpsc::UnboundedSender as TokioSender;
 use tokio::sync::oneshot::Sender;
@@ -71,6 +71,35 @@ impl Drop for NavigationRequest {
                     true,
                 ));
         }
+    }
+}
+
+/// The user reloads a page that answered a form. A form that is sent again can repeat an order, so
+/// the embedder should ask first. When this is dropped, the page stays as it is.
+pub struct FormResendRequest {
+    pub(crate) webview_id: WebViewId,
+    pub(crate) pipeline_id: PipelineId,
+    pub(crate) constellation_proxy: ConstellationProxy,
+}
+
+impl FormResendRequest {
+    /// Send the form again and show the new answer.
+    pub fn send_again(self) {
+        self.reload(true);
+    }
+
+    /// Ask for the address of the page without the form.
+    pub fn reload_without_form(self) {
+        self.reload(false);
+    }
+
+    fn reload(self, send_form: bool) {
+        self.constellation_proxy
+            .send(EmbedderToConstellationMessage::ReloadFormResult(
+                self.webview_id,
+                self.pipeline_id,
+                send_form,
+            ));
     }
 }
 
@@ -1078,6 +1107,10 @@ pub trait WebViewDelegate {
     /// Whether or not to allow a [`WebView`] to load a URL in its main frame or one of its
     /// nested `<iframe>`s. [`NavigationRequest`]s are accepted by default.
     fn request_navigation(&self, _webview: WebView, _navigation_request: NavigationRequest) {}
+    /// The user reloads a page that answered a form. By default the page loads without the form.
+    fn request_form_resend(&self, _webview: WebView, request: FormResendRequest) {
+        request.reload_without_form();
+    }
     /// Whether or not to allow a [`WebView`]  to unload a `Document` in its main frame or one
     /// of its nested `<iframe>`s. By default, unloads are allowed.
     fn request_unload(&self, _webview: WebView, _unload_request: AllowOrDenyRequest) {}

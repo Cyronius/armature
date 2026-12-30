@@ -116,8 +116,8 @@ use crate::site_data_manager::{CookieOperationResponse, SiteDataManager};
 use crate::webview::{MINIMUM_WEBVIEW_SIZE, WebView, WebViewInner};
 use crate::webview_delegate::{
     AllowOrDenyRequest, AuthenticationRequest, BluetoothDeviceSelectionRequest, EmbedderControl,
-    FilePicker, NavigationRequest, PermissionRequest, ProtocolHandlerRegistration, SimpleDialog,
-    WebResourceLoad,
+    FilePicker, FormResendRequest, NavigationRequest, PermissionRequest,
+    ProtocolHandlerRegistration, SimpleDialog, WebResourceLoad,
 };
 
 #[cfg(all(
@@ -1156,6 +1156,17 @@ impl ServoInner {
                         response_sent: false,
                     };
                     webview.delegate().request_navigation(webview, request);
+                }
+            },
+            ConstellationToEmbedderMsg::RequestFormResend(webview_id, pipeline_id) => {
+                if let Some(webview) = self.get_webview_handle(webview_id) {
+                    webview.reload_waits_for_an_answer();
+                    let request = FormResendRequest {
+                        webview_id,
+                        pipeline_id,
+                        constellation_proxy: self.constellation_proxy.clone(),
+                    };
+                    webview.delegate().request_form_resend(webview, request);
                 }
             },
             ConstellationToEmbedderMsg::DownloadHyperlink(

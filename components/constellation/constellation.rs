@@ -1988,6 +1988,9 @@ where
             EmbedderToConstellationMessage::Reload(webview_id) => {
                 self.handle_reload_msg(webview_id);
             },
+            EmbedderToConstellationMessage::ReloadFormResult(webview_id, pipeline_id, send) => {
+                self.handle_reload_form_result(webview_id, pipeline_id, send);
+            },
             EmbedderToConstellationMessage::AskPage(webview_id, callback) => {
                 self.handle_ask_page(webview_id, callback)
             },
@@ -2405,6 +2408,17 @@ where
                 history_handling,
                 target_snapshot_params,
             ) => {
+                // The Reload button of a crash page stands for the reload of the page that crashed.
+                if load_data.reload_navigation &&
+                    !load_data.has_form() &&
+                    self.pipelines
+                        .get(&source_pipeline_id)
+                        .is_some_and(|pipeline| {
+                            pipeline.load_data.crash.is_some() && pipeline.load_data.has_form()
+                        })
+                {
+                    return self.handle_reload_msg(webview_id);
+                }
                 self.schedule_navigation(
                     webview_id,
                     source_pipeline_id,
@@ -2493,10 +2507,13 @@ where
                 self.handle_event_loop_answered(source_pipeline_id);
             },
             // Update pipeline url after redirections
-            ScriptToConstellationMessage::SetFinalUrl(final_url) => {
+            ScriptToConstellationMessage::SetFinalUrl(final_url, has_form) => {
                 // The script may have finished loading after we already started shutting down.
                 if let Some(ref mut pipeline) = self.pipelines.get_mut(&source_pipeline_id) {
                     pipeline.url = final_url;
+                    if !has_form {
+                        pipeline.load_data.remove_form();
+                    }
                 } else {
                     warn!("constellation got set final url message for dead pipeline");
                 }
@@ -5993,7 +6010,7 @@ where
     ) {
         if let Some(pipeline) = self.pipelines.get_mut(&pipeline_id) {
             pipeline.history_state_id = history_state_id;
-            pipeline.url = url.clone();
+            pipeline.set_url(url.clone());
         }
         let msg = ScriptThreadMessage::UpdateHistoryState(pipeline_id, history_state_id, url);
         self.send_message_to_pipeline(pipeline_id, msg, "History state updated after closure");
@@ -6023,7 +6040,8 @@ where
         let (webview_id, old_state_id, old_url) = match self.pipelines.get_mut(&pipeline_id) {
             Some(pipeline) => {
                 let old_history_state_id = pipeline.history_state_id;
-                let old_url = replace(&mut pipeline.url, url.clone());
+                let old_url = pipeline.url.clone();
+                pipeline.set_url(url.clone());
                 pipeline.history_state_id = Some(history_state_id);
                 pipeline.history_states.insert(history_state_id);
                 (pipeline.webview_id, old_history_state_id, old_url)
@@ -6061,7 +6079,7 @@ where
         let webview_id = match self.pipelines.get_mut(&pipeline_id) {
             Some(pipeline) => {
                 pipeline.history_state_id = Some(history_state_id);
-                pipeline.url = url.clone();
+                pipeline.set_url(url.clone());
                 pipeline.webview_id
             },
             None => {
@@ -6091,9 +6109,52 @@ where
                 return warn!("{}: Got reload event after closure", browsing_context_id);
             },
         };
+        if self
+            .pipelines
+            .get(&pipeline_id)
+            .is_some_and(|pipeline| pipeline.load_data.has_form())
+        {
+            self.constellation_to_embedder_proxy.send(
+                ConstellationToEmbedderMsg::RequestFormResend(webview_id, pipeline_id),
+            );
+            return;
+        }
         self.send_message_to_pipeline(
             pipeline_id,
-            ScriptThreadMessage::Reload(pipeline_id),
+            ScriptThreadMessage::Reload(pipeline_id, None),
+            "Got reload event after closure",
+        );
+    }
+
+    fn handle_reload_form_result(
+        &mut self,
+        webview_id: WebViewId,
+        pipeline_id: PipelineId,
+        send: bool,
+    ) {
+        let shown = self
+            .browsing_contexts
+            .get(&BrowsingContextId::from(webview_id))
+            .map(|context| context.pipeline_id);
+        if shown != Some(pipeline_id) {
+            return;
+        }
+        let form = self
+            .refresh_load_data(pipeline_id)
+            .filter(|_| send)
+            .and_then(|mut load_data| {
+                load_data.crash = None;
+                load_data.history_navigation = false;
+                load_data.renew_form().then(|| Box::new(load_data))
+            });
+        if form.is_none() &&
+            let Some(pipeline) = self.pipelines.get_mut(&pipeline_id)
+        {
+            pipeline.load_data.remove_form();
+        }
+        self.send_message_to_pipeline(
+            pipeline_id,
+            ScriptThreadMessage::Reload(pipeline_id, form),
             "Got reload event after closure",
         );
     }

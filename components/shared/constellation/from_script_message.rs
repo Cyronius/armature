@@ -268,6 +268,24 @@ pub struct LoadData {
 }
 
 impl LoadData {
+    /// Whether this load sends a form.
+    pub fn has_form(&self) -> bool {
+        self.method == Method::POST
+    }
+
+    /// Make the form ready for another load. The process that sent it can be gone, so this fails
+    /// when only that process has the data.
+    pub fn renew_form(&mut self) -> bool {
+        let Some(data) = &self.data else {
+            return true;
+        };
+        let Some(bytes) = data.in_memory_bytes() else {
+            return false;
+        };
+        self.data = Some(RequestBody::from_bytes(bytes.clone()));
+        true
+    }
+
     /// Ask for the address alone, without the form that was sent to it.
     pub fn remove_form(&mut self) {
         if self.data.take().is_some() || self.method == Method::POST {
@@ -1040,8 +1058,9 @@ pub enum ScriptToConstellationMessage {
     ActivateDocument,
     /// The event loop of this document still runs.
     EventLoopAnswered,
-    /// Update the pipeline Url, which can change after redirections.
-    SetFinalUrl(ServoUrl),
+    /// Update the pipeline Url, which can change after redirections, and say whether a form was
+    /// sent to that address.
+    SetFinalUrl(ServoUrl, bool),
     /// Record the controller of the committed document.
     SetServiceWorkerController(
         Option<net_traits::ServiceWorkerController>,

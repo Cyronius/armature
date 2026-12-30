@@ -31,11 +31,11 @@ use servo::GamepadIndex;
 use servo::{
     AllowOrDenyRequest, AuthenticationRequest, BluetoothDeviceSelectionRequest, CSSPixel,
     ConsoleLogLevel, CreateNewWebViewRequest, DeviceIntPoint, DeviceIntSize, EmbedderControl,
-    EmbedderControlId, EventLoopWaker, GenericSender, InputEvent, InputEventId, InputEventResult,
-    JSValue, LoadStatus, NavigationRequest, PermissionRequest, PrefValue, Preferences,
-    ScreenshotCaptureError, Servo, ServoDelegate, ServoError, TraversalId, UserContentManager,
-    WebDriverCommandMsg, WebDriverJSResult, WebDriverLoadStatus, WebDriverScriptCommand,
-    WebDriverSenders, WebView, WebViewDelegate, WebViewId,
+    EmbedderControlId, EventLoopWaker, FormResendRequest, GenericSender, InputEvent, InputEventId,
+    InputEventResult, JSValue, LoadStatus, NavigationRequest, PermissionRequest, PrefValue,
+    Preferences, ScreenshotCaptureError, Servo, ServoDelegate, ServoError, TraversalId,
+    UserContentManager, WebDriverCommandMsg, WebDriverJSResult, WebDriverLoadStatus,
+    WebDriverScriptCommand, WebDriverSenders, WebView, WebViewDelegate, WebViewId,
 };
 use url::Url;
 
@@ -1041,6 +1041,19 @@ impl WebViewDelegate for RunningAppState {
             }
             self.maybe_request_screenshot(webview);
         }
+    }
+
+    fn request_form_resend(&self, webview: WebView, request: FormResendRequest) {
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        if let Some(window) = self.maybe_window_for_webview(&webview) &&
+            let Some(headed) = window.platform_window().as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref()
+        {
+            chrome.offer_form_resend(&webview, request);
+            window.set_needs_update();
+            return;
+        }
+        request.reload_without_form();
     }
 
     fn request_navigation(&self, webview: WebView, request: NavigationRequest) {

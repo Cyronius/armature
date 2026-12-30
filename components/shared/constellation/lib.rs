@@ -88,6 +88,9 @@ pub enum EmbedderToConstellationMessage {
     WebDriverCommand(WebDriverCommandMsg),
     /// Reload a top-level browsing context.
     Reload(WebViewId),
+    /// Load the answer to a form again, with (`true`) or without the form. The page must still
+    /// be the one that was asked about.
+    ReloadFormResult(WebViewId, PipelineId, bool),
     /// Call back when every event loop with a document of this [`WebView`] has answered.
     AskPage(WebViewId, GenericCallback<()>),
     /// End the processes of a [`WebView`] that did not answer the last question.

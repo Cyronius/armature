@@ -58,6 +58,7 @@ mod from_embedder {
                 Self::TickAnimation(..) => target!("TickAnimation"),
                 Self::WebDriverCommand(..) => target!("WebDriverCommand"),
                 Self::Reload(..) => target!("Reload"),
+                Self::ReloadFormResult(..) => target!("ReloadFormResult"),
                 Self::AskPage(..) => target!("AskPage"),
                 Self::StopPage(..) => target!("StopPage"),
                 Self::LogEntry(..) => target!("LogEntry"),

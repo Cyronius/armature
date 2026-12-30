@@ -105,6 +105,11 @@ it. The address is text from the page. Do not accept a press that comes at once 
 For `silent` it is `{id, kind}`: the page has not answered for 8 seconds. Answer with `accept` to stop the page, or without
 it to wait. The dialog goes by itself when the page answers.
 
+For `resend` it is `{id, kind}`: the user reloads a page that is the direct answer to a sent form. Answer with `accept` to
+send the form again, or without it to leave the page as it is. A form that is sent twice can repeat an order, so do not accept
+a press that comes at once after the dialog appears. An embedder gets the same question as
+`WebViewDelegate::request_form_resend`, and by default the page loads without the form.
+
 An alert, confirm, prompt, login, passkey prompt, device chooser or app question belongs to its tab. The shell holds pointer input to that tab's page until the dialog is answered, and
 keeps the interface focused while that tab is active. Other tabs and shell shortcuts keep working. Answer with
 `dialogResponse`. If the tab closes first, the page gets its default answer.
