@@ -867,6 +867,12 @@ impl WebViewDelegate for RunningAppState {
                 .insert(webview.id(), history.map(Rc::new));
         }
         if let Some(window) = self.maybe_window_for_webview(&webview) {
+            #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+            if let Some(headed) = window.platform_window().as_headed_window() &&
+                let Some(chrome) = headed.chrome().as_ref()
+            {
+                chrome.history_changed(webview.id());
+            }
             window.set_needs_update();
         }
     }
@@ -941,12 +947,20 @@ impl WebViewDelegate for RunningAppState {
         {
             return;
         }
-        let webview = request
+        let builder = request
             .builder(platform_window.rendering_context())
             .hidpi_scale_factor(platform_window.hidpi_scale_factor())
             .privacy(window.is_privacy())
-            .delegate(parent_webview.delegate())
-            .build();
+            .delegate(parent_webview.delegate());
+        #[cfg(all(
+            feature = "gamepad",
+            not(any(target_os = "android", target_env = "ohos"))
+        ))]
+        let builder = match self.gamepad_delegate() {
+            Some(gamepad_delegate) => builder.gamepad_delegate(gamepad_delegate),
+            None => builder,
+        };
+        let webview = builder.build();
 
         // The web chrome draws a tab opened by a page as a branch of the tab that opened it.
         #[cfg(not(any(target_os = "android", target_env = "ohos")))]

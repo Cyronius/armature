@@ -895,7 +895,9 @@ impl BrowserData {
             board: saved["board"].clone(),
             settings: saved["settings"].clone(),
             local_access: saved["localAccess"].as_array().cloned().unwrap_or_default(),
-            unclean: saved["running"] == true,
+            // Another copy that still uses the profile did not close at all.
+            unclean: saved["running"] == true &&
+                !super::single::PROFILE_IN_USE.load(Ordering::Relaxed),
             running: true,
             privacy,
             distrusted: Rc::default(),
@@ -1346,6 +1348,8 @@ const PRESS_EXPLAINS: std::time::Duration = std::time::Duration::from_secs(1);
 const PRESS_EXPLAINS_A_MOVE: std::time::Duration = std::time::Duration::from_secs(10);
 /// A navigation that never ends in a page, such as an empty reply, stops showing as one after this.
 const NAVIGATION_LIMIT: std::time::Duration = std::time::Duration::from_secs(90);
+/// How long a page stays silent after a step in the history that brings no other page.
+const STEP_LIMIT: std::time::Duration = std::time::Duration::from_secs(2);
 
 struct Transfers {
     list: RefCell<Vec<Value>>,
@@ -1755,8 +1759,8 @@ pub(crate) struct Chrome {
     /// The answers about the local network, which hold until the page of the tab leaves: the site of
     /// the tab, the site that asked, the place and the answer.
     local_answers: RefCell<HashMap<WebViewId, Vec<(String, String, &'static str, bool)>>>,
-    /// A message of each document that spoke in a tab, and whether the tab has left the document.
-    speakers: RefCell<HashMap<WebViewId, Vec<(EmbedderControlId, bool)>>>,
+    /// A message of each document that spoke in a tab, and when the person left the document.
+    speakers: RefCell<HashMap<WebViewId, Vec<(EmbedderControlId, Option<std::time::Instant>)>>>,
     /// The newest menu of the interface's own fields that was handed to it.
     field_menu: Cell<u64>,
     restarts: RefCell<Vec<std::time::Instant>>,
@@ -2111,16 +2115,18 @@ impl Chrome {
                 let speakers = speakers.entry(webview).or_default();
                 let id = message.id();
                 match speakers
-                    .iter()
+                    .iter_mut()
                     .find(|(speaker, _)| speaker.pipeline_id == id.pipeline_id)
                 {
                     // The script of a page that was left still runs, and it would speak for the next page.
-                    Some((_, true)) => {
+                    Some((_, Some(left)))
+                        if left.elapsed() < STEP_LIMIT || self.is_waiting(webview) =>
+                    {
                         message.dismiss();
                         return;
                     },
-                    Some(_) => {},
-                    None => speakers.push((id, false)),
+                    Some((_, left)) => *left = None,
+                    None => speakers.push((id, None)),
                 }
                 let mut shown = self.messages_shown.borrow_mut();
                 let (count, stopped, _) = shown.entry(webview).or_default();
@@ -2177,15 +2183,26 @@ impl Chrome {
             .retain(|(_, _, dialog)| dialog.control_id() != Some(control));
     }
 
-    /// Close the dialogs of a page that the person leaves, and keep it silent from now on.
+    /// Close the dialogs of a page that the person leaves, and keep it silent until the next one is here.
     fn leave_page(&self, webview: WebViewId) {
         if let Some(speakers) = self.speakers.borrow_mut().get_mut(&webview) {
             for (_, left) in speakers {
-                *left = true;
+                *left = Some(std::time::Instant::now());
             }
         }
         self.local_answers.borrow_mut().remove(&webview);
         self.dismiss_dialogs_for(webview);
+    }
+
+    /// The tab arrived, perhaps at a page that it left before. The engine silences a page that is gone.
+    fn arrive(&self, webview: WebViewId) {
+        self.speakers.borrow_mut().remove(&webview);
+    }
+
+    pub(crate) fn history_changed(&self, webview: WebViewId) {
+        if !self.is_waiting(webview) {
+            self.arrive(webview);
+        }
     }
 
     pub(crate) fn dismiss_dialogs_for(&self, webview: WebViewId) {
@@ -3152,6 +3169,7 @@ impl Chrome {
                 .get(&view.id())
                 .is_some_and(|n| n.from.is_some() && n.from == n.asked);
         if moved || reloaded || status == LoadStatus::Started {
+            self.arrive(view.id());
             if self.navigations.borrow_mut().remove(&view.id()).is_some() {
                 self.asked_pages.borrow_mut().insert(view.id().to_string());
             }

@@ -183,11 +183,6 @@ impl ServoShellWindow {
                 .insert(webview.id(), Some(tab));
         }
         self.add_webview(webview.clone());
-
-        // If `self` is not in `state.windows`, our notify_accessibility_tree_update() will panic.
-        if self.platform_window().accessibility_active() {
-            webview.set_accessibility_active(true);
-        }
         webview
     }
 
@@ -238,7 +233,11 @@ impl ServoShellWindow {
 
     pub(crate) fn add_webview(&self, webview: WebView) {
         webview.notify_theme_change(self.platform_window.theme());
-        self.webview_collection.borrow_mut().add(webview);
+        self.webview_collection.borrow_mut().add(webview.clone());
+        // If `self` is not in `state.windows`, our notify_accessibility_tree_update() will panic.
+        if self.platform_window.accessibility_active() {
+            webview.set_accessibility_active(true);
+        }
         self.set_needs_update();
         self.set_needs_repaint();
     }
