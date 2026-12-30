@@ -4098,6 +4098,24 @@ where
             return warn!("failed pipeline is missing");
         };
 
+        // All documents of the tab close now, so a step in its history must load them again.
+        let documents: Vec<_> = self
+            .pipelines
+            .values()
+            .filter(|pipeline| pipeline.webview_id == webview_id)
+            .map(|pipeline| pipeline.id)
+            .collect();
+        for id in documents {
+            if let Some(mut load_data) = self.refresh_load_data(id) &&
+                let Some(webview) = self.webviews.get_mut(&webview_id)
+            {
+                load_data.crash = None;
+                webview
+                    .session_history
+                    .replace_reloader(NeedsToReload::No(id), NeedsToReload::Yes(id, load_data));
+            }
+        }
+
         self.close_browsing_context_children(
             webview_id,
             browsing_context_id,
