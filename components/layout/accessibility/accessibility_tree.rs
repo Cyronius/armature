@@ -287,6 +287,10 @@ impl AccessibilityTree {
     }
 
     /// Remember whether a node depends on other nodes, and whether it is a `<label>`.
+    pub(super) fn is_referring(&self, id: NodeId) -> bool {
+        self.referring_nodes.contains(&id)
+    }
+
     pub(super) fn track_relations(&mut self, id: NodeId, refers: bool, is_label: bool) {
         for (nodes, belongs) in [
             (&mut self.referring_nodes, refers),

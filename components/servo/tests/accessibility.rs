@@ -1531,6 +1531,30 @@ fn test_accessibility_names_follow_their_sources() {
 }
 
 #[test]
+fn test_accessibility_name_of_another_node_goes_with_the_reference() {
+    let url = "data:text/html,<!DOCTYPE html>\
+               <section role='dialog' aria-labelledby='name'>Text</section><p id='name'>Old</p>";
+    let (servo_test, delegate, webview, mut tree) = build_webview_and_tree(url);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    assert_eq!(
+        node_for_tag(root, "section").label(),
+        Some("Old".to_owned())
+    );
+
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.querySelector('section').removeAttribute('aria-labelledby');\
+         document.querySelector('section').setAttribute('aria-label', 'New');",
+    );
+    let root = apply_single_update(&servo_test, delegate, &mut tree);
+    assert_eq!(
+        node_for_tag(root, "section").label(),
+        Some("New".to_owned())
+    );
+}
+
+#[test]
 fn test_accessibility_layout_query_keeps_changes() {
     let url = "data:text/html,<!DOCTYPE html><div role=menu hidden>Menu</div>";
     let (servo_test, delegate, webview, mut tree) = build_webview_and_tree(url);

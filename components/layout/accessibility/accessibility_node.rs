@@ -407,7 +407,11 @@ impl AccessibilityNode {
                 (attributes.has("title") && attributes.has("aria-label")) ||
                 attributes.has("aria-activedescendant");
             // The document takes its name from its title.
-            tree.track_relations(self.id, refers || &*tag == "body", &*tag == "label");
+            let refers = refers || &*tag == "body";
+            if !refers && tree.is_referring(self.id) {
+                local_damage.insert(self.set_relations(Relations::default()));
+            }
+            tree.track_relations(self.id, refers, &*tag == "label");
         }
         if dom_node.type_id() == Some(LayoutNodeType::Text) {
             let text_content = dom_node.text_content();
