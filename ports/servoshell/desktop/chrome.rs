@@ -1564,9 +1564,12 @@ fn failed_transfer(status: &str) -> Value {
 /// Hand a file or folder to the desktop's default application for it.
 #[cfg(target_os = "windows")]
 fn open_with_desktop(path: &std::path::Path) {
-    if !shell_open(path.as_os_str()) {
-        log::warn!("Could not open {}", path.display());
-    }
+    let target = path.to_owned();
+    shell_open(path.as_os_str(), move |opened| {
+        if !opened {
+            log::warn!("Could not open {}", target.display());
+        }
+    });
 }
 
 /// Hand a file or folder to the desktop's default application for it.
@@ -1581,40 +1584,46 @@ fn open_with_desktop(path: &std::path::Path) {
     }
 }
 
-/// Open a path or a link as the Windows desktop does. Returns whether that worked.
+/// Open a path or a link as the Windows desktop does, and say later whether that worked.
 #[cfg(target_os = "windows")]
-fn shell_open(target: &std::ffi::OsStr) -> bool {
+pub(crate) fn shell_open(target: &std::ffi::OsStr, done: impl FnOnce(bool) + Send + 'static) {
     use std::os::windows::ffi::OsStrExt;
 
-    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::System::Com::{
+        COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
+    };
+    use windows_sys::Win32::UI::Shell::{
+        SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW,
+    };
     let wide = |text: &std::ffi::OsStr| text.encode_wide().chain([0]).collect::<Vec<u16>>();
     let (verb, target) = (wide("open".as_ref()), wide(target));
-    const SW_SHOWNORMAL: i32 = 1;
-    // SAFETY: Both strings end in a null and live until the call returns.
-    let result = unsafe {
-        ShellExecuteW(
-            std::ptr::null_mut(),
-            verb.as_ptr(),
-            target.as_ptr(),
-            std::ptr::null(),
-            std::ptr::null(),
-            SW_SHOWNORMAL,
-        )
-    };
-    // The function reports an error as a handle of 32 or less.
-    result as usize > 32
-}
-
-/// Hand a link to the app that the system has for it. Returns whether there is one.
-fn open_in_app(url: &Url) -> bool {
-    #[cfg(target_os = "windows")]
-    {
-        shell_open(url.as_str().as_ref())
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        open_with_desktop(std::path::Path::new(url.as_str()));
-        true
+    // Windows can show a dialog first, whose own message loop must not run inside that of the browser.
+    let thread = std::thread::Builder::new().name("DesktopOpen".to_owned());
+    let started = thread.spawn(move || {
+        const SW_SHOWNORMAL: i32 = 1;
+        // SAFETY: Both strings end in a null and live until the call returns, and COM is left as often
+        // as it was entered.
+        let opened = unsafe {
+            let flags = COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE;
+            let entered = CoInitializeEx(std::ptr::null(), flags as u32) >= 0;
+            let mut info = SHELLEXECUTEINFOW {
+                cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+                fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
+                lpVerb: verb.as_ptr(),
+                lpFile: target.as_ptr(),
+                nShow: SW_SHOWNORMAL,
+                ..std::mem::zeroed()
+            };
+            let opened = ShellExecuteExW(&mut info) != 0;
+            if entered {
+                CoUninitialize();
+            }
+            opened
+        };
+        done(opened);
+    });
+    if let Err(error) = started {
+        log::warn!("Could not start a thread to open a file: {error}");
     }
 }
 
@@ -1755,6 +1764,8 @@ pub(crate) struct Chrome {
     profile_replies: Receiver<Value>,
     profile_sender: Sender<Value>,
     proxy: EventLoopProxy<AppEvent>,
+    /// Links that no app of the system took, until the interface says so.
+    no_app: Arc<Mutex<Vec<Url>>>,
     /// Dialogs pages have open, oldest first, each with the number the interface answers it by.
     dialogs: RefCell<Vec<(u64, WebViewId, PageDialog)>>,
     next_dialog: Cell<u64>,
@@ -1873,6 +1884,7 @@ impl Chrome {
             profile_replies,
             profile_sender,
             proxy,
+            no_app: Arc::default(),
             dialogs: RefCell::new(Vec::new()),
             next_dialog: Cell::new(1),
             messages_shown: RefCell::default(),
@@ -2315,10 +2327,9 @@ impl Chrome {
                 self.press_opens_behind.set(true);
             }
             if let PageDialog::App(url, _) = &dialog &&
-                response["accept"] == true &&
-                !open_in_app(url)
+                response["accept"] == true
             {
-                self.say_no_app(url);
+                self.open_in_app(url);
             }
             if let Some(dialog) = dialog.respond(response) {
                 self.dialogs
@@ -2331,6 +2342,9 @@ impl Chrome {
     pub(crate) fn tick(&self, window: &Rc<ServoShellWindow>, state: &Rc<RunningAppState>) {
         for request in self.messages.requests.take() {
             self.handle_request(window, state, request);
+        }
+        for url in std::mem::take(&mut *self.no_app.lock().unwrap()) {
+            self.say_no_app(&url);
         }
         // The inline script can announce readiness before the constellation activates its
         // pipeline. Wait until the WebView has finished loading before evaluating a reply.
@@ -2993,6 +3007,22 @@ impl Chrome {
             Some(app) => self.show_dialog(view.id(), PageDialog::App(url.clone(), app)),
             None => self.say_no_app(url),
         }
+    }
+
+    /// Hand a link to the app that the system has for it.
+    fn open_in_app(&self, url: &Url) {
+        #[cfg(target_os = "windows")]
+        {
+            let (refused, proxy, link) = (self.no_app.clone(), self.proxy.clone(), url.clone());
+            shell_open(url.as_str().as_ref(), move |opened| {
+                if !opened {
+                    refused.lock().unwrap().push(link);
+                    let _ = proxy.send_event(AppEvent::Waker(None));
+                }
+            });
+        }
+        #[cfg(not(target_os = "windows"))]
+        open_with_desktop(std::path::Path::new(url.as_str()));
     }
 
     fn say_no_app(&self, url: &Url) {

@@ -347,6 +347,18 @@ mod web_chrome {
         )
     }
 
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn a_missing_file_does_not_open() {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let missing = std::env::temp_dir().join("armature-missing/no-such-file");
+        crate::desktop::chrome::shell_open(missing.as_os_str(), move |opened| {
+            sender.send(opened).unwrap();
+        });
+        let limit = std::time::Duration::from_secs(30);
+        assert_eq!(receiver.recv_timeout(limit), Ok(false));
+    }
+
     #[test]
     fn privacy_mode_keeps_web_chrome() {
         assert_eq!(
