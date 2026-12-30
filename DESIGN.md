@@ -994,6 +994,8 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   file, and not on the same place.
 - **A bookmark that went:** the list of bookmarks offers the last five again under "Removed", in both layouts, until
   Armature closes. The notice in Classic offers only what went just now.
+- **A file that is dropped on a page** opens in a new tab, so that a form on the page is not lost. On a new tab it opens there.
+- **Shortcuts on other keyboards:** with Russian, Greek or French keys the place of the key on the keyboard counts.
 - **Enter on the address of the page that is shown:** it loads the page again and adds no step to the history.
 - **A menu that does not fit:** a double line at its lower edge says that more rows are below.
 - **F6 with a notice open:** the key goes to the notice first, and then to the page.

@@ -24,7 +24,7 @@ use servo::{
     MouseMoveEvent, NamedKey, OffscreenRenderingContext, PermissionRequest, RenderingContext,
     ScreenGeometry, Theme, TouchEvent, TouchEventType, TouchId, TouchPointerType,
     WebRenderDebugOption, WebView, WebViewId, WebViewPoint, WheelDelta, WheelEvent, WheelMode,
-    WindowRenderingContext, convert_rect_to_css_pixel,
+    WindowRenderingContext, convert_rect_to_css_pixel, shortcut_key,
 };
 use url::Url;
 use winit::dpi::{LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize};
@@ -765,7 +765,8 @@ impl HeadedWindow {
         };
 
         // A key that is held down must not close or open one tab after the other.
-        let is_switch = match &key_event.event.key {
+        let shortcut = shortcut_key(&key_event.event);
+        let is_switch = match &shortcut {
             Key::Character(key) => {
                 key_event.event.modifiers.contains(CMD_OR_CONTROL) &&
                     matches!(key.to_lowercase().as_str(), "w" | "t" | "n" | "p" | "q")
@@ -783,7 +784,7 @@ impl HeadedWindow {
                 .url()
                 .is_none_or(|url| !url.as_str().starts_with("servo:newtab"));
         let mut handled = true;
-        ShortcutMatcher::from_event(key_event.event.clone())
+        ShortcutMatcher::new(key_event.event.state, shortcut, key_event.event.modifiers)
             .shortcut(CMD_OR_CONTROL, 'W', || {
                 if window.webviews().len() > 1 || !self.hold_close(window, false) {
                     window.close_tab(active_webview.id());
@@ -1527,7 +1528,19 @@ impl HeadedWindow {
                                 crate::window::TopLevelWebViewCreationRequest::WithUrl(url),
                             );
                         } else if let Some(chrome) = chrome.as_ref() {
-                            chrome.navigate(&webview, url);
+                            // A page cannot take a file yet, and a form on it must not be lost.
+                            if webview
+                                .url()
+                                .is_none_or(|shown| matches!(shown.scheme(), "about" | "servo"))
+                            {
+                                chrome.navigate(&webview, url);
+                            } else {
+                                let opened = window.create_toplevel_webview(
+                                    state.clone(),
+                                    crate::window::TopLevelWebViewCreationRequest::WithUrl(url),
+                                );
+                                window.activate_webview(opened.id());
+                            }
                         } else {
                             webview.load(url);
                         }
@@ -1895,7 +1908,8 @@ impl PlatformWindow for HeadedWindow {
 
         // These keys switch something, so one that is held does it once.
         let switches = self.visible_chrome_view().is_some() && !keyboard_event.event.repeat;
-        ShortcutMatcher::from_event(keyboard_event.event)
+        let event = keyboard_event.event;
+        ShortcutMatcher::new(event.state, shortcut_key(&event), event.modifiers)
             .shortcut(CMD_OR_CONTROL, '=', || {
                 webview.set_page_zoom(webview.page_zoom() + 0.1);
             })

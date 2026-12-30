@@ -1254,6 +1254,7 @@
   function newLine() {
     pendingGroup = newGroup();
     if (classic) unnamedGroup = pendingGroup;
+    if (surface === "bar") closeBar(false);
     send("newTab");
   }
   // Move a tab to another line, or to a new one when no line is given. In Chromeless the tabs opened
@@ -1349,6 +1350,7 @@
     for (const tab of [...list.filter(tab => tab.id !== last), ...front]) send("closeTab", {tab: tab.id, batch});
     if (browser.privacy || list.length < 2 || list.length >= tabs.length) return;
     // Empty tabs and Settings do not come back.
+    lastBatch = new Set(list.map(tab => tab.id));
     const back = list.filter(tab => [tab.pending, tab.bound, tab.url].some(url => /^(https?|file):/.test(url || ""))).length;
     const some = back === list.length ? "them" : `${back} of them`;
     if (!classic) setTimeout(() => { tagNote = `${list.length} tabs closed` + (back ? `, Ctrl+Shift+T opens ${some}` : ""); showNote(true); }, 300);
@@ -1358,7 +1360,7 @@
       quietMenu([{label: `${list.length} tabs closed`}, back && {icon: "undo", title: `Open ${some} again`, key: "Ctrl+Shift+T", run: () => send("reopenTab")}].filter(Boolean), "tabsClosed");
     }, 300);
   }
-  let closesNext = null;
+  let closesNext = null, lastBatch = new Set();
   function closeLine(group) {
     const list = members(group).map(({tab}) => tab);
     if (list.length < tabs.length) { closeTogether(list); return; }
@@ -1680,7 +1682,7 @@
   const canReopen = () => browser.canReopen || browser.canReopenWindow;
   const reopenLabel = () => browser.reopensWindow ? "Reopen closed window" : "Reopen closed tab";
   const COMMANDS = [
-    {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => send("newTab")},
+    {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => { closeBar(false); send("newTab"); }},
     {label: "New window", key: "Ctrl+N", icon: "page", run: () => { closeBar(); send("newWindow"); }},
     {label: "New privacy window", key: "Ctrl+Shift+P", icon: "lock", run: () => { closeBar(); send("newPrivacyWindow"); }},
     {label: "Close this tab", key: "Ctrl+W", icon: "close", when: () => active(), run: () => { const tab = active(); closeBar(); send("closeTab", {tab: tab.id}); }},
@@ -2948,7 +2950,7 @@
     // A press that was meant for the page or for the last request must not allow this one.
     if (accept && ["permission", "device", "passkey", "app", "login"].includes(shownDialog.kind) && Date.now() - dialogSince < 700) { dialogSince = Date.now(); return; }
     // A double press answers one question of the page, not the next one too.
-    if (accept && shownDialog.kind === "confirm" && dialogSince - answeredAt < 1000 && Date.now() - dialogSince < 400) return;
+    if (["alert", "confirm", "prompt"].includes(shownDialog.kind) && dialogSince - answeredAt < 1000 && Date.now() - dialogSince < 400) return;
     answeredAt = Date.now();
     if (shownDialog.kind === "passkey") { answerPasskey(accept); return; }
     const value = shownDialog.kind === "prompt" ? byId("dialog-value").value : null;
@@ -3550,7 +3552,7 @@
   const topHeight = () => classic ? 82 + (settings.bookmarksBar ? 30 : 0) : 0;
   // A narrow window has no room for both, so there the sidebar covers the page until it is closed.
   // In a narrow window the sidebar covers the page, so it opens and closes for that window alone.
-  let sideShut = true;
+  let sideShut = true, sideBefore = false;
   const narrowSide = () => windowWidth > 0 && windowWidth < 520;
   // A privacy window opens without the list of what was done in the others.
   const ownSide = () => narrowSide() || Boolean(browser.privacy);
@@ -5345,6 +5347,9 @@
   let tabCount = 0;
   let drawnCount = 0, waitingCount = 0;
   window.updateChrome = next => {
+    // After another close, Ctrl+Shift+T brings back that tab and not the ones of the notice.
+    const others = tabs.some(tab => !lastBatch.has(tab.id) && !next.some(entry => entry.id === tab.id));
+    if (others && quietShown && menuAt?.id === "tabsClosed") closeMenu(false);
     tabs = Object.freeze(next.map(tab => Object.freeze(tab)));
     const sent = going && tabs.find(tab => tab.id === going.id);
     if (going && (!sent || sent.pending || sent.url !== going.from)) going = null;
@@ -5361,7 +5366,7 @@
     for (const [id, draft] of drafts) {
       const tab = tabs.find(tab => tab.id === id);
       // Another document has an address of its own, also on the same site.
-      if (place(tab?.url) !== place(draft.url) || tab.loads !== draft.loads && bare(tab.url) !== bare(draft.url)) drafts.delete(id);
+      if (!tab || place(tab.url) !== place(draft.url) || tab.loads !== draft.loads && bare(tab.url) !== bare(draft.url)) drafts.delete(id);
     }
     for (const {id, url, loads, unsent} of tabs) {
       if (unsent && givenBack.get(id) !== unsent && !drafts.has(id)) drafts.set(id, {url, loads, text: withoutLogin(unsent)});
@@ -5499,10 +5504,11 @@
     browser = state;
     document.body.classList.toggle("privacy", Boolean(state.privacy));
     const [width, height] = state.window || [];
-    const wide = !narrowSide();
+    const wide = !narrowSide(), wasOpen = sideOpen();
     windowWidth = width || windowWidth;
     // A window that gets narrow keeps its page, and the sidebar comes back with the room.
-    if (wide && narrowSide()) sideShut = true;
+    if (wide && narrowSide()) { sideBefore = wasOpen; sideShut = true; }
+    if (!wide && !narrowSide() && state.privacy && sideBefore) sideShut = false;
     if (noticeSoon && state.downloads?.some(transfer => transfer.active)) setTimeout(noticeDownload, 0, true);
     if (!ownSide()) sideShut = !settings.sidebar;
     windowHeight = height || windowHeight;
@@ -5589,6 +5595,7 @@
       if (surface === "bar" && docked && (!pinned || document.activeElement === input)) closeBar();
       else openDrawer();
     } else if (type === "dismiss") {
+      if (heldByForm()) return;
       keepDraft();
       closeBar(false);
     } else if (type === "corner") {

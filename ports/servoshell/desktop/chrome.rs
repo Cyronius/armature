@@ -3767,7 +3767,13 @@ impl Chrome {
                     focus_page(window);
                     let url = url.into_url();
                     // The address of the page that is shown is not a new step in the history.
-                    if view.url().as_ref() == Some(&url) && !self.is_waiting(view.id()) {
+                    if view.url().as_ref() == Some(&url) {
+                        let leaves = self
+                            .awaits(view.id())
+                            .is_some_and(|(target, _)| target != url);
+                        if leaves {
+                            self.stop(&view);
+                        }
                         self.skipped_addresses.borrow_mut().remove(&url);
                         self.reload(&view);
                     } else {
@@ -3985,7 +3991,8 @@ impl Chrome {
             },
             Some("clearHistory") if !window.is_privacy() => {
                 for other in state.windows().iter() {
-                    if let Some(headed) = other.platform_window().as_headed_window() &&
+                    if !other.is_privacy() &&
+                        let Some(headed) = other.platform_window().as_headed_window() &&
                         let Some(chrome) = headed.chrome().as_ref()
                     {
                         chrome.recently_closed.borrow_mut().clear();
