@@ -76,6 +76,10 @@
         heading = "Armature can’t open this kind of address";
         explain = `Armature opens web pages and files, but not addresses that start with “${location.protocol}”.`;
         retry = unreachable = false;
+      } else if (location.protocol === "file:") {
+        heading = "Armature can’t open this file";
+        explain = "The file may be moved, renamed or deleted, or you may not have permission to read it.";
+        unreachable = false;
       } else if (said.includes("local network")) {
         heading = "Armature blocked this part of the page";
         explain = `The page may not reach ${host}, which is on this computer or in its network.`;
@@ -92,7 +96,7 @@
         explain = `Something went wrong between Armature and ${host}. Trying again often helps.`;
         unreachable = false;
       }
-      document.title = retry ? `Can’t reach ${host}` : heading;
+      document.title = retry && location.protocol !== "file:" ? `Can’t reach ${host}` : heading;
       document.getElementById("heading").textContent = heading;
       document.getElementById("explain").textContent = explain;
       if (retry) button("Try again", () => location.reload(), true);

@@ -3625,7 +3625,10 @@ impl Chrome {
             },
             LoadStatus::Complete => {
                 self.readable_since.borrow_mut().remove(&view.id());
-                let Some(url) = view.url().filter(|url| web_url(url.as_str()).is_some()) else {
+                let Some(url) = view
+                    .url()
+                    .filter(|url| matches!(url.scheme(), "http" | "https" | "file"))
+                else {
                     self.unchecked.borrow_mut().remove(&view.id());
                     return;
                 };

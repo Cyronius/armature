@@ -543,11 +543,12 @@
   .set-seg button:hover { background: var(--hover); }
   .set-seg button[aria-checked=true] { background: var(--active); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
   .set-button { flex: none; height: 30px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--raised); white-space: nowrap; }
+  .set-button.twice { min-width: 208px; }
   .set-button:hover { background: var(--hover); }
   .set-button:active { background: var(--active); }
-  .set-body button:disabled { cursor: default; color: var(--disabled); }
-  .set-body button.set-row:disabled, .set-seg button:disabled, .set-button:disabled { background: none; }
-  .set-button:disabled, :disabled > .set-switch, .set-seg.off { border-color: var(--line); }
+  .set-body button:disabled, .set-button[aria-disabled] { cursor: default; color: var(--disabled); }
+  .set-body button.set-row:disabled, .set-seg button:disabled, .set-button[aria-disabled], .set-button[aria-disabled]:hover { background: none; }
+  .set-button[aria-disabled], :disabled > .set-switch, .set-seg.off { border-color: var(--line); }
   :disabled > .set-switch, .set-seg.off { background: none; }
   :disabled > .set-switch::after { background: var(--disabled); }
   :disabled .set-row-text span + span { color: var(--disabled); }
@@ -2325,6 +2326,8 @@
     else if (view === "find" || (view === "root" && !pristine && badAddress(input.value.trim()))) selected = -1;
     if (docked && !input.value && view === "root" && !byId("bar").contains(document.activeElement)) selected = Math.max(0, rows.findIndex(row => row.current));
     selected = Math.min(selected, Math.max(rows.length - 1, 0));
+    // After the last file of the list goes, Enter must not start another action.
+    if (view === "downloads" && kept < 0 && chosenRow?.entry && !rows[selected]?.entry) selected--;
     const fixed = byId("fixed"), held = heldIn(results);
     results.replaceChildren();
     fixed.replaceChildren();
@@ -4168,6 +4171,9 @@
     site.style.color = unsure && !waits ? "var(--attention)" : "";
     site.title = waits ? "This address is not open yet" : tab?.loading ? "Loading" : onFile() ? "A file on this computer" : ownPage() ? "Armature" : !browser.origin ? "No site, the maker is not known" : tab?.failed ? "This page was not loaded" : connectionText();
     site.setAttribute("aria-description", site.title);
+    // Without a site it is only a picture.
+    site.tabIndex = home || settingsTab ? -1 : 0;
+    site.setAttribute("aria-hidden", String(site.tabIndex < 0));
     byId("zoom").hidden = !onPage() || zoomOf(tab) === 100;
     byId("zoom").textContent = zoomOf(tab) + "%";
     byId("zoom").title = "Zoom back to actual size (Ctrl+0)";
@@ -5000,12 +5006,13 @@
   function setButton(label, key, run, enabled = true) {
     const button = make("button", "set-button", label);
     button.dataset.key = key;
-    button.disabled = !enabled;
-    button.onclick = run;
+    // It stays in the way of the keyboard, because a press can be what turns it off.
+    if (enabled) button.onclick = run; else button.setAttribute("aria-disabled", "true");
     return button;
   }
   function clearButton() {
     const button = setButton(clearArmed ? "Press again to clear it all" : "Clear history", "clear-history", clearHistory, canClear());
+    button.classList.add("twice");
     button.classList.toggle("armed", clearArmed);
     return button;
   }
@@ -5222,6 +5229,7 @@
         clearButton()));
     if (!browser.privacy) {
       const wipe = setButton(dataState === "busy" ? "Clearing" : dataArmed ? "Press again to clear it all" : "Clear cookies and site data", "clear-data", clearSiteData, dataState !== "busy");
+      wipe.classList.add("twice");
       wipe.classList.toggle("armed", dataArmed);
       body.append(make("h2", "", "Cookies and site data"),
         setRow("What sites store on this device", dataState && dataState !== "busy" ? dataState : "Signs you out of every site and clears the cache. History and saved passwords stay", wipe));
@@ -5293,6 +5301,7 @@
   function showSettingsSection(section) {
     settingsPage.section = section;
     settingsPage.stale = true;
+    if (dataState !== "busy") dataState = "";
     settingsScroll = 0;
     byId("settings").scrollTop = 0;
     renderSettingsPage();
