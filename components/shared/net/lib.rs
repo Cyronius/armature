@@ -666,6 +666,15 @@ impl ResourceThreads {
         let _ = receiver.recv();
     }
 
+    /// Delete the cookies, the HTTP logins and the cache of every site, and wait until it is done.
+    pub fn clear_site_data(&self) {
+        let (sender, receiver) = generic_channel::channel().unwrap();
+        let _ = self
+            .core_thread
+            .send(CoreResourceMsg::ClearSiteData(sender));
+        let _ = receiver.recv();
+    }
+
     pub fn cookies(&self) -> Vec<SiteDescriptor> {
         let (sender, receiver) = generic_channel::channel().unwrap();
         let _ = self.core_thread.send(CoreResourceMsg::ListCookies(sender));
@@ -906,6 +915,10 @@ pub enum CoreResourceMsg {
     GetCacheEntries(GenericSender<Vec<CacheEntryDescriptor>>),
     /// Clear the network cache.
     ClearCache(Option<GenericSender<()>>),
+    /// Delete the cookies, the HTTP logins and the cache of every site.
+    ClearSiteData(GenericSender<()>),
+    /// The last privacy window closed, so nothing of it may stay.
+    ForgetPrivateSession,
     /// Register the service worker manager that selects controllers for a storage partition.
     ServiceWorkerFetches(GenericSender<ServiceWorkerFetchRequest>, StoragePartition),
     /// Message forwarded to file manager's handler

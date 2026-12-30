@@ -244,8 +244,18 @@ fn create_http_states(
         embedder_proxy: embedder_proxy.clone(),
     };
 
+    let private_http_state =
+        create_private_http_state(ca_certificates, ignore_certificate_errors, embedder_proxy);
+    (Arc::new(http_state), private_http_state)
+}
+
+fn create_private_http_state(
+    ca_certificates: CACertificates<'static>,
+    ignore_certificate_errors: bool,
+    embedder_proxy: GenericEmbedderProxy<NetToEmbedderMsg>,
+) -> Arc<HttpState> {
     let override_manager = CertificateErrorOverrideManager::new();
-    let private_http_state = HttpState {
+    Arc::new(HttpState {
         hsts_list: RwLock::new(HstsList::default()),
         cookie_jar: RwLock::new(CookieStorage::new(150)),
         cookie_listeners: RwLock::new(FxHashMap::default()),
@@ -263,9 +273,7 @@ fn create_http_states(
         address_spaces: Default::default(),
         override_manager,
         embedder_proxy,
-    };
-
-    (Arc::new(http_state), Arc::new(private_http_state))
+    })
 }
 
 impl ResourceChannelManager {
@@ -283,11 +291,11 @@ impl ResourceChannelManager {
             GenericSender<net_traits::ServiceWorkerNavigationLookup>,
         >,
     ) {
-        let (public_http_state, private_http_state) = create_http_states(
+        let (public_http_state, mut private_http_state) = create_http_states(
             self.config_dir.as_deref(),
             self.ca_certificates.clone(),
             self.ignore_certificate_errors,
-            embedder_proxy,
+            embedder_proxy.clone(),
             service_worker_navigation_lookup,
         );
 
@@ -343,6 +351,13 @@ impl ResourceChannelManager {
                             } else {
                                 log::error!("memory reporter should only send CollectMemoryReport");
                             }
+                        } else if let CoreResourceMsg::ForgetPrivateSession = msg {
+                            // Answers that are still on their way go to the old state.
+                            private_http_state = create_private_http_state(
+                                self.ca_certificates.clone(),
+                                self.ignore_certificate_errors,
+                                embedder_proxy.clone(),
+                            );
                         } else {
                             let group = if id == private_id {
                                 &private_http_state
@@ -357,6 +372,15 @@ impl ResourceChannelManager {
                     },
                 }
             }
+        }
+    }
+
+    fn save_logins(&self, http_state: &HttpState) {
+        if let Some(ref config_dir) = self.config_dir {
+            let auth_cache = http_state.auth_cache.read();
+            servo_base::write_json_to_file(&*auth_cache, config_dir, "auth_cache.json");
+            let jar = http_state.cookie_jar.read();
+            servo_base::write_json_to_file(&*jar, config_dir, "cookie_jar.json");
         }
     }
 
@@ -700,6 +724,15 @@ impl ResourceChannelManager {
                     sender.send_or_ignore(());
                 }
             },
+            CoreResourceMsg::ClearSiteData(sender) => {
+                http_state.cookie_jar.write().clear_storage(None);
+                *http_state.auth_cache.write() = AuthCache::default();
+                http_state.http_cache.clear();
+                // A crash before the next exit must not bring them back.
+                self.save_logins(http_state);
+                let _ = sender.send(());
+            },
+            CoreResourceMsg::ForgetPrivateSession => {},
             CoreResourceMsg::ToFileManager(msg) => self.resource_manager.filemanager.handle(msg),
             CoreResourceMsg::TotalSizeOfInFlightKeepAliveRecords(pipeline_id, sender) => {
                 let total = self
@@ -717,11 +750,8 @@ impl ResourceChannelManager {
                 sender.send_or_ignore(total);
             },
             CoreResourceMsg::Exit(sender) => {
+                self.save_logins(http_state);
                 if let Some(ref config_dir) = self.config_dir {
-                    let auth_cache = http_state.auth_cache.read();
-                    servo_base::write_json_to_file(&*auth_cache, config_dir, "auth_cache.json");
-                    let jar = http_state.cookie_jar.read();
-                    servo_base::write_json_to_file(&*jar, config_dir, "cookie_jar.json");
                     let hsts = http_state.hsts_list.read();
                     servo_base::write_json_to_file(&*hsts, config_dir, "hsts_list.json");
                 }
