@@ -695,6 +695,10 @@ impl Painter {
                 continue;
             };
 
+            webview_renderer
+                .drawn_page_scale
+                .set(Some(webview_renderer.page_scale_transform()));
+
             // WebRender snaps to device pixels only by scales that are not animated.
             let transforms = [
                 PropertyBinding::Binding(
@@ -1057,12 +1061,12 @@ impl Painter {
             return warn!("Could not find WebView for incoming display list");
         };
 
-        let old_scale = webview_renderer.device_pixels_per_page_pixel();
         let pipeline_id = display_list_info.pipeline_id;
         let details = webview_renderer.ensure_pipeline_details(pipeline_id.into());
 
         details.install_new_scroll_tree(display_list_info.scroll_tree);
-        details.viewport_scale = Some(display_list_info.viewport_details.hidpi_scale_factor);
+        let viewport_scale = display_list_info.viewport_details.hidpi_scale_factor;
+        details.viewport_scale = Some(viewport_scale);
 
         let epoch = display_list_info.epoch.into();
         let first_reflow = display_list_info.first_reflow;
@@ -1106,7 +1110,14 @@ impl Painter {
 
         let mut transaction = Transaction::new();
         let is_root_pipeline = Some(pipeline_id.into()) == webview_renderer.root_pipeline_id;
-        if is_root_pipeline && old_scale != webview_renderer.device_pixels_per_page_pixel() {
+        // The zoom can change before the first display list of a page, so its scale can differ from the drawn one.
+        if is_root_pipeline &&
+            !webview_renderer.hidden() &&
+            viewport_scale ==
+                webview_renderer.device_pixels_per_page_pixel_not_including_pinch_zoom() &&
+            webview_renderer.drawn_page_scale.get() !=
+                Some(webview_renderer.page_scale_transform())
+        {
             self.send_root_pipeline_display_list_in_transaction(&mut transaction);
         }
 
