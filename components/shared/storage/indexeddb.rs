@@ -652,6 +652,9 @@ pub enum SyncOperation {
     },
 
     /// Send a reply when done cleaning up thread resources and then shut it down
+    /// Close every database, so that its files can be deleted.
+    CloseAll(GenericSender<()>),
+
     Exit(GenericSender<()>),
 }
 

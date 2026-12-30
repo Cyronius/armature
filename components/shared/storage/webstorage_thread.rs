@@ -106,6 +106,9 @@ pub enum WebStorageThreadMsg {
     /// clears storage data for given storage type and sites, affecting all matching origins
     ClearDataForSites(GenericSender<()>, WebStorageType, Vec<String>),
 
+    /// Delete the storage of every site. The answer is false when a file stays.
+    ClearAll(GenericSender<bool>),
+
     /// send a reply when done cleaning up thread resources and then shut it down
     Exit(GenericSender<()>),
 

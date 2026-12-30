@@ -48,6 +48,7 @@ trait RegistryEngine {
         origin: ImmutableOrigin,
         sender: &GenericSender<ClientStorageThreadMessage>,
     ) -> Result<StorageProxyMap, ClientStorageErrorr<Self::Error>>;
+    fn clear_all(&mut self) -> Result<bool, Self::Error>;
     fn persisted(&mut self, origin: ImmutableOrigin) -> Result<bool, String>;
     fn persist(
         &mut self,
@@ -614,6 +615,32 @@ impl RegistryEngine for SqliteEngine {
             .optional()
     }
 
+    /// Delete the directories and the records of every site.
+    fn clear_all(&mut self) -> Result<bool, Self::Error> {
+        let directories: Vec<(i64, String)> = self
+            .connection
+            .prepare("SELECT database_id, path FROM directories;")?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let mut all_gone = true;
+        for (database_id, path) in directories {
+            if !remove_directory(&path) {
+                all_gone = false;
+                continue;
+            }
+            self.connection
+                .execute("DELETE FROM databases WHERE id = ?1;", [database_id])?;
+        }
+        self.connection
+            .execute("DELETE FROM service_worker_registrations_v1;", [])?;
+        if all_gone {
+            self.connection.execute("DELETE FROM sheds;", [])?;
+        }
+        // The names of the sites would stay readable in the free parts of the file.
+        self.connection.execute_batch("VACUUM;")?;
+        Ok(all_gone)
+    }
+
     /// Delete a database for the indexedDB endpoint.
     fn delete_database(
         &mut self,
@@ -802,6 +829,19 @@ impl RegistryEngine for SqliteEngine {
     }
 }
 
+/// The last transaction of a closed database can hold its file for a moment.
+fn remove_directory(path: &str) -> bool {
+    for _ in 0..10 {
+        match std::fs::remove_dir_all(path) {
+            Ok(()) => return true,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return true,
+            Err(_) => thread::sleep(std::time::Duration::from_millis(50)),
+        }
+    }
+    warn!("Failed to delete a directory of the client storage");
+    false
+}
+
 pub trait ClientStorageThreadFactory {
     fn new(config_dir: Option<PathBuf>, temporary_storage: bool) -> Self;
 }
@@ -830,13 +870,19 @@ impl ClientStorageThreadFactory for ClientStorageThreadHandle {
         thread::Builder::new()
             .name("ClientStorageThread".to_owned())
             .spawn(move || {
-                // Keep temp_dir alive while the thread runs.
-                let _ = temp_dir;
-                let engine = SqliteEngine::new(storage_dir).unwrap_or_else(|error| {
+                // A pattern of only `_` would not move the directory into this thread.
+                let _temp_dir = temp_dir;
+                let engine = SqliteEngine::new(storage_dir.clone()).unwrap_or_else(|error| {
                     warn!("Failed to initialize ClientStorage engine into storage dir: {error:?}");
                     SqliteEngine::memory().unwrap()
                 });
-                ClientStorageThread::new(sender_clone, generic_receiver, engine).start();
+                let exit = ClientStorageThread::new(sender_clone, generic_receiver, engine).start();
+                if temporary_storage {
+                    let _ = std::fs::remove_dir_all(&storage_dir);
+                }
+                if let Some(sender) = exit {
+                    let _ = sender.send(());
+                }
             })
             .expect("Thread spawning failed");
 
@@ -866,7 +912,8 @@ where
         }
     }
 
-    pub fn start(&mut self) {
+    /// Run until the thread must exit, and return who waits for that.
+    pub fn start(mut self) -> Option<GenericSender<()>> {
         while let Ok(message) = self.receiver.recv() {
             match message {
                 ClientStorageThreadMessage::ObtainBottleMap {
@@ -951,12 +998,17 @@ where
                             .delete_service_worker_registration(&partition, &scope_url),
                     );
                 },
-                ClientStorageThreadMessage::Exit(sender) => {
-                    let _ = sender.send(());
-                    break;
+                ClientStorageThreadMessage::ClearAll(sender) => {
+                    let gone = self.engine.clear_all().unwrap_or_else(|error| {
+                        warn!("Could not clear the client storage: {error:?}");
+                        false
+                    });
+                    let _ = sender.send(gone);
                 },
+                ClientStorageThreadMessage::Exit(sender) => return Some(sender),
             }
         }
+        None
     }
 }
 

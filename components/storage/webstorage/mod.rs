@@ -99,6 +99,17 @@ impl StorageOrigins {
         self.origin_descriptors.values().cloned().collect()
     }
 
+    fn is_empty(&self) -> bool {
+        self.origin_descriptors.is_empty()
+    }
+
+    fn take_all(&mut self) -> Vec<ImmutableOrigin> {
+        std::mem::take(&mut self.origin_descriptors)
+            .into_values()
+            .filter_map(|descriptor| Some(ServoUrl::parse(&descriptor.name).ok()?.origin()))
+            .collect()
+    }
+
     fn take_origins_for_sites(&mut self, sites: &[String]) -> Vec<ImmutableOrigin> {
         // TODO: This can use `extract_if` once MSVR is bumbed (>=1.88)
 
@@ -283,6 +294,13 @@ impl WebStorageManager {
                 WebStorageThreadMsg::ClearDataForSites(sender, storage_type, sites) => {
                     self.clear_data_for_sites(storage_type, &sites);
                     let _ = sender.send(());
+                },
+                WebStorageThreadMsg::ClearAll(sender) => {
+                    self.session_data.clear();
+                    self.session_storage_origins = StorageOrigins::new();
+                    let origins = self.local_storage_origins.take_all();
+                    self.delete_local_storage(origins);
+                    let _ = sender.send(self.local_storage_origins.is_empty());
                 },
                 WebStorageThreadMsg::CollectMemoryReport(sender) => {
                     let reports = self.collect_memory_reports();
@@ -652,28 +670,23 @@ impl WebStorageManager {
             },
             WebStorageType::Local => {
                 let origins = self.local_storage_origins.take_origins_for_sites(sites);
-
-                if self.config_dir.is_some() {
-                    for origin in origins {
-                        self.environments.remove(&origin);
-
-                        let origin_location = self
-                            .get_origin_location(&origin)
-                            .expect("Should always be able to get origin location.");
-
-                        if let Err(error) = std::fs::remove_dir_all(&origin_location) {
-                            warn!("Failed to delete origin location: {:?}", error);
-                            self.local_storage_origins.ensure_origin_descriptor(&origin);
-                        }
-                    }
-
-                    self.save_local_storage_origins();
-                } else {
-                    for origin in origins {
-                        self.environments.remove(&origin);
-                    }
-                }
+                self.delete_local_storage(origins);
             },
         }
+    }
+
+    fn delete_local_storage(&mut self, origins: Vec<ImmutableOrigin>) {
+        for origin in origins {
+            self.environments.remove(&origin);
+
+            if let Some(origin_location) = self.get_origin_location(&origin) &&
+                let Err(error) = std::fs::remove_dir_all(&origin_location) &&
+                error.kind() != std::io::ErrorKind::NotFound
+            {
+                warn!("Failed to delete origin location: {:?}", error);
+                self.local_storage_origins.ensure_origin_descriptor(&origin);
+            }
+        }
+        self.save_local_storage_origins();
     }
 }

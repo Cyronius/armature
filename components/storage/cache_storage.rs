@@ -564,6 +564,10 @@ impl CacheStorageThreadFactory for CacheStorageThreadHandle {
                                 }
                             }
                         },
+                        CacheStorageThreadMessage::ClearAll(ack) => {
+                            partitions.clear();
+                            let _ = ack.send(());
+                        },
                         CacheStorageThreadMessage::Exit(ack) => {
                             partitions.clear();
                             let _ = ack.send(());

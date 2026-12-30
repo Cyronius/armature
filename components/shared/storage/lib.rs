@@ -10,7 +10,7 @@ use servo_url::ImmutableOrigin;
 
 use crate::cache_storage::CacheStorageThreadMessage;
 use crate::client_storage::{ClientStorageThreadHandle, ClientStorageThreadMessage};
-use crate::indexeddb::IndexedDBThreadMsg;
+use crate::indexeddb::{IndexedDBThreadMsg, SyncOperation};
 use crate::webstorage_thread::{OriginDescriptor, WebStorageThreadMsg, WebStorageType};
 
 pub mod cache_storage;
@@ -98,6 +98,34 @@ impl StorageThreads {
                 sites,
             ));
         let _ = receiver.recv();
+    }
+
+    /// Delete everything that sites stored, also what open pages use. This waits until it is
+    /// done, and returns false when a file could not be deleted.
+    pub fn clear_all(&self) -> bool {
+        let (web_sender, web_storage) = generic_channel::channel().unwrap();
+        let _ = self
+            .web_storage_thread
+            .send(WebStorageThreadMsg::ClearAll(web_sender));
+        let (databases_sender, databases) = generic_channel::channel().unwrap();
+        let _ = self
+            .idb_thread
+            .send(IndexedDBThreadMsg::Sync(SyncOperation::CloseAll(
+                databases_sender,
+            )));
+        let (caches_sender, caches) = generic_channel::channel().unwrap();
+        let _ = self
+            .cache_storage_thread
+            .send(CacheStorageThreadMessage::ClearAll(caches_sender));
+        // An open file cannot be deleted on every system.
+        let _ = databases.recv();
+        let _ = caches.recv();
+        let (files_sender, files) = generic_channel::channel().unwrap();
+        let _ = self
+            .client_storage_thread
+            .send(ClientStorageThreadMessage::ClearAll(files_sender));
+        let files_gone = files.recv().unwrap_or(false);
+        web_storage.recv().unwrap_or(false) && files_gone
     }
 }
 

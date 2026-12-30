@@ -366,5 +366,7 @@ pub enum ClientStorageThreadMessage {
         scope_url: ServoUrl,
         sender: GenericSender<Result<(), String>>,
     },
+    /// Delete the files and the records of every site. The answer is false when a file stays.
+    ClearAll(GenericSender<bool>),
     Exit(GenericSender<()>),
 }

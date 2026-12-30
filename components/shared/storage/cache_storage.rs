@@ -121,6 +121,8 @@ pub enum CacheStorageThreadMessage {
         callback: GenericCallback<CacheStorageThreadResponse>,
     },
     Release(StoragePartition, CacheId),
+    /// Delete the caches of every site.
+    ClearAll(GenericSender<()>),
     Exit(GenericSender<()>),
 }
 

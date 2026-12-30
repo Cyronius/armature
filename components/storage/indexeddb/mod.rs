@@ -2166,6 +2166,12 @@ impl IndexedDBManager {
                     request_id,
                 );
             },
+            SyncOperation::CloseAll(sender) => {
+                self.connection_queues.clear();
+                self.connections.clear();
+                self.databases.clear();
+                let _ = sender.send(());
+            },
             SyncOperation::Exit(_) => {
                 unreachable!("We must've already broken out of event loop.");
             },
