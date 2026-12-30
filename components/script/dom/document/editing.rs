@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use embedder_traits::{
     ClipboardAction, ClipboardSnapshot, EditingAction, EditingDirection, EditingMotion,
-    EmbedderMsg, InputEventResult, ModifySelection, MouseButton,
+    EmbedderMsg, InputEventResult, ModifySelection, MouseButton, shortcut_key,
 };
 use js::context::{JSContext, NoGC};
 use keyboard_types::{
@@ -799,7 +799,7 @@ pub(crate) fn editing_action_from_keyboard_event(
     event: &KeyboardTypesEvent,
 ) -> Option<EditingAction> {
     let mut modifiers = event.modifiers;
-    if let Some(action) = ShortcutMatcher::new(event.state, event.key.clone(), modifiers)
+    if let Some(action) = ShortcutMatcher::new(event.state, shortcut_key(event), modifiers)
         .shortcut(CMD_OR_CONTROL, 'A', || Some(EditingAction::SelectAll))
         .shortcut(CMD_OR_CONTROL, 'C', || {
             Some(EditingAction::Clipboard(ClipboardAction::Copy))

@@ -484,3 +484,58 @@ pub enum GamepadUpdateType {
     /// <https://www.w3.org/TR/gamepad/#dfn-represents-a-standard-gamepad-button>
     Button(usize, f64),
 }
+
+/// The key that a shortcut is matched with. Russian or Greek keyboards give their own letters and
+/// French ones give signs for digits, so there the place of the key on the keyboard counts.
+pub fn shortcut_key(event: &::keyboard_types::KeyboardEvent) -> Key {
+    let command = event
+        .modifiers
+        .intersects(Modifiers::CONTROL | Modifiers::META) &&
+        !event.modifiers.contains(Modifiers::ALT);
+    let Key::Character(typed) = &event.key else {
+        return event.key.clone();
+    };
+    if !command {
+        return event.key.clone();
+    }
+    let code = event.code.to_string();
+    let latin = if let Some(letter) = code.strip_prefix("Key") {
+        (!typed.is_ascii()).then(|| letter.to_lowercase())
+    } else if let Some(digit) = code.strip_prefix("Digit") {
+        // The keys for zoom are signs too.
+        (!event.modifiers.contains(Modifiers::SHIFT) && !matches!(typed.as_str(), "-" | "=" | "+"))
+            .then(|| digit.to_owned())
+    } else {
+        None
+    };
+    latin.map_or_else(|| event.key.clone(), Key::Character)
+}
+
+#[cfg(test)]
+mod shortcut_tests {
+    use keyboard_types::{Code, Key, KeyboardEvent, Modifiers};
+
+    use super::shortcut_key;
+
+    fn key(typed: &str, code: Code, modifiers: Modifiers) -> String {
+        let event = KeyboardEvent {
+            key: Key::Character(typed.into()),
+            code,
+            modifiers,
+            ..KeyboardEvent::default()
+        };
+        shortcut_key(&event).to_string()
+    }
+
+    #[test]
+    fn shortcuts_work_on_other_keyboards() {
+        let control = Modifiers::CONTROL;
+        assert_eq!(key("е", Code::KeyT, control), "t");
+        assert_eq!(key("&", Code::Digit1, control), "1");
+        assert_eq!(key("-", Code::Digit6, control), "-");
+        assert_eq!(key("a", Code::KeyQ, control), "a");
+        assert_eq!(key("ü", Code::BracketLeft, control), "ü");
+        assert_eq!(key("е", Code::KeyT, Modifiers::empty()), "е");
+        assert_eq!(key("€", Code::KeyE, control | Modifiers::ALT), "€");
+    }
+}
