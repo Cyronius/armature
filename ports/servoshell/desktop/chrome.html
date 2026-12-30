@@ -367,6 +367,7 @@
   body.classic #dialog { position: absolute; z-index: 7; max-width: 100vw; max-height: 100vh; overflow-y: auto; margin: 0; border: 1px solid var(--line-strong); border-radius: 0; background: var(--ground); box-shadow: none; }
   #appmenu { position: absolute; z-index: 8; width: 300px; max-height: calc(100vh - 100px); overflow-y: auto; padding: 4px; border: 1px solid var(--line-strong); background: var(--ground); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   @media (max-height: 560px) { #appmenu .row { height: 26px; } }
+  #appmenu.cut { border-bottom: 3px double var(--accent); }
   #appmenu hr { height: 1px; margin: 4px 0; border: 0; background: var(--line); }
   #appmenu:focus { outline: none; }
   #menu-button svg { width: 18px; height: 18px; }
@@ -1498,9 +1499,17 @@
     render();
     // With nothing typed, Enter should do no more than return to the tab you are on.
     const current = input.value ? -1 : rows.findIndex(row => row.current);
-    if (current > 0) { select(current); byId("row-" + current)?.scrollIntoView({block: "nearest"}); }
+    if (current > 0) select(current);
     // The list shows the current tab also when the address is chosen.
-    else if (name === "root" && pristine) byId("row-" + rows.findIndex(row => row.current))?.scrollIntoView({block: "nearest"});
+    const showCurrent = () => { if (current > 0 || (name === "root" && pristine)) byId("row-" + rows.findIndex(row => row.current))?.scrollIntoView({block: "nearest"}); };
+    showCurrent();
+    // The drawer gets its height a moment later, and only then is it clear what fits.
+    const openedAt = Date.now();
+    if (docked) addEventListener("resize", () => requestAnimationFrame(() => {
+      if (surface !== "bar" || view !== name || Date.now() - openedAt > 800) return;
+      byId("results").scrollTop = 0;
+      showCurrent();
+    }), {once: true});
     syncDialog();
     if (!focus) return;
     input.focus();
@@ -1546,6 +1555,8 @@
     nameBack = null;
     listTabs = false;
     orphan = quietBar = false;
+    // The keyboard goes to the page, also from a button beside the address.
+    if (byId("urlbar").contains(document.activeElement)) document.activeElement.blur();
     input.blur();
     forgetEditor();
     if (!classic && (pinned || home)) {
@@ -1913,7 +1924,7 @@
     // Where a file went is too long for a row, so the row says it is saved and its tip says where.
     const saved = status.startsWith("Saved to ");
     const opens = saved && transfer.path;
-    return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most < 24 ? (transfer.active ? 24 : failed ? 19 : most) : most),
+    return {icon: failed ? "reload" : opens ? "check" : "download", title: shortName(String(transfer.name), most < 24 ? (transfer.active ? 24 : failed ? 16 : most) : most),
       actions: transfer.active && transfer.url ? [{icon: "close", label: "Cancel " + transfer.name, shown: true, run: () => send("cancelDownload", {index})}] :
         transfer.active ? [] : [{icon: "close", label: "Remove " + transfer.name + " from this list", run: () => send("removeDownload", {index})}],
       key: failed ? (cancelled ? "Cancelled · Retry" : "Failed" + (most > 40 ? ", " + failure(status) : "") + " · Retry") : saved ? (most < 28 && transfer.bytes ? "" : "Saved") + (transfer.bytes ? (most < 28 ? "" : " · ") + fileSize(transfer.bytes) : "") : most > 40 ? status : status.replace(" received", ""), hint: transfer.name + "\n" + (opens ? status + " · Click to open" : status),
@@ -2238,7 +2249,7 @@
     const labels = [...element.querySelectorAll("button")].map(button => button.getAttribute("aria-label"));
     if (labels.length) {
       // A row's own name must not contain the names of its buttons.
-      element.setAttribute("aria-label", [row.waits && "Waits for your answer", row.title, (row.lead || "") + (row.sub || ""), row.count, row.reveal !== undefined && !/^Saved/.test(row.key) && "Saved", row.key !== "Enter" && row.key].filter(Boolean).join(", "));
+      element.setAttribute("aria-label", [row.waits && "Waits for your answer", row.title, (row.lead || "") + (row.sub || ""), row.count, row.open === false && "folded", row.reveal !== undefined && !/^Saved/.test(row.key) && "Saved", row.key !== "Enter" && row.key].filter(Boolean).join(", "));
       const state = row.open === undefined || position === undefined ? "" : row.open ? "Expanded. " : "Collapsed. ";
       element.setAttribute("aria-description", state + "Buttons: " + labels.join(", "));
     }
@@ -3974,7 +3985,7 @@
           chip.append(make("span", "chip-name", name), ...(group.folded ? [make("span", "chip-count", String(line.length))] : []));
           routeColours(chip, colour);
           chip.title = group.folded ? `Show the ${line.length === 1 ? "tab" : line.length + " tabs"} of ${name}` : `Fold ${name}`;
-          chip.setAttribute("aria-label", `Tab group ${name}, ${line.length === 1 ? "1 tab" : line.length + " tabs"}`);
+          chip.setAttribute("aria-label", `Tab group ${name}, ${line.length === 1 ? "1 tab" : line.length + " tabs"}${group.folded ? ", folded" : ""}`);
           chip.setAttribute("aria-expanded", String(!group.folded));
           chip.dataset.group = group.id;
           chip.onclick = () => { if (!suppressClick) foldGroup(ownGroup()); };
@@ -4148,6 +4159,8 @@
     byId("bookbar").hidden = !settings.bookmarksBar;
     document.body.classList.toggle("bookbar", Boolean(settings.bookmarksBar));
     byId("sidebar").hidden = !sideOpen();
+    // A hidden list loses its place, so it starts at the current tab again.
+    if (!sideOpen()) sideCurrent = sideDrawn = "";
     syncUrl();
     renderBookbar();
     renderSidebar();
@@ -4320,12 +4333,20 @@
     menu.setAttribute("role", quiet ? "group" : "menu");
     menu.setAttribute("aria-label", !at ? "Armature menu" : quiet ? "Notice" : at.id === "downloads" ? "Downloads" : "Actions");
     byId("menu-button").setAttribute("aria-expanded", String(!at));
+    markCut();
     report();
     if (quiet) return;
     send("focusChrome");
     // A menu opened with the pointer shows no focus ring until an arrow key is pressed.
     (keyboard ? menu.querySelector(".row") : menu)?.focus();
   }
+  // The engine draws no scrollbar, so the edge of a menu says that more rows are below.
+  function markCut() {
+    const menu = byId("appmenu");
+    menu.classList.toggle("cut", !menu.hidden && menu.scrollTop + menu.clientHeight < menu.scrollHeight - 6);
+  }
+  byId("appmenu").addEventListener("scroll", markCut);
+  addEventListener("resize", () => requestAnimationFrame(markCut));
   function fillMenu(list) {
     const menu = byId("appmenu");
     const held = heldIn(menu);

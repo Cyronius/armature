@@ -2976,6 +2976,12 @@ impl Chrome {
             self.navigate(view, tab.url.clone());
             return;
         }
+        // A new tab whose first load was stopped still shows that address.
+        let unsent = self.unsent.borrow().get(&view.id()).cloned();
+        if let Some(url) = unsent {
+            self.navigate(view, url);
+            return;
+        }
         let on_its_way = self.navigations.borrow().get(&view.id()).map(|navigation| {
             let target = navigation.asked.clone().or_else(|| navigation.link.clone());
             (navigation.by_page || navigation.step.is_some(), target)
@@ -3759,7 +3765,14 @@ impl Chrome {
                     let Some(url) = requested_url(&request, state)
                 {
                     focus_page(window);
-                    self.navigate(&view, url.into_url());
+                    let url = url.into_url();
+                    // The address of the page that is shown is not a new step in the history.
+                    if view.url().as_ref() == Some(&url) && !self.is_waiting(view.id()) {
+                        self.skipped_addresses.borrow_mut().remove(&url);
+                        self.reload(&view);
+                    } else {
+                        self.navigate(&view, url);
+                    }
                     window.set_needs_update();
                 }
             },

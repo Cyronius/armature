@@ -994,9 +994,12 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   file, and not on the same place.
 - **A bookmark that went:** the list of bookmarks offers the last five again under "Removed", in both layouts, until
   Armature closes. The notice in Classic offers only what went just now.
+- **Enter on the address of the page that is shown:** it loads the page again and adds no step to the history.
+- **A menu that does not fit:** a double line at its lower edge says that more rows are below.
 - **F6 with a notice open:** the key goes to the notice first, and then to the page.
 - **Back to a page that must load again:** it shows as a load, with its address and Stop. The page that is left stays
   silent until the other one is there.
+  A question that it asks meanwhile gets the answer Cancel, also when the person then stops the load.
   A step the other way takes it back, and a second step the same way skips the page that has not come.
 - **F5 while another page is on its way:** an address that was typed is asked for again. In any other case the page that is
   shown loads again, and the other one is dropped.
