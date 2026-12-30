@@ -88,7 +88,9 @@ pub enum EmbedderToConstellationMessage {
     WebDriverCommand(WebDriverCommandMsg),
     /// Reload a top-level browsing context.
     Reload(WebViewId),
-    /// End the process of the page of a [`WebView`], because the page does not answer.
+    /// Call back when every event loop with a document of this [`WebView`] has answered.
+    AskPage(WebViewId, GenericCallback<()>),
+    /// End the processes of a [`WebView`] that did not answer the last question.
     StopPage(WebViewId),
     /// A log entry, with the top-level browsing context id and thread name
     LogEntry(Option<ScriptEventLoopId>, Option<String>, LogEntry),

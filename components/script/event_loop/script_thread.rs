@@ -2000,6 +2000,14 @@ impl ScriptThread {
             ScriptThreadMessage::ReportCSSError(pipeline_id, filename, line, column, msg) => {
                 self.handle_css_error_reporting(pipeline_id, filename, line, column, msg)
             },
+            ScriptThreadMessage::AnswerConstellation(webview_id, pipeline_id) => {
+                let _ = ScriptToConstellationChan {
+                    sender: self.senders.pipeline_to_constellation_sender.clone(),
+                    webview_id,
+                    pipeline_id,
+                }
+                .send(ScriptToConstellationMessage::EventLoopAnswered);
+            },
             ScriptThreadMessage::Reload(pipeline_id) => self.handle_reload(cx, pipeline_id),
             ScriptThreadMessage::Resize(id, size, size_type) => {
                 self.handle_resize_message(id, size, size_type);

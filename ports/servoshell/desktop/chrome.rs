@@ -550,7 +550,7 @@ struct Silence {
     asked: bool,
     told: bool,
     /// Set when the page answers the question whether it still runs.
-    answered: Rc<Cell<bool>>,
+    answered: Arc<AtomicBool>,
 }
 
 impl Silence {
@@ -561,7 +561,7 @@ impl Silence {
             latest: event,
             asked: false,
             told: false,
-            answered: Rc::default(),
+            answered: Arc::default(),
         }
     }
 }
@@ -2477,7 +2477,7 @@ impl Chrome {
             let Some(view) = window.webview_by_id(*id).filter(|view| !view.is_dormant()) else {
                 return false;
             };
-            if silence.answered.get() {
+            if silence.answered.load(Ordering::Acquire) {
                 fine.push(*id);
                 return false;
             }
@@ -2507,8 +2507,11 @@ impl Chrome {
             true
         });
         for (view, answered) in ask {
-            // An error is an answer too.
-            view.evaluate_javascript("0", move |_| answered.set(true));
+            let proxy = self.proxy.clone();
+            view.ask_whether_page_runs(move || {
+                answered.store(true, Ordering::Release);
+                let _ = proxy.send_event(AppEvent::Waker(None));
+            });
         }
         for id in fine {
             self.close_silence_question(id);

@@ -103,6 +103,7 @@ impl MixedMessage {
                 ScriptThreadMessage::DispatchStorageEvent(id, ..) => Some(*id),
                 #[cfg(feature = "devtools")]
                 ScriptThreadMessage::ReportCSSError(id, ..) => Some(*id),
+                ScriptThreadMessage::AnswerConstellation(..) => None,
                 ScriptThreadMessage::Reload(id, ..) => Some(*id),
                 ScriptThreadMessage::PaintMetric(id, ..) => Some(*id),
                 ScriptThreadMessage::ExitFullScreen(id, ..) => Some(*id),

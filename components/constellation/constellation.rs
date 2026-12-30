@@ -555,6 +555,9 @@ pub struct Constellation<STF, SWF> {
     #[cfg(feature = "multiprocess")]
     closing_pipelines: FxHashMap<PipelineId, Instant>,
 
+    /// For each `WebView` that was asked, one document of each event loop that has not answered.
+    unanswered: FxHashMap<WebViewId, (Vec<PipelineId>, GenericCallback<()>)>,
+
     /// Event loops that the user stopped because they did not answer.
     #[cfg(feature = "multiprocess")]
     stopped_event_loops: HashSet<ScriptEventLoopId>,
@@ -825,6 +828,7 @@ where
                     closing_pipelines: Default::default(),
                     #[cfg(feature = "multiprocess")]
                     stopped_event_loops: Default::default(),
+                    unanswered: Default::default(),
                     private_session_used: false,
                     async_runtime: state.async_runtime,
                     event_loop_join_handles: Default::default(),
@@ -1014,9 +1018,25 @@ where
             return None;
         };
 
-        self.get_event_loop(registered_domain_name, &webview_id)
+        let event_loop = self
+            .get_event_loop(registered_domain_name, &webview_id)
             .ok()?
-            .upgrade()
+            .upgrade()?;
+        // An event loop whose documents all close can be one that hangs, and nothing can reach them.
+        #[cfg(feature = "multiprocess")]
+        {
+            let mut documents = self
+                .pipelines
+                .values()
+                .filter(|pipeline| pipeline.event_loop.id() == event_loop.id())
+                .peekable();
+            if documents.peek().is_some() &&
+                documents.all(|pipeline| self.closing_pipelines.contains_key(&pipeline.id))
+            {
+                return None;
+            }
+        }
+        Some(event_loop)
     }
 
     fn get_or_create_event_loop_for_new_pipeline(
@@ -1463,17 +1483,61 @@ where
         }
     }
 
+    /// A frame can hang while the rest of its page runs, so every event loop of the page is asked.
+    fn handle_ask_page(&mut self, webview_id: WebViewId, callback: GenericCallback<()>) {
+        let mut asked = HashSet::new();
+        let mut waiting = vec![];
+        for context in self.fully_active_browsing_contexts_iter(webview_id) {
+            if let Some(pipeline) = self.pipelines.get(&context.pipeline_id) &&
+                asked.insert(pipeline.event_loop.id()) &&
+                pipeline
+                    .event_loop
+                    .send(ScriptThreadMessage::AnswerConstellation(
+                        webview_id,
+                        pipeline.id,
+                    ))
+                    .is_ok()
+            {
+                waiting.push(pipeline.id);
+            }
+        }
+        if waiting.is_empty() {
+            let _ = callback.send(());
+            return;
+        }
+        self.unanswered.insert(webview_id, (waiting, callback));
+    }
+
+    fn handle_event_loop_answered(&mut self, pipeline_id: PipelineId) {
+        self.unanswered.retain(|_, (waiting, callback)| {
+            waiting.retain(|id| *id != pipeline_id);
+            if waiting.is_empty() {
+                let _ = callback.send(());
+            }
+            !waiting.is_empty()
+        });
+    }
+
     /// Stop a page that does not answer. Its tab then shows the crash page.
     fn handle_stop_page(&mut self, webview_id: WebViewId) {
         #[cfg(feature = "multiprocess")]
-        if let Some(event_loop_id) = self
-            .browsing_contexts
-            .get(&BrowsingContextId::from(webview_id))
-            .and_then(|context| self.pipelines.get(&context.pipeline_id))
-            .map(|pipeline| pipeline.event_loop.id())
         {
-            self.stopped_event_loops.insert(event_loop_id);
-            self.process_manager.end(event_loop_id);
+            let silent = match self.unanswered.remove(&webview_id) {
+                Some((silent, _)) => silent,
+                None => self
+                    .browsing_contexts
+                    .get(&BrowsingContextId::from(webview_id))
+                    .map(|context| context.pipeline_id)
+                    .into_iter()
+                    .collect(),
+            };
+            for pipeline_id in silent {
+                if let Some(pipeline) = self.pipelines.get(&pipeline_id) {
+                    let event_loop_id = pipeline.event_loop.id();
+                    self.stopped_event_loops.insert(event_loop_id);
+                    self.process_manager.end(event_loop_id);
+                }
+            }
         }
         #[cfg(not(feature = "multiprocess"))]
         let _ = webview_id;
@@ -1923,6 +1987,9 @@ where
             },
             EmbedderToConstellationMessage::Reload(webview_id) => {
                 self.handle_reload_msg(webview_id);
+            },
+            EmbedderToConstellationMessage::AskPage(webview_id, callback) => {
+                self.handle_ask_page(webview_id, callback)
             },
             EmbedderToConstellationMessage::StopPage(webview_id) => {
                 self.handle_stop_page(webview_id)
@@ -2421,6 +2488,9 @@ where
             // Notification that the new document is ready to become active
             ScriptToConstellationMessage::ActivateDocument => {
                 self.handle_activate_document_msg(webview_id, source_pipeline_id);
+            },
+            ScriptToConstellationMessage::EventLoopAnswered => {
+                self.handle_event_loop_answered(source_pipeline_id);
             },
             // Update pipeline url after redirections
             ScriptToConstellationMessage::SetFinalUrl(final_url) => {
@@ -3887,6 +3957,7 @@ where
         self.stop_unused_service_worker_managers();
         #[cfg(feature = "multiprocess")]
         self.closing_pipelines.remove(&pipeline_id);
+        self.handle_event_loop_answered(pipeline_id);
         self.private_session_used |= pipeline.event_loop.is_private();
         self.forget_private_session_when_over();
 

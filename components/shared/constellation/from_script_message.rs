@@ -1038,6 +1038,8 @@ pub enum ScriptToConstellationMessage {
     CreateAuxiliaryWebView(AuxiliaryWebViewCreationRequest),
     /// Mark a new document as active
     ActivateDocument,
+    /// The event loop of this document still runs.
+    EventLoopAnswered,
     /// Update the pipeline Url, which can change after redirections.
     SetFinalUrl(ServoUrl),
     /// Record the controller of the committed document.

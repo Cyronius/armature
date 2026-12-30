@@ -19,11 +19,11 @@ use embedder_traits::{
 };
 use euclid::{Scale, Size2D};
 use image::RgbaImage;
-use log::debug;
+use log::{debug, warn};
 use paint_api::WebViewTrait;
 use paint_api::rendering_context::RenderingContext;
 use servo_base::Epoch;
-use servo_base::generic_channel::GenericSender;
+use servo_base::generic_channel::{GenericCallback, GenericSender};
 use servo_base::id::WebViewId;
 use servo_config::pref;
 use servo_constellation_traits::{
@@ -660,6 +660,18 @@ impl WebView {
                 self.id(),
                 url_request,
             ))
+    }
+
+    /// Call back once every process with a part of this page has answered. The callback runs on
+    /// another thread, and never when a part of the page hangs.
+    pub fn ask_whether_page_runs(&self, callback: impl Fn() + Send + 'static) {
+        match GenericCallback::new(move |_| callback()) {
+            Ok(callback) => self
+                .servo()
+                .constellation_proxy()
+                .send(EmbedderToConstellationMessage::AskPage(self.id(), callback)),
+            Err(error) => warn!("Could not ask a page whether it runs: {error:?}"),
+        }
     }
 
     /// End the process of a page that does not answer. Every [`WebView`] with a document in that

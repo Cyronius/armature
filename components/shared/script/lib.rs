@@ -318,6 +318,8 @@ pub enum ScriptThreadMessage {
     /// Report an error from a CSS parser for the given pipeline
     #[cfg(feature = "devtools")]
     ReportCSSError(PipelineId, String, u32, u32, String),
+    /// Say that this event loop still runs.
+    AnswerConstellation(WebViewId, PipelineId),
     /// Reload the given page.
     Reload(PipelineId),
     /// Notifies the script thread about a new recorded paint metric.
