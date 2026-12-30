@@ -48,6 +48,17 @@ Functions the frontend has (all must survive a redesign):
   drawn by the interface itself, over `resources/resource_protocol/newtab.html`.
 - Classic only: bookmarks toolbar (Ctrl+Shift+B), sidebar with Tabs, Bookmarks and History panels.
 
+Confirmed on 2026-12-30:
+
+- **Extensions:** Armature aims to run extensions in the manifest format that Firefox uses. The first stage works with
+  a command line option and has no interface yet (`docs/armature/webextensions.md`).
+- **Read aloud:** a built-in reader comes after the extensions. It loads only on demand. It does not exist yet.
+- **Local connections:** a site from the internet asks before it reaches this computer or the local network. The user
+  can allow one site once or always. No switch allows every site.
+- **History expires** after a time that the user chooses in Settings. A page that is used again counts as new.
+- **Crashes:** a page that crashes costs only its own tab, and a crash leaves a log in the profile. The separate page
+  processes are the default on Windows and contain crashes, not attacks (`docs/armature/page-processes.md`).
+
 Technical constraints (from `ports/servoshell/desktop/chrome.rs`, `chrome.html`, `gui.rs`), as of the chromeless
 build of 2026-11-29 on branch `chromeless-shell`:
 
@@ -80,19 +91,17 @@ build of 2026-11-29 on branch `chromeless-shell`:
     commands) is part of every direction.
   - **Confirmed:** no floating island.
   - **Preferred:** nothing on screen at rest; the page fills the window and the interface is called up by one key
-    or by moving to a corner, which brings up the Armature mark and everything behind it. The key and the corner
-    are undecided.
+    or by moving to a corner, which brings up the Armature mark and everything behind it. The key
+    was settled on 2026-12-30: see below.
   - **Preferred:** tabs as Lines (a tab remembers which tab opened it), with tab groups added.
-  - **Under reconsideration, not confirmed:** tabs on the left as the only placement, dropping tabs on top. The
-    build proceeds on that assumption, and on Alt tapped alone as the key.
 - Confirmed later on 2026-11-29, after the second round:
   - Calling the interface opens a drawer on the left that holds the tabs as Lines with groups. The Command Bar is
     built first and the drawer stands on it.
   - The drawer can be resized by the user, down to a minimum width and up, and keeps the width it was left at.
   - A new tab or a new window shows a board of masonry tiles. The user chooses which widgets are on it, where each
     sits and how big it is. Named for later: an AI box, weather, news.
-- Built on 2026-11-29 on two assumptions the user has seen and not contradicted, neither confirmed in words: tabs
-  live on the left only (the top placement and its setting are gone), and Alt tapped alone is the key.
+- Built on 2026-11-29 and **confirmed** on 2026-12-30, for Chromeless: tabs live on the left only, and Alt tapped alone
+  opens the interface. Classic keeps its tabs on top.
 - Decided on 2026-12-13, reversing "nothing on screen at rest" as the default:
   - **Confirmed:** a traditional interface, friendly in the way Firefox is, is the default layout ("Classic"): tabs
     on top, a toolbar with back, forward, reload, a centred address field, downloads and one menu, an optional
@@ -114,3 +123,12 @@ build of 2026-11-29 on branch `chromeless-shell`:
 4. Usable cold, fast for the expert: every function reachable by pointer and by keyboard.
 5. One place for everything else: the menu at the right of the toolbar (the drawer, in Chromeless).
 6. The person chooses the look. Themes change colour only; layout and behaviour stay the same in all of them.
+7. Minimal resources. Armature uses as little memory and processor time as it can. Rare features (AI, WebNN, fonts,
+   codecs, extensions) load only when they are needed and can be unloaded again.
+
+## Accessibility & Inclusion
+
+- WCAG AA is the required level, in every theme: 4.5:1 for text, 3:1 for control edges and marks.
+- Every function works with the keyboard alone.
+- The interface and the pages give the system their accessibility tree, so that a screen reader can read them
+  (`docs/armature/accessibility.md` lists what is missing).
