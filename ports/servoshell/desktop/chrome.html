@@ -1347,11 +1347,14 @@
     // The tab in front goes last, so that no other tab of the list comes to the front and loads.
     for (const tab of [...list.filter(tab => tab.id !== last), ...front]) send("closeTab", {tab: tab.id, batch});
     if (browser.privacy || list.length < 2 || list.length >= tabs.length) return;
-    if (!classic) setTimeout(() => { tagNote = `${list.length} tabs closed, Ctrl+Shift+T opens them`; showNote(true); }, 300);
+    // Empty tabs and Settings do not come back.
+    const back = list.filter(tab => [tab.pending, tab.bound, tab.url].some(url => /^(https?|file):/.test(url || ""))).length;
+    const some = back === list.length ? "them" : `${back} of them`;
+    if (!classic) setTimeout(() => { tagNote = `${list.length} tabs closed` + (back ? `, Ctrl+Shift+T opens ${some}` : ""); showNote(true); }, 300);
     else setTimeout(() => {
       // The empty address field of a new tab would hold the notice back, and letters open the field again.
       if (home && surface === "bar" && view === "root" && !input.value) closeBar(false);
-      quietMenu([{label: `${list.length} tabs closed`}, {icon: "undo", title: "Open them again", key: "Ctrl+Shift+T", run: () => send("reopenTab")}], "tabsClosed");
+      quietMenu([{label: `${list.length} tabs closed`}, back && {icon: "undo", title: `Open ${some} again`, key: "Ctrl+Shift+T", run: () => send("reopenTab")}].filter(Boolean), "tabsClosed");
     }, 300);
   }
   let closesNext = null;
@@ -1469,7 +1472,7 @@
     if (name === "find" && view === "find" && surface === "bar" && input.value) { input.focus(); input.select(); return; }
     if (classic) closeMenu(false);
     nameBack = classic && ["rename", "renameBookmark"].includes(name) ? wayBack(document.activeElement) || menuBack : null;
-    if (name !== "root") keepDraft(); else keepName();
+    if (name !== "root" || (tabs && !listTabs)) keepDraft(); else keepName();
     if (surface === "bar" && view === "closing" && name !== "closing") send("keepOpen");
     // A list that opens again starts at the row that is chosen in it.
     if (surface !== "bar") rowsDrawn = "";
@@ -1794,19 +1797,20 @@
   // A bookmark that goes says so and can come back, since one key press is enough to lose it.
   let goneBookmarks = [], goneAt = 0, goneNow = 0;     // the newest first
   const putBackRows = most => goneBookmarks.slice(0, most).map(gone => ({icon: "undo", title: `Put back “${seen(gone.entry.title) || hostOf(gone.entry.url) || gone.entry.url}”`, run: () => {
+    if (goneBookmarks.indexOf(gone) < goneNow) goneNow--;
     goneBookmarks = goneBookmarks.filter(other => other !== gone);
     send("restoreBookmark", {url: gone.entry.url, title: gone.entry.title, at: gone.at});
   }}));
   function bookmarkGone(entry, at) {
     // The notice of Classic offers what went while it was there.
-    goneNow = Date.now() - goneAt > 6000 ? 1 : Math.min(5, goneNow + 1);
+    goneNow = Date.now() - goneAt > 6000 ? 1 : goneNow + 1;
     goneAt = Date.now();
     goneBookmarks = [{entry, at}, ...goneBookmarks.filter(gone => gone.entry.url !== entry.url)].slice(0, 5);
     // The open list offers it again, so it stays for the next one.
     if (!classic && surface === "bar" && view === "bookmarks") { announce("Bookmark removed"); render(); return; }
     if (!classic) { tagNote = "Bookmark removed, Ctrl+B can put it back"; showNote(); return; }
     renderSidebar();
-    quietMenu([{label: goneNow > 1 ? `${goneNow} bookmarks removed` : "Bookmark removed"}, ...putBackRows(goneNow)], "removed");
+    quietMenu([{label: goneNow > 1 ? `${goneNow} bookmarks removed` + (goneNow > 5 ? ", the last 5 can come back" : "") : "Bookmark removed"}, ...putBackRows(goneNow)], "removed");
   }
   function removeBookmark(entry) {
     const at = (browser.bookmarks || []).findIndex(other => other.url === entry.url);
@@ -1829,6 +1833,10 @@
     const url = withoutLogin(active()?.url || ""), at = (browser.bookmarks || []).findIndex(entry => entry.url === url);
     if (at >= 0) { if (classic) closeBar(); removeBookmark(browser.bookmarks[at]); return; }
     if (quietShown && menuAt?.id === "removed") closeMenu(false);
+    if (goneBookmarks.some(gone => gone.entry.url === url)) {
+      goneBookmarks = goneBookmarks.filter(gone => gone.entry.url !== url);
+      goneNow = 0;
+    }
     send("bookmark");
     if (!classic) { tagNote = browser.bookmarked ? "Bookmark removed" : "Bookmarked"; showNote(); }
   }
@@ -2067,12 +2075,11 @@
       const at = lines.findIndex(row => row.current);
       if (again || at >= barShown || (at >= 0 && at < barFrom)) [barFrom, barShown] = around(at, lines.length);
       if (barFrom) list.push({icon: "up", title: `Show more (${barFrom} before)`, kind: "more", run: () => {
-        const more = Math.min(LIST_STEP, barFrom);
-        barFrom -= more;
+        const last = lines[barFrom - 1];
+        barFrom -= Math.min(LIST_STEP, barFrom);
         rowsFor = "";
-        selected = barFrom ? more : more - 1;
         render();
-        byId("row-" + selected)?.scrollIntoView({block: "nearest"});
+        select(rows.findIndex(row => row.kind === last.kind && row.close === last.close && row.group === last.group));
       }});
       list.push(...lines.slice(barFrom, barShown));
       moreRow(lines);
@@ -2667,7 +2674,12 @@
     }
     // A focused button takes its own Enter, except the site button, whose card is open under it.
     if (event.key === "Enter" && event.target instanceof HTMLButtonElement && !(view === "site" && event.target === byId("site"))) return;
-    if (step) {
+    const last = rows.length - 1, far = {PageDown: selected + 10, PageUp: selected - 10, ...!input.value && {Home: 0, End: last}}[event.key];
+    if (far !== undefined && rows.length && event.target === input) {
+      event.preventDefault();
+      rowPicked = true;
+      select(Math.max(0, Math.min(far, last)));
+    } else if (step) {
       event.preventDefault();
       rowPicked = rows.length > 0;
       if (rows.length) select(selected < 0 ? (step > 0 ? 0 : rows.length - 1) : (selected + step + rows.length) % rows.length);
@@ -2686,6 +2698,7 @@
     } else if (event.key === "Delete" && !input.value && rowPicked) {
       const remove = rows[selected]?.actions?.find(action => action.label?.startsWith("Remove"));
       if (remove) { event.preventDefault(); if (!event.repeat) remove.run(); }
+      else if (rows[selected]?.kind === "station") { event.preventDefault(); if (!event.repeat) send("closeTab", {tab: rows[selected].close}); }
     }
   });
   // ---- the keyboard's way round: every control in turn, then out to the page
@@ -4250,12 +4263,12 @@
     return [
       {icon: "reload", title: "Reload tab", run: () => send("reload", {tab: tab.id})},
       ...(classic && group ? [[-1, "back", "left"], [1, "forward", "right"]] : []).filter(([step]) => drawnTabs(group)[drawnTabs(group).findIndex(other => other.id === tab.id) + step])
-        .map(([step, icon, side]) => ({icon, title: `Move tab ${side}`, key: "Ctrl+Shift+Pg" + (step < 0 ? "Up" : "Dn"), run: () => shiftTab(tab.id, step)})),
+        .map(([step, icon, side]) => ({icon, title: `Move tab ${side}`, key: tab.active ? "Ctrl+Shift+Pg" + (step < 0 ? "Up" : "Dn") : undefined, run: () => shiftTab(tab.id, step)})),
       ...groups.filter(other => other !== group && !isPlain(other)).map(other => ({icon: "right", title: `Move to ${groupName(other)}`, run: () => moveTab(tab.id, other.id)})),
       canSplit(tab.id) && {icon: "route", title: classic ? "Move to a new group" : "Move to a new line", run: () => moveToNewLine(tab.id)},
       classic && group && !isPlain(group) && {icon: "undo", title: "Remove from group", run: () => moveTab(tab.id, plainGroup())},
       {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
-      {icon: "close", title: "Close tab", key: "Ctrl+W", run: () => send("closeTab", {tab: tab.id})},
+      {icon: "close", title: "Close tab", key: tab.active ? "Ctrl+W" : undefined, run: () => send("closeTab", {tab: tab.id})},
       others.length > 0 && {icon: "close", title: "Close other tabs", run: () => closeTogether(others)},
       canReopen() && {icon: "undo", title: reopenLabel(), key: "Ctrl+Shift+T", run: () => send("reopenTab")},
     ].filter(row => row !== false && row !== undefined);
@@ -4624,6 +4637,15 @@
       if (stepIntoRow(event)) return;
       if (event.key === "Delete" && row) { event.preventDefault(); if (!event.repeat) (target.querySelector('.act[aria-label^="Remove"]') || target.matches(".station") && target.querySelector(".close:not(.act)"))?.click(); return; }
       const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
+      const far = row && {PageDown: 10, PageUp: -10, Home: -Infinity, End: Infinity}[event.key];
+      if (far) {
+        event.preventDefault();
+        if (far > 0) sideMore(); else sideEarlier();
+        const all = [...side.querySelectorAll(".side-list .row")], next = all[Math.max(0, Math.min(all.indexOf(target) + far, all.length - 1))];
+        next?.focus();
+        next?.scrollIntoView?.({block: "nearest"});
+        return;
+      }
       if (!step || (target !== field && !row)) return;
       event.preventDefault();
       if (step > 0 && row && !target.nextElementSibling) sideMore();
@@ -4699,9 +4721,9 @@
       list.append(...all.slice(sideShown, sideShown + LIST_STEP).map(drawRow));
       sideShown += LIST_STEP;
     };
-    sideEarlier = () => {
+    sideEarlier = (count = LIST_STEP) => {
       if (!sideFrom) return;
-      const from = Math.max(0, sideFrom - LIST_STEP), tall = list.scrollHeight, top = list.scrollTop;
+      const from = Math.max(0, sideFrom - count), tall = list.scrollHeight, top = list.scrollTop;
       list.prepend(...all.slice(from, sideFrom).map(drawRow));
       sideFrom = from;
       list.scrollTop = top + list.scrollHeight - tall;
@@ -4716,6 +4738,11 @@
     if (!filtered) sideCurrent = active()?.id;
     if (keep && held) keep(held() || byId("side-filter"));
     if (scrolledAway) list.scrollTop = scroll;
+    // Rows that wait for a scroll need a list that can scroll, in both directions.
+    if (list.scrollTop < 100) sideEarlier(20);
+    while (list.clientHeight && list.scrollHeight <= list.clientHeight + 100 && (sideFrom || sideShown < all.length)) {
+      if (sideShown < all.length) sideMore(); else sideEarlier();
+    }
   }
   // ==== end sidebar ====
 
@@ -5283,7 +5310,8 @@
   }
   function keepName() {
     const name = input.value.trim();
-    if (surface !== "bar" || pristine || !name) return;
+    // A name that was only offered is not the person's choice.
+    if (surface !== "bar" || pristine || !name || input.value === opened) return;
     if (view === "rename" && groups.includes(renaming)) nameGroup(renaming, name);
     if (view === "renameBookmark" && name !== bookmarkRenamed.title) send("renameBookmark", {url: bookmarkRenamed.url, title: cut(name, 200)});
   }
@@ -5291,7 +5319,7 @@
   function keepDraft() {
     const tab = active();
     keepName();
-    if (tab && surface === "bar" && view === "root" && !pristine && !commandRuns && input.value.trim()) drafts.set(tab.id, {url: tab.url, loads: tab.loads, text: input.value});
+    if (tab && surface === "bar" && view === "root" && !listTabs && !pristine && !commandRuns && input.value.trim()) drafts.set(tab.id, {url: tab.url, loads: tab.loads, text: input.value});
   }
   let tabCount = 0;
   let drawnCount = 0, waitingCount = 0;
@@ -5321,14 +5349,14 @@
     if (moved && classic) {
       if (view === "edit") send("focusChrome");
       else {
-        if (surface === "bar" && view === "root" && !pristine && input.value.trim() && left) drafts.set(left.id, {url: left.url, loads: left.loads, text: input.value});
+        if (surface === "bar" && view === "root" && !listTabs && !pristine && input.value.trim() && left) drafts.set(left.id, {url: left.url, loads: left.loads, text: input.value});
         keepName();
         closeBar(false);
         closeMenu(false);
       }
     }
     if (moved && !classic && (surface === "bar" || boardHome()) && view === "root" && !pristine && input.value.trim() && left) {
-      drafts.set(left.id, {url: left.url, loads: left.loads, text: input.value});
+      if (!listTabs) drafts.set(left.id, {url: left.url, loads: left.loads, text: input.value});
       input.value = "";
       if (pinned && surface === "bar") openBar("root", {dock: true, focus: document.activeElement === input}); else closeBar(false);
     } else if (moved && !classic && surface === "bar" && !pinned && (left || home)) {
@@ -5450,7 +5478,10 @@
     browser = state;
     document.body.classList.toggle("privacy", Boolean(state.privacy));
     const [width, height] = state.window || [];
+    const wide = !narrowSide();
     windowWidth = width || windowWidth;
+    // A window that gets narrow keeps its page, and the sidebar comes back with the room.
+    if (wide && narrowSide()) sideShut = true;
     if (noticeSoon && state.downloads?.some(transfer => transfer.active)) setTimeout(noticeDownload, 0, true);
     if (!ownSide()) sideShut = !settings.sidebar;
     windowHeight = height || windowHeight;
@@ -5587,6 +5618,12 @@
       if (classic) quietMenu([{label: `${words}: ${target}`}, {icon: "close", title: "Close this notice", run: () => {}}], "otherApp", 12000);
       else { tagNote = words; showNote(true); }
       announce(`${words}: ${target}`);
+    }
+    else if (name.startsWith("fileRefused:")) {
+      const words = `Could not open “${shortName(seen(name.slice(12)))}”`;
+      if (classic) quietMenu([{label: words}, {icon: "close", title: "Close this notice", run: () => {}}], "otherApp", 12000);
+      else { tagNote = words; showNote(true); }
+      announce(words);
     }
     else if (name === "pageFills" || name === "pageLeaves") pageFills(name === "pageFills");
     else if (name === "findNext" || name === "findPrevious") findAgain(name === "findPrevious");

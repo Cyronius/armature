@@ -1065,7 +1065,15 @@ impl BrowserData {
                 // An address that is on its way is not lost either.
                 let awaited = headed.and_then(|headed| headed.chrome().as_ref()?.awaits(id));
                 let entry = match awaited {
-                    Some(url) if entry.as_ref().is_none_or(|tab| tab.url != url) => {
+                    // The engine has already moved in the history, whose page is still the old one.
+                    Some((url, true)) => entry.map(|tab| {
+                        Rc::new(SavedTab {
+                            url,
+                            title: None,
+                            ..(*tab).clone()
+                        })
+                    }),
+                    Some((url, false)) if entry.as_ref().is_none_or(|tab| tab.url != url) => {
                         let past = entry.map(|tab| {
                             let mut past = tab.past.clone();
                             past.push(tab.url.clone());
@@ -1399,8 +1407,8 @@ struct Navigation {
     asked: Option<Url>,
     /// Whether the page asked for it. Such an address stays out of the field until it answers.
     by_page: bool,
-    /// Whether it is a step in the history, to a page that must load again.
-    by_step: bool,
+    /// For a step in the history to a page that must load again: how far, below zero for back.
+    step: Option<isize>,
     /// The link that started it.
     link: Option<Url>,
     /// Whether the page the tab was on still loaded.
@@ -1562,26 +1570,22 @@ fn failed_transfer(status: &str) -> Value {
 }
 
 /// Hand a file or folder to the desktop's default application for it.
-#[cfg(target_os = "windows")]
-fn open_with_desktop(path: &std::path::Path) {
-    let target = path.to_owned();
-    shell_open(path.as_os_str(), move |opened| {
-        if !opened {
-            log::warn!("Could not open {}", target.display());
-        }
-    });
-}
-
-/// Hand a file or folder to the desktop's default application for it.
 #[cfg(not(target_os = "windows"))]
-fn open_with_desktop(path: &std::path::Path) {
+fn open_with_desktop(path: &std::path::Path) -> bool {
     #[cfg(target_os = "macos")]
     let program = "open";
     #[cfg(not(target_os = "macos"))]
     let program = "xdg-open";
-    if let Err(error) = std::process::Command::new(program).arg(path).spawn() {
-        log::warn!("Could not open {}: {error}", path.display());
-    }
+    std::process::Command::new(program)
+        .arg(path)
+        .spawn()
+        .is_ok()
+}
+
+/// The words for the interface when no app of the system takes a link.
+fn no_app(url: &Url) -> String {
+    let address: String = url.as_str().chars().take(LABEL_LIMIT).collect();
+    format!("otherApp:{address}")
 }
 
 /// Open a path or a link as the Windows desktop does, and say later whether that worked.
@@ -1601,6 +1605,7 @@ pub(crate) fn shell_open(target: &std::ffi::OsStr, done: impl FnOnce(bool) + Sen
     let thread = std::thread::Builder::new().name("DesktopOpen".to_owned());
     let started = thread.spawn(move || {
         const SW_SHOWNORMAL: i32 = 1;
+        const CANCELLED: i32 = 1223;
         // SAFETY: Both strings end in a null and live until the call returns, and COM is left as often
         // as it was entered.
         let opened = unsafe {
@@ -1614,7 +1619,9 @@ pub(crate) fn shell_open(target: &std::ffi::OsStr, done: impl FnOnce(bool) + Sen
                 nShow: SW_SHOWNORMAL,
                 ..std::mem::zeroed()
             };
-            let opened = ShellExecuteExW(&mut info) != 0;
+            // A person who closes the choice of an app has their answer.
+            let opened = ShellExecuteExW(&mut info) != 0 ||
+                std::io::Error::last_os_error().raw_os_error() == Some(CANCELLED);
             if entered {
                 CoUninitialize();
             }
@@ -1701,8 +1708,9 @@ pub(crate) struct Chrome {
     loads: RefCell<HashMap<WebViewId, u32>>,
     /// Tabs that go back (or forward) as soon as the engine knows their restored history.
     late_steps: RefCell<HashMap<WebViewId, bool>>,
-    /// Steps in the history that the engine has not begun: whether back, and where from and to.
-    steps: RefCell<HashMap<WebViewId, VecDeque<(bool, Option<Url>, Option<Url>)>>>,
+    /// Steps in the history that the engine has not begun: how far, below zero for back, and where
+    /// from and to.
+    steps: RefCell<HashMap<WebViewId, VecDeque<(isize, Option<Url>, Option<Url>)>>>,
     /// Addresses that were files, so a step forward to them has no page to show.
     skipped_addresses: RefCell<HashSet<Url>>,
     /// Tabs that go back from a page for a file: its address and the one they return to.
@@ -1764,8 +1772,8 @@ pub(crate) struct Chrome {
     profile_replies: Receiver<Value>,
     profile_sender: Sender<Value>,
     proxy: EventLoopProxy<AppEvent>,
-    /// Links that no app of the system took, until the interface says so.
-    no_app: Arc<Mutex<Vec<Url>>>,
+    /// What the interface has to say about files and links that no app of the system took.
+    refused: Arc<Mutex<Vec<String>>>,
     /// Dialogs pages have open, oldest first, each with the number the interface answers it by.
     dialogs: RefCell<Vec<(u64, WebViewId, PageDialog)>>,
     next_dialog: Cell<u64>,
@@ -1884,7 +1892,7 @@ impl Chrome {
             profile_replies,
             profile_sender,
             proxy,
-            no_app: Arc::default(),
+            refused: Arc::default(),
             dialogs: RefCell::new(Vec::new()),
             next_dialog: Cell::new(1),
             messages_shown: RefCell::default(),
@@ -2223,7 +2231,7 @@ impl Chrome {
             .borrow_mut()
             .get_mut(&view.id())
             .and_then(VecDeque::pop_front);
-        if let Some((_, from, Some(target))) = step &&
+        if let Some((steps, from, Some(target))) = step &&
             from == view.url() &&
             from.as_ref() != Some(&target)
         {
@@ -2234,14 +2242,39 @@ impl Chrome {
                     from,
                     asked: Some(target),
                     by_page: false,
-                    by_step: true,
+                    step: Some(steps),
                     link: None,
                     unfinished: view.load_status() != LoadStatus::Complete,
                 },
             );
-        } else if !self.is_waiting(view.id()) {
+            return;
+        }
+        // A page that is still in memory comes back at once, and no load reports it.
+        let mut navigations = self.navigations.borrow_mut();
+        if navigations
+            .get(&view.id())
+            .is_some_and(|navigation| navigation.step.is_some() && navigation.asked == view.url())
+        {
+            navigations.remove(&view.id());
+            self.asked_pages.borrow_mut().insert(view.id().to_string());
+        }
+        drop(navigations);
+        if !self.is_waiting(view.id()) {
             self.arrive(view.id());
         }
+    }
+
+    /// Whether a message comes from the page that the user leaves, while the next one is on its way.
+    pub(crate) fn leaves_source_of(&self, view: &WebView, control: EmbedderControlId) -> bool {
+        self.navigations
+            .borrow()
+            .get(&view.id())
+            .is_some_and(|navigation| {
+                !navigation.by_page &&
+                    navigation.from == view.url() &&
+                    navigation.asked != navigation.from
+            }) &&
+            view.shows_source_of(control)
     }
 
     pub(crate) fn dismiss_dialogs_for(&self, webview: WebViewId) {
@@ -2329,7 +2362,7 @@ impl Chrome {
             if let PageDialog::App(url, _) = &dialog &&
                 response["accept"] == true
             {
-                self.open_in_app(url);
+                self.open_outside(url.as_str().as_ref(), no_app(url));
             }
             if let Some(dialog) = dialog.respond(response) {
                 self.dialogs
@@ -2343,8 +2376,8 @@ impl Chrome {
         for request in self.messages.requests.take() {
             self.handle_request(window, state, request);
         }
-        for url in std::mem::take(&mut *self.no_app.lock().unwrap()) {
-            self.say_no_app(&url);
+        for refusal in std::mem::take(&mut *self.refused.lock().unwrap()) {
+            self.open_panel(&refusal);
         }
         // The inline script can announce readiness before the constellation activates its
         // pipeline. Wait until the WebView has finished loading before evaluating a reply.
@@ -2368,7 +2401,7 @@ impl Chrome {
                         from: None,
                         asked: Some(url.clone()),
                         by_page: false,
-                        by_step: false,
+                        step: None,
                         link: None,
                         unfinished: false,
                     });
@@ -2829,13 +2862,18 @@ impl Chrome {
             let saved =
                 stopped.or_else(|| self.tab_history.borrow().get(&view.id()).cloned().flatten());
             let past = saved.as_ref().map(|tab| tab.past.clone());
+            let step = self.awaits(view.id()).is_some_and(|(_, step)| step);
+            let future = saved
+                .as_ref()
+                .filter(|_| step)
+                .map(|tab| tab.future.clone());
             let tab = saved.filter(|tab| tab.url == url).unwrap_or_else(|| {
                 let mut past = past.unwrap_or_default();
-                past.extend(shown.filter(|shown| *shown != url));
+                past.extend(shown.filter(|shown| !step && *shown != url));
                 Rc::new(SavedTab {
                     url,
                     past,
-                    future: Vec::new(),
+                    future: future.unwrap_or_default(),
                     title: None,
                     closed: None,
                 })
@@ -2938,6 +2976,21 @@ impl Chrome {
             self.navigate(view, tab.url.clone());
             return;
         }
+        let on_its_way = self.navigations.borrow().get(&view.id()).map(|navigation| {
+            let target = navigation.asked.clone().or_else(|| navigation.link.clone());
+            (navigation.by_page || navigation.step.is_some(), target)
+        });
+        if let Some((by_page, Some(target))) = on_its_way &&
+            let Some(shown) = view.url() &&
+            shown != target
+        {
+            // The address that the user typed is asked for again. Another page gives way to the one that is here.
+            if !by_page || matches!(shown.scheme(), "about" | "servo") {
+                self.navigate(view, target);
+                return;
+            }
+            self.stop(view);
+        }
         self.leave_page(view.id());
         self.messages_shown.borrow_mut().remove(&view.id());
         self.navigations
@@ -2948,7 +3001,7 @@ impl Chrome {
                 from: view.url(),
                 asked: view.url(),
                 by_page: false,
-                by_step: false,
+                step: None,
                 link: None,
                 unfinished: view.load_status() != LoadStatus::Complete,
             });
@@ -2973,7 +3026,7 @@ impl Chrome {
                 from: view.url(),
                 asked: Some(url.clone()),
                 by_page: false,
-                by_step: false,
+                step: None,
                 link: None,
                 unfinished: view.load_status() != LoadStatus::Complete,
             },
@@ -3009,25 +3062,33 @@ impl Chrome {
         }
     }
 
-    /// Hand a link to the app that the system has for it.
-    fn open_in_app(&self, url: &Url) {
+    /// Hand a file, a folder or a link to the app that the system has for it. When there is none, the
+    /// interface shows `refusal`.
+    fn open_outside(&self, target: &std::ffi::OsStr, refusal: String) {
         #[cfg(target_os = "windows")]
         {
-            let (refused, proxy, link) = (self.no_app.clone(), self.proxy.clone(), url.clone());
-            shell_open(url.as_str().as_ref(), move |opened| {
+            let (refused, proxy) = (self.refused.clone(), self.proxy.clone());
+            shell_open(target, move |opened| {
                 if !opened {
-                    refused.lock().unwrap().push(link);
+                    refused.lock().unwrap().push(refusal);
                     let _ = proxy.send_event(AppEvent::Waker(None));
                 }
             });
         }
         #[cfg(not(target_os = "windows"))]
-        open_with_desktop(std::path::Path::new(url.as_str()));
+        if !open_with_desktop(std::path::Path::new(target)) {
+            self.open_panel(&refusal);
+        }
+    }
+
+    fn open_file(&self, path: &std::path::Path) {
+        let name = path.file_name().unwrap_or(path.as_os_str());
+        let name: String = name.to_string_lossy().chars().take(LABEL_LIMIT).collect();
+        self.open_outside(path.as_os_str(), format!("fileRefused:{name}"));
     }
 
     fn say_no_app(&self, url: &Url) {
-        let address: String = url.as_str().chars().take(LABEL_LIMIT).collect();
-        self.open_panel(&format!("otherApp:{address}"));
+        self.open_panel(&no_app(url));
     }
 
     /// A page starts a navigation of its tab. Returns whether it may go on.
@@ -3067,7 +3128,7 @@ impl Chrome {
                 from: view.url(),
                 asked: None,
                 by_page: true,
-                by_step: false,
+                step: None,
                 link: Some(url.clone()),
                 unfinished: view.load_status() != LoadStatus::Complete,
             },
@@ -3089,10 +3150,12 @@ impl Chrome {
         self.navigations.borrow().contains_key(&id)
     }
 
-    /// The address the tab goes to next, as far as the user asked for it.
-    fn awaits(&self, id: WebViewId) -> Option<Url> {
+    /// The address the tab goes to next, as far as the user asked for it, and whether it is a step in the history.
+    fn awaits(&self, id: WebViewId) -> Option<(Url, bool)> {
         let navigations = self.navigations.borrow();
-        web_url(navigations.get(&id)?.asked.as_ref()?.as_str())
+        let navigation = navigations.get(&id)?;
+        let url = web_url(navigation.asked.as_ref()?.as_str())?;
+        Some((url, navigation.step.is_some()))
     }
 
     /// Keep the tab on its page although another one is on its way.
@@ -3167,13 +3230,28 @@ impl Chrome {
             self.late_steps.borrow_mut().insert(view.id(), back);
             return;
         }
+        if !back && self.file_is_next(view.id()) {
+            return;
+        }
+        let queued = self.steps.borrow().get(&view.id()).cloned();
+        let queued = queued.unwrap_or_default();
+        let on_its_way = self
+            .navigations
+            .borrow()
+            .get(&view.id())
+            .and_then(|n| n.step);
+        let step = if back { -1 } else { 1 };
+        let steps = step + on_its_way.filter(|_| queued.is_empty()).unwrap_or(0);
+        // The way back from a page that has not come yet is to stay.
+        if steps == 0 {
+            self.stop(view);
+            return;
+        }
         self.leave_page(view.id());
         let saved = self.tab_history.borrow().get(&view.id()).cloned();
         // The engine takes one step after the other, so a second press goes two pages back.
-        let queued = self.steps.borrow().get(&view.id()).cloned();
-        let queued = queued.unwrap_or_default();
         let target = saved.flatten().and_then(|tab| {
-            let entry = if queued.iter().any(|(way, ..)| *way != back) {
+            let entry = if queued.iter().any(|(way, ..)| (*way < 0) != back) {
                 None
             } else if back {
                 tab.past.iter().nth_back(queued.len())
@@ -3182,35 +3260,27 @@ impl Chrome {
             };
             entry.cloned()
         });
-        if !back && self.file_is_next(view.id()) {
-            return;
-        }
-        let by_step = self
-            .navigations
-            .borrow()
-            .get(&view.id())
-            .filter(|navigation| navigation.by_step)
-            .map(|navigation| navigation.asked.clone());
-        if self.is_waiting(view.id()) && by_step.is_none() {
+        // A second press before the page came skips that page.
+        if self.is_waiting(view.id()) && queued.is_empty() {
             self.stop(view);
         }
         self.messages_from(view, target.as_ref());
         let from = match queued.back() {
             Some((_, _, to)) => to.clone(),
-            None => by_step.unwrap_or_else(|| view.url()),
+            None => view.url(),
         };
         self.steps
             .borrow_mut()
             .entry(view.id())
             .or_default()
-            .push_back((back, from, target.clone()));
+            .push_back((steps, from, target.clone()));
         self.leave_unfinished(view);
         self.unsent.borrow_mut().remove(&view.id());
         self.count_load(view.id());
-        if back {
-            view.go_back(1);
+        if steps < 0 {
+            view.go_back(steps.unsigned_abs());
         } else {
-            view.go_forward(1);
+            view.go_forward(steps.unsigned_abs());
         }
     }
 
@@ -3246,7 +3316,7 @@ impl Chrome {
             .get(&view.id())
             .is_some_and(|navigation| {
                 navigation.from != view.url() &&
-                    (navigation.by_step ||
+                    (navigation.step.is_some() ||
                         !navigation.unfinished ||
                         navigation.asked == view.url())
             });
@@ -3255,7 +3325,7 @@ impl Chrome {
             self.navigations
                 .borrow()
                 .get(&view.id())
-                .is_some_and(|navigation| navigation.by_step);
+                .is_some_and(|navigation| navigation.step.is_some());
         // The engine does not report that a reload started, so its next report ends the wait.
         let reloaded = status != LoadStatus::Started &&
             self.navigations
@@ -4011,9 +4081,9 @@ impl Chrome {
                 // Only a file this window saved, and only once it is finished, is handed out.
                 if let Some(path) = path.filter(|path| path.exists()) {
                     if request["op"] == "openDownload" {
-                        open_with_desktop(&path);
+                        self.open_file(&path);
                     } else if let Some(folder) = path.parent() {
-                        open_with_desktop(folder);
+                        self.open_file(folder);
                     }
                 }
             },

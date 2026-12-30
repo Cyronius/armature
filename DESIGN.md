@@ -967,6 +967,7 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 - **What the strip would show:** Chromeless says in the site tag that a tab opened behind, or that one waits for an answer.
 - **Addresses on their way:** a restart or a reopened window goes on to an address that had not answered yet.
 - **The sidebar over a narrow window** opens and closes for that window alone.
+  It never covers a page by itself: a window that gets narrow hides it until there is room again.
 - **Find in a narrow window:** it closes the sidebar, because the matches lie under it.
 - **Saved names:** a finished download carries the name of the file on the disk, also when a number was added.
 - **Files:** while a file downloads, the page with its link stays in view and Back does not skip it.
@@ -979,7 +980,7 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
   second of a letter that was typed at it.
 - **Long lists:** draw at most 60 bookmarks at a time. A list of more than 60 tabs starts with the 40 around the current
   one, and grows at both ends. The sidebar adds more while it is scrolled, and the bar has a
-  "Show more" row.
+  "Show more" row. A list never waits for a scroll that it is too short for.
 - **Route colours on a chosen or hovered row:** the marks move towards Text until they reach 3:1 on Active and Hover.
 - **A question that waits:** when the bar or a menu holds back a question of the page in front, its tab shows the question
   mark too, in the strip and in every list of tabs. In Chromeless the foot of the drawer also says it.
@@ -996,6 +997,10 @@ data (damaged, not writable, used by another copy) is a notice too, and in Chrom
 - **F6 with a notice open:** the key goes to the notice first, and then to the page.
 - **Back to a page that must load again:** it shows as a load, with its address and Stop. The page that is left stays
   silent until the other one is there.
+  A step the other way takes it back, and a second step the same way skips the page that has not come.
+- **F5 while another page is on its way:** an address that was typed is asked for again. In any other case the page that is
+  shown loads again, and the other one is dropped.
+- **Long way in a list:** Page Up and Page Down go ten rows. Home and End go to the ends while nothing is typed.
 - **Delete on a row:** it removes a page from the history and a bookmark, as it closes a tab. The list stays
   open for the next one.
 - **Sidebar over the page (narrow window):** it closes when a page or a new tab opens.

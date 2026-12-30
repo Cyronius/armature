@@ -55,7 +55,7 @@
     addEventListener("DOMContentLoaded", () => {
       const reason = document.getElementById("reason").textContent.trim();
       const said = reason.toLowerCase();
-      const host = location.hostname || "this site";
+      const host = location.host || "this site";
       const button = (label, run, primary) => {
         const element = document.createElement("button");
         element.type = "button";

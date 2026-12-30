@@ -33,6 +33,7 @@ returned, and leaves out the states in between.
 | `openBrowserPanel(name)` | `findNext` (F3, Ctrl+G) and `findPrevious` (with Shift) | Repeat the last search in the page, also while the bar is closed. Sent only when the page did not use the key itself. |
 | `openBrowserPanel(name)` | `filesStopped` | A page tried to save more than ten files after one press, or more than one file without a press. The rest is dropped. |
 | `openBrowserPanel(name)` | `otherApp:` and an address | A pressed link needs another app, and Armature does not open that kind of link or the system has no app for it. |
+| `openBrowserPanel(name)` | `fileRefused:` and a file name | The system could not open a finished download or its folder. |
 | `openBrowserPanel(name)` | `privacyReopen` | Ctrl+Shift+T in a privacy window, which keeps no closed tabs. |
 | `openBrowserPanel(name)` | `nothingClosed` | Ctrl+Shift+T, and no closed tab or window is left to open again. |
 | `openBrowserPanel(name)` | `enter` and `leave` (F6), `downloadStarted` | Take the keyboard, or give it up; and show that a file the page linked to is being downloaded. |

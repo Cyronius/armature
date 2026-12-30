@@ -380,6 +380,16 @@ impl ServoShellWindow {
         webview: WebView,
         embedder_control: EmbedderControl,
     ) {
+        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+        if let Some(headed) = self.platform_window.as_headed_window() &&
+            let Some(chrome) = headed.chrome().as_ref() &&
+            chrome.leaves_source_of(&webview, embedder_control.id()) &&
+            let EmbedderControl::SimpleDialog(message) = embedder_control
+        {
+            // A page that is left does not speak over the address of the next one.
+            message.dismiss();
+            return;
+        }
         self.platform_window
             .show_embedder_control(webview.id(), embedder_control);
         self.set_needs_update();
