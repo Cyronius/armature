@@ -14,6 +14,9 @@
 //!
 //! [winit]: https://github.com/rust-windowing/winit
 
+// A console program gets a terminal window from Windows at each start, also for each page process.
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
 #[cfg(target_os = "windows")]
 use windows_sys::Win32::Storage::FileSystem;
 #[cfg(target_os = "windows")]
@@ -22,17 +25,13 @@ use windows_sys::Win32::System::Console;
 fn main() {
     #[cfg(target_os = "windows")]
     // SAFETY: No safety related side effects or requirements.
-    // See <https://learn.microsoft.com/en-au/windows/console/freeconsole#remarks>
     unsafe {
-        // Free the console pop-up when started by double clicking.
-        // If started from the command line, nothing would happen.
-        let _ = Console::FreeConsole();
         // Try to attach to the console of the parent process.
         // If servo was started from the command line,
         // this would allow continous stdout/stderr output to be seen in the console.
         // Otherwise, the call will fail, which we can ignore.
         if Console::AttachConsole(Console::ATTACH_PARENT_PROCESS) == 0 {
-            // These handles are closed now, and a page process does not start if it inherits one.
+            // Only a file or a pipe is of use here. A page process does not start if it inherits other handles.
             for stream in [
                 Console::STD_INPUT_HANDLE,
                 Console::STD_OUTPUT_HANDLE,
