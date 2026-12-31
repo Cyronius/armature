@@ -10,6 +10,7 @@ extern crate servo_media_traits;
 extern crate servo_media_webrtc;
 
 use std::any::Any;
+use std::cell::Cell;
 use std::ops::Range;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
@@ -87,12 +88,15 @@ impl Backend for DummyBackend {
         &self,
         _id: &ClientContextId,
         _: StreamType,
-        _: GenericCallback<PlayerEvent>,
+        callback: GenericCallback<PlayerEvent>,
         _: Option<Arc<Mutex<dyn video::VideoFrameRenderer>>>,
         _: Option<Arc<Mutex<dyn audio::AudioRenderer>>>,
         _: Box<dyn PlayerGLContext>,
     ) -> Arc<Mutex<dyn Player>> {
-        Arc::new(Mutex::new(DummyPlayer))
+        Arc::new(Mutex::new(DummyPlayer {
+            callback,
+            reported: Cell::new(false),
+        }))
     }
 
     fn create_audio_context(
@@ -141,7 +145,10 @@ impl AudioBackend for DummyBackend {
     }
 }
 
-pub struct DummyPlayer;
+pub struct DummyPlayer {
+    callback: GenericCallback<PlayerEvent>,
+    reported: Cell<bool>,
+}
 
 pub struct DummyStreamReader(usize);
 
@@ -196,6 +203,8 @@ impl Player for DummyPlayer {
     }
 
     fn set_seekable(&self, _: bool) -> Result<(), PlayerError> {
+        // The element keeps its data back until the player asks for it.
+        let _ = self.callback.send(PlayerEvent::NeedData);
         Ok(())
     }
 
@@ -212,6 +221,11 @@ impl Player for DummyPlayer {
     }
 
     fn push_data(&self, _: Vec<u8>) -> Result<(), PlayerError> {
+        // Without an error the element waits for metadata and holds back the page's load event.
+        if !self.reported.replace(true) {
+            let error = PlayerEvent::Error("this build has no media decoder".to_owned());
+            let _ = self.callback.send(error);
+        }
         Ok(())
     }
     fn end_of_stream(&self) -> Result<(), PlayerError> {
