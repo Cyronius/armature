@@ -142,6 +142,7 @@ static WEB_CHROME_PREFS: &[&str] = &[
     "dom_adoptedstylesheet_enabled",
     "dom_intersection_observer_enabled",
     "dom_popover_enabled",
+    "dom_web_animations_enabled",
 ];
 
 #[cfg_attr(any(target_os = "android", target_env = "ohos"), expect(dead_code))]

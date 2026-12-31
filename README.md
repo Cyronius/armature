@@ -946,8 +946,9 @@ still pending.
 
 Run `./target/release/servoshell` after a release build to open the Armature desktop shell. Use `--no-web-chrome`
 to open the previous desktop interface. Headless, WebDriver and remote DevTools launches use their existing modes.
-The Armature shell enables `dom_adoptedstylesheet_enabled` and `dom_intersection_observer_enabled` for sites such
-as GitHub. Use `--pref name=false` to turn either off.
+The Armature shell enables `dom_adoptedstylesheet_enabled`, `dom_intersection_observer_enabled`,
+`dom_popover_enabled` and `dom_web_animations_enabled` for sites such as GitHub, whose home page never stops loading
+without `Element.animate()`. Use `--pref name=false` to turn one off.
 
 The shell has two layouts, chosen in Settings under Appearance. **Classic** is the default.
 
