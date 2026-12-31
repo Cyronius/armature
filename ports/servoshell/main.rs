@@ -15,6 +15,8 @@
 //! [winit]: https://github.com/rust-windowing/winit
 
 #[cfg(target_os = "windows")]
+use windows_sys::Win32::Storage::FileSystem;
+#[cfg(target_os = "windows")]
 use windows_sys::Win32::System::Console;
 
 fn main() {
@@ -29,7 +31,19 @@ fn main() {
         // If servo was started from the command line,
         // this would allow continous stdout/stderr output to be seen in the console.
         // Otherwise, the call will fail, which we can ignore.
-        let _result = Console::AttachConsole(Console::ATTACH_PARENT_PROCESS);
+        if Console::AttachConsole(Console::ATTACH_PARENT_PROCESS) == 0 {
+            // These handles are closed now, and a page process does not start if it inherits one.
+            for stream in [
+                Console::STD_INPUT_HANDLE,
+                Console::STD_OUTPUT_HANDLE,
+                Console::STD_ERROR_HANDLE,
+            ] {
+                let kind = FileSystem::GetFileType(Console::GetStdHandle(stream));
+                if kind != FileSystem::FILE_TYPE_DISK && kind != FileSystem::FILE_TYPE_PIPE {
+                    Console::SetStdHandle(stream, std::ptr::null_mut());
+                }
+            }
+        }
     }
     cfg_if::cfg_if! {
         if #[cfg(not(any(target_os = "android", target_env = "ohos")))] {
