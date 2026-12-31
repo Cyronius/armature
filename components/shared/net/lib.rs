@@ -50,6 +50,7 @@ use crate::policy_container::IpAddressSpace;
 use crate::pub_domains::{StoragePartition, TopLevelPartition};
 use crate::request::{Request, RequestBuilder};
 use crate::response::{CacheState, Response, ResponseInit};
+use crate::same_site::CookieContext;
 
 pub mod blob_url_store;
 pub mod fetch;
@@ -63,6 +64,7 @@ pub mod quality;
 pub mod request;
 pub(crate) mod resource_fetch_timing;
 pub mod response;
+pub mod same_site;
 pub use resource_fetch_timing::{
     RedirectEndValue, RedirectStartValue, ResourceAttribute, ResourceFetchTiming,
     ResourceFetchTimingContainer, ResourceTimeValue, ResourceTimingType,
@@ -857,15 +859,26 @@ pub enum CoreResourceMsg {
         Option<GenericSender<()>>,
     ),
     /// Store a set of cookies for a given originating URL
-    SetCookiesForUrl(ServoUrl, Vec<Serde<Cookie<'static>>>, CookieSource),
+    SetCookiesForUrl(
+        ServoUrl,
+        Vec<Serde<Cookie<'static>>>,
+        CookieSource,
+        CookieContext,
+    ),
     SetCookieForUrlAsync(
         CookieStoreId,
         ServoUrl,
         Serde<Cookie<'static>>,
         CookieSource,
+        CookieContext,
     ),
     /// Retrieve the stored cookies as a header string for a given URL.
-    GetCookieStringForUrl(ServoUrl, GenericSender<Option<String>>, CookieSource),
+    GetCookieStringForUrl(
+        ServoUrl,
+        GenericSender<Option<String>>,
+        CookieSource,
+        CookieContext,
+    ),
     /// Retrieve the stored cookies as a vector for the given URL.
     /// The response is sent via the provided sender.
     GetCookiesForUrl(
@@ -888,8 +901,8 @@ pub enum CoreResourceMsg {
     EmbedderClearCookies(CookieOperationId),
     /// Clear session cookies on behalf of the embedder. The response is sent via NetToEmbedderMsg.
     EmbedderClearSessionCookies(CookieOperationId),
-    GetCookieDataForUrlAsync(CookieStoreId, ServoUrl, Option<String>),
-    GetAllCookieDataForUrlAsync(CookieStoreId, ServoUrl, Option<String>),
+    GetCookieDataForUrlAsync(CookieStoreId, ServoUrl, Option<String>, CookieContext),
+    GetAllCookieDataForUrlAsync(CookieStoreId, ServoUrl, Option<String>, CookieContext),
     DeleteCookiesForSites(Vec<String>, GenericSender<()>),
     /// This currently is used by unit tests and WebDriver only.
     /// When url is `None`, this clears cookies across all origins.
@@ -902,6 +915,7 @@ pub enum CoreResourceMsg {
         CookieStoreId,
         GenericCallback<CookieAsyncResponse>,
         ServoUrl,
+        CookieContext,
     ),
     RemoveCookieListener(CookieStoreId),
     ListCookies(GenericSender<Vec<SiteDescriptor>>),

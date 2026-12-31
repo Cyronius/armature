@@ -235,6 +235,11 @@ impl TopLevelPartition {
         }
     }
 
+    /// Whether everything from the top of the tab down to here is of the site of `origin`.
+    pub fn is_same_site(&self, origin: &ImmutableOrigin) -> bool {
+        !self.cross_site_ancestor && self.site == Site::from_origin(origin)
+    }
+
     pub fn for_descendant(&self, origin: &ImmutableOrigin) -> Self {
         Self {
             site: self.site.clone(),

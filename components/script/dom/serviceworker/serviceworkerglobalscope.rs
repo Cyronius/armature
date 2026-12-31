@@ -29,6 +29,7 @@ use net_traits::request::{
     Referrer, RequestBuilder, RequestMode, ServiceWorkersMode,
 };
 use net_traits::response::CacheState;
+use net_traits::same_site::LoadStarter;
 use net_traits::{Metadata, ReferrerPolicy};
 use parking_lot::Mutex;
 use rand::random;
@@ -896,6 +897,7 @@ impl ServiceWorkerGlobalScope {
                 .pipeline_id(Some(global.pipeline_id()))
                 .referrer_policy(referrer_policy)
                 .policy_container(global.policy_container())
+                .load_starter(LoadStarter::Origin(origin.clone()))
                 .origin(origin);
             let (metadata, source, _) = load_whole_resource(
                 request,

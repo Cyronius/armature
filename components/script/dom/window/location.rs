@@ -244,6 +244,9 @@ impl Location {
             source_document.has_trustworthy_ancestor_origin(),
             source_document.creation_sandboxing_flag_set_considering_parent_iframe(),
         );
+        if navigation_type == NavigationType::ReloadByConstellation {
+            load_data.first_load_origin = window.as_global_scope().first_load_origin();
+        }
         load_data.creator_address_space = navigation_origin_window
             .Document()
             .policy_container()

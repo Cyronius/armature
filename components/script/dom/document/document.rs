@@ -20,7 +20,6 @@ use bitflags::bitflags;
 use chrono::Local;
 use content_security_policy::sandboxing_directive::SandboxingFlagSet;
 use content_security_policy::{CspList, Policy as CspPolicy, PolicyDisposition};
-use cookie::Cookie;
 use data_url::mime::Mime;
 #[cfg(feature = "devtools")]
 use devtools_traits::ScriptToDevtoolsControlMsg;
@@ -52,6 +51,7 @@ use net_traits::pub_domains::{TopLevelPartition, is_pub_domain};
 use net_traits::request::{
     InsecureRequestsPolicy, PreloadId, PreloadKey, PreloadedResources, RequestBuilder,
 };
+use net_traits::same_site::parse_cookie;
 use net_traits::{ReferrerPolicy, ResourceFetchTiming};
 use paint_api::display_list::PaintTimingInfo;
 use percent_encoding::percent_decode;
@@ -7685,7 +7685,12 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
             .window
             .as_global_scope()
             .resource_threads()
-            .send(GetCookieStringForUrl(url, tx, NonHTTP));
+            .send(GetCookieStringForUrl(
+                url,
+                tx,
+                NonHTTP,
+                self.global().cookie_context(),
+            ));
         let cookies = rx.recv().unwrap();
         Ok(cookies.map_or(DOMString::new(), DOMString::from))
     }
@@ -7704,7 +7709,7 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
             return Ok(());
         }
 
-        let cookies = if let Some(cookie) = Cookie::parse(cookie.to_string()).ok().map(Serde) {
+        let cookies = if let Some(cookie) = parse_cookie(&cookie.to_string()).map(Serde) {
             vec![cookie]
         } else {
             vec![]
@@ -7714,7 +7719,12 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
             .window
             .as_global_scope()
             .resource_threads()
-            .send(SetCookiesForUrl(self.url(), cookies, NonHTTP));
+            .send(SetCookiesForUrl(
+                self.url(),
+                cookies,
+                NonHTTP,
+                self.global().cookie_context(),
+            ));
         Ok(())
     }
 

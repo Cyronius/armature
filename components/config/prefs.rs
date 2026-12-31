@@ -796,6 +796,8 @@ pub struct Preferences {
     /// Addresses that count as another address space in tests, as `127.0.0.1:8000=public`, with
     /// commas between them.
     pub network_address_spaces_for_tests: String,
+    /// Apply the `SameSite` rule of cookies. Off sends every cookie with every request.
+    pub network_cookie_same_site_enabled: bool,
     /// The weight of the http memory cache
     /// Notice that this is not equal to the number of different urls in the cache.
     pub network_http_cache_size: u64,
@@ -1110,6 +1112,7 @@ impl Preferences {
             network_https_proxy_uri: String::new(),
             network_http_no_proxy: String::new(),
             network_address_spaces_for_tests: String::new(),
+            network_cookie_same_site_enabled: true,
             network_http_cache_size: 5000,
             network_local_directory_listing_enabled: true,
             network_use_webpki_roots: false,

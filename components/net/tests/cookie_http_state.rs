@@ -5,6 +5,7 @@
 use net::cookie::ServoCookie;
 use net::cookie_storage::CookieStorage;
 use net_traits::CookieSource;
+use net_traits::same_site::CookieContext;
 use servo_url::ServoUrl;
 
 fn run(set_location: &str, set_cookies: &[&str], final_location: &str) -> String {
@@ -15,14 +16,14 @@ fn run(set_location: &str, set_cookies: &[&str], final_location: &str) -> String
     // Add all cookies to the store
     for str_cookie in set_cookies {
         if let Some(cookie) = ServoCookie::from_cookie_string(str_cookie, &url, source) {
-            storage.push(cookie, &url, source);
+            storage.push(cookie, &url, source, CookieContext::SameSite);
         }
     }
 
     // Get cookies for the test location
     let url = ServoUrl::parse(final_location).unwrap();
     storage
-        .cookies_for_url(&url, source)
+        .cookies_for_url(&url, source, CookieContext::SameSite)
         .unwrap_or(String::new())
 }
 

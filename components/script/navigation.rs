@@ -23,6 +23,7 @@ use net_traits::request::{
     RequestBuilder, RequestClient, RequestMode,
 };
 use net_traits::response::ResponseInit;
+use net_traits::same_site::LoadStarter;
 use net_traits::{
     BoxedFetchCallback, CoreResourceThread, DOCUMENT_ACCEPT_HEADER_VALUE, FetchResponseMsg,
     Metadata, ReferrerPolicy, fetch_async, set_default_accept_language,
@@ -228,6 +229,11 @@ impl InProgressLoad {
             _ => ImmutableOrigin::new_opaque(),
         };
 
+        let load_starter = match self.load_data.starter() {
+            LoadOrigin::Script(starter) => LoadStarter::Origin(starter.immutable().clone()),
+            LoadOrigin::Constellation | LoadOrigin::WebDriver => LoadStarter::User,
+        };
+
         let id = self.pipeline_id;
         let webview_id = self.webview_state.id;
 
@@ -268,6 +274,7 @@ impl InProgressLoad {
         .redirect_mode(RedirectMode::Manual)
         .crash(self.load_data.crash.clone())
         .client(request_client)
+        .load_starter(load_starter)
         .url_list(self.url_list.clone());
 
         request_builder.reload_navigation = self.load_data.reload_navigation;

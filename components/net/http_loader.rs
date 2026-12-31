@@ -52,6 +52,7 @@ use net_traits::request::{
     is_cors_safelisted_request_header,
 };
 use net_traits::response::{CacheState, RedirectTaint, Response, ResponseBody, ResponseType};
+use net_traits::same_site::CookieContext;
 use net_traits::{
     CookieSource, DOCUMENT_ACCEPT_HEADER_VALUE, DiscardFetch, NetworkError, RedirectEndValue,
     RedirectStartValue, ReferrerPolicy, ResourceAttribute, ResourceFetchTiming,
@@ -369,22 +370,31 @@ fn set_request_cookies(
     url: &ServoUrl,
     headers: &mut HeaderMap,
     cookie_jar: &RwLock<CookieStorage>,
+    context: CookieContext,
 ) {
     let mut cookie_jar = cookie_jar.write();
     cookie_jar.remove_expired_cookies_for_url(url);
-    if let Some(cookie_list) = cookie_jar.cookies_for_url(url, CookieSource::HTTP) &&
+    if let Some(cookie_list) = cookie_jar.cookies_for_url(url, CookieSource::HTTP, context) &&
         let Ok(cookie_list_header_value) = HeaderValue::from_bytes(cookie_list.as_bytes())
     {
         headers.insert(header::COOKIE, cookie_list_header_value);
     }
 }
 
-fn set_cookie_for_url(state: &HttpState, request: &ServoUrl, cookie_val: &str) {
+fn set_cookie_for_url(
+    state: &HttpState,
+    request: &ServoUrl,
+    cookie_val: &str,
+    context: CookieContext,
+) {
     let source = CookieSource::HTTP;
 
     let outcome = if let Some(cookie) = ServoCookie::from_cookie_string(cookie_val, request, source)
     {
-        state.cookie_jar.write().push(cookie, request, source)
+        state
+            .cookie_jar
+            .write()
+            .push(cookie, request, source, context)
     } else {
         Default::default()
     };
@@ -394,14 +404,19 @@ fn set_cookie_for_url(state: &HttpState, request: &ServoUrl, cookie_val: &str) {
     }
 }
 
-fn set_cookies_from_headers(url: &ServoUrl, headers: &HeaderMap, state: &HttpState) {
+fn set_cookies_from_headers(
+    url: &ServoUrl,
+    headers: &HeaderMap,
+    state: &HttpState,
+    context: CookieContext,
+) {
     for cookie in headers.get_all(header::SET_COOKIE) {
         let cookie_bytes = cookie.as_bytes();
         if !ServoCookie::is_valid_name_or_value(cookie_bytes) {
             continue;
         }
         if let Ok(cookie_str) = std::str::from_utf8(cookie_bytes) {
-            set_cookie_for_url(state, url, cookie_str);
+            set_cookie_for_url(state, url, cookie_str, context);
         }
     }
 }
@@ -1910,10 +1925,12 @@ async fn http_network_or_cache_fetch(
         // Substep 1
         // TODO http://mxr.mozilla.org/servo/source/components/net/http_loader.rs#504
         // XXXManishearth http_loader has block_cookies: support content blocking here too
+        let cookie_context = CookieContext::for_request(http_request);
         set_request_cookies(
             &current_url,
             &mut http_request.headers,
             &context.state.cookie_jar,
+            cookie_context,
         );
         // Substep 2
         if !http_request.headers.contains_key(header::AUTHORIZATION) {
@@ -2735,7 +2752,12 @@ async fn http_network_fetch(
     // TODO this step isn't possible yet
     // Step 15
     if credentials_flag {
-        set_cookies_from_headers(&url, &response.headers, &context.state);
+        set_cookies_from_headers(
+            &url,
+            &response.headers,
+            &context.state,
+            CookieContext::for_request(request),
+        );
     }
     context
         .state

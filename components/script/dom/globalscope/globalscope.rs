@@ -44,6 +44,7 @@ use net_traits::pub_domains::{StoragePartition, TopLevelPartition};
 use net_traits::request::{
     InsecureRequestsPolicy, Origin as RequestOrigin, Referrer, RequestBuilder, RequestClient,
 };
+use net_traits::same_site::CookieContext;
 use net_traits::{CoreResourceMsg, CoreResourceThread, ReferrerPolicy, ResourceThreads};
 use profile_traits::{
     generic_callback as profile_generic_callback, generic_channel as profile_generic_channel,
@@ -64,8 +65,8 @@ use servo_base::id::{
     ServiceWorkerId, ServiceWorkerRegistrationId, TEST_WEBVIEW_ID, WebViewId,
 };
 use servo_constellation_traits::{
-    BlobData, BlobImpl, BroadcastChannelMsg, ConstellationInterest, FileBlob, MessagePortImpl,
-    PortMessageTask, ScriptToConstellationChan, ScriptToConstellationMessage,
+    BlobData, BlobImpl, BroadcastChannelMsg, ConstellationInterest, FileBlob, LoadOrigin,
+    MessagePortImpl, PortMessageTask, ScriptToConstellationChan, ScriptToConstellationMessage,
     ScriptToConstellationSender, ServiceWorkerAlgorithm, ServiceWorkerAlgorithmResult,
     ServiceWorkerLifecycleUpdate, ServiceWorkerRegistrationInfo, ServiceWorkerState,
 };
@@ -255,6 +256,11 @@ pub(crate) struct GlobalScope {
     #[no_trace]
     document_partition: DomRefCell<Option<TopLevelPartition>>,
 
+    /// Who started the load of the document, for the `SameSite` rule after a reload by the user.
+    #[ignore_malloc_size_of = "Small"]
+    #[no_trace]
+    first_load_origin: DomRefCell<Option<LoadOrigin>>,
+
     /// A map for storing the previous permission state read results.
     permission_state_invocation_results: DomRefCell<HashMap<PermissionName, PermissionState>>,
 
@@ -389,8 +395,21 @@ impl GlobalScope {
         TopLevelPartition::for_top_level(self.origin().immutable())
     }
 
+    pub(crate) fn first_load_origin(&self) -> Option<LoadOrigin> {
+        self.first_load_origin.borrow().clone()
+    }
+
+    pub(crate) fn set_first_load_origin(&self, origin: LoadOrigin) {
+        *self.first_load_origin.borrow_mut() = Some(origin);
+    }
+
     pub(crate) fn set_document_partition(&self, partition: TopLevelPartition) {
         *self.document_partition.borrow_mut() = Some(partition);
+    }
+
+    /// Whether scripts here see the cookies that belong to their own site only.
+    pub(crate) fn cookie_context(&self) -> CookieContext {
+        CookieContext::for_script(&self.top_level_partition(), self.origin().immutable())
     }
 
     pub(crate) fn storage_partition(&self) -> StoragePartition {
@@ -457,6 +476,7 @@ impl GlobalScope {
             creation_url: DomRefCell::new(creation_url),
             top_level_creation_url: DomRefCell::new(top_level_creation_url),
             document_partition: Default::default(),
+            first_load_origin: Default::default(),
             permission_state_invocation_results: Default::default(),
             list_auto_close_worker: Default::default(),
             event_source_tracker: DOMTracker::new(),

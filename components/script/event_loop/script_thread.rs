@@ -3907,6 +3907,7 @@ impl ScriptThread {
         // - URL: creationURL
         // - current document readiness: "loading"
         // - about base URL: navigationParams's about base URL
+        let first_load_origin = incomplete.load_data.starter().clone();
         let document = Document::new(
             cx,
             &window,
@@ -3962,6 +3963,7 @@ impl ScriptThread {
             None => TopLevelPartition::for_top_level(document.origin().immutable()),
         };
         global.set_document_partition(partition.clone());
+        global.set_first_load_origin(first_load_origin);
         let controller = controller.as_ref().filter(|controller| {
             global.is_secure_context() && controller.top_level_partition == partition
         });

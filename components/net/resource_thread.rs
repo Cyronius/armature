@@ -24,6 +24,7 @@ use net_traits::filemanager_thread::FileTokenCheck;
 use net_traits::pub_domains::public_suffix_list_size_of;
 use net_traits::request::{Destination, PreloadEntry, PreloadId, RequestBuilder, RequestId};
 use net_traits::response::{Response, ResponseInit};
+use net_traits::same_site::CookieContext;
 use net_traits::{
     AsyncRuntime, CookieAsyncResponse, CookieData, CookieSource, CoreResourceMsg,
     CoreResourceThread, DiscardFetch, FetchChannels, FetchTaskTarget, NetworkError,
@@ -636,60 +637,69 @@ impl ResourceChannelManager {
                     &request,
                     cookie.into_inner().to_owned(),
                     source,
+                    CookieContext::SameSite,
                     http_state,
                 );
                 if let Some(sender) = sender {
                     let _ = sender.send(());
                 }
             },
-            CoreResourceMsg::SetCookiesForUrl(request, cookies, source) => {
+            CoreResourceMsg::SetCookiesForUrl(request, cookies, source, context) => {
                 for cookie in cookies {
                     self.resource_manager.set_cookie_for_url(
                         &request,
                         cookie.into_inner(),
                         source,
+                        context,
                         http_state,
                     );
                 }
             },
-            CoreResourceMsg::SetCookieForUrlAsync(cookie_store_id, url, cookie, source) => {
+            CoreResourceMsg::SetCookieForUrlAsync(
+                cookie_store_id,
+                url,
+                cookie,
+                source,
+                context,
+            ) => {
                 self.resource_manager.set_cookie_for_url(
                     &url,
                     cookie.into_inner().to_owned(),
                     source,
+                    context,
                     http_state,
                 );
                 self.send_cookie_response(http_state, cookie_store_id, CookieData::Set(Ok(())));
             },
-            CoreResourceMsg::GetCookieStringForUrl(url, consumer, source) => {
+            CoreResourceMsg::GetCookieStringForUrl(url, consumer, source, context) => {
                 let mut cookie_jar = http_state.cookie_jar.write();
                 cookie_jar.remove_expired_cookies_for_url(&url);
-                consumer.send_or_ignore(cookie_jar.cookies_for_url(&url, source));
+                consumer.send_or_ignore(cookie_jar.cookies_for_url(&url, source, context));
             },
             CoreResourceMsg::GetCookiesForUrl(url, consumer, source) => {
                 let mut cookie_jar = http_state.cookie_jar.write();
                 cookie_jar.remove_expired_cookies_for_url(&url);
                 let cookies = cookie_jar
-                    .cookies_data_for_url(&url, source)
+                    .cookies_data_for_url(&url, source, CookieContext::SameSite)
                     .map(Serde)
                     .collect();
                 consumer.send_or_ignore(cookies);
             },
-            CoreResourceMsg::GetCookieDataForUrlAsync(cookie_store_id, url, name) => {
+            CoreResourceMsg::GetCookieDataForUrlAsync(cookie_store_id, url, name, context) => {
                 let mut cookie_jar = http_state.cookie_jar.write();
                 cookie_jar.remove_expired_cookies_for_url(&url);
                 let cookie = cookie_jar
-                    .query_cookies(&url, name)
+                    .query_cookies(&url, name, context)
                     .into_iter()
                     .map(Serde)
                     .next();
                 self.send_cookie_response(http_state, cookie_store_id, CookieData::Get(cookie));
             },
-            CoreResourceMsg::GetAllCookieDataForUrlAsync(cookie_store_id, url, name) => {
+            CoreResourceMsg::GetAllCookieDataForUrlAsync(cookie_store_id, url, name, context) => {
                 let mut cookie_jar = http_state.cookie_jar.write();
                 cookie_jar.remove_expired_cookies_for_url(&url);
                 let cookies = cookie_jar
-                    .query_cookies(&url, name)
+                    .query_cookies(&url, name, context)
                     .into_iter()
                     .map(Serde)
                     .collect();
@@ -698,8 +708,9 @@ impl ResourceChannelManager {
             CoreResourceMsg::EmbedderGetCookiesForUrl(operation_id, url, source) => {
                 let mut cookie_jar = http_state.cookie_jar.write();
                 cookie_jar.remove_expired_cookies_for_url(&url);
-                let cookies: Vec<Cookie<'static>> =
-                    cookie_jar.cookies_data_for_url(&url, source).collect();
+                let cookies: Vec<Cookie<'static>> = cookie_jar
+                    .cookies_data_for_url(&url, source, CookieContext::SameSite)
+                    .collect();
                 http_state.embedder_proxy.send(
                     NetToEmbedderMsg::EmbedderCookieOperationResponseWithCookies(
                         operation_id,
@@ -712,6 +723,7 @@ impl ResourceChannelManager {
                     &url,
                     cookie.into_inner(),
                     source,
+                    CookieContext::SameSite,
                     http_state,
                 );
                 http_state
@@ -738,11 +750,15 @@ impl ResourceChannelManager {
                         operation_id,
                     ));
             },
-            CoreResourceMsg::NewCookieListener(cookie_store_id, callback, url) => {
-                http_state
-                    .cookie_listeners
-                    .write()
-                    .insert(cookie_store_id, CookieStoreListener { callback, url });
+            CoreResourceMsg::NewCookieListener(cookie_store_id, callback, url, context) => {
+                http_state.cookie_listeners.write().insert(
+                    cookie_store_id,
+                    CookieStoreListener {
+                        callback,
+                        url,
+                        context,
+                    },
+                );
             },
             CoreResourceMsg::RemoveCookieListener(cookie_store_id) => {
                 http_state.cookie_listeners.write().remove(&cookie_store_id);
@@ -916,10 +932,14 @@ impl CoreResourceManager {
         request: &ServoUrl,
         cookie: Cookie<'static>,
         source: CookieSource,
+        context: CookieContext,
         http_state: &Arc<HttpState>,
     ) {
         if let Some(cookie) = ServoCookie::new_wrapped(cookie, request, source) {
-            let outcome = http_state.cookie_jar.write().push(cookie, request, source);
+            let outcome = http_state
+                .cookie_jar
+                .write()
+                .push(cookie, request, source, context);
             http_state.login_saver.note_change();
             if !outcome.is_empty() {
                 broadcast_cookie_change(&http_state.cookie_listeners.read(), &outcome);

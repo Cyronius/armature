@@ -7,6 +7,7 @@ use std::time::{Duration, SystemTime};
 use net::cookie::ServoCookie;
 use net::cookie_storage::CookieStorage;
 use net_traits::CookieSource;
+use net_traits::same_site::CookieContext;
 use servo_url::ServoUrl;
 use time::macros::datetime;
 
@@ -228,7 +229,7 @@ fn add_cookie_to_storage(storage: &mut CookieStorage, url: &ServoUrl, cookie_str
     let source = CookieSource::HTTP;
     let cookie = cookie::Cookie::parse(cookie_str.to_owned()).unwrap();
     let cookie = ServoCookie::new_wrapped(cookie, url, source).unwrap();
-    storage.push(cookie, url, source);
+    storage.push(cookie, url, source, CookieContext::SameSite);
 }
 
 fn assert_ip_cookie_bucket_collision_eviction(ip_a: &str, ip_b: &str) {
@@ -245,7 +246,9 @@ fn assert_ip_cookie_bucket_collision_eviction(ip_a: &str, ip_b: &str) {
         add_cookie_to_storage(&mut storage, &ip_b, &format!("b{i}=val{i}"));
     }
 
-    let cookies_a = storage.cookies_for_url(&ip_a, source).unwrap();
+    let cookies_a = storage
+        .cookies_for_url(&ip_a, source, CookieContext::SameSite)
+        .unwrap();
     assert_eq!(cookies_a.split("; ").count(), 3);
     for i in 1..=3 {
         assert!(cookies_a.contains(&format!("a{i}=val{i}")));
@@ -275,7 +278,7 @@ fn test_insecure_cookies_cannot_evict_secure_cookie() {
 
     for bare_cookie in cookies {
         let cookie = ServoCookie::new_wrapped(bare_cookie, &secure_url, source).unwrap();
-        storage.push(cookie, &secure_url, source);
+        storage.push(cookie, &secure_url, source, CookieContext::SameSite);
     }
 
     let insecure_url = ServoUrl::parse("http://home.example.org:8888/cookie-parser?0001").unwrap();
@@ -295,7 +298,9 @@ fn test_insecure_cookies_cannot_evict_secure_cookie() {
 
     let source = CookieSource::HTTP;
     assert_eq!(
-        storage.cookies_for_url(&secure_url, source).unwrap(),
+        storage
+            .cookies_for_url(&secure_url, source, CookieContext::SameSite)
+            .unwrap(),
         "foo=bar; foo2=bar"
     );
 
@@ -303,7 +308,9 @@ fn test_insecure_cookies_cannot_evict_secure_cookie() {
         ServoUrl::parse("https://home.example.org:8888/foo/cookie-parser-result?0001").unwrap();
     let source = CookieSource::HTTP;
     assert_eq!(
-        storage.cookies_for_url(&url, source).unwrap(),
+        storage
+            .cookies_for_url(&url, source, CookieContext::SameSite)
+            .unwrap(),
         "foo3=bar; foo4=value; foo=bar; foo2=bar"
     );
 
@@ -311,7 +318,9 @@ fn test_insecure_cookies_cannot_evict_secure_cookie() {
         ServoUrl::parse("https://home.example.org:8888/foo/bar/cookie-parser-result?0001").unwrap();
     let source = CookieSource::HTTP;
     assert_eq!(
-        storage.cookies_for_url(&url, source).unwrap(),
+        storage
+            .cookies_for_url(&url, source, CookieContext::SameSite)
+            .unwrap(),
         "foo4=bar; foo3=bar; foo4=value; foo=bar; foo2=bar"
     );
 }
@@ -330,7 +339,7 @@ fn test_secure_cookies_eviction() {
 
     for bare_cookie in cookies {
         let cookie = ServoCookie::new_wrapped(bare_cookie, &url, source).unwrap();
-        storage.push(cookie, &url, source);
+        storage.push(cookie, &url, source, CookieContext::SameSite);
     }
 
     add_cookie_to_storage(&mut storage, &url, "foo=value; Domain=home.example.org");
@@ -339,13 +348,20 @@ fn test_secure_cookies_eviction() {
     add_cookie_to_storage(&mut storage, &url, "foo4=value; Path=/foo");
 
     let source = CookieSource::HTTP;
-    assert_eq!(storage.cookies_for_url(&url, source).unwrap(), "foo2=value");
+    assert_eq!(
+        storage
+            .cookies_for_url(&url, source, CookieContext::SameSite)
+            .unwrap(),
+        "foo2=value"
+    );
 
     let url =
         ServoUrl::parse("https://home.example.org:8888/foo/cookie-parser-result?0001").unwrap();
     let source = CookieSource::HTTP;
     assert_eq!(
-        storage.cookies_for_url(&url, source).unwrap(),
+        storage
+            .cookies_for_url(&url, source, CookieContext::SameSite)
+            .unwrap(),
         "foo3=bar; foo4=value; foo2=value"
     );
 
@@ -353,7 +369,9 @@ fn test_secure_cookies_eviction() {
         ServoUrl::parse("https://home.example.org:8888/foo/bar/cookie-parser-result?0001").unwrap();
     let source = CookieSource::HTTP;
     assert_eq!(
-        storage.cookies_for_url(&url, source).unwrap(),
+        storage
+            .cookies_for_url(&url, source, CookieContext::SameSite)
+            .unwrap(),
         "foo4=bar; foo3=value; foo3=bar; foo4=value; foo2=value"
     );
 }
@@ -372,7 +390,7 @@ fn test_secure_cookies_eviction_non_http_source() {
 
     for bare_cookie in cookies {
         let cookie = ServoCookie::new_wrapped(bare_cookie, &url, source).unwrap();
-        storage.push(cookie, &url, source);
+        storage.push(cookie, &url, source, CookieContext::SameSite);
     }
 
     add_cookie_to_storage(&mut storage, &url, "foo=value; Domain=home.example.org");
@@ -381,13 +399,20 @@ fn test_secure_cookies_eviction_non_http_source() {
     add_cookie_to_storage(&mut storage, &url, "foo4=value; Path=/foo");
 
     let source = CookieSource::HTTP;
-    assert_eq!(storage.cookies_for_url(&url, source).unwrap(), "foo2=value");
+    assert_eq!(
+        storage
+            .cookies_for_url(&url, source, CookieContext::SameSite)
+            .unwrap(),
+        "foo2=value"
+    );
 
     let url =
         ServoUrl::parse("https://home.example.org:8888/foo/cookie-parser-result?0001").unwrap();
     let source = CookieSource::HTTP;
     assert_eq!(
-        storage.cookies_for_url(&url, source).unwrap(),
+        storage
+            .cookies_for_url(&url, source, CookieContext::SameSite)
+            .unwrap(),
         "foo3=bar; foo4=value; foo2=value"
     );
 
@@ -395,7 +420,9 @@ fn test_secure_cookies_eviction_non_http_source() {
         ServoUrl::parse("https://home.example.org:8888/foo/bar/cookie-parser-result?0001").unwrap();
     let source = CookieSource::HTTP;
     assert_eq!(
-        storage.cookies_for_url(&url, source).unwrap(),
+        storage
+            .cookies_for_url(&url, source, CookieContext::SameSite)
+            .unwrap(),
         "foo4=bar; foo3=value; foo3=bar; foo4=value; foo2=value"
     );
 }
@@ -412,13 +439,13 @@ fn add_retrieve_cookies(
     // Add all cookies to the store
     for str_cookie in set_cookies {
         let cookie = ServoCookie::from_cookie_string(str_cookie, &url, source).unwrap();
-        storage.push(cookie, &url, source);
+        storage.push(cookie, &url, source, CookieContext::SameSite);
     }
 
     // Get cookies for the test location
     let url = ServoUrl::parse(final_location).unwrap();
     storage
-        .cookies_for_url(&url, source)
+        .cookies_for_url(&url, source, CookieContext::SameSite)
         .unwrap_or(String::new())
 }
 
@@ -556,14 +583,19 @@ fn test_clear_storage_for_url_expires_matching_cookies() {
 
     add_cookie_to_storage(&mut storage, &url, "foo=bar");
     assert_eq!(
-        storage.cookies_for_url(&url, source).as_deref(),
+        storage
+            .cookies_for_url(&url, source, CookieContext::SameSite)
+            .as_deref(),
         Some("foo=bar")
     );
 
     storage.clear_storage(Some(&url));
 
     storage.remove_expired_cookies_for_url(&url);
-    assert_eq!(storage.cookies_for_url(&url, source), None);
+    assert_eq!(
+        storage.cookies_for_url(&url, source, CookieContext::SameSite),
+        None
+    );
 }
 
 #[test]
@@ -579,8 +611,14 @@ fn test_clear_storage_without_url_clears_everything() {
     storage.clear_storage(None);
 
     assert!(storage.cookie_site_descriptors().is_empty());
-    assert_eq!(storage.cookies_for_url(&url, source), None);
-    assert_eq!(storage.cookies_for_url(&other_url, source), None);
+    assert_eq!(
+        storage.cookies_for_url(&url, source, CookieContext::SameSite),
+        None
+    );
+    assert_eq!(
+        storage.cookies_for_url(&other_url, source, CookieContext::SameSite),
+        None
+    );
 }
 
 #[test]
@@ -596,7 +634,9 @@ fn test_delete_cookie_with_name_expires_only_matching_cookie() {
 
     storage.remove_expired_cookies_for_url(&url);
     assert_eq!(
-        storage.cookies_for_url(&url, source).as_deref(),
+        storage
+            .cookies_for_url(&url, source, CookieContext::SameSite)
+            .as_deref(),
         Some("baz=qux")
     );
 }
@@ -614,9 +654,14 @@ fn test_delete_cookie_with_name_does_not_affect_other_domains() {
     storage.delete_cookie_with_name(&url, "foo".to_owned(), false);
 
     storage.remove_all_expired_cookies();
-    assert_eq!(storage.cookies_for_url(&url, source), None);
     assert_eq!(
-        storage.cookies_for_url(&other_url, source).as_deref(),
+        storage.cookies_for_url(&url, source, CookieContext::SameSite),
+        None
+    );
+    assert_eq!(
+        storage
+            .cookies_for_url(&other_url, source, CookieContext::SameSite)
+            .as_deref(),
         Some("foo=bar")
     );
 }

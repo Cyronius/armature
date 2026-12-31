@@ -12,6 +12,7 @@ use net_traits::blob_url_store::UrlWithBlobClaim;
 use net_traits::request::{
     CredentialsMode, Initiator, Referrer, RequestBuilder, RequestId, ServiceWorkersMode,
 };
+use net_traits::same_site::LoadStarter;
 use net_traits::{
     CoreResourceThread, FetchResponseMsg, ReferrerPolicy, ResourceThreads, cancel_async_fetch,
     fetch_async,
@@ -62,6 +63,9 @@ impl DownloadRequest {
     pub fn new(url: Url, page: Option<Url>, is_private: bool) -> Self {
         let url = ServoUrl::from(url);
         let origin = url.origin();
+        let starter = page.as_ref().map_or(LoadStarter::User, |page| {
+            LoadStarter::Origin(ServoUrl::from(page.clone()).origin())
+        });
         let referrer = page
             .filter(|page| matches!(page.scheme(), "http" | "https"))
             .map_or(Referrer::NoReferrer, |page| {
@@ -73,6 +77,7 @@ impl DownloadRequest {
             referrer,
         )
         .origin(origin)
+        .load_starter(starter)
         .referrer_policy(ReferrerPolicy::StrictOriginWhenCrossOrigin)
         .credentials_mode(CredentialsMode::Include);
         Self {

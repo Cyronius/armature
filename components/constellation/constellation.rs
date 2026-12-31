@@ -2404,7 +2404,7 @@ where
             ),
             // Ask the embedder for permission to load a new page.
             ScriptToConstellationMessage::LoadUrl(
-                load_data,
+                mut load_data,
                 history_handling,
                 target_snapshot_params,
             ) => {
@@ -2418,6 +2418,12 @@ where
                         })
                 {
                     return self.handle_reload_msg(webview_id);
+                }
+                if load_data.reload_navigation &&
+                    let Some(pipeline) = self.pipelines.get(&source_pipeline_id) &&
+                    pipeline.load_data.crash.is_some()
+                {
+                    load_data.first_load_origin = Some(pipeline.load_data.starter().clone());
                 }
                 self.schedule_navigation(
                     webview_id,

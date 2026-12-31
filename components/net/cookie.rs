@@ -9,10 +9,11 @@ use std::borrow::ToOwned;
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::time::SystemTime;
 
-use cookie::Cookie;
+use cookie::{Cookie, SameSite};
 use log::{Level, debug, log_enabled};
 use malloc_size_of_derive::MallocSizeOf;
 use net_traits::pub_domains::is_pub_domain;
+use net_traits::same_site::{CookieContext, parse_cookie};
 use net_traits::{CookieSource, ends_with_ignore_ascii_case};
 use nom::branch::alt;
 use nom::bytes::complete::{tag, tag_no_case, take, take_while_m_n};
@@ -21,6 +22,7 @@ use nom::multi::{many0, many1, separated_list1};
 use nom::sequence::{delimited, preceded, terminated};
 use nom::{IResult, Parser};
 use serde::{Deserialize, Serialize};
+use servo_config::pref;
 use servo_url::ServoUrl;
 use time::{Date, Duration, Month, OffsetDateTime, Time};
 
@@ -39,7 +41,17 @@ pub struct ServoCookie {
     pub creation_time: SystemTime,
     pub last_access: SystemTime,
     pub expiry_time: Option<SystemTime>,
+    /// Unlike `creation_time`, this changes when a cookie takes the place of an older one.
+    #[serde(default = "long_ago")]
+    pub last_update: SystemTime,
 }
+
+fn long_ago() -> SystemTime {
+    SystemTime::UNIX_EPOCH
+}
+
+/// How long a cookie without `SameSite` goes along with a form from another site, as in Chromium.
+const TIME_OF_FRESH_COOKIES: std::time::Duration = std::time::Duration::from_secs(120);
 
 impl ServoCookie {
     pub fn from_cookie_string(
@@ -47,7 +59,7 @@ impl ServoCookie {
         request: &ServoUrl,
         source: CookieSource,
     ) -> Option<ServoCookie> {
-        let mut cookie = Cookie::parse(cookie_str.to_owned()).ok()?;
+        let mut cookie = parse_cookie(cookie_str)?;
 
         // Cookie::parse uses RFC 2616 <http://tools.ietf.org/html/rfc2616#section-3.3.1> to parse
         // cookie expiry date. If it fails to parse the expiry date, try to parse again with
@@ -220,7 +232,15 @@ impl ServoCookie {
 
         // TODO: Step 16, Ignore cookies from insecure request uris based on existing cookies
 
-        // TODO: Steps 17-19, same-site-flag
+        // Steps 17-18 are in `CookieStorage::push`, which knows who stores the cookie.
+
+        // Step 19. A cookie for every site must be secure.
+        if pref!(network_cookie_same_site_enabled) &&
+            cookie.same_site() == Some(SameSite::None) &&
+            !secure_only
+        {
+            return None;
+        }
 
         // Step 20. If the cookie-name begins with a case-insensitive match for the string "__Secure-",
         // abort these steps and ignore the cookie entirely unless the cookie's secure-only-flag is true.
@@ -276,6 +296,7 @@ impl ServoCookie {
             creation_time: SystemTime::now(),
             last_access: SystemTime::now(),
             expiry_time,
+            last_update: SystemTime::now(),
         })
     }
 
@@ -334,7 +355,12 @@ impl ServoCookie {
     }
 
     /// <http://tools.ietf.org/html/rfc6265#section-5.4> step 1
-    pub fn appropriate_for_url(&self, url: &ServoUrl, source: CookieSource) -> bool {
+    pub fn appropriate_for_url(
+        &self,
+        url: &ServoUrl,
+        source: CookieSource,
+        context: CookieContext,
+    ) -> bool {
         if log_enabled!(Level::Debug) {
             debug!(
                 " === SENT COOKIE : {} {} {:?} {:?}",
@@ -376,10 +402,14 @@ impl ServoCookie {
         if self.cookie.http_only().unwrap_or(false) && source == CookieSource::NonHTTP {
             return false;
         }
-        // TODO: Apply same site checks
-        // TOOD: Apply Partitioning checks
+        // TODO: Apply Partitioning checks
 
-        true
+        // A clock that was set back must not keep a cookie fresh.
+        let is_fresh = self
+            .last_update
+            .elapsed()
+            .is_ok_and(|age| age < TIME_OF_FRESH_COOKIES);
+        context.sends(self.cookie.same_site(), is_fresh)
     }
 
     /// <https://www.ietf.org/archive/id/draft-ietf-httpbis-rfc6265bis-20.html#name-dates>

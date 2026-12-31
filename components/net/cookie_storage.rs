@@ -17,6 +17,7 @@ use itertools::Itertools;
 use log::{info, warn};
 use malloc_size_of_derive::MallocSizeOf;
 use net_traits::pub_domains::reg_suffix;
+use net_traits::same_site::CookieContext;
 use net_traits::{CookieAsyncResponse, CookieChange, CookieData, CookieSource, SiteDescriptor};
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
@@ -45,6 +46,7 @@ pub enum RemoveCookieError {
 pub struct CookieStoreListener {
     pub callback: GenericCallback<CookieAsyncResponse>,
     pub url: ServoUrl,
+    pub context: CookieContext,
 }
 
 /// The observable result of a [`CookieStorage::push`] or
@@ -79,13 +81,17 @@ pub fn broadcast_cookie_change(
         let changed: Vec<Serde<Cookie<'static>>> = outcome
             .changed
             .iter()
-            .filter(|cookie| cookie.appropriate_for_url(&listener.url, CookieSource::NonHTTP))
+            .filter(|cookie| {
+                cookie.appropriate_for_url(&listener.url, CookieSource::NonHTTP, listener.context)
+            })
             .map(|cookie| Serde(cookie.cookie.clone()))
             .collect();
         let deleted: Vec<Serde<Cookie<'static>>> = outcome
             .deleted
             .iter()
-            .filter(|cookie| cookie.appropriate_for_url(&listener.url, CookieSource::NonHTTP))
+            .filter(|cookie| {
+                cookie.appropriate_for_url(&listener.url, CookieSource::NonHTTP, listener.context)
+            })
             .map(|cookie| Serde(cookie.cookie.clone()))
             .collect();
         if changed.is_empty() && deleted.is_empty() {
@@ -257,7 +263,12 @@ impl CookieStorage {
         mut cookie: ServoCookie,
         url: &ServoUrl,
         source: CookieSource,
+        context: CookieContext,
     ) -> PushOutcome {
+        if !context.stores(cookie.cookie.same_site()) {
+            return PushOutcome::default();
+        }
+
         // https://www.ietf.org/id/draft-ietf-httpbis-cookie-alone-01.txt Step 1
         if cookie.cookie.secure().unwrap_or(false) && !url.is_secure_scheme() {
             return PushOutcome::default();
@@ -275,6 +286,10 @@ impl CookieStorage {
         if let Some(old_cookie) = &old_cookie {
             // Step 11.3
             cookie.creation_time = old_cookie.creation_time;
+            // A site that repeats the same cookie in each answer must not keep it fresh.
+            if cookie.cookie.value() == old_cookie.cookie.value() {
+                cookie.last_update = old_cookie.last_update;
+            }
         }
 
         // Step 12
@@ -358,9 +373,14 @@ impl CookieStorage {
     }
 
     // http://tools.ietf.org/html/rfc6265#section-5.4
-    pub fn cookies_for_url(&mut self, url: &ServoUrl, source: CookieSource) -> Option<String> {
+    pub fn cookies_for_url(
+        &mut self,
+        url: &ServoUrl,
+        source: CookieSource,
+        context: CookieContext,
+    ) -> Option<String> {
         // Let cookie-list be the set of cookies from the cookie store
-        let cookie_list = self.cookies_data_for_url(url, source);
+        let cookie_list = self.cookies_data_for_url(url, source, context);
 
         let reducer = |acc: String, cookie: Cookie<'static>| -> String {
             // Serialize the cookie-list into a cookie-string by processing each cookie in the cookie-list in order:
@@ -388,9 +408,14 @@ impl CookieStorage {
     }
 
     /// <https://cookiestore.spec.whatwg.org/#query-cookies>
-    pub fn query_cookies(&mut self, url: &ServoUrl, name: Option<String>) -> Vec<Cookie<'static>> {
+    pub fn query_cookies(
+        &mut self,
+        url: &ServoUrl,
+        name: Option<String>,
+        context: CookieContext,
+    ) -> Vec<Cookie<'static>> {
         // 1. Retrieve cookie-list given request-uri and "non-HTTP" source
-        let cookie_list = self.cookies_data_for_url(url, CookieSource::NonHTTP);
+        let cookie_list = self.cookies_data_for_url(url, CookieSource::NonHTTP, context);
 
         // 3. For each cookie in cookie-list, run these steps:
         // 3.2. If name is given, then run these steps:
@@ -412,13 +437,14 @@ impl CookieStorage {
         &'a mut self,
         url: &'a ServoUrl,
         source: CookieSource,
+        context: CookieContext,
     ) -> impl Iterator<Item = cookie::Cookie<'static>> + 'a {
         let domain = reg_host(url.host_str().unwrap_or(""));
         let cookies = self.cookies_map.entry(domain).or_default();
 
         cookies
             .iter_mut()
-            .filter(move |c| c.appropriate_for_url(url, source))
+            .filter(move |c| c.appropriate_for_url(url, source, context))
             .sorted_by(|a: &&mut ServoCookie, b: &&mut ServoCookie| {
                 // The user agent SHOULD sort the cookie-list
                 CookieStorage::cookie_comparator(a, b)

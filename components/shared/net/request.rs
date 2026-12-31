@@ -28,6 +28,7 @@ use crate::policy_container::{PolicyContainer, RequestPolicyContainer};
 use crate::pub_domains::{TopLevelPartition, is_same_site};
 use crate::resource_fetch_timing::ResourceTimingType;
 use crate::response::{RedirectTaint, Response};
+use crate::same_site::LoadStarter;
 
 /// A [network partition key](https://fetch.spec.whatwg.org/#network-partition-keys).
 /// Includes the top-level site and cross-site ancestry, or null if unpartitioned.
@@ -548,6 +549,9 @@ pub struct RequestBuilder {
     /// <https://fetch.spec.whatwg.org/#concept-request-origin>
     pub origin: Origin,
 
+    /// Who started the load, for the `SameSite` rule of cookies.
+    pub load_starter: LoadStarter,
+
     /// <https://fetch.spec.whatwg.org/#concept-request-policy-container>
     pub policy_container: RequestPolicyContainer,
 
@@ -610,6 +614,7 @@ impl RequestBuilder {
             credentials_mode: CredentialsMode::CredentialsSameOrigin,
             use_url_credentials: false,
             origin: Origin::Client,
+            load_starter: LoadStarter::default(),
             client: None,
             policy_container: RequestPolicyContainer::default(),
             referrer,
@@ -708,6 +713,11 @@ impl RequestBuilder {
         self
     }
 
+    pub fn load_starter(mut self, load_starter: LoadStarter) -> RequestBuilder {
+        self.load_starter = load_starter;
+        self
+    }
+
     /// <https://fetch.spec.whatwg.org/#concept-request-referrer-policy>
     pub fn referrer_policy(mut self, referrer_policy: ReferrerPolicy) -> RequestBuilder {
         self.referrer_policy = referrer_policy;
@@ -802,6 +812,7 @@ impl RequestBuilder {
         );
         request.service_worker_abort_observer = self.service_worker_abort_observer;
         request.preload_id = self.preload_id;
+        request.load_starter = self.load_starter;
         request.initiator = self.initiator;
         request.method = self.method;
         request.headers = self.headers;
@@ -896,6 +907,8 @@ pub struct Request {
     // TODO: priority object
     /// <https://fetch.spec.whatwg.org/#concept-request-origin>
     pub origin: Origin,
+    /// Who started the load, for the `SameSite` rule of cookies.
+    pub load_starter: LoadStarter,
     /// <https://fetch.spec.whatwg.org/#concept-request-referrer>
     pub referrer: Referrer,
     /// <https://fetch.spec.whatwg.org/#concept-request-referrer-policy>
@@ -962,6 +975,7 @@ impl Request {
             initiator: Initiator::None,
             destination: Destination::None,
             origin: origin.unwrap_or(Origin::Client),
+            load_starter: LoadStarter::default(),
             referrer,
             referrer_policy: ReferrerPolicy::EmptyString,
             pipeline_id,

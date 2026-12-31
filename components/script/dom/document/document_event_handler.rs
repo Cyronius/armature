@@ -44,7 +44,7 @@ use script_traits::{ConstellationInputEvent, MouseButtons};
 use servo_base::id::WebViewId;
 use servo_config::pref;
 use servo_constellation_traits::{
-    KeyboardScroll, LoadData, NavigationHistoryBehavior, ScriptToConstellationMessage,
+    KeyboardScroll, LoadData, LoadOrigin, NavigationHistoryBehavior, ScriptToConstellationMessage,
 };
 use servo_url::ServoUrl;
 use style::Atom;
@@ -3377,7 +3377,8 @@ impl DocumentEventHandler {
 
         let target_window = target_document.window();
         let target = Trusted::new(target_window);
-        let load_data = LoadData::new_for_new_unrelated_webview(url);
+        let mut load_data = LoadData::new_for_new_unrelated_webview(url);
+        load_data.first_load_origin = Some(LoadOrigin::Script(self.window.origin().snapshot()));
         let task = task!(open_link_in_new_webview: move |cx| {
             navigate(cx, &target.root(), NavigationHistoryBehavior::Replace, false, load_data);
         });

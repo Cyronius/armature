@@ -25,6 +25,7 @@ use http::header::{self, HeaderName, HeaderValue};
 use log::{debug, trace, warn};
 use net_traits::policy_container::IpAddressSpace;
 use net_traits::request::{RequestBuilder, RequestMode};
+use net_traits::same_site::CookieContext;
 use net_traits::{CookieSource, MessageData, WebSocketDomAction, WebSocketNetworkEvent};
 use profile_traits::generic_callback::GenericCallback as ProfileGenericCallback;
 use servo_base::generic_channel::CallbackSetter;
@@ -103,19 +104,24 @@ pub fn create_handshake_request(
         headers.insert("Sec-WebSocket-Protocol", HeaderValue::from_str(&protocols)?);
     }
 
-    let mut cookie_jar = http_state.cookie_jar.write();
-    cookie_jar.remove_expired_cookies_for_url(&request.url);
-    if let Some(cookie_list) = cookie_jar.cookies_for_url(&request.url, CookieSource::HTTP) {
-        headers.insert("Cookie", HeaderValue::from_str(&cookie_list)?);
-    }
-
     if request.url.password().is_some() || request.url.username() != "" {
         headers.typed_insert(Authorization::basic(
             request.url.username(),
             request.url.password().unwrap_or(""),
         ));
     }
-    Ok(request.headers(headers).build())
+    let mut request = request.headers(headers).build();
+
+    let url = request.current_url();
+    let context = CookieContext::for_request(&request);
+    let mut cookie_jar = http_state.cookie_jar.write();
+    cookie_jar.remove_expired_cookies_for_url(&url);
+    if let Some(cookie_list) = cookie_jar.cookies_for_url(&url, CookieSource::HTTP, context) {
+        request
+            .headers
+            .insert("Cookie", HeaderValue::from_str(&cookie_list)?);
+    }
+    Ok(request)
 }
 
 /// Process an HTTP response resulting from a WS handshake.
@@ -127,6 +133,7 @@ fn process_ws_response(
     response: &Response,
     resource_url: &ServoUrl,
     protocols: &[String],
+    context: CookieContext,
 ) -> Result<Option<String>, Error> {
     trace!("processing websocket http response for {}", resource_url);
     let mut protocol_in_use = None;
@@ -151,7 +158,7 @@ fn process_ws_response(
             let Some(cookie) =
                 ServoCookie::from_cookie_string(s, resource_url, CookieSource::HTTP)
         {
-            jar.push(cookie, resource_url, CookieSource::HTTP);
+            jar.push(cookie, resource_url, CookieSource::HTTP, context);
             http_state.login_saver.note_change();
         }
     }
@@ -361,7 +368,13 @@ pub(crate) async fn start_websocket(
     let (stream, response) =
         client_async_tls_with_connector_and_config(builder, socket, Some(connector), None).await?;
 
-    let protocol_in_use = process_ws_response(&http_state, &response, &url, protocols)?;
+    let protocol_in_use = process_ws_response(
+        &http_state,
+        &response,
+        &url,
+        protocols,
+        CookieContext::for_request(client),
+    )?;
 
     if !initiated_close.load(Ordering::SeqCst) {
         if resource_event_sender

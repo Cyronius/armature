@@ -25,7 +25,8 @@ the main tree.
 
 Cookies and HTTP logins are in `cookie_jar.json` and `auth_cache.json`. They are written about 10 seconds after a change, at
 exit, and when the user clears the site data. A new file replaces the old one only when it is complete, so a crash during
-the write loses at most the last changes. Web storage is in `webstorage/`, and databases and cache storage are in `clientstorage/`.
+the write loses at most the last changes. `cookies.md` says which
+requests get a cookie. Web storage is in `webstorage/`, and databases and cache storage are in `clientstorage/`.
 `SiteDataManager::clear_all_public_data` deletes all of it, also while pages are open.
 
 Privacy windows use other threads for the network and for storage. Only the files of their databases reach the disk, in

@@ -41,6 +41,7 @@ use net_traits::request::{
     TraversableForUserPrompts, create_request_body_with_content,
 };
 use net_traits::response::{Response, ResponseBody};
+use net_traits::same_site::{CookieContext, LoadStarter};
 use net_traits::{CookieSource, FetchTaskTarget, NetworkError, ReferrerPolicy, get_current_locale};
 use parking_lot::{Mutex, RwLock};
 use servo_base::id::{TEST_PIPELINE_ID, TEST_WEBVIEW_ID};
@@ -60,7 +61,7 @@ fn assert_cookie_for_domain(
 ) {
     let mut cookie_jar = cookie_jar.write();
     let url = ServoUrl::parse(&*domain).unwrap();
-    let cookies = cookie_jar.cookies_for_url(&url, CookieSource::HTTP);
+    let cookies = cookie_jar.cookies_for_url(&url, CookieSource::HTTP, CookieContext::SameSite);
     assert_eq!(cookies.as_ref().map(|c| &**c), cookie);
 }
 
@@ -746,6 +747,7 @@ fn test_load_sets_cookies_in_the_resource_manager_when_it_get_set_cookie_header_
         .body(None)
         .destination(Destination::Document)
         .origin(mock_origin())
+        .load_starter(LoadStarter::User)
         .pipeline_id(Some(TEST_PIPELINE_ID))
         .credentials_mode(CredentialsMode::Include)
         .policy_container(Default::default())
@@ -794,7 +796,7 @@ fn test_load_sets_requests_cookies_header_for_url_by_getting_cookies_from_the_re
             CookieSource::HTTP,
         )
         .unwrap();
-        cookie_jar.push(cookie, &url, CookieSource::HTTP);
+        cookie_jar.push(cookie, &url, CookieSource::HTTP, CookieContext::SameSite);
     }
 
     let request = RequestBuilder::new(None, url.clone(), Referrer::NoReferrer)
@@ -802,6 +804,7 @@ fn test_load_sets_requests_cookies_header_for_url_by_getting_cookies_from_the_re
         .body(None)
         .destination(Destination::Document)
         .origin(mock_origin())
+        .load_starter(LoadStarter::User)
         .pipeline_id(Some(TEST_PIPELINE_ID))
         .credentials_mode(CredentialsMode::Include)
         .policy_container(Default::default())
@@ -844,7 +847,7 @@ fn test_load_sends_cookie_if_nonhttp() {
             CookieSource::NonHTTP,
         )
         .unwrap();
-        cookie_jar.push(cookie, &url, CookieSource::HTTP);
+        cookie_jar.push(cookie, &url, CookieSource::HTTP, CookieContext::SameSite);
     }
 
     let request = RequestBuilder::new(None, url.clone(), Referrer::NoReferrer)
@@ -852,6 +855,7 @@ fn test_load_sends_cookie_if_nonhttp() {
         .body(None)
         .destination(Destination::Document)
         .origin(mock_origin())
+        .load_starter(LoadStarter::User)
         .pipeline_id(Some(TEST_PIPELINE_ID))
         .credentials_mode(CredentialsMode::Include)
         .policy_container(Default::default())
@@ -893,6 +897,7 @@ fn test_cookie_set_with_httponly_should_not_be_available_using_getcookiesforurl(
         .body(None)
         .destination(Destination::Document)
         .origin(mock_origin())
+        .load_starter(LoadStarter::User)
         .pipeline_id(Some(TEST_PIPELINE_ID))
         .credentials_mode(CredentialsMode::Include)
         .policy_container(Default::default())
@@ -919,7 +924,7 @@ fn test_cookie_set_with_httponly_should_not_be_available_using_getcookiesforurl(
     let mut cookie_jar = context.state.cookie_jar.write();
     assert!(
         cookie_jar
-            .cookies_for_url(&url, CookieSource::NonHTTP)
+            .cookies_for_url(&url, CookieSource::NonHTTP, CookieContext::SameSite)
             .is_none()
     );
 }
@@ -946,6 +951,7 @@ fn test_when_cookie_received_marked_secure_is_ignored_for_http() {
         .body(None)
         .destination(Destination::Document)
         .origin(mock_origin())
+        .load_starter(LoadStarter::User)
         .pipeline_id(Some(TEST_PIPELINE_ID))
         .credentials_mode(CredentialsMode::Include)
         .policy_container(Default::default())
@@ -1370,7 +1376,12 @@ fn test_redirect_from_x_to_y_provides_y_cookies_from_y() {
         )
         .unwrap();
 
-        cookie_jar.push(cookie_x, &url_x, CookieSource::HTTP);
+        cookie_jar.push(
+            cookie_x,
+            &url_x,
+            CookieSource::HTTP,
+            CookieContext::SameSite,
+        );
 
         let cookie_y = ServoCookie::new_wrapped(
             CookiePair::new("mozillaIs".to_owned(), "theBest".to_owned()),
@@ -1378,7 +1389,12 @@ fn test_redirect_from_x_to_y_provides_y_cookies_from_y() {
             CookieSource::HTTP,
         )
         .unwrap();
-        cookie_jar.push(cookie_y, &url_y, CookieSource::HTTP);
+        cookie_jar.push(
+            cookie_y,
+            &url_y,
+            CookieSource::HTTP,
+            CookieContext::SameSite,
+        );
     }
 
     let request = RequestBuilder::new(
@@ -1389,6 +1405,8 @@ fn test_redirect_from_x_to_y_provides_y_cookies_from_y() {
     .method(Method::GET)
     .destination(Destination::Document)
     .origin(mock_origin())
+    .load_starter(LoadStarter::User)
+    .mode(RequestMode::Navigate)
     .pipeline_id(Some(TEST_PIPELINE_ID))
     .credentials_mode(CredentialsMode::Include)
     .policy_container(Default::default())
@@ -1445,6 +1463,7 @@ fn test_redirect_from_x_to_x_provides_x_with_cookie_from_first_response() {
     .method(Method::GET)
     .destination(Destination::Document)
     .origin(mock_origin())
+    .load_starter(LoadStarter::User)
     .pipeline_id(Some(TEST_PIPELINE_ID))
     .credentials_mode(CredentialsMode::Include)
     .policy_container(Default::default())

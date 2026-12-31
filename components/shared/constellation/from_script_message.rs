@@ -203,6 +203,9 @@ pub enum ServiceWorkerState {
 pub struct LoadData {
     /// The origin where the load started.
     pub load_origin: LoadOrigin,
+    /// Who started the load for the `SameSite` rule of cookies, when it is not `load_origin`: a
+    /// reload by the user keeps the first one.
+    pub first_load_origin: Option<LoadOrigin>,
     /// The URL.
     pub url: ServoUrl,
     /// <https://html.spec.whatwg.org/multipage/#concept-document-about-base-url>
@@ -310,6 +313,7 @@ impl LoadData {
     ) -> Self {
         Self {
             load_origin,
+            first_load_origin: None,
             url,
             about_base_url,
             creator_pipeline_id,
@@ -335,6 +339,11 @@ impl LoadData {
             is_initial_about_blank: false,
             container_permissions_policy: None,
         }
+    }
+
+    /// Who started the load for the `SameSite` rule of cookies.
+    pub fn starter(&self) -> &LoadOrigin {
+        self.first_load_origin.as_ref().unwrap_or(&self.load_origin)
     }
 
     /// The address space of the document that started the navigation, for a local document that
