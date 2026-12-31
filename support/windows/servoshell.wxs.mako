@@ -40,12 +40,12 @@
                            Type="string"
                            Value=""
                            KeyPath="yes"/>
+            <!-- No Icon here: a pinned copy would lose it at the next upgrade. -->
             <Shortcut Id="StartMenuArmature"
               Directory="ProgramMenuDir"
               Name="Armature"
               Target="[INSTALLDIR]servoshell.exe"
-              WorkingDirectory="INSTALLDIR"
-              Icon="servoshell.exe"/>
+              WorkingDirectory="INSTALLDIR"/>
           </Component>
         </Directory>
       </StandardDirectory>

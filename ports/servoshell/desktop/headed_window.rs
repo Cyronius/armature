@@ -183,7 +183,18 @@ impl HeadedWindow {
             .create_window(window_attr)
             .expect("Failed to create window.");
 
-        #[cfg(any(target_os = "linux", target_os = "windows"))]
+        #[cfg(target_os = "windows")]
+        {
+            use winit::platform::windows::{IconExtWindows, WindowExtWindows};
+            // The program file holds a sharp picture for each of these sizes.
+            let icon = |points: f64| {
+                let side = (points * winit_window.scale_factor()).round() as u32;
+                Icon::from_resource(1, Some(winit::dpi::PhysicalSize::new(side, side))).ok()
+            };
+            winit_window.set_window_icon(icon(16.));
+            winit_window.set_taskbar_icon(icon(32.));
+        }
+        #[cfg(target_os = "linux")]
         {
             let icon_bytes = include_bytes!("../../../resources/armature_64.png");
             winit_window.set_window_icon(Some(load_icon(icon_bytes)));
@@ -2140,7 +2151,7 @@ fn winit_phase_to_touch_event_type(phase: TouchPhase) -> TouchEventType {
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(target_os = "linux")]
 fn load_icon(icon_bytes: &[u8]) -> Icon {
     let (icon_rgba, icon_width, icon_height) = {
         use image::{GenericImageView, Pixel};
