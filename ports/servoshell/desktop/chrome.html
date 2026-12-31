@@ -50,11 +50,6 @@
   #corner svg { width: 20px; height: 20px; }
   #corner:hover { background: var(--hover); }
   .spin { display: block; width: 16px; height: 16px; flex: none; }
-  .spin svg { display: block; width: 100%; height: 100%; }
-  .spin .track { stroke: var(--accent); stroke-opacity: .3; }
-  .spin .trace { stroke: var(--accent); stroke-dasharray: 100 100; animation: trace 1.6s steps(20) infinite; }
-  @keyframes trace { from { stroke-dashoffset: 100; } to { stroke-dashoffset: -100; } }
-  @media (prefers-reduced-motion: reduce) { .spin .trace { animation: none; stroke-dashoffset: 0; } }
 
   #bar { position: relative; z-index: 3; display: flex; flex-direction: column; width: var(--bar-width); max-height: var(--bar-height); border: 1px solid var(--line); border-top: 0; background: var(--ground); }
   #dialog, #tag, #corner { background-color: var(--ground); }
@@ -376,6 +371,9 @@
   #toolbar #menu-button[aria-expanded="true"] { position: relative; z-index: 7; border: 1px solid var(--line-strong); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--ground); color: var(--text); }
   #toolbar #menu-button[aria-expanded="true"]::after { content: ""; position: absolute; top: 100%; right: -1px; left: -1px; height: 6px; border: 1px solid var(--line-strong); border-top: 0; border-bottom: 0; background: var(--ground); }
   #sidebar { position: absolute; top: var(--top); bottom: 0; left: 0; display: flex; flex-direction: column; width: var(--side-width); border-right: 1px solid var(--line); background: var(--ground); }
+  #waiting { position: fixed; z-index: 2; top: var(--top, 0px); right: 0; bottom: 0; left: var(--side-inset, 0px); display: grid; place-items: center; background: var(--ground); }
+  #waiting[hidden] { display: none; }
+  #waiting .spin { width: 160px; height: 160px; }
   #homepage, #settings { position: fixed; z-index: 2; top: var(--top); right: 0; bottom: 0; left: var(--side-inset); overflow-y: auto; background: var(--ground); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   @media (max-width: 480px) {
     #bar:not(.docked) #entry kbd, #bar.writing:not(.docked) :is(#back, #forward, #reload) { display: none; }
@@ -671,6 +669,7 @@
     <div id="appmenu" hidden role="menu" tabindex="-1" aria-label="Armature menu"></div>
   </div>
   <main id="homepage" hidden aria-label="New tab"></main>
+  <div id="waiting" hidden></div>
   <main id="settings" hidden aria-label="Settings"></main>
   <div id="fieldmenu" role="menu" aria-label="Edit" hidden></div>
   <div id="tip" role="tooltip" hidden></div>
@@ -750,12 +749,185 @@
   const svg = name => '<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + PATHS[name] + "</svg>";
   const MARK = '<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="3.2" stroke-linecap="butt" d="M26 26H15a11 11 0 1 1 13-11v2a3.25 3.25 0 0 1-6.5 0v-3c0-4-5-5-9-3"/><path stroke-width="2.35" d="M21.5 16h-5c-5.5 0-5.5 5.5-1 5.5h1c2 0 4-1 5-2.5"/></svg>';
   // The mark drawing itself along its outline, then clearing from where it started.
-  const SPIN = '<span class="spin"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="track"><path stroke-width="3.2" d="M26 26H15a11 11 0 1 1 13-11v2a3.25 3.25 0 0 1-6.5 0v-3c0-4-5-5-9-3"/><path stroke-width="2.35" d="M21.5 16h-5c-5.5 0-5.5 5.5-1 5.5h1c2 0 4-1 5-2.5"/></g><path class="trace" stroke-width="3.2" pathLength="100" d="M26 26H15a11 11 0 1 1 13-11v2a3.25 3.25 0 0 1-6.5 0v-3c0-4-5-5-9-3"/></svg></span>';
-  const spinner = () => {
-    const holder = document.createElement("template");
-    holder.innerHTML = SPIN;
-    return holder.content.firstChild;
+  // ---- the spinner: the @, in one of eight movements for each load
+  const LOOP = "M26 26H15a11 11 0 1 1 13-11v2a3.25 3.25 0 0 1-6.5 0", STEM = "M21.5 17v-3c0-4-5-5-9-3", BOWL = "M21.5 16h-5c-5.5 0-5.5 5.5-1 5.5h1c2 0 4-1 5-2.5";
+  let mark = null;
+  function markPoints() {
+    if (mark) return mark;
+    const points = shape => {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", shape);
+      const length = path.getTotalLength(), count = Math.round(length / .8);
+      return Array.from({length: count + 1}, (_, at) => { const point = path.getPointAtLength(length * at / count); return [point.x, point.y]; });
+    };
+    const loop = points(LOOP), stem = points(STEM), bowl = points(BOWL), long = loop.concat(stem.slice(1));
+    const pieces = [[long, 3.2], [bowl, 2.35]].flatMap(([line, wide]) => Array.from({length: Math.floor((line.length - 1) / 3)}, (_, at) => {
+      const part = line.slice(at * 3, at * 3 + 4), middle = part[1];
+      const angle = Math.atan2(middle[1] - 16, middle[0] - 16) + (at * .618 % 1 - .5) * .9, far = 4 + (at * .382 % 1) * 6;
+      return {part, wide, middle, x: Math.cos(angle) * far, y: Math.sin(angle) * far, turn: (at * .27 % 1 - .5) * 7};
+    }));
+    return mark = {loop, stem, bowl, long, pieces, route: long.concat(bowl)};
+  }
+  const TURN = Math.PI * 2, share = value => Math.max(0, Math.min(1, value)), eased = value => value < .5 ? 4 * value ** 3 : 1 - (2 - 2 * value) ** 3 / 2;
+  function stroke(pen, line, wide, colour, alpha = 1, cap = "round") {
+    if (line.length < 2 || alpha <= 0) return;
+    pen.globalAlpha = alpha;
+    pen.strokeStyle = colour;
+    pen.lineWidth = wide;
+    pen.lineCap = cap;
+    pen.lineJoin = "round";
+    pen.beginPath();
+    line.forEach((point, at) => at ? pen.lineTo(point[0], point[1]) : pen.moveTo(point[0], point[1]));
+    pen.stroke();
+  }
+  const wholeMark = (pen, colour) => { stroke(pen, mark.long, 3.2, colour, 1, "butt"); stroke(pen, mark.bowl, 2.35, colour); };
+  function glow(pen, [x, y], size, ink) {
+    for (const [wide, alpha] of [[2.8, .16], [1.7, .4], [1, 1]]) {
+      pen.globalAlpha = alpha;
+      pen.fillStyle = wide === 1 ? ink.hot : ink.accent;
+      pen.beginPath();
+      pen.arc(x, y, size * wide, 0, TURN);
+      pen.fill();
+    }
+  }
+  // The tail behind the light. It does not jump from the end of the long stroke to the bowl.
+  function tail(pen, head, length, wide, ink, most = 1) {
+    const step = Math.max(2, Math.round(length / 9));
+    for (let back = length; back > 0; back -= step) {
+      const from = head - back, line = mark.route.slice(Math.max(0, from), Math.max(0, Math.min(head, from + step) + 1)), split = mark.long.length - Math.max(0, from);
+      const alpha = most * (1 - back / (length + 1)) ** 1.3;
+      if (split > 0 && split < line.length) { stroke(pen, line.slice(0, split), wide, ink.accent, alpha, "butt"); stroke(pen, line.slice(split), wide, ink.accent, alpha, "butt"); } else stroke(pen, line, wide, ink.accent, alpha, "butt");
+    }
+  }
+  const MOVES = {
+    light: {time: 1900, draw(pen, at, ink) {
+      wholeMark(pen, ink.dim);
+      const head = Math.min(mark.route.length - 1, Math.floor(at * mark.route.length));
+      tail(pen, head, 5, 2, ink);
+      glow(pen, mark.route[head], 2, ink);
+    }},
+    coin: {time: 1700, draw(pen, at, ink) {
+      const angle = eased(at) * TURN, wide = Math.cos(angle), edge = Math.sin(angle);
+      for (const layer of [3, 1.5, 0]) {
+        pen.save();
+        pen.translate(16 + (layer - 1.5) * .7 * edge, 0);
+        pen.scale(Math.abs(wide) < .05 ? .05 : wide, 1);
+        pen.translate(-16, 0);
+        wholeMark(pen, layer ? ink.dim : wide < 0 ? ink.accent : ink.text);
+        pen.restore();
+      }
+    }},
+    // The light draws the mark. The full mark rests for a moment and fades out.
+    comet: {time: 2400, draw(pen, at, ink) {
+      const go = share(at / .7), head = Math.min(mark.route.length - 1, Math.floor(go * (1.25 - .25 * go) * mark.route.length));
+      const lit = 1 - share((at - .7) / .12), seen = 1 - share((at - .86) / .13);
+      stroke(pen, mark.long.slice(0, head + 1), 3.2, ink.accent, seen, "butt");
+      stroke(pen, mark.bowl.slice(0, Math.max(0, head + 1 - mark.long.length)), 2.35, ink.accent, seen);
+      if (!lit) return;
+      tail(pen, head, Math.floor(mark.route.length * .2), 2.35, {accent: ink.text}, lit);
+      glow(pen, mark.route[head], 1.8 * lit, ink);
+    }},
+    burst: {time: 3800, small: "comet", draw(pen, at, ink) {
+      // It flies apart and fades out, stays away for a moment, slowly fades in far off and joins again.
+      const out = at < .08 ? 0 : at < .42 ? 1.12 * (1 - (1 - (at - .08) / .34) ** 2.5) : at < .76 ? 1.12 - .2 * share((at - .44) / .32) : .92 * (1 - eased(share((at - .76) / .19)));
+      const seen = at < .42 ? 1 - share((at - .13) / .22) : share((at - .44) / .34) ** 2;
+      if (out < .015) { wholeMark(pen, ink.text); return; }
+      for (const {part, wide, middle, x, y, turn} of mark.pieces) {
+        pen.save();
+        pen.translate(middle[0] + x * out, middle[1] + y * out);
+        pen.rotate(turn * out);
+        pen.translate(-middle[0], -middle[1]);
+        stroke(pen, part, wide * (1 - .35 * Math.min(1, out)), out > .3 ? ink.accent : ink.text, seen);
+        pen.restore();
+      }
+    }},
+    gyro: {time: 3200, draw(pen, at, ink) {
+      stroke(pen, mark.loop, 3.2, ink.dim, 1, "butt");
+      const tilt = at * TURN, spin = tilt * 2, ct = Math.cos(tilt), st = Math.sin(tilt), cs = Math.cos(spin), ss = Math.sin(spin);
+      const place = ([x, y]) => {
+        const across = (x - 17) * cs, deep = -(x - 17) * ss, near = 26 / (26 - ((y - 16.2) * st + deep * ct));
+        return [17 + across * near, 16.2 + ((y - 16.2) * ct - deep * st) * near];
+      };
+      // The flash comes when the face of the a points at the light, above and to the right.
+      const face = Math.abs(cs * ct), flash = Math.max(0, ss * .45 + cs * st * .5 + cs * ct * .74) ** 14, colour = flash > .4 ? ink.hot : face > .55 ? ink.text : ink.accent;
+      stroke(pen, mark.stem.map(place), 3.2 * (.45 + .55 * face), colour);
+      stroke(pen, mark.bowl.map(place), 2.35 * (.45 + .55 * face), colour);
+      if (flash < .03) return;
+      for (const [x, y, size] of [[...place([21.5, 13]), 8], [...place([14, 20]), 5]]) {
+        pen.globalAlpha = flash;
+        pen.fillStyle = ink.hot;
+        pen.beginPath();
+        for (let ray = 0; ray < 8; ray++) pen.lineTo(x + Math.cos(ray * TURN / 8) * size * flash * (ray % 2 ? .16 : 1), y + Math.sin(ray * TURN / 8) * size * flash * (ray % 2 ? .16 : 1));
+        pen.fill();
+      }
+    }},
+    motor: {time: 2600, draw(pen, at, ink) {
+      const step = Math.floor(at * 8);
+      pen.translate(16, 16);
+      pen.rotate((step + 1 - (1 - share((at * 8 - step) / .5)) ** 3) * TURN / 8);
+      pen.translate(-17, -15.6);
+      wholeMark(pen, ink.text);
+    }},
+    coil: {time: 2400, draw(pen, at, ink) {
+      const open = eased(share(at < .5 ? (at - .08) / .34 : 1 - (at - .58) / .3)), last = mark.long.length - 1;
+      const line = mark.long.map(([x, y], point) => [x + (30 - 28 * point / last - x) * open, y + (16 + Math.sin(point * .84 + at * 30) * 1.3 * (1 - Math.abs(2 * open - 1)) - y) * open]);
+      stroke(pen, line, 3.2 - 1.2 * open, open > .6 ? ink.accent : ink.text, 1, "butt");
+      stroke(pen, mark.bowl, 2.35, ink.text, 1 - share(open * 3));
+    }},
+    current: {time: 1500, draw(pen, at, ink) {
+      stroke(pen, mark.long, 3.2, ink.dim, 1, "butt");
+      stroke(pen, mark.bowl, 2.35, ink.accent, .35 + .65 * Math.cos(at * TURN / 2) ** 2);
+      const last = mark.long.length;
+      for (let from = 0; from < last - 2; from += 3) {
+        const light = (.5 + .5 * Math.cos(((1 - from / last) * 2 - at) * TURN)) ** 3;
+        if (light > .06) stroke(pen, mark.long.slice(from, from + 4), 3.2, light > .75 ? ink.hot : ink.accent, light, "butt");
+      }
+    }},
   };
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const loadsOf = new Map(), spinners = new Set();
+  let lastMove = "", spinTimer = 0;
+  // Every place that shows one load shows the same movement at the same moment.
+  function loadOf(key) {
+    if (!loadsOf.has(key)) {
+      const names = Object.keys(MOVES).filter(name => name !== lastMove);
+      lastMove = names[Math.floor(Math.random() * names.length)];
+      loadsOf.set(key, {move: lastMove, since: performance.now()});
+    }
+    return loadsOf.get(key);
+  }
+  function drawSpinner(spinner) {
+    const {canvas, size, load} = spinner, side = Math.round(size * devicePixelRatio), pad = size > 40 ? 6 : 1;
+    if (canvas.width !== side) canvas.width = canvas.height = side;
+    const pen = canvas.getContext("2d"), scale = side / (32 + 2 * pad), colors = theme.colors;
+    markPoints();
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, side, side);
+    pen.setTransform(scale, 0, 0, scale, pad * scale, pad * scale);
+    const ink = {text: colors.text, accent: colors.accent, dim: colors.lineStrong, hot: theme.scheme === "dark" ? "#fff" : colors.accent};
+    const move = MOVES[size <= 40 && MOVES[load.move].small || load.move];
+    if (still.matches) wholeMark(pen, ink.accent);
+    else move.draw(pen, (performance.now() - load.since) % move.time / move.time, ink);
+    pen.globalAlpha = 1;
+  }
+  function spin() {
+    spinTimer = 0;
+    for (const spinner of spinners) {
+      if (spinner.canvas.isConnected) { spinner.placed = true; if (!document.hidden) drawSpinner(spinner); }
+      else if (spinner.placed || performance.now() - spinner.made > 2000) spinners.delete(spinner);
+    }
+    if (spinners.size && !still.matches) spinTimer = setTimeout(spin, 60);
+  }
+  still.addEventListener("change", () => { clearTimeout(spinTimer); spin(); });
+  function spinner(key, size = 16) {
+    const canvas = document.createElement("canvas"), made = {canvas, size, load: loadOf(key), made: performance.now()};
+    canvas.className = "spin";
+    canvas.setAttribute("aria-hidden", "true");
+    drawSpinner(made);
+    spinners.add(made);
+    if (!spinTimer && !still.matches) spinTimer = setTimeout(spin, 60);
+    return canvas;
+  }
   const make = (tag, className, text) => {
     const element = document.createElement(tag);
     if (className) element.className = className;
@@ -868,6 +1040,7 @@
   let drawerWidth = 280, windowWidth = 0, windowHeight = 0, dragging = false;
   let home = false;       // the active tab is a new tab, so this view is the page
   let reported = "";
+  let waiting = null, waitTimer = 0; // the load that has a large @, because its tab has no page yet
   const beside = () => pinned && docked && surface === "dialog" && !home && !settingsTab;
   function reportBeside() {
     const dialog = byId("dialog"), rect = dialog.getBoundingClientRect();
@@ -928,7 +1101,7 @@
     const rect = element ? element.getBoundingClientRect() : {width: 0, height: 0};
     const wanted = surface === "dialog" && popup() ?
       {anchor: "at", x: shownDialog.x, y: popupTop(rect.height), width: Math.ceil(rect.width), height: Math.ceil(rect.height)} :
-      home || settingsTab ? {anchor: "left", width: 8192, height: "full", reserve: false} :
+      home || settingsTab || waiting ? {anchor: "left", width: 8192, height: "full", reserve: false} :
       surface === "bar" && docked ?
       {anchor: "left", width: drawerWidth, height: "full", reserve: pinned} :
       {anchor: surface === "bar" || surface === "dialog" ? "center" : "left", width: Math.ceil(rect.width), height: Math.ceil(rect.height)};
@@ -964,7 +1137,7 @@
     const tag = byId("tag");
     if (!hostOf(tab?.url) && tab?.pending) {
       tag.dataset.plain = "false";
-      tag.innerHTML = SPIN;
+      tag.replaceChildren(spinner(tab.id, 12));
       tag.append("Opening " + hostTail(hostOf(tab.pending), Math.max(20, Math.floor(windowWidth / 12))));
       tag.setAttribute("aria-label", `Opening ${hostOf(tab.pending)}. Open the command bar`);
       return;
@@ -973,7 +1146,8 @@
     tag.dataset.plain = String(!tab?.failed && (plain || unsure));
     tag.dataset.privacy = String(Boolean(browser.privacy));
     // Until the page has said what it is, no lock vouches for it.
-    tag.innerHTML = tab?.loading || tab?.checked === false ? SPIN : svg(tab?.failed || unsure ? "info" : plain ? "unlocked" : "lock");
+    if (tab?.loading || tab?.checked === false) tag.replaceChildren(spinner(tab.id, 12));
+    else tag.innerHTML = svg(tab?.failed || unsure ? "info" : plain ? "unlocked" : "lock");
     const more = (tab?.failed ? " (not loaded)" : plain ? " (not encrypted)" : unsure ? " (identity not confirmed)" : "") + (browser.privacy ? " · Privacy window" : "") + (tagNote ? " · " + tagNote : "");
     tag.append(hostTail(hostOf(tab?.url), Math.max(20, Math.floor(windowWidth / 12))) + more);
     if (hints > 0) tag.append(make("span", "hint", "Alt opens Armature"));
@@ -2221,7 +2395,7 @@
       mark.setAttribute("aria-label", "Waits for your answer");
       mark.title = "This tab waits for your answer";
       element.append(mark);
-    } else if (row.loading) element.append(spinner());
+    } else if (row.loading) element.append(spinner(row.close ?? row.entry));
     else if (row.site !== undefined) element.append(siteIcon(row.site));
     else if (row.icon) element.insertAdjacentHTML("beforeend", svg(row.icon));
     element.append(make("span", "title", row.title));
@@ -2639,6 +2813,25 @@
     if (next === home) return;
     home = next;
     refreshHome();
+  }
+  const emptyLoad = () => {
+    const tab = active();
+    return tab?.loading && !tab.dialog && (!tab.url || tab.url === "about:blank" || home) && (tab.pending || tab.bound) && !(docked && pinned) && !(home && surface === "bar") ? tab.id : null;
+  };
+  // A fast page never shows it.
+  function syncWaiting() {
+    const load = emptyLoad();
+    if (load === waiting) { clearTimeout(waitTimer); waitTimer = 0; return; }
+    if (load === null || waiting !== null) { clearTimeout(waitTimer); waitTimer = 0; drawWaiting(load); }
+    else waitTimer ||= setTimeout(() => { waitTimer = 0; drawWaiting(emptyLoad()); }, 400);
+  }
+  function drawWaiting(load) {
+    if (load === waiting) return;
+    waiting = load;
+    byId("waiting").hidden = load === null;
+    byId("waiting").replaceChildren(...(load === null ? [] : [spinner(load, 160)]));
+    byId("homepage").inert = byId("board").inert = load !== null;
+    report();
   }
   // Nobody uses the interface now, so a page that arrives can have the keyboard.
   const idle = () => surface !== "bar" && byId("appmenu").hidden && !byId("sidebar").contains(document.activeElement);
@@ -3721,7 +3914,7 @@
     placeClassic(width, height);
     const top = topHeight(), left = sideWidth();
     let regions = [{x: 0, y: 0, width, height}];
-    if (!home && !settingsTab) {
+    if (!home && !settingsTab && !waiting) {
       regions = [{x: 0, y: 0, width, height: top}];
       if (left) regions.push({x: 0, y: top, width: left, height: height - top});
       for (const id of ["bar", "dialog", "appmenu", "tip", "fieldmenu"]) {
@@ -3943,7 +4136,7 @@
     element.title = title;
     element.dataset.tab = tab.id;
     if (waits) element.title += "\nThis tab waits for your answer";
-    element.append(waits ? make("span", "waits", "?") : tab.loading ? spinner() : tab.url === SETTINGS_URL ? iconNode("settings") : siteIcon(tab.url), make("span", "title", title));
+    element.append(waits ? make("span", "waits", "?") : tab.loading ? spinner(tab.id) : tab.url === SETTINGS_URL ? iconNode("settings") : siteIcon(tab.url), make("span", "title", title));
     const close = make("button", "close");
     close.type = "button";
     close.tabIndex = -1;
@@ -4168,7 +4361,8 @@
     const site = byId("site");
     // The last page's lock says nothing about an address that was only just sent off.
     const waits = unsent() || Boolean(tab && going?.id === tab.id);
-    site.innerHTML = tab?.loading ? SPIN : svg(home || waits ? "search" : settingsTab ? "settings" : !browser.origin ? "page" : tab?.failed || browser.distrusted ? "info" : plain ? "unlocked" : "lock");
+    if (tab?.loading) site.replaceChildren(spinner(tab.id));
+    else site.innerHTML = svg(home || waits ? "search" : settingsTab ? "settings" : !browser.origin ? "page" : tab?.failed || browser.distrusted ? "info" : plain ? "unlocked" : "lock");
     site.style.color = unsure && !waits ? "var(--attention)" : "";
     site.title = waits ? "This address is not open yet" : tab?.loading ? "Loading" : onFile() ? "A file on this computer" : ownPage() ? "Armature" : !browser.origin ? "No site, the maker is not known" : tab?.failed ? "This page was not loaded" : connectionText();
     site.setAttribute("aria-description", site.title);
@@ -5496,6 +5690,8 @@
     renderBoard();
     renderClassic();
     renderPages();
+    for (const id of loadsOf.keys()) if (tabs.some(tab => tab.id === id && !tab.loading && tab.checked !== false) || !tabs.some(tab => tab.id === id) && !String(id).startsWith("download")) loadsOf.delete(id);
+    syncWaiting();
     if (wasSettings !== settingsTab || classic) report();
     syncDialog();
     if (closesNext && tabs.some(tab => !closesNext.ids.has(tab.id))) {

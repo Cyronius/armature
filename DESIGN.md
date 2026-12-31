@@ -486,8 +486,8 @@ between: the plain keys are Slate, the `daylight-` keys are Daylight.
 
 ### Primary
 
-- **Accent** (`accent`): focus rings, the caret, a focused field's border, the spinner's tracing stroke and, at 30%
-  opacity, its track, a pressed bookmark star, the chosen theme card's border, a chosen radio dot, the dot on the
+- **Accent** (`accent`): focus rings, the caret, a focused field's border, the light of the spinner,
+  a pressed bookmark star, the chosen theme card's border, a chosen radio dot, the dot on the
   downloads button while a transfer runs, the resize edge of the sidebar or drawer while hovered or dragged, and the
   outline of a lifted tile or a drop target. It marks where the user is and what is in progress.
 - **Accent Fill** (`accent-fill`, `accent-fill-hover`) with **On Accent** (`on-accent`): the one filled button of a
@@ -1045,9 +1045,24 @@ with a Strong Edge, square, 4px from the control, 0.6s after the pointer rests o
 
 ### Spinner
 
-The @ mark at 16px (12px in the address bar), drawn in Accent at 30% opacity, with its outer loop tracing itself in
-full Accent: the stroke draws along the loop, then clears from where it started, every 1.6s in 20 steps, because
-each redraw costs processor time. It replaces a tab's or row's icon while that tab loads. With reduced motion the loop stands still, fully drawn.
+The @ mark in one of eight movements. Each load gets one at random, never the same one twice in a row, and every place
+that shows the load shows the same movement at the same moment. The colors come from the theme: Text, Accent and
+Strong Edge.
+
+- **Light:** a glowing dot travels along the still mark.
+- **Coin:** the mark turns around its vertical axis.
+- **Comet:** the dot draws the mark and leaves it visible. The full mark rests for a moment and fades out.
+- **Burst:** the mark breaks into pieces that fade out, slowly fade in at a distance and join.
+- **Gyro:** the a turns on two axes inside the loop and flashes when it faces the light.
+- **Motor:** the whole mark turns in eight steps.
+- **Coil:** the mark straightens into a wire and winds up again.
+- **Current:** pulses of light run along the mark.
+
+It replaces a tab's or row's icon at 16px while that tab loads (12px in the site tag). At these sizes Comet stands in
+for Burst, whose pieces are too small to see. A tab that has no page to show yet gets the mark at 160px, in the middle
+of the Ground, after 0.4s, so a fast page never shows it. One timer draws all spinners about 16 times each second and
+stops when nothing loads. With reduced motion the mark stands still in Accent. No movement flashes more than three
+times each second.
 
 ## Do's and Don'ts
 
