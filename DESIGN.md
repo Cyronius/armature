@@ -168,13 +168,12 @@ components:
     width: "40px"
     padding: "0 6px"
   tab-group-chip:
-    textColor: "{colors.dim}"
-    typography: "{typography.label}"
-    rounded: "{rounded.control}"
-    height: "24px"
-    padding: "0 8px 0 5px"
+    textColor: "{colors.text}"
+    typography: "{typography.title}"
+    rounded: "10px"
+    height: "36px"
+    padding: "0 6px 0 8px"
   tab-group-chip-hover:
-    backgroundColor: "{colors.hover}"
     textColor: "{colors.text}"
   toolbar:
     backgroundColor: "{colors.toolbar}"
@@ -503,8 +502,8 @@ between: the plain keys are Slate, the `daylight-` keys are Daylight.
 ### Tertiary
 
 - **Routes** (`route-1` to `route-6`): one per tab group, taken in order by the first group that does not already
-  have it. They colour the group's stroke, plate and station rings in the route map, the 2px mark under a grouped
-  tab in the strip, and the 1px edge of a tab-group chip. Nothing else.
+  have it. They colour the group's stroke, plate and station rings in the route map, and the
+  tray of a group in the strip. Nothing else.
 - **Tints** (`tint-1` to `tint-6`) with **On Tint** (`on-tint`): the grounds a site's letter sits on when the
   shell has no icon for it, at 16px in rows and tabs and at 40px on the home page. The tint is picked from the
   site's name, so a site keeps its place in the set.
@@ -598,7 +597,7 @@ font is ever loaded.
 - **Body** (400, 13px, 1.25): rows, tabs, commands, menus, filters, empty states.
 - **Title** (600, 13px, 1.25): the name of a tab group, the chosen sidebar panel and Settings section, a theme's
   name on its card. The only bold in a list.
-- **Label** (400, 12px, 1.25): section labels, bookmark chips, tab-group chips, descriptions under a setting, the
+- **Label** (400, 12px, 1.25): section labels, bookmark chips, descriptions under a setting, the
   site tag, key hints. Sentence case, never uppercase, never letterspaced.
 - **Label Strong** (600, 12px): a tile's name, a group heading on the home page and in Settings.
 - **Key** (400, 11px): a shortcut in a key cap.
@@ -625,8 +624,8 @@ regions, each opaque, so the page shows everywhere else.
 
 - **Tab strip:** 40px high on Frame, 6px at the sides, 2px between tabs. A tab is 200px wide, 32px high, and
   shrinks to 40px, where it drops its title and shows only its icon; the selected tab then keeps 64px so its close
-  button stays. When groups take the room, their names give way first, down to a chip of 88px. The count of a folded
-  group stands on its own ground, so that it does not read as a part of the name. A new-tab button (30px)
+  button stays. When groups take the room, their names give way first, down to 92px. The count of a folded
+  group is Dim and in regular weight, so that it does not read as a part of the name. A new-tab button (30px)
   follows the tabs, then a button that lists them all once they do not fit.
   A folded group still shows its active tab. A privacy window says so in a badge at the right end. In Chromeless a
   line at the foot of the board says it, and the foot of the drawer says it first.
@@ -756,7 +755,7 @@ choices. A filled icon means "on" (the bookmark star). The Armature mark is the 
 The route map is the system's own geometry: a 2.5px round-capped stroke in the group's colour, a 12px rounded
 square as its plate, a ring of 4px radius per tab and a larger white-filled ring (5px radius, 3px stroke) for the
 current tab. A tab opened from another steps 16px to the right along a diagonal that crosses half a row. In the
-strip the same colour is a 2px bar under each grouped tab, inset 10px.
+strip the same colour tints the tray that holds the group.
 
 ## Components
 
@@ -779,11 +778,13 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 
 ### Chips
 
-- **Tab-group chip:** stands in the strip before its group's tabs. 24px, 6px corners, 12px type in Dim, at most
-  150px wide, with a 1px edge in the group's route colour. A 12px arrow leads it: down while the tabs show, right
-  while they are folded, and then the number of tabs ends it. Hover: Hover and Text. On hover the route colour of a chip or a
-  grouped tab moves towards Text until it is 3:1 there too. A press folds the group or shows it. A right
-  click, or the menu key, folds, renames, ungroups or closes it. Tabs that nobody grouped have no chip.
+- **Tab-group tray:** in the strip a group is a tray, so that its name does not read as one more tab. The tray is 36px
+  high with 10px corners, on Frame with 16% of the group's route colour (20% in a light theme), and the group's tabs lie
+  in it. The name leads it in Title, Text, with no box of its own, at most 160px wide with its arrow. The 12px arrow is
+  Dim: down while the tabs show, right while they are folded. Folded, the tray shrinks to the name and the number of
+  tabs, with a second edge behind its right end. Hover on the name or on a tab in the tray: 28% of the colour (30% in a
+  light theme). A press on the name folds the group or shows it. A right click, or the menu key, folds, renames, ungroups
+  or closes it. Trays stand first in the strip. Tabs that nobody grouped come after them and have no tray.
 - **Bookmarks toolbar chip:** 24px, 6px corners, 12px type in Dim on Toolbar, at most 170px wide: a site icon and
   a title that fades over 10px. Hover: Hover and Text.
 - **Crumb:** the current view or site inside a field. 26px (24px in the address field), Active, 6px corners.
@@ -817,7 +818,8 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 
 - **Address field:** 32px, Field, a 1px Strong Edge, 8px corners, 14px text. Site information at its start and the
   bookmark star at its end, as 26px buttons, each shown only when it applies. Focus: the border turns Accent and
-  gains a 1px Accent ring. The site button turns into the spinner while the page loads. A sign-in written into an
+  gains a 1px Accent ring. While a page is on its way and
+  the shell does not know yet how it was reached, the site button shows the page icon and no lock. A sign-in written into an
   address is never shown. Text that was typed and not sent stays with its tab when another tab is shown or the
   person looks elsewhere; Escape or a new page drops it. While it stands there the search icon takes the place of the site's lock
   and the star is away, since both speak of the page. A long host is cut at its start, so its end, which says whose site it is,
@@ -850,8 +852,8 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 
 - **Tab:** 32px high, 200px wide down to 40px, 8px corners, 8px between a 16px site icon (or the spinner), a title
   that fades, and a close button. At rest: Frame ground, Dim text, no close button. Hover: Hover, Text, the close
-  button appears. Selected: Toolbar ground, Text, a 1px Strong Edge ring, the close button stays. A grouped tab carries a
-  2px route-coloured bar along its bottom.
+  button appears. Selected: Toolbar ground, Text, a 1px Strong Edge ring, the close button stays. A grouped tab
+  at rest has the ground of its tray.
 - **Row:** the unit of every list in both layouts. 30px high, 6px corners, 10px padding and 10px between parts: an
   icon or site icon, a title that takes the room and fades, then Faint trailing text (a host, a count, a shortcut)
   and any row buttons, which show on hover, selection and focus; Right and Left reach them from the row. Hover:
@@ -874,8 +876,8 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 ### Tab groups and lines (signature)
 
 In Classic a group exists only when the user makes one: with "New tab group", with "Move to a new group", or by a drop on
-"New tab group" in the sidebar, which shows that row only while a group exists. All other tabs are plain: first in the
-strip and in the sidebar, with no chip, head row, stroke or colour. In the sidebar a plain tab steps in under the tab it
+"New tab group" in the sidebar, which shows that row only while a group exists. All other tabs are plain: last in the
+strip and in the sidebar, with no tray, head row, stroke or colour. In the sidebar a plain tab steps in under the tab it
 was opened from. A new tab is plain, and a tab that a link opens joins the group of its page. "Remove from group" and
 "Ungroup these tabs" make tabs plain again. A new group asks for its name at once, and a click or a key that leads elsewhere keeps the
 typed name. Only Escape drops it. To close a group that holds every tab first opens a new tab, so that the window and the offer to open the
@@ -885,7 +887,7 @@ A group of tabs is drawn as a route. Classic's labels call it a tab group and Ch
 drawing is the same. Its head row carries the plate, the group's name in Title weight, a count, a fold control and
 a close button. Each tab below is a row whose first element is a slice of the map: the stroke passing through, the
 tab's station, and a diagonal when the tab was opened from the one above. The map is drawn a row at a time, so it
-scrolls, folds and reorders with the list. Dragging a tab onto a group's name or chip moves it there. In Chromeless the
+scrolls, folds and reorders with the list. Dragging a tab onto a group's name moves it there. In Chromeless the
 tabs opened from it go with it; in Classic only that tab goes. In the strip a tab dropped beside another takes that place, marked by a 2px Accent bar, and
 the tabs opened from it stay where they are. The tab's
 menu and Ctrl+Shift+Page Up or Page Down do the same from the keyboard, and so do Ctrl+Shift+Left or Right on the tab. A new group asks for its
@@ -1067,7 +1069,8 @@ Strong Edge.
 - **Coil:** the mark straightens into a wire and winds up again.
 - **Current:** pulses of light run along the mark.
 
-It replaces a tab's or row's icon at 16px while that tab loads (12px in the site tag). At these sizes Comet stands in
+It replaces a tab's or row's icon at 16px while that tab loads (12px in the site tag). In Classic the @ of the
+menu button moves too, at 18px, for the page that is shown and after 0.15s, so a fast page does not make it blink. At these sizes Comet stands in
 for Burst, whose pieces are too small to see. A tab that has no page to show yet gets the mark at 160px, in the middle
 of the Ground, after 0.4s, so a fast page never shows it. One timer draws all spinners about 16 times each second and
 stops when nothing loads. With reduced motion the mark stands still in Accent. No movement flashes more than three
