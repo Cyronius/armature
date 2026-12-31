@@ -856,6 +856,13 @@ localStorage, IndexedDB and Cache Storage are isolated from ordinary windows and
 profile. A privacy window also leaves no history, bookmarks, session or board state behind; its title and
 site tag are marked "Privacy mode". `--privacy-mode` starts the whole browser in that state.
 
+### Cookies between sites
+
+Armature applies the `SameSite` attribute, which Servo stores and never uses. Without the attribute, a cookie counts as
+`Lax`: another site cannot use it in hidden requests, frames or sockets. As in Chromium, such a cookie still goes with a
+form from another site for two minutes after a change, so that sign-ins work.
+[The rule](docs/armature/cookies.md)
+
 ### Browser extensions (first stage)
 
 `--load-extension=DIR` runs an extension in the WebExtensions format of Firefox and Chrome from a folder. This stage has

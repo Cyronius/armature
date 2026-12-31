@@ -1115,3 +1115,27 @@ Targeted run on a Windows release build after the first stage of browser extensi
   unexpected results ran again on a build from before the change. No file had a new failure that repeated.
 
 The README conformance table is unchanged: this was a targeted run, not a full-suite run.
+
+## 30-december-2026-samesite-cookies
+
+Targeted run on a Windows release build, before and after the browser began to apply the `SameSite` attribute.
+
+- 2,232 files ran: `cookies`, `cookiestore`, `websockets`, `xhr`, `service-workers`, `storage-access-api`,
+  `_mozilla/mozilla` and parts of `fetch` and `html`.
+
+| Directory | Subtests | Before | After |
+| --- | --: | --: | --: |
+| `cookies/samesite` | 127 | 66 | 118 |
+| `cookies/schemeful-same-site` | 6 | 2 | 6 |
+| `cookies/samesite-none-secure` | 1 | 0 | 1 |
+
+- Seven subtests for forms that another site sends with POST still fail. They use a new cookie without `SameSite`, which
+  Armature sends for two minutes, as Chromium does.
+- Two subtests expect that WebDriver reports `Lax` for a cookie without the attribute.
+- `websockets/cookies/cross-origin-cookie-set.html` fails now, because its cookie comes from another site and has no
+  `SameSite=None`. `third-party-cookie-accepted.https.html` passes now.
+- `sandbox-initial-empty-document-toward-same-origin.html` sometimes stops the browser: 3 of 13 runs before the change and
+  3 of 15 after it.
+- Another program used port 9000, so the HTTP/2 test server ran on port 9002 for these runs.
+
+The README conformance table is unchanged: this was a targeted run, not a full-suite run.
