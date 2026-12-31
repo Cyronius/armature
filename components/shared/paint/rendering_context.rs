@@ -924,7 +924,7 @@ fn print_diagnostics_information_on_context_creation_failure(
 ) {
     println!("===============================================================");
     println!(
-        "Could not create a {desired_api:?} {:?}.{:?} context when starting Servo.",
+        "Could not create a {desired_api:?} {:?}.{:?} context when starting Armature.",
         desired_version.major, desired_version.minor
     );
 

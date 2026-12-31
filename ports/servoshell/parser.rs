@@ -109,6 +109,14 @@ pub(crate) fn can_open(scheme: &str) -> bool {
 /// interpret the string as a search term.
 pub(crate) fn location_bar_input_to_url(request: &str, searchpage: &str) -> Option<ServoUrl> {
     let request = request.trim();
+    // The interface shows the built-in pages with the name of the browser.
+    if let Some((scheme, page)) = request.split_once(':') &&
+        scheme.eq_ignore_ascii_case("armature") &&
+        !page.is_empty() &&
+        !page.contains(char::is_whitespace)
+    {
+        return ServoUrl::parse(&format!("servo:{page}")).ok();
+    }
     if let Some(file) = try_as_file(request) {
         return Some(file);
     }

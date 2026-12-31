@@ -276,7 +276,7 @@ def parse_args() -> argparse.Namespace:
             "  - Set `SERVO_CODESIGN_IDENTITY` and `SERVO_NOTARY_KEYCHAIN_PROFILE` environment variables.\n\n"
             "Example script usage:\n"
             "  1) Sign the app inside and request notarization: \n"
-            "     `./etc/macos_sign.py --app target/production/Servo.app --sign --notarize`\n"
+            "     `./etc/macos_sign.py --app target/production/Armature.app --sign --notarize`\n"
             "  2) Check the status of the (latest) notarization request: \n"
             "     `./etc/macos_sign.py --check-status`\n"
             "  3) Once notarization has passed (this may take a day), staple the dmg and verify it: \n"

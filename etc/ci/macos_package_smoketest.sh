@@ -10,11 +10,11 @@ set -o pipefail
 
 # If we somehow ended up in an unclean state previously, attempt
 # to set up a clean environment for testing.
-hdiutil detach /Volumes/Servo >/dev/null 2>&1 || true;
+hdiutil detach /Volumes/Armature >/dev/null 2>&1 || true;
 
 # Mount the package that will be tested.
 hdiutil attach ${1}
-pushd /Volumes/Servo/Servo.app/Contents/MacOS
+pushd /Volumes/Armature/Armature.app/Contents/MacOS
 ls -l
 
 # Load a page that closes immediately after loading.
@@ -25,6 +25,6 @@ grep 'success' /tmp/out
 # Clean up.
 popd
 
-hdiutil detach /Volumes/Servo || \
-    echo "WARNING: Could not detach /Volumes/Servo. " \
+hdiutil detach /Volumes/Armature || \
+    echo "WARNING: Could not detach /Volumes/Armature. " \
          "Please detach with hdiutil manually."

@@ -1298,7 +1298,7 @@ impl HostTrait for HostCallbacks {
         if let Some(bt) = backtrace {
             error!("Backtrace: {bt:?}")
         }
-        self.show_alert("Servo crashed!".to_string());
+        self.show_alert("Armature crashed!".to_string());
         self.show_alert(reason);
     }
 }

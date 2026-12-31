@@ -1582,7 +1582,11 @@ pub(super) fn short_title(view: &WebView) -> Option<String> {
 pub(super) fn address_without_login(mut url: Url) -> String {
     let _ = url.set_username("");
     let _ = url.set_password(None);
-    url.as_str().chars().take(300).collect()
+    let (name, page) = match url.as_str().strip_prefix("servo:") {
+        Some(page) => ("armature:", page),
+        None => ("", url.as_str()),
+    };
+    name.chars().chain(page.chars()).take(300).collect()
 }
 
 pub(super) fn now_millis() -> u64 {

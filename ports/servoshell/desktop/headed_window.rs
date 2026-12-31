@@ -59,7 +59,7 @@ use crate::window::{
     ServoShellWindowId, TopLevelWebViewCreationRequest,
 };
 
-pub(crate) const INITIAL_WINDOW_TITLE: &str = "Servo";
+pub(crate) const INITIAL_WINDOW_TITLE: &str = "Armature";
 
 pub struct HeadedWindow {
     /// The [`EventLoopProxy`] for this [`HeadedWindow`].
@@ -176,7 +176,7 @@ impl HeadedWindow {
 
         // Set a name so it can be pinned to taskbars in Linux.
         #[cfg(target_os = "linux")]
-        let window_attr = window_attr.with_name("org.servo.Servo", "Servo");
+        let window_attr = window_attr.with_name("org.armature.Browser", "Armature");
 
         #[allow(deprecated)]
         let winit_window = event_loop
@@ -1874,7 +1874,7 @@ impl PlatformWindow for HeadedWindow {
         let size = self.winit_window.outer_size();
 
         let window_attr = winit::window::Window::default_attributes()
-            .with_title("Servo XR".to_string())
+            .with_title("Armature XR".to_string())
             .with_inner_size(size)
             .with_visible(false);
 

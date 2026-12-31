@@ -849,7 +849,7 @@
   // What was just sent off shows until the shell names it as the address on its way.
   let going = null, goingTimer = 0;
   const onItsWay = tab => tab?.pending || (tab && going?.id === tab.id ? going.url : "");
-  const addressOf = tab => onItsWay(tab) ? withoutLogin(onItsWay(tab)) : !tab?.url || tab.url === "servo:newtab" || tab.url === SETTINGS_URL || tab.loading && tab.bound && tab.url === "about:blank" ? "" : withoutLogin(tab.url);
+  const addressOf = tab => onItsWay(tab) ? withoutLogin(onItsWay(tab)) : !tab?.url || tab.url === "servo:newtab" || tab.url === SETTINGS_URL || tab.loading && tab.bound && tab.url === "about:blank" ? "" : withoutLogin(tab.url).replace(/^servo:/, "armature:");
   const withoutLogin = url => url.replace(/^(https?:\/\/)[^\/?#]*@/, "$1");
   const titleOf = tab => tab.url === SETTINGS_URL ? "Settings" : tab.url === "servo:newtab" ? "New tab" : tab.loading && tab.url === "about:blank" ? (tab.pending || tab.bound || "").replace(/^https?:\/\/([^\/?#]*@)?/, "") || "Loading" : seen(tab.title) || addressOf(tab) || "New tab";
   // A title of invisible characters would leave the tab blank.
@@ -3604,7 +3604,7 @@
   // So are "12:30", "3.14/2" and "$19.99", which cannot be the name of a computer.
   const looksLikeAddress = text => !(/^https?:\/\//i.test(text) && !canParse(text)) && !/^\d+:\d+$/.test(text) && !/^\d+(\.\d+)?\/\d+(\.\d+)?$/.test(text) &&
     !(/^[^\s\/:@]+(:\d+)?([\/?#]|$)/.test(text) && !canParse("https://" + text)) &&
-    /^\/|^https?:\/[^\s\/]|^[a-z]:[\\/]|^\\\\[^\\]|^[a-z][a-z0-9+.-]*:\/\/|^[\w.-]+:\d{1,5}(?=[\/?#]|$)|^(about|blob|data|file|javascript|resource|servo):\S|^\[[0-9a-f:.]+\](:\d+)?(\/|$)|^\S+:\S*@|^localhost(\/|$)|^(?=.*[a-z])[\w-]+\/$|^(?!v?\d+(\.\d+){1,2}$)(?!\w\.\w\.$)(?!\S*\.\.)[^\s:\/]+\.[^\s:\/]+(:\d+|$|\/\S*$)/i.test(text) &&
+    /^\/|^https?:\/[^\s\/]|^[a-z]:[\\/]|^\\\\[^\\]|^[a-z][a-z0-9+.-]*:\/\/|^[\w.-]+:\d{1,5}(?=[\/?#]|$)|^(about|blob|data|file|javascript|resource|servo|armature):\S|^\[[0-9a-f:.]+\](:\d+)?(\/|$)|^\S+:\S*@|^localhost(\/|$)|^(?=.*[a-z])[\w-]+\/$|^(?!v?\d+(\.\d+){1,2}$)(?!\w\.\w\.$)(?!\S*\.\.)[^\s:\/]+\.[^\s:\/]+(:\d+|$|\/\S*$)/i.test(text) &&
     // "me@example.com", "example.com," and "10.50€" are words too, because no computer has such a name.
     (/^[^\/?#]*:|^[\/\\[]/.test(text) || /^[\p{L}\p{N}\p{M}\p{Extended_Pictographic}\u200d._-]+([\/?#]|$)/u.test(text));
   // An address of this computer or by number that cannot be right, such as one with port 99999.

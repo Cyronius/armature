@@ -23,6 +23,7 @@
 .coverage
 .DS_Store
 Servo.app
+Armature.app
 servo.pftrace
 .config.mk.last
 /glfw

@@ -63,7 +63,7 @@ impl Actor for DeviceActor {
                         version: env!("CARGO_PKG_VERSION").to_string(),
                         appbuildid: BUILD_ID.to_string(),
                         platformversion: "157.0".to_string(),
-                        brand_name: "Servo".to_string(),
+                        brand_name: "Armature".to_string(),
                     },
                 };
                 request.reply_final(&msg)?

@@ -727,3 +727,20 @@ fn test_url_words_with_colon_are_searched() {
     assert!(!searched("data:text/html,hi"));
     assert!(!searched("localhost:8000"));
 }
+
+#[test]
+fn test_built_in_pages_have_the_name_of_the_browser() {
+    let load = |input: &str| {
+        location_bar_input_to_url(input, "https://search.example/?q=%s")
+            .map(|url| url.into_string())
+    };
+    for input in ["armature:preferences#ai", " Armature:preferences#ai "] {
+        assert_eq!(load(input).as_deref(), Some("servo:preferences#ai"));
+    }
+    assert_eq!(load("servo:config").as_deref(), Some("servo:config"));
+    let searched = load("armature: a sculpture").unwrap();
+    assert!(
+        searched.starts_with("https://search.example/"),
+        "{searched}"
+    );
+}

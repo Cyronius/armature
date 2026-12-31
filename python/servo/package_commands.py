@@ -274,9 +274,9 @@ class PackageCommands(CommandBase):
                 print("Packaging OpenHarmony exited with return value %d" % e.returncode)
                 return e.returncode
         elif "darwin" in self.target.triple():
-            print("Creating Servo.app")
+            print("Creating Armature.app")
             dir_to_dmg = path.join(target_dir, "dmg")
-            dir_to_app = path.join(dir_to_dmg, "Servo.app")
+            dir_to_app = path.join(dir_to_dmg, "Armature.app")
             dir_to_resources = path.join(dir_to_app, "Contents", "Resources")
             if path.exists(dir_to_dmg):
                 print("Cleaning up from previous packaging")
@@ -331,7 +331,17 @@ class PackageCommands(CommandBase):
             # after a random wait.
             try:
                 check_call_with_randomized_backoff(
-                    ["hdiutil", "create", "-volname", "Servo", "-megabytes", "900", dmg_path, "-srcfolder", dir_to_dmg],
+                    [
+                        "hdiutil",
+                        "create",
+                        "-volname",
+                        "Armature",
+                        "-megabytes",
+                        "900",
+                        dmg_path,
+                        "-srcfolder",
+                        dir_to_dmg,
+                    ],
                     retries=3,
                 )
             except subprocess.CalledProcessError as e:
@@ -339,7 +349,7 @@ class PackageCommands(CommandBase):
                 return e.returncode
 
             if preserve_app:
-                preserved_app = path.join(target_dir, "Servo.app")
+                preserved_app = path.join(target_dir, "Armature.app")
                 if path.exists(preserved_app):
                     delete(preserved_app)
                 shutil.copytree(dir_to_app, preserved_app)
