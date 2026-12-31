@@ -1067,7 +1067,7 @@ Strong Edge.
 - **Gyro:** the a turns on two axes inside the loop and flashes when it faces the light.
 - **Motor:** the whole mark turns in eight steps.
 - **Coil:** the mark straightens into a wire and winds up again.
-- **Current:** pulses of light run along the mark.
+- **Current:** pulses of light run along the mark. The Windows installer shows this one on the tile of the app icon.
 
 It replaces a tab's or row's icon at 16px while that tab loads (12px in the site tag). In Classic the @ of the
 menu button moves too, at 18px, for the page that is shown and after 0.15s, so a fast page does not make it blink. At these sizes Comet stands in

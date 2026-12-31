@@ -427,8 +427,15 @@ class PackageCommands(CommandBase):
             # Generate bundle with Armature installer.
             print("Creating bundle")
             shutil.copy(path.join(dir_to_root, "support", "windows", "Armature.wxs"), dir_to_msi)
-            for picture in ["armature.ico", "armature_64.png"]:
-                shutil.copy(path.join(dir_to_root, "resources", picture), dir_to_msi)
+            shutil.copy(path.join(dir_to_root, "resources", "armature.ico"), dir_to_msi)
+            # The @ of the installer window moves: a theme that shows one picture after the other.
+            dir_to_theme = path.join(dir_to_root, "support", "windows", "installer")
+            pictures = [name for name in os.listdir(dir_to_theme) if name.endswith(".png")]
+            for picture in pictures:
+                shutil.copy(path.join(dir_to_theme, picture), dir_to_msi)
+            theme = mako.template.Template(filename=path.join(dir_to_theme, "theme.xml.mako"))
+            with open(path.join(dir_to_msi, "theme.xml"), "w", encoding="utf-8") as theme_file:
+                theme_file.write(theme.render(frames=len(pictures) - 1).strip())
             bundle_wxs_path = path.join(dir_to_msi, "Armature.wxs")
             try:
                 with cd(dir_to_msi):
