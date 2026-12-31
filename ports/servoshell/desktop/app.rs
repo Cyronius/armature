@@ -364,6 +364,14 @@ impl ApplicationHandler<AppEvent> for App {
                 self.open_for_second_start(state, event_loop, &request);
                 let _ = request.taken.send(());
             },
+            #[cfg(target_os = "windows")]
+            AppEvent::TitleBar(window_id, event) => {
+                if let Some(window) = state.window(window_id) &&
+                    let Some(headed_window) = window.platform_window().as_headed_window()
+                {
+                    headed_window.handle_title_bar_event(event);
+                }
+            },
             AppEvent::RequestRepaint(window_id) => {
                 if let Some(window) = state.window(window_id) {
                     window.set_needs_repaint();

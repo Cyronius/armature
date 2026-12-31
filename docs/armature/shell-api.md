@@ -122,6 +122,8 @@ keeps the interface focused while that tab is active. Other tabs and shell short
 | `surface` | `{anchor: "left" \| "center" \| "at", x, y, width, height: number \| "full", reserve, regions, inset}` | The rectangle the interface draws in, at the top of the window, or with `anchor: "at"` at `x`, `y` (moved back inside the window near an edge). Opaque. `reserve` lays the page out beside it. Width 0 draws nothing. `regions` and `inset` are optional; see below. |
 | `surfaceResized` | `{width, height}` | The size of the document in CSS pixels, sent after each `resize` event. Something new on the surface shows with the first frame after it. |
 | `shows` | `{tab}` | The interface shows this tab as the one in front. The shell keeps the last page in view until the first frame after it, at most for a second, so that a page never stands under the address of another. Send it again after 80 ms, in case no frame came. |
+| `titleBar` | `{left, right, height, button, covers}` | Where the interface draws the title bar, when `ownTitle` is true; see below. |
+| `window` | `{action: "minimize" \| "maximize" \| "close"}` | Do what the button of a title bar does. `maximize` also restores the window and leaves browser fullscreen. Windows only. |
 | `capture` / `release` | — | Start or stop receiving `pointer` events while dragging outside the surface. |
 | `focusChrome` / `focusPage` | — | Move keyboard focus to the interface or back to the page. |
 | `fieldMenu` | — | Open the edit menu of the interface's own text field that has the keyboard, as a right click on it does. The shell answers with the `fieldMenu` event. |
@@ -186,6 +188,34 @@ rectangle. For it, ask for a surface the size of the window and say which parts 
 
 Positions the shell gives the interface (`x`, `y`, `top` of a page dialog, `pointer` events) are in window
 coordinates whatever the insets are.
+
+### Title bar
+
+On Windows the window has no title bar of its own (`desktop/title_bar.rs`), so that the page gets that space.
+`ownTitle` in `updateBrowser` is then true, and the interface draws the window buttons and leaves a free place to move
+the window. It says where they are:
+
+```js
+{op: "titleBar", left: 300, right: 138, height: 40, button: 46, covers: [{x: 500, y: 30, width: 100, height: 200}]}
+```
+
+- The title bar is `height` tall, from `left` to `right` CSS pixels before the right edge of the window. A drag moves the
+  window, a double click maximizes it, and a right click opens the menu of the window.
+- `button` is the width of one button. Minimize, maximize and close stand at the right edge, in this order.
+- `covers`: up to 8 rectangles in the title bar where the interface takes the pointer itself, such as an open menu.
+- A title bar of height 0 is a valid answer. The window can then only be moved with the keyboard.
+
+Windows handles the pointer there, and not the interface: it moves and snaps the window and shows its layouts over the
+maximize button, also while the interface is busy. The interface hears about it with these events:
+
+| `chromeEvent` | Fields | When |
+|---|---|---|
+| `window` | `{maximized, active, hot, pressed}` | The window or a button looks different now. `hot` and `pressed` are the `action` of a button or null. The answer to each `titleBar` too. |
+| `titlePress` | — | A press on the title bar or a button. Open menus close. |
+| `titleMiddle` | — | A click there with the middle button. |
+
+An interface that sends no `titleBar` in 5 seconds, or that crashes 3 times in a minute, gets the title bar of Windows
+back, so that the window can always be closed. The top 4 pixels of the window resize it.
 
 ## Saved passwords, cards and addresses
 

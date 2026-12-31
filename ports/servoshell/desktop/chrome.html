@@ -297,6 +297,22 @@
   body.classic #surfaces { position: relative; width: 100vw; height: 100vh; }
   #classic { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
   #strip { position: absolute; top: 0; right: 0; left: 0; display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 6px; background: var(--frame); }
+  body.own-title #strip { padding-right: var(--title-room); }
+  /* The title bar: in Classic only the window buttons at the end of the strip, in Chromeless a strip over the page. */
+  #title { position: fixed; z-index: 4; top: 0; right: 0; left: var(--drawer-width); display: flex; justify-content: flex-end; height: 32px; border-bottom: 1px solid var(--line-strong); background: var(--frame); }
+  /* The strip would cover half of this button. */
+  body.titled #arrange { visibility: hidden; }
+  body.classic #title { left: auto; height: 40px; border: 0; }
+  #title[hidden], body.classic #title-text { display: none; }
+  #title-text { flex: 1; min-width: 0; padding: 0 12px; overflow: hidden; color: var(--text); font-size: 12px; line-height: 31px; text-overflow: ellipsis; white-space: nowrap; }
+  #title button { display: grid; place-items: center; flex: none; width: var(--title-button); height: 100%; color: var(--text); }
+  #title button svg { width: 16px; height: 16px; stroke-width: 1; }
+  #title.inactive button, #title.inactive #title-text { color: var(--dim); }
+  #title button:hover, #title button.hot { background: var(--hover); color: var(--text); }
+  #title button:active, #title button.pressed { background: var(--active); color: var(--text-on-active); }
+  /* The red that Windows uses for this button. */
+  #title #window-close:hover, #title #window-close.hot { background: #c42b1c; color: #fff; }
+  #title #window-close:active, #title #window-close.pressed { background: #a5281b; color: #fff; }
   #tabs { display: flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; height: 100%; overflow: hidden; }
   .tab { --row: var(--frame); position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 200px; width: 200px; min-width: 40px; height: 32px; padding: 0 6px 0 10px; border-radius: 8px; background: var(--row); color: var(--dim); cursor: default; }
   .tab:hover { --row: var(--hover); color: var(--text); }
@@ -567,6 +583,12 @@
 <div id="surfaces">
   <button type="button" id="tag" hidden></button>
   <button type="button" id="corner" hidden aria-label="Open Armature" title="Armature (Alt)"></button>
+  <div id="title" role="group" aria-label="Window" hidden>
+    <span id="title-text" dir="auto"></span>
+    <button type="button" id="window-minimize" tabindex="-1" aria-label="Minimize"></button>
+    <button type="button" id="window-maximize" tabindex="-1" aria-label="Maximize"></button>
+    <button type="button" id="window-close" tabindex="-1" aria-label="Close window"></button>
+  </div>
   <section id="bar" hidden aria-label="Command bar">
     <form id="entry">
       <button type="button" class="tool" id="mark" hidden aria-label="Close the drawer" title="Close (Alt)"></button>
@@ -722,6 +744,9 @@
     reload: '<path d="M14 8a6 6 0 1 1-6-6c1.68 0 3.29.67 4.49 1.83L14 5.33"/><path d="M14 2v3.33h-3.33"/>',
     undo: '<path d="M2 8a6 6 0 1 0 6-6 6.5 6.5 0 0 0-4.49 1.83L2 5.33"/><path d="M2 2v3.33h3.33"/>',
     close: '<path d="m4.5 4.5 7 7m0-7-7 7"/>',
+    minimize: '<path d="M3.5 8.5h9"/>',
+    maximize: '<rect x="3.5" y="3.5" width="9" height="9" rx="1"/>',
+    restore: '<rect x="3.5" y="5.5" width="7" height="7" rx="1"/><path d="M5.5 5.5v-1a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1"/>',
     plus: '<path d="M8 3.5v9M3.5 8h9"/>',
     star: '<path d="m8 2.3 1.75 3.6 3.95.55-2.85 2.8.68 3.95L8 11.35 4.47 13.2l.68-3.95L2.3 6.45l3.95-.55z"/>',
     download: '<path d="M8 2.5V10m-3-3 3 3 3-3M3 13h10"/>',
@@ -1042,6 +1067,67 @@
   let reported = "";
   let waiting = null, waitTimer = 0; // the load that has a large @, because its tab has no page yet
   const beside = () => pinned && docked && surface === "dialog" && !home && !settingsTab;
+  // ---- the title bar, on a system where the shell leaves it to the interface
+  let called = null, titleReported = "";
+  const titleButton = () => windowWidth && windowWidth < 520 ? 36 : 46;
+  const titleRoom = () => browser.ownTitle ? 3 * titleButton() + (titleButton() < 46 ? 24 : 40) : 0;
+  // In Chromeless it comes and goes with the drawer that Alt opens. A pinned drawer stays, so there it goes with the tab.
+  const titleCalled = () => Boolean(browser.ownTitle) && !classic && called !== null && (!pinned || called === active()?.id) && docked && (surface === "bar" || beside());
+  function reportTitle() {
+    if (!browser.ownTitle) return;
+    const shown = classic || titleCalled(), box = byId("title");
+    const wanted = {left: 0, right: 0, height: 0, button: 0, covers: []};
+    box.hidden = !shown;
+    document.body.classList.toggle("titled", shown && !classic);
+    if (shown) {
+      // A narrow window has less room beside its drawer.
+      const button = classic ? titleButton() : Math.max(24, Math.min(46, Math.floor((windowWidth - drawerWidth - 24) / 3)));
+      box.style.setProperty("--title-button", button + "px");
+      const text = byId("title-text"), title = active()?.title || "";
+      if (!classic && text.textContent !== title) text.textContent = title;
+      const last = [byId("newtab-button"), byId("tabs-button")].findLast(tool => !tool.hidden);
+      Object.assign(wanted, {left: classic ? edgeOf(last.getBoundingClientRect().right) : drawerWidth, right: 3 * button, height: classic ? 40 : 32, button});
+      for (const id of ["privacy-badge", "dialog", "appmenu", "tip", "fieldmenu", ...(classic ? ["bar"] : [])]) {
+        const rect = byId(id).getBoundingClientRect();
+        if (rect.width && rect.height && rect.top < wanted.height) wanted.covers.push({x: rect.left, y: rect.top, width: rect.width, height: rect.height});
+      }
+    }
+    const encoded = JSON.stringify(wanted);
+    if (encoded === titleReported) return;
+    titleReported = encoded;
+    send("titleBar", wanted);
+  }
+  const titleRegion = () => ({x: drawerWidth, y: 0, width: windowWidth - drawerWidth, height: 32});
+  // The strip lies over the page, so the page keeps its place.
+  function reportCalled() {
+    const regions = [{x: 0, y: 0, width: drawerWidth, height: windowHeight}, titleRegion()];
+    for (const id of ["tip", "fieldmenu"]) {
+      const rect = byId(id).getBoundingClientRect();
+      if (rect.width && rect.height) regions.push({x: Math.floor(rect.left), y: Math.floor(rect.top), width: Math.ceil(rect.width), height: Math.ceil(rect.height)});
+    }
+    const wanted = {anchor: "left", width: windowWidth, height: "full", reserve: false, inset: {top: 0, left: pinned ? drawerWidth : 0}, regions};
+    const encoded = JSON.stringify(wanted);
+    if (encoded !== reported) {
+      reported = encoded;
+      askSurface(wanted);
+    }
+  }
+  function drawWindowState({maximized, active, hot, pressed}) {
+    byId("title").classList.toggle("inactive", !active);
+    for (const name of ["minimize", "maximize", "close"]) {
+      const button = byId("window-" + name);
+      button.classList.toggle("hot", hot === name);
+      button.classList.toggle("pressed", hot === name && pressed === name);
+    }
+    const resize = byId("window-maximize"), label = maximized ? "Restore" : "Maximize";
+    if (resize.getAttribute("aria-label") === label && resize.firstChild) return;
+    resize.setAttribute("aria-label", label);
+    resize.innerHTML = svg(maximized ? "restore" : "maximize");
+  }
+  for (const name of ["minimize", "maximize", "close"]) {
+    byId("window-" + name).innerHTML = svg(name);
+    byId("window-" + name).onclick = () => send("window", {action: name});
+  }
   function reportBeside() {
     const dialog = byId("dialog"), rect = dialog.getBoundingClientRect();
     const at = popup() ? [shownDialog.x, popupTop(rect.height)] : [drawerWidth + (windowWidth - drawerWidth - rect.width) / 2, 0];
@@ -1050,7 +1136,7 @@
     dialog.style.left = x + "px";
     dialog.style.top = y + "px";
     const wanted = {anchor: "left", width: windowWidth, height: "full", reserve: false, inset: {top: 0, left: drawerWidth},
-      regions: [{x: 0, y: 0, width: drawerWidth, height: windowHeight}, {x, y, width: Math.ceil(rect.width), height: Math.ceil(rect.height)}]};
+      regions: [{x: 0, y: 0, width: drawerWidth, height: windowHeight}, {x, y, width: Math.ceil(rect.width), height: Math.ceil(rect.height)}, ...(titleCalled() ? [titleRegion()] : [])]};
     const encoded = JSON.stringify(wanted);
     if (encoded !== reported) {
       reported = encoded;
@@ -1093,9 +1179,11 @@
   }
   function report() {
     if (document.body.classList.contains("pagefull")) return;
-    if (classic) { reportClassic(); return; }
+    if (classic) { reportClassic(); reportTitle(); return; }
     document.body.classList.toggle("beside", beside());
-    if (beside() && windowWidth) { reportBeside(); return; }
+    if (beside() && windowWidth) { reportBeside(); reportTitle(); return; }
+    reportTitle();
+    if (titleCalled() && windowWidth && !home && !settingsTab && !waiting) { reportCalled(); return; }
     if (!boardHome()) byId("dialog").style.left = byId("dialog").style.top = "";
     const element = surface && byId(surface);
     const rect = element ? element.getBoundingClientRect() : {width: 0, height: 0};
@@ -1694,6 +1782,7 @@
     if (name === "find" && value && !elsewhere) runFind(false, true);
   }
   function openDrawer() {
+    called = active()?.id ?? "";
     keepDraft();
     openBar("root", {dock: true, value: takeDraft()});
   }
@@ -1727,6 +1816,7 @@
   }
   function closeBar(returnFocus = true) {
     if (surface !== "bar") return;
+    called = null;
     if (view === "closing") send("keepOpen");
     const back = nameBack;
     nameBack = null;
@@ -4251,7 +4341,7 @@
     putIn(strip, nodes);
     // Group names give way first, then the titles of the tabs.
     const drawn = [...strip.querySelectorAll(".tab")], chips = [...strip.querySelectorAll(".group-chip")];
-    const short = () => drawn.length * 66 > (windowWidth || 1280) - 100 - chips.reduce((sum, chip) => sum + chip.offsetWidth + 8, 0);
+    const short = () => drawn.length * 66 > (windowWidth || 1280) - 100 - titleRoom() - chips.reduce((sum, chip) => sum + chip.offsetWidth + 8, 0);
     strip.classList.remove("tight");
     if (chips.length && short()) strip.classList.add("tight");
     if (short()) for (const tab of drawn) tab.classList.add("narrow");
@@ -4409,6 +4499,7 @@
     byId("tabs-button").hidden = byId("tabs").scrollWidth <= byId("tabs").clientWidth + (listed ? 34 : 1);
     if (!listed && !byId("tabs-button").hidden) byId("tabs").querySelector('.tab[aria-selected="true"]')?.scrollIntoView({block: "nearest", inline: "nearest"});
     byId("privacy-badge").hidden = !browser.privacy;
+    reportTitle();
     if (!byId("appmenu").hidden && menuAt?.id === "downloads") {
       const list = downloadsMenuRows(), drawn = JSON.stringify(list);
       if (drawn !== downloadsDrawn) { downloadsDrawn = drawn; fillMenu(list); report(); }
@@ -5758,6 +5849,8 @@
     if (noticeSoon && state.downloads?.some(transfer => transfer.active)) setTimeout(noticeDownload, 0, true);
     if (!ownSide()) sideShut = !settings.sidebar;
     windowHeight = height || windowHeight;
+    document.body.classList.toggle("own-title", Boolean(state.ownTitle));
+    document.documentElement.style.setProperty("--title-room", titleRoom() + "px");
     if (width) document.documentElement.style.setProperty("--bar-width", Math.min(640, width) + "px");
     if (height) document.documentElement.style.setProperty("--bar-height", Math.max(160, Math.min(520, height - 80)) + "px");
     adoptSettings(state.settings);
@@ -5814,8 +5907,12 @@
       {icon: "bookmark", title: "Show the bookmarks toolbar", hint: "Ctrl+Shift+B", run: () => setSettings({bookmarksBar: true})},
       {icon: "close", title: "Not now", run: () => {}}], "bookmarked");
   }
-  window.chromeEvent = ({type, x, id, items}) => {
+  window.chromeEvent = ({type, x, id, items, ...rest}) => {
     if (type === "fieldMenu") { openFieldMenu(id, items); return; }
+    if (type === "window") { drawWindowState(rest); return; }
+    if (type === "titleMiddle") { if (classic) send("newTab"); return; }
+    // In Chromeless the title bar would go away under the pointer that holds it.
+    if (type === "titlePress") { if (!classic && surface !== "dialog") return; type = "dismiss"; }
     if (type === "dismiss" || type === "summon") closeFieldMenu();
     if (type === "dismiss" && surface === "dialog") closeMenu();
     if (type === "dismiss" || type === "summon") hideTip();

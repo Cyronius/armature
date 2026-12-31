@@ -27,6 +27,8 @@ mod profile;
 mod protocols;
 pub(crate) mod session;
 pub(crate) mod single;
+#[cfg(target_os = "windows")]
+mod title_bar;
 mod tracing;
 pub(crate) mod viewers;
 #[cfg(feature = "webxr")]

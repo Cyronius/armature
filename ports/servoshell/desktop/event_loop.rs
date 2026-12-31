@@ -27,6 +27,8 @@ pub enum AppEvent {
     RequestRepaint(ServoShellWindowId),
     /// A second start of the browser asks this copy to open something.
     Open(super::single::OpenRequest),
+    #[cfg(target_os = "windows")]
+    TitleBar(ServoShellWindowId, super::title_bar::TitleBarEvent),
     #[cfg(feature = "gamepad")]
     Gamepad(Event, String, GamepadIndex),
 }

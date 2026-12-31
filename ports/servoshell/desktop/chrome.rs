@@ -686,7 +686,10 @@ impl WebViewDelegate for ChromeDelegate {
             let Some(headed) = window.platform_window().as_headed_window() &&
             let Some(chrome) = headed.chrome().as_ref()
         {
-            chrome.restart();
+            if !chrome.restart() {
+                #[cfg(target_os = "windows")]
+                headed.give_title_bar_back();
+            }
         }
     }
 
@@ -1987,12 +1990,12 @@ impl Chrome {
     }
 
     /// Start the interface again after its page crashed. One that crashes at once each time is left alone.
-    fn restart(&self) {
+    fn restart(&self) -> bool {
         let mut restarts = self.restarts.borrow_mut();
         restarts.retain(|at| at.elapsed() < std::time::Duration::from_secs(60));
         if restarts.len() >= 3 {
             log::error!("The interface crashed 3 times in a minute");
-            return;
+            return false;
         }
         restarts.push(std::time::Instant::now());
         self.ready.set(false);
@@ -2001,6 +2004,7 @@ impl Chrome {
         self.last_state.replace(Value::Null);
         self.last_browser.replace(Value::Null);
         self.view.load(interface_address());
+        true
     }
 
     /// Ask before a close that would lose a download. A second try soon after closes anyway.
@@ -3111,6 +3115,7 @@ impl Chrome {
             "settings":data.settings,
             "pageProcesses":cfg!(windows).then(|| servo::opts::get().multiprocess),
             "systemTheme":system_theme(window),
+            "ownTitle":window.platform_window().as_headed_window().is_some_and(|headed| headed.has_own_title_bar()),
             "closed":self.recently_closed.borrow().iter().rev().map(|closed| &closed.tab)
                 .chain(data.closed_before.iter().rev().filter(|_| !privacy))
                 .map(|tab| json!({"url":tab.url, "title":data.history.title(tab.url.as_str()).or_else(|| tab.title.clone())}))
@@ -4138,6 +4143,18 @@ impl Chrome {
                     headed.set_page_scheme(window, scheme);
                 }
             },
+            #[cfg(target_os = "windows")]
+            Some("titleBar") => {
+                if let Some(headed) = window.platform_window().as_headed_window() {
+                    headed.place_title_bar(&request);
+                }
+            },
+            #[cfg(target_os = "windows")]
+            Some("window") => {
+                if let Some(headed) = window.platform_window().as_headed_window() {
+                    headed.act_on_window(request["action"].as_str().unwrap_or_default());
+                }
+            },
             Some("capture") => self.capture.set(true),
             Some("release") => self.capture.set(false),
             Some("surface") => {
@@ -4609,6 +4626,14 @@ impl Chrome {
     pub(crate) fn event(&self, name: &str) {
         if self.ready.get() {
             self.deliver("chromeEvent", &json!({ "type": name }));
+        }
+    }
+
+    /// Tell the interface how the window and its buttons look now.
+    #[cfg(target_os = "windows")]
+    pub(crate) fn window_state(&self, state: &Value) {
+        if self.ready.get() {
+            self.deliver("chromeEvent", state);
         }
     }
 

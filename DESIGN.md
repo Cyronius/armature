@@ -630,6 +630,12 @@ regions, each opaque, so the page shows everywhere else.
   follows the tabs, then a button that lists them all once they do not fit.
   A folded group still shows its active tab. A privacy window says so in a badge at the right end. In Chromeless a
   line at the foot of the board says it, and the foot of the drawer says it first.
+- **Window buttons (Windows):** the window has no title bar, so minimize, maximize and close stand at the right end of
+  the strip. Each is 46px wide (36px in a window under 520px) and as tall as the strip, with square corners and a 16px
+  icon drawn with a 1px line. At rest: Text, or Dim while another window is in front. Hover: Hover; pressed: Active.
+  Close turns `#c42b1c` with a white icon in every theme, as in Windows, and `#a5281b` while pressed. At least 40px of
+  the strip (24px in a narrow window) stay free to move the window. A double click there maximizes it, a middle click
+  opens a tab.
 - **Toolbar:** 42px high on Toolbar, directly under the strip, with a 1px Edge beneath. Back, forward and reload at
   the left; the address field in the middle, up to 760px wide and never under 120px; downloads (once there has been
   one), the sidebar toggle and the menu at the right. The two sides take equal room so the field stays centred.
@@ -686,6 +692,9 @@ rectangle of exactly that size.
   room beside it, there is no pin, and the mark closes the drawer. What it
   always offers (New tab, History, Bookmarks, Downloads, Settings, All commands) stays fixed above the foot. Below 620px of
   height only New tab, Settings and All commands do. A search row says "Search the web for", as it has no second column.
+- **Title bar (Windows):** comes and goes with the drawer that Alt opens, and only with it. A 32px strip on Frame with
+  a 1px Edge beneath, from the drawer to the right edge: the title of the tab in 12px Text, then the window buttons.
+  It lies over the page, so nothing moves down. A press on it moves the window and leaves the drawer open.
 - **Board:** covers the window. 24px at the sides and 84px above and below, 12px between tiles. Four columns when
   there is 1200px of room, three from 860px, two from 560px, otherwise one; a pinned drawer's width is taken out of
   the room first. Tiles are sized in columns and in units of 44px (a tile of `h` units is `44h - 12` px tall). The

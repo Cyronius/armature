@@ -57,6 +57,8 @@ mod from_winit {
                 Self::UserEvent(AppEvent::RequestRepaint(..)) => {
                     target!("UserEvent(RequestRepaint)")
                 },
+                #[cfg(target_os = "windows")]
+                Self::UserEvent(AppEvent::TitleBar(..)) => target!("UserEvent(TitleBar)"),
                 #[cfg(feature = "gamepad")]
                 Self::UserEvent(AppEvent::Gamepad(..)) => target!("UserEvent(Gamepad)"),
                 Self::Suspended => target!("Suspended"),

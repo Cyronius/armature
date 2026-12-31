@@ -52,6 +52,8 @@ use crate::desktop::file_chooser::FileChooser;
 use crate::desktop::gui::Gui;
 use crate::desktop::keyutils::CMD_OR_CONTROL;
 use crate::desktop::passkey_flow::PasskeyFlow;
+#[cfg(target_os = "windows")]
+use crate::desktop::title_bar::{TitleBar, TitleBarEvent};
 use crate::prefs::ServoShellPreferences;
 use crate::running_app_state::{RunningAppState, UserInterfaceCommand};
 use crate::window::{
@@ -108,6 +110,9 @@ pub struct HeadedWindow {
     /// When these are handled, they will optionally be used to trigger keybindings that
     /// are overridable by web content.
     pending_keyboard_events: RefCell<HashMap<InputEventId, KeyboardEvent>>,
+    /// The title bar that the interface draws in place of the one of Windows.
+    #[cfg(target_os = "windows")]
+    title_bar: Option<Rc<TitleBar>>,
     // Keep this as the last field of the struct to ensure that the rendering context is
     // dropped first.
     // (https://github.com/servo/servo/issues/36711)
@@ -205,6 +210,17 @@ impl HeadedWindow {
             .expect("winit window did not have a window handle");
         HeadedWindow::force_srgb_color_space(window_handle.as_raw());
 
+        #[cfg(target_os = "windows")]
+        let title_bar = match window_handle.as_raw() {
+            RawWindowHandle::Win32(handle) if servoshell_preferences.web_chrome => TitleBar::new(
+                handle.hwnd.get(),
+                u64::from(winit_window.id()).into(),
+                event_loop_proxy.clone(),
+                servoshell_preferences.device_pixel_ratio_override,
+            ),
+            _ => None,
+        };
+
         let monitor = winit_window
             .current_monitor()
             .or_else(|| winit_window.available_monitors().nth(0))
@@ -265,6 +281,8 @@ impl HeadedWindow {
             hovered_webview: Cell::new(None),
             chrome_pressed: Cell::new(false),
             page_scheme: Cell::new(None),
+            #[cfg(target_os = "windows")]
+            title_bar,
             winit_window,
             webview_relative_mouse_point: Cell::new(Point2D::zero()),
             fullscreen: Cell::new(false),
@@ -544,6 +562,64 @@ impl HeadedWindow {
     fn chrome_event(&self, name: &str) {
         if let Some(chrome) = self.chrome.borrow().as_ref() {
             chrome.event(name);
+        }
+    }
+
+    /// Whether the interface draws the title bar of this window.
+    pub(crate) fn has_own_title_bar(&self) -> bool {
+        #[cfg(target_os = "windows")]
+        return self.title_bar.is_some();
+        #[cfg(not(target_os = "windows"))]
+        false
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(crate) fn place_title_bar(&self, request: &serde_json::Value) {
+        if let Some(title_bar) = &self.title_bar {
+            title_bar.place(request);
+            self.tell_window_state();
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(crate) fn give_title_bar_back(&self) {
+        if let Some(title_bar) = &self.title_bar {
+            title_bar.give_back();
+        }
+    }
+
+    /// Minimize, maximize or close the window for a press on a button of the interface.
+    #[cfg(target_os = "windows")]
+    pub(crate) fn act_on_window(&self, action: &str) {
+        if action == "maximize" && self.browser_fullscreen.get() {
+            self.toggle_browser_fullscreen();
+        } else if let Some(title_bar) = &self.title_bar {
+            title_bar.act(action);
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(crate) fn handle_title_bar_event(&self, event: TitleBarEvent) {
+        match event {
+            TitleBarEvent::Changed => self.tell_window_state(),
+            TitleBarEvent::Press => {
+                self.alt_tap.cancel();
+                self.chrome_event("titlePress");
+            },
+            TitleBarEvent::MiddleClick => self.chrome_event("titleMiddle"),
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    fn tell_window_state(&self) {
+        if let Some(title_bar) = &self.title_bar &&
+            let Some(chrome) = self.chrome.borrow().as_ref()
+        {
+            let mut state = title_bar.describe();
+            if self.browser_fullscreen.get() {
+                state["maximized"] = true.into();
+            }
+            chrome.window_state(&state);
         }
     }
 
@@ -1656,6 +1732,8 @@ impl HeadedWindow {
     pub(crate) fn toggle_browser_fullscreen(&self) {
         self.browser_fullscreen.set(!self.browser_fullscreen.get());
         self.apply_fullscreen();
+        #[cfg(target_os = "windows")]
+        self.tell_window_state();
         self.winit_window.request_redraw();
     }
 
@@ -1774,6 +1852,15 @@ impl PlatformWindow for HeadedWindow {
         }
 
         let new_inner_size = new_outer_size - decoration_size;
+        // winit adds the height of a title bar that this window does not have.
+        #[cfg(target_os = "windows")]
+        let new_inner_size = new_inner_size -
+            Size2D::new(
+                0,
+                self.title_bar
+                    .as_ref()
+                    .map_or(0, |title_bar| title_bar.saved_height()),
+            );
         self.winit_window
             .request_inner_size(PhysicalSize::new(
                 new_inner_size.width,

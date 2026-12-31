@@ -28,7 +28,8 @@ demonstration of what the engine can lay out and paint.
 
 ## Operating Context
 
-Desktop windows through winit on Linux, macOS and Windows, with an optional native titlebar. The window can be
+Desktop windows through winit on Linux, macOS and Windows. On Windows the interface draws the title bar, to leave the
+space to the page: in Classic the window buttons stand in the tab strip, in Chromeless they come only with Alt. The window can be
 any size, including narrow tiles. The web frontend is the desktop default. Since 2026-12-13 it has two layouts,
 chosen in Settings: Classic (a standing tab strip and toolbar, the default) and Chromeless (nothing at rest).
 
