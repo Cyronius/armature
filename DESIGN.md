@@ -167,12 +167,14 @@ components:
   tab-narrow:
     width: "40px"
     padding: "0 6px"
+  tab-grouped-strip:
+    rounded: "7px"
+    height: "25px"
   tab-group-chip:
+    backgroundColor: "{colors.frame}"
     textColor: "{colors.text}"
-    typography: "{typography.title}"
-    rounded: "10px"
-    height: "36px"
-    padding: "0 6px 0 8px"
+    typography: "{typography.label-strong}"
+    height: "14px"
   tab-group-chip-hover:
     textColor: "{colors.text}"
   toolbar:
@@ -503,7 +505,7 @@ between: the plain keys are Slate, the `daylight-` keys are Daylight.
 
 - **Routes** (`route-1` to `route-6`): one per tab group, taken in order by the first group that does not already
   have it. They colour the group's stroke, plate and station rings in the route map, and the
-  tray of a group in the strip. Nothing else.
+  bracket of a group in the strip. Nothing else.
 - **Tints** (`tint-1` to `tint-6`) with **On Tint** (`on-tint`): the grounds a site's letter sits on when the
   shell has no icon for it, at 16px in rows and tabs and at 40px on the home page. The tint is picked from the
   site's name, so a site keeps its place in the set.
@@ -624,8 +626,9 @@ regions, each opaque, so the page shows everywhere else.
 
 - **Tab strip:** 40px high on Frame, 6px at the sides, 2px between tabs. A tab is 200px wide, 32px high, and
   shrinks to 40px, where it drops its title and shows only its icon; the selected tab then keeps 64px so its close
-  button stays. When groups take the room, their names give way first, down to 92px. The count of a folded
-  group is Dim and in regular weight, so that it does not read as a part of the name. A new-tab button (30px)
+  button stays. While a group exists, its name stands over the tabs, so all tabs are 25px high with 7px corners
+  and stand at the foot of the strip. The strip keeps its height, so the page never moves. When folded groups take
+  the room, their names give way first, down to 72px. A new-tab button (30px, or 25px high beside groups)
   follows the tabs, then a button that lists them all once they do not fit.
   A folded group still shows its active tab. A privacy window says so in a badge at the right end. In Chromeless a
   line at the foot of the board says it, and the foot of the drawer says it first.
@@ -755,7 +758,7 @@ choices. A filled icon means "on" (the bookmark star). The Armature mark is the 
 The route map is the system's own geometry: a 2.5px round-capped stroke in the group's colour, a 12px rounded
 square as its plate, a ring of 4px radius per tab and a larger white-filled ring (5px radius, 3px stroke) for the
 current tab. A tab opened from another steps 16px to the right along a diagonal that crosses half a row. In the
-strip the same colour tints the tray that holds the group.
+strip the same colour draws the bracket that holds the group.
 
 ## Components
 
@@ -778,13 +781,16 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 
 ### Chips
 
-- **Tab-group tray:** in the strip a group is a tray, so that its name does not read as one more tab. The tray is 36px
-  high with 10px corners, on Frame with 16% of the group's route colour (20% in a light theme), and the group's tabs lie
-  in it. The name leads it in Title, Text, with no box of its own, at most 160px wide with its arrow. The 12px arrow is
-  Dim: down while the tabs show, right while they are folded. Folded, the tray shrinks to the name and the number of
-  tabs, with a second edge behind its right end. Hover on the name or on a tab in the tray: 28% of the colour (30% in a
-  light theme). A press on the name folds the group or shows it. A right click, or the menu key, folds, renames, ungroups
-  or closes it. Trays stand first in the strip. Tabs that nobody grouped come after them and have no tray.
+- **Tab-group bracket:** in the strip a group is a square bracket that lies on its side, so that nothing about it has
+  the shape of a tab. It is one 2px border in the group's route colour with square corners: a line over the group's
+  tabs, with ends that point 13px down beside them. Draw it as one border, never as parts, because parts round to
+  different widths at 125% scale. The name stands in the line at its left end, 12px semibold in Text on Frame, at most
+  160px wide, after an 11px arrow in Dim: down while the tabs show, right while they are folded. Folded, the number of
+  tabs that do not show stands under the name in Dim ("3 tabs", or "2 more" beside the active tab). Hover underlines the
+  name or the number. Focus is the usual outline, round the whole group. A press on the line, the name or the number
+  folds the group or shows it. A right click there, or the menu key, folds, renames, ungroups or closes it. The line is
+  only 14px high, so the menu, the number and the group's row in the sidebar give the same action a larger place.
+  Brackets stand first in the strip. Tabs that nobody grouped come after them and have none.
 - **Bookmarks toolbar chip:** 24px, 6px corners, 12px type in Dim on Toolbar, at most 170px wide: a site icon and
   a title that fades over 10px. Hover: Hover and Text.
 - **Crumb:** the current view or site inside a field. 26px (24px in the address field), Active, 6px corners.
@@ -852,8 +858,7 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 
 - **Tab:** 32px high, 200px wide down to 40px, 8px corners, 8px between a 16px site icon (or the spinner), a title
   that fades, and a close button. At rest: Frame ground, Dim text, no close button. Hover: Hover, Text, the close
-  button appears. Selected: Toolbar ground, Text, a 1px Strong Edge ring, the close button stays. A grouped tab
-  at rest has the ground of its tray.
+  button appears. Selected: Toolbar ground, Text, a 1px Strong Edge ring, the close button stays.
 - **Row:** the unit of every list in both layouts. 30px high, 6px corners, 10px padding and 10px between parts: an
   icon or site icon, a title that takes the room and fades, then Faint trailing text (a host, a count, a shortcut)
   and any row buttons, which show on hover, selection and focus; Right and Left reach them from the row. Hover:
@@ -877,7 +882,7 @@ Controls are plain and close-set: no borders on buttons, state shown by a tonal 
 
 In Classic a group exists only when the user makes one: with "New tab group", with "Move to a new group", or by a drop on
 "New tab group" in the sidebar, which shows that row only while a group exists. All other tabs are plain: last in the
-strip and in the sidebar, with no tray, head row, stroke or colour. In the sidebar a plain tab steps in under the tab it
+strip and in the sidebar, with no bracket, head row, stroke or colour. In the sidebar a plain tab steps in under the tab it
 was opened from. A new tab is plain, and a tab that a link opens joins the group of its page. "Remove from group" and
 "Ungroup these tabs" make tabs plain again. A new group asks for its name at once, and a click or a key that leads elsewhere keeps the
 typed name. Only Escape drops it. To close a group that holds every tab first opens a new tab, so that the window and the offer to open the
