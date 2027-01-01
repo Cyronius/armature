@@ -168,7 +168,10 @@ Armature), as comments in the code note:
   kilobyte; XMLHttpRequest HTML documents use the same detection.
 - **Media and text tracks**: WebVTT character references, `preservesPitch`, default metadata tracks become hidden,
   cues are deactivated on reload, the error attribute is set synchronously for bad `src` values, extreme playback
-  rates mute and `:muted` matches.
+  rates mute and `:muted` matches. `timeupdate` comes without text tracks too, `play()` works after the end, and the
+  progress bar of the built-in controls seeks. [The player for Windows](media-windows.md)
+- **Mouse and shadow trees**: after the listeners, a mouse event goes to the form control under the pointer, also when
+  that control is in a shadow tree. Before, a slider there did not move.
 - **Dialogs**: a modal dialog joins the top layer and makes the rest of the document inert (the root element is
   inert and the topmost modal element matches the internal `:-moz-topmost-modal`, as in Gecko's
   `Document::TopLayerPush`); the open dialogs list and light dismiss for `closedby=any`; `method=dialog` form

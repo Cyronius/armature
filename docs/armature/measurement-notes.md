@@ -1171,3 +1171,49 @@ These JPEG XL tests still fail:
 The release program grew from 170.4 MB to 175.0 MB. An empty page used 234 MB of private memory before and 233 MB after.
 
 The README conformance table is unchanged: this was a targeted run, not a full-suite run.
+
+## 1 January 2027: video and sound on Windows
+
+Targeted run on a Windows release build, before and after Windows builds got a player. Before, they had none.
+
+- 837 files ran: `html/semantics/embedded-content/media-elements`, `media-source` and `webaudio`.
+- The sound went to a silent output with the right timing (`--pref=media_sound_device_enabled=false`).
+- Another program used port 9000, so the HTTP/2 test server ran on port 9002.
+
+| Directory | Subtests and files | Passed before | Passed after | Score before | Score after |
+| --- | --: | --: | --: | --: | --: |
+| `media-elements` | 1308 | 982 | 1192 | 59.80% | 77.10% |
+| `webaudio` | 6227 | 5875 | 5951 | 75.36% | 79.44% |
+| `media-source` | 683 | 101 | 101 | 1.96% | 1.96% |
+
+No result was worse. Scores use the full-run formula on the test IDs shared with Firefox 161.0.
+[Firefox 161.0 WPT report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz)
+
+Most media element failures come from features that Armature does not have:
+
+| Cases | Reason |
+| --: | --- |
+| 72 | The draft permissions policy that stops media which is not visible. |
+| 9 | Optional types in `canPlayType()`: 3GP, MPEG-4 Visual, Theora and IAMF. |
+| 10 | `MediaSource` does not exist on Windows. |
+| 5 | The `autoplay` permissions policy. |
+| 2 | `preservesPitch`: the pitch changes with the speed. |
+| 18 | Other cases, most of them with text tracks and the order of `<source>` elements. |
+
+Memory of all processes together, as private bytes, with a 1080p H.264 file at 24 pictures a second:
+
+| State | Memory |
+| --- | --: |
+| Empty page, before this work | 284 MB |
+| Empty page | 230 MB |
+| Video plays | 390 to 401 MB |
+| After the last video, in the same tab | 292 MB |
+
+- The empty page became smaller because WebRender now starts with textures of 1024 pixels and not 2048.
+- Over a file of ten minutes, the main process stayed between 265 and 273 MB, and the page process between 87 and 95 MB.
+- The page that draws the toolbar grew from 37 to 107 MB in that time. It grows by about 0.1 MB for each change of a
+  tab title, also without a video.
+- The beep and the flash of a test file were at most 44 ms apart.
+- The release program grew from 175.0 MB to 176.1 MB.
+
+The README conformance table is unchanged: this was a targeted run, not a full-suite run.

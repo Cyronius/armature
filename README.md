@@ -116,6 +116,8 @@ in-flight responses.
 | [Browser extensions: runtime, storage and alarms](docs/armature/measurement-notes.md#28-december-2026-browser-extensions) | 3 | 73.89% | 100.00% |
 | [AVIF pictures](docs/armature/measurement-notes.md#1-january-2027-avif-and-jpeg-xl-pictures) | 2 | 100.00% | 100.00% |
 | [JPEG XL pictures](docs/armature/measurement-notes.md#1-january-2027-avif-and-jpeg-xl-pictures) | 65 | 99.23% | 84.62% |
+| [Media elements on Windows](docs/armature/measurement-notes.md#1-january-2027-video-and-sound-on-windows) | 396 | 73.77% | 77.10% |
+| [Web Audio on Windows](docs/armature/measurement-notes.md#1-january-2027-video-and-sound-on-windows) | 355 | 72.65% | 79.44% |
 
 In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
 89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)
@@ -163,8 +165,9 @@ In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the def
   `bufferedamountlow` events), and ICE candidates (`addIceCandidate()` resolving `sdpMid`, updating the stored remote
   SDP, validating the username fragment, and queueing candidates that arrive while a `setRemoteDescription()` is in
   flight). Servo-to-Chromium data-channel interop (including empty messages) has been smoke-tested.
-- **Selectable media backends**: the default servoshell build uses the FFmpeg backend (`media-ffmpeg`, via
-  `ffmpeg-the-third`), which covers WebM/WebCodecs today. The pure-Rust backend (`media-rust`: Symphonia audio
+- **Selectable media backends**: `mach` builds for Windows with the decoders of Windows (`media-windows`, see
+  [Video and sound on Windows](docs/armature/media-windows.md)). A plain Cargo build of servoshell uses the FFmpeg
+  backend (`media-ffmpeg`, via `ffmpeg-the-third`), which covers WebM/WebCodecs today. The pure-Rust backend (`media-rust`: Symphonia audio
   decode including Opus, cpal output, mp4parse demux and rav1d AV1 software decode) and the GStreamer backend
   (`media-gstreamer`) remain available behind their features; the pure-Rust WebRTC transport is used with the
   new backends. The new backends decode incrementally on a decode thread (playback starts before
@@ -877,6 +880,13 @@ color profiles. The decoders are `rav1d` and `jxl`, which are both written in Ru
 the manifest (versions 2 and 3), scripts and styles for chosen sites, messages, storage, alarms and a background page
 that sleeps without work. Tabs, buttons, menus and an interface to install extensions do not exist yet. Extensions do
 not work in privacy windows. [What is supported](docs/armature/webextensions.md)
+
+### Video and sound on Windows
+
+Windows builds play MP4, WebM, Ogg, MP3, FLAC and WAV files with the decoders of Windows, so the installer needs no codec
+library. The player keeps only a few pictures and the near part of the file in memory. A page without media loads no
+media library. Media Source and video calls do not work on Windows yet.
+[How it works and its limits](docs/armature/media-windows.md)
 
 ### Media Source Extensions on Linux
 
