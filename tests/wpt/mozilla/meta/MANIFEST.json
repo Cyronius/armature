@@ -14974,6 +14974,15 @@
       {}
      ]
     ],
+    "input_range_in_shadow_tree.html": [
+     "913a3b01918a487d6eb081e155820068bd43fa2e",
+     [
+      null,
+      {
+       "testdriver": true
+      }
+     ]
+    ],
     "interface-member-exposed.html": [
      "b7f1dea964787a23f2e54d56e37ae3b5f0853ea5",
      [

@@ -714,6 +714,13 @@ impl Event {
                     let vtable = vtable_for(node);
                     vtable.handle_event(cx, self);
                 }
+            } else if self.is::<MouseEvent>() &&
+                let Some(node) = original_target.downcast::<Node>()
+            {
+                // A form control in a shadow tree must see the mouse too, not only the outer host.
+                let control = form_control_of(node);
+                let vtable = vtable_for(&control);
+                vtable.handle_event(cx, self);
             } else if let Some(target) = self.GetTarget() &&
                 let Some(node) = target.downcast::<Node>()
             {
@@ -1353,6 +1360,21 @@ impl TaskOnce for SimpleEventTask {
         let target = self.target.root();
         target.fire_event(cx, self.name);
     }
+}
+
+/// The element that `node` is a part of, if `node` is inside the built-in shadow tree of an element.
+fn form_control_of(node: &Node) -> DomRoot<Node> {
+    let is_control = node
+        .downcast::<Element>()
+        .and_then(Element::shadow_root)
+        .is_some_and(|shadow_root| shadow_root.is_user_agent_widget());
+    if !is_control &&
+        node.is_in_ua_widget() &&
+        let Some(shadow_root) = node.containing_shadow_root()
+    {
+        return DomRoot::upcast(shadow_root.Host());
+    }
+    DomRoot::from_ref(node)
 }
 
 /// <https://dom.spec.whatwg.org/#concept-event-listener-invoke>

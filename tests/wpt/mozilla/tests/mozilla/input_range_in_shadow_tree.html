@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A slider in a shadow tree follows the mouse</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<div id="host" style="display: inline-block"></div>
+<script>
+promise_test(async () => {
+  const root = host.attachShadow({mode: "open"});
+  root.innerHTML = `<input type="range" value="0" style="width: 200px">`;
+  const slider = root.querySelector("input");
+  const events = [];
+  for (const type of ["input", "change"]) {
+    slider.addEventListener(type, () => events.push(type));
+  }
+  await new test_driver.Actions()
+      .pointerMove(0, 0, {origin: host})
+      .pointerDown()
+      .pointerUp()
+      .send();
+  assert_approx_equals(slider.valueAsNumber, 50, 3);
+  assert_array_equals(events, ["input", "change"]);
+}, "A click moves the thumb");
+</script>
