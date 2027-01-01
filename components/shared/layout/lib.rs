@@ -261,9 +261,22 @@ pub struct PendingRasterizationImage {
     pub size: DeviceIntSize,
 }
 
+/// The color part of a video picture in the I420 format.
+#[derive(Clone, Copy, Debug, MallocSizeOf)]
+pub struct VideoChroma {
+    pub blue_key: webrender_api::ImageKey,
+    pub red_key: webrender_api::ImageKey,
+    #[ignore_malloc_size_of = "Holds no memory"]
+    pub color_space: webrender_api::YuvColorSpace,
+    #[ignore_malloc_size_of = "Holds no memory"]
+    pub color_range: webrender_api::ColorRange,
+}
+
 #[derive(Clone, Copy, Debug, MallocSizeOf)]
 pub struct MediaFrame {
     pub image_key: webrender_api::ImageKey,
+    /// With this, `image_key` holds only the brightness.
+    pub chroma: Option<VideoChroma>,
     pub width: i32,
     pub height: i32,
 }

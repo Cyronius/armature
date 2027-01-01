@@ -9,7 +9,9 @@ use app_units::{Au, MAX_AU};
 use data_url::DataUrl;
 use embedder_traits::ViewportDetails;
 use euclid::{Scale, Size2D};
-use layout_api::{IFrameSize, LayoutElement, LayoutImageDestination, LayoutNode, SVGElementData};
+use layout_api::{
+    IFrameSize, LayoutElement, LayoutImageDestination, LayoutNode, SVGElementData, VideoChroma,
+};
 use malloc_size_of_derive::MallocSizeOf;
 use net_traits::image_cache::{Image, ImageOrMetadataAvailable, VectorImage};
 use net_traits::request::InternalRequest;
@@ -169,6 +171,7 @@ pub(crate) struct ImageInfo {
 #[derive(Debug, MallocSizeOf)]
 pub(crate) struct VideoInfo {
     pub image_key: Option<ImageKey>,
+    pub chroma: Option<VideoChroma>,
     pub poster_or_src_url: Option<ServoUrl>,
     pub poster_vector_image: Option<VectorImage>,
 }
@@ -631,6 +634,7 @@ impl ReplacedContents {
                         selected_style: self.selected_style.clone(),
                         clip,
                         image_key: Some(image_key),
+                        video_chroma: None,
                         showing_broken_image_icon: image_info.showing_broken_image_icon,
                         url: image_info.url.clone(),
                         load_time: image_info.load_time,
@@ -659,6 +663,7 @@ impl ReplacedContents {
                     style: style.clone().into(),
                     selected_style: self.selected_style.clone(),
                     clip,
+                    video_chroma: video_info.chroma.filter(|_| image_key.is_none()),
                     image_key: image_key.or(video_info.image_key),
                     showing_broken_image_icon: false,
                     url: video_info.poster_or_src_url.clone(),
@@ -707,6 +712,7 @@ impl ReplacedContents {
                     selected_style: self.selected_style.clone(),
                     clip,
                     image_key: Some(image_key),
+                    video_chroma: None,
                     showing_broken_image_icon: false,
                     url: None,
                     load_time: None,
@@ -818,6 +824,7 @@ impl ReplacedContents {
                             selected_style: self.selected_style.clone(),
                             clip,
                             image_key: Some(image_key),
+                            video_chroma: None,
                             showing_broken_image_icon: false,
                             url: None,
                             load_time: None,

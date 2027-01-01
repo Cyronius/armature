@@ -5,16 +5,16 @@
 use std::sync::{Arc, Mutex, RwLock, Weak};
 
 use euclid::default::Size2D;
-use layout_api::MediaFrame;
+use layout_api::{MediaFrame, VideoChroma};
 use media::{GLPlayerMsg, GLPlayerMsgForward, WindowGLContext};
 use paint_api::{CrossProcessPaintApi, ImageUpdate, SerializableImageData};
 use pixels::RasterImage;
 use servo_base::generic_channel::{GenericCallback, GenericSharedMemory};
 use servo_base::id::WebViewId;
-use servo_media::player::video::{VideoFrame, VideoFrameRenderer};
+use servo_media::player::video::{ColorMatrix, VideoFrame, VideoFrameData, VideoFrameRenderer};
 use webrender_api::{
-    ExternalImageData, ExternalImageId, ExternalImageType, ImageBufferKind, ImageDescriptor,
-    ImageDescriptorFlags, ImageFormat, ImageKey,
+    ColorRange, ExternalImageData, ExternalImageId, ExternalImageType, ImageBufferKind,
+    ImageDescriptor, ImageDescriptorFlags, ImageFormat, ImageKey, YuvColorSpace,
 };
 
 use crate::tasks::task_source::SendableTaskSource;
@@ -77,8 +77,8 @@ pub(crate) struct MediaFrameRenderer {
     paint_api: CrossProcessPaintApi,
     player_context: WindowGLContext,
     current_frame: Option<MediaFrame>,
-    old_frame: Option<ImageKey>,
-    very_old_frame: Option<ImageKey>,
+    old_frame: Vec<ImageKey>,
+    very_old_frame: Vec<ImageKey>,
     current_frame_holder: Option<FrameHolder>,
     /// <https://html.spec.whatwg.org/multipage/#poster-frame>
     poster_frame: Option<MediaFrame>,
@@ -97,8 +97,8 @@ impl MediaFrameRenderer {
             paint_api,
             player_context,
             current_frame: None,
-            old_frame: None,
-            very_old_frame: None,
+            old_frame: Vec::new(),
+            very_old_frame: Vec::new(),
             current_frame_holder: None,
             poster_frame: None,
         }
@@ -173,6 +173,48 @@ impl MediaFrameRenderer {
         }
     }
 
+    /// The images that WebRender needs for this frame.
+    fn planes(&self, frame: &VideoFrame) -> Vec<(ImageDescriptor, SerializableImageData)> {
+        let (width, height) = (frame.get_width(), frame.get_height());
+        let describe = |width, height, format| {
+            ImageDescriptor::new(width, height, format, ImageDescriptorFlags::empty())
+        };
+        let raw = |data: &Arc<Vec<u8>>| {
+            SerializableImageData::Raw(GenericSharedMemory::from_arc_vec(data.clone()))
+        };
+        let bgra = describe(width, height, ImageFormat::BGRA8);
+        match frame.data() {
+            VideoFrameData::Planar {
+                luma, blue, red, ..
+            } => {
+                let half = describe((width + 1) / 2, (height + 1) / 2, ImageFormat::R8);
+                vec![
+                    (describe(width, height, ImageFormat::R8), raw(luma)),
+                    (half, raw(blue)),
+                    (half, raw(red)),
+                ]
+            },
+            VideoFrameData::Raw(data) => vec![(bgra, raw(data))],
+            VideoFrameData::Texture(_) | VideoFrameData::OESTexture(_) => {
+                let Some(glplayer_id) = *self.glplayer_id.read().unwrap() else {
+                    return vec![];
+                };
+                let texture_target = if frame.is_external_oes() {
+                    ImageBufferKind::TextureExternal
+                } else {
+                    ImageBufferKind::Texture2D
+                };
+                let data = SerializableImageData::External(ExternalImageData {
+                    id: ExternalImageId(glplayer_id),
+                    channel_index: 0,
+                    image_type: ExternalImageType::TextureHandle(texture_target),
+                    normalized_uvs: false,
+                });
+                vec![(bgra, data)]
+            },
+        }
+    }
+
     pub(crate) fn reset(&mut self) {
         self.player_id = None;
 
@@ -183,19 +225,14 @@ impl MediaFrameRenderer {
 
         self.current_frame_holder = None;
 
-        let mut updates = smallvec::smallvec![];
-
-        if let Some(current_frame) = self.current_frame.take() {
-            updates.push(ImageUpdate::DeleteImage(current_frame.image_key));
-        }
-
-        if let Some(old_image_key) = self.old_frame.take() {
-            updates.push(ImageUpdate::DeleteImage(old_image_key));
-        }
-
-        if let Some(very_old_image_key) = self.very_old_frame.take() {
-            updates.push(ImageUpdate::DeleteImage(very_old_image_key));
-        }
+        let current_frame = self.current_frame.take();
+        let updates: smallvec::SmallVec<[ImageUpdate; 1]> = current_frame
+            .iter()
+            .flat_map(image_keys)
+            .chain(self.old_frame.drain(..))
+            .chain(self.very_old_frame.drain(..))
+            .map(ImageUpdate::DeleteImage)
+            .collect();
 
         if !updates.is_empty() {
             self.paint_api
@@ -207,6 +244,7 @@ impl MediaFrameRenderer {
         self.poster_frame = image.and_then(|image| {
             image.id.map(|image_key| MediaFrame {
                 image_key,
+                chroma: None,
                 width: image.metadata.width as i32,
                 height: image.metadata.height as i32,
             })
@@ -228,141 +266,83 @@ impl VideoFrameRenderer for MediaFrameRenderer {
             return;
         }
 
-        let mut updates = smallvec::smallvec![];
+        let planes = self.planes(&frame);
+        let chroma_colors = match frame.data() {
+            VideoFrameData::Planar {
+                matrix,
+                is_full_range,
+                ..
+            } => Some((
+                match matrix {
+                    ColorMatrix::Bt601 => YuvColorSpace::Rec601,
+                    ColorMatrix::Bt709 => YuvColorSpace::Rec709,
+                    ColorMatrix::Bt2020 => YuvColorSpace::Rec2020,
+                },
+                if *is_full_range {
+                    ColorRange::Full
+                } else {
+                    ColorRange::Limited
+                },
+            )),
+            _ => None,
+        };
+        let mut updates: smallvec::SmallVec<[ImageUpdate; 1]> = std::mem::replace(
+            &mut self.very_old_frame,
+            std::mem::take(&mut self.old_frame),
+        )
+        .into_iter()
+        .map(ImageUpdate::DeleteImage)
+        .collect();
 
-        if let Some(old_image_key) =
-            std::mem::replace(&mut self.very_old_frame, self.old_frame.take())
-        {
-            updates.push(ImageUpdate::DeleteImage(old_image_key));
-        }
-
-        let descriptor = ImageDescriptor::new(
-            frame.get_width(),
-            frame.get_height(),
-            ImageFormat::BGRA8,
-            ImageDescriptorFlags::empty(),
-        );
-
-        match &mut self.current_frame {
-            Some(current_frame)
-                if current_frame.width == frame.get_width() &&
-                    current_frame.height == frame.get_height() =>
-            {
-                if !frame.is_gl_texture() {
-                    updates.push(ImageUpdate::UpdateImage(
-                        current_frame.image_key,
-                        descriptor,
-                        SerializableImageData::Raw(GenericSharedMemory::from_arc_vec(
-                            frame.get_data(),
-                        )),
-                        None,
-                    ));
-                }
-
-                self.current_frame_holder
-                    .get_or_insert_with(|| FrameHolder::new(frame.clone()))
-                    .set(frame);
-
-                if let Some(old_image_key) = self.old_frame.take() {
-                    updates.push(ImageUpdate::DeleteImage(old_image_key));
-                }
-            },
+        let same_images = self.current_frame.filter(|current_frame| {
+            current_frame.width == frame.get_width() &&
+                current_frame.height == frame.get_height() &&
+                current_frame.chroma.is_some() == chroma_colors.is_some()
+        });
+        let keys = match same_images {
             Some(current_frame) => {
-                self.old_frame = Some(current_frame.image_key);
-
-                let Some(new_image_key) =
-                    self.paint_api.generate_image_key_blocking(self.webview_id)
-                else {
-                    return;
-                };
-
-                /* update current_frame */
-                current_frame.image_key = new_image_key;
-                current_frame.width = frame.get_width();
-                current_frame.height = frame.get_height();
-
-                // FIXME: This code is duplicated below this branch
-                let image_data = self
-                    .glplayer_id
-                    .read()
-                    .unwrap()
-                    .filter(|_| frame.is_gl_texture())
-                    .map(|glplayer_id| {
-                        let texture_target = if frame.is_external_oes() {
-                            ImageBufferKind::TextureExternal
-                        } else {
-                            ImageBufferKind::Texture2D
-                        };
-
-                        SerializableImageData::External(ExternalImageData {
-                            id: ExternalImageId(glplayer_id),
-                            channel_index: 0,
-                            image_type: ExternalImageType::TextureHandle(texture_target),
-                            normalized_uvs: false,
-                        })
-                    })
-                    .unwrap_or_else(|| {
-                        SerializableImageData::Raw(GenericSharedMemory::from_arc_vec(
-                            frame.get_data(),
-                        ))
-                    });
-
-                self.current_frame_holder
-                    .get_or_insert_with(|| FrameHolder::new(frame.clone()))
-                    .set(frame);
-
-                updates.push(ImageUpdate::AddImage(
-                    new_image_key,
-                    descriptor,
-                    image_data,
-                    false,
-                ));
+                let keys: Vec<_> = image_keys(&current_frame).collect();
+                if !frame.is_gl_texture() {
+                    for (key, (descriptor, data)) in keys.iter().zip(planes) {
+                        updates.push(ImageUpdate::UpdateImage(*key, descriptor, data, None));
+                    }
+                }
+                keys
             },
             None => {
-                let Some(image_key) = self.paint_api.generate_image_key_blocking(self.webview_id)
-                else {
-                    return;
-                };
-
-                self.current_frame = Some(MediaFrame {
-                    image_key,
-                    width: frame.get_width(),
-                    height: frame.get_height(),
-                });
-
-                let image_data = self
-                    .glplayer_id
-                    .read()
-                    .unwrap()
-                    .filter(|_| frame.is_gl_texture())
-                    .map(|glplayer_id| {
-                        let texture_target = if frame.is_external_oes() {
-                            ImageBufferKind::TextureExternal
-                        } else {
-                            ImageBufferKind::Texture2D
-                        };
-
-                        SerializableImageData::External(ExternalImageData {
-                            id: ExternalImageId(glplayer_id),
-                            channel_index: 0,
-                            image_type: ExternalImageType::TextureHandle(texture_target),
-                            normalized_uvs: false,
-                        })
-                    })
-                    .unwrap_or_else(|| {
-                        SerializableImageData::Raw(GenericSharedMemory::from_arc_vec(
-                            frame.get_data(),
-                        ))
-                    });
-
-                self.current_frame_holder = Some(FrameHolder::new(frame));
-
-                updates.push(ImageUpdate::AddImage(
-                    image_key, descriptor, image_data, false,
-                ));
+                let mut keys = Vec::with_capacity(planes.len());
+                for (descriptor, data) in planes {
+                    let Some(key) = self.paint_api.generate_image_key_blocking(self.webview_id)
+                    else {
+                        return;
+                    };
+                    keys.push(key);
+                    updates.push(ImageUpdate::AddImage(key, descriptor, data, false));
+                }
+                self.old_frame = self.current_frame.iter().flat_map(image_keys).collect();
+                keys
             },
-        }
+        };
+        self.current_frame = Some(MediaFrame {
+            image_key: keys[0],
+            chroma: chroma_colors.map(|(color_space, color_range)| VideoChroma {
+                blue_key: keys[1],
+                red_key: keys[2],
+                color_space,
+                color_range,
+            }),
+            width: frame.get_width(),
+            height: frame.get_height(),
+        });
+        self.current_frame_holder
+            .get_or_insert_with(|| FrameHolder::new(frame.clone()))
+            .set(frame);
         self.paint_api
             .update_images(self.webview_id.into(), updates);
     }
+}
+
+fn image_keys(frame: &MediaFrame) -> impl Iterator<Item = ImageKey> + use<> {
+    let chroma_keys = frame.chroma.map(|chroma| [chroma.blue_key, chroma.red_key]);
+    std::iter::once(frame.image_key).chain(chroma_keys.into_iter().flatten())
 }

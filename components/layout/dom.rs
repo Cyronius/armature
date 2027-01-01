@@ -753,6 +753,7 @@ impl<'dom> NodeExt<'dom> for ServoLayoutNode<'dom> {
         Some((
             VideoInfo {
                 image_key: data.current_frame.map(|frame| frame.image_key),
+                chroma: data.current_frame.and_then(|frame| frame.chroma),
                 poster_or_src_url: data.poster_or_src_url,
                 poster_vector_image: data.poster_vector_image,
             },

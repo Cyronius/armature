@@ -1192,14 +1192,26 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
         let common = self.common_properties(state, clip, &style);
 
         if let Some(image_key) = fragment.image_key {
-            self.wr().push_image(
-                &common,
-                rect,
-                image_rendering,
-                wr::AlphaType::PremultipliedAlpha,
-                image_key,
-                wr::ColorF::WHITE,
-            );
+            if let Some(chroma) = fragment.video_chroma {
+                self.wr().push_yuv_image(
+                    &common,
+                    rect,
+                    wr::YuvData::PlanarYCbCr(image_key, chroma.blue_key, chroma.red_key),
+                    wr::ColorDepth::Color8,
+                    chroma.color_space,
+                    chroma.color_range,
+                    image_rendering,
+                );
+            } else {
+                self.wr().push_image(
+                    &common,
+                    rect,
+                    image_rendering,
+                    wr::AlphaType::PremultipliedAlpha,
+                    image_key,
+                    wr::ColorF::WHITE,
+                );
+            }
 
             if self
                 .paint_timing_handler

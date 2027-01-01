@@ -9,12 +9,35 @@ use malloc_size_of_derive::MallocSizeOf;
 #[derive(Clone, MallocSizeOf)]
 pub enum VideoFrameData {
     Raw(#[conditional_malloc_size_of] Arc<Vec<u8>>),
+    /// The brightness of each pixel, then the blue and the red part at half the width and height.
+    Planar {
+        #[conditional_malloc_size_of]
+        luma: Arc<Vec<u8>>,
+        #[conditional_malloc_size_of]
+        blue: Arc<Vec<u8>>,
+        #[conditional_malloc_size_of]
+        red: Arc<Vec<u8>>,
+        matrix: ColorMatrix,
+        is_full_range: bool,
+    },
     Texture(u32),
     OESTexture(u32),
 }
 
+#[derive(Clone, Copy, Debug, MallocSizeOf, PartialEq)]
+pub enum ColorMatrix {
+    Bt601,
+    Bt709,
+    Bt2020,
+}
+
 pub trait Buffer: Send + Sync {
     fn to_vec(&self) -> Option<VideoFrameData>;
+
+    /// The pixels as BGRA. Only a buffer with [`VideoFrameData::Planar`] needs this.
+    fn to_bgra(&self) -> Option<Vec<u8>> {
+        None
+    }
 }
 
 #[derive(Clone, MallocSizeOf)]
@@ -45,9 +68,18 @@ impl VideoFrame {
         self.height
     }
 
+    pub fn data(&self) -> &VideoFrameData {
+        &self.data
+    }
+
+    /// The pixels as BGRA.
     pub fn get_data(&self) -> Arc<Vec<u8>> {
         match self.data {
             VideoFrameData::Raw(ref data) => data.clone(),
+            VideoFrameData::Planar { .. } => {
+                let black = || vec![0; self.width as usize * self.height as usize * 4];
+                Arc::new(self._buffer.to_bgra().unwrap_or_else(black))
+            },
             _ => unreachable!("invalid raw data request for texture frame"),
         }
     }

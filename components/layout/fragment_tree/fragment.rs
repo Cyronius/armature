@@ -10,7 +10,7 @@ use app_units::Au;
 use atomic_refcell::AtomicRef;
 use euclid::{Point2D, Rect, Size2D};
 use fonts::{FontMetrics, ShapedTextSlice};
-use layout_api::BoxAreaType;
+use layout_api::{BoxAreaType, VideoChroma};
 use malloc_size_of_derive::MallocSizeOf;
 use servo_arc::Arc as ServoArc;
 use servo_base::cross_process_instant::CrossProcessInstant;
@@ -114,6 +114,8 @@ pub(crate) struct TextFragment {
 #[derive(MallocSizeOf)]
 pub(crate) struct ImageFragment {
     pub base: BaseFragment,
+    /// The color part, if `image_key` holds only the brightness of a video picture.
+    pub video_chroma: Option<VideoChroma>,
     pub style: SharedStyle,
     /// The style to use for the selection overlay if this [`ImageFragment`] is
     /// selected.
