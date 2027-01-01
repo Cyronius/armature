@@ -228,6 +228,8 @@ pub(crate) enum UserInterfaceCommand {
     #[cfg(not(any(target_os = "android", target_env = "ohos")))]
     RestoreClosedWindow,
     NewWebView,
+    /// Open a new tab that belongs beside the one in front, as Ctrl+T does.
+    NewWebViewBeside,
     NewWindow(TopLevelWebViewCreationRequest),
     /// Open a new privacy window, isolated from ordinary browsing state.
     NewPrivacyWindow,

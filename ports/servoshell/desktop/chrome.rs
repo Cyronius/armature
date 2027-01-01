@@ -823,6 +823,8 @@ pub(crate) struct BrowserData {
     pub(crate) tab_history: HashMap<servo::WebViewId, Option<Rc<SavedTab>>>,
     /// The tab that opened each tab, for tabs opened by a page.
     pub(crate) openers: HashMap<servo::WebViewId, servo::WebViewId>,
+    /// The tab that was in front when Ctrl+T opened each tab.
+    pub(crate) beside: HashMap<servo::WebViewId, servo::WebViewId>,
     /// The address each tab was opened with, to show until its first page arrives.
     pub(crate) opening: HashMap<servo::WebViewId, Url>,
     /// The width the user dragged the drawer to.
@@ -948,6 +950,7 @@ impl BrowserData {
             downloads,
             tab_history: HashMap::new(),
             openers: HashMap::new(),
+            beside: HashMap::new(),
             opening: HashMap::new(),
             drawer_width: saved["drawer"]["width"]
                 .as_f64()
@@ -1232,6 +1235,7 @@ impl BrowserData {
             .min(self.previous.len().saturating_sub(self.last_run));
         self.tab_history.retain(|id, _| live.contains(id));
         self.openers.retain(|id, _| live.contains(id));
+        self.beside.retain(|id, _| live.contains(id));
         self.opening.retain(|id, _| live.contains(id));
         if self.sessions != session || self.closed_tabs != closed_tabs || kept_more {
             self.closed_tabs = closed_tabs;
@@ -2678,6 +2682,7 @@ impl Chrome {
         self.update_zooms(window, state);
         let active = window.active_webview().map(|view| view.id());
         let openers = state.browser_data.borrow().openers.clone();
+        let beside = state.browser_data.borrow().beside.clone();
         let opening = state.browser_data.borrow().opening.clone();
         for (id, url) in &opening {
             let blank = window.webview_by_id(*id).is_some_and(|view| {
@@ -2882,6 +2887,7 @@ impl Chrome {
                     "back": self.can_step(&view, true),
                     "forward": self.can_step(&view, false) && !self.file_is_next(id),
                     "opener": openers.get(&id).map(|opener| opener.to_string()),
+                    "beside": beside.get(&id).map(|front| front.to_string()),
                     "was": self.reopened.borrow().get(&id),
                     "group": self.regrouped.borrow().get(&id),
                     "icon": icon,

@@ -449,13 +449,26 @@ impl ServoShellWindow {
                         active_webview.reload();
                     }
                 },
-                UserInterfaceCommand::NewWebView => {
+                command @ (UserInterfaceCommand::NewWebView |
+                UserInterfaceCommand::NewWebViewBeside) => {
                     self.set_needs_update();
+                    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+                    let front = self.active_webview().map(|webview| webview.id());
                     let url = Url::parse("servo:newtab").expect("Should always be able to parse");
-                    self.create_and_activate_toplevel_webview(
+                    let webview = self.create_and_activate_toplevel_webview(
                         state.clone(),
                         TopLevelWebViewCreationRequest::WithUrl(url),
                     );
+                    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+                    if let Some(front) = front &&
+                        matches!(command, UserInterfaceCommand::NewWebViewBeside)
+                    {
+                        state
+                            .browser_data
+                            .borrow_mut()
+                            .beside
+                            .insert(webview.id(), front);
+                    }
                     #[cfg(not(any(target_os = "android", target_env = "ohos")))]
                     if let Some(headed) = self.platform_window.as_headed_window() {
                         headed.focus_new_tab_address(self);

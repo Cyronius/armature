@@ -1436,7 +1436,7 @@
         let group, parent = null;
         if (pendingGroup && !opener) { group = groups.some(entry => entry.id === pendingGroup) ? pendingGroup : plainGroup(); pendingGroup = 0; }
         else if (opener) { group = opener.group; parent = tab.opener; }
-        else if (classic) group = plainGroup();
+        else if (classic) group = (made => made && !isPlain(made) ? made.id : plainGroup())(groupOf(tab.beside));
         else group = placed.get(lastActive)?.group ?? placed.get(previous)?.group ?? plainGroup();
         placed.set(tab.id, {group, parent});
       }
@@ -1530,6 +1530,11 @@
   // The group that the user made and the current tab is in.
   const madeGroup = () => { const group = currentGroup(); return group && !isPlain(group) ? group : null; };
   const canSplit = tabId => { const group = groupOf(tabId); return Boolean(group && (isPlain(group) || members(group).length > 1)); };
+  // A new tab in a group that the user made, or a plain one.
+  function newTabIn(group) {
+    if (classic && group && !isPlain(group)) pendingGroup = group.id;
+    send("newTab");
+  }
   function newLine() {
     pendingGroup = newGroup();
     if (classic) unnamedGroup = pendingGroup;
@@ -1963,7 +1968,7 @@
   const canReopen = () => browser.canReopen || browser.canReopenWindow;
   const reopenLabel = () => browser.reopensWindow ? "Reopen closed window" : "Reopen closed tab";
   const COMMANDS = [
-    {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => { closeBar(false); send("newTab"); }},
+    {label: "New tab", key: "Ctrl+T", icon: "plus", run: () => { closeBar(false); newTabIn(currentGroup()); }},
     {label: "New window", key: "Ctrl+N", icon: "page", run: () => { closeBar(); send("newWindow"); }},
     {label: "New privacy window", key: "Ctrl+Shift+P", icon: "lock", run: () => { closeBar(); send("newPrivacyWindow"); }},
     {label: "Close this tab", key: "Ctrl+W", icon: "close", when: () => active(), run: () => { const tab = active(); closeBar(); send("closeTab", {tab: tab.id}); }},
@@ -4300,6 +4305,7 @@
     const signature = JSON.stringify([themeId, dialogHeld, windowWidth, groups, tabs.map(tab => [tab.id, tab.active, tab.url, tab.pending, tab.bound, tab.title, tab.loading, iconKey(tab.icon), tab.dialog?.id, placed.get(tab.id)?.group, placed.get(tab.id)?.parent])]);
     if (signature === stripDrawn) return;
     stripDrawn = signature;
+    byId("newtab-button").title = madeGroup() ? "New tab outside the group" : "New tab (Ctrl+T)";
     const focused = document.activeElement?.closest?.("#tabs .tab, #tabs .group-chip");
     const held = focused?.dataset.tab, heldGroup = focused?.dataset.group;
     const strip = byId("tabs"), scrolled = strip.scrollLeft;
@@ -4664,7 +4670,7 @@
       ...groups.filter(other => other !== group && !isPlain(other)).map(other => ({icon: "right", title: `Move to ${groupName(other)}`, run: () => moveTab(tab.id, other.id)})),
       canSplit(tab.id) && {icon: "route", title: classic ? "Move to a new group" : "Move to a new line", run: () => moveToNewLine(tab.id)},
       classic && group && !isPlain(group) && {icon: "undo", title: "Remove from group", run: () => moveTab(tab.id, plainGroup())},
-      {icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}, null,
+      {icon: "plus", title: "New tab", key: !classic || group === currentGroup() ? "Ctrl+T" : undefined, run: () => newTabIn(group)}, null,
       {icon: "close", title: "Close tab", key: tab.active ? "Ctrl+W" : undefined, run: () => send("closeTab", {tab: tab.id})},
       others.length > 0 && {icon: "close", title: "Close other tabs", run: () => closeTogether(others)},
       canReopen() && {icon: "undo", title: reopenLabel(), key: "Ctrl+Shift+T", run: () => send("reopenTab")},
@@ -4998,7 +5004,7 @@
 
     const list = make("div", "side-list"), foot = make("div", "side-foot"), edge = make("div", "side-edge");
     list.setAttribute("role", "tabpanel");
-    foot.append(rowElement({icon: "plus", title: "New tab", key: "Ctrl+T", run: () => send("newTab")}),
+    foot.append(rowElement({icon: "plus", title: "New tab", run: () => send("newTab")}),
       rowElement({icon: "route", title: "New tab group", kind: "newline", run: newLine}));
     edge.title = "Drag to resize";
     edge.tabIndex = 0;

@@ -1112,7 +1112,7 @@ impl HeadedWindow {
                 },
             )
             .shortcut(CMD_OR_CONTROL, 'T', || {
-                window.queue_user_interface_command(UserInterfaceCommand::NewWebView);
+                window.queue_user_interface_command(UserInterfaceCommand::NewWebViewBeside);
             })
             .optional_shortcut(
                 self.chrome.borrow().is_some(),
