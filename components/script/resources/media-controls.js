@@ -46,7 +46,7 @@
       <div class="controls">
         <button id="play-pause-button"></button>
         <div>
-          <input id="progress" type="range" value="0" min="0" max="100" step="1"></input>
+          <input id="progress" type="range" value="0" min="0" max="100" step="0.1"></input>
           <span id="position-duration-box" class="hidden">
             <span id="position-text">#1</span>
             <span id="duration"> / #2</span>
@@ -229,6 +229,7 @@
         "seeked",
         "emptied",
         "loadedmetadata",
+        "durationchange",
         "error",
         "suspend"
       ];
@@ -239,7 +240,8 @@
       this.controlEvents = [
         { el: this.elements.playPauseButton, type: "click" },
         { el: this.elements.volumeSwitch, type: "click" },
-        { el: this.elements.volumeLevel, type: "input" }
+        { el: this.elements.volumeLevel, type: "input" },
+        { el: this.elements.progress, type: "input" }
       ];
 
       if (!this.isAudioOnly) {
@@ -388,6 +390,9 @@
             case this.elements.volumeLevel:
               this.changeVolume();
               break;
+            case this.elements.progress:
+              this.changePosition();
+              break;
           }
           break;
         default:
@@ -408,6 +413,7 @@
           break;
         case "volumechange":
         case "timeupdate":
+        case "durationchange":
         case "resize":
           this.render();
           break;
@@ -451,6 +457,13 @@
                 this.elements.fullscreenSwitch.classList.add("fullscreen-active");
             });
         }
+    }
+
+    changePosition() {
+      const duration = this.media.duration;
+      if (Number.isFinite(duration)) {
+        this.media.currentTime = (this.elements.progress.value / 100) * duration;
+      }
     }
 
     changeVolume() {
