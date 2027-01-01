@@ -42,7 +42,7 @@ use smallvec::SmallVec;
 use style_traits::CSSPixel;
 use webrender::{
     MemoryReport, ONE_TIME_USAGE_HINT, RenderApi, RenderBackendHooks, SceneBuilderHooks,
-    ShaderPrecacheFlags, Transaction, UploadMethod,
+    ShaderPrecacheFlags, TextureCacheConfig, Transaction, UploadMethod,
 };
 use webrender_api::units::{
     DevicePixel, DevicePoint, LayoutPoint, LayoutRect, LayoutSize, LayoutVector2D, WorldPoint,
@@ -253,6 +253,12 @@ impl Painter {
                 enable_dithering: true,
                 clear_color,
                 upload_method,
+                // A texture of 2048 pixels takes 16 MB. A page that needs more gets a second one.
+                texture_cache_config: TextureCacheConfig {
+                    color8_linear_texture_size: 1024,
+                    color8_glyph_texture_size: 1024,
+                    ..TextureCacheConfig::DEFAULT
+                },
                 workers,
                 size_of_op: Some(servo_allocator::usable_size),
                 // This ensures that we can use the `PainterId` as the `IdNamespace`, which allows mapping
