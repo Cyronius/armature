@@ -30,7 +30,8 @@ webgl-backtrace = false
 # that triggered it.
 dom-backtrace = false
 
-# Pick a media stack based on the target. Other values are "gstreamer" and "dummy"
+# Pick a media stack based on the target. Other values are "gstreamer", "windows" and "dummy".
+# "auto" means "windows" for Windows builds.
 # Note that the "gstreamer" setting is currently ignored on Android and OHOS.
 media-stack = "auto"
 

@@ -70,6 +70,8 @@ max_log_level = ["log/release_max_level_info"]
 media-gstreamer = ["servo/media-gstreamer"]
 media-ffmpeg = ["servo/media-ffmpeg"]
 media-rust = ["servo/media-rust"]
+# The decoders of Windows. `mach` selects this for Windows builds.
+media-windows = ["servo/media-windows"]
 multiprocess = ["servo/multiprocess"]
 native-bluetooth = ["servo/native-bluetooth"]
 profilemozjs = ["servo/profilemozjs"]

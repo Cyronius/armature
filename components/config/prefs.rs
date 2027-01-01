@@ -770,6 +770,8 @@ pub struct Preferences {
     pub mathml_core_enabled: bool,
     /// Enable hardware acceleration for video playback.
     pub media_glvideo_enabled: bool,
+    /// Play the sound of pages on a device. Web tests turn this off, so that nobody hears them.
+    pub media_sound_device_enabled: bool,
     /// Enable a non-standard event handler for verifying behavior of media elements during tests.
     pub media_testing_enabled: bool,
     /// The default timeout set for establishing a network connection in seconds. This amount
@@ -1100,6 +1102,7 @@ impl Preferences {
             layout_parallelism_job_size_minimum: 16,
             mathml_core_enabled: false,
             media_glvideo_enabled: false,
+            media_sound_device_enabled: true,
             media_testing_enabled: false,
             network_connection_timeout: 15,
             network_enforce_tls_enabled: false,

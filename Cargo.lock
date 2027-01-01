@@ -10173,6 +10173,7 @@ dependencies = [
  "servo-media-ohos",
  "servo-media-rust",
  "servo-media-thread",
+ "servo-media-windows",
  "servo-net",
  "servo-net-traits",
  "servo-paint",
@@ -10898,6 +10899,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "servo-media-demux"
+version = "0.7.0"
+dependencies = [
+ "libc",
+ "log",
+]
+
+[[package]]
 name = "servo-media-derive"
 version = "0.7.0"
 dependencies = [
@@ -11136,6 +11145,27 @@ dependencies = [
  "vp8-decoder",
  "vp8-encoder",
  "webrtc",
+]
+
+[[package]]
+name = "servo-media-windows"
+version = "0.7.0"
+dependencies = [
+ "cpal",
+ "log",
+ "servo-base",
+ "servo-config",
+ "servo-media",
+ "servo-media-audio",
+ "servo-media-demux",
+ "servo-media-dummy",
+ "servo-media-player",
+ "servo-media-streams",
+ "servo-media-traits",
+ "servo-media-webrtc",
+ "speexdsp-resampler",
+ "windows",
+ "yuv",
 ]
 
 [[package]]

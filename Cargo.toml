@@ -3,6 +3,8 @@ resolver = "2"
 members = [
     "components/media/backends/ffmpeg",
     "components/media/backends/rust",
+    "components/media/backends/windows",
+    "components/media/demux",
     "components/media/examples",
     "components/profile_data",
     "components/svg",
@@ -397,6 +399,7 @@ servo-geometry = { version = "=0.7.0", path = "components/geometry" }
 servo-media = { version = "=0.7.0", path = "components/media/servo-media" }
 servo-media-audio = { version = "=0.7.0", path = "components/media/audio" }
 servo-media-auto = { version = "=0.7.0", path = "components/media/backends/auto" }
+servo-media-demux = { version = "=0.7.0", path = "components/media/demux" }
 servo-media-derive = { version = "=0.7.0", path = "components/media/servo-media-derive" }
 servo-media-dummy = { version = "=0.7.0", path = "components/media/backends/dummy" }
 servo-media-gstreamer = { version = "=0.7.0", path = "components/media/backends/gstreamer" }
@@ -409,6 +412,7 @@ servo-media-streams = { version = "=0.7.0", path = "components/media/streams" }
 servo-media-traits = { version = "=0.7.0", path = "components/media/traits" }
 servo-media-webrtc = { version = "=0.7.0", path = "components/media/webrtc" }
 servo-media-webrtc-rs = { version = "=0.7.0", path = "components/media/backends/webrtc-rs" }
+servo-media-windows = { version = "=0.7.0", path = "components/media/backends/windows" }
 servo-media-rust = { version = "=0.7.0", path = "components/media/backends/rust" }
 servo-media-ffmpeg = { version = "=0.7.0", path = "components/media/backends/ffmpeg" }
 servo-tracing = { version = "=0.7.0", path = "components/servo_tracing" }

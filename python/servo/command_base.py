@@ -273,6 +273,7 @@ class CommandBase(object):
     def __init__(self, context: Any) -> None:
         self.context = context
         self.enable_media = False
+        self.uses_windows_media = False
         self.enable_code_coverage = False
         self.features = []
 
@@ -505,7 +506,7 @@ class CommandBase(object):
                     "--media-stack",
                     default=None,
                     group="Feature Selection",
-                    choices=["gstreamer", "dummy"],
+                    choices=["gstreamer", "windows", "dummy"],
                     help="Which media stack to use",
                 ),
                 CommandArgument(
@@ -579,7 +580,8 @@ class CommandBase(object):
                 if build_configuration:
                     self.configure_build_target(kwargs)
                     self.features = kwargs.get("features", None) or []
-                    self.enable_media = self.is_media_enabled(kwargs["media_stack"])
+                    self.uses_windows_media = self.is_windows_media_selected(kwargs["media_stack"])
+                    self.enable_media = not self.uses_windows_media and self.is_media_enabled(kwargs["media_stack"])
 
                 if build_configuration or binary_selection:
                     self.enable_code_coverage = kwargs.pop("coverage", False)
@@ -709,6 +711,11 @@ class CommandBase(object):
         if self.target.is_cross_build() and not suppress_log:
             print(f"Targeting '{self.target.triple()}' for cross-compilation", file=sys.stderr)
 
+    def is_windows_media_selected(self, media_stack: Optional[str]) -> bool:
+        """Whether the build uses the decoders of Windows, which need no other library."""
+        media_stack = media_stack or self.config["build"]["media-stack"]
+        return "windows" in self.target.triple() and media_stack in ("auto", "windows")
+
     def is_media_enabled(self, media_stack: Optional[str]) -> bool:
         """Determine whether media is enabled based on the value of the build target
         platform and the value of the '--media-stack' command-line argument.
@@ -795,6 +802,8 @@ class CommandBase(object):
                 if "--no-default-features" not in cargo_args:
                     cargo_args.append("--no-default-features")
                     features.append("default_base")
+                    if self.uses_windows_media:
+                        features.append("media-windows")
                 else:
                     print(
                         "Info: Explicit `--no-default-features` passed in a `--media-stack dummy` build."

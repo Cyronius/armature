@@ -191,6 +191,22 @@ mod media_platform {
     }
 }
 
+#[cfg(all(
+    windows,
+    feature = "media-windows",
+    not(feature = "media-gstreamer"),
+    not(feature = "media-ffmpeg"),
+    not(feature = "media-rust")
+))]
+mod media_platform {
+    use servo_media_windows::WindowsBackend;
+
+    use super::ServoMedia;
+    pub fn init() {
+        ServoMedia::init::<WindowsBackend>();
+    }
+}
+
 #[cfg(target_env = "ohos")]
 mod media_platform {
     use servo_media_ohos::OhosBackend;
@@ -203,6 +219,7 @@ mod media_platform {
 
 #[cfg(all(
     not(target_env = "ohos"),
+    not(all(windows, feature = "media-windows")),
     not(all(feature = "media-gstreamer", not(target_os = "android"))),
     not(all(
         feature = "media-ffmpeg",
