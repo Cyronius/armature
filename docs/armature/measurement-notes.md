@@ -1139,3 +1139,35 @@ Targeted run on a Windows release build, before and after the browser began to a
 - Another program used port 9000, so the HTTP/2 test server ran on port 9002 for these runs.
 
 The README conformance table is unchanged: this was a targeted run, not a full-suite run.
+
+## 1 January 2027: AVIF and JPEG XL pictures
+
+Targeted run on a Windows release build, before and after the picture code learned the two formats.
+
+- 222 files ran: `avif`, `jpegxl`, `mimesniff`, `the-img-element` and `the-picture-element`.
+- `avif` and `jpegxl` did not run before. `include.ini` enables them now.
+- Another program used port 9000, so the HTTP/2 test server ran on port 9002.
+
+| Directory | Tests | Subtests | Passed before | Passed after |
+| --- | --: | --: | --: | --: |
+| `avif` | 2 | 2 | 0 | 2 |
+| `jpegxl` | 65 | 82 | 15 | 69 |
+
+The other three directories gave the same results before and after. Scores use the full-run formula on the test IDs
+shared with Firefox 161.0. [Firefox 161.0 WPT report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz)
+
+These JPEG XL tests still fail:
+
+| Test | Reason |
+| --- | --- |
+| `imagedecoder.https.html`, `imagedecoder-animation.https.html` | Armature has no `ImageDecoder`. |
+| `canvas-decode-paths-webgpu.https.html` | `copyExternalImageToTexture()` gives zeros for each `<img>`, also for PNG. |
+| `html-embed-object-iframe.html` | `<embed>` and `<object>` send no `load` event for a picture of any type. |
+| `progressive-1.html`, `progressive-2.html`, `progressive-3.html` | A cut file is an error, not a partial picture. |
+| `hdr-alpha-reftest.html` | The PNG reference has a color profile, and Armature ignores profiles in PNG files. |
+| `cmyk-basic-conversion-reftest.html` | The largest difference of one color is 14 steps. The test allows 9. |
+| `conformance-alpha-premultiplied-reftest.html` | The colors under low alpha round in a different way. |
+
+The release program grew from 170.4 MB to 175.0 MB. An empty page used 234 MB of private memory before and 233 MB after.
+
+The README conformance table is unchanged: this was a targeted run, not a full-suite run.

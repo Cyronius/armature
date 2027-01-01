@@ -114,6 +114,8 @@ in-flight responses.
 | [Navigation Timing](docs/armature/measurement-notes.md#8-december-2026-navigation-and-resource-timing) | 58 | 89.19% | 59.19% |
 | [Resource Timing](docs/armature/measurement-notes.md#8-december-2026-navigation-and-resource-timing) | 170 | 61.05% | 34.66% |
 | [Browser extensions: runtime, storage and alarms](docs/armature/measurement-notes.md#28-december-2026-browser-extensions) | 3 | 73.89% | 100.00% |
+| [AVIF pictures](docs/armature/measurement-notes.md#1-january-2027-avif-and-jpeg-xl-pictures) | 2 | 100.00% | 100.00% |
+| [JPEG XL pictures](docs/armature/measurement-notes.md#1-january-2027-avif-and-jpeg-xl-pictures) | 65 | 99.23% | 84.62% |
 
 In the 30 November targeted runs, the 1,422 SVG tests scored 88.34% with the default settings and
 89.18% with `--pref=layout_servo_svg_enabled`. [SVG measurement notes](docs/armature/measurement-notes.md#svg-rerun-history)
@@ -862,6 +864,12 @@ Armature applies the `SameSite` attribute, which Servo stores and never uses. Wi
 `Lax`: another site cannot use it in hidden requests, frames or sockets. As in Chromium, such a cookie still goes with a
 form from another site for two minutes after a change, so that sign-ins work.
 [The rule](docs/armature/cookies.md)
+
+### AVIF and JPEG XL pictures
+
+Armature shows still and moving AVIF and JPEG XL pictures in pages, style sheets and canvas, with alpha, rotation and
+color profiles. The decoders are `rav1d` and `jxl`, which are both written in Rust.
+[What works and what is missing](docs/armature/pictures.md)
 
 ### Browser extensions (first stage)
 
