@@ -105,6 +105,9 @@ enum ErrorType {
 #[derive(Clone, Copy, JSTraceable, MallocSizeOf, PartialEq)]
 pub(crate) struct GenerationId(u32);
 
+/// How often a synchronous request looks whether its page has to close.
+const SYNC_EXIT_CHECK_INTERVAL: Duration = Duration::from_millis(100);
+
 /// Closure of required data for each async network event that comprises the
 /// XHR's response.
 struct XHRContext {
@@ -1684,24 +1687,32 @@ impl XMLHttpRequest {
             let timeout = self.timeout.get();
             let deadline = (!timeout.is_zero()).then(|| self.fetch_time.get() + timeout);
             loop {
-                let message = match deadline {
-                    None => script_port.recv().unwrap(),
-                    Some(deadline) => match script_port.recv_deadline(deadline) {
-                        Err(RecvTimeoutError::Timeout) => {
-                            // <https://xhr.spec.whatwg.org/#dom-xmlhttprequest-send>
-                            // Step 12.6. If processedResponse is false, then set this’s timed out
-                            // to true and terminate this’s fetch controller.
-                            self.controller.safe_borrow_mut(cx.no_gc()).terminate();
-                            self.process_partial_response(
-                                cx,
-                                XHRProgress::Errored(self.generation_id.get(), ErrorType::Timeout),
-                            );
-                            return Err(Error::Timeout(Some(
-                                "Synchronous request timed out".into(),
-                            )));
-                        },
-                        message => message.unwrap(),
+                // Nothing arrives on this port when the page has to close, so look for that too.
+                let next_check = Instant::now() + SYNC_EXIT_CHECK_INTERVAL;
+                let message = match script_port
+                    .recv_deadline(deadline.unwrap_or(next_check).min(next_check))
+                {
+                    Err(RecvTimeoutError::Timeout)
+                        if deadline.is_none_or(|deadline| Instant::now() < deadline) =>
+                    {
+                        if global.can_continue_running() {
+                            continue;
+                        }
+                        self.controller.safe_borrow_mut(cx.no_gc()).terminate();
+                        return Err(Error::Abort(None));
                     },
+                    Err(RecvTimeoutError::Timeout) => {
+                        // <https://xhr.spec.whatwg.org/#dom-xmlhttprequest-send>
+                        // Step 12.6. If processedResponse is false, then set this’s timed out
+                        // to true and terminate this’s fetch controller.
+                        self.controller.safe_borrow_mut(cx.no_gc()).terminate();
+                        self.process_partial_response(
+                            cx,
+                            XHRProgress::Errored(self.generation_id.get(), ErrorType::Timeout),
+                        );
+                        return Err(Error::Timeout(Some("Synchronous request timed out".into())));
+                    },
+                    message => message.unwrap(),
                 };
                 if !global.process_event(cx, message) {
                     // We're exiting.

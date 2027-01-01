@@ -508,6 +508,9 @@ impl RunningAppState {
         for window in self.windows.borrow().iter() {
             if self.exit_scheduled.get() || window.should_close() {
                 self.extensions.release_window(window);
+                if let Some(headed) = window.platform_window().as_headed_window() {
+                    headed.hide();
+                }
             }
         }
         self.windows.borrow_mut().retain(|window| {

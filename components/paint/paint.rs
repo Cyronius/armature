@@ -21,17 +21,18 @@ use embedder_traits::{
 use euclid::{Scale, Size2D};
 use image::RgbaImage;
 use log::{debug, warn};
+use paint_api::display_list::PaintDisplayListInfo;
 use paint_api::rendering_context::RenderingContext;
 use paint_api::{
     PaintMessage, PaintProxy, PainterSurfmanDetails, PainterSurfmanDetailsMap,
-    WebRenderExternalImageIdManager, WebViewTrait,
+    SerializableDisplayListPayload, WebRenderExternalImageIdManager, WebViewTrait,
 };
 use profile_traits::mem::{
     ProcessReports, ProfilerRegistration, Report, ReportKind, perform_memory_report,
 };
 use profile_traits::path;
 use profile_traits::time::{self as profile_time};
-use servo_base::generic_channel::{self, GenericSender, RoutedReceiver};
+use servo_base::generic_channel::{self, GenericReceiver, GenericSender, RoutedReceiver};
 use servo_base::id::{PainterId, PipelineId, WebViewId};
 #[cfg(feature = "webgl")]
 use servo_canvas_traits::webgl::{WebGLContextId, WebGLThreads};
@@ -186,6 +187,16 @@ bitflags! {
         const StartedFlinging = 1 << 4;
         /// A blinking text caret requires a redraw.
         const BlinkingCaret = 1 << 5;
+    }
+}
+
+/// Read a display list that nobody shows, because on Windows its sender waits until it was read.
+fn discard_display_list(
+    display_list_info_receiver: GenericReceiver<PaintDisplayListInfo>,
+    display_list_data_receiver: GenericReceiver<SerializableDisplayListPayload>,
+) {
+    if display_list_info_receiver.recv().is_ok() {
+        let _ = display_list_data_receiver.recv();
     }
 }
 
@@ -500,6 +511,8 @@ impl Paint {
                         display_list_info_receiver,
                         display_list_data_receiver,
                     );
+                } else {
+                    discard_display_list(display_list_info_receiver, display_list_data_receiver);
                 }
             },
             PaintMessage::GenerateFrame(painter_ids) => {
@@ -687,6 +700,11 @@ impl Paint {
                     painter_id,
                 );
             },
+            PaintMessage::SendDisplayList {
+                display_list_info_receiver,
+                display_list_data_receiver,
+                ..
+            } => discard_display_list(display_list_info_receiver, display_list_data_receiver),
             _ => {
                 debug!("Ignoring message ({:?} while shutting down", msg);
             },

@@ -159,6 +159,11 @@ pub(super) fn open_page_menu(webview: &WebView) {
 }
 
 impl HeadedWindow {
+    /// Take the window off the screen at once, because its pages can need some time to close.
+    pub(crate) fn hide(&self) {
+        self.winit_window.set_visible(false);
+    }
+
     #[servo::servo_tracing::instrument(level = "debug", name = "HeadedWindow::new", skip_all)]
     pub(crate) fn new(
         servoshell_preferences: &ServoShellPreferences,

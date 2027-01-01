@@ -274,6 +274,10 @@ struct WebRenderWGPU {
 #[cfg(feature = "multiprocess")]
 const TIME_TO_CLOSE: Duration = Duration::from_secs(10);
 
+/// The same when the whole browser exits, where scripts are interrupted anyway.
+#[cfg(feature = "multiprocess")]
+const TIME_TO_CLOSE_AT_EXIT: Duration = Duration::from_secs(2);
+
 /// A browsing context group.
 ///
 /// <https://html.spec.whatwg.org/multipage/#browsing-context-group>
@@ -3678,6 +3682,14 @@ where
                 DiscardBrowsingContext::Yes,
                 ExitPipelineMode::Normal,
             );
+        }
+
+        #[cfg(feature = "multiprocess")]
+        {
+            let latest = Instant::now() + TIME_TO_CLOSE_AT_EXIT;
+            for deadline in self.closing_pipelines.values_mut() {
+                *deadline = latest.min(*deadline);
+            }
         }
     }
 

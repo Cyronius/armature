@@ -18,7 +18,11 @@ The aim is to contain crashes, not attacks: on Windows a page process has no san
   page can run scripts. It never gets the event loop that stopped.
 - **A load right after a crash** takes the place of the crash page (`replace_first_load`).
 - **A page that closes** has 10 seconds to answer (`TIME_TO_CLOSE`). When every document of a process was asked to close and
-  one does not answer, the constellation ends the process. An endless script would otherwise run for ever.
+  one does not answer, the constellation ends the process. An endless script would otherwise run for ever. When the whole
+  browser exits, the time is 2 seconds (`TIME_TO_CLOSE_AT_EXIT`), and the windows go off the screen before the pages close.
+- **A display list must always be read**, also when nobody shows it (`discard_display_list`). On Windows its sender waits
+  in the pipe until the main process has read it. The page would otherwise never answer that it closed.
+- **A synchronous request** looks every 100 ms whether its page has to close, because that wait gets no message about it.
 - **A page that does not answer:** the shell asks a page that leaves an event or a reload without an answer for 3 seconds
   whether it still runs (`Chrome::watch_silences`). The question goes to every process that has a document of the tab
   (`WebView::ask_whether_page_runs`), so a cross-site frame that hangs counts too. After 5 more seconds the user can stop
