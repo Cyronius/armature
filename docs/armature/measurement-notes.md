@@ -1205,14 +1205,15 @@ Memory of all processes together, as private bytes, with a 1080p H.264 file at 2
 | State | Memory |
 | --- | --: |
 | Empty page, before this work | 284 MB |
-| Empty page | 230 MB |
-| Video plays | 390 to 401 MB |
-| After the last video, in the same tab | 292 MB |
+| Empty page | 232 MB |
+| Video plays | 408 to 411 MB |
+| New tab page, after a tab with a video closed | 377 MB |
+| New tab page, after a tab without a video closed | 311 MB |
 
 - The empty page became smaller because WebRender now starts with textures of 1024 pixels and not 2048.
-- Over a file of ten minutes, the main process stayed between 265 and 273 MB, and the page process between 87 and 95 MB.
-- The page that draws the toolbar grew from 37 to 107 MB in that time. It grows by about 0.1 MB for each change of a
-  tab title, also without a video.
+- A file of ten minutes ended on time. All processes together took 373 to 392 MB, without growth.
+- After a tab with a video closes, its process ends. The main process keeps about 66 MB, most of it in the graphics driver.
+- The page that draws the toolbar grows by about 0.1 MB for each change of a tab title, also without a video.
 - The beep and the flash of a test file were at most 44 ms apart.
 - The release program grew from 175.0 MB to 176.1 MB.
 
