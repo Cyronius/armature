@@ -493,7 +493,8 @@ impl Mp4Matcher {
         data[8..].starts_with(&mp4) ||
         // Step 8. Let bytes-read be 16.
         // Step 9. While bytes-read is less than box-size, continuously loop through these steps:
-            data[16..box_size]
+            data.get(16..box_size)
+                .unwrap_or_default()
             // Step 11. Increment bytes-read by 4.
                 .chunks(4)
                 // Step 10. If the three bytes from sequence[bytes-read] to sequence[bytes-read + 2]
@@ -574,6 +575,10 @@ impl GroupedClassifier {
                 Box::new(ByteMatcher::image_webp()),
                 Box::new(ByteMatcher::image_png()),
                 Box::new(ByteMatcher::image_jpeg()),
+                Box::new(ByteMatcher::image_avif()),
+                Box::new(ByteMatcher::image_avif_sequence()),
+                Box::new(ByteMatcher::image_jxl()),
+                Box::new(ByteMatcher::image_jxl_container()),
             ],
         }
     }
@@ -737,6 +742,42 @@ impl ByteMatcher {
             pattern: b"\xFF\xD8\xFF",
             mask: b"\xFF\xFF\xFF",
             content_type: mime::IMAGE_JPEG,
+            leading_ignore: &[],
+        }
+    }
+    // A box size followed by the string "ftypavif". The standard has no signature for AVIF yet.
+    fn image_avif() -> ByteMatcher {
+        ByteMatcher {
+            pattern: b"\x00\x00\x00\x00ftypavif",
+            mask: b"\xFF\xFF\x00\x00\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF",
+            content_type: "image/avif".parse().unwrap(),
+            leading_ignore: &[],
+        }
+    }
+    // The same for a moving picture.
+    fn image_avif_sequence() -> ByteMatcher {
+        ByteMatcher {
+            pattern: b"\x00\x00\x00\x00ftypavis",
+            mask: b"\xFF\xFF\x00\x00\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF",
+            content_type: "image/avif".parse().unwrap(),
+            leading_ignore: &[],
+        }
+    }
+    // The start of a bare JPEG XL codestream. The standard has no signature for JPEG XL yet.
+    fn image_jxl() -> ByteMatcher {
+        ByteMatcher {
+            pattern: b"\xFF\x0A",
+            mask: b"\xFF\xFF",
+            content_type: "image/jxl".parse().unwrap(),
+            leading_ignore: &[],
+        }
+    }
+    // The signature box of a JPEG XL container.
+    fn image_jxl_container() -> ByteMatcher {
+        ByteMatcher {
+            pattern: b"\x00\x00\x00\x0CJXL \x0D\x0A\x87\x0A",
+            mask: b"\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF",
+            content_type: "image/jxl".parse().unwrap(),
             leading_ignore: &[],
         }
     }
@@ -1201,7 +1242,7 @@ pub fn parse_mime_type_essence(input: &str) -> Option<(String, String)> {
 /// Based on the formats Servo can decode, render or play.
 fn is_supported_mime_type(type_: &str, subtype: &str) -> bool {
     match type_ {
-        // The image crate decodes these formats, plus SVG through the
+        // The pixels component decodes these formats, plus SVG through the
         // svg component.
         "image" => matches!(
             subtype,
@@ -1210,6 +1251,8 @@ fn is_supported_mime_type(type_: &str, subtype: &str) -> bool {
                 "jpg" |
                 "gif" |
                 "webp" |
+                "avif" |
+                "jxl" |
                 "bmp" |
                 "x-icon" |
                 "vnd.microsoft.icon" |

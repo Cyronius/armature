@@ -2,7 +2,12 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+mod avif;
+mod avif_container;
+mod color;
 mod decoding;
+mod frames;
+mod jxl;
 mod snapshot;
 
 use std::borrow::Cow;
@@ -20,6 +25,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::{Deserialize, Serialize};
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::generic_channel::GenericSharedMemory;
+use servo_base::panic::catch_unwind_without_abort;
 pub use snapshot::*;
 use webrender_api::units::DeviceIntSize;
 use webrender_api::{
@@ -581,6 +587,26 @@ fn load_image_from_memory(
         return None;
     }
 
+    // The `image` crate has no decoders in Rust for these two formats.
+    let decode = if avif_container::is_avif(buffer) {
+        avif::decode
+    } else if jxl::is_jxl(buffer) {
+        jxl::decode
+    } else {
+        return load_common_image_from_memory(buffer, cors_status, svg_image_mode);
+    };
+    let image = catch_unwind_without_abort(|| decode(buffer, cors_status, svg_image_mode)).ok()?;
+    if image.is_none() {
+        debug!("AVIF or JPEG XL decoding error");
+    }
+    image
+}
+
+fn load_common_image_from_memory(
+    buffer: &[u8],
+    cors_status: CorsStatus,
+    svg_image_mode: bool,
+) -> Option<RasterImage> {
     let image_fmt_result = detect_image_format(buffer);
     match image_fmt_result {
         Err(msg) => {
@@ -760,7 +786,115 @@ fn is_webp(buffer: &[u8]) -> bool {
 
 #[cfg(test)]
 mod test {
-    use super::detect_image_format;
+    use std::num::NonZeroU32;
+    use std::time::Duration;
+
+    use super::{CorsStatus, RasterImage, Repeat, detect_image_format, load_from_memory};
+
+    const ALPHA_AVIF: &[u8] = include_bytes!("tests/images/alpha.avif");
+    const ALPHA_JXL: &[u8] = include_bytes!("tests/images/alpha.jxl");
+    const ANIMATED_AVIF: &[u8] = include_bytes!("tests/images/animated-alpha.avif");
+    const CROPPED_AVIF: &[u8] = include_bytes!("tests/images/clap.avif");
+    const GRID_AVIF: &[u8] = include_bytes!("tests/images/grid.avif");
+    const TURNED_AVIF: &[u8] = include_bytes!("tests/images/rotated-mirrored.avif");
+
+    fn load(data: &[u8]) -> Option<RasterImage> {
+        load_from_memory(data, CorsStatus::Safe)
+    }
+
+    /// The pixels near the corners: top left, top right, bottom left and bottom right.
+    fn corners(image: &RasterImage) -> [[u8; 4]; 4] {
+        let (width, height) = (
+            image.metadata.width as usize,
+            image.metadata.height as usize,
+        );
+        let pixel = |x: usize, y: usize| {
+            let start = (y * width + x) * 4;
+            image.bytes[start..start + 4].try_into().unwrap()
+        };
+        [
+            pixel(1, 1),
+            pixel(width - 2, 1),
+            pixel(1, height - 2),
+            pixel(width - 2, height - 2),
+        ]
+    }
+
+    fn assert_close(actual: [[u8; 4]; 4], expected: [[u8; 4]; 4]) {
+        let is_close = actual
+            .iter()
+            .flatten()
+            .zip(expected.iter().flatten())
+            .all(|(actual, expected)| actual.abs_diff(*expected) <= 2);
+        assert!(is_close, "{actual:?} is not close to {expected:?}");
+    }
+
+    const RED: [u8; 4] = [255, 0, 0, 255];
+    const GREEN: [u8; 4] = [0, 255, 0, 255];
+    const BLUE: [u8; 4] = [0, 0, 255, 255];
+    const WHITE: [u8; 4] = [255; 4];
+
+    #[test]
+    fn test_avif_and_jxl_alpha() {
+        for data in [ALPHA_AVIF, ALPHA_JXL] {
+            let image = load(data).unwrap();
+            assert_eq!((image.metadata.width, image.metadata.height), (16, 8));
+            assert!(!image.is_opaque);
+            assert_close(corners(&image), [[0; 4], GREEN, [0, 0, 128, 128], WHITE]);
+        }
+    }
+
+    #[test]
+    fn test_avif_rotation_then_mirror() {
+        let image = load(TURNED_AVIF).unwrap();
+        assert_eq!((image.metadata.width, image.metadata.height), (8, 16));
+        assert_close(corners(&image), [RED, BLUE, GREEN, WHITE]);
+    }
+
+    #[test]
+    fn test_avif_crop() {
+        let image = load(CROPPED_AVIF).unwrap();
+        assert_eq!((image.metadata.width, image.metadata.height), (8, 4));
+        assert_close(corners(&image), [WHITE; 4]);
+    }
+
+    #[test]
+    fn test_avif_grid() {
+        let image = load(GRID_AVIF).unwrap();
+        assert_eq!((image.metadata.width, image.metadata.height), (150, 130));
+        assert!(image.is_opaque);
+        assert_close(corners(&image), [RED, GREEN, BLUE, WHITE]);
+    }
+
+    #[test]
+    fn test_avif_animation() {
+        let image = load(ANIMATED_AVIF).unwrap();
+        assert_eq!(image.frames.len(), 10);
+        assert_eq!(image.frames[9].delay, Some(Duration::from_millis(100)));
+        assert!(image.loop_count == NonZeroU32::new(3).map(Repeat::Finite));
+        assert!(!image.is_opaque);
+    }
+
+    #[test]
+    fn test_damaged_avif_and_jxl() {
+        for data in [
+            ALPHA_AVIF,
+            ANIMATED_AVIF,
+            CROPPED_AVIF,
+            GRID_AVIF,
+            TURNED_AVIF,
+            ALPHA_JXL,
+        ] {
+            for length in (0..data.len() - 1).step_by(7) {
+                assert!(load(&data[..length]).is_none(), "cut at {length}");
+            }
+            for index in 0..data.len().min(900) {
+                let mut data = data.to_vec();
+                data[index] ^= 0xff;
+                load(&data);
+            }
+        }
+    }
 
     #[test]
     fn test_supported_images() {

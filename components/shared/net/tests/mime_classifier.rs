@@ -167,6 +167,43 @@ fn test_sniff_jpg() {
 }
 
 #[test]
+fn test_sniff_avif_and_jxl() {
+    let classifier = MimeClassifier::default();
+    for (data, expected) in [
+        (&b"\0\0\0\x1cftypavif\0\0\0\0mif1miaf"[..], "image/avif"),
+        (b"\0\0\0\x1cftypavis\0\0\0\0mif1miaf", "image/avif"),
+        (b"\xff\x0a\xfa\x1f\x01\x90", "image/jxl"),
+        (b"\0\0\0\x0cJXL \r\n\x87\n", "image/jxl"),
+    ] {
+        let mime = classifier.classify(
+            LoadContext::Browsing,
+            NoSniffFlag::Off,
+            ApacheBugFlag::Off,
+            &None,
+            data,
+        );
+        assert_eq!(mime.essence_str(), expected);
+    }
+}
+
+#[test]
+fn test_sniff_mp4_with_a_short_first_box() {
+    let classifier = MimeClassifier::default();
+    for size in [0, 8, 12] {
+        let data = [
+            0, 0, 0, size, b'f', b't', b'y', b'p', b'q', b't', b' ', b' ',
+        ];
+        classifier.classify(
+            LoadContext::Browsing,
+            NoSniffFlag::Off,
+            ApacheBugFlag::Off,
+            &None,
+            &data,
+        );
+    }
+}
+
+#[test]
 fn test_sniff_webm() {
     test_sniff_classification_sup("test.webm", "video/webm".parse().unwrap());
 }

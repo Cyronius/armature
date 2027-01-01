@@ -29,7 +29,7 @@ use crate::dom::{Document, Element, Node};
 
 /// Supported image MIME types as defined by
 /// <https://mimesniff.spec.whatwg.org/#image-mime-type>.
-/// Keep this in sync with 'detect_image_format' from components/pixels/lib.rs
+/// Keep this in sync with 'load_image_from_memory' from components/pixels/lib.rs
 const SUPPORTED_IMAGE_MIME_TYPES: &[&str] = &[
     "image/bmp",
     "image/gif",
@@ -43,6 +43,8 @@ const SUPPORTED_IMAGE_MIME_TYPES: &[&str] = &[
     "image/vnd.microsoft.icon",
     "image/x-icon",
     "image/webp",
+    "image/avif",
+    "image/jxl",
 ];
 
 /// <https://html.spec.whatwg.org/multipage/#source-set>
