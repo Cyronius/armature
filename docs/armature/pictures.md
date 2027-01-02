@@ -18,7 +18,8 @@ Armature decodes AVIF and JPEG XL pictures. Upstream Servo does not. The code is
 
 ## Rules
 
-- A damaged, cut or too large file gives the normal picture error. Firefox shows the first part of a cut JPEG XL file.
+- A damaged or too large file gives the normal picture error, and so does a cut AVIF file. A cut JPEG XL file shows the
+  part that arrived, as in Firefox. A cut animation ends with its last complete frame.
 - The container reader is strict, so a cut moving picture does not show its first picture as a still one.
 - `rav1d` stops the whole process when it panics. With a frame delay of 2 and a drain call, damaged files reach no
   panic: 340,000 damaged AVIF and 85,000 damaged JPEG XL files gave no crash.
@@ -44,5 +45,5 @@ less than one second without them.
 ## What is missing
 
 - `ImageDecoder` of WebCodecs.
-- Parts of a cut or slow JPEG XL file (progressive display).
+- Parts of a JPEG XL file while it still loads (progressive display).
 - A wide color gamut and HDR on the display.

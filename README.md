@@ -115,7 +115,7 @@ in-flight responses.
 | [Resource Timing](docs/armature/measurement-notes.md#8-december-2026-navigation-and-resource-timing) | 170 | 61.05% | 34.66% |
 | [Browser extensions: runtime, storage and alarms](docs/armature/measurement-notes.md#28-december-2026-browser-extensions) | 3 | 73.89% | 100.00% |
 | [AVIF pictures](docs/armature/measurement-notes.md#1-january-2027-avif-and-jpeg-xl-pictures) | 2 | 100.00% | 100.00% |
-| [JPEG XL pictures](docs/armature/measurement-notes.md#1-january-2027-avif-and-jpeg-xl-pictures) | 65 | 99.23% | 84.62% |
+| [JPEG XL pictures](docs/armature/measurement-notes.md#1-january-2027-avif-and-jpeg-xl-pictures) | 65 | 99.23% | 89.23% |
 | [Media elements on Windows](docs/armature/measurement-notes.md#1-january-2027-video-and-sound-on-windows) | 396 | 73.77% | 77.10% |
 | [Web Audio on Windows](docs/armature/measurement-notes.md#1-january-2027-video-and-sound-on-windows) | 355 | 72.65% | 79.44% |
 

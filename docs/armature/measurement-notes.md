@@ -1156,6 +1156,9 @@ Targeted run on a Windows release build, before and after the picture code learn
 The other three directories gave the same results before and after. Scores use the full-run formula on the test IDs
 shared with Firefox 161.0. [Firefox 161.0 WPT report](https://storage.googleapis.com/wptd/67903cd58bad06f6eb145dd58c5ff2822b5204b8/firefox-161.0-linux-22.04-b41e66179d-summary_v2.json.gz)
 
+On 2 January 2027, a second run of `avif` and `jpegxl` passed three more tests (72 of 82): `progressive-1.html` to
+`progressive-3.html`. A cut JPEG XL file now shows the part that arrived. No other result changed.
+
 These JPEG XL tests still fail:
 
 | Test | Reason |
@@ -1163,7 +1166,6 @@ These JPEG XL tests still fail:
 | `imagedecoder.https.html`, `imagedecoder-animation.https.html` | Armature has no `ImageDecoder`. |
 | `canvas-decode-paths-webgpu.https.html` | `copyExternalImageToTexture()` gives zeros for each `<img>`, also for PNG. |
 | `html-embed-object-iframe.html` | `<embed>` and `<object>` send no `load` event for a picture of any type. |
-| `progressive-1.html`, `progressive-2.html`, `progressive-3.html` | A cut file is an error, not a partial picture. |
 | `hdr-alpha-reftest.html` | The PNG reference has a color profile, and Armature ignores profiles in PNG files. |
 | `cmyk-basic-conversion-reftest.html` | The largest difference of one color is 14 steps. The test allows 9. |
 | `conformance-alpha-premultiplied-reftest.html` | The colors under low alpha round in a different way. |
