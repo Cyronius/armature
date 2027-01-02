@@ -794,6 +794,8 @@ mod test {
     const ALPHA_AVIF: &[u8] = include_bytes!("tests/images/alpha.avif");
     const ALPHA_JXL: &[u8] = include_bytes!("tests/images/alpha.jxl");
     const ANIMATED_AVIF: &[u8] = include_bytes!("tests/images/animated-alpha.avif");
+    const ANIMATED_JXL: &[u8] = include_bytes!("tests/images/animated.jxl");
+    const CUT_JXL: &[u8] = include_bytes!("tests/images/cut.jxl");
     const CROPPED_AVIF: &[u8] = include_bytes!("tests/images/clap.avif");
     const GRID_AVIF: &[u8] = include_bytes!("tests/images/grid.avif");
     const TURNED_AVIF: &[u8] = include_bytes!("tests/images/rotated-mirrored.avif");
@@ -876,6 +878,22 @@ mod test {
     }
 
     #[test]
+    fn test_cut_jxl_shows_the_first_part() {
+        let image = load(CUT_JXL).unwrap();
+        assert!(image.bytes.iter().any(|byte| *byte != 0));
+        assert_eq!(image.frames.len(), 1);
+        assert!(load(&CUT_JXL[..20]).is_none());
+    }
+
+    #[test]
+    fn test_cut_jxl_animation_ends_with_its_last_complete_frame() {
+        assert_eq!(load(ANIMATED_JXL).unwrap().frames.len(), 2);
+        let image = load(&ANIMATED_JXL[..ANIMATED_JXL.len() - 1]).unwrap();
+        assert_eq!(image.frames.len(), 1);
+        assert_close(corners(&image), [RED; 4]);
+    }
+
+    #[test]
     fn test_damaged_avif_and_jxl() {
         for data in [
             ALPHA_AVIF,
@@ -884,9 +902,12 @@ mod test {
             GRID_AVIF,
             TURNED_AVIF,
             ALPHA_JXL,
+            ANIMATED_JXL,
+            CUT_JXL,
         ] {
+            let is_jxl = crate::jxl::is_jxl(data);
             for length in (0..data.len() - 1).step_by(7) {
-                assert!(load(&data[..length]).is_none(), "cut at {length}");
+                assert!(load(&data[..length]).is_none() || is_jxl, "cut at {length}");
             }
             for index in 0..data.len().min(900) {
                 let mut data = data.to_vec();

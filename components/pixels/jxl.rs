@@ -89,25 +89,43 @@ pub(crate) fn decode(
 
     let mut store = FrameStore::default();
     loop {
-        let Ok(Event::FrameHeader) = decoder.process(&mut input, None, None) else {
-            return None;
-        };
-        let duration = decoder.frame_header()?.duration.unwrap_or(0.0);
+        match decoder.process(&mut input, None, None) {
+            Ok(Event::FrameHeader) => {},
+            // The file is cut between two frames.
+            Ok(Event::NeedMoreInput { .. }) if !store.is_empty() => {
+                return store.finish(cors_status, plays);
+            },
+            // A preview can come before the first frame.
+            Ok(Event::NeedMoreInput { .. }) => {},
+            _ => return None,
+        }
+        let duration = decoder
+            .frame_header()
+            .and_then(|header| header.duration)
+            .unwrap_or(0.0);
         let mut canvas = Canvas {
             width: width as u32,
             height: height as u32,
             pixels: vec![0; width * height * 4],
         };
+        let mut is_cut = false;
         let mut decode = |buffers: &mut [JxlOutputBuffer<'_>]| match decoder.process(
             &mut input,
-            Some(buffers),
+            Some(&mut *buffers),
             None,
         ) {
             Ok(Event::FrameComplete { has_more_frames }) => Some(has_more_frames),
+            Ok(Event::NeedMoreInput { .. }) => {
+                is_cut = true;
+                let has_pixels = decoder.flush_pixels(buffers, None).ok()?;
+                (has_pixels || !store.is_empty()).then_some(false)
+            },
             _ => None,
         };
         let has_more_frames = if needs_wide {
-            let mut pixels = vec![0_u16; width * height * 4];
+            // A part that is missing from a cut file has no ink.
+            let empty = if is_cmyk { u16::MAX } else { 0 };
+            let mut pixels = vec![empty; width * height * 4];
             let mut alpha = vec![0_u16; alpha_plane.map_or(0, |_| width * height)];
             let mut buffers = vec![JxlOutputBuffer::new(
                 bytemuck::cast_slice_mut(&mut pixels),
@@ -148,6 +166,10 @@ pub(crate) fn decode(
             decode(&mut buffers)?
         };
 
+        if is_cut && !store.is_empty() {
+            // An animation ends with its last complete frame.
+            return store.finish(cors_status, plays);
+        }
         let delay = plays.map(|_| Duration::from_secs_f64(duration.clamp(0.0, 1e9) / 1000.0));
         store.push(canvas, delay, to_srgb.is_some())?;
         if !has_more_frames || still_only {

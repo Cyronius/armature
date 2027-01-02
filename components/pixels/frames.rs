@@ -38,6 +38,10 @@ pub(crate) struct FrameStore {
 }
 
 impl FrameStore {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.delays.is_empty()
+    }
+
     pub(crate) fn push(
         &mut self,
         mut canvas: Canvas,
